@@ -1,0 +1,356 @@
+[
+  {
+    "lens": "consistency",
+    "verdict": "The plan is mostly consistent, but 9 major and 22 minor fixes are needed before approval. Several things check out against REL_19: the milestone references (M10a, M10b, M11, the M2 freeze); 499 keywords; 20,077 lines; 96 error sites (89 ereport(ERROR) plus 7 parser_yyerror); and 61 %prec uses (63 matches, 2 of them in comments). The major problems are these. TokenData's fields add up to 18 bytes (20 after padding), not the stated 16. In three places, P/R text reads as if it contradicts a U decision: the \"DECIDED\" heading sits over P items, the parser section is called \"Bison stack emulation\", and the worker \"rethrows on the caller\" despite \"no exception escapes\". The Diagnostic model differs between the core section and the PL section. Two v2/versioning conflicts must be settled before the M2 freeze: the ExtensionSyntaxNode seam, and M11 adding nodes within a major. The rule \"never peek a token Bison has not read\" contradicts the plan's own Peek(1) design. The minor items are stale or duplicated text and small fixes to numbers and milestones. Only the cancellation carve-out needs the user.",
+    "findings": [
+      {
+        "severity": "major",
+        "issue": "TokenData's size does not match its fields. int Start + int Length + ushort Kind + uint Flags + int Aux = 18 bytes, which pads to 20, not the stated 16. This error carries into the B/token budget and the per-token memory claims.",
+        "edit": "Replace \"- **`TokenData`** is 16 bytes: `Start`, `Length`, `ushort Kind`, `uint Flags`, `int Aux`.\" with \"- **`TokenData`** is 16 bytes: `int Start`, `int Length`, `ushort Kind`, `ushort Flags`, `int Aux`.\" (If more than 16 flag bits are really needed, keep `uint Flags` and change \"16 bytes\" to \"20 bytes\".)",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The heading \"(DECIDED, user 2026-10-02)\" covers the whole v1 tree section, but the user decided only the scope. The section also holds P/R items (TokenValue, contextual keywords, the text layer, versioning, all marked P in the decision log), so the heading invites treating P as U. \"- **Design** (the original source-backed design):\" is leftover revision history and an empty parent bullet.",
+        "edit": "Replace \"(DECIDED, user 2026-10-02)\" with \"(scope decided by the user 2026-10-02; design items are P/R, see the decision log)\". Delete the line \"- **Design** (the original source-backed design):\". The bullets below it are already top-level.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The U decision says \"No LALR tables or flex/bison emulation\" (decision-log row \"no generated tables or bison emulation\"). The body's \"Bison stack emulation\" and the R row \"Exact Bison YYMAXDEPTH emulation\" use the same word, so they read as contradicting U. The mechanism is only stack-depth accounting that reproduces the limit U requires.",
+        "edit": "Replace \"- **Bison stack emulation**: `LrPush`/`LrMark`/`LrReduce` accounting at every recursive construct. Its rules:\" with \"- **Bison stack-depth accounting** (reproduces YYMAXDEPTH; no automaton emulation): `LrPush`/`LrMark`/`LrReduce` at every recursive construct. Its rules:\". In the decision log, replace \"| Exact Bison YYMAXDEPTH emulation;\" with \"| Exact YYMAXDEPTH reproduction via stack-depth accounting;\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The U decision says \"no exception escapes\", but the worker contract says \"catch everything, rethrow on the caller via ExceptionDispatchInfo\". As written, an internal exception escapes Parse.",
+        "edit": "Replace \"catch everything, rethrow on the caller via ExceptionDispatchInfo,\" with \"catch everything and rethrow it on the caller via ExceptionDispatchInfo into Parse's top-level guard, which turns it into an internal-error diagnostic;\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The PL section says \"`SyntaxTree.Diagnostics` stays exactly raw_parser-equivalent\". raw_parser stops at its first error, but Diagnostics also holds Roslyn-style recovery errors and library warnings (U+0000, lone surrogates). The core section promises only that FirstError matches PostgreSQL. The intended rule is that languages add nothing to Diagnostics.",
+        "edit": "Replace \"`SyntaxTree.Diagnostics` stays exactly raw_parser-equivalent.\" with \"`SyntaxTree.Diagnostics` is unaffected by languages (PL diagnostics live only in the opt-in model).\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "There are two Diagnostic models. The core \"Diagnostic record\" has `Span` and \"PgCursorPosition (1-based code points; 0 = none)\". The Abstractions stable tier, frozen at M2, defines a layered `Diagnostic`/`Location`/`PostgresPosition(Kind None|Cursor|Internal, ...)` with Layer and Phase. The decision-log row \"no-position as a first-class value\" also contradicts a 0 sentinel.",
+        "edit": "Replace the two-line bullet that starts \"- **Diagnostic record**: Id, Severity\" with \"- **Diagnostic record** (the Abstractions stable-tier type): Id, Severity (Error/Warning/Notice), SqlState, Message, Detail, Hint, Location (span), `PostgresPosition` (Kind None|Cursor|Internal; 1-based code points), Layer, Phase, IsPostgresCompatible, Expected.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "\"Open conflict to resolve in v2\" (the ExtensionSyntaxNode seam vs. separate embedded trees) cannot wait for v2. SyntaxNode is closed, and the versioning policy freezes closed-category membership within a major. Adding the node in a 19.x v2 would therefore break the policy, and U requires that v1 (frozen at M2) not block v2.",
+        "edit": "Replace \"Open conflict to resolve in v2: the design's `ExtensionSyntaxNode` seam versus the PL design's separate embedded trees.\" (spans lines 183-184) with \"Open conflict, to settle before the M2 API freeze: the design's `ExtensionSyntaxNode` seam versus the PL design's separate embedded trees (adding that node later changes closed `SyntaxNode` membership, which needs a new major).\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "M11 comes after core ships in M9 and adds argument grammars for about 80 meta-commands plus `\\if` blocks. If these become syntax nodes in the closed hierarchy, they break the versioning policy (\"New syntax nodes arrive only with a new major\").",
+        "edit": "After \"`\\if` blocks and variable placeholders.\" in the M11 bullet, append: \" Results are a separate model over the v1 `PsqlMetaCommandSyntax` nodes (like `EmbeddedCodeModel`), since no new syntax nodes may ship within a major.\" (Alternative: M11 ships with the next major.)",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The grammar lesson \"never peek a token Bison has not read\" contradicts the Cursor API (Peek) and \"Keyword vs name: decided on Current plus Peek(1)\". Lexing is eager and raises are keyed by RaiseIndex, so peeking cannot change which diagnostic is raised or when. The real rule is that no decision may depend on a token beyond Bison's read horizon.",
+        "edit": "Replace \"**Lexer-read timing matters for positions**: never peek a token Bison has not read. Example: func_alias_clause only peeks t2 when t1 is a ColId.\" (lines 543-544) with \"**Bison's read horizon bounds decisions**: no decision may depend on a token Bison has not read (peeking is harmless, since lexing is eager and raises are keyed by RaiseIndex). Example: func_alias_clause consults t2 only when t1 is a ColId.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Caller cancellation is implied in two places: the worker's \"cancellable semaphore\" and the PL host's \"caller-cancelled runs are not cached\". Both suggest an OperationCanceledException can escape. The U rule \"no exception escapes\" has no carve-out for this, and the plan does not say which behavior applies.",
+        "edit": "Ask the user. If an OCE on caller cancellation is acceptable, replace \"and no\" + \"exception escapes.\" (lines 22-23) with \"and no exception escapes except `OperationCanceledException` when the caller cancels.\" Otherwise, add to the Worker contract: \"cancellation ends the parse with a partial tree and a cancellation diagnostic\".",
+        "needsUserDecision": true
+      },
+      {
+        "severity": "minor",
+        "issue": "\"Phase\" names two different things: the internal ordering-key component in (RaiseIndex, Phase, Sequence) and the public diagnostic Phase (Validation | InlineCompilation | FirstCall | Execution).",
+        "edit": "Replace \"`(RaiseIndex, Phase, Sequence)`\" with \"`(RaiseIndex, Stage, Sequence)`\". The ordering representation is internal, so the rename costs nothing.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The UESCAPE representation is described inconsistently. \"Trivia is computed lazily from the gaps between tokens\" cannot produce UescapeClauseTrivia, whose tokens \"stay in the table\". The Token filter's \"`check_uescapechar` counts bytes\" is also wrong: parser.c:277 counts bytes with `strlen(escstr) != 1`, and check_uescapechar only checks the character class. The Input domain bullet (\"the UESCAPE `strlen`\") and Porting hazards already state the byte and position rules correctly.",
+        "edit": "(a) Replace \"Trivia is computed lazily from the gaps between tokens,\" with \"Trivia is computed lazily from the gaps between parser tokens (the UESCAPE clause below is the one structured exception),\". (b) Replace \"- **Token filter**: the `_LA` forms and UESCAPE processing (`check_uescapechar` counts bytes; `str_udeescape` computes positions from the decoded value).\" (lines 206-207) with \"- **Token filter**: the `_LA` forms and UESCAPE processing.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The tree-validator's \"speculation budgets\" is stale. The parser section says \"There is no ResetPoint in grammar code\", and recovery uses no speculation.",
+        "edit": "Replace \"recursion and speculation budgets.\" with \"recursion and lookahead (Peek distance) budgets.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Counts disagree between sections. The grammar-spec totals say \"74 precedence uses\", but the facts say 61 `%prec` uses (verified: 63 matches in REL_19 gram.y, 2 of them in comments). \"134 in-chunk action checks\" (+6) also reads as conflicting with \"96 error sites\", because the two count different units.",
+        "edit": "Replace \"74 precedence uses, 134 in-chunk action checks\" with \"74 precedence entries (gram.y has 61 `%prec` uses; reconcile when writing `docs/`), 134 in-chunk action checks (per production; gram.y has 96 error sites)\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "M6 says \"LANGUAGE and AS left as SCONST tokens\". LANGUAGE takes NonReservedWord_or_Sconst, and the PL resolution rules themselves say \"Identifiers are normalized; `Sconst` is taken verbatim\".",
+        "edit": "Replace \"with LANGUAGE and AS left as SCONST tokens.\" (lines 498-499) with \"with the LANGUAGE name (NonReservedWord_or_Sconst) and the AS strings kept as raw tokens.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The milestone lists disagree with each other and with \"all 743 nonterminals covered\". DO appears in both M6 and M8. TruncateStmt and the event-trigger statements (CreateEventTrigStmt, AlterEventTrigStmt) appear in no milestone.",
+        "edit": "In M8, replace \"LISTEN/NOTIFY, DO, CALL,\" with \"LISTEN/NOTIFY, CALL,\" and \"LOCK, PREPARE/EXECUTE\" with \"LOCK, TRUNCATE, PREPARE/EXECUTE\". In M7, replace \"rules, triggers, publications/\" with \"rules, triggers, event triggers, publications/\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The detailed-designs intro calls every listed doc \"normative for implementation\", including the v2 doc, which is \"Documented only; not part of v1\" and \"not ready to freeze\". It also says the fixes are already applied, but the grammar-spec fixes are applied only \"when the spec is written to docs/\". And no doc is said to hold the v1 API-shape decisions taken from the v2 review.",
+        "edit": "(a) Replace \"each adversarially reviewed and with the review fixes applied, are\" + \"materialized into `docs/` in M0 and are normative for implementation:\" (lines 50-51) with \"each adversarially reviewed, are materialized into `docs/` in M0 with all review fixes applied (including the grammar-spec corrections below); all but the v2 document are normative:\". (b) Replace \"tree, parser infrastructure, recovery, stability and performance.\" with \"the v1 tree (including the v2-readiness constraints and API shape decisions), parser infrastructure, recovery, stability and performance.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Version naming drifts. \"Core v1\" (M9, the stable tier) sits next to a policy that ties the package major to PostgreSQL (19.x), and next to \"Abstractions 1.0\", which is a real package version. M10b also says the PL/pgSQL plugin \"ships as Abstractions 1.1\", but it is a separate package.",
+        "edit": "(a) Replace \"**Versioning policy**: the package major is tied to the PostgreSQL major (19.x).\" with \"**Versioning policy**: the package major is tied to the PostgreSQL major (19.x); \\\"v1\\\"/\\\"v2\\\" name tree generations, not package versions.\" (b) Replace \"It ships as Abstractions 1.1\" with \"It ships with Abstractions 1.1\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "`SourceMap` is in the stable tier, which is \"frozen at M2\", but it is built only in M6 (\"`StringConstantDecoder` plus `SourceMap`\"). M1 also says the sink is \"used later for ... `SourceMap`\".",
+        "edit": "Replace \"(frozen at M2; 1.0 ships with core v1)\" with \"(frozen at M2, except `SourceMap`, which freezes once M6 builds it; 1.0 ships with core v1)\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Stale revision text remains. The v2 bullet \"Its content is the result of the `editable-tree-design` workflow ...\" repeats \"Design status\". The PL heading carries workflow history (\"Design B won ...; review fixes for 1 critical and 7 major defects applied\"). \"no arena or table types\" in the v1 readiness constraints names the storage from the two-outputs option, which v1 does not have.",
+        "edit": "(a) Delete the bullet \"Its content is the result of the `editable-tree-design` workflow (designs, merge, two adversarial reviews, fixes).\" (lines 160-161). (b) Shorten the heading starting \"### Pluggable procedural languages (spec:\" to \"### Pluggable procedural languages (spec: `docs/design/pl-plugins.md`)\"; the decision log already cites the pl-plugin design and review. (c) Replace \"no arena or table\" + \"types.\" (lines 124-125) with \"no table types.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Two places claim the psql-19 emulator: tools/OracleRunner and the product's Scripting/. Recovery's \"Statement resync that replays psql's tracker\" (M2) needs it in the product, not in a tool.",
+        "edit": "(a) Replace \"psql-19 emulator, corpus extraction, recording, reporting\" with \"corpus extraction (via the product's psql-19 emulator), recording, reporting\". (b) Replace \"The psql emulator, corpus extraction,\" with \"The psql-19 emulator (product `Scripting/`; also used by recovery resync), corpus extraction,\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The Script API says `PsqlMetaCommandSyntax` exists \"from day one\", but the script API ships in M9. The Roots list also has no root that can hold these nodes.",
+        "edit": "(a) Replace \"from day one.\" with \"in v1.\" (b) Replace \"PL/pgSQL expression and PL/pgSQL assignment roots.\" with \"PL/pgSQL expression and PL/pgSQL assignment roots; the psql-script root that holds statements and `PsqlMetaCommandSyntax`.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The SyntaxToken shape drifts. The PL section says the core keeps \"`SyntaxTree`/`SyntaxNode`/`SyntaxToken`/`SyntaxKind` (closed; sealed covariant overrides ...)\", but SyntaxToken is a readonly struct, which can be neither closed nor covariantly overridden. The member list also omits `LexicalKind` (contextual-keyword model) and the `TokenValue` union that the decision log records.",
+        "edit": "(a) Replace \"The core keeps `SyntaxTree`/`SyntaxNode`/`SyntaxToken`/`SyntaxKind` (closed; sealed covariant overrides keep typed access non-virtual).\" (lines 285-286) with \"The core keeps `SyntaxTree`, the closed `SyntaxNode` (sealed covariant overrides keep typed access non-virtual), the `SyntaxToken` struct and `SyntaxKind`.\" (b) Replace \"Members: Kind, Text, ValueText (normalized identifier or decoded literal), lazy Value, Span, FullSpan,\" with \"Members: Kind, LexicalKind, Text, ValueText (normalized identifier or decoded literal), lazy `Value` (`TokenValue` union, P), Span, FullSpan,\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "\"Equivalence ... defined semantically\" clashes with `EquivalenceMode.Exact | Semantic`, which makes Semantic only one of the modes.",
+        "edit": "Replace \"semantically, not by storage identity.\" with \"by content, not by storage identity.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The no-recursion rule is stated three times. The walker's large-stack hop appears in lines 108-109 and again in 143-144. PgLocation is listed as iterative in line 142 and again in lines 247-248.",
+        "edit": "(a) Delete \"The walker hops to a large stack with a guard.\" (lines 108-109). (b) Delete the sub-bullet \"The `exprLocation` port (`PgLocation`) is **iterative**. Recursion over CST nodes is banned in parser and check code, enforced by a test.\" (lines 247-248). Replace \"**No library algorithm recurses over the tree**:\" with \"**No library algorithm recurses over the tree** (a test enforces it in parser and check code):\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "M2 says the benchmark suite is \"recorded as the v2 baseline\". The Results bullet and M9 (\"updated with the measured v1 baseline\") make the full v1 the baseline, and a vertical-slice number is not one.",
+        "edit": "Replace \"allocation-budget tests (recorded as the v2 baseline), and\" with \"allocation-budget tests, and\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The benchmark section disagrees with the PL verification, which requires JIT, R2R and NativeAOT, while the benchmarks list only JIT and Native AOT. A ±10% throughput gate also sits under \"Allocation budgets as deterministic unit tests\", but throughput is not deterministic.",
+        "edit": "(a) Replace \"JIT and Native AOT; cold start.\" with \"JIT, R2R and Native AOT; cold start.\" (b) Remove \"CI gates: ±10% throughput, and any allocation regression fails.\" from that sub-list. Add a sibling bullet: \"- **CI gates**: ±10% throughput (benchmark job); any allocation regression fails (unit tests).\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The Utility checks say \"Catalog and GUC steps are assumed to succeed and are excluded from the gates\", yet the same bullet lists \"SET-item GUC validation\" as a check.",
+        "edit": "Replace \"Catalog and GUC steps are assumed to\" + \"succeed and are excluded from the gates.\" (lines 317-318) with \"Catalog lookups and GUC checks that need server state are assumed to succeed and are excluded from the gates.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The decision log and the Context's U list do not match. The U goals \"linear time, no stack overflow, no exception escapes\" (Context) have no U row. The U row \"Benchmarks with allocations\" has no counterpart in the Context's U list.",
+        "edit": "Insert after \"| v1 tree: source-backed, read-only, no per-token allocations; editable tree documented as potential v2 | U |\" the row \"| Linear time, no stack overflow, no exception escapes | U |\". In the Context, after \"exception escapes.\" (line 23), append \" Benchmarks report allocations as well as speed.\"",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The gates require \"the NOTICE/WARNING list\" to equal the oracle, but the lexer adds library warnings (U+0000, lone surrogates) that PostgreSQL never emits. The record has `IsPostgresCompatible` for exactly this case.",
+        "edit": "Replace \"the first Error and the NOTICE/WARNING list\" with \"the first Error and the `IsPostgresCompatible` NOTICE/WARNING list\".",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The oracle build exports `gram.output`, and GrammarTools needs its \"resolved as\" lines (the 181 explicit-error entries). The established facts say this requires `--report=state,solved`, but a default PostgreSQL build produces no report. `make BISONFLAGS=...` would also override gram.c's target-specific `-d`; Makefile.global appends `$(YFLAGS)`, so YFLAGS is the right knob.",
+        "edit": "Replace \"with readline/ICU/zlib and a sanitized PATH.\" with \"with readline/ICU/zlib and a sanitized PATH, then `make YFLAGS='--report=state,solved'` (YFLAGS keeps gram.c's `-d`).\"",
+        "needsUserDecision": false
+      }
+    ]
+  },
+  {
+    "lens": "completeness",
+    "verdict": "Not executable without guessing yet. Most serious: the plan says the designs were reviewed \"with the review fixes applied\" and only need copying into docs/. They do not exist in that form. The journals hold each design and its review as separate results, so copying them as normative docs would bring back defects the plan already fixed. Examples: public TokenData/TokenTable in the PL design, and a v2 design that says it replaces the v1 tree. M0 also lacks an order, exit criteria and a step to archive the planning sources before transcript cleanup. Also missing: repository bootstrap, CI, licensing and packaging specs; a PostgreSQL commit pin; and a defined source for the structural-trace gate. Three items need the user: the project license, git/hosting/CI, and the package name versus the PostgreSQL trademark policy.",
+    "findings": [
+      {
+        "severity": "blocker",
+        "issue": "The design outputs to be materialized are mis-described, and their sources are not named. The plan says the designs were 'each adversarially reviewed and with the review fixes applied', but no fixed copy exists anywhere. Verified in the journals:\n- wf_15eeea19-233 holds design:lexer/tree/oracle and review:lexer/tree/oracle as separate results (4 critical and 15 major defects), with no fix phase.\n- In wf_0fa7196a-8da, the judge+merge mergedDesign still declares `public readonly struct TokenData` and `public sealed class TokenTable` in Abstractions. This is the critical defect the review raised and the plan already fixed.\n- In wf_a2b954c0-e7d, apply-fixes patched only `planSection`. Its mergedDesign says it 'replaces the plan's source-backed v1 tree and the v2 document' and gives 'Target files: docs/design/syntax-tree.md'.\n- The lexer's 168 vectors are in the `testVectors` field, not in `design`.\n- The grammar spec is JSON per chunk. Besides the 22 refutations and 6 action checks the plan mentions, its verify results carry 23 missingDecisionPoints and 107 otherCorrections.\nThe 'two tree outputs' material exists only in the main transcript. An implementer following the plan would write the pre-fix designs into the normative docs.",
+        "edit": "Replace lines 50–59, from '**Detailed designs** produced during planning, each adversarially reviewed and with the review fixes applied, are' through '  effects, action checks (message, SQLSTATE, position rule) and tests.', with:\n\n**Detailed designs** produced during planning are materialized into `docs/` in M0 step 1 and are normative for\nimplementation. No fixed copy exists yet: the journals keep each design and its review as separate results, and the\nv2 apply-fixes step patched only this plan. Fixes are therefore applied while writing. Sources, by agent label, are under\n`~/.claude/projects/C--Users-brar-dev-PostgreSQL-Parser/ac014b82-b19b-4513-9116-af6a969819be/subagents/workflows/`:\n\n| Doc | From (every result field, e.g. `testVectors`) | Apply while writing |\n|---|---|---|\n| `design/lexer.md` | `wf_15eeea19-233` design:lexer | review:lexer defects, missing |\n| `design/syntax-tree.md` | `wf_15eeea19-233` design:tree | review:tree defects, wrongTestVectors, missing |\n| `design/oracle.md` | `wf_15eeea19-233` design:oracle | review:oracle defects, missing |\n| `design/pl-plugins.md` | `wf_0fa7196a-8da` (pl-plugin-design) judge+merge mergedDesign | adversarial-review defects (e.g. no public `TokenData`/`TokenTable`) |\n| `design/v2-editable-tree.md` | `wf_a2b954c0-e7d` (editable-tree-design) synthesize mergedDesign, plus the \"two tree outputs\" answers in the main transcript (2026-10-01 22:50–22:55 UTC) | apply-fixes appliedFixes and rejectedFixes; reframe as potential v2 (it claims to replace the v1 tree and targets `syntax-tree.md`; neither applies) |\n| `grammar-spec/chunk-NN.md` | `wf_3ad0fb3a-362` (gram19-rd-spec) \"spec NN\" JSON, rendered by a script without paraphrase | \"verify NN\": refutedDecisionPoints (22), missingDecisionPoints (23), missingActionChecks (6), extraTests (150), otherCorrections (107) |\n\nThen the matching section of this plan is applied; the reviews' planChanges are already in it. On conflict, the plan wins\nover a review fix, and a review fix wins over design text. A conflict with a U decision goes to the user. Each doc ends\nwith an \"Applied review items\" table (item → section, or rejected with its reason). A check script confirms that each of\nthe 743 nonterminals has exactly one chunk entry and that the counts above match.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "M0 is an unordered list with no exit criteria, and its normative docs come last even though every other step depends on them. The planning sources exist only in this session's folder, and Claude Code deletes session transcripts after `cleanupPeriodDays`. The default is 30 days, and ~/.claude/settings.json does not set it. The plan file itself is outside the repo. There is also no rule for what happens if the rc.1 compiler fails the C# 15 smoke test, although the closed-hierarchy and union design depends on it.",
+        "edit": "Replace lines 470–477, from '- **M0, infrastructure**:' through '  - The `docs/` designs and grammar spec; `CLAUDE.md`.', with:\n\n- **M0, infrastructure** (in this order):\n  1. Archive the planning sources outside `~/.claude`: the session transcript `ac014b82-….jsonl`, its `subagents/`\n     folder and this plan. Claude Code deletes session transcripts after `cleanupPeriodDays` (default 30; not set here).\n     Then copy this plan to `docs/plan.md`, materialize `docs/` (see Detailed designs) and rewrite `CLAUDE.md`.\n  2. Bootstrap (git per the decision log, root files, LICENSE and notices), scaffolding, and the C# 15 smoke test (union,\n     closed, `with()`, extension indexer, labeled break). If rc.1 lacks a feature, stop and ask the user.\n  3. The generator skeleton and kind manifest; the pinned `refs/postgresql-19` worktree.\n  4. The Abstractions skeleton (storage-free kernel), a cross-assembly `closed`/covariant smoke test, and architecture\n     tests (no storage in the public API, no InternalsVisibleTo except to test assemblies).\n  5. The oracle (build, self-test, module, trace build) and GrammarTools reports.\n  6. The psql emulator, corpus extraction, `.pgo` recording and reporting.\n  - **Exit**:\n    - A clean clone (no WSL, no `refs/`) builds and passes `dotnet test` on Windows and Linux.\n    - The oracle self-test passes.\n    - GrammarTools reproduces every Established fact: 6,574 states, 2,948/3,626, 643/631/181 resolutions, 34\n      ε-reductions, 3,477 rules, 499 keywords and the nesting maxima.\n    - All corpora are recorded with a report baseline, and the docs check passes.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "Three decisions the plan presupposes are not recorded:\n- **Git and CI**: the plan relies on git (.gitattributes, `.pgo` git-diff reviews, CI gates), but the directory is not a repository, and the plan never says to create one, where it is hosted, or which CI runs.\n- **License**: no project license or copyright holder is chosen, yet the first commit already contains PostgreSQL-derived code and data.\n- **Name**: the id `PostgreSQL.Parser` is unused on nuget.org (checked). However, PostgreSQL's trademark policy asks for prior approval of product names that use the mark, and M0 fixes the root namespace and assembly names.",
+        "edit": "1) Replace '## Decision log (source: U = user, R = adversarial review, P = Claude's proposal, not yet confirmed)' with '## Decision log (source: U = user, R = adversarial review, P = Claude's proposal, not yet confirmed; open = user decision needed before M0)'.\n2) Insert after the row '| No library recursion over trees; `EquivalenceMode`; package major tied to PG major, with closed categories frozen per major | P/R (v2 design + reviews) |':\n| Project license and copyright holder (suggested: the PostgreSQL License, the terms of the code it ports) | open |\n| `git init` in M0 (branch `main`, `refs/` ignored); hosting and visibility; CI provider (the CI section assumes GitHub Actions) and a self-hosted perf runner | open |\n| Package and root-namespace name: PostgreSQL's trademark policy asks for prior approval of product names that use the mark, and M0 fixes the names | open |",
+        "needsUserDecision": true
+      },
+      {
+        "severity": "major",
+        "issue": "CLAUDE.md already exists and is loaded into every session, including subagents that never read the plan. Line 13 says `refs/postgresql` master (post REL_19_BETA1) 'is the authoritative definition of the SQL dialect being parsed'. That contradicts the REL_19_STABLE target, because master adds JSON_TABLE … PLAN. The plan only says CLAUDE.md 'is updated with commands and architecture', with no content defined.",
+        "edit": "Replace '`CLAUDE.md` is updated with commands and architecture.' with:\n'`CLAUDE.md` (loaded into every session) is rewritten in M0 step 1. Its current line calling `refs/postgresql` master \"the authoritative definition of the SQL dialect\" is wrong for this plan, because master adds JSON_TABLE … PLAN; the rewrite names the pinned `refs/postgresql-19` instead. Contents:\n- prerequisites;\n- build, test, single-test and fast-tier commands;\n- the OracleRunner commands `record`/`verify`/`explain`/`minimize`/`adopt`/`report`;\n- the invariants: cite the nonterminal; no CST recursion in parser/check code; no per-token allocations; no escaping exceptions; no storage in the public API; `.pgo` files are written only by OracleRunner;\n- pointers to `docs/plan.md`, `docs/design/`, `docs/grammar-spec/` and the current milestone status.'",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The repository bootstrap is underspecified. Concrete pitfalls:\n- **Line endings**: the system gitconfig sets core.autocrlf=input, and WSL runs the oracle scripts from /mnt/c, where CRLF breaks bash. Only *.pgo is protected.\n- **Nested clones**: without a .gitignore, the clones under refs/ would be added as embedded repositories.\n- **SDK pin**: global.json names '11.0.100-rc.1', but the installed SDK is 11.0.100-rc.1.26425.128, and .NET 11 GA is weeks away.\n- **Missing settings**: no analyzer, packability, feed or test-runner settings are given.\n- **Culture**: this machine runs de-DE with a decimal comma, so culture-sensitive `Parse`/`ToString`/`ToLower` calls (e.g. COST/ROWS float4) behave differently per machine.\n- **Generator version**: 'Roslyn pinned to the SDK compiler' cannot be met from nuget.org. The SDK compiler is 5.11.0-1.26425.128, the newest Microsoft.CodeAnalysis.CSharp on nuget.org is 5.9.0, and a newer reference fails with CS9057.",
+        "edit": "1) In the layout block, replace the two lines 'PostgreSQL.Parser.slnx · global.json (11.0.100-rc.1) · Directory.Build.props (net11.0, LangVersion 15, nullable,' / '  TreatWarningsAsErrors, AOT/trim-safe) · Directory.Packages.props · .gitattributes (*.pgo -text)' with:\nPostgreSQL.Parser.slnx · global.json (sdk 11.0.100-rc.1.26425.128, rollForward latestFeature, allowPrerelease, test\n  runner Microsoft.Testing.Platform; bump at .NET 11 GA) · Directory.Build.props (net11.0, LangVersion 15, nullable,\n  TreatWarningsAsErrors, AOT/trim-safe, pinned AnalysisLevel, EnforceCodeStyleInBuild, CA1304/1305/1307/1309/1310/1311\n  as errors, IsPackable=false unless opted in) · Directory.Packages.props · nuget.config (nuget.org only)\n  · .editorconfig · .gitignore (refs/, artifacts/, bin/, obj/, TestResults/, BenchmarkDotNet.Artifacts/)\n  · .gitattributes (*.pgo -text diff linguist-generated; *.sh and tools/oracle/** text eol=lf; *.gz binary)\n  · LICENSE · THIRD-PARTY-NOTICES.md · README.md\nvendor/postgresql/  PG_COMMIT, kwlist.h, gram.y (later errcodes.txt), under the PostgreSQL License\n2) Replace '(netstandard2.0, Roslyn pinned to the SDK compiler; dev-only package)' with '(netstandard2.0; Microsoft.CodeAnalysis.CSharp 5.9.0, the newest on nuget.org and older than the rc.1 compiler 5.11.0-1, as CS9057 requires; dev-only package)'.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "CI is referenced ('CI gates', 'native Linux CI' via IOracleHost) but never defined. Gaps:\n- **Jobs**: there is no job list and no split between per-push gates and the oracle, fuzz and benchmark work.\n- **Red suite**: nothing says how `dotnet test` stays green while most areas are unimplemented. known-diffs.tsv cannot list about 150k records, and oracle.md's ratchet against report-baseline.json is not in the plan.\n- **Throughput gate**: a '±10% throughput' CI gate is not reproducible on shared runners.\n- **32-bit stack**: the 64 MB 32-bit stack claim has no 32-bit test run.\n- **Budgets**: there are no test-time budgets or a fast inner loop.",
+        "edit": "1) Replace '     - CI gates: ±10% throughput, and any allocation regression fails.' with '     - Any allocation regression fails on every CI run. The ±10% throughput gate runs only nightly on the fixed perf\n       machine, never on shared runners.'\n2) Insert after '   - Absolute targets are set from the M2 measurement. Estimates: lex ≥ 300 MB/s; parse plus tree at least 1×' / '     PostgreSQL raw_parser.':\n7. **CI and test tiers** (provider per the decision log):\n   - **Every push**:\n     - build and `dotnet test` (no WSL, no `refs/`) on Windows and Linux x64, plus one leg under the tr-TR culture;\n     - the depth suite also on win-x86 and linux-arm64, because frame sizes differ;\n     - allocation budgets;\n     - `dotnet pack` with package validation.\n   - **Before M9**: areas whose milestone is done gate at 100%, with an empty `known-diffs.tsv` for the area. All other\n     records ratchet against the committed `report-baseline.json` (oracle.md §7.3), so CI is green from M0 on.\n   - **Nightly or manual, native Linux**: the oracle build at `PG_COMMIT`, self-test, `OracleRunner verify` (fails on\n     any `.pgo` drift), a time-boxed fuzz campaign against the oracle (minimized findings adopted by hand), and the\n     benchmarks on the perf machine.\n   - **Budgets**: the default `dotnet test` takes ≤ 3 min on 4 cores, with oracle comparisons ≤ 15 s. Depth and doubling\n     suites carry a `Slow` trait for a fast inner loop. In-test fuzzing uses fixed seeds and counts, and a failure prints\n     its seed.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The plan does not say what `dotnet test` reads or what gets committed:\n- **No refs/ in CI**: §4 says `dotnet test` needs no WSL, but CI will not have `refs/` either, and the plan does not list what is committed.\n- **No storage for structural gates**: the structural gate compares against 'the oracle's traces', and the LR accounting against YYDEBUG stack heights. The `.pgo` v1 format (oracle.md §5.1) has no field for either.\n- **Cost of committing them**: traces for about 150k records would bloat the repo, and any change to the projected rule set would force a WSL re-record.\n- **Existing alternative**: oracle.md already uses the in-process LALR grammar oracle for traces and validates it against the real oracle on every import.",
+        "edit": "1) Replace '   - `dotnet test` needs no WSL.' with:\n   - `dotnet test` needs neither WSL nor `refs/`. Committed:\n     - `.pgo` files, `known-diffs.tsv` and `report-baseline.json`;\n     - `vendor/postgresql/` with `PG_COMMIT`;\n     - `gram.tables.json.gz` and `gram.output.gz` under `tests/PostgreSQL.Parser.GrammarTools/Data/REL_19/`.\n     Oracle builds, YYDEBUG traces and triage stay in the gitignored `artifacts/`.\n   - Size: lexer streams and long messages are stored as hashes (full dumps only in `lexer.pgo`), huge inputs as generator\n     specs, and fuzz corpora as seeds plus minimized findings. Committed test data stays ≤ 50 MB (oracle.md estimates\n     12–15 MB for the static corpora).\n2) Replace '   - **Structural**: projected reduction traces with token spans equal the oracle's traces for operators, set' / '     operations, joins and clauses. A `nodeToString` projection is optional later.' with:\n   - **Structural**: projected reduction traces with token spans, and the LR stack heights, equal those of the in-process\n     LALR grammar oracle (GrammarTools over the committed tables) for operators, set operations, joins and clauses.\n     `OracleRunner verify` checks that oracle at 100% against the YYDEBUG build on every table import. It is therefore\n     validated, not trusted, and no traces are committed. A `nodeToString` projection is optional later.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The target is the moving branch `origin/REL_19_STABLE`, and PostgreSQL 19 GA (REL_19_0) should follow beta4 soon. The worktree command checks out whatever the branch is at that moment. Nothing pins the commit that every design and the oracle design's `#pg` header cite (4a80214270a76316d2967ed1275b969914fa0267, verified as the current REL_19_STABLE at 19beta4). Nothing says how to bump it either. A later `git pull` plus rebuild would make `record` refuse to mix stamps, with no defined procedure.",
+        "edit": "Replace 'The reference copy comes from `git -C refs/postgresql worktree add ../postgresql-19 origin/REL_19_STABLE`, which\ncreates `refs/postgresql-19`.' with:\n'The reference copy is `git -C refs/postgresql worktree add --detach ../postgresql-19 4a80214270a76316d2967ed1275b969914fa0267`\n(REL_19_STABLE at 19beta4, the commit every design was checked against). `vendor/postgresql/PG_COMMIT` holds that SHA, and\nthe oracle, its STAMP, the `.pgo` headers and the vendored files are checked against it. A bump (e.g. to the REL_19_0 tag)\nis one deliberate commit: rebuild, run `OracleRunner record`, review the `.pgo` diff and the gram.y/scan.l/parser.c/kwlist.h\ndiff, and update the affected docs.'",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "There are no third-party notice rules and no packaging rules.\nNotices:\n- The product ports PostgreSQL logic (lexer, parser, psql, libpq `reportErrorPosition`, `function_parse_error_transpose`) and copies its messages.\n- It vendors kwlist.h, errcodes.txt and gram.y, and commits PostgreSQL-derived corpora.\n- The PostgreSQL License requires its notice 'in all copies'; oracle.md covers only the Oracle folder.\n- Roslyn (refs/roslyn) is MIT, so adapted files need attribution.\n- TPC-H/TPC-DS query texts have their own EULA and fair-use rules.\nPackaging:\n- Only the major-version rule exists. There is no packable list, version source, prerelease scheme, symbols or SourceLink setting, and no public-API tracking for the M2 freeze.\n- `Testing` mixes a shipped conformance kit with internal test helpers.",
+        "edit": "Insert before '### Syntax tree, v1: source-backed and read-only (DECIDED, user 2026-10-02)':\n\n### Licensing and packages\n- **Notices**:\n  - `LICENSE` follows the decision log.\n  - `THIRD-PARTY-NOTICES.md` carries PostgreSQL's `COPYRIGHT` text. It covers the ported lexer, parser, psql and libpq\n    logic and messages, the vendored files and the committed corpora (`.pgo`).\n  - Files adapted from `refs/roslyn` start with `// Adapted from dotnet/roslyn <path> @ <sha> (MIT)`, and the notices\n    file adds Roslyn's MIT text.\n  - Every package packs the notices file.\n  - TPC-H/TPC-DS query texts stay out of the repo until their EULA is checked. Results that use them say they are\n    derived from TPC-H/DS, not TPC results.\n- **Packages**:\n  - Shipped: Abstractions (1.x), PostgreSQL.Parser (19.x), Generators (dev-only, versioned with Abstractions), Testing\n    (the conformance kit only; shared test helpers stay internal) and PlPgSql (19.x, M10b). Everything else is\n    `IsPackable=false`.\n  - Versions live in `eng/Versions.props`. CI builds are `-alpha.<run>` until M9.\n  - Packages carry SourceLink and a `.snupkg`.\n  - The public API is tracked in `PublicAPI.*.txt` (PublicApiAnalyzers) from the M2 freeze.\n  - Nothing is pushed to nuget.org without the user's go-ahead.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Developer and CI prerequisites are scattered across the Established facts, and the build does not pin its toolchain. State numbers, the 2,948/3,626 split and the committed tables depend on bison 3.8.2. This machine has both an Ubuntu-24.04 and an Ubuntu-26.04 distro, so relying on the default distro is fragile.",
+        "edit": "Replace '   - **Build** (`build.sh`): `git archive` of REL_19 into the Linux filesystem, then `./configure --enable-debug`' / '     with readline/ICU/zlib and a sanitized PATH.' with:\n   - **Build** (`build.sh`): `git archive` of `PG_COMMIT` into the Linux filesystem, then `./configure --enable-debug`\n     with readline/ICU/zlib and a sanitized PATH. It asserts bison 3.8.2 and flex 2.6.4, because state numbers and the\n     committed tables depend on them.\n     - Prerequisites (documented in README and CLAUDE.md): WSL2 `Ubuntu-26.04`, named by `PGO_WSL_DISTRO` because this\n       machine also has Ubuntu-24.04, or native Linux.\n     - Packages: bison, flex, gcc, make, perl, pkg-config, libreadline-dev, libicu-dev, zlib1g-dev and util-linux (`flock`).",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "'Every parse method cites the nonterminal it implements' has no defined format and no check, so coverage of all 743 nonterminals cannot be gated or tracked per milestone.",
+        "edit": "Insert after '  - Cascade suppression applies only to recovery errors.':\n- **Citations**: each parse method's doc comment starts with `gram.y: <nonterminal>`, listing several names when\n  nonterminals are inlined. A source-scanning test fails unless each of the 743 nonterminals is cited or marked\n  inlined/unused in `docs/grammar-spec`.",
+        "needsUserDecision": false
+      }
+    ]
+  },
+  {
+    "lens": "risk",
+    "verdict": "The plan is workable overall, but the risk lands late in the schedule. The central bet is that a hand-written recursive-descent (RD) parser reproduces Bison's first-error timing and YYMAXDEPTH exactly. That bet is first tested inside an overloaded M2 with no go/no-go point. The normative grammar spec has been checked only against Python simulations, and it still lives only in planning transcripts that cleanup will delete. The target grammar is not pinned, although REL_19 dropped about 900 gram.y lines to reverts during beta. Several things freeze before anything outside the core has used them: the Abstractions kernel, closed categories with no way to absorb back-patched syntax, and the ExtensionSyntaxNode question. M0 and M3–M8 have no exit criteria. A read-only bison 3.8.2 run confirmed the plan's automaton numbers (6,574 states, 2,948 consistent, 181 explicit errors, 34 consistent ε-states, 3,476 rules plus $accept). The same run showed that keying trigger policies by production alone is wrong for 4 rules.",
+    "findings": [
+      {
+        "severity": "major",
+        "issue": "The riskiest claim is that hand-written RD reproduces Bison's LALR behaviour exactly: first-error timing, the 181 %nonassoc entries, merged-state lookahead and YYMAXDEPTH. It is first tested inside M2, which also carries set operations, recovery, benchmarks and the API freeze, and nothing says what happens if it fails. M2's “full expression grammar” also needs Typename (gram.y 15216 `a_expr TYPECAST Typename`, 16158 `CAST '(' a_expr AS Typename ')'`, 17717 `ConstTypename Sconst`), but type names are scheduled in M3.",
+        "edit": "(1) Insert as the first bullet under “- **M2, vertical slice**:”: “  - **Spike first** (may start once M1 passes the lexer-spec vectors): a_expr/b_expr/c_expr, ParseParen and a minimal SELECT, with LR accounting, ordering keys and trigger policies. Exit: 100% on those nonterminals' LR-state probes, spec tests and YYMAXDEPTH boundary sentences. Nothing is frozen before it passes. If a probe class cannot be matched by hand-written procedures, stop and take the evidence to the user, because using tables would need a new U decision.” (2) Replace “expression grammar; the paren procedure.” with “expression grammar, including Typename (casts and typed literals need it); the paren procedure.” (3) In M3, delete “and type names” so the line ends “…JSON_TABLE, XMLTABLE).”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The designs that M0 is supposed to “materialize” exist only in planning transcripts. The `gram19-rd-spec` workflow returned only `{summary, uncovered, refuted, missingChecks}`. The cross-cut workflow returned only design sizes, risks and defect lists. The full chunk specs, designs, extra tests and corrections are only in `subagents/workflows/*/journal.jsonl`. Claude Code's transcript cleanup deletes those files (`cleanupPeriodDays`, default 30, not overridden in ~/.claude/settings.json). The review fixes have not been applied yet; they are applied only on export.",
+        "edit": "(1) Insert as the first M0 bullet: “  - **Day 1, before anything else**: export the full specs and reviews from `~/.claude/projects/C--Users-brar-dev-PostgreSQL-Parser/ac014b82-b19b-4513-9116-af6a969819be/subagents/workflows/*/journal.jsonl` into `docs/` and apply the review fixes. Check completeness: 743 nonterminals, 22 corrected procedures, 6 cross-chunk checks, 450 + 150 tests. If the journals are gone, re-run `gram19-rd-spec` with a step that writes `docs/grammar-spec/`.” (2) Replace “each adversarially reviewed and with the review fixes applied, are” with “each adversarially reviewed (the fixes are applied on export, M0 day 1), are”.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The grammar spec is declared normative, but its 450 + 150 tests and 22 corrections were checked only against the reviewers' Python LALR simulations. The chunk-1 reviewer wrote: “I could not build PostgreSQL because plan mode forbids it”. Chunk 3's harness used a simplified lexer: for U&'' UESCAPE it keeps only the U&'' text, it models few lexer errors, and it produces no NOTICEs. Wrong expectations in the spec would pull the implementation away from PostgreSQL, and the plan does not say which source wins when they disagree.",
+        "edit": "(1) Replace “materialized into `docs/` in M0 and are normative for implementation:” with “materialized into `docs/` in M0 and are normative for implementation, except where the real oracle disagrees: then the oracle wins and the doc is corrected in the same change:”. (2) Replace “No expected test outcome was wrong.” with “No expected test outcome was wrong in that simulation, which had a simplified lexer and approximate positions. M0 re-records every spec test and lexer vector on the real oracle before the docs are used.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The target is a moving branch with no pinned commit. Between REL_19_BETA1 and today's REL_19_STABLE head, gram.y lost about 900 lines to reverts as late as 2026-09-15: SQL/PGQ, FOR PORTION OF, CREATE SCHEMA object types, MERGE/SPLIT PARTITION and GROUP BY ALL. (No parser files changed after BETA4.) Minor releases after GA also change the grammar: REL_16 added `SeqOptElem: LOGGED | UNLOGGED` and re-forbade `_` in `$n` after 16.0. The worktree tracks `origin/REL_19_STABLE`, and the oracle stamp covers only the commit, not the tool versions. `wsl.exe` is called without a distro, and the machine also has Ubuntu-24.04 and docker-desktop installed.",
+        "edit": "(1) Under “- **100% syntax-compatible with PostgreSQL 19** (`origin/REL_19_STABLE`, 19beta4).” add: “  - **Pinned**: one recorded commit (`refs/REL_19.commit`) feeds the worktree, the oracle, GrammarTools and the vendored files. At each milestone start, a drift check diffs gram.y, scan.l, parser.c, kwlist.h and psqlscan.l against origin. Any change re-runs GrammarTools (which asserts the Established facts), re-records the oracle and updates the affected spec chunks before work continues. Re-pin to `REL_19_0` when it is tagged.” (2) Replace “worktree add ../postgresql-19 origin/REL_19_STABLE” with “worktree add ../postgresql-19 <pinned commit>”. (3) Replace “A stamp tracks the build;” with “A stamp tracks the commit, the bison/flex/gcc versions, the configure flags and the patches, and a mismatch fails until the build is re-stamped deliberately;”. (4) Replace “`wsl.exe --exec`” with “`wsl.exe -d Ubuntu-26.04 --exec`”.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The rule “New syntax nodes arrive only with a new major” conflicts with following REL_19_STABLE, because PostgreSQL minor releases do add syntax. For example, commit b8b175a4c89 added two `SeqOptElem` alternatives after 16.0. With a closed `SyntaxNode` and frozen categories, such a back-patch cannot be represented without a breaking change unless the node model plans for it.",
+        "edit": "After “with a new major, because exhaustive switches in consumer code break otherwise.” append: “Within a major, fixes and back-patched syntax add optional slots, tokens or alternatives inside existing node types, never subtypes. Option-list elements (DefElem-style alternatives) are therefore modeled generically, as keyword tokens plus an optional value. Each release records the REL_19_STABLE commit it matches.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The Abstractions stable tier freezes at M2 and ships as 1.0 at M9. It includes the storage-free kernel that the core's public tree types build on, but no implementation outside the core exists until M10a/M10b. If a kernel flaw shows up then, it forces Abstractions 2.0 and a breaking change in the core. The rule that the package major equals the PostgreSQL major forbids that within 19.x. `SourceMap` would also freeze before M6 implements it.",
+        "edit": "(1) Replace “**Stable tier** (frozen at M2; 1.0 ships with core v1)” with “**Stable tier** (frozen at M2 once a test-only toy language in a separate assembly, PlPythonLite's lexer plus a flat tree, passes the core's kernel conformance tests; `SourceMap` freezes only after M6 implements it; 1.0 ships with core v1)”. (2) Replace “Then the generator, the tree API and the stable tier of Abstractions are frozen at an API review.” with “Then the generator, the tree API and the stable tier of Abstractions are frozen at an API review, after the toy-language kernel check. Later changes need an API-review entry, and stay possible until M9 because only previews ship before then.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "The plan defers the conflict between the `ExtensionSyntaxNode` seam and separate embedded trees to v2. But `SyntaxNode` is closed and its membership freezes for 19.x, so a v2 that needs the seam would break v1 users. That contradicts the U constraint that v1's public API must not block v2.",
+        "edit": "Replace “Open conflict to resolve in v2: the design's `ExtensionSyntaxNode` seam versus the PL design's separate embedded trees.” with “Open conflict, to be resolved at the M2 API review rather than in v2, because a closed `SyntaxNode` cannot gain the seam within 19.x: the design's `ExtensionSyntaxNode` seam versus the PL design's separate embedded trees. Either v1 reserves the member, or v2 commits to separate trees.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "M0 and M3–M8 have no exit criteria. M2's “trace-selected subset” is never defined. The plan does not say whether known diffs are allowed before M9. Nothing re-plans the 743-nonterminal port once a real porting rate is known, and nothing allows M3–M8 to run in parallel.",
+        "edit": "(1) After “## Milestones (each ships its area's checks, structural traces, probes, mutants and depth suites)” insert: “- **Exit rule (M1–M8)**: 100% on the milestone's gate set, except `known-diffs.tsv` entries, each with an issue (M9 empties the file). GrammarTools computes the gate sets. A record, probe or sentence belongs to the earliest milestone whose nonterminals cover both its oracle trace up to the first error and the items of its error state. A shared nonterminal belongs to the earliest milestone that needs it. After M2, M3–M8 are re-estimated from M2's measured porting rate and may run in parallel on this map.” (2) Replace “100% on the trace-selected subset” with “100% on the M2 gate set”. (3) Append to M0: “  - **Exit**: the smoke tests pass, or a fallback is chosen; the oracle self-test passes; GrammarTools re-derives the Established facts from the oracle build as assertions; every spec test and lexer vector is recorded on the real oracle and the docs agree; the corpus is recorded; and re-recording a sample, also through the native-Linux host (for example a container), is byte-identical.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "major",
+        "issue": "M0 builds the full psql-19 emulator only to extract the corpus. That is unnecessary: any split is a valid oracle input. The emulator also cannot reproduce interpolation that happens at run time, such as psql variables set by gset or backquotes. The capture build, currently “optional”, records the exact texts with their settings. It is also the only planned source for the TYPE_NAME and PL/pgSQL-mode corpus that M8 needs. M0 gates everything else, so moving the emulator to M9 shortens the critical path.",
+        "edit": "(1) Replace “**Optional capture build**” with “**Capture build** (M0; the corpus source; each record carries its mode, `backslash_quote` and client encoding)”. (2) Replace “The psql emulator, corpus extraction, `.pgo` recording and reporting.” with “Corpus extraction from the capture build, plus a simple splitter for the docs and tutorial; `.pgo` recording and reporting.” (3) Replace “tuning; the script API.” with “tuning; the script API, including the exact psql-19 emulator (moved from M0) gated against the capture.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Keying trigger policies by (production, alternative) is not enough. A read-only bison 3.8.2 run on REL_19 gram.y shows 183 rules that Bison reduces both in consistent states, where it reads no lookahead, and in states that read one. Four of them matter here: the check-bearing `RoleId: RoleSpec` (1 consistent and 3 lookahead states) and the ε-rules `OptSchemaEltList`, `ColQualList` and `ConstraintAttributeSpec`. For these rules, whether a check fires before or after the next token's lexer errors, NOTICEs and depth pushes depends on the call site.",
+        "edit": "Replace “`Lookahead` or `LastShifted`, derived from `gram.output`'s consistent states.” with “`Lookahead` or `LastShifted`, derived from `gram.output`'s consistent states. Where Bison reduces a rule in both kinds of state, the policy is keyed per call site. GrammarTools lists these rules and asserts the list; today the check-bearing and ε-rules among them are `RoleId: RoleSpec`, `OptSchemaEltList`, `ColQualList` and `ConstraintAttributeSpec`.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "The roslyn main branch lists unions, closed hierarchies, extension indexers, labeled break/continue and collection-expression arguments under C# 15, and SDK 11.0.100-rc.1.26425.128 is installed. Still, the plan has no fallback if rc.1 lacks a feature or GA changes one, and no step for moving from the RC to GA. BenchmarkDotNet and xunit.v3 on net11.0 are first used at M2, including the NativeAOT toolchain. “Roslyn pinned to the SDK compiler” may need a prerelease Microsoft.CodeAnalysis package that nuget.org does not have.",
+        "edit": "(1) Replace “Scaffolding and the C# 15 smoke test (union, closed, `with()`, extension indexer, labeled break).” with “Scaffolding and the C# 15 smoke test (union, closed, `with()`, extension indexer, labeled break), compiled through the generator into a second assembly and run under JIT and NativeAOT, plus xunit.v3 and BenchmarkDotNet (JIT and NativeAOT toolchains) on net11.0. Fallbacks: `[Union]` becomes the same struct without the attribute, `closed` becomes abstract bases with internal constructors plus a generated exhaustiveness test, and labeled break becomes `goto`. global.json moves to the 11.0.100 GA SDK when it ships.” (2) Replace “Roslyn pinned to the SDK compiler” with “referencing the oldest published Microsoft.CodeAnalysis that has partial properties (it reads no C# 15 symbol APIs)”.",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "Noise on shared CI runners swamps a ±10% throughput gate, so it will either fail at random or be ignored. Only the allocation and operation-count checks are deterministic.",
+        "edit": "Replace “CI gates: ±10% throughput, and any allocation regression fails.” with “CI gates: any allocation or operation-count regression fails, since both are deterministic. Throughput (±10%, median of 3 runs) is gated only on the recorded reference machine; shared runners report it without failing.”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "`TokenData` as listed cannot be 16 bytes. int Start + int Length + ushort Kind + uint Flags + int Aux comes to 18 bytes and pads to 20, which makes the token table 25% larger than planned.",
+        "edit": "Replace “**`TokenData`** is 16 bytes: `Start`, `Length`, `ushort Kind`, `uint Flags`, `int Aux`.” with “**`TokenData`** is 16 bytes: `int Start`, `int Length`, `ushort Kind`, `ushort Flags`, `int Aux` (a size test pins it).”",
+        "needsUserDecision": false
+      },
+      {
+        "severity": "minor",
+        "issue": "M1's “perf gate against a non-generic prototype” means building a throwaway lexer just for comparison. Yet M1 records no lexer throughput number, even though the eager lexer and the TokenData layout are fixed from M1 on. Without one, the first performance data arrives only at M2.",
+        "edit": "Replace “with a perf gate against a non-generic prototype;” with “measured by the M1 lexer benchmark (MB/s and B/token recorded at M1 exit against the ≥ 300 MB/s estimate);”.",
+        "needsUserDecision": false
+      }
+    ]
+  }
+]
