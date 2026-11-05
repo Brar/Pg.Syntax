@@ -10,6 +10,7 @@ because the Claude Code session storage it came from is deleted after `cleanupPe
 | [`research/`](research/README.md) | Verbatim reports of the four research agents: Roslyn parser architecture, gram.y porting hazards, SQL test corpora, plan critique. |
 | [`workflows/`](workflows/README.md) | Every agent result of the five planning workflows (raw JSON plus a verbatim Markdown rendering), the workflow scripts, and the values they returned. |
 | [`../../tools/planning/extract_planning_knowledge.py`](../../tools/planning/extract_planning_knowledge.py) | The deterministic script that produced `research/` and `workflows/` from the session storage. |
+| [`m0-step2/`](m0-step2/README.md) | The record of M0 step 2 (2026-11-05), which wrote the normative docs: how it ran, and the briefs and reports of the ten agents that applied the reviews. |
 
 ## The five workflows
 

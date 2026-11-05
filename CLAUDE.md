@@ -31,7 +31,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **Next**: M0 step 3: bootstrap, scaffolding and the C# 15 smoke test (plan, M0). The user answered the step 2
   questions on 2026-11-05 (`docs/planning/decisions.md`); the items for the M2 API review remain open there.
 - No source code, solution, build or tests exist yet. When they do, add the build, test and single-test commands here.
-- Grammar-spec completeness check (needs `refs/postgresql`): `python tools/planning/m0_step2.py check`.
+- Doc checks: `python tools/planning/m0_step2.py check` (grammar-spec completeness; needs `refs/postgresql`) and
+  `python tools/planning/lint_markdown.py <files>` (GitHub rendering).
+- Resume: the last session is `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude --resume
+  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). Its record is in
+  `docs/planning/m0-step2/`, and the raw transcripts are backed up in the gitignored `artifacts/m0-step2-archive/`.
 
 ## Non-negotiables (from the plan)
 
