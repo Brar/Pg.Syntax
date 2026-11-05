@@ -28,8 +28,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 
 - **Planning is complete; M0 steps 1 and 2 are done**: the plan and knowledge base are committed, and the normative
   `docs/design/*.md` and `docs/grammar-spec/` are written with all review fixes applied (2026-11-05).
-- **Next**: M0 step 3: bootstrap, scaffolding and the C# 15 smoke test (plan, M0). Open questions from step 2 (six
-  for the user) are in `docs/planning/decisions.md`, "Open questions from M0 step 2".
+- **Next**: M0 step 3: bootstrap, scaffolding and the C# 15 smoke test (plan, M0). The user answered the step 2
+  questions on 2026-11-05 (`docs/planning/decisions.md`); the items for the M2 API review remain open there.
 - No source code, solution, build or tests exist yet. When they do, add the build, test and single-test commands here.
 - Grammar-spec completeness check (needs `refs/postgresql`): `python tools/planning/m0_step2.py check`.
 
@@ -46,7 +46,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - The editable Roslyn-style tree is a documented potential v2 only.
   - The public API never exposes storage (token indices, internal structs).
 - **Stability**: linear time, no recursion over the tree in library code, no stack overflow, and no exception escapes
-  except `OperationCanceledException` on cancellation.
+  except `OperationCanceledException` on cancellation. This covers all SQL text and tree navigation; API misuse (null
+  arguments, out-of-range spans, invalid registrations) throws the standard argument exceptions.
 - `.pgo` golden files are written only by the OracleRunner tool; never hand-edit them.
 
 ## Reference checkouts (`refs/`, gitignored)

@@ -44,6 +44,14 @@ matters.
 | Text layer: CRLF/CR/LF only; UTF-16 positions with UTF-8/UTF-32 conversions | P (v2 design) | 2026-10-02 |
 | No library recursion over trees; `EquivalenceMode`; package major tied to the PostgreSQL major, with closed categories frozen per major | P/R (v2 design + reviews) | 2026-10-02 |
 | M2 begins with a spike (expressions, parens, minimal SELECT) with a stop-and-ask exit; the capture build is the M0 corpus source | R (final review) | 2026-10-02 |
+| Huge inputs: a literal whose buffered bytes reach 512 MiB fails as in PostgreSQL (literal-buffer limit); queries of 1 GiB or more are outside the input domain | U | 2026-11-05 |
+| "No exception escapes" covers all SQL text and all tree navigation; API misuse (null arguments, out-of-range spans, invalid registrations, a core-version mismatch) throws the standard argument exceptions before any work; out-of-memory inside `Parse` becomes a diagnostic through the top-level guard | U | 2026-11-05 |
+| PL non-goals: no code execution, I/O or live-catalog access by default; no semantic analysis beyond what validators check syntactically; no sandboxing of providers (trusted in-process code, best-effort containment) | U | 2026-11-05 |
+| Oracle corpus: pg_dump of the regression database only, no pg_dumpall | U | 2026-11-05 |
+| Fuzz data: the fixed-seed token mutants (about 20k) are committed in full; larger campaigns as seeds plus minimized findings | U | 2026-11-05 |
+| The M9 script gate and the `reportErrorPosition` `.out` comparison run in the nightly oracle tier | U | 2026-11-05 |
+| Diagnostic severities stay Error/Warning/Notice; library advice is marked by Layer = Advisory and `IsPostgresCompatible = false` | U | 2026-11-05 |
+| Whether the PL conformance kit (`Pg.Syntax.Testing`) ships for third-party authors: decided at M10b | U (deferral) | 2026-11-05 |
 
 ## Superseded decisions (kept for the record)
 
@@ -112,6 +120,18 @@ Then:
 - "The first step should be to persist the plan itself and all the other knowledge … and commit it to git."
 - "I just installed the .NET SDK … it needs a computer restart … we should pause the implementation at some point."
 
+### 2026-11-05: questions from M0 step 2
+| Question | Options offered | Answer |
+|---|---|---|
+| Q1: literals of 512 MiB or more and queries of 1 GiB or more, which PostgreSQL cannot handle | Emulate the literal limit (recommended) · Emulate neither · Emulate both | **Emulate the literal limit**; queries of 1 GiB or more are outside the input domain |
+| Q2: does "no exception escapes" cover API misuse and out-of-memory? | Misuse may throw (recommended) · Nothing escapes, ever · Misuse and OOM may throw | **Misuse may throw** |
+| Q3: the PL design's proposed non-goals | Multiple choice: no execution/I/O/catalog · no deep semantic analysis · no provider sandboxing | First "What do you suggest?"; Claude recommended confirming all three, and the user then **selected all three** |
+| Q4: replay pg_dumpall in the oracle corpus? | pg_dump only (recommended) · Add pg_dumpall too | **pg_dump only** |
+| Q5: committed fuzz data | Mutants in full, campaigns as seeds (recommended) · Seeds only, everywhere | **Mutants in full, campaigns as seeds** |
+| Q6: where the checks that need `refs/` run | Nightly oracle tier (recommended) · Commit the scripts only · Commit scripts and `.out` files | **Nightly oracle tier** |
+| Q7: ship the PL conformance kit for third-party authors? | Decide at M10b (recommended) · Ship it with M10b · Keep it internal | **Decide at M10b** |
+| Q8: severities for library-only diagnostics | Keep the plan's three (recommended) · Add a Suggestion severity · Decide at the M2 API review | **Keep Error/Warning/Notice** |
+
 ## Open questions from M0 step 2 (2026-11-05)
 
 Writing the normative docs (`docs/design/`, `docs/grammar-spec/`) surfaced these. Nothing here is decided; the docs
@@ -119,18 +139,8 @@ mark each place.
 
 ### For the user
 
-| # | Question | Where | Claude's recommendation (P) |
-|---|---|---|---|
-| Q1 | PostgreSQL fails with an allocation error for a literal of 512 MiB or more (its literal buffer doubles past MaxAllocSize) and cannot receive a query of 1 GiB or more. The raw design leaves both "not emulated", but 100% accept/reject has no such exception (a scope cut). | `lexer.md` §5.2, risks | Emulate the literal-buffer limit (deterministic, a length check in the literal routines); document the ≥ 1 GiB query limit as outside `raw_parser`'s input domain. |
-| Q2 | Does "no exception escapes except `OperationCanceledException`" also cover API misuse (`ArgumentNullException` for null text, out-of-range spans, invalid PL registrations, a core-major mismatch) and `OutOfMemoryException`? | `syntax-tree.md` §5.3, `pl-plugins.md` | The rule covers every input text and all tree navigation; caller programming errors throw the standard argument exceptions before any parsing; OOM is documented as not contained. |
-| Q3 | Confirm the PL design's non-goals (P): no code execution, I/O or catalog access by default; no semantic analysis beyond what validators do syntactically; no sandboxing (providers are trusted in-process code). The plan states only the grammar-dialect boundary. | `pl-plugins.md` §2 | Confirm; they match the plan's opt-in, post-parse host. |
-| Q4 | The oracle review asked to replay `pg_dumpall` too; the design replays only `pg_dump` of the regression database (the plan names pg_dump/deparse), because `pg_dumpall` collides with existing roles and databases. | `oracle.md` §4 | Accept; add `pg_dumpall` later if a role-free variant is needed. |
-| Q5 | Fuzzing: the design commits the fixed-seed token mutants in full (`fuzz/mutants.pgo`, about 20k records) and larger campaigns only as seeds plus minimized findings. Is that the intended reading of the plan? | `oracle.md` §6 | Yes. |
-| Q6 | The M9 SqlScript gate and the `reportErrorPosition` check need PostgreSQL source files from `refs/`, which `dotnet test` must not need. The design puts both in the nightly oracle tier; the alternative is committing those scripts. | `oracle.md` §7 | Nightly tier. |
-
-Later, not urgent: whether `Pg.Syntax.Testing` (the PL conformance kit) ships for third-party PL authors (the plan
-does not pack it; decide by M10b), and whether library-only diagnostics need a severity besides Error/Warning/Notice
-(the plan's set stands; revisit at the M2 API review).
+All eight were answered on 2026-11-05: see the decision log and "2026-11-05: questions from M0 step 2"
+above. Q7 (shipping the PL conformance kit) is deferred to M10b.
 
 ### For the M2 API review (recorded, not decided)
 - The `ExtensionSyntaxNode` seam versus separate embedded trees (already open in the plan).

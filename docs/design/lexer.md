@@ -431,6 +431,9 @@ The remaining ASCII chars and the `$` fallbacks become `OtherCharacterToken`. Th
 | N-02 | NOTICE truncation of a UIDENT after de-escaping | 42622 | — | — | |
 | P-01 | `syntax error` (Bison) | 42601 | lookahead token | §7.5 | |
 | P-02 | `memory exhausted` (Bison stack beyond YYMAXDEPTH=10000) | 42601 | current yylloc | token text | |
+| A-01 | `invalid memory alloc request size 1073741824` | XX000 | none | — | |
+
+A-01 (decided by the user, 2026-11-05) reproduces PostgreSQL's literal-buffer limit. scan.l's `addlit` and `addlitchar` grow the buffer to the next power of two that holds the literal plus its NUL, so once a literal's buffered bytes would reach 2^29 = 536,870,912, the next size (2^30) exceeds `MaxAllocSize` and `repalloc` raises A-01. Buffered bytes are the UTF-8 bytes appended to `literalbuf`: E'' escapes already decoded, doubled quotes collapsed, across all continuation segments. The error is an `elog` at that literal, without a cursor position; M0 step 6 confirms the message, SQLSTATE and timing on the oracle.
 
 N-01 and N-02 have severity Notice and never count as the first error. They are reported only if PostgreSQL would reach them (§8.3).
 
@@ -439,7 +442,7 @@ These are unreachable under the assumptions above:
 - the `hexval` elog
 - `pg_unicode_to_server` errors
 - flex fatal errors
-- palloc limits (a literal of 512 MiB or more, or a query of 1 GiB or more, where PostgreSQL fails with an allocation error). **Open, needs a user decision:** the design leaves these limits unemulated, but the plan's 100% accept/reject has no such exception. Until it is decided, they are not emulated.
+- a query of 1 GiB or more: PostgreSQL cannot receive one, so it is outside the input domain and parses normally, with no compatibility promise (decided by the user, 2026-11-05). The literal-buffer limit, by contrast, is reproduced (A-01).
 
 ### 5.3 Recovery tokens (our extension; PostgreSQL stops at the first error)
 
@@ -1244,7 +1247,7 @@ Inputs are JSON string literals with escapes, written in the vector notation of 
 - The exact first diagnostic depends on the parser supplying correct raise points. A RaiseIndex taken from the RD cursor's Peek(n), or ignoring Bison's no-lookahead default reductions, produces wrong ordering whenever a lexer error immediately follows. This needs a table of consistent states generated from the oracle build's `gram.output`.
 - Messages can legitimately contain invalid UTF-8 (L-09 on a non-ASCII char), raw newlines and control chars. If the oracle does not sanitise messages deterministically (for example, invalid sequences to U+FFFD), the recorded expectations will flake.
 - Eager lexing finds diagnostics that PostgreSQL never reaches. Any consumer that takes the lexer's first diagnostic instead of the ordering key, or `SyntaxTree.FirstError`, will report the wrong error.
-- Huge inputs (open, needs a user decision; see §5.2): PostgreSQL fails with an allocation error for literals of 512 MiB or more and for queries of 1 GiB or more, and the design does not emulate this. Byte-offset arithmetic must be overflow-safe (long or saturating).
+- Huge inputs (decided by the user, 2026-11-05; see §5.2): the literal-buffer limit is reproduced (A-01), and queries of 1 GiB or more are outside the input domain. Byte-offset arithmetic must be overflow-safe (long or saturating).
 - The UESCAPE representation (three core tokens exposed as one parser token plus structured trivia) complicates the token, trivia and position model. A mistake breaks round-trip or cursor positions.
 - Keyword drift: REL_19 kwlist.h has exactly 499 entries. The drift test derives its expectations from kwlist.h, not from a constant. Retargeting to PG20 requires regenerating the table and re-running the drift test.
 - PostgreSQL's real raw-parse nesting limit is Bison's YYMAXDEPTH = 10000 ('memory exhausted at or near …', 42601). Reproducing the exact token at which it fires requires modelling LR stack depth, which threatens the 100% fuzz gate on pathological nesting.
@@ -1474,6 +1477,11 @@ Two review items of the grammar spec state lexer facts. Both agree with this fil
 - Quoted identifiers are truncated to NAMEDATALEN−1 bytes with a NOTICE and are not downcased, and UIDENT is truncated after de-escaping in the filter: §0, §4.10, §6.1, §7.2 step 5 (LV-167, LV-168). In scan.l, `<xd>{xdstop}` calls `truncate_identifier(ident, literallen, true)`, and `<xui>{dquote}` leaves truncation to parser.c.
 - SQL-standard string continuation merges the segments of `'…'`, `E'…'`, `B'…'`, `X'…'` and `U&'…'` into one SCONST, BCONST, XCONST or USCONST whose text includes the gaps: §4.8, §6.4 (LV-028, LV-030..LV-037, LV-044). scan.l does this through `<xb,xh,xq,xe,xus>{quote}`, `xqs` and `{quotecontinue}`.
   - Precision for the grammar spec's wording: only whitespace and `--` comments can sit in a gap, which must contain a newline. A `/* */` comment ends the string (LV-034, LV-148).
+
+### User decisions (2026-11-05)
+
+The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
+- Q1: the literal-buffer limit is reproduced (§5.2, A-01); queries of 1 GiB or more are outside the input domain.
 
 ---
 

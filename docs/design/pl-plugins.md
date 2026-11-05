@@ -252,7 +252,7 @@ Goals:
 - **G6** Zero cost when unused; AOT- and trim-safe; no reflection.
 - **G7** Robust against faulty providers.
 
-Non-goals (design proposals, P; the plan states only the first, the grammar-dialect boundary):
+Non-goals (decided by the user, U, 2026-11-05; the plan also states the first, the grammar-dialect boundary):
 - outer-grammar dialects;
 - executing code, doing I/O, or accessing the catalog by default;
 - semantic analysis beyond what validators do syntactically;
@@ -1457,7 +1457,7 @@ public static class PlPgSqlLanguage
 
 ## 21. Open questions
 1. **pg_dump output.** By default, with `check_function_bodies = off`, body diagnostics are FirstCall and outside the default scope; this is PostgreSQL-equivalent. Linters opt in with `SettingOverrides` or `DiagnosticScope.Deferred`. Recommended: keep this. The plan adopts it (a P/R item, not a user decision).
-2. **Ownership of other PLs.** Should PL/Python, PL/Perl and PL/Tcl be first-party milestones after M10b, or be left to third parties with the kit? (The plan does not pack the kit.)
+2. **Ownership of other PLs.** Should PL/Python, PL/Perl and PL/Tcl be first-party milestones after M10b, or be left to third parties with the kit? (The plan does not pack the kit; whether it ships for third parties is decided at M10b, U, 2026-11-05.)
 3. **Advisory layer.** Should it ship with the PL host (M10a), or after M10b?
 4. **`ExtensionSyntaxNode` seam** (open conflict in the plan, settled at the M2 API review): does v1 reserve the seam in the closed `SyntaxNode`, or does v2 commit to the separate embedded trees this file uses (§12)?
 
@@ -1672,6 +1672,14 @@ Places changed so the design agrees with [`docs/plan.md`](../plan.md), beyond th
 - §3.1, §19, §21: "Later (after M11)" → "Later still (after M10b)", and the M9 "draft provider guide" becomes the plan's later plugin author's guide; open question 3 now asks M10a versus after M10b (plan: M10b).
 - §21: open question 1 notes that the plan already adopts the pg_dump behaviour, as a P/R item (plan: Pluggable procedural languages, Layers, phases and positions).
 - §13, §14, §18: milestone labels M6/M10 → M10a/M10b for the built-ins, presentation, Utility checks, kit and PL/pgSQL (plan: M10a, M10b).
+
+### User decisions (2026-11-05)
+
+The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
+- Q2: "no exception escapes" covers all SQL text and tree navigation; API misuse, such as an invalid registration or a core-major mismatch, throws the standard argument exceptions (§9, §16, §17).
+- Q3: the non-goals in §2 are decided (U).
+- Q7: whether the conformance kit (`Pg.Syntax.Testing`) ships for third-party authors is decided at M10b (§21).
+- Q8: the severities stay Error/Warning/Notice; library-only advice is marked by Layer = Advisory and `IsPostgresCompatible = false` (§4, §17; PR-D19).
 
 ---
 

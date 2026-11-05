@@ -2149,7 +2149,7 @@ EVENT  := '!' (NOTICE|WARNING|ERROR) ' ' SQLSTATE ' ' CURSORPOS ' ' ESC '\n'
 - **`StructuralTests`:** the projected reduction traces and stack heights against the committed trace data (section 6.9).
 - **`GrammarOracleTests`:** seeded generated inputs compared with the in-process grammar oracle. These need no recordings, and records with uncertain action or lexer outcomes are skipped. They are a screening aid: a pass never counts toward a gate or the agreement statistics, and a disagreement is triaged against the real oracle.
 - **Known differences:** `Oracle/known-diffs.tsv` (`id field since issue reason`). Listed mismatches are expected; a listed id that starts matching fails the test, so the list cannot rot. Milestone gates (M1–M8) require 100% on the gate set except listed entries, each with an issue; M9 empties the file (plan, exit rule).
-- **Test aid** (plan, Verification 5): libpq's `reportErrorPosition` is ported, so whole `ERROR:`/`LINE n:`/caret blocks can be checked against the regress `expected/*.out` files. Those files live in `refs/`, so the check runs in the oracle tier (`OracleRunner verify --out`).
+- **Test aid** (plan, Verification 5): libpq's `reportErrorPosition` is ported, so whole `ERROR:`/`LINE n:`/caret blocks can be checked against the regress `expected/*.out` files. Those files live in `refs/`, so the check runs in the oracle tier (`OracleRunner verify --out`; decided by the user, 2026-11-05).
 
 ### 5.4 Re-recording
 
@@ -2345,7 +2345,7 @@ The expected message is `memory exhausted at or near "<tok>"` with 42601 at the 
 3. Send all disagreements, all uncertain results and a 2% random sample to `pgo_parse`, and **every** mutant to `pgo_lex` (hash mode at least), which catches lexer and filter bugs the screen shares.
 4. **Novelty filter:** keep mutants that hit a new (LR state, token class) pair or new C# code coverage.
 5. **Statistics** count only mutants validated by the real oracle (`~by pg`); a mutant that merely agrees with the grammar oracle counts for nothing.
-6. Committed: every minimized disagreement ever found (`regressions.pgo`), the fixed-seed token mutants that form the mutant gate set (`fuzz/mutants.pgo`, about 20k, all recorded by the real oracle), and the seeds of the larger campaigns (`fuzz/campaigns.json`: generator version, RNG seed, count). Larger campaigns are regenerated from their seeds (plan: fuzz corpora as seeds plus minimized findings).
+6. Committed: every minimized disagreement ever found (`regressions.pgo`), the fixed-seed token mutants that form the mutant gate set (`fuzz/mutants.pgo`, about 20k, all recorded by the real oracle), and the seeds of the larger campaigns (`fuzz/campaigns.json`: generator version, RNG seed, count). Larger campaigns are regenerated from their seeds (plan: fuzz corpora as seeds plus minimized findings; the user confirmed this split on 2026-11-05).
 
 ### 6.8 Minimization
 
@@ -2399,7 +2399,7 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 ### 7.4 CI tiers (plan, Verification 7)
 
 - **Every push** (GitHub-hosted runners): build and `dotnet test` without WSL or `refs/`, from the committed files only.
-- **Nightly or on demand** (the self-hosted runner, which has the oracle): re-recording (`verify`) and the drift check (`drift`), the fuzz campaigns, the throughput gate and the full benchmark suite with the `pgo_bench` baseline. The checks that need `refs/` run here too: the `SqlScript` gate (from M9, section 4.7a) and `verify --out` (section 5.3).
+- **Nightly or on demand** (the self-hosted runner, which has the oracle): re-recording (`verify`) and the drift check (`drift`), the fuzz campaigns, the throughput gate and the full benchmark suite with the `pgo_bench` baseline. The checks that need `refs/` run here too: the `SqlScript` gate (from M9, section 4.7a) and `verify --out` (section 5.3), as the user decided on 2026-11-05.
 
 ---
 
@@ -2871,6 +2871,13 @@ Changes made because the design, even after the review fixes, disagreed with `do
 - Appendix risks: the licence notice is `THIRD-PARTY-NOTICES.md`, not a notice in the Oracle folder (plan: Licensing and packages)
 - §0, §5.1, §6.0, §6.9: project names follow Pg.Syntax (`tests/Pg.Syntax.Tests`, `tests/Pg.Syntax.GrammarTools`, `src/Pg.Syntax/Scripting/`; `PGPARSER_TRACE` becomes `PGSYNTAX_TRACE`); the repository folder in paths and the WSL working directory `$HOME/pgparser` stay (plan: Solution layout; decision log, Pg.Syntax)
 - §2.2: the `errsource` examples cite gram.y lines at `PG_COMMIT`: 13578 for the `LIMIT #,#` check and 19367 for `multiple LIMIT clauses not allowed`. The design had 13575, which is no `ereport` line at the pin, and 19370, the last line of that `ereport`, while gcc 15 reports the line where the call starts. The other gram.y citations (924, and 15256 in the review) were checked and are lines at the pin (plan: Context, pinned commit)
+
+### User decisions (2026-11-05)
+
+The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
+- Q4: the corpus replays `pg_dump --schema-only` of the regression database only; `pg_dumpall` is not replayed (§1.5, §4.1; OR-M10).
+- Q5: the fixed-seed token mutants (`fuzz/mutants.pgo`, about 20k) are committed in full; larger campaigns as seeds plus minimized findings (§6.7).
+- Q6: the `SqlScript` gate and `verify --out` run in the nightly oracle tier (§5.3, §7).
 
 ---
 

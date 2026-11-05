@@ -954,7 +954,7 @@ void ExitRecursion() => _depth--;
 | NativeAOT (any of the above) | expected reliable | as above | as above | the M0 smoke test and the benchmarks run under NativeAOT |
 | browser-wasm (no threads) | may not report reliably | thread start fails | hard depth cap (platform default) and failed start → `StatementTooDeep` | not in the plan's CI |
 
-Walker hops (§5.4) need a thread too; what they do where none can be started is part of the open point in §5.3.
+Walker hops (§5.4) need a thread too. Where none can be started they must still not throw, because tree navigation never throws (U, §5.3); how they degrade is settled at the M2 API review.
 
 How this differs from Roslyn, which throws and degrades the whole file: we must accept everything PG accepts, so we retry rather than degrade. Exceptions are not used for control flow.
 
@@ -973,7 +973,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 - The parser never throws on content.
 - `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`.
 - **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K tokens or 1K statements, and while waiting for a large-stack permit.
-- **Open, for the user**: the design also let `ArgumentNullException`/`ArgumentOutOfRangeException` escape for API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) and `OutOfMemoryException`. The user's rule as worded allows only `OperationCanceledException`, so whether usage errors may throw has to be confirmed before the M2 API freeze. Until then, nothing here relies on it.
+- **API misuse and out-of-memory** (decided by the user, U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) throws the standard `ArgumentNullException`/`ArgumentOutOfRangeException` before doing any work. `OutOfMemoryException` inside `Parse` is caught by the top-level guard and becomes the internal-error diagnostic; elsewhere it may escape.
 - **Linear time**:
   - single-pass lexer;
   - O(1) bracket jumps in recovery;
@@ -1820,7 +1820,7 @@ The design predates several decisions the plan records. These places were change
 - §4.7: cascade suppression applies only to recovery errors (plan: Parser: Recovery).
 - §4.8: `StopAtFirstError` uses a virtual EOF at the earliest key (plan: Diagnostics and error ordering).
 - §5.1: the worker contract; the shared re-entrant executor that never waits for a slot while holding one; the hard depth cap and the stack probe at Parse entry; thread-less degrade (plan: Parser: C# stack safety; Pluggable procedural languages: Host runtime).
-- §5.3: only `OperationCanceledException` escapes (U). The design also let `ArgumentNullException`, `ArgumentOutOfRangeException` and `OutOfMemoryException` escape; that is left as an open point for the user. Doubling tests use deterministic operation counters (plan: user decisions; Verification 5).
+- §5.3: only `OperationCanceledException` escapes (U). The design also let `ArgumentNullException`, `ArgumentOutOfRangeException` and `OutOfMemoryException` escape; the user decided on 2026-11-05 that API misuse may throw the standard argument exceptions (§5.3). Doubling tests use deterministic operation counters (plan: user decisions; Verification 5).
 - §5.4: the plan's list of non-recursive algorithms; public walkers guard their depth and hop (plan: API shape decisions).
 - §6.1, §6.3, §6.4: no per-token heap objects and a B/node budget fixed at M2 (was ≤ 64 B/token); targets set from the M1 and M2 measurements; the plan's columns (statements/s, ns/token, B/node), retained heap per KB, GC/JIT/R2R/AOT configurations, end-to-end cases, the OLTP and TPC-DS corpora (EULA first), the `pgo_bench` baseline, deterministic CI gates with throughput gated only on the reference machine, README publication, v1 results as the v2 baseline (plan: Verification 6). TV-039 uses the operation counters.
 - §7: the position tables and trivia caches use the same `Interlocked` pattern; `LineMap` covers the whole text (plan: Syntax tree, v1).
@@ -1845,6 +1845,12 @@ Changes made so this document agrees with the other normative documents, which o
 - §8: namespaces follow pl-plugins.md's rename (`Pg.Syntax.Syntax` for the tree types and the kernel, `Pg.Syntax.Text`, `Pg.Syntax.Diagnostics`). The remaining difference, pl-plugins.md's `SourceText Text` and `GetLines` versus this document's `string Text`, `TextSpan Span` and `LineMap`, is recorded in §8 as open for the M2 API review.
 - §1.6: how the kernel's token-returning members (e.g. `FindToken`) map onto the core's `SyntaxToken` struct, which covariance cannot express, is recorded as fixed with the kernel API at the M2 API review.
 - [v2-editable-tree.md](v2-editable-tree.md)'s Status section: v1 keeps `EquivalenceMode`, the `TokenValue` union (P), the Abstractions `Diagnostic` record, `SyntaxList.AsSpan`, and the plan's six NameCategory values without the v2 design's RoleId. This document agrees; nothing changed.
+
+### User decisions (2026-11-05)
+
+The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
+- Q2: "no exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions; out-of-memory inside `Parse` becomes the internal-error diagnostic (§5.3).
+- Q8: the severities stay Error/Warning/Notice (the Diagnostic record of `pl-plugins.md` §4).
 
 ---
 

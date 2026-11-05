@@ -29,6 +29,10 @@ User decisions (U rows in the decision log):
 - **High-performance and extremely stable**: linear time, no per-token heap allocations, no stack overflow, and no
   exception escapes. The one documented exception is `OperationCanceledException` when the caller cancels through a
   `CancellationToken`. Benchmarks report allocations as well as speed.
+  - Scope (U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (null arguments,
+    out-of-range spans, invalid registrations, a core-version mismatch) throws the standard argument exceptions
+    before doing any work. Out-of-memory inside `Parse` becomes an internal-error diagnostic through the top-level
+    guard; elsewhere it may escape.
 - **Project identity**:
   - Name **Pg.Syntax**, a neutral name, because PostgreSQL's trademark policy requires approval for names using the
     mark. Packages: `Pg.Syntax`, `Pg.Syntax.Abstractions`, `Pg.Syntax.PlPgSql`, plus `Pg.Syntax.Generators`
@@ -148,7 +152,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - TPC-H/TPC-DS query texts stay out of the repo until their EULA is checked.
 - **Packages** (the root namespace is `Pg.Syntax`):
   - Shipped: `Pg.Syntax.Abstractions` 1.x, `Pg.Syntax` 19.x, `Pg.Syntax.PlPgSql` 19.x (M10b).
-  - Dev-only: Generators. Not packed: Testing and the tools.
+  - Dev-only: Generators. Not packed: Testing and the tools. Whether the PL conformance kit in Testing ships for
+    third-party PL authors is decided at M10b (U, 2026-11-05).
   - All shipped packages use package validation against the previous release.
 
 ### Syntax tree, v1: source-backed and read-only (scope decided by the user 2026-10-02; design items are P/R, see the decision log)
@@ -272,6 +277,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - Text after the first U+0000 is invisible to PostgreSQL (C-string semantics). It becomes trivia plus a library
     warning.
   - Lone surrogates are treated as U+FFFD with a warning.
+  - Huge inputs (U, 2026-11-05): a literal whose buffered bytes reach 512 MiB fails as in PostgreSQL, whose literal
+    buffer cannot grow past `MaxAllocSize` (`invalid memory alloc request size 1073741824`, XX000, no cursor).
+    Queries of 1 GiB or more are outside the input domain, because PostgreSQL cannot receive them.
   - UTF-8 byte lengths are used only where PostgreSQL counts bytes: NAMEDATALEN, the UESCAPE `strlen`,
     `str_udeescape` positions, E'' validation, the L-09 lead byte.
   - A `str_udeescape` position inside a character gives 22021, as in PostgreSQL 19 (F-06).
@@ -307,6 +315,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 - **Diagnostic record** (the Abstractions stable-tier type): Id, Severity (Error/Warning/Notice), SqlState, Message,
   Detail, Hint, Location (span), `PostgresPosition` (Kind None|Cursor|Internal; 1-based code points), Layer, Phase,
   IsPostgresCompatible, Expected.
+  - The severities stay Error/Warning/Notice (U, 2026-11-05): library-only advice is marked by Layer = Advisory and
+    `IsPostgresCompatible = false`, not by a severity of its own.
 - **Diagnostic cap**: a bounded heap that never drops anything keyed at or before the FirstError.
 - **`StopAtFirstError` mode** uses a virtual EOF at the earliest key.
 
@@ -453,6 +463,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - PL/Perl: one-line `sub { }`, with its always-on pseudo-type checks.
   - PL/Tcl: `proc`, with no validator or inline handler.
   - Oracle-like PLs with string bodies fit. Grammar dialects such as Oracle's `IS BEGIN … END` DDL are out of scope.
+- **Non-goals** (U, 2026-11-05): by default, no code execution, I/O or live-catalog access; no semantic analysis
+  beyond what validators check syntactically; no sandboxing of providers (they are trusted in-process code, and
+  containment is best effort).
 - **AOT**: explicit registration (`registry.AddPlPgSql()`) and no reflection.
   `[assembly: ProceduralLanguageProvider]` feeds opt-in generated registration and a separate non-AOT loader.
 - **Verification**:
@@ -465,7 +478,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 
 ### Script API (psql scripts)
 - **Splitting**: the exact psql-19 emulator (the `psqlscan.l` and `mainloop.c` rules) lives in the product's
-  `Scripting/`. It is gated against the capture build in M9.
+  `Scripting/`. It is gated against the capture build in M9, in the nightly oracle tier (U, 2026-11-05).
   - `;` ends a statement at paren and begin depth 0.
   - BEGIN/CASE/END are counted only at paren depth 0, after `CREATE [OR REPLACE] FUNCTION|PROCEDURE`.
   - COPY FROM STDIN data blocks, `\;`, the `\g` family, empty-line and BOM handling, and whole-line meta-commands
@@ -521,7 +534,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
    - The capture build's installcheck records (regress, isolation, plpgsql, contrib, modules).
    - Whole extension scripts with substitutions, `catalog/*.sql`, and the tutorial and docs (a simple splitter).
    - `SELECT <expr>` from the func docs.
-   - A pg_dump/deparse of the regression database.
+   - A pg_dump/deparse of the regression database (pg_dump only, not pg_dumpall; U, 2026-11-05).
 4. **Golden files**:
    - One `.pgo` file per source, records keyed by content hash.
    - Provenance per record: only real-oracle records count.
@@ -532,7 +545,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      data (`gram.tables.json.gz`, `gram.output.gz`, trace data for the structural gates).
    - Oracle builds and triage stay in the gitignored `artifacts/`.
    - Size: lexer streams and long messages are stored as hashes (full dumps only in `lexer.pgo`), huge inputs as
-     generator specs, and fuzz corpora as seeds plus minimized findings. Committed test data stays ≤ 50 MB.
+     generator specs, and fuzz campaigns as seeds plus minimized findings, while the fixed-seed token mutants
+     (about 20k) are committed in full for the per-push gate (U, 2026-11-05). Committed test data stays ≤ 50 MB.
 5. **Test gates**:
    - The canonical token dump (core and base streams) equals the oracle.
    - Accept/reject, the first Error and the `IsPostgresCompatible` NOTICE/WARNING list equal the oracle on every
@@ -547,7 +561,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      U+0000 and surrogates.
    - Statistics are reported per stratum (natural, generated, fuzz), with skipped and known-diff counts.
    - Test aid: libpq `reportErrorPosition` is ported, so whole ERROR/LINE/caret blocks can be checked against regress
-     `.out` files.
+     `.out` files. It runs in the nightly oracle tier, because those files live in `refs/` (U, 2026-11-05).
 6. **Benchmarks, including allocations** (`benchmarks/Pg.Syntax.Benchmarks`, BenchmarkDotNet)
    - **Measurements**:
      - `MemoryDiagnoser`: allocated bytes per operation and Gen0/1/2 collections.
@@ -587,7 +601,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
    - **Before M9**: gates apply to the areas whose milestone is done. For all other records, `report-baseline.json`
      ratchets agreement.
    - **Nightly or on demand** (a machine with the oracle): re-record and drift check, fuzz campaigns, the throughput
-     gate, and the full benchmark suite.
+     gate, and the full benchmark suite. The checks that need `refs/` run here too: the M9 script gate and the
+     `reportErrorPosition` comparison (U, 2026-11-05).
 
 ## Milestones (each ships its area's checks, structural traces, probes, mutants and depth suites)
 - **Exit rule (M1–M8)**: 100% on the milestone's gate set, except `known-diffs.tsv` entries, each with an issue. M9
@@ -770,6 +785,12 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | Neutral name **Pg.Syntax** (packages `Pg.Syntax`, `.Abstractions`, `.PlPgSql`; trademark policy) | U |
 | Cancellation throws `OperationCanceledException`, the only exception that may escape | U |
 | First step: persist the plan and all planning knowledge in the repository and commit it, before any implementation | U |
+| Huge inputs: a 512 MiB literal fails as in PostgreSQL; queries of 1 GiB or more are outside the input domain | U |
+| "No exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions | U |
+| PL non-goals: no code execution, I/O or live-catalog access by default; no semantic analysis beyond validators; no provider sandboxing | U |
+| Oracle: pg_dump only; fuzz mutants committed in full, campaigns as seeds; checks that need `refs/` run nightly | U |
+| Diagnostic severities stay Error/Warning/Notice | U |
+| Whether the PL conformance kit ships for third-party authors: decided at M10b | U (deferral) |
 
 ## Porting hazards (summary; procedures in `docs/grammar-spec`)
 - **Precedence**: a rule without `%prec` takes its last terminal's precedence.
