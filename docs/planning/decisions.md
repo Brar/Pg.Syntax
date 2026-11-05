@@ -112,6 +112,60 @@ Then:
 - "The first step should be to persist the plan itself and all the other knowledge … and commit it to git."
 - "I just installed the .NET SDK … it needs a computer restart … we should pause the implementation at some point."
 
+## Open questions from M0 step 2 (2026-11-05)
+
+Writing the normative docs (`docs/design/`, `docs/grammar-spec/`) surfaced these. Nothing here is decided; the docs
+mark each place.
+
+### For the user
+
+| # | Question | Where | Claude's recommendation (P) |
+|---|---|---|---|
+| Q1 | PostgreSQL fails with an allocation error for a literal of 512 MiB or more (its literal buffer doubles past MaxAllocSize) and cannot receive a query of 1 GiB or more. The raw design leaves both "not emulated", but 100% accept/reject has no such exception (a scope cut). | `lexer.md` §5.2, risks | Emulate the literal-buffer limit (deterministic, a length check in the literal routines); document the ≥ 1 GiB query limit as outside `raw_parser`'s input domain. |
+| Q2 | Does "no exception escapes except `OperationCanceledException`" also cover API misuse (`ArgumentNullException` for null text, out-of-range spans, invalid PL registrations, a core-major mismatch) and `OutOfMemoryException`? | `syntax-tree.md` §5.3, `pl-plugins.md` | The rule covers every input text and all tree navigation; caller programming errors throw the standard argument exceptions before any parsing; OOM is documented as not contained. |
+| Q3 | Confirm the PL design's non-goals (P): no code execution, I/O or catalog access by default; no semantic analysis beyond what validators do syntactically; no sandboxing (providers are trusted in-process code). The plan states only the grammar-dialect boundary. | `pl-plugins.md` §2 | Confirm; they match the plan's opt-in, post-parse host. |
+| Q4 | The oracle review asked to replay `pg_dumpall` too; the design replays only `pg_dump` of the regression database (the plan names pg_dump/deparse), because `pg_dumpall` collides with existing roles and databases. | `oracle.md` §4 | Accept; add `pg_dumpall` later if a role-free variant is needed. |
+| Q5 | Fuzzing: the design commits the fixed-seed token mutants in full (`fuzz/mutants.pgo`, about 20k records) and larger campaigns only as seeds plus minimized findings. Is that the intended reading of the plan? | `oracle.md` §6 | Yes. |
+| Q6 | The M9 SqlScript gate and the `reportErrorPosition` check need PostgreSQL source files from `refs/`, which `dotnet test` must not need. The design puts both in the nightly oracle tier; the alternative is committing those scripts. | `oracle.md` §7 | Nightly tier. |
+
+Later, not urgent: whether `Pg.Syntax.Testing` (the PL conformance kit) ships for third-party PL authors (the plan
+does not pack it; decide by M10b), and whether library-only diagnostics need a severity besides Error/Warning/Notice
+(the plan's set stands; revisit at the M2 API review).
+
+### For the M2 API review (recorded, not decided)
+- The `ExtensionSyntaxNode` seam versus separate embedded trees (already open in the plan).
+- The text API differs between `pl-plugins.md` (`SourceText`, `GetLines`) and `syntax-tree.md` (`string Text`,
+  `TextSpan`, `LineMap`); `FindToken` cannot be a covariant override because `SyntaxToken` is a struct.
+- v1 API items a v2 would have to keep: `SyntaxList.AsSpan`, the `TokenValue` union (P), the `EquivalenceMode` shape,
+  and `RoleId` in `NameCategory` (the v2 design adds it; the plan's v1 list lacks it).
+- Namespaces: the plan's folder layout gives `Pg.Syntax.Syntax`.
+- Node-shape proposals made while applying reviews: separate optional slots in `func_arg` (R-07-OC-2); END/ABORT as
+  keyword variants of COMMIT/ROLLBACK (R-09-OC-1); option lists generic per the plan (grammar-spec README, rule 26).
+- The v2 design's `Finalize` collides with `object.Finalize`.
+
+### For the oracle (M0 step 6)
+- [`../grammar-spec/README.md`](../grammar-spec/README.md), "Open points for the oracle", and the lexer vectors marked
+  "derived in M0 step 2".
+
+### For later milestones
+- M0 step 3: SDK `11.0.100-rc.3.26522.148` is installed; the plan pins rc.1 with `rollForward: latestFeature`.
+- M0 steps 5–6: measure the committed traces and the LR-state suite (estimated 50–100k inputs) against the 50 MB cap.
+- M9/M11: if the psql emulator interpolates variables or evaluates `\if` before M11, the script entry state of
+  `v2-editable-tree.md` (EF-A8) is incomplete.
+- M10b: the PL/pgSQL keyword headers need vendoring too; the plan's vendor list names only `kwlist.h` and
+  `errcodes.txt`.
+
+### Corrections made to `plan.md` in M0 step 2 (facts checked against the sources, not decisions)
+- gram.y has 59 live `%prec` uses (planning counted 61, including two commented-out lines) and 94 check sites
+  (89 `ereport(ERROR)` plus 5 `parser_yyerror` calls; planning counted 96, including the `#define` and
+  `base_yyerror`).
+- The editable-tree workflow rejected 13 fixes, not 14.
+- The commit pin is labelled R, as in the decision log above (it was listed under "User decisions").
+- At first call, an SQL function reports body errors as Internal/Body (functions.c `sql_compile_error_callback`);
+  the plan's "Cursor/Body, untransposed" holds for PL/pgSQL.
+- "Detailed designs" now says the docs are written (M0 step 2) and that the planning journals were deleted by the
+  transcript cleanup.
+
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
   decision.

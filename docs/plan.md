@@ -8,13 +8,14 @@ for PostgreSQL's SQL syntax.
 
 User decisions (U rows in the decision log):
 - **100% syntax-compatible with PostgreSQL 19** (REL_19_STABLE, 19beta4).
-  - **Pinned** to commit `4a80214270a76316d2967ed1275b969914fa0267`, the commit every design was checked against.
+  - **Pinned** (R: from the final review, see the decision log) to commit `4a80214270a76316d2967ed1275b969914fa0267`,
+    the commit every design was checked against.
     It is recorded in `vendor/postgresql/PG_COMMIT`.
   - At each milestone start, a drift check diffs gram.y, scan.l, parser.c, kwlist.h and psqlscan.l against origin.
     Any change re-runs GrammarTools, re-records the oracle and updates the affected spec before work continues.
   - Re-pin to the `REL_19_0` tag when it exists.
-  - Same accept/reject as `raw_parser()`, including all 96 error sites in `gram.y` actions and helpers and Bison's
-    stack limit.
+  - Same accept/reject as `raw_parser()`, including all 94 check sites in `gram.y` actions and helpers (89
+    `ereport(ERROR)` plus 5 `parser_yyerror` calls), the generic syntax error and Bison's stack limit.
   - The **first Error diagnostic** equals PostgreSQL's: message, SQLSTATE, cursor position (or none), detail, hint.
   - PostgreSQL-compatible NOTICE/WARNING diagnostics are compared as an ordered list.
 - **Hand-written recursive descent** in idiomatic C# (Roslyn style). No LALR tables or flex/bison emulation in the
@@ -45,8 +46,12 @@ User decisions (U rows in the decision log):
 - **REL_19 vs master**: `gram.y` differs only by master's `JSON_TABLE … PLAN` clause. `scan.l`, `parser.c`,
   `kwlist.h` and `psqlscan.l` are identical.
   - Note: REL_19 lost about 900 gram.y lines to reverts during beta, so pinning matters.
-- **REL_19 `gram.y`**: 20,077 lines, 743 nonterminals, 3,477 rules ($accept included), 61 `%prec` uses and 96 error
-  sites (89 `ereport(ERROR)` plus 7 `parser_yyerror`). `kwlist.h` has **499** keywords.
+- **REL_19 `gram.y`**: 20,077 lines, 743 nonterminals, 3,477 rules ($accept included), 59 live `%prec` uses and 94
+  check sites (89 `ereport(ERROR)` plus 5 `parser_yyerror` calls; `base_yyerror` raises the generic syntax error).
+  `kwlist.h` has **499** keywords.
+  - Corrected in M0 step 2 against gram.y: planning had counted 61 `%prec` uses (two are in commented-out SQL/JSON
+    alternatives) and 96 error sites (the `parser_yyerror` `#define` and `base_yyerror` included). See
+    `docs/grammar-spec/README.md`.
 - **Bison automaton**:
   - 6,574 states. 2,948 are consistent (they never read a lookahead), and 3,626 read one.
   - 1,455 precedence resolutions: 643 reduce, 631 shift and **181 %nonassoc explicit-error entries**.
@@ -64,17 +69,21 @@ User decisions (U rows in the decision log):
   appends `/mnt/c` entries (PG 18 bin, Strawberry), so the build sanitizes `PATH`.
 - **Corpus**: about 70k statements in regress, contrib, modules, isolation, the PL dirs and the docs.
 
-**Detailed designs** from planning are written to `docs/` in **M0 step 1**. All but the v2 document are normative,
+**Detailed designs** from planning are written to `docs/` in **M0 step 2**. All but the v2 document are normative,
 except where the real oracle disagrees: then the oracle wins and the doc is corrected in the same change.
-- **No fixed copy exists yet.** The workflow journals keep each design and its review as separate results, and only
-  this plan was patched. So the review fixes, refutations and corrections are applied **while writing** the docs.
-- Sources are the `journal.jsonl` files under
+- **Status (2026-11-05): written.** The workflow journals kept each design and its review as separate results, and
+  only this plan was patched, so M0 step 2 applied the review fixes, refutations and corrections while writing the
+  docs. Each document's "Review items" appendix records where.
+- Sources were the `journal.jsonl` files under
   `~/.claude/projects/C--Users-brar-dev-PostgreSQL-Parser/ac014b82-b19b-4513-9116-af6a969819be/subagents/workflows/`:
   - `wf_3ad0fb3a-362`: `gram19-rd-spec`, 15 spec plus 15 review results.
   - `wf_15eeea19-233`: lexer, tree and oracle designs plus their reviews.
   - `wf_0fa7196a-8da`: PL plugins (designs, merge, review with the revised plan text).
   - `wf_a2b954c0-e7d`: editable tree (v2).
   - `wf_d78eddb4-3f7`: the final plan review.
+
+  Claude Code's transcript cleanup has since deleted them. The docs were written from the committed copies in
+  `docs/planning/workflows/`; a gitignored backup is in `artifacts/planning-archive/`.
 - **Documents**:
   - `docs/design/lexer.md`: the scan.l-exact spec with 168+ vectors, plus the review's numeric-junk fix and extra
     vectors.
@@ -238,7 +247,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 - **v1 already prepares for v2**: the readiness constraints above, plus v1 benchmark numbers recorded as the baseline
   for judging what v2 would cost.
 - **Design status** (workflow `editable-tree-design`):
-  - Two designs, a merge and two adversarial reviews: 19 fixes applied, 14 rejected with reasons. Both reviews
+  - Two designs, a merge and two adversarial reviews: 19 fixes applied, 13 rejected with reasons. Both reviews
     concluded "not ready to freeze yet".
   - Key ideas recorded:
     - green token shapes and three cache tiers;
@@ -318,7 +327,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - insertSelectOptions looks through parenthesized selects and keeps PostgreSQL's check order.
 - **Keyword vs name**: decided on Current plus Peek(1). Contexts that share a merged LALR state share the decision,
   e.g. SET is never an alias after UPDATE, DELETE FROM or MERGE INTO.
-- **Action checks**: all 96 sites ship with their area.
+- **Action checks**: all 94 check sites ship with their area (`docs/grammar-spec/reconciliation.md` maps them).
 - **Bison stack-depth accounting** reproduces YYMAXDEPTH without emulating the automaton:
   `LrPush`/`LrMark`/`LrReduce` at every recursive construct. Its rules:
   - the ε-nonterminal +1;
@@ -414,7 +423,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - `PostgresPosition(Kind None|Cursor|Internal, Position, Base Statement|Body|Fragment)` records what the server
     raises:
     - Utility → Cursor/Statement.
-    - raw_parser or core-lexer errors in a body → Cursor/Body (untransposed at FirstCall).
+    - raw_parser or core-lexer errors in a body → Cursor/Body (untransposed at FirstCall for PL/pgSQL; at first call
+      an SQL function reports them as Internal/Body, because functions.c's `sql_compile_error_callback` converts the
+      position; refined in M0 step 2 against the pinned source).
     - PL grammar errors and checked fragments → Internal/Body.
     - Execution-time fragments → Internal/Fragment, plus the SPI context.
   - `Present(diagnostic, clientQueryText)` ports `function_parse_error_transpose` bug for bug for Body positions in
@@ -702,8 +713,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 ## Grammar spec results (workflow `gram19-rd-spec`: 30 agents, all 743 nonterminals covered)
 - **Totals**: 15 chunk specs with about 380 decision procedures, 74 precedence entries, 134 in-chunk action checks
   and 450 tests (+150 reviewer tests).
-  - The precedence count differs from gram.y's 61 `%prec` uses, and the action checks are counted per production
-    (gram.y has 96 error sites). Both are reconciled when writing `docs/`.
+  - The precedence count differs from gram.y's 59 live `%prec` uses, and the action checks are counted per
+    production (gram.y has 94 check sites). Both are reconciled in `docs/grammar-spec/reconciliation.md`.
   - Reviewers re-checked everything against a bison 3.8.2 simulation of the REL_19 tables, and no expected test
     outcome was wrong in that simulation.
   - The simulation used a simplified lexer and approximate positions, so M0 re-records everything on the real

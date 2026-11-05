@@ -13,23 +13,31 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   P = proposal). Only U items are user decisions.
   - Never present an R or P item as decided by the user.
   - Ask before adding non-goals or scope cuts.
-- [`docs/planning/`](docs/planning/README.md) holds the full planning knowledge: research reports, every workflow agent
-  result, including the 15-chunk gram.y porting spec, the lexer/tree/oracle/PL designs and their adversarial reviews.
-  Raw designs may still carry unapplied review fixes; `docs/planning/README.md` says which.
+- **Normative docs** (M0 step 2), with every review fix applied:
+  - [`docs/grammar-spec/`](docs/grammar-spec/README.md): all 743 nonterminals in 15 chunks (node mapping, decision
+    procedures, precedence, action checks, notices, tests). Its README holds the cross-cutting rules and the
+    "read horizon" vocabulary; `reconciliation.md` maps every `%prec` use and error site.
+  - [`docs/design/`](docs/design/README.md): `lexer.md`, `syntax-tree.md`, `oracle.md`, `pl-plugins.md` (normative)
+    and `v2-editable-tree.md` (not normative).
+  - Every document's "Review items" appendix records where each review item was applied; designs also have a
+    "Plan alignment" list. The plan wins over the docs, and the real oracle wins over both.
+- [`docs/planning/`](docs/planning/README.md) holds the raw planning knowledge: research reports and every workflow
+  agent result (the spec, designs and adversarial reviews the normative docs were written from).
 
 ## Current status
 
-- **Planning is complete; M0 step 1 is done** (plan and knowledge base committed).
-- The user is restarting the machine (the .NET SDK was freshly installed).
-- **Next**: M0 step 2, writing the normative `docs/design/*.md` and `docs/grammar-spec/chunk-01..15.md` with all review
-  fixes applied. Then step 3: bootstrap, scaffolding and the C# 15 smoke test.
+- **Planning is complete; M0 steps 1 and 2 are done**: the plan and knowledge base are committed, and the normative
+  `docs/design/*.md` and `docs/grammar-spec/` are written with all review fixes applied (2026-11-05).
+- **Next**: M0 step 3: bootstrap, scaffolding and the C# 15 smoke test (plan, M0). Open questions from step 2 (six
+  for the user) are in `docs/planning/decisions.md`, "Open questions from M0 step 2".
 - No source code, solution, build or tests exist yet. When they do, add the build, test and single-test commands here.
+- Grammar-spec completeness check (needs `refs/postgresql`): `python tools/planning/m0_step2.py check`.
 
 ## Non-negotiables (from the plan)
 
 - **100% syntax compatibility with PostgreSQL 19**, REL_19_STABLE pinned to `4a80214270a76316d2967ed1275b969914fa0267`.
-  - Same accept/reject as `raw_parser()`, including the 96 error sites in gram.y actions and Bison's YYMAXDEPTH
-    behaviour.
+  - Same accept/reject as `raw_parser()`, including the 94 check sites in gram.y actions and helpers and Bison's
+    YYMAXDEPTH behaviour.
   - The first Error diagnostic equals PostgreSQL's (message, SQLSTATE, cursor position, detail, hint).
   - The real PostgreSQL oracle (built in WSL `Ubuntu-26.04`) is the ground truth, over any document.
 - **Hand-written recursive descent.** No generated LALR tables and no flex/bison emulation in the product.
@@ -53,7 +61,7 @@ Each directory is an independent upstream clone, used as read-only reference mat
   trees, the syntax generator).
 
 ### Where to look in PostgreSQL
-- `src/backend/parser/gram.y`: the grammar (precedence block near the top; 61 `%prec` uses; 743 nonterminals).
+- `src/backend/parser/gram.y`: the grammar (precedence block near the top; 59 live `%prec` uses; 743 nonterminals).
 - `src/backend/parser/scan.l`: the lexer, to be reproduced exactly (longest match, junk rules, string forms, errors).
 - `src/backend/parser/parser.c`: the `base_yylex` lookahead filter (NOT_LA, NULLS_LA, WITH_LA, WITHOUT_LA, FORMAT_LA,
   UIDENT/USCONST with UESCAPE).
@@ -72,7 +80,9 @@ Each directory is an independent upstream clone, used as read-only reference mat
 
 ## Environment
 
-- .NET SDK `11.0.100-rc.1.26425.128`; C# 15 is the default LangVersion.
+- .NET SDK `11.0.100-rc.3.26522.148` is installed (checked 2026-11-05). The plan pins `11.0.100-rc.1.26425.128` in
+  `global.json` with `rollForward: latestFeature` and prereleases allowed, which should accept rc.3; confirm in M0
+  step 3. C# 15 is the default LangVersion.
 - WSL `Ubuntu-26.04` has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkg-config, readline, ICU and zlib, for the
   PostgreSQL oracle build. `Ubuntu-24.04` also exists, so always name the distro.
 - Windows interop puts `/mnt/c/...` paths (PostgreSQL 18 bin, Strawberry Perl) on the WSL `PATH`; build scripts must
