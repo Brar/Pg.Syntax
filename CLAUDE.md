@@ -34,9 +34,18 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Starting points: the capture already exists in WSL (`~/pgparser/capture/capture`: 1,212 `.pgoc` files, 66,423
     distinct inputs, `deparse.tsv`); `OracleClient` sends batches but has no crash protocol yet (§3.4); the `.pgo`
     format is §5.1. Every spec test and lexer vector must be recorded (`vectors.pgo`) before the docs are used.
+  - The capture exists only in WSL and is not committed. If it is gone, `OracleRunner oracle capture` records it
+    again in 90 seconds; its content can differ slightly between runs, so step 6 must record from one capture.
+  - A possible order (Claude's proposal, not decided): (1) the drift check; (2) the `.pgo` writer and reader with
+    the manifest, and `record` with the crash protocol; (3) `vectors.pgo`: the 600 spec tests, the lexer and
+    design vectors, and correcting the docs where the oracle disagrees; (4) `extract`: the capture and the
+    static sources; (5) the generated suites as records, and the trace data; (6) the suites that need recordings
+    (action timing, token mutants); (7) `report`, `known-diffs.tsv`, `report-baseline.json`; (8) the nightly CI
+    tier.
   - Left over from step 5 because they need recordings: token mutants, the action-timing suite (from the recorded
     spec tests) and the milestone gate sets. The gate sets need a nonterminal-to-milestone map that nobody has
-    written yet: raise it with the user before M2.
+    written yet. Told to the user on 2026-11-12, with the offer to draft it in step 6 for their review; no answer
+    yet, so ask before writing it.
   - Upstream has `REL_19_RC1` and `REL_19_RC2` tags, but no `REL_19_0` (checked 2026-11-12): the pin stays. A
     drift check against `REL_19_STABLE` is due before the recordings are relied on (plan: drift check).
 - What exists in code:
@@ -56,10 +65,12 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - The projects for later phases (PlPgSql, Testing, samples) are created with their first content.
 - **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
   runner. Until then the CI workflow has never run; its Windows steps were run locally, its Linux legs were not.
-- Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made while
-  bootstrapping (P, open to change).
+- Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
+  steps 3, 4 and 5 (P, open to change), with what stays open after step 5.
 - Resume: the last session is `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude --resume
-  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). The step 2 record is in
+  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). It ended on 2026-11-12
+  after step 5, with everything committed and the oracle servers stopped (any oracle command starts them again).
+  A copy of its transcript is in the gitignored `artifacts/session-archive-2026-11-12/`. The step 2 record is in
   `docs/planning/m0-step2/`, and its raw transcripts are backed up in the gitignored `artifacts/m0-step2-archive/`.
 
 ## Build and test
