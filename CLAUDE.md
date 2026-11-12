@@ -31,6 +31,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **Next**: M0 step 5: the oracle (WSL build of PostgreSQL at `PG_COMMIT`, the `pg_parse_oracle` module, self-test,
   trace and capture builds; `docs/design/oracle.md`) and the GrammarTools reports. Then step 6: corpus extraction,
   `.pgo` recording and the CI tiers.
+  - Starting points for step 5: `docs/design/oracle.md` is the spec (§1 build scripts, §2 the C module, §3 the driver,
+    §1.6 the trace variant, §1.5 the capture build); the plan's "Verification" section is binding. New folders:
+    `tools/oracle/` (shell scripts, patches, the module), `tools/OracleRunner/` and `tests/Pg.Syntax.GrammarTools/`.
+  - The oracle builds from `git archive` of `PG_COMMIT` (take it from `refs/postgresql`) inside the WSL filesystem,
+    with a sanitized `PATH`, and asserts bison 3.8.2 and flex 2.6.4. Nothing in oracle.md has been run yet.
+  - Upstream now has `REL_19_RC1` and `REL_19_RC2` tags, but no `REL_19_0` (checked 2026-11-12): the pin stays. A
+    drift check against `REL_19_STABLE` is due before the oracle results are relied on (plan: drift check).
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
     (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).
@@ -78,6 +85,12 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 - A project that implements a language on the kernel sets `<NoWarn>$(NoWarn);PGPL001</NoWarn>` (the implementer
   tier is `[Experimental]`) and carries `[assembly: SyntaxLanguage(...)]`; see `tests/Pg.Syntax.Smoke`.
 - `vendor/postgresql/` files are byte-exact copies, pinned by tests. Never edit them.
+- **Never run `git clean` here.** `refs/`, `artifacts/` (the planning and session backups) and any new, still
+  untracked work would be deleted. Use `dotnet build --no-incremental` for a clean build.
+- Multi-file heredoc commands in the Bash tool can fail on quoting: create source files with the Write tool, and run
+  longer Python edits from a script file written with the Write tool.
+- WSL commands: `wsl.exe -d Ubuntu-26.04 --exec bash -c '<script>'`. Without `--exec`, the outer shell expands the
+  variables of the script first.
 - Shell note: heredocs in the Bash tool collapse `\\` to `\`; write files that contain backslashes with the Write
   tool.
 
