@@ -158,7 +158,8 @@ above. Q7 (shipping the PL conformance kit) is deferred to M10b.
   "derived in M0 step 2".
 
 ### For later milestones
-- M0 step 3: SDK `11.0.100-rc.3.26522.148` is installed; the plan pins rc.1 with `rollForward: latestFeature`.
+- M0 step 3: resolved on 2026-11-12. The user installed the GA SDK 11.0.100 ("I've just installed .NET SDK 11 which was
+  released yesterday"), and `global.json` pins it, as the plan prescribes for GA.
 - M0 steps 5–6: measure the committed traces and the LR-state suite (estimated 50–100k inputs) against the 50 MB cap.
 - M9/M11: if the psql emulator interpolates variables or evaluates `\if` before M11, the script entry state of
   `v2-editable-tree.md` (EF-A8) is incomplete.
@@ -175,6 +176,24 @@ above. Q7 (shipping the PL conformance kit) is deferred to M10b.
   the plan's "Cursor/Body, untransposed" holds for PL/pgSQL.
 - "Detailed designs" now says the docs are written (M0 step 2) and that the planning journals were deleted by the
   transcript cleanup.
+
+## M0 step 3 (2026-11-12): choices made while bootstrapping
+
+None of these is a user decision. Each is Claude's choice (P) within the plan, open to change.
+
+| Choice | Why |
+|---|---|
+| BenchmarkDotNet `0.16.0-preview.2` | The stable 0.15.8 fails on .NET 11 ("GetRuntimeVersion not implemented for NotRecognized"). Benchmarks never ship; move to the stable 0.16.0 when it is released. |
+| Projects created now: Abstractions, Pg.Syntax, Generators, Tests, Benchmarks, plus the smoke library and its NativeAOT runner | The others in the plan's layout are created with their first content: PlPgSql (M10b), Testing (M10a), GrammarTools and OracleRunner (M0 steps 5–6), samples (M9). An empty shipped package would otherwise be packed. |
+| `Pg.Syntax.Generators` is not packed yet | It becomes the development-only package once it has users outside the repository (the PL plugins). |
+| The generator adds the marker attributes to each compilation; the conditional symbol is `PGSYNTAX_CODEGEN` | Each language's assembly needs them; the name follows the project name (`syntax-tree.md` §2.1). |
+| `LICENSE`: "Copyright (c) 2026, Brar Piening" | The user decided the license and that they hold the copyright (U); the exact wording of the line is Claude's, taken from the git identity. |
+| Test culture through `PGSYNTAX_TEST_CULTURE` (a module initializer in the test assembly) | The tr-TR CI leg then works the same on every OS, and a test fails if the culture was not applied. |
+| `.editorconfig`: Roslyn's naming (`_field`, `s_staticField`), labels at the indentation of their loop, naming and culture rules fail the build | The plan asks for EnforceCodeStyleInBuild and culture rules as errors; the rest is convention. |
+| CI also checks formatting and runs every benchmark once | Cheap guards; throughput itself is gated only on the reference machine (plan). |
+
+Known gap: CA1305 does not flag number formatting inside interpolated strings. Product code that builds
+PostgreSQL messages must format numbers with the invariant culture; M1 needs a test or analyzer for it.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

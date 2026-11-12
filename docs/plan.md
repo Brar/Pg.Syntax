@@ -67,7 +67,8 @@ User decisions (U rows in the decision log):
     scalar subqueries 3329, CASE 1999.
 - **PG 19 forces `standard_conforming_strings` on**, and `escape_string_warning` is gone. Only `backslash_quote`
   (together with the client encoding) affects lexing.
-- **SDK 11.0.100-rc.1.26425.128**: C# **15 is the default LangVersion**. NuGet works.
+- **SDK 11.0.100** (GA; installed 2026-11-12; planning used 11.0.100-rc.1.26425.128): C# **15 is the default
+  LangVersion**. NuGet works.
 - **WSL Ubuntu-26.04** has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkgconf, readline, ICU 78.2, zlib, and 32
   cores. Ubuntu-24.04 also exists, so the distro is named explicitly. A plain `./configure` works. Windows interop
   appends `/mnt/c` entries (PG 18 bin, Strawberry), so the build sanitizes `PATH`.
@@ -106,8 +107,8 @@ except where the real oracle disagrees: then the oracle wins and the doc is corr
 
 ### Solution layout (all new; the repository folder stays `PostgreSQL.Parser`)
 ```
-Pg.Syntax.slnx · global.json (sdk 11.0.100-rc.1.26425.128, rollForward latestFeature, allowPrerelease; test
-  runner Microsoft.Testing.Platform; bump at .NET 11 GA) · Directory.Build.props (net11.0, LangVersion 15, nullable,
+Pg.Syntax.slnx · global.json (sdk 11.0.100, the GA release, rollForward latestFeature, no prereleases; test
+  runner Microsoft.Testing.Platform) · Directory.Build.props (net11.0, LangVersion 15, nullable,
   TreatWarningsAsErrors, AOT/trim-safe, pinned AnalysisLevel, EnforceCodeStyleInBuild, culture-sensitive CA13xx as
   errors, IsPackable=false unless opted in) · Directory.Packages.props · nuget.config (nuget.org only) · .editorconfig
   · .gitignore (refs/, artifacts/, bin/, obj/) · .gitattributes (*.sh eol=lf, *.pgo -text) · LICENSE · THIRD-PARTY-NOTICES.md
@@ -659,6 +660,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
        - `closed` becomes abstract bases with internal constructors plus a generated exhaustiveness test.
        - Labeled break becomes `goto`.
      - If the rc.1 compiler lacks a feature, stop and ask the user.
+     - **Status (2026-11-12): done on the GA SDK 11.0.100.** All five features work as designed, in hand-written and in
+       generated code, under JIT and NativeAOT; no fallback is needed. `tests/Pg.Syntax.Smoke` keeps the checks
+       in the test suite. BenchmarkDotNet needs its 0.16 preview on net11.0 (the stable 0.15.8 does not know the
+       runtime). The CI workflow is written; its Linux legs first run when the GitHub repository exists.
   4. The generator skeleton and kind manifest; the `refs/postgresql-19` worktree at `PG_COMMIT`; `vendor/postgresql`.
      - The Abstractions skeleton (storage-free kernel), a cross-assembly `closed`/covariant smoke test, and
        architecture tests (no storage in the public API, no InternalsVisibleTo except to test assemblies).

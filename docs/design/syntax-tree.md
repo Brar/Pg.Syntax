@@ -18,7 +18,7 @@ Sources:
   - `LanguageParser.cs`: `TerminatorState`, `ParseWithStackGuard`, `CreateForGlobalFailure`, `ParseCommaSeparatedSyntaxList`, `SkipBad*`, `IsMakingProgress`.
   - `StackGuard.cs`, `Lexer.LexSyntaxTrivia`, and the CSharpSyntaxGenerator `SourceGenerator.cs`.
   - The C# 15 compiler sources and tests for unions, closed classes, labeled break/continue and extension indexers.
-- .NET 11 rc.1 reference pack: `System.Runtime` contains `UnionAttribute`, `IUnion` and `IsClosedTypeAttribute`.
+- .NET 11 rc.1 reference pack: `System.Runtime` contains `UnionAttribute`, `IUnion` and `IsClosedTypeAttribute`. The GA SDK 11.0.100 confirms all of it (M0 step 3, 2026-11-12).
 
 ---
 
@@ -66,18 +66,21 @@ Sources:
    - `StackGuard.EnsureSufficientExecutionStack` checks nothing up to `MaxUncheckedRecursionDepth = 20`. Above it, it calls `RuntimeHelpers.EnsureSufficientExecutionStack`, which throws `InsufficientExecutionStackException` only when the stack is actually short.
    - `ParseWithStackGuard` catches the exception and turns the **whole file into one skipped BadToken** with `ERR_InsufficientStack`.
    - We cannot do that, because we must accept everything PG accepts. Hence the large-stack retry (§5).
-10. **C# 15 rules confirmed in Roslyn main and the .NET 11 rc.1 reference pack**
+10. **C# 15 rules confirmed in Roslyn main and the .NET 11 rc.1 reference pack**, and verified on the GA SDK 11.0.100 by the M0 smoke test (`tests/Pg.Syntax.Smoke`, under JIT and NativeAOT)
     - **Custom union**: a class or struct marked `[System.Runtime.CompilerServices.Union]`.
       - Its public one-parameter constructors define the case types.
       - It needs a public `object? Value`. `bool HasValue` is optional.
       - `bool TryGetValue(out T)` per case type is optional. When present, the compiler uses it for non-boxing pattern matching.
       - Implicit union conversions from the case types are built in.
       - A switch is exhaustive over non-nullable case types.
+      - Verified on GA: the compiler tracks "no value" like null. A switch over a union value that may have none (for example one assigned `default`) needs a `null` arm, or it is reported as not exhaustive (CS8655). A non-nullable union parameter needs no `null` arm; a union without a value then matches no arm and throws `SwitchExpressionException`, which is an `InvalidOperationException`.
+      - Verified on GA: a pattern on a subtype of a case type (`x is BinaryExpressionSyntax`) goes through `TryGetValue(out TNode)` plus a type test, and patterns over the token case allocate nothing (measured: 0 bytes).
     - **`closed` class**:
       - It is implicitly abstract. It may not be marked `abstract`, `sealed` or `static`.
       - It may declare abstract members and may be `partial`.
       - Closed classes may derive from closed classes.
-      - Another assembly cannot derive from it.
+      - Another assembly cannot derive from it (CS9382). Marking it `abstract` is an error too (CS9384).
+      - Verified on GA: a switch is exhaustive over the subtypes of a closed class, through nested closed classes (leaf types under categories under the root), and also from another assembly. A missing subtype is CS8509, which names it.
       - The compiler needs `IsClosedTypeAttribute`, which is present in .NET 11 rc.1.
 
 ---
@@ -364,7 +367,7 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
   - For `ExpressionSyntax e` the compiler picks `TryGetValue(out SyntaxNode)`, which is selected by implicit reference conversion, and then type-tests.
 - Conversions use the built-in union conversions; we declare no user-defined operators, because those would take precedence.
 - There must be no other public one-parameter constructors, since each would add a case type.
-- `default` has `HasValue == false`. Switching over it throws, which is the compiler's `InvalidOperationException` path. This is documented.
+- `default` has `HasValue == false`. Switching over it without a `null` arm throws `SwitchExpressionException` (an `InvalidOperationException`); the compiler asks for the `null` arm wherever it can see that a value may have none (CS8655, §0 item 10). This is documented.
 - `new SyntaxNodeOrToken(default(SyntaxToken))` equals `default(SyntaxNodeOrToken)` (`HasValue == false`): the default token is the "no token" value (§1.4), not raw token 0. This is documented too.
 
 ### 1.9 Closed categories, missing nodes, bad statements, roots
@@ -505,7 +508,7 @@ public sealed partial class BetweenExpressionSyntax : ExpressionSyntax
   - Otherwise they are inferred when the property name equals a `SyntaxKind` name (`NotKeyword`, `OpenParenToken`).
   - Strings are used because attribute arguments must not reference generated symbols: the generator cannot see its own output, and `SyntaxKind.X` would bind as an error constant.
 - **Name slots** (P; plan: API shape decisions): a `SyntaxToken` slot (or `SyntaxTokenList`) that holds a name carries `[NameSlot(NameCategory.X)]`, where `X` is ColId, TypeFunctionName, NonReservedWord, ColLabel, BareColLabel or RoleSpec (§1.11). `NameCategory` is a hand-written enum, so the argument may name it. The parser eats such a slot with the matching predicate (§3.3), and the token's `Kind` is `IdentifierToken`.
-- Attributes are `internal` and `[Conditional("PGPARSER_CODEGEN")]`. They are visible to `ForAttributeWithMetadataName`, but no metadata is emitted.
+- Attributes are `internal` and `[Conditional("PGSYNTAX_CODEGEN")]`. They are visible to `ForAttributeWithMetadataName`, but no metadata is emitted. The generator adds their declarations to every compilation that uses it (`RegisterPostInitializationOutput`), so each language's assembly gets them without declaring them (P, M0 step 3).
 - Each `[SyntaxCategory(GenerateMissingNode = true)]` on a `closed partial class` produces:
   - the category's `private protected` constructor;
   - `Missing{Category}Syntax`.
@@ -600,7 +603,7 @@ Generated code for lists:
   - The generator targets `netstandard2.0`, with `IsRoslynComponent` and `EnforceExtendedAnalyzerRules`.
   - It references the oldest `Microsoft.CodeAnalysis.CSharp` with partial properties (plan: Solution layout), which is 4.12, also the minimum for `IPropertySymbol.IsPartialDefinition`.
   - That API predates C# 15 and has no `SyntaxKind.ClosedKeyword`, so the generator detects the `closed` modifier by its token text.
-  - Polyfills: `IsExternalInit` and a hash combiner.
+  - Polyfills: `IsExternalInit` and a hash combiner. netstandard2.0 has no `System.Index`, so the generator's own code uses no list patterns or `^` indices.
 - **Models are equatable records** of strings and `EquatableArray<T>`. Examples: `NodeModel(Namespace, Name, BaseName, Kinds, Slots, Diagnostics)` and `SlotModel(Name, Shape, ElementType, Optional, TokenKinds, NameCategory)`.
   - No `ISymbol`, `SyntaxNode` or `Location` is stored.
   - Diagnostics carry an equatable `LocationInfo` (path, TextSpan, LinePositionSpan) that is converted at output time.
@@ -1444,7 +1447,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 
 - LR-depth (YYMAXDEPTH = 10 000) emulation needs exact symbol accounting at every gram.y nonterminal boundary (LrMark/LrReduce, ε-nonterminals +1, list bases, the 34 consistent ε-reduction states, the per-statement re-base). A miscount makes 'memory exhausted' land on the wrong token for inputs nested about 9 990 levels deep, and changes accept/reject at the boundary. Mitigation: GrammarTools generates boundary sentences for every recursive cycle × every production with a recursive slot, binary-searched against the oracle, plus the YYDEBUG stack-height gate on every corpus statement and probe (§3.7).
 - Diagnostic ordering depends on bison default reductions in consistent states (no lookahead read). If the trigger policy of an alternative or call site is wrong, a lexer error on the next token and a check error swap places, and so do parser_yyerror positions such as INSERT vs ON. Mitigation: derive the policy from gram.output per alternative and per call site, and for every ported check run oracle vectors of the forms '\<construct>\<unterminated literal>', '\<construct>' + EOF, '\<construct>' + one junk token and '\<check construct>' + a %nonassoc chain (§3.8).
-- C# 15 features (custom [Union], closed classes, labeled break/continue, extension indexers, with() collection arguments) are new in SDK 11.0.100-rc.1. Compiler or IDE bugs, analyzer gaps, or shape changes before GA (UnionAttribute/IUnion/IsClosedTypeAttribute requirements) could force rework. Mitigation: M0 smoke tests, and keep union/closed usage confined to SyntaxNodeOrToken and the category bases so classic fallbacks stay cheap. The plan's fallbacks (M0 step 3): `[Union]` becomes the same struct without the attribute; `closed` becomes abstract bases with internal constructors plus a generated exhaustiveness test; labeled break becomes `goto`. If the rc.1 compiler lacks a feature, the user decides.
+- (Resolved in M0 step 3, 2026-11-12: every feature below works on the GA SDK 11.0.100, in hand-written and generated code, under JIT and NativeAOT; no fallback was needed.) C# 15 features (custom [Union], closed classes, labeled break/continue, extension indexers, with() collection arguments) are new in SDK 11.0.100-rc.1. Compiler or IDE bugs, analyzer gaps, or shape changes before GA (UnionAttribute/IUnion/IsClosedTypeAttribute requirements) could force rework. Mitigation: M0 smoke tests, and keep union/closed usage confined to SyntaxNodeOrToken and the category bases so classic fallbacks stay cheap. The plan's fallbacks (M0 step 3): `[Union]` becomes the same struct without the attribute; `closed` becomes abstract bases with internal constructors plus a generated exhaustiveness test; labeled break becomes `goto`. If the rc.1 compiler lacks a feature, the user decides.
 - Closed hierarchies make every new node type a source-breaking change for consumers' exhaustive switches (new warnings at compile time, SwitchExpressionException for old binaries at run time). The versioning policy (§1.11) handles it: closed categories are frozen within a major, new node types arrive only with a new PostgreSQL major, and the generator checks membership against the shipped kind manifest.
 - The large-stack retry depends on creating threads with a large maxStackSize. That is impossible on WASM and some sandboxes and fragile on 32-bit, and frame sizes differ between Debug, Release and future JITs. Mitigation: a measured bound test (F_max × frame size × 10 000 with ≥ 4× margin), a hard depth cap, a stack probe at Parse entry, the worker contract (exceptions marshalled to the caller, a failed start gives StatementTooDeep, a single retry), a no-thread degradation path with a diagnostic, concurrency limiting with a cancellable semaphore, and the platform matrix (§5.1). Very deep inputs cost a thread creation each (a DoS surface, bounded by the semaphore).
 - The SqlSyntaxWalker's stack hopping runs user visitor callbacks on another thread for very deep trees. This can surprise thread-affine code; it must be documented, and the iterative Traverse() offered instead. Exceptions from callbacks on the hop thread are rethrown on the walker's caller (§5.4).
@@ -1851,6 +1854,14 @@ Changes made so this document agrees with the other normative documents, which o
 The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
 - Q2: "no exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions; out-of-memory inside `Parse` becomes the internal-error diagnostic (§5.3).
 - Q8: the severities stay Error/Warning/Notice (the Diagnostic record of `pl-plugins.md` §4).
+
+### M0 step 3 findings (2026-11-12)
+
+The language smoke test (`tests/Pg.Syntax.Smoke`, plan: M0 step 3) checked this design's C# 15 assumptions on the GA SDK 11.0.100. Changes to this document:
+- §0 (sources and item 10), appendix risks: the union and `closed` rules are verified on GA, with the diagnostics the compiler reports (CS8509, CS8655, CS9382, CS9384); the risk entry is marked resolved.
+- §1.8: switching over a union without a value throws `SwitchExpressionException`, and the compiler asks for a `null` arm where it can see the value may have none.
+- §2.1: the conditional symbol is `PGSYNTAX_CODEGEN` (was `PGPARSER_CODEGEN`; plan: Project identity), and the generator adds the attribute declarations itself (P).
+- §2.4: no `System.Index` on netstandard2.0. The step 3 generator confirms the two assumptions of TR-D12 on the Roslyn 4.12 API: optionality is read from `NullableAnnotation`, and `closed` is detected by its token text.
 
 ---
 

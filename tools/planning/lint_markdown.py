@@ -7,7 +7,8 @@ import re
 import sys
 from pathlib import Path
 
-TAG = re.compile(r"(?<![\x5c])<(?=[A-Za-z/!?])")
+# An autolink such as <https://example.org> is Markdown, not HTML.
+TAG = re.compile(r"(?<![\x5c])<(?!https?://|mailto:)(?=[A-Za-z/!?])")
 SPAN = re.compile(r"(`+)(.+?)\1")
 COMMENT = re.compile(r"<!--.*?-->")
 

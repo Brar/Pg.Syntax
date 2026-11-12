@@ -26,16 +26,58 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 
 ## Current status
 
-- **Planning is complete; M0 steps 1 and 2 are done**: the plan and knowledge base are committed, and the normative
-  `docs/design/*.md` and `docs/grammar-spec/` are written with all review fixes applied (2026-11-05).
-- **Next**: M0 step 3: bootstrap, scaffolding and the C# 15 smoke test (plan, M0). The user answered the step 2
-  questions on 2026-11-05 (`docs/planning/decisions.md`); the items for the M2 API review remain open there.
-- No source code, solution, build or tests exist yet. When they do, add the build, test and single-test commands here.
-- Doc checks: `python tools/planning/m0_step2.py check` (grammar-spec completeness; needs `refs/postgresql`) and
-  `python tools/planning/lint_markdown.py <files>` (GitHub rendering).
+- **M0 steps 1–3 are done** (plan, M0): the plan and knowledge base, the normative docs, and the bootstrap with the
+  C# 15 smoke test (2026-11-12, on the GA SDK; every feature works, no fallback needed).
+- **Next**: M0 step 4: the generator skeleton and kind manifest, the `refs/postgresql-19` worktree at `PG_COMMIT`,
+  `vendor/postgresql`, the Abstractions skeleton with the cross-assembly `closed`/covariant smoke test, and the
+  architecture tests.
+- The product projects (`src/Pg.Syntax`, `src/Pg.Syntax.Abstractions`) are still empty. `src/Pg.Syntax.Generators`
+  is the step 3 miniature of the designed generator. The projects for later phases (PlPgSql, Testing, GrammarTools,
+  OracleRunner, samples) are created with their first content.
+- **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
+  runner. Until then the CI workflow has never run; its Windows steps were run locally, its Linux legs were not.
+- Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made while
+  bootstrapping (P, open to change).
 - Resume: the last session is `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude --resume
-  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). Its record is in
-  `docs/planning/m0-step2/`, and the raw transcripts are backed up in the gitignored `artifacts/m0-step2-archive/`.
+  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). The step 2 record is in
+  `docs/planning/m0-step2/`, and its raw transcripts are backed up in the gitignored `artifacts/m0-step2-archive/`.
+
+## Build and test
+
+Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compiler output follows the OS language
+(German on this machine): set `DOTNET_CLI_UI_LANGUAGE=en` for English messages.
+
+| Task | Command |
+|---|---|
+| Build | `dotnet build` |
+| All tests | `dotnet test` |
+| One test | `dotnet test --project tests/Pg.Syntax.Tests --filter-method "*Runs_on_dotnet_11"` |
+| One class | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LanguageSmokeTests"` |
+| Tests under tr-TR | `PGSYNTAX_TEST_CULTURE=tr-TR dotnet test` |
+| NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
+| Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
+| Formatting | `dotnet format --verify-no-changes` |
+| Packages | `dotnet pack -c Release -o artifacts/packages` |
+| Grammar-spec completeness | `python tools/planning/m0_step2.py check` (needs `refs/postgresql`) |
+| Docs rendering lint | `python tools/planning/lint_markdown.py <files>` |
+
+- Tests are xunit.v3 on Microsoft.Testing.Platform (`global.json` selects the runner), so filters are
+  `--filter-method`, `--filter-class`, `--filter-namespace` and `--filter-trait`, not `--filter`.
+- Warnings are errors, including code style (`.editorconfig`): culture-sensitive calls (CA1304–CA1311), naming
+  (`_field`, `s_staticField`) and unused usings.
+- CA1305 does not catch numbers inside interpolated strings: format them with the invariant culture in product code.
+- Package versions live in `Directory.Packages.props`. The generator stays on Roslyn 4.12 on purpose.
+
+## C# 15 on the GA compiler (verified by `tests/Pg.Syntax.Smoke`)
+
+- `closed` classes are implicitly abstract: write `closed partial class`, never `closed abstract` (CS9384).
+  Exhaustive switches over their subtypes need no default arm, also through nested closed classes and from another
+  assembly; a missing subtype is CS8509.
+- A custom union is a `[Union]` struct implementing `IUnion`. A switch over a union value that may have no value
+  needs a `null` arm (CS8655); without one, a valueless union throws `SwitchExpressionException`.
+- Loops are labeled as `name:` on the line before the loop, then `break name;` or `continue name;`.
+- The generator is netstandard2.0: no `System.Index`, so no list patterns or `^` there. It detects `closed` by token
+  text and reads optionality from `NullableAnnotation`.
 
 ## Non-negotiables (from the plan)
 
@@ -85,9 +127,10 @@ Each directory is an independent upstream clone, used as read-only reference mat
 
 ## Environment
 
-- .NET SDK `11.0.100-rc.3.26522.148` is installed (checked 2026-11-05). The plan pins `11.0.100-rc.1.26425.128` in
-  `global.json` with `rollForward: latestFeature` and prereleases allowed, which should accept rc.3; confirm in M0
-  step 3. C# 15 is the default LangVersion.
+- .NET SDK `11.0.100` (GA, installed 2026-11-12), pinned in `global.json` with `rollForward: latestFeature` and no
+  prereleases. C# 15 is the default LangVersion; `Directory.Build.props` sets it explicitly.
+- NativeAOT publishing works on this machine (the MSVC toolchain is installed).
+- Docker Desktop is installed but not running, and WSL has no .NET SDK, so Linux builds can only be checked in CI.
 - WSL `Ubuntu-26.04` has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkg-config, readline, ICU and zlib, for the
   PostgreSQL oracle build. `Ubuntu-24.04` also exists, so always name the distro.
 - Windows interop puts `/mnt/c/...` paths (PostgreSQL 18 bin, Strawberry Perl) on the WSL `PATH`; build scripts must

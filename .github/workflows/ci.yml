@@ -1,0 +1,117 @@
+# Per-push tier (docs/plan.md, Verification 7). It needs neither WSL nor refs/.
+#
+# Added by later milestones:
+#   - M2: the depth suite on win-x86 and linux-arm64 (frame sizes differ), and the allocation-budget tests.
+#   - M0 steps 5-6: a separate nightly workflow on the self-hosted runner (oracle re-record, drift check, fuzz
+#     campaigns, throughput gate, full benchmarks).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_CLI_UI_LANGUAGE: en
+
+jobs:
+  build-test:
+    name: Build and test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            rid: win-x64
+            culture: ''
+          - name: linux-x64
+            os: ubuntu-latest
+            rid: linux-x64
+            culture: ''
+          # PostgreSQL's lexer and messages are culture-invariant; Turkish casing is the classic way to break that.
+          - name: linux-x64, tr-TR
+            os: ubuntu-latest
+            rid: linux-x64
+            culture: tr-TR
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build
+        env:
+          PGSYNTAX_TEST_CULTURE: ${{ matrix.culture }}
+
+      # The language smoke test again, as a NativeAOT executable (plan: M0 step 3).
+      - name: NativeAOT smoke test
+        if: matrix.culture == ''
+        shell: bash
+        run: |
+          dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r ${{ matrix.rid }} -o artifacts/smoke-aot
+          ./artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot
+
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Whitespace and code style as configured in .editorconfig.
+      - name: Verify formatting
+        run: dotnet format --verify-no-changes
+
+  pack:
+    name: Pack (package validation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Pack
+        run: dotnet pack -c Release -o artifacts/packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+  benchmarks:
+    name: Benchmarks (dry run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # One cold iteration per benchmark: it proves the benchmarks build and run, not how fast they are.
+      # Throughput is gated only on the reference machine (plan: Verification 6).
+      - name: Run every benchmark once
+        run: dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry
