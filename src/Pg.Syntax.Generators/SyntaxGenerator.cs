@@ -1,183 +1,109 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Pg.Syntax.Generators;
 
 /// <summary>
-/// Generates the boilerplate of syntax nodes from their partial-property declarations (syntax-tree.md §2).
+/// Generates a language's syntax kinds, facts and node boilerplate (syntax-tree.md §2, pl-plugins.md §5).
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the M0 step 3 stage (plan: M0): a miniature of the designed generator that proves the toolchain. It
-/// implements the partial properties of <c>[SyntaxNode]</c> classes, completes <c>[SyntaxCategory]</c> classes with
-/// their constructor and <c>Missing{Category}Syntax</c> node, and emits one facts class per language. The generated
-/// code uses the C# 15 features the design relies on: a custom union, closed hierarchies, collection arguments, an
-/// extension indexer and labeled break/continue. M0 step 4 replaces the emission with the real skeleton (the kind
-/// manifest, visitors, <c>[SyntaxLanguage]</c>).
+/// The generator does nothing unless the assembly carries <c>[assembly: SyntaxLanguage]</c>. From the append-only
+/// manifest <c>{KindEnum}s.manifest</c> (an AdditionalFile) it emits the kind enum with explicit numbers and the
+/// facts classes; from <c>kwlist.h</c>, when present, the keyword facts. For <c>[SyntaxNode]</c> classes it
+/// implements the partial properties, and for <c>[SyntaxCategory]</c> classes it adds the constructor and the
+/// <c>Missing{Category}Syntax</c> node.
 /// </para>
 /// <para>
-/// The generator finds a language through the node's base chain: the root node type declares
-/// <c>abstract TUnion GetSlot(int)</c> and <c>T Adopt&lt;T&gt;(T)</c>, and the union's value-type case is the token.
+/// M0 step 4 skeleton. The node base must provide <c>(TTree tree, TKind kind)</c> as its constructor,
+/// <c>Adopt</c>, <c>AdoptToken</c>, <c>GetTypedSlot</c> and <c>TypedSlotCount</c>. Token storage, lists, visitors
+/// and the walker arrive with the tree API (M1, M2).
 /// </para>
 /// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class SyntaxGenerator : IIncrementalGenerator
 {
-    private const string NodeAttribute = AttributeSource.Namespace + ".SyntaxNodeAttribute";
-    private const string CategoryAttribute = AttributeSource.Namespace + ".SyntaxCategoryAttribute";
-
-    private static readonly SymbolDisplayFormat s_typeFormat = SymbolDisplayFormat.FullyQualifiedFormat
-        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
-
     /// <inheritdoc/>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(
             static ctx => ctx.AddSource("SyntaxAttributes.g.cs", AttributeSource.Text));
 
+        IncrementalValueProvider<LanguageModel?> language = context.CompilationProvider
+            .Select(static (compilation, _) => ModelBuilder.GetLanguage(compilation))
+            .WithTrackingName("Language");
+
         IncrementalValuesProvider<NodeModel> nodes = context.SyntaxProvider
             .ForAttributeWithMetadataName(
-                NodeAttribute,
+                AttributeSource.NodeAttribute,
                 static (node, _) => node is ClassDeclarationSyntax,
-                static (ctx, ct) => BuildNode(ctx, ct))
+                static (ctx, ct) => ModelBuilder.BuildNode(ctx, ct))
             .Where(static model => model is not null)
             .Select(static (model, _) => model!)
             .WithTrackingName("Nodes");
 
         IncrementalValuesProvider<CategoryModel> categories = context.SyntaxProvider
             .ForAttributeWithMetadataName(
-                CategoryAttribute,
+                AttributeSource.CategoryAttribute,
                 static (node, _) => node is ClassDeclarationSyntax,
-                static (ctx, ct) => BuildCategory(ctx, ct))
+                static (ctx, ct) => ModelBuilder.BuildCategory(ctx, ct))
             .Where(static model => model is not null)
             .Select(static (model, _) => model!)
             .WithTrackingName("Categories");
 
+        IncrementalValuesProvider<KindFile> kindFiles = context.AdditionalTextsProvider
+            .Where(static file => file.Path.EndsWith(".manifest", StringComparison.Ordinal)
+                || file.Path.EndsWith(".Shipped.txt", StringComparison.Ordinal))
+            .Select(static (file, ct) => KindFileParser.Parse(file.Path, file.GetText(ct)?.ToString() ?? ""))
+            .WithTrackingName("KindFiles");
+
+        IncrementalValuesProvider<EquatableArray<KeywordModel>> keywords = context.AdditionalTextsProvider
+            .Where(static file => KindFileParser.FileName(file.Path) == "kwlist.h")
+            .Select(static (file, ct) => KeywordListParser.Parse(file.GetText(ct)?.ToString() ?? ""))
+            .WithTrackingName("Keywords");
+
+        // The aggregate sees only the heads of the nodes, so editing a slot regenerates that node's file alone.
         IncrementalValuesProvider<NodeHead> heads = nodes
             .Select(static (node, _) => node.Head)
             .WithTrackingName("Heads");
 
-        context.RegisterSourceOutput(nodes, static (ctx, node) =>
-            ctx.AddSource(node.Name + ".g.cs", Emit.Node(node)));
-        context.RegisterSourceOutput(categories, static (ctx, category) =>
-            ctx.AddSource(category.Name + ".Category.g.cs", Emit.Category(category)));
-        context.RegisterSourceOutput(heads.Collect().Combine(categories.Collect()), static (ctx, input) =>
+        context.RegisterSourceOutput(nodes.Combine(language), static (ctx, input) =>
         {
-            foreach ((string hintName, string source) in Emit.Facts(input.Left, input.Right))
+            (NodeModel node, LanguageModel? model) = input;
+            Report(ctx, node.Diagnostics);
+            if (node.Diagnostics.Count == 0 && model?.Nodes is not null)
             {
-                ctx.AddSource(hintName, source);
+                ctx.AddSource(node.Name + ".g.cs", Emit.Node(node, model));
             }
         });
-    }
 
-    private static NodeModel? BuildNode(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
-    {
-        if (context.TargetSymbol is not INamedTypeSymbol type || FindLanguage(type) is not { } language)
+        context.RegisterSourceOutput(categories.Combine(language), static (ctx, input) =>
         {
-            return null;
-        }
-
-        // Slots are the partial property declarations of the attributed part, in declaration order (= child order).
-        var slots = new List<SlotModel>();
-        foreach (MemberDeclarationSyntax member in ((ClassDeclarationSyntax)context.TargetNode).Members)
-        {
-            if (member is PropertyDeclarationSyntax property
-                && property.Modifiers.Any(SyntaxKind.PartialKeyword)
-                && context.SemanticModel.GetDeclaredSymbol(property, cancellationToken)
-                    is IPropertySymbol { IsPartialDefinition: true } symbol
-                && BuildSlot(symbol, language) is { } slot)
+            (CategoryModel category, LanguageModel? model) = input;
+            Report(ctx, category.Diagnostics);
+            if (category.Diagnostics.Count == 0 && model?.Nodes is not null)
             {
-                slots.Add(slot);
+                ctx.AddSource(category.Name + ".Category.g.cs", Emit.Category(category, model));
             }
-        }
+        });
 
-        return new NodeModel(NamespaceOf(type), type.Name, language, new EquatableArray<SlotModel>([.. slots]));
-    }
-
-    private static SlotModel? BuildSlot(IPropertySymbol property, LanguageModel language)
-    {
-        ITypeSymbol type = property.Type;
-        string accessibility = SyntaxFacts.GetText(property.DeclaredAccessibility);
-
-        // SyntaxToken? is a value-type nullable; a node is optional when its reference type is annotated.
-        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
-            && nullable.TypeArguments[0].ToDisplayString(s_typeFormat) == language.Token)
-        {
-            return new SlotModel(property.Name, accessibility, SlotShape.Token, language.Token, Optional: true);
-        }
-
-        if (type.ToDisplayString(s_typeFormat) == language.Token)
-        {
-            return new SlotModel(property.Name, accessibility, SlotShape.Token, language.Token, Optional: false);
-        }
-
-        if (type.IsReferenceType)
-        {
-            bool optional = property.NullableAnnotation == NullableAnnotation.Annotated;
-            string typeName = type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(s_typeFormat);
-            return new SlotModel(property.Name, accessibility, SlotShape.Node, typeName, optional);
-        }
-
-        return null;
-    }
-
-    private static CategoryModel? BuildCategory(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
-    {
-        if (context.TargetSymbol is not INamedTypeSymbol type || FindLanguage(type) is not { } language)
-        {
-            return null;
-        }
-
-        // Roslyn 4.12 has no API for C# 15's `closed`, so the modifier is detected by its token text
-        // (syntax-tree.md §2.4). Any part of a partial class may carry it.
-        bool isClosed = false;
-        foreach (SyntaxReference reference in type.DeclaringSyntaxReferences)
-        {
-            if (reference.GetSyntax(cancellationToken) is ClassDeclarationSyntax declaration)
+        context.RegisterSourceOutput(
+            language.Combine(heads.Collect()).Combine(categories.Collect()).Combine(kindFiles.Collect()).Combine(keywords.Collect()),
+            static (ctx, input) =>
             {
-                foreach (SyntaxToken modifier in declaration.Modifiers)
+                ((((LanguageModel? model, var nodeHeads), var categoryModels), var files), var keywordLists) = input;
+                if (model is not null)
                 {
-                    isClosed |= modifier.Text == "closed";
+                    Emit.Aggregates(ctx, model, nodeHeads, categoryModels, files, keywordLists);
                 }
-            }
-        }
-
-        return new CategoryModel(
-            NamespaceOf(type), type.Name, SyntaxFacts.GetText(type.DeclaredAccessibility), isClosed, language);
+            });
     }
 
-    private static LanguageModel? FindLanguage(INamedTypeSymbol type)
+    private static void Report(SourceProductionContext context, EquatableArray<DiagnosticInfo> diagnostics)
     {
-        INamedTypeSymbol root = type;
-        while (root.BaseType is { SpecialType: not SpecialType.System_Object } baseType)
+        foreach (DiagnosticInfo diagnostic in diagnostics)
         {
-            root = baseType;
+            context.ReportDiagnostic(Diagnostics.Create(diagnostic));
         }
-
-        foreach (ISymbol member in root.GetMembers("GetSlot"))
-        {
-            if (member is IMethodSymbol { Parameters.Length: 1, ReturnType: INamedTypeSymbol union })
-            {
-                foreach (IMethodSymbol constructor in union.InstanceConstructors)
-                {
-                    // The union's case types are its one-parameter constructors; the value-type case is the token.
-                    if (constructor.Parameters.Length == 1 && constructor.Parameters[0].Type.IsValueType)
-                    {
-                        return new LanguageModel(
-                            NamespaceOf(root),
-                            root.Name,
-                            root.ToDisplayString(s_typeFormat),
-                            constructor.Parameters[0].Type.ToDisplayString(s_typeFormat),
-                            union.ToDisplayString(s_typeFormat));
-                    }
-                }
-            }
-        }
-
-        return null;
     }
-
-    private static string NamespaceOf(INamedTypeSymbol type) =>
-        type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString();
 }

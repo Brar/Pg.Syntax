@@ -3,20 +3,27 @@ namespace Pg.Syntax.Smoke;
 /// <summary>A tiny lexer and precedence-climbing parser for arithmetic, to build real trees for the smoke checks.</summary>
 public sealed class SmokeParser
 {
+    private readonly SmokeTree _tree;
     private readonly List<SmokeToken> _tokens;
     private int _position;
     private int _errorCount;
 
-    private SmokeParser(List<SmokeToken> tokens) => _tokens = tokens;
+    private SmokeParser(SmokeTree tree, List<SmokeToken> tokens)
+    {
+        _tree = tree;
+        _tokens = tokens;
+    }
 
     private SmokeToken Current => _tokens[_position];
 
     /// <summary>Parses <c>[expression] [';']</c>. Never throws: errors become missing nodes and tokens.</summary>
     public static SmokeRootSyntax Parse(string text, out int errorCount)
     {
-        var parser = new SmokeParser(Lex(text));
+        var tree = new SmokeTree(text);
+        var parser = new SmokeParser(tree, Lex(tree, text));
         SmokeRootSyntax root = parser.ParseRoot();
-        errorCount = parser._errorCount;
+        tree.SetRoot(root);
+        tree.ErrorCount = errorCount = parser._errorCount;
         return root;
     }
 
@@ -27,15 +34,15 @@ public sealed class SmokeParser
         ParenthesizedExpressionSyntax parenthesized => Evaluate(parenthesized.Expression),
         BinaryExpressionSyntax binary => binary.Operator.Kind switch
         {
-            SmokeTokenKind.Plus => Evaluate(binary.Left) + Evaluate(binary.Right),
-            SmokeTokenKind.Minus => Evaluate(binary.Left) - Evaluate(binary.Right),
-            SmokeTokenKind.Star => Evaluate(binary.Left) * Evaluate(binary.Right),
+            SmokeSyntaxKind.PlusToken => Evaluate(binary.Left) + Evaluate(binary.Right),
+            SmokeSyntaxKind.MinusToken => Evaluate(binary.Left) - Evaluate(binary.Right),
+            SmokeSyntaxKind.StarToken => Evaluate(binary.Left) * Evaluate(binary.Right),
             _ => Evaluate(binary.Right) is var divisor and not 0 ? Evaluate(binary.Left) / divisor : 0,
         },
         MissingSmokeExpressionSyntax => 0,
     };
 
-    private static List<SmokeToken> Lex(string text)
+    private static List<SmokeToken> Lex(SmokeTree tree, string text)
     {
         List<SmokeToken> tokens = [with(capacity: text.Length + 1)];
         int position = 0;
@@ -58,57 +65,57 @@ public sealed class SmokeParser
                         position++;
                     }
 
-                    tokens.Add(new SmokeToken(SmokeTokenKind.Number, text[start..position], start));
+                    tokens.Add(tree.AddToken(SmokeSyntaxKind.NumberToken, text[start..position], start));
                     continue scan;
             }
 
-            SmokeTokenKind kind = c switch
+            SmokeSyntaxKind kind = c switch
             {
-                '+' => SmokeTokenKind.Plus,
-                '-' => SmokeTokenKind.Minus,
-                '*' => SmokeTokenKind.Star,
-                '/' => SmokeTokenKind.Slash,
-                '(' => SmokeTokenKind.OpenParen,
-                ')' => SmokeTokenKind.CloseParen,
-                ';' => SmokeTokenKind.Semicolon,
-                _ => SmokeTokenKind.Bad,
+                '+' => SmokeSyntaxKind.PlusToken,
+                '-' => SmokeSyntaxKind.MinusToken,
+                '*' => SmokeSyntaxKind.StarToken,
+                '/' => SmokeSyntaxKind.SlashToken,
+                '(' => SmokeSyntaxKind.OpenParenToken,
+                ')' => SmokeSyntaxKind.CloseParenToken,
+                ';' => SmokeSyntaxKind.SemicolonToken,
+                _ => SmokeSyntaxKind.BadToken,
             };
-            tokens.Add(new SmokeToken(kind, text.Substring(position, 1), position));
+            tokens.Add(tree.AddToken(kind, text.Substring(position, 1), position));
             position++;
         }
 
-        tokens.Add(new SmokeToken(SmokeTokenKind.EndOfFile, "", text.Length));
+        tokens.Add(tree.AddToken(SmokeSyntaxKind.EndOfFileToken, "", text.Length));
         return tokens;
     }
 
-    private static int Precedence(SmokeTokenKind kind) => kind switch
+    private static int Precedence(SmokeSyntaxKind kind) => kind switch
     {
-        SmokeTokenKind.Plus or SmokeTokenKind.Minus => 1,
-        SmokeTokenKind.Star or SmokeTokenKind.Slash => 2,
+        SmokeSyntaxKind.PlusToken or SmokeSyntaxKind.MinusToken => 1,
+        SmokeSyntaxKind.StarToken or SmokeSyntaxKind.SlashToken => 2,
         _ => 0,
     };
 
     private SmokeToken Eat() => _tokens[_position++];
 
-    private SmokeToken Missing(SmokeTokenKind kind)
+    private SmokeToken Missing(SmokeSyntaxKind kind)
     {
         _errorCount++;
-        return new SmokeToken(kind, "", Current.Position, IsMissing: true);
+        return _tree.AddToken(kind, "", Current.Position, isMissing: true);
     }
 
     private SmokeRootSyntax ParseRoot()
     {
         SmokeExpressionSyntax? expression =
-            Current.Kind is SmokeTokenKind.Semicolon or SmokeTokenKind.EndOfFile ? null : ParseExpression(1);
-        SmokeToken? semicolon = Current.Kind == SmokeTokenKind.Semicolon ? Eat() : null;
-        while (Current.Kind != SmokeTokenKind.EndOfFile)
+            Current.Kind is SmokeSyntaxKind.SemicolonToken or SmokeSyntaxKind.EndOfFileToken ? null : ParseExpression(1);
+        SmokeToken? semicolon = Current.Kind == SmokeSyntaxKind.SemicolonToken ? Eat() : null;
+        while (Current.Kind != SmokeSyntaxKind.EndOfFileToken)
         {
             // Junk after the statement: skipped, one error each.
             _errorCount++;
             _position++;
         }
 
-        return new SmokeRootSyntax(expression, semicolon, Eat());
+        return new SmokeRootSyntax(_tree, expression, semicolon, Eat());
     }
 
     private SmokeExpressionSyntax ParseExpression(int minPrecedence)
@@ -118,7 +125,7 @@ public sealed class SmokeParser
         {
             SmokeToken @operator = Eat();
             SmokeExpressionSyntax right = ParseExpression(precedence + 1);
-            left = new BinaryExpressionSyntax(left, @operator, right);
+            left = new BinaryExpressionSyntax(_tree, left, @operator, right);
         }
 
         return left;
@@ -128,15 +135,15 @@ public sealed class SmokeParser
     {
         switch (Current.Kind)
         {
-            case SmokeTokenKind.Number:
-                return new NumberExpressionSyntax(Eat());
-            case SmokeTokenKind.OpenParen:
+            case SmokeSyntaxKind.NumberToken:
+                return new NumberExpressionSyntax(_tree, Eat());
+            case SmokeSyntaxKind.OpenParenToken:
                 SmokeToken open = Eat();
                 SmokeExpressionSyntax expression = ParseExpression(1);
-                SmokeToken close = Current.Kind == SmokeTokenKind.CloseParen ? Eat() : Missing(SmokeTokenKind.CloseParen);
-                return new ParenthesizedExpressionSyntax(open, expression, close);
+                SmokeToken close = Current.Kind == SmokeSyntaxKind.CloseParenToken ? Eat() : Missing(SmokeSyntaxKind.CloseParenToken);
+                return new ParenthesizedExpressionSyntax(_tree, open, expression, close);
             default:
-                return new MissingSmokeExpressionSyntax(Missing(SmokeTokenKind.Number));
+                return new MissingSmokeExpressionSyntax(_tree, Missing(SmokeSyntaxKind.NumberToken));
         }
     }
 }
