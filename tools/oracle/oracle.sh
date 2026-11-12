@@ -5,6 +5,7 @@
 #   oracle.sh trace BATCH.pgob [BACKSLASH_QUOTE]                      -> COPY text on stdout (PGO_VARIANT=trace)
 #   oracle.sh bench BATCH.pgob [PASSES] [BACKSLASH_QUOTE]             -> one COPY text row
 #   oracle.sh sql                                                     -> SQL from stdin against db "oracle"
+#   oracle.sh artifact gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO -> the build's grammar artefact on stdout
 # Exit codes: 0 ok, 2 connection lost during the query (possible backend crash), 3 SQL error, 4 not built,
 #             5 cannot start or connect, 64 usage. Any other code (e.g. wsl.exe's own) is an infrastructure failure.
 set -Eeuo pipefail
@@ -56,5 +57,11 @@ COPY (SELECT * FROM pgo_bench(pg_read_binary_file(:'batch'), :n, :'bq')) TO STDO
 SQL
     ;;
   sql)    start; q ;;
-  *) echo "usage: oracle.sh start|stop|status|stamp|parse|lex|trace|bench|sql" >&2; exit 64 ;;
+  artifact)
+    [[ -f $BASE/STAMP ]] || { echo "oracle not built" >&2; exit 4; }
+    case ${1:-} in
+      gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO) cat "$BASE/artifacts/$1" ;;
+      *) echo "usage: oracle.sh artifact gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO" >&2; exit 64 ;;
+    esac ;;
+  *) echo "usage: oracle.sh start|stop|status|stamp|parse|lex|trace|bench|sql|artifact" >&2; exit 64 ;;
 esac

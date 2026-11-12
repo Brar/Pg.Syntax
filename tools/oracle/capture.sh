@@ -20,7 +20,9 @@ if "$BIN/pg_ctl" -D "$PGDATA" status >/dev/null 2>&1; then "$BIN/pg_ctl" -D "$PG
 rm -rf "$CAP"; mkdir -p "$CAP" "$LOGDIR"
 "$BIN/pg_ctl" -D "$PGDATA" -l "$LOGDIR/server.log" -w -t 120 start >/dev/null
 
-export PGHOST=$SOCK PGPORT=$PORT PGUSER=postgres
+# The suites run as the bootstrap superuser, which build.sh named like the OS user for this variant, as in
+# PostgreSQL's own installcheck. No PGUSER: libpq's default is that name.
+export PGHOST=$SOCK PGPORT=$PORT
 suite() {   # suite NAME DIR TARGET: one installcheck; its failures do not stop the capture
   local name=$1 dir=$2 target=$3 rc=0
   make -C "$SRC/$dir" -k "$target" >"$LOGDIR/capture-$name.log" 2>&1 || rc=$?

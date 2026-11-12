@@ -50,18 +50,23 @@ fi
 
 # A new initdb whenever the cluster was not created from this commit: a catversion bump before GA would
 # otherwise make the server refuse the old data directory. The cluster holds nothing of value.
-if [[ ! -f $PGDATA/PG_VERSION || $(cat "$BASE/INITDB" 2>/dev/null) != "$COMMIT" ]]; then
+# PostgreSQL's test suites expect to run as the bootstrap superuser, named like the OS user (privileges, sequence,
+# and the connections dblink and postgres_fdw open from inside the server). So the capture cluster is created that
+# way, and gets a role postgres for these scripts.
+SUPERUSER=postgres
+if [[ $PGO_VARIANT == capture ]]; then SUPERUSER=$(id -un); fi
+if [[ ! -f $PGDATA/PG_VERSION || $(cat "$BASE/INITDB" 2>/dev/null) != "$COMMIT $SUPERUSER" ]]; then
   rm -rf "$PGDATA"
-  "$PREFIX/bin/initdb" -D "$PGDATA" -E UTF8 --no-locale -U postgres -A trust --no-instructions -N >"$LOGDIR/initdb.log"
+  "$PREFIX/bin/initdb" -D "$PGDATA" -E UTF8 --no-locale -U "$SUPERUSER" -A trust --no-instructions -N >"$LOGDIR/initdb.log"
   echo "include 'pgo.conf'" >>"$PGDATA/postgresql.conf"
-  printf '%s\n' "$COMMIT" >"$BASE/INITDB"
+  printf '%s\n' "$COMMIT $SUPERUSER" >"$BASE/INITDB"
 fi
 { # rewritten on every build, so a change here takes effect without a new initdb; durability stays at the defaults
   cat <<EOF
 # --- pg_parse_oracle (written by build.sh) ---
 listen_addresses = ''
 port = $PORT
-unix_socket_directories = '$SOCK'
+unix_socket_directories = '$SOCK$([[ $PGO_VARIANT == capture ]] && echo ', /tmp' || true)'   # /tmp: dblink, postgres_fdw tests
 max_connections = 64
 shared_buffers = 256MB
 autovacuum = $([[ $PGO_VARIANT == capture ]] && echo on || echo off)
@@ -77,6 +82,14 @@ EOF
   fi
 } >"$PGDATA/pgo.conf"
 "$PREFIX/bin/pg_ctl" -D "$PGDATA" -l "$LOGDIR/server.log" -w -t 120 start >/dev/null
+if [[ $SUPERUSER != postgres ]]; then
+  "$PREFIX/bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p "$PORT" -U "$SUPERUSER" -d postgres <<'SQL'
+SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'postgres') AS missing \gset
+\if :missing
+CREATE ROLE postgres SUPERUSER LOGIN;
+\endif
+SQL
+fi
 PSQL=("$PREFIX/bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p "$PORT" -U postgres)
 "${PSQL[@]}" -d postgres -tA -c "SELECT 1 FROM pg_database WHERE datname = 'oracle'" | grep -q 1 \
   || "${PSQL[@]}" -d postgres -c "CREATE DATABASE oracle TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'"
