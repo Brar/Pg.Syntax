@@ -26,26 +26,34 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 
 ## Current status
 
-- **M0 steps 1–4 are done** (plan, M0): the plan and knowledge base, the normative docs, the bootstrap with the
-  C# 15 smoke test, and the kernel and generator skeletons with the kind manifest (2026-11-12).
-- **Next**: M0 step 5: the oracle (WSL build of PostgreSQL at `PG_COMMIT`, the `pg_parse_oracle` module, self-test,
-  trace and capture builds; `docs/design/oracle.md`) and the GrammarTools reports. Then step 6: corpus extraction,
-  `.pgo` recording and the CI tiers.
-  - Starting points for step 5: `docs/design/oracle.md` is the spec (§1 build scripts, §2 the C module, §3 the driver,
-    §1.6 the trace variant, §1.5 the capture build); the plan's "Verification" section is binding. New folders:
-    `tools/oracle/` (shell scripts, patches, the module), `tools/OracleRunner/` and `tests/Pg.Syntax.GrammarTools/`.
-  - The oracle builds from `git archive` of `PG_COMMIT` (take it from `refs/postgresql`) inside the WSL filesystem,
-    with a sanitized `PATH`, and asserts bison 3.8.2 and flex 2.6.4. Nothing in oracle.md has been run yet.
-  - Upstream now has `REL_19_RC1` and `REL_19_RC2` tags, but no `REL_19_0` (checked 2026-11-12): the pin stays. A
-    drift check against `REL_19_STABLE` is due before the oracle results are relied on (plan: drift check).
+- **M0 steps 1–5 are done** (plan, M0): the plan and knowledge base, the normative docs, the bootstrap with the
+  C# 15 smoke test, the kernel and generator skeletons with the kind manifest, and the oracle with OracleRunner and
+  GrammarTools (2026-11-12).
+- **Next**: M0 step 6: corpus extraction from the capture, `.pgo` recording, reporting and the CI tiers
+  (`docs/design/oracle.md` §3.4, §4, §5, §7; the plan's "Verification" section is binding).
+  - Starting points: the capture already exists in WSL (`~/pgparser/capture/capture`: 1,212 `.pgoc` files, 66,423
+    distinct inputs, `deparse.tsv`); `OracleClient` sends batches but has no crash protocol yet (§3.4); the `.pgo`
+    format is §5.1. Every spec test and lexer vector must be recorded (`vectors.pgo`) before the docs are used.
+  - Left over from step 5 because they need recordings: token mutants, the action-timing suite (from the recorded
+    spec tests) and the milestone gate sets. The gate sets need a nonterminal-to-milestone map that nobody has
+    written yet: raise it with the user before M2.
+  - Upstream has `REL_19_RC1` and `REL_19_RC2` tags, but no `REL_19_0` (checked 2026-11-12): the pin stays. A
+    drift check against `REL_19_STABLE` is due before the recordings are relied on (plan: drift check).
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
     (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).
   - `src/Pg.Syntax`: only the generated `SyntaxKind`, `SyntaxFacts`, `SyntaxLanguageFacts` and `KeywordCategory`.
     The lexer is M1; `SyntaxNode`, `SyntaxTree` and `SyntaxToken` are M2.
   - `src/Pg.Syntax.Generators`: the generator skeleton. `tests/Pg.Syntax.Smoke`: a miniature language on the kernel.
-  - The projects for later phases (PlPgSql, Testing, GrammarTools, OracleRunner, samples) are created with their
-    first content.
+  - `tools/oracle`: the build scripts, patches and the `pg_parse_oracle` C module. Three builds live in WSL under
+    `~/pgparser`: `oracle` (pristine), `trace` (bison's YYDEBUG trace) and `capture` (records every `raw_parser`
+    input).
+  - `tools/OracleRunner`: drives the oracle (WSL host, batches, COPY text) and holds the grammar commands.
+  - `tests/Pg.Syntax.GrammarTools` (test-only, never ground truth): bison's tables and report of the oracle build
+    (`Data/REL_19`), the gram.y reader, the grammar oracle (`LalrSimulator`, a port of bison's parser loop), the
+    lookahead analysis for trigger policies, and the generators (one sentence per rule, LR-state suite, keyword
+    matrix, depth suite). On 72,304 generated inputs it agrees with real PostgreSQL in every reduction and error.
+  - The projects for later phases (PlPgSql, Testing, samples) are created with their first content.
 - **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
   runner. Until then the CI workflow has never run; its Windows steps were run locally, its Linux legs were not.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made while
@@ -72,6 +80,19 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | Packages | `dotnet pack -c Release -o artifacts/packages` |
 | Grammar-spec completeness | `python tools/planning/m0_step2.py check` (needs `refs/postgresql`) |
 | Docs rendering lint | `python tools/planning/lint_markdown.py <files>` |
+| Oracle listings in oracle.md | `python tools/planning/sync_listings.py check` (`update` after editing `tools/oracle`) |
+
+The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` stands for
+`dotnet run --project tools/OracleRunner --`:
+
+| Task | Command |
+|---|---|
+| Build and self-test the oracle builds | `OracleRunner oracle build --variant all` (about 45 s each; `oracle`, `trace`, `capture`) |
+| Ask PostgreSQL about one input | `OracleRunner parse "SELECT 1 +" [--mode type\|expr\|assign1..3] [--lex] [--trace] [--tree]` |
+| Re-import the grammar into GrammarTools | `OracleRunner grammar import` (writes `tests/Pg.Syntax.GrammarTools/Data/REL_19`) |
+| Established facts / analysis reports | `OracleRunner grammar facts`, `OracleRunner grammar report` (to `artifacts/grammar`) |
+| Check the grammar oracle against PostgreSQL | `OracleRunner grammar validate`, `OracleRunner grammar suites` (about 75 s) |
+| Record PostgreSQL's test suites again | `OracleRunner oracle capture` (about 90 s) |
 
 - Tests are xunit.v3 on Microsoft.Testing.Platform (`global.json` selects the runner), so filters are
   `--filter-method`, `--filter-class`, `--filter-namespace` and `--filter-trait`, not `--filter`.
@@ -85,10 +106,19 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 - A project that implements a language on the kernel sets `<NoWarn>$(NoWarn);PGPL001</NoWarn>` (the implementer
   tier is `[Experimental]`) and carries `[assembly: SyntaxLanguage(...)]`; see `tests/Pg.Syntax.Smoke`.
 - `vendor/postgresql/` files are byte-exact copies, pinned by tests. Never edit them.
+- **`tools/oracle`**: every file there is part of the build stamp, so any edit makes all three builds stale.
+  After an edit: `sync_listings.py update` (oracle.md shows these files), rebuild with `oracle build --variant all`,
+  and run no other oracle command while a build is running. The bans and tables in
+  `tests/Pg.Syntax.GrammarTools/Data/REL_19` are written by `grammar import` and `grammar tune`, never by hand;
+  `coverage-manual.tsv` and `Data/pure-helpers.txt` are hand-written and reviewed.
+- The grammar oracle (GrammarTools) only screens and generates. Whatever it predicts, only the real oracle's
+  answer is ever recorded or trusted; a difference between the two is a bug to find, on either side.
+- In the trace and in GrammarTools a rule number is bison's table index: gram.output's rule number plus 1.
 - **Never run `git clean` here.** `refs/`, `artifacts/` (the planning and session backups) and any new, still
   untracked work would be deleted. Use `dotnet build --no-incremental` for a clean build.
 - Multi-file heredoc commands in the Bash tool can fail on quoting: create source files with the Write tool, and run
-  longer Python edits from a script file written with the Write tool.
+  longer Python edits from a script file written with the Write tool. For C# edits use the Edit tool: a heredoc
+  turns `\\t` into a real tab and breaks on `'('`.
 - WSL commands: `wsl.exe -d Ubuntu-26.04 --exec bash -c '<script>'`. Without `--exec`, the outer shell expands the
   variables of the script first.
 - Shell note: heredocs in the Bash tool collapse `\\` to `\`; write files that contain backslashes with the Write
@@ -160,5 +190,8 @@ Each directory is an independent upstream clone, used as read-only reference mat
 - Docker Desktop is installed but not running, and WSL has no .NET SDK, so Linux builds can only be checked in CI.
 - WSL `Ubuntu-26.04` has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkg-config, readline, ICU and zlib, for the
   PostgreSQL oracle build. `Ubuntu-24.04` also exists, so always name the distro.
+- The oracle builds are in WSL under `~/pgparser/{oracle,trace,capture}` (sources, install, cluster, logs; ports
+  54319 to 54321, unix sockets only). They are disposable: `oracle build` recreates them from `refs/postgresql`.
+  `LocalLinuxHost` (OracleRunner on Linux) has never run.
 - Windows interop puts `/mnt/c/...` paths (PostgreSQL 18 bin, Strawberry Perl) on the WSL `PATH`; build scripts must
   sanitize `PATH`.

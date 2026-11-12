@@ -18,3 +18,7 @@ Each document was rendered verbatim from its planning workflow result (`tools/pl
 corrected by hand in M0 step 2: every review item is applied, and the document's "Review items" appendix records where.
 A "Plan alignment" list there records the places changed to agree with the plan, which is newer than the designs.
 The raw results are under [`../planning/workflows/`](../planning/workflows/README.md).
+
+Later steps add what they found: each document has "M0 step N findings" where an implementation step confirmed or
+changed it. In `oracle.md` the code listings of `tools/oracle` are the files themselves, kept equal by
+`python tools/planning/sync_listings.py check` (M0 step 5).

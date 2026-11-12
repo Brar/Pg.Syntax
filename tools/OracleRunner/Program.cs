@@ -53,7 +53,9 @@ static int Usage()
           grammar import                                                import the oracle build's grammar into GrammarTools
           grammar facts                                                 print the established facts of the committed grammar
           grammar report [--out dir]                                    write the analysis reports (default artifacts/grammar)
-          grammar validate [--sample n]                                 check the grammar oracle against the real oracle
+          grammar validate                                              check the coverage sentences and the grammar oracle on the real oracle
+          grammar tune                                                  find the rules each coverage sentence must avoid (coverage-bans.tsv)
+          grammar suites [--only lrstates|keywords|depth] [--offline]   generate the suites and check them on the real oracle
           parse [--mode m] [--trace] [--tree] [--lex] <sql>             show what the oracle says about one input
         """);
     return 64;

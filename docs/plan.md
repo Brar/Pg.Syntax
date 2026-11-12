@@ -674,6 +674,15 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
        facts from `SyntaxKinds.manifest` and `kwlist.h`. Token storage, lists, trivia, visitors and the node base
        of the core arrive with M1 and M2.
   5. The oracle (build, self-test, module, trace build, capture build) and the GrammarTools reports.
+     - **Status (2026-11-12): done.** The oracle, trace and capture variants build in WSL and pass the self-test; the
+       capture of PostgreSQL's suites runs without a failing test and holds 66,423 distinct `raw_parser` inputs.
+       `tools/OracleRunner` drives the oracle; `tests/Pg.Syntax.GrammarTools` imports the build's grammar, asserts the
+       Established facts and writes the reports. Its grammar oracle agrees with real PostgreSQL on every one of
+       72,304 generated inputs (one sentence per rule, the LR-state suite, the keyword matrix, the depth suite).
+     - Left for step 6, because they need the recorded corpus: token mutants, the action-timing suite and the
+       milestone gate sets. The gate sets also need a nonterminal-to-milestone map, which does not exist yet.
+       The driver's crash protocol comes with `record`. Details: `docs/design/oracle.md`, "M0 step 5 findings",
+       and `docs/planning/decisions.md`, "M0 step 5".
   6. Corpus extraction from the capture build, `.pgo` recording, reporting and CI tiers.
      - **Every spec test and lexer vector is re-recorded on the real oracle before the docs are used.**
   - **Exit**:

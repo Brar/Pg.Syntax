@@ -29,7 +29,7 @@ All of the following were checked with read-only probes against `origin/REL_19_S
 - **`bison -v` in 3.8 does not print the "resolved as" lines.** `--report=state,solved` prints 1455 of them: 643 reduce, 631 shift and 181 nonassociative errors.
 
 **Error sites in `gram.y`**
-- 89 `ereport(ERROR)`, 7 `parser_yyerror` and 4 `ereport(WARNING)` (the "GLOBAL is deprecated" warning).
+- 89 `ereport(ERROR)`, 7 textual `parser_yyerror` (the `#define`, `base_yyerror` and five checks) and 4 `ereport(WARNING)` (the "GLOBAL is deprecated" warning). The plan counts the 94 check sites: the 89 errors and the five checks. One more `elog(ERROR)` in `SplitColQualList` guards a state the grammar cannot produce (found in M0 step 5).
 - SQLSTATEs: 45 × 42601, 26 × 0A000, 6 × 42P20, 5 × 42939, 5 × 22023, 2 × 42710.
 - Only 3 `errdetail` and 5 `errhint` calls.
 
@@ -89,7 +89,7 @@ $HOME/pgparser/
 
 ```
 tools/oracle/
-  oracle-env.sh   build.sh   oracle.sh   capture.sh   selftest.sql
+  oracle-env.sh   build.sh   oracle.sh   capture.sh   deparse.sql   selftest.sql
   patches/0001-raw_parser-hook.patch   patches/0002-yydebug-trace.patch
   pg_parse_oracle/   Makefile  pg_parse_oracle.control  pg_parse_oracle--1.0.sql
                      pgo.h  pgo_main.c  pgo_lex.c  pgo_trace.c  gen_token_names.pl
@@ -97,7 +97,9 @@ tools/oracle/
 
 The pinned commit comes from `vendor/postgresql/PG_COMMIT`, and the source from any clone that contains it (`refs/postgresql`).
 
-The root `.gitattributes` already has `*.sh text eol=lf` and `*.pgo -text` (M0 step 1); add `tools/oracle/** text eol=lf`. A CRLF in a shell script, Makefile or patch breaks the build, and contributors may use `core.autocrlf=true`.
+The root `.gitattributes` has `*.sh text eol=lf`, `*.pgo -text` and `tools/oracle/** text eol=lf`. A CRLF in a shell script, Makefile or patch breaks the build, and contributors may use `core.autocrlf=true`.
+
+**The listings below are the files.** Each code block that shows a file of `tools/oracle` is marked in this document's source with `<!-- listing: path -->`, and `python tools/planning/sync_listings.py check` fails if a block differs from its file. The files win: after changing one, run `sync_listings.py update` (M0 step 5).
 
 ### 1.2 `tools/oracle/oracle-env.sh`
 
@@ -228,7 +230,11 @@ printf '%s\n' "$STAMP" >"$BASE/STAMP"
 echo "oracle ready: $STAMP"
 ```
 
-A build takes about 2 minutes on 32 cores. A rebuild happens only when `PG_COMMIT`, any file under `tools/oracle` (scripts, module, patches, self-test), the variant, the configure flags or the toolchain changes. `initdb -E UTF8 --no-locale` reruns whenever the commit changes.
+A build takes about 45 seconds on 32 cores (measured in M0 step 5). A rebuild happens only when `PG_COMMIT`, any file under `tools/oracle` (scripts, module, patches, self-test), the variant, the configure flags or the toolchain changes. `initdb -E UTF8 --no-locale` reruns whenever the commit or the superuser name changes.
+
+The capture variant differs in two settings, both found when the capture first ran (M0 step 5):
+- **Its bootstrap superuser is named like the OS user**, and a role `postgres` is added for these scripts. PostgreSQL's suites assume they run as the bootstrap superuser: with a second superuser, `privileges` and `sequence` fail, and the connections that `dblink` and `postgres_fdw` open from inside the server use the OS user name.
+- **It also listens in `/tmp`**, where those in-server connections look for the socket.
 
 The source comes from `git archive` rather than a release tarball. WSL bison regenerates `gram.c` and flex regenerates `scan.c`, so the exported tables are by construction the ones the oracle runs. `make YFLAGS='--report=state,solved'` writes `gram.output` next to `gram.c` in the same bison run (Makefile.global appends `$(YFLAGS)` to `BISONFLAGS`, so gram.c's target-specific `-d` is kept); `--report=state,solved` is needed because plain `-v` omits the "resolved as" lines. build.sh asserts bison 3.8.2 and flex 2.6.4, because state numbers, `gram.output` and the committed tables depend on the exact versions.
 
@@ -313,6 +319,7 @@ esac
 - `start` is single-flight: concurrent calls serialize on `flock "$SOCK/start.lock"` and re-check inside the lock, so a cold start with 16 shards starts one postmaster. It then waits until the server accepts connections, which also covers crash recovery.
 - `PG*` variables (except the script's own `PGO_*`) are unset, so the session cannot inherit, for example, `PGOPTIONS='-c backslash_quote=off'`.
 - WSL may stop an idle distro, but every command calls `start` first, and during a run the runner keeps the distro alive (section 3.1), so stopping is harmless.
+- `artifact <name>` writes one of the build's grammar artefacts to stdout. `OracleRunner grammar import` reads them this way, which works the same under WSL and on native Linux (M0 step 5; section 3.2).
 
 ### 1.5 `capture` variant (M0; the corpus source): `patches/0001-raw_parser-hook.patch`
 
@@ -363,12 +370,120 @@ The patch only observes; it does not change behaviour. It lives in a separate in
  							 &ScanKeywords, ScanKeywordTokens);
 ```
 
-`capture.sh` (with `PGO_VARIANT=capture`) does the following:
-1. Starts the server and empties `$BASE/capture`.
-2. Sets `PGHOST`/`PGPORT`.
-3. Runs `make -C "$SRC/src/test/regress" installcheck-parallel`, then `make -C src/test/isolation installcheck`, `src/pl/plpgsql/src installcheck`, `contrib installcheck` and `src/test/modules installcheck`. The capture build has installed `src/test/modules` (section 1.3), so their `CREATE EXTENSION` and extension scripts run. Test failures are tolerated with `|| true`; only the inputs matter.
-4. Dumps the regression database (`pg_dump --schema-only regression`) and replays the dump with psql into a fresh database `pgo_restore` under `PGAPPNAME=pgo/pg_dump`, so the capture records exactly what psql sends (the dump starts with `\restrict`). It also writes the deparsed definitions of the regression database (`pg_get_viewdef`, `pg_get_ruledef`, `pg_get_functiondef`, `pg_get_triggerdef`, one row per object) to `$BASE/capture/deparse.tsv`. Errors during the replay are tolerated.
-5. Leaves `cap-<pid>-<start>.pgoc` files (section 2.5) and `deparse.tsv` for the runner (section 4.7).
+`capture.sh` does the following:
+1. Restarts the server with an empty `$BASE/capture`, so no backend still holds a file of an earlier run.
+2. Sets `PGHOST` and `PGPORT`, and no `PGUSER`: the suites run as the bootstrap superuser, which is named like the OS user (section 1.3).
+3. Runs the suites, each with `make -k … installcheck`: `src/test/regress` (`installcheck-parallel`), `src/test/isolation`, `src/pl/plpgsql/src`, `contrib` and `src/test/modules`. The capture build has installed `src/test/modules` (section 1.3), so their `CREATE EXTENSION` and extension scripts run. A failing suite does not stop the capture; only the inputs matter.
+4. `dump`: dumps the regression database (`pg_dump --schema-only`) and replays the dump with psql into a fresh database `pgo_restore` under `PGAPPNAME=pgo/pg_dump`, so the capture records exactly what psql sends (the dump starts with `\restrict`). Errors during the replay are tolerated.
+5. `deparse`: writes the deparsed definitions of the regression database to `$BASE/capture/deparse.tsv` with `deparse.sql`, one row per object (kind, identity, definition): `pg_get_viewdef`, `pg_get_ruledef`, `pg_get_triggerdef`, and `pg_get_functiondef` for the functions outside `pg_catalog` and for `pg_catalog`'s functions with an SQL-standard body. This session is not captured itself (`PGOPTIONS` switches `capture_dir` off).
+6. Stops the server, so every backend has closed its file, and leaves the `cap-<pid>-<start>.pgoc` files (section 2.5), `deparse.tsv` and `SUITES` (one line per suite with its counts) for the runner (section 4.7).
+
+Suites can be named as arguments to run a subset.
+
+<!-- listing: tools/oracle/capture.sh -->
+```bash
+#!/usr/bin/env bash
+# Record every raw_parser() input of PostgreSQL's own test suites with the capture build (oracle.md 1.5).
+#   wsl.exe -d Ubuntu-26.04 --exec /bin/bash /mnt/c/Users/brar/dev/PostgreSQL.Parser/tools/oracle/capture.sh [SUITE...]
+#   Suites, in this order by default: regress isolation plpgsql contrib modules dump deparse
+# Leaves cap-<pid>-<start>.pgoc files, deparse.tsv and SUITES in $PGO_HOME/capture/capture, and the suites' own
+# output in $PGO_HOME/capture/log. Test failures are tolerated: only the inputs matter.
+set -Eeuo pipefail
+umask 022
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8
+unset $(compgen -e | grep -E '^PG' | grep -vE '^PGO_' || true)
+export PGO_VARIANT=capture
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); . "$HERE/oracle-env.sh"
+[[ -f $BASE/STAMP ]] || { echo "capture build missing: run PGO_VARIANT=capture build.sh first" >&2; exit 4; }
+SUITES=("$@"); [[ ${#SUITES[@]} -gt 0 ]] || SUITES=(regress isolation plpgsql contrib modules dump deparse)
+CAP=$BASE/capture
+BIN=$PREFIX/bin
+
+# A fresh capture directory, and no backend that still holds a file of the previous run.
+if "$BIN/pg_ctl" -D "$PGDATA" status >/dev/null 2>&1; then "$BIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null; fi
+rm -rf "$CAP"; mkdir -p "$CAP" "$LOGDIR"
+"$BIN/pg_ctl" -D "$PGDATA" -l "$LOGDIR/server.log" -w -t 120 start >/dev/null
+
+# The suites run as the bootstrap superuser, which build.sh named like the OS user for this variant, as in
+# PostgreSQL's own installcheck. No PGUSER: libpq's default is that name.
+export PGHOST=$SOCK PGPORT=$PORT
+suite() {   # suite NAME DIR TARGET: one installcheck; its failures do not stop the capture
+  local name=$1 dir=$2 target=$3 rc=0
+  make -C "$SRC/$dir" -k "$target" >"$LOGDIR/capture-$name.log" 2>&1 || rc=$?
+  printf '%s\tmake=%s\tok=%s\tfailed=%s\n' "$name" "$rc" \
+    "$(grep -cE '^ok ' "$LOGDIR/capture-$name.log" || true)" \
+    "$(grep -cE '^not ok ' "$LOGDIR/capture-$name.log" || true)" | tee -a "$CAP/SUITES"
+}
+for s in "${SUITES[@]}"; do
+  case $s in
+    regress)   suite regress   src/test/regress   installcheck-parallel ;;
+    isolation) suite isolation src/test/isolation installcheck ;;
+    plpgsql)   suite plpgsql   src/pl/plpgsql/src installcheck ;;
+    contrib)   suite contrib   contrib            installcheck ;;
+    modules)   suite modules   src/test/modules   installcheck ;;
+    dump)      # what psql sends when it replays a dump of the regression database (application pgo/pg_dump)
+      rc=0
+      { "$BIN/pg_dump" --schema-only -d regression -f "$CAP/regression.dump.sql" \
+          && "$BIN/psql" -X -q -d postgres -c 'DROP DATABASE IF EXISTS pgo_restore' -c 'CREATE DATABASE pgo_restore' \
+          && { PGAPPNAME=pgo/pg_dump "$BIN/psql" -X -q -d pgo_restore -f "$CAP/regression.dump.sql" || true; }
+      } >"$LOGDIR/capture-dump.log" 2>&1 || rc=$?
+      printf 'dump\trc=%s\n' "$rc" | tee -a "$CAP/SUITES" ;;
+    deparse)   # one row per object: kind, identity, definition (COPY text). Not captured itself.
+      rc=0
+      PGOPTIONS='-c pg_parse_oracle.capture_dir=' "$BIN/psql" -X -q -v ON_ERROR_STOP=1 -d regression \
+        -f "$HERE/deparse.sql" >"$CAP/deparse.tsv" 2>"$LOGDIR/capture-deparse.log" || rc=$?
+      printf 'deparse\trc=%s\trows=%s\n' "$rc" "$(wc -l <"$CAP/deparse.tsv")" | tee -a "$CAP/SUITES" ;;
+    *) echo "unknown suite: $s" >&2; exit 64 ;;
+  esac
+done
+
+# Stop the server, so every backend has written and closed its file before the runner reads them.
+"$BIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null
+printf 'capture\tfiles=%s\tbytes=%s\n' "$(find "$CAP" -name 'cap-*.pgoc' | wc -l)" \
+  "$(find "$CAP" -name 'cap-*.pgoc' -printf '%s\n' | awk '{s += $1} END {print s + 0}')" | tee -a "$CAP/SUITES"
+```
+
+<!-- listing: tools/oracle/deparse.sql -->
+```sql
+-- capture.sh: the deparsed definitions of the current database, one row per object (kind, identity, definition).
+-- A definition that cannot be produced is skipped, so one odd object does not lose the rest.
+CREATE FUNCTION pg_temp.pgo_def(kind text, id oid) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN CASE kind
+    WHEN 'view' THEN pg_get_viewdef(id)
+    WHEN 'rule' THEN pg_get_ruledef(id)
+    WHEN 'function' THEN pg_get_functiondef(id)
+    WHEN 'trigger' THEN pg_get_triggerdef(id)
+  END;
+EXCEPTION WHEN OTHERS THEN
+  RETURN NULL;
+END $$;
+
+COPY (
+  SELECT o.kind, o.identity, d.definition
+    FROM (
+      SELECT 'view' AS kind, c.oid, c.oid::regclass::text AS identity
+        FROM pg_class c WHERE c.relkind IN ('v', 'm')
+      UNION ALL
+      SELECT 'rule', r.oid, r.rulename || ' ON ' || r.ev_class::regclass::text
+        FROM pg_rewrite r WHERE r.rulename <> '_RETURN'
+      UNION ALL
+      -- every function outside pg_catalog, and pg_catalog's SQL-standard bodies (system_functions.sql)
+      SELECT 'function', p.oid, p.oid::regprocedure::text
+        FROM pg_proc p
+       WHERE p.prokind <> 'a'
+         AND (p.pronamespace <> 'pg_catalog'::regnamespace OR p.prosqlbody IS NOT NULL)
+      UNION ALL
+      SELECT 'trigger', t.oid, t.tgname || ' ON ' || t.tgrelid::regclass::text
+        FROM pg_trigger t WHERE NOT t.tgisinternal
+    ) o
+   CROSS JOIN LATERAL (SELECT pg_temp.pgo_def(o.kind, o.oid) AS definition) d
+   WHERE d.definition IS NOT NULL
+   ORDER BY o.kind, o.identity, d.definition
+) TO STDOUT;
+```
+
+**First run** (M0 step 5, 2026-11-12; 87 seconds): every suite passes (regress 239 tests, isolation 133, plpgsql 13, contrib 132, modules 55). The capture holds 1,212 files, none with a bad magic or a truncated record, with 124,177 records: 66,423 distinct inputs and 12.3 MB of text, plus 678 deparsed definitions. All six parse modes occur (default 110,180; type name 2,560; PL/pgSQL expression 9,235; assignments 2,007, 181 and 14), 101,922 records are top-level queries, every record has `backslash_quote = safe_encoding`, and six records come from sessions with a client encoding other than UTF8 (LATIN1 and EUC_JP). Turning these files into the corpus is M0 step 6 (section 4.7).
 
 ### 1.6 `trace` variant (YYDEBUG): `patches/0002-yydebug-trace.patch`
 
@@ -1883,8 +1998,8 @@ Pitfalls handled:
 - **Batches.** The runner writes `<repo>/artifacts/oracle/work/<run-id>/b0001.pgob`; `artifacts/` is gitignored. It passes the `/mnt/c/...` path. The server process reads it through `pg_read_binary_file`, which is allowed because the session is superuser.
 - **Why /mnt/c.** The 9P throughput (hundreds of MB/s for sequential reads) is ample for batches of 2 MB.
 - **Results.** These come back on stdout, so nothing is written to `/mnt/c` from Linux.
-- **`\\wsl.localhost\Ubuntu-26.04\home\brar\pgparser\…` is read-only diagnostics.** The runner reads `server.log` and `artifacts/` (gram.c, gram.output) from there. It never writes into the Linux filesystem from Windows.
-- **Importing grammar artefacts.** `OracleRunner grammar import` copies the artefacts and converts them (section 6.2).
+- **`\\wsl.localhost\Ubuntu-26.04\home\brar\pgparser\…` is read-only diagnostics** (`server.log`, the build logs). The runner never writes into the Linux filesystem from Windows.
+- **Importing grammar artefacts.** `OracleRunner grammar import` fetches the artefacts with `oracle.sh artifact <name>` (stdout, as for results) and converts them (section 6.2). It needs no path into the Linux filesystem, so it works the same on native Linux (M0 step 5).
 
 ### 3.3 Formats
 
@@ -1937,15 +2052,28 @@ The reader splits on `\n` and then on `\t`, unescapes each field, and decodes as
 
 ### 3.5 Runner commands
 
+Run it with `dotnet run --project tools/OracleRunner -- <command>`. The first group exists since M0 step 5; the second comes with M0 step 6 and later.
+
 | Command | What it does |
 |---|---|
-| `oracle build\|start\|stop\|status` | Wraps the scripts |
+| `oracle build [--variant oracle\|trace\|capture\|all] [--force]` | `build.sh`: build, initdb and self-test |
+| `oracle start\|stop\|status [--variant v]` | `oracle.sh` |
+| `oracle capture [suite…]` | `capture.sh`: runs PostgreSQL's suites on the capture build (section 1.5) |
+| `parse [--mode m] [--lex] [--trace] [--tree] <sql>` | What the oracle says about one input: result, and on request the token dumps, the trace and the tree |
+| `grammar import` | Imports the oracle build's artefacts into GrammarTools and checks them against each other (sections 6.1 and 6.2) |
+| `grammar facts` | Prints the established facts from the committed data (section 6.0) |
+| `grammar report [--out dir]` | Writes the analysis reports to `artifacts/grammar` (section 6.0) |
+| `grammar validate` | Runs the coverage sentences on the oracle and the trace build and compares each with the grammar oracle (sections 6.2 and 6.3) |
+| `grammar tune` | Finds with the oracle the rules each coverage sentence must avoid, and writes `coverage-bans.tsv` (section 6.3) |
+| `grammar suites [--only lrstates\|keywords\|depth] [--offline]` | Generates the LR-state suite, the keyword matrix and the depth suite and checks them the same way (sections 6.4 and 6.6) |
+
+| Command (M0 step 6 and later) | What it does |
+|---|---|
 | `extract` | Section 4: imports the capture (`*.pgoc`, `deparse.tsv`) and the static sources |
-| `generate coverage\|lrstates\|keywords\|actions\|depth\|mutants` | Section 6 |
+| `generate coverage\|lrstates\|keywords\|actions\|depth\|mutants` | Section 6: writes the suites as records |
 | `fuzz --seed --count` | Mutation and lexical fuzzing |
 | `record [--source …] [--force]` | Runs the oracle and rewrites `.pgo` files and the manifest deterministically, after the self-consistency checks (section 5.4) |
 | `trace [--source …]` | Records the trace data for the structural gates with the trace build (section 1.6) |
-| `grammar import` | Imports the oracle build's artefacts into GrammarTools (section 6.2) |
 | `verify --sample N` | Re-records a sample and fails on any difference from the committed `.pgo` files |
 | `drift` | Diffs gram.y, scan.l, parser.c, kwlist.h and psqlscan.l at `PG_COMMIT` against origin/REL_19_STABLE (section 7.3) |
 | `explain <id\|--sql text --mode m>` | Side by side: PG parse result + full lexer dumps + tree (format 2) vs the C# result vs the grammar-oracle trace around the error |
@@ -2206,7 +2334,32 @@ EVENT  := '!' (NOTICE|WARNING|ERROR) ' ' SQLSTATE ' ' CURSORPOS ' ' ESC '\n'
 
 GrammarTools (`tests/Pg.Syntax.GrammarTools`) is test-only analysis and **never ground truth**: it selects, screens, generates and minimizes, and every committed expectation is recorded by the real oracle (`~by pg`, section 5.1). It reads gram.y plus the oracle build's report and tables (`OracleRunner grammar import`); the import stores everything the tests need under `Data/REL_19/`, so `dotnet test` needs no `refs/`.
 
-It asserts the plan's Established facts from the oracle build: 6,574 states (2,948 consistent, 3,626 fetching a lookahead), 1,455 precedence resolutions (643 reduce, 631 shift, 181 %nonassoc explicit-error entries), 34 consistent states that perform an ε-reduction, 183 rules reduced in both consistent and lookahead states, 3,477 rules with `$accept`, 743 nonterminals (YYNNTS 744 with `$accept`), 96 error sites, 499 keywords and YYMAXDEPTH 10000.
+It asserts the plan's Established facts from the oracle build: 6,574 states (2,948 consistent, 3,626 fetching a lookahead), 1,455 precedence resolutions (643 reduce, 631 shift, 181 %nonassoc explicit-error entries), 34 consistent states that perform an ε-reduction, 183 rules reduced in both consistent and lookahead states, 3,477 rules with `$accept`, 743 nonterminals (YYNNTS 744 with `$accept`), 94 check sites (89 `ereport(ERROR)` and five `parser_yyerror` checks), 499 keywords and YYMAXDEPTH 10000. `GrammarFacts` computes them, `OracleRunner grammar facts` prints them, and `GrammarFactsTests` asserts them (all hold on the oracle build of M0 step 5).
+
+**Committed data** (`tests/Pg.Syntax.GrammarTools/Data/`, embedded in the assembly):
+- `REL_19/gram.tables.json.gz` (0.2 MB): the tables of `gram.c`, the token enum of `gram.h`, the keywords, and what the gram.y reader found: the right-hand sides, `%prec`, the action text with its flags and calls, the helper functions and the check sites. Its stamp is the part of the build's `BUILDINFO` the tables depend on: `pg=<commit> bison=3.8.2 flex=2.6.4`.
+- `REL_19/gram.output.gz` (1.1 MB): bison's report, from which `Automaton` reads the states.
+- `REL_19/coverage-bans.tsv` and `REL_19/coverage-manual.tsv` (section 6.3).
+- `pure-helpers.txt`: the reviewed whitelist of section 6.1.
+
+**Reports** (`OracleRunner grammar report` writes them to the gitignored `artifacts/grammar`; they are derived from the committed data):
+
+| File | Content |
+|---|---|
+| `facts.txt` | The established facts |
+| `check-sites.tsv` | Every `ereport`, `parser_yyerror` and `elog(ERROR)` of gram.y with its message, SQLSTATE and position argument, and the rules that reach it |
+| `trigger-policies.tsv` | Per rule with a check, a warning or an empty right-hand side: the states that reduce it, and whether the lookahead has been read there (`LastShifted`, `Lookahead`, or `depends-on-context`); one row per (production × helper call) |
+| `context-dependent-reductions.tsv` | For each reduction whose lookahead depends on the context: the call sites, that is the rule reduced just before and its trigger |
+| `epsilon-states.tsv` | The 34 consistent states that reduce an empty rule |
+| `rules-in-both-kinds-of-state.tsv` | The 183 rules reduced in consistent and in lookahead states |
+| `explicit-errors.tsv` | The 181 `%nonassoc` error entries, each with the rules with a check that default reductions reach from its state ("above" it) |
+| `multi-reduce-states.tsv` | The states that can reduce several rules of which one has a check, with bison's default |
+| `conflict-states.tsv` | The states with precedence resolutions: which tokens shift, reduce or are errors |
+| `ll1-conflicts.tsv` | Per nonterminal and set of alternatives, the tokens on which they are all predicted, keywords summarized per category |
+
+`OracleRunner grammar validate` and `grammar suites` write the generated inputs there too (`coverage.tsv`, `lrstates.tsv`, `keywords.tsv`, `depth.tsv`).
+
+**Not built in M0 step 5** (they need what step 6 records): token mutants (section 6.7; their seeds are the corpus), the action-timing suite (section 6.5) and the milestone gate sets (section 7.2; they also need a nonterminal-to-milestone map, which nobody has written yet).
 
 It produces:
 - LL(1) conflicts with keyword categories expanded, and the contexts of conflict states;
@@ -2227,13 +2380,21 @@ It produces:
 **Numbering.** One convention everywhere (GrammarTools, origins, traces, triage): the **yacc.c table index**. Index 0 is padding, index 1 is `$accept: parse_toplevel $end`, and the rules follow in source order, so the arrays have 3478 entries and there are 3476 real rules. gram.output and bison's YYDEBUG trace print report numbers, which are the table index − 1 (`0 $accept`, `1 parse_toplevel: stmtmulti`); `grammar import` and the trace module (section 1.6) add 1. There are no mid-rule actions.
 
 **Cross-check.** The reader must reproduce `yyr1`, `yyr2` and `yyrline` from the imported tables exactly (indices 1–3477), plus the 3477 rules and 744 nonterminals. For example, `yyr1[2]`/`yyrline[2]` is `parse_toplevel` at gram.y:924, which gram.output prints as rule 1. A failure means the reader is wrong.
+- `yyrline` is the line of the alternative's first token of any kind: a symbol, `%prec` or the action. An alternative without any token has the line of the `:` or `|` before it (found in M0 step 5: `stmt`'s empty alternative has its action on the next line).
+- The import also reads the states from `gram.output` and checks them against the tables: every state must react to every terminal and nonterminal as `yacc.c` would with the tables (`Automaton.VerifyAgainstTables`). The report was made with `--report=state,solved`, so it lists kernel items only.
 
 **Per-rule metadata:**
 - `%prec`;
 - action text;
 - `ErrorFlags`: the action contains `ereport(ERROR`, `parser_yyerror`, or calls any function that is **not on a reviewed whitelist of pure helpers** (`makeNode`, `lappend`, `list_make*`, `makeString`, …). Raising helpers such as `check_qualified_name`, `check_func_name`, `check_indirection`, `makeColumnRef`, `makeRangeVarFrom*`, `insertSelectOptions`, `SplitColQualList`, `processCASbits`, `mergeTableFuncParameters`, `makeOrderedSetArgs`, `parsePartitionStrategy` and `preprocess_pub*` are therefore flagged. A blacklist would make the grammar oracle wrongly "certain" as soon as one raising helper is missing. The whitelist is re-validated on every import: a function new to gram.y fails the import until it is reviewed;
 - `WarnFlags`;
-- **action hints**: literals compared with `$n` (`strcmp($2, "permissive")`, `pg_strcasecmp`) and numeric tests on `$n` (`if ($2 < 1)`).
+- **action hints**: literals compared with `$n` (`strcmp($2, "permissive")`, `pg_strcasecmp`) and numeric tests on `$n` (`if ($2 < 1)`). Not extracted in M0 step 5: the coverage sentences get by without them (section 6.3), and the action-timing suite starts from the recorded spec tests (section 6.5).
+
+**As built** (M0 step 5):
+- The whitelist is `Data/pure-helpers.txt`, 65 names reviewed against the pinned commit. Error reporting itself (`ereport`, `elog`, `errcode`, `errmsg`, `errdetail`, `errhint`, `parser_errposition`, `parser_yyerror`) is not on it: the flags and the check sites account for those calls.
+- gram.y's own 42 helper functions are classified by their bodies, transitively: a helper raises if it contains `ereport(ERROR`, `elog(ERROR` or `parser_yyerror`, or calls a helper that does.
+- 86 rules can raise. The check sites number 100: 89 `ereport(ERROR)`, 4 `ereport(WARNING)`, 6 `parser_yyerror` calls (five checks and `base_yyerror`) and one `elog(ERROR)`.
+- On the real oracle no unflagged rule ever raised: in 70,948 generated inputs (sections 6.3 and 6.4), every action error came from a rule with these flags.
 
 ### 6.2 LALR grammar oracle (`GrammarTools.Lalr`)
 
@@ -2278,6 +2439,17 @@ reduce:
 **When it is exact.** It claims certainty only when no flagged action rule is reduced before the decision point and the lexer reports no error. Even then it only screens: every committed expectation comes from the real oracle (section 6.0). It runs over PG's base tokens (from `pgo_lex` dumps) wherever they are available, because over the C# lexer and filter it would share their bugs.
 
 **Validation.** On the whole recorded corpus it must agree 100% with the real oracle wherever it claims certainty, and its reduction sequences must equal the trace build's (section 1.6) on every traced record. Both checks run on every import.
+
+**As built** (M0 step 5). `LalrSimulator` is the port; it writes the same canonical trace as the trace build (section 1.6), so the comparison is string equality. `GrammarValidation` (OracleRunner) compares, per input: PostgreSQL's base tokens with the generator's; the pristine oracle's outcome with the trace build's; the two traces, completely if bison ran to its end and up to the raising rule if an action raised; and for a syntax error or an exhausted stack the message and the cursor position the simulator predicts. A rule whose action raised must carry the flags of section 6.1. The corpus does not exist before step 6, so the validation ran on the generated inputs:
+
+| Inputs | Count | Result |
+|---|---|---|
+| Coverage sentences (section 6.3) | 3,476 | all agree |
+| LR-state suite (section 6.4) | 60,985 | all agree; 54,225 syntax errors predicted with message and position |
+| Keyword matrix (section 6.4) | 6,487 | all agree |
+| Depth suite (section 6.6) | 1,356 | 664 cycles confirmed to the token; 112 stopped by a check first |
+
+The validation on the recorded corpus follows with step 6, when `record` has run.
 
 **Prototype results** (Python, during this design):
 - `SELECT NULL IS NULL IS NULL` is accepted: postfix rules never meet `%nonassoc IS`.
@@ -2333,6 +2505,14 @@ reduce:
 8. **Random sentences** use a depth cap D=8. Below D, alternatives are chosen weighted towards uncovered rules; at depth ≥ D the minLen alternative is always taken, which guarantees termination. There is also a 200-token cap.
 9. **Coverage metric.** Rules reduced by the accepted corpus (measured by the grammar oracle on PG's base tokens), and also LR states and (state, token) table entries visited.
 
+**As built** (M0 step 5; `CoverageGenerator`, `MinimalYields`). Steps 1 to 7 are implemented; random sentences (step 8) and the corpus metric (step 9) come with step 6. What the real oracle changed:
+- **The lookahead filter is part of the expansion.** `MinimalYields.Expand` writes a sentential form left to right. After an `_LA` token the next terminal must be one of its followers, and after the plain keyword it must not be; for that, the shortest yield *with a given first terminal* is tabulated for every nonterminal. So `with_clause: WITH_LA cte_list` gets `WITH ORDINALITY AS ( SELECT ) DELETE FROM x1`. An `_LA` token weighs slightly more than other terminals, so that the shortest yield avoids it where it can.
+- **Contexts.** If the cheapest context fails, the generator varies the parent occurrence on the two innermost levels (up to six each). 70 rules need that.
+- **Checks.** The grammar oracle runs no actions, so a shortest sentence can violate a check before its rule is reduced (`CREATE ROLE CURRENT_ROLE`). The trace build names the rule whose action raised. `OracleRunner grammar tune` then bans that rule from the sentence if its nonterminal has another alternative, and otherwise the rules that built its parts, and repeats until PostgreSQL reduces every rule (four rounds). The result is `Data/REL_19/coverage-bans.tsv` (32 rules, for example "avoid `RoleSpec: CURRENT_ROLE`"); with it the generation is deterministic and needs no oracle.
+- **Hand-written sentences** (`Data/REL_19/coverage-manual.tsv`, the design's manual overrides): three rules whose check needs a particular spelling, namely `PARTITION BY list (…)` and the string path of `JSON_TABLE`.
+- **Two kinds of rule have no accepted sentence at all.** `opt_with: WITH_LA` is reduced only on the way to a syntax error, because nothing that may follow `opt_with` starts with TIME or ORDINALITY; its sentence is `CREATE ROLE x1 WITH TIME` (an error-path sentence). `stmt: CreateAssertionStmt` is never reduced by PostgreSQL, because the action below it always raises "CREATE ASSERTION is not yet implemented"; it is listed as unreachable, and the validation checks that it stays so.
+- **Result:** 3,476 sentences for 3,476 rules. On the real oracle 3,405 are accepted, 70 are stopped by a check in or after their rule, and one is the error-path sentence; PostgreSQL reduces the rule of every sentence but the unreachable one.
+
 ### 6.4 LR-state error suite (systematic error positions)
 
 Only the **3626 fetching states** read a lookahead; the 2948 consistent states (`yypact == YYPACT_NINF`) never fetch a token, so they cannot be "the state when the next token is fetched". The suite's denominator is therefore 3626. For each fetching state s:
@@ -2344,11 +2524,22 @@ Only the **3626 fetching states** read a lookahead; the 2948 consistent states (
 3. **Expected result:** recorded by the real oracle, like every committed record. In 1238 of the 3626 fetching states bison performs a default reduction before it detects an error, which may run an action check. The grammar oracle's prediction (`syntax error at or near "<t>"` at t's position, or `at end of input`) is only a screening aid and a cross-check.
 4. **Size.** Some 50–100k short inputs go into `generated/lrstates.pgo` (an estimate; a representative that adds no new (state, action group, category, label kind) combination is dropped, and the size counts toward the 50 MB cap). They exercise every error-detection point of the grammar.
 
+**As built** (M0 step 5; `LrStateSuite`). The grouping of step 2 had to change, and the estimate of step 4 only holds with the change:
+- Taken literally, with every shift target as its own group and every token as its own kind, the suite has **610,380 inputs** (21 MB of text): a keyword that is shifted has a target state of its own, so a state that expects a name has 499 groups.
+- So **all shifts of a state count as one action**; the reductions (by rule), the error and the `%nonassoc` error stay apart. The kinds of token, per state: IDENT, ICONST, SCONST, `(`, `)`, `,`, `;`, Op and the end of input each by itself; the five filter keywords and their `_LA` forms each by itself where the state does not simply reject them; keywords by category where the state treats keywords differently, and by label kind too where it tells bare labels apart; all other tokens as one kind.
+- The access string is the cheapest path over shifts and gotos (Dijkstra), written with `MinimalYields.Expand`. An input is kept if the grammar oracle, run on the tokens the text really lexes to, consults a (state, action, kind) combination that no earlier input reached.
+- **Result: 60,985 inputs, 2.1 MB of text, for 75,597 combinations.** 207 more are impossible because of the lookahead filter (after WITH, the token TIME never arrives: the text lexes to WITH_LA). 1,795 are not reached: bison enters those states only after reductions on particular lookaheads, so the token cannot arrive there in the cheapest context.
+- On the real oracle: 5,639 inputs are accepted, 54,225 end in a syntax error and 1,121 are stopped by a check first. The grammar oracle agrees on all of them.
+
 **Keyword × name-position matrix.** Every kwlist keyword (499) × every name nonterminal (ColId, type_function_name, NonReservedWord, ColLabel, BareColLabel, attr_name, …), each in the minimal context sentence of that position (section 6.3): about 8k inputs in `generated/keywords.pgo`, recorded with the real oracle. A predicate that wrongly accepts, say, a type_func_name keyword such as LEFT as a ColId fails here, while the LR-state suite's representatives can miss it.
+
+**As built** (M0 step 5; `KeywordMatrix`): the five name nonterminals ColId, type_function_name, NonReservedWord, ColLabel and BareColLabel, each in its three cheapest contexts (BareColLabel has one), give 13 positions and **6,487 inputs**. On the real oracle 5,538 are accepted and 948 are syntax errors; the grammar oracle agrees on all.
 
 ### 6.5 Action-timing suite
 
-For every check site (89 errors, 7 `parser_yyerror`, 4 warnings), generate violating sentences using the action hints. Then append each junk follower (IDENT, ICONST, `)`, `;`, EOF). Every sentence is recorded by the real oracle (`generated/actions.pgo`).
+For every check site (the 89 errors, the five `parser_yyerror` checks and the 4 warnings), generate violating sentences using the action hints. Then append each junk follower (IDENT, ICONST, `)`, `;`, EOF). Every sentence is recorded by the real oracle (`generated/actions.pgo`).
+
+**Changed in M0 step 5** (Claude's proposal, see `docs/planning/decisions.md`): the violating sentences come from the recorded spec tests instead of action hints. The grammar spec's tests violate each check on purpose, and once step 6 has recorded them, `~src` says which site each one hit. The suite is then every such input with each junk follower appended, and a check site that no recorded input hits shows as a gap. This needs the recordings, so it is built in step 6.
 
 PG runs the check during a (default) reduction before it notices the junk. For example, `SELECT 1 FETCH FIRST ROW WITH TIES x` reports the WITH TIES error at 26, not a syntax error at `x`. The C# parser must order its checks the same way.
 
@@ -2357,6 +2548,13 @@ PG runs the check during a (default) reduction before it notices the junk. For e
 For every self-embedding path found by the reader (paren expressions, NOT, unary operators, function arguments, subqueries, CASE, arrays, nested JOIN parentheses, …), find PG's maximum accepted N by binary search with the grammar oracle. Then record N and N+1 with the real oracle as `gen:depth(...)` specs.
 
 The expected message is `memory exhausted at or near "<tok>"` with 42601 at the exact token. The C# stack-depth accounting is checked on ordinary inputs as well, against the trace build's stack heights (section 6.9c), so a miscount shows up without deep inputs.
+
+**As built** (M0 step 5; `DepthSuite`). A cycle is a rule with one of its right-hand nonterminals from which the rule's own nonterminal can be derived again; one level adds the symbols before and after it. There is one cycle per (rule, recursive slot), 846 in all.
+- Two shallow probes (depths 8 and 16) tell whether a level grows the stack. If not, the cycle is unbounded and is tried at 12,000 levels; otherwise a binary search finds the deepest accepted nesting.
+- **580 cycles exhaust the stack, 196 never do** (left-recursive lists and operator chains), and 70 cannot be nested: the grammar does not accept eight levels of them, as with `%nonassoc` operators.
+- The plan's maxima are reproduced: parentheses 9,993, NOT and unary minus 9,995, array brackets 9,993, function calls 4,996, scalar subqueries 3,329, and CASE in its result 1,998 levels inside the outermost CASE, which makes 1,999.
+- On the real oracle, 664 cycles are confirmed: accepted at the limit and, where bounded, `memory exhausted` at the predicted token one level deeper. The other 112 are stopped by a check before the depth matters, for example `x1 [ ( … ) ]` in a relation name. `check_qualified_name` reports that as "syntax error at or near", like bison, so the message alone does not tell; for these cycles the same nesting at depth 8 goes through the trace build, which names the rule whose action raised.
+- The inputs are large (100 MB as text for all cycles), so the oracle check compares outcomes without traces, and step 6 records them as generator specs.
 
 ### 6.7 Mutation fuzzing
 
@@ -2913,6 +3111,24 @@ The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](
 - Q4: the corpus replays `pg_dump --schema-only` of the regression database only; `pg_dumpall` is not replayed (§1.5, §4.1; OR-M10).
 - Q5: the fixed-seed token mutants (`fuzz/mutants.pgo`, about 20k) are committed in full; larger campaigns as seeds plus minimized findings (§6.7).
 - Q6: the `SqlScript` gate and `verify --out` run in the nightly oracle tier (§5.3, §7).
+
+### M0 step 5 findings (2026-11-12)
+
+The oracle was built and run for the first time. What held, and what the real oracle changed in this document (each change is marked "M0 step 5" where it was made):
+
+**Held as designed**
+- All three variants build without a compiler warning, in about 45 seconds each. The two patches apply to the pinned commit as written.
+- `selftest.sql` passes on all three: the 28 vectors of §8 at top level, in a DO block and in a SQL function, and on the trace build with tracing on. The self-test fails as intended when a vector is wrong (checked by changing one position).
+- Bison's tables have the sizes of §0 (6,574 states, 3,477 rules, 547 tokens, 744 nonterminals, `YYLAST` 124,811; 1,455 "resolved as" lines).
+- The canonical trace of §1.6 needed no change. The grammar oracle reproduces it line by line.
+
+**Changed**
+- §0, §6.0, §6.5: the site counts are stated precisely (94 check sites; the seven textual `parser_yyerror` include the `#define` and `base_yyerror`; one `elog(ERROR)`).
+- §1.1 to §1.5: the listings are now the files of `tools/oracle`, checked by `sync_listings.py`. `capture.sh` and `deparse.sql` are written and listed; the capture cluster's superuser and socket directory changed so that every suite passes; `oracle.sh artifact` was added.
+- §3.2, §3.5: artefacts come through `oracle.sh artifact`; the command table lists what exists.
+- §6.0 to §6.6: "As built" paragraphs describe GrammarTools as implemented, with the results on the real oracle. The LR-state suite's grouping changed (the literal reading gives 610,380 inputs), the action-timing suite will start from the recorded spec tests, and two rules turned out to have no accepted sentence.
+
+**Not yet run or built**: `pgo_bench` beyond a smoke call; the driver's crash protocol (§3.4); everything of §4, §5 and §7 (M0 step 6).
 
 ---
 

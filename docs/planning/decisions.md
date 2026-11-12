@@ -161,6 +161,7 @@ above. Q7 (shipping the PL conformance kit) is deferred to M10b.
 - M0 step 3: resolved on 2026-11-12. The user installed the GA SDK 11.0.100 ("I've just installed .NET SDK 11 which was
   released yesterday"), and `global.json` pins it, as the plan prescribes for GA.
 - M0 steps 5–6: measure the committed traces and the LR-state suite (estimated 50–100k inputs) against the 50 MB cap.
+  Step 5 measured the suite: 60,985 inputs, 2.1 MB of text (see "M0 step 5" below). The traces follow in step 6.
 - M9/M11: if the psql emulator interpolates variables or evaluates `\if` before M11, the script entry state of
   `v2-editable-tree.md` (EF-A8) is incomplete.
 - M10b: the PL/pgSQL keyword headers need vendoring too; the plan's vendor list names only `kwlist.h` and
@@ -214,6 +215,37 @@ the public API is reviewed and frozen at M2.
 
 For the M2 API review, in addition to the list above: the name clash between the kernel's `SlotCount`/`GetSlot`
 and the typed per-node members of `syntax-tree.md` §2.2.
+
+## M0 step 5 (2026-11-12): choices made in the oracle, OracleRunner and GrammarTools
+
+None of these is a user decision. Each is Claude's choice (P) within the plan and `docs/design/oracle.md`, open to
+change. Where the real oracle disagreed with the design, the design was corrected (plan: the oracle wins).
+
+| Choice | Why |
+|---|---|
+| The files under `tools/oracle` are the listings of `oracle.md`, kept equal by `tools/planning/sync_listings.py` (the files win) | The design carries 1,500 lines of code. Two hand-kept copies would drift. |
+| `capture.sh` and `deparse.sql` are new files; the capture cluster is created with the OS user as bootstrap superuser and also listens in `/tmp` | The design describes the capture in prose. PostgreSQL's suites assume the bootstrap superuser (privileges, sequence), and dblink and postgres_fdw connect from inside the server with the defaults. With both, every suite passes during the capture. |
+| `deparse.tsv` covers views, rules, triggers, the functions outside `pg_catalog` and `pg_catalog`'s functions with an SQL-standard body | The 3,000 internal functions of `pg_catalog` would add nothing but `LANGUAGE internal` lines. |
+| `oracle.sh artifact <name>` hands out the build's grammar files | The design read them through `\\wsl.localhost`. A command works the same in WSL and on native Linux. |
+| The committed grammar data keeps `pg=… bison=… flex=…` of the build stamp | The module hash changes with every script edit, the tables do not. |
+| `elog(ERROR)` in `SplitColQualList` is listed as an `internal` site, not as a check | It guards a state the grammar cannot produce. The plan's 94 check sites are the 89 `ereport(ERROR)` and 5 `parser_yyerror` calls. |
+| Coverage sentences: a first-terminal table makes `_LA` tokens get their followers; rules whose shortest sentence violates a check are steered by `coverage-bans.tsv`, which `grammar tune` writes with the real oracle; three rules need hand-written spellings (`coverage-manual.tsv`) | The design names "k-next-shortest expansions" and manual overrides. The trace build tells exactly which action raised, which makes the search mechanical. |
+| A rule that only an erroneous input reduces gets an error-path sentence (`opt_with: WITH_LA`); `stmt: CreateAssertionStmt` is recorded as unreachable | The design assumed that every rule is reduced by some accepted sentence. These two are not: the first by the lookahead filter, the second because `CREATE ASSERTION` always raises. |
+| LR-state suite: all shifts of a state count as one action; keywords are split by category (and label kind) only where the state treats keywords differently; other tokens share one kind | Taken literally (every shift target its own group, every token its own kind), the suite has 610,380 inputs and 21 MB of text, against the design's estimate of 50–100k. This grouping gives 60,985 inputs (2.1 MB). |
+| Keyword matrix: the five name nonterminals (`ColId`, `type_function_name`, `NonReservedWord`, `ColLabel`, `BareColLabel`), each in its three cheapest contexts | The design says "about 8k inputs"; this gives 6,487 (`BareColLabel` has one context). |
+| Depth suite: one cycle per (rule, recursive slot); outcomes are checked on the oracle without traces; a cycle that PostgreSQL stops with a check is still part of the suite | A trace of a 30,000-token input is megabytes long. For a cycle the oracle does not confirm, depth 8 goes through the trace build, which shows the check. |
+| The action-timing suite (oracle.md 6.5) will be built in step 6 from the recorded spec tests: every recorded input whose error comes from a check site, with junk followers appended | The design generates violating sentences from "action hints" in the action text. The 600 spec tests already violate each check on purpose, and their recorded `~src` says which site fired; a missing site then shows as a gap. |
+| Token mutants and the milestone gate sets are not built in step 5 | Mutants need the corpus as seeds, gate sets need recorded traces and a nonterminal-to-milestone map, which does not exist yet (see below). |
+| `OracleRunner` holds the direct client (batches, COPY text, parallel calls); the crash protocol with retries and bisection comes with `record` | Step 5 needs calls that either work or fail loudly. The protocol belongs to recording (step 6). |
+| Tests reference the `OracleRunner` project for its formats | The formats need tests, and a library for four small types would be one more project. |
+
+Open after step 5:
+- **A nonterminal-to-milestone map** (743 nonterminals to M2–M8) is needed before GrammarTools can compute the gate
+  sets of the plan's exit rule. The plan describes the milestones by area; nobody has assigned the nonterminals yet.
+- The LR-state suite reaches 73,802 of its 75,597 combinations. The rest are (state, token) pairs that bison only
+  meets after particular reductions; a second access path per state could reach some of them.
+- Measured for the 50 MB cap: LR-state suite 2.1 MB of text, keyword matrix 0.1 MB, coverage 0.1 MB. The depth
+  inputs (100 MB as text) are recorded as generator specs, as the design says.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

@@ -6,7 +6,7 @@ using Pg.Syntax.Oracle.Hosting;
 
 namespace Pg.Syntax.Oracle.Commands;
 
-/// <summary><c>grammar import|facts|report|validate</c> (oracle.md 6).</summary>
+/// <summary><c>grammar import|facts|report</c>, and the dispatch of <c>validate|tune|suites</c> (oracle.md 6).</summary>
 public static class GrammarCommands
 {
     public static Task<int> RunAsync(CommandContext context) => context.Arguments.Next() switch
@@ -17,7 +17,7 @@ public static class GrammarCommands
         "validate" => CoverageCommands.ValidateAsync(context),
         "tune" => CoverageCommands.TuneAsync(context),
         "suites" => SuiteCommands.RunAsync(context),
-        _ => throw new UsageException("grammar needs import, facts, report or validate."),
+        _ => throw new UsageException("grammar needs import, facts, report, validate, tune or suites."),
     };
 
     /// <summary>
