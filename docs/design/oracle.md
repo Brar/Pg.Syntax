@@ -101,6 +101,7 @@ The root `.gitattributes` already has `*.sh text eol=lf` and `*.pgo -text` (M0 s
 
 ### 1.2 `tools/oracle/oracle-env.sh`
 
+<!-- listing: tools/oracle/oracle-env.sh -->
 ```bash
 # sourced by build.sh / oracle.sh / capture.sh  (HERE = tools/oracle), after they unset every PG* variable
 PGO_HOME=${PGO_HOME:-$HOME/pgparser}
@@ -118,6 +119,7 @@ export PGCLIENTENCODING=UTF8
 
 ### 1.3 `tools/oracle/build.sh`
 
+<!-- listing: tools/oracle/build.sh -->
 ```bash
 #!/usr/bin/env bash
 # Build, install, initdb and self-test the PostgreSQL parse oracle at PG_COMMIT (vendor/postgresql/PG_COMMIT).
@@ -193,6 +195,7 @@ log_min_messages = warning
 log_line_prefix = '%m [%p] %a '
 EOF
   if [[ $PGO_VARIANT == capture ]]; then
+    mkdir -p "$BASE/capture"
     printf "shared_preload_libraries = 'pg_parse_oracle'\npg_parse_oracle.capture_dir = '%s'\n" "$BASE/capture"
   fi
 } >"$PGDATA/pgo.conf"
@@ -220,6 +223,7 @@ The source comes from `git archive` rather than a release tarball. WSL bison reg
 
 The same script works under WSL or on native Linux CI.
 
+<!-- listing: tools/oracle/oracle.sh -->
 ```bash
 #!/usr/bin/env bash
 #   oracle.sh start|stop|status|stamp
@@ -300,6 +304,7 @@ This variant records **every** `raw_parser()` input with its mode, `backslash_qu
 
 The patch only observes; it does not change behaviour. It lives in a separate install so the pristine oracle stays untouched.
 
+<!-- listing: tools/oracle/patches/0001-raw_parser-hook.patch -->
 ```diff
 --- a/src/include/parser/parser.h
 +++ b/src/include/parser/parser.h
@@ -355,6 +360,7 @@ This variant compiles `gram.c` with `YYDEBUG` and hands bison's trace output to 
 
 `YYDEBUG` does not change parsing: with `base_yydebug = 0` the trace calls do nothing, and the self-test runs on this build too. The patch only adds the trace plumbing. It changes gram.y on line 3 only, so this build's gram.y line numbers, `yyrline` and errsource lines equal the oracle build's; `YYFPRINTF` comes from parser.h, which gram.y includes before bison's `#ifndef YYFPRINTF`, and only gram.c (the one parser compiled with `YYDEBUG`) uses it:
 
+<!-- listing: tools/oracle/patches/0002-yydebug-trace.patch -->
 ```diff
 --- a/src/backend/parser/gram.y
 +++ b/src/backend/parser/gram.y
@@ -439,6 +445,7 @@ It is split so that **only `pgo_lex.c` includes the backend-private `gramparse.h
 
 ### 2.1 `Makefile`, `.control`, `gen_token_names.pl`
 
+<!-- listing: tools/oracle/pg_parse_oracle/Makefile -->
 ```make
 # contrib/pg_parse_oracle/Makefile -- in-tree only (needs gramparse.h / generated gram.h)
 MODULE_big = pg_parse_oracle
@@ -463,6 +470,7 @@ pgo_tokens.h: $(top_builddir)/src/backend/parser/gram.h $(srcdir)/gen_token_name
 pgo_lex.o: pgo_tokens.h
 ```
 
+<!-- listing: tools/oracle/pg_parse_oracle/pg_parse_oracle.control -->
 ```
 # pg_parse_oracle.control
 comment = 'differential-testing oracle for raw_parser() and the core lexer (test clusters only)'
@@ -473,6 +481,7 @@ superuser = true
 trusted = false
 ```
 
+<!-- listing: tools/oracle/pg_parse_oracle/gen_token_names.pl -->
 ```perl
 #!/usr/bin/perl
 # gen_token_names.pl: emit PGO_TOKEN(code, "NAME") for every token in bison's gram.h
@@ -491,6 +500,7 @@ die "no tokens found in gram.h\n" if $n < 500;
 
 ### 2.2 SQL API: `pg_parse_oracle--1.0.sql`
 
+<!-- listing: tools/oracle/pg_parse_oracle/pg_parse_oracle--1.0.sql -->
 ```sql
 \echo Use "CREATE EXTENSION pg_parse_oracle" to load this file. \quit
 
@@ -558,6 +568,7 @@ REVOKE ALL ON FUNCTION pgo_parse(bytea,int,text,bool), pgo_parse_one(text,int,in
 
 ### 2.3 `pgo.h`
 
+<!-- listing: tools/oracle/pg_parse_oracle/pgo.h -->
 ```c
 #ifndef PGO_H
 #define PGO_H
@@ -605,6 +616,7 @@ extern void pgo_trace_end(void);	/* appends the Z line and stops tracing; no-op 
 
 ### 2.4 `pgo_lex.c`: the only file that sees gram.h
 
+<!-- listing: tools/oracle/pg_parse_oracle/pgo_lex.c -->
 ```c
 #include "postgres.h"
 
@@ -742,6 +754,7 @@ pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
 
 ### 2.5 `pgo_main.c`
 
+<!-- listing: tools/oracle/pg_parse_oracle/pgo_main.c -->
 ```c
 /*-------------------------------------------------------------------------
  * pgo_main.c -- pg_parse_oracle: SQL-callable oracle around raw_parser().
@@ -1496,6 +1509,7 @@ _PG_init(void)
 
 **`pgo_trace.c`** (section 1.6; it needs no gram.h):
 
+<!-- listing: tools/oracle/pg_parse_oracle/pgo_trace.c -->
 ```c
 /*-------------------------------------------------------------------------
  * pgo_trace.c -- the canonical reduction trace (section 1.6), condensed from
@@ -1692,6 +1706,7 @@ pgo_trace_end(void)
 
 The comparison runs at **top level**, where nothing but the module sits between psql and `raw_parser`. The same vectors then run inside a DO block (PL/pgSQL, SPI) and inside a LANGUAGE sql function, and the rows must be identical: this proves that no caller error context reaches the results (section 2.6). A failure prints the failing rows and ends psql with exit code 3, so build.sh stops before it exports artifacts or writes the STAMP. `detail` is compared too.
 
+<!-- listing: tools/oracle/selftest.sql -->
 ```sql
 -- build.sh runs this at top level: psql -X -v ON_ERROR_STOP=1 -v variant=<oracle|capture|trace> -d oracle -f selftest.sql
 \set ON_ERROR_STOP 1

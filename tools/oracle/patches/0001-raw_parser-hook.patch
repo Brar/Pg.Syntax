@@ -1,0 +1,35 @@
+--- a/src/include/parser/parser.h
++++ b/src/include/parser/parser.h
+@@ -59,6 +59,11 @@ extern PGDLLIMPORT int backslash_quote;
+ /* Primary entry point for the raw parsing functions */
+ extern List *raw_parser(const char *str, RawParseMode mode);
+ 
++/* pg_parse_oracle capture builds only: observe every raw_parser() input */
++#define PGO_HAVE_RAW_PARSER_HOOK 1
++typedef void (*raw_parser_hook_type) (const char *str, RawParseMode mode);
++extern PGDLLIMPORT raw_parser_hook_type raw_parser_hook;
++
+ /* Utility functions exported by gram.y (perhaps these should be elsewhere) */
+ extern List *SystemFuncName(char *name);
+ extern TypeName *SystemTypeName(char *name);
+--- a/src/backend/parser/parser.c
++++ b/src/backend/parser/parser.c
+@@ -30,6 +30,8 @@ static bool check_uescapechar(unsigned char escape);
+ static char *str_udeescape(const char *str, char escape,
+ 						   int position, core_yyscan_t yyscanner);
+ 
++raw_parser_hook_type raw_parser_hook = NULL;
++
+ 
+ /*
+  * raw_parser
+@@ -45,6 +47,9 @@ raw_parser(const char *str, RawParseMode mode)
+ 	base_yy_extra_type yyextra;
+ 	int			yyresult;
+ 
++	if (raw_parser_hook)
++		raw_parser_hook(str, mode);
++
+ 	/* initialize the flex scanner */
+ 	yyscanner = scanner_init(str, &yyextra.core_yy_extra,
+ 							 &ScanKeywords, ScanKeywordTokens);

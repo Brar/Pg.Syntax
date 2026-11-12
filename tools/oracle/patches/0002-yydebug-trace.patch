@@ -1,0 +1,50 @@
+--- a/src/backend/parser/gram.y
++++ b/src/backend/parser/gram.y
+@@ -1,6 +1,6 @@
+ %{
+ 
+-/*#define YYDEBUG 1*/
++#define YYDEBUG 1	/* pg_parse_oracle trace builds only; YYFPRINTF comes from parser.h */
+ /*-------------------------------------------------------------------------
+  *
+  * gram.y
+--- a/src/include/parser/parser.h
++++ b/src/include/parser/parser.h
+@@ -59,6 +59,13 @@ extern PGDLLIMPORT int backslash_quote;
+ /* Primary entry point for the raw parsing functions */
+ extern List *raw_parser(const char *str, RawParseMode mode);
+ 
++/* pg_parse_oracle trace builds only: gram.c's YYDEBUG output goes to a hook */
++#define PGO_HAVE_RAW_PARSER_TRACE 1
++#define YYFPRINTF raw_parser_trace_printf	/* used only where YYDEBUG is set, i.e. in gram.c */
++typedef void (*raw_parser_trace_hook_type) (const char *fmt, va_list args);
++extern PGDLLIMPORT raw_parser_trace_hook_type raw_parser_trace_hook;
++extern int	raw_parser_trace_printf(FILE *stream, const char *fmt,...) pg_attribute_printf(2, 3);
++
+ /* Utility functions exported by gram.y (perhaps these should be elsewhere) */
+ extern List *SystemFuncName(char *name);
+ extern TypeName *SystemTypeName(char *name);
+--- a/src/backend/parser/parser.c
++++ b/src/backend/parser/parser.c
+@@ -30,6 +30,21 @@ static bool check_uescapechar(unsigned char escape);
+ static char *str_udeescape(const char *str, char escape,
+ 						   int position, core_yyscan_t yyscanner);
+ 
++raw_parser_trace_hook_type raw_parser_trace_hook = NULL;
++
++/* YYFPRINTF of trace builds: hands bison's trace to the hook, if any */
++int
++raw_parser_trace_printf(FILE *stream, const char *fmt,...)
++{
++	va_list		args;
++
++	if (raw_parser_trace_hook == NULL)
++		return 0;
++	va_start(args, fmt);
++	raw_parser_trace_hook(fmt, args);
++	va_end(args);
++	return 0;
++}
+ 
+ /*
+  * raw_parser
