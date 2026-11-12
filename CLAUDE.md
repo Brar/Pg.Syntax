@@ -26,14 +26,19 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 
 ## Current status
 
-- **M0 steps 1–3 are done** (plan, M0): the plan and knowledge base, the normative docs, and the bootstrap with the
-  C# 15 smoke test (2026-11-12, on the GA SDK; every feature works, no fallback needed).
-- **Next**: M0 step 4: the generator skeleton and kind manifest, the `refs/postgresql-19` worktree at `PG_COMMIT`,
-  `vendor/postgresql`, the Abstractions skeleton with the cross-assembly `closed`/covariant smoke test, and the
-  architecture tests.
-- The product projects (`src/Pg.Syntax`, `src/Pg.Syntax.Abstractions`) are still empty. `src/Pg.Syntax.Generators`
-  is the step 3 miniature of the designed generator. The projects for later phases (PlPgSql, Testing, GrammarTools,
-  OracleRunner, samples) are created with their first content.
+- **M0 steps 1–4 are done** (plan, M0): the plan and knowledge base, the normative docs, the bootstrap with the
+  C# 15 smoke test, and the kernel and generator skeletons with the kind manifest (2026-11-12).
+- **Next**: M0 step 5: the oracle (WSL build of PostgreSQL at `PG_COMMIT`, the `pg_parse_oracle` module, self-test,
+  trace and capture builds; `docs/design/oracle.md`) and the GrammarTools reports. Then step 6: corpus extraction,
+  `.pgo` recording and the CI tiers.
+- What exists in code:
+  - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
+    (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).
+  - `src/Pg.Syntax`: only the generated `SyntaxKind`, `SyntaxFacts`, `SyntaxLanguageFacts` and `KeywordCategory`.
+    The lexer is M1; `SyntaxNode`, `SyntaxTree` and `SyntaxToken` are M2.
+  - `src/Pg.Syntax.Generators`: the generator skeleton. `tests/Pg.Syntax.Smoke`: a miniature language on the kernel.
+  - The projects for later phases (PlPgSql, Testing, GrammarTools, OracleRunner, samples) are created with their
+    first content.
 - **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
   runner. Until then the CI workflow has never run; its Windows steps were run locally, its Linux legs were not.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made while
@@ -67,6 +72,14 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
   (`_field`, `s_staticField`) and unused usings.
 - CA1305 does not catch numbers inside interpolated strings: format them with the invariant culture in product code.
 - Package versions live in `Directory.Packages.props`. The generator stays on Roslyn 4.12 on purpose.
+- **Adding a syntax kind**: append a line `<number> <Name> [description]` to `src/Pg.Syntax/Syntax/SyntaxKinds.manifest`
+  with a never-used number (tokens and trivia 1–999, keywords 1000–2999, nodes 3000+). Never renumber or delete a
+  line; the generator reports manifest problems as PGSG02x errors.
+- A project that implements a language on the kernel sets `<NoWarn>$(NoWarn);PGPL001</NoWarn>` (the implementer
+  tier is `[Experimental]`) and carries `[assembly: SyntaxLanguage(...)]`; see `tests/Pg.Syntax.Smoke`.
+- `vendor/postgresql/` files are byte-exact copies, pinned by tests. Never edit them.
+- Shell note: heredocs in the Bash tool collapse `\\` to `\`; write files that contain backslashes with the Write
+  tool.
 
 ## C# 15 on the GA compiler (verified by `tests/Pg.Syntax.Smoke`)
 
@@ -100,8 +113,9 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 
 Each directory is an independent upstream clone, used as read-only reference material. Don't edit files inside them.
 
-- `refs/postgresql` is on **master (20devel), not the target**. Until the M0 worktree `refs/postgresql-19` exists, read
-  REL_19 files with `git -C refs/postgresql show 4a80214270a76316d2967ed1275b969914fa0267:<path>`.
+- `refs/postgresql` is on **master (20devel), not the target**. `refs/postgresql-19` is a worktree of it at the
+  pinned commit: read REL_19 files there, or byte-exact with
+  `git -C refs/postgresql show 4a80214270a76316d2967ed1275b969914fa0267:<path>`.
   - REL_19 differs from master in `gram.y` only by master's `JSON_TABLE … PLAN` clause.
   - `scan.l`, `parser.c`, `kwlist.h` and `psqlscan.l` are identical.
 - `refs/roslyn`: dotnet/roslyn `main`, the architectural model (lexer, `SyntaxParser`, `LanguageParser`, red/green

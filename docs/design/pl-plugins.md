@@ -494,7 +494,8 @@ public abstract class LanguageSyntaxTree : IEmbeddedSyntax
     [Experimental("PGPL001")] public EmbeddedSource? Embedding { get; }   // null: root document or standalone body
     public abstract LanguageSyntaxNode Root { get; }
     public abstract ImmutableArray<Diagnostic> Diagnostics { get; }      // RawParser layer: this tree's own text (§11)
-    public abstract LanguageSyntaxToken FindToken(int position);
+    public LanguageSyntaxToken FindToken(int position);                  // not virtual: a token is a struct, so a language adds a typed
+    protected abstract LanguageSyntaxToken FindTokenCore(int position);  // `new FindToken` and implements this (M0 step 4)
     // Implementer tier ([Experimental("PGPL001")]): a protected factory makes a token from (parent, opaque handle), and the
     // token's members dispatch to protected abstract members of the owning tree that take the handle. No other member sees it.
     // IEmbeddedSyntax (implementer tier): ToSource = identity, IsFullFidelity = true, Classify = tokens + lazily scanned trivia via Facts
@@ -574,7 +575,7 @@ public readonly partial struct SyntaxToken                          // opaque; (
 }
 ```
 - **No storage in the contract.** The kernel holds no storage, so the plan's v2-readiness rule holds across the plugin contract: it exposes embedded trees and source maps, never token storage. An architecture test checks that no public member mentions a storage type or a token index, and that opaque handles appear only in implementer-tier members. `CoreTokenStream` (§9) is a lexer-service result for providers, not tree storage; its stream positions stay in the implementer tier.
-- **Generator.** The generator becomes per-language, configured by `[assembly: SyntaxLanguage(typeof(PlPgSqlSyntaxKind), NodeBase = typeof(PlPgSqlSyntaxNode))]`. It ships as the separate development-only package `Pg.Syntax.Generators`, never as an analyzer inside Abstractions. For each language it emits:
+- **Generator.** The generator becomes per-language, configured by `[assembly: SyntaxLanguage("plpgsql", KindEnum = "PlPgSqlSyntaxKind", NodeBase = typeof(PlPgSqlSyntaxNode), NodeOrToken = typeof(PlPgSqlNodeOrToken))]`. The kind enum is named by a string, because the generator emits it and attribute arguments cannot reference generated symbols (M0 step 4). It ships as the separate development-only package `Pg.Syntax.Generators`, never as an analyzer inside Abstractions. For each language it emits:
   - nodes and a typed token struct;
   - the language's token storage (TokenData, token table, node token indices), `internal` to that language's assembly;
   - facts, visitors and walkers;
@@ -1680,6 +1681,15 @@ The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](
 - Q3: the non-goals in §2 are decided (U).
 - Q7: whether the conformance kit (`Pg.Syntax.Testing`) ships for third-party authors is decided at M10b (§21).
 - Q8: the severities stay Error/Warning/Notice; library-only advice is marked by Layer = Advisory and `IsPostgresCompatible = false` (§4, §17; PR-D19).
+
+### M0 step 4 findings (2026-11-12)
+
+The kernel skeleton now exists in `src/Pg.Syntax.Abstractions` (`Text/`: `TextSpan`, a minimal `SourceText`; `Syntax/`: `LanguageSyntaxTree`, `LanguageSyntaxNode`, `LanguageSyntaxToken`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`), and `tests/Pg.Syntax.Smoke` is a language built on it. Still to come: `Diagnostic` and the rest of `Text/` (M1); categories, classification, trivia, lists, the struct descendant enumerator and `FindToken` on nodes (M2); `Languages/` (M10a). Changes to this document:
+- §5 (kernel): `FindToken` is not virtual and has a protected `FindTokenCore`, so a language can add a typed `new FindToken`. This answers the mechanical half of the open M2 item about `FindToken`; the API itself is still reviewed at M2.
+- §5 (generator): `[assembly: SyntaxLanguage]` names the kind enum by a string and also takes `Namespace` and `NodeOrToken`.
+- §5, for the M2 review: the kernel's `protected internal SlotCount` and `GetSlot` collide by name with the internal typed members that `syntax-tree.md` §2.2 generates per node. The skeleton names the typed ones `TypedSlotCount` and `GetTypedSlot`; the final names are open.
+- Verified by the smoke library under JIT and NativeAOT: a `closed` class can derive from an open base in another assembly; its sealed covariant overrides (`SyntaxTree`, `Parent`, `Root`) work; overriding a `protected internal` kernel member from another assembly is `protected`; an implementer opts in to PGPL001 once per project.
+- Architecture tests (`tests/Pg.Syntax.Tests/Architecture`) enforce §3.1 and §5: no storage type, token index or handle in a stable public member; no stable member exposes an `[Experimental]` type; InternalsVisibleTo only to `*.Tests`; the core references only Abstractions. PublicApiAnalyzers are added at the M2 freeze.
 
 ---
 

@@ -492,7 +492,7 @@ public sealed partial class BetweenExpressionSyntax : ExpressionSyntax
 }
 ```
 
-**Rules**, each enforced by a generator diagnostic (`PGSG001–PGSG010`, plus the manifest rules of §2.3):
+**Rules**, each enforced by a generator diagnostic (`PGSG001–PGSG010`, plus the manifest rules of §2.3, which are `PGSG020–PGSG029`). Assigned so far (M0 step 4): PGSG001 node not `sealed partial`, PGSG002 category not `closed partial`, PGSG003 unsupported slot type, PGSG004 no node base configured, PGSG020 manifest missing, PGSG021 invalid manifest line, PGSG022 kind without a manifest entry, PGSG023 shipped kind removed or renumbered.
 - The type is a `sealed partial class` deriving from `SyntaxNode` through categories.
 - Exactly one part carries `[SyntaxNode(params string[] kinds)]`. Several kinds means a multi-kind node, which receives the kind as a constructor argument.
 - **Slots** are the `partial` property declarations in that part, in **declaration order** (= child order). Allowed slot types:
@@ -557,6 +557,7 @@ Generated code for lists:
 
 1. **The whole `SyntaxKind` enum** (`ushort`). C# enums cannot be partial, so the generator owns it. **Its values come from a checked-in, append-only manifest with explicit numbers** (`SyntaxKinds.manifest`, AdditionalFiles; R, tree review), never from computation. Enum constants are compiled into consumer IL, so a computed value (kwlist index, name order) would silently change the meaning of already-compiled code whenever a node or a PostgreSQL keyword is added.
    - Ranges: `None = 0`; token and trivia kinds 1–999; keyword kinds 1000–2999, explicit and independent of kwlist order; node kinds 3000+.
+   - Format (M0 step 4): the file is `{KindEnum}s.manifest`, one kind per line as `<number> <Name> [description]`, with `#` comments. The description becomes the enum member's documentation. A name ending in `Token` or `Trivia` must be in 1–999, one ending in `Keyword` in 1000–2999, any other name is a node kind. A keyword's kind is the PascalCase of its text plus `Keyword` (`current_date` gives `CurrentDateKeyword`).
    - Generator errors: a declared node, token or keyword kind without a manifest entry; a renumbered or reused value; a removed entry (deleted kinds stay as `[Obsolete]`).
    - `SyntaxKinds.Shipped.txt` records the kinds of the last release. The generator checks closed-category membership against it, so a new subtype of a shipped closed category within a major is an error (versioning policy, §1.11).
    - The keyword entries are checked by a test against the **vendored REL_19 `kwlist.h`** (`vendor/postgresql/kwlist.h`, AdditionalFiles; a test asserts it is byte-identical to the file at `PG_COMMIT`).
@@ -1862,6 +1863,14 @@ The language smoke test (`tests/Pg.Syntax.Smoke`, plan: M0 step 3) checked this 
 - §1.8: switching over a union without a value throws `SwitchExpressionException`, and the compiler asks for a `null` arm where it can see the value may have none.
 - §2.1: the conditional symbol is `PGSYNTAX_CODEGEN` (was `PGPARSER_CODEGEN`; plan: Project identity), and the generator adds the attribute declarations itself (P).
 - §2.4: no `System.Index` on netstandard2.0. The step 3 generator confirms the two assumptions of TR-D12 on the Roslyn 4.12 API: optionality is read from `NullableAnnotation`, and `closed` is detected by its token text.
+
+### M0 step 4 findings (2026-11-12)
+
+The generator skeleton and the core's kind manifest exist (`src/Pg.Syntax.Generators`, `src/Pg.Syntax/Syntax/SyntaxKinds.manifest`). Changes to this document:
+- §2.1: the diagnostic ids assigned so far.
+- §2.3: the manifest format. The generator emits `SyntaxKind`, `SyntaxFacts` (kind names; keyword text, category and bare-label flag) and `SyntaxLanguageFacts` (the kernel's `LanguageSyntaxFacts`). The allocation-free keyword lookup, the fixed-token texts and the parser's category bitmasks arrive with the lexer (M1); node types, slot metadata, visitors and the walker with the tree API (M2).
+- §2.4 (tests): the generator tests run on Roslyn 4.12, the oldest supported compiler, with direct assertions (manifest errors, declaration rules, incrementality). The build of the smoke library covers the current compiler and C# 15. Verify snapshot tests are added when the output settles (M2).
+- The token and trivia kind names follow [lexer.md](lexer.md) §2; the names of the single-character tokens (`AsteriskToken`, `OpenBracketToken`, …) and all numbers are choices of M0 step 4 (P) and can still change until the first release.
 
 ---
 

@@ -667,6 +667,12 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   4. The generator skeleton and kind manifest; the `refs/postgresql-19` worktree at `PG_COMMIT`; `vendor/postgresql`.
      - The Abstractions skeleton (storage-free kernel), a cross-assembly `closed`/covariant smoke test, and
        architecture tests (no storage in the public API, no InternalsVisibleTo except to test assemblies).
+     - **Status (2026-11-12): done.** `vendor/postgresql` holds `PG_COMMIT`, `kwlist.h` and `errcodes.txt`, pinned by
+       tests; the worktree exists. The kernel skeleton is in `Pg.Syntax.Abstractions`, and the smoke library is a
+       language on it (a closed class over the kernel's open base, sealed covariant overrides, a typed `new`).
+       The generator is configured through `[assembly: SyntaxLanguage]` and emits `SyntaxKind` and the keyword
+       facts from `SyntaxKinds.manifest` and `kwlist.h`. Token storage, lists, trivia, visitors and the node base
+       of the core arrive with M1 and M2.
   5. The oracle (build, self-test, module, trace build, capture build) and the GrammarTools reports.
   6. Corpus extraction from the capture build, `.pgo` recording, reporting and CI tiers.
      - **Every spec test and lexer vector is re-recorded on the real oracle before the docs are used.**

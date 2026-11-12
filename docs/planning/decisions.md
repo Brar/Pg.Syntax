@@ -195,6 +195,26 @@ None of these is a user decision. Each is Claude's choice (P) within the plan, o
 Known gap: CA1305 does not flag number formatting inside interpolated strings. Product code that builds
 PostgreSQL messages must format numbers with the invariant culture; M1 needs a test or analyzer for it.
 
+## M0 step 4 (2026-11-12): choices made in the kernel and generator skeletons
+
+None of these is a user decision. Each is Claude's choice (P) within the plan and the designs, open to change;
+the public API is reviewed and frozen at M2.
+
+| Choice | Why |
+|---|---|
+| Kernel skeleton scope: navigation only (tree, node, opaque token, node-or-token union, child list, facts, `TextSpan`, minimal `SourceText`) | The plan asks for a skeleton in M0. Diagnostics and text positions belong to M1; lists, trivia and classification to M2; the PL host types to M10a. |
+| `FindToken` is non-virtual with a protected `FindTokenCore`; languages add a typed `new FindToken` | A struct return type cannot be a covariant override (the open M2 item). |
+| `[assembly: SyntaxLanguage("name", KindEnum = "…", Namespace = …, NodeBase = typeof(…), NodeOrToken = typeof(…))]` | The generated kind enum cannot be referenced by `typeof` in an attribute, so it is named by a string. |
+| Manifest format `<number> <Name> [description]`; suffix-based ranges; keyword kinds named from the keyword text | The design fixes the ranges and the append-only rule, not the format. |
+| Core token-kind names and numbers (for example `AsteriskToken = 50`, trivia from 500, keywords from 1000 in kwlist order) | lexer.md names most kinds; the rest follows Roslyn's names. Nothing is released, so they can still change. |
+| `KeywordCategory` (None, Unreserved, ColumnName, TypeFunctionName, Reserved) as a public enum of the core | The plan gives tokens a keyword category; the names follow kwlist.h. |
+| Generator tests on Roslyn 4.12 with direct assertions; no Verify snapshots yet | NuGet has no Roslyn that matches the SDK's compiler (5.12) yet, and the output still changes. Snapshots come at M2. |
+| Vendored files are pinned by SHA-256 in `FILES.tsv`, plus a byte comparison with upstream when `refs/` exists | `dotnet test` must not need `refs/` (plan). |
+| PublicApiAnalyzers are not added yet | They pay off once the API is frozen (M2). |
+
+For the M2 API review, in addition to the list above: the name clash between the kernel's `SlotCount`/`GetSlot`
+and the typed per-node members of `syntax-tree.md` §2.2.
+
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
   decision.
