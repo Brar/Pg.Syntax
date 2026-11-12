@@ -1,0 +1,561 @@
+# The kinds of PostgreSQL SQL tokens, trivia and nodes (docs/design/lexer.md §2, docs/design/syntax-tree.md §2.3).
+#
+# Append-only once released: never renumber, reuse or delete an entry, because enum constants are compiled
+# into the assemblies that use them. SyntaxKinds.Shipped.txt records the released kinds; until the first
+# release this file may still be rearranged.
+#
+# <number> <Name> [description]
+# Ranges: None = 0; tokens and trivia 1-999; keywords 1000-2999; nodes 3000 and above.
+
+0 None
+
+# Tokens with a value (the gram.y terminal is in parentheses).
+1 EndOfFileToken The end of the text.
+2 IdentifierToken An identifier, plain or quoted (IDENT).
+3 UnicodeIdentifierToken A U&"..." identifier (UIDENT). The parser sees IdentifierToken.
+4 IntegerLiteralToken An integer literal that fits in 32 bits (ICONST).
+5 NumericLiteralToken Any other numeric literal (FCONST).
+6 StringLiteralToken A string literal: '...', E'...' or dollar-quoted (SCONST).
+7 UnicodeStringLiteralToken A U&'...' string literal (USCONST). The parser sees StringLiteralToken.
+8 BitStringLiteralToken A B'...' literal (BCONST).
+9 HexStringLiteralToken An X'...' literal (XCONST).
+10 OperatorToken An operator that is not one of the fixed tokens (Op).
+11 ParameterToken A $n parameter (PARAM).
+# Fixed multi-character tokens.
+20 ColonColonToken The :: token (TYPECAST).
+21 DotDotToken The .. token (DOT_DOT).
+22 ColonEqualsToken The := token (COLON_EQUALS).
+23 EqualsGreaterToken The => token (EQUALS_GREATER).
+24 LessEqualsToken The <= token (LESS_EQUALS).
+25 GreaterEqualsToken The >= token (GREATER_EQUALS).
+26 NotEqualsToken The <> or != token (NOT_EQUALS).
+# Single-character tokens.
+40 CommaToken The , token.
+41 OpenParenToken The ( token.
+42 CloseParenToken The ) token.
+43 OpenBracketToken The [ token.
+44 CloseBracketToken The ] token.
+45 DotToken The . token.
+46 SemicolonToken The ; token.
+47 ColonToken The : token.
+48 PlusToken The + token.
+49 MinusToken The - token.
+50 AsteriskToken The * token.
+51 SlashToken The / token.
+52 PercentToken The % token.
+53 CaretToken The ^ token.
+54 LessThanToken The < token.
+55 GreaterThanToken The > token.
+56 EqualsToken The = token.
+60 OtherCharacterToken A character that starts no token. gram.y has no such terminal, so it is always a syntax error.
+# Trivia.
+500 WhitespaceTrivia Whitespace other than line breaks.
+501 EndOfLineTrivia A line break: CR LF, LF or CR.
+502 SingleLineCommentTrivia A -- comment.
+503 MultiLineCommentTrivia A /* */ comment, possibly nested or unterminated.
+504 NulTailTrivia The text from the first U+0000 on, which PostgreSQL never sees.
+505 UescapeClauseTrivia The UESCAPE 'c' clause after a U& identifier or string.
+506 SkippedTokensTrivia Tokens skipped by error recovery.
+
+# Keywords: the 499 entries of vendor/postgresql/kwlist.h. A keyword added by a later
+# PostgreSQL release gets the next free number; the numbers do not follow kwlist.h's order.
+
+1000 AbortKeyword
+1001 AbsentKeyword
+1002 AbsoluteKeyword
+1003 AccessKeyword
+1004 ActionKeyword
+1005 AddKeyword
+1006 AdminKeyword
+1007 AfterKeyword
+1008 AggregateKeyword
+1009 AllKeyword
+1010 AlsoKeyword
+1011 AlterKeyword
+1012 AlwaysKeyword
+1013 AnalyseKeyword
+1014 AnalyzeKeyword
+1015 AndKeyword
+1016 AnyKeyword
+1017 ArrayKeyword
+1018 AsKeyword
+1019 AscKeyword
+1020 AsensitiveKeyword
+1021 AssertionKeyword
+1022 AssignmentKeyword
+1023 AsymmetricKeyword
+1024 AtKeyword
+1025 AtomicKeyword
+1026 AttachKeyword
+1027 AttributeKeyword
+1028 AuthorizationKeyword
+1029 BackwardKeyword
+1030 BeforeKeyword
+1031 BeginKeyword
+1032 BetweenKeyword
+1033 BigintKeyword
+1034 BinaryKeyword
+1035 BitKeyword
+1036 BooleanKeyword
+1037 BothKeyword
+1038 BreadthKeyword
+1039 ByKeyword
+1040 CacheKeyword
+1041 CallKeyword
+1042 CalledKeyword
+1043 CascadeKeyword
+1044 CascadedKeyword
+1045 CaseKeyword
+1046 CastKeyword
+1047 CatalogKeyword
+1048 ChainKeyword
+1049 CharKeyword
+1050 CharacterKeyword
+1051 CharacteristicsKeyword
+1052 CheckKeyword
+1053 CheckpointKeyword
+1054 ClassKeyword
+1055 CloseKeyword
+1056 ClusterKeyword
+1057 CoalesceKeyword
+1058 CollateKeyword
+1059 CollationKeyword
+1060 ColumnKeyword
+1061 ColumnsKeyword
+1062 CommentKeyword
+1063 CommentsKeyword
+1064 CommitKeyword
+1065 CommittedKeyword
+1066 CompressionKeyword
+1067 ConcurrentlyKeyword
+1068 ConditionalKeyword
+1069 ConfigurationKeyword
+1070 ConflictKeyword
+1071 ConnectionKeyword
+1072 ConstraintKeyword
+1073 ConstraintsKeyword
+1074 ContentKeyword
+1075 ContinueKeyword
+1076 ConversionKeyword
+1077 CopyKeyword
+1078 CostKeyword
+1079 CreateKeyword
+1080 CrossKeyword
+1081 CsvKeyword
+1082 CubeKeyword
+1083 CurrentKeyword
+1084 CurrentCatalogKeyword
+1085 CurrentDateKeyword
+1086 CurrentRoleKeyword
+1087 CurrentSchemaKeyword
+1088 CurrentTimeKeyword
+1089 CurrentTimestampKeyword
+1090 CurrentUserKeyword
+1091 CursorKeyword
+1092 CycleKeyword
+1093 DataKeyword
+1094 DatabaseKeyword
+1095 DayKeyword
+1096 DeallocateKeyword
+1097 DecKeyword
+1098 DecimalKeyword
+1099 DeclareKeyword
+1100 DefaultKeyword
+1101 DefaultsKeyword
+1102 DeferrableKeyword
+1103 DeferredKeyword
+1104 DefinerKeyword
+1105 DeleteKeyword
+1106 DelimiterKeyword
+1107 DelimitersKeyword
+1108 DependsKeyword
+1109 DepthKeyword
+1110 DescKeyword
+1111 DetachKeyword
+1112 DictionaryKeyword
+1113 DisableKeyword
+1114 DiscardKeyword
+1115 DistinctKeyword
+1116 DoKeyword
+1117 DocumentKeyword
+1118 DomainKeyword
+1119 DoubleKeyword
+1120 DropKeyword
+1121 EachKeyword
+1122 ElseKeyword
+1123 EmptyKeyword
+1124 EnableKeyword
+1125 EncodingKeyword
+1126 EncryptedKeyword
+1127 EndKeyword
+1128 EnforcedKeyword
+1129 EnumKeyword
+1130 ErrorKeyword
+1131 EscapeKeyword
+1132 EventKeyword
+1133 ExceptKeyword
+1134 ExcludeKeyword
+1135 ExcludingKeyword
+1136 ExclusiveKeyword
+1137 ExecuteKeyword
+1138 ExistsKeyword
+1139 ExplainKeyword
+1140 ExpressionKeyword
+1141 ExtensionKeyword
+1142 ExternalKeyword
+1143 ExtractKeyword
+1144 FalseKeyword
+1145 FamilyKeyword
+1146 FetchKeyword
+1147 FilterKeyword
+1148 FinalizeKeyword
+1149 FirstKeyword
+1150 FloatKeyword
+1151 FollowingKeyword
+1152 ForKeyword
+1153 ForceKeyword
+1154 ForeignKeyword
+1155 FormatKeyword
+1156 ForwardKeyword
+1157 FreezeKeyword
+1158 FromKeyword
+1159 FullKeyword
+1160 FunctionKeyword
+1161 FunctionsKeyword
+1162 GeneratedKeyword
+1163 GlobalKeyword
+1164 GrantKeyword
+1165 GrantedKeyword
+1166 GreatestKeyword
+1167 GroupKeyword
+1168 GroupingKeyword
+1169 GroupsKeyword
+1170 HandlerKeyword
+1171 HavingKeyword
+1172 HeaderKeyword
+1173 HoldKeyword
+1174 HourKeyword
+1175 IdentityKeyword
+1176 IfKeyword
+1177 IgnoreKeyword
+1178 IlikeKeyword
+1179 ImmediateKeyword
+1180 ImmutableKeyword
+1181 ImplicitKeyword
+1182 ImportKeyword
+1183 InKeyword
+1184 IncludeKeyword
+1185 IncludingKeyword
+1186 IncrementKeyword
+1187 IndentKeyword
+1188 IndexKeyword
+1189 IndexesKeyword
+1190 InheritKeyword
+1191 InheritsKeyword
+1192 InitiallyKeyword
+1193 InlineKeyword
+1194 InnerKeyword
+1195 InoutKeyword
+1196 InputKeyword
+1197 InsensitiveKeyword
+1198 InsertKeyword
+1199 InsteadKeyword
+1200 IntKeyword
+1201 IntegerKeyword
+1202 IntersectKeyword
+1203 IntervalKeyword
+1204 IntoKeyword
+1205 InvokerKeyword
+1206 IsKeyword
+1207 IsnullKeyword
+1208 IsolationKeyword
+1209 JoinKeyword
+1210 JsonKeyword
+1211 JsonArrayKeyword
+1212 JsonArrayaggKeyword
+1213 JsonExistsKeyword
+1214 JsonObjectKeyword
+1215 JsonObjectaggKeyword
+1216 JsonQueryKeyword
+1217 JsonScalarKeyword
+1218 JsonSerializeKeyword
+1219 JsonTableKeyword
+1220 JsonValueKeyword
+1221 KeepKeyword
+1222 KeyKeyword
+1223 KeysKeyword
+1224 LabelKeyword
+1225 LanguageKeyword
+1226 LargeKeyword
+1227 LastKeyword
+1228 LateralKeyword
+1229 LeadingKeyword
+1230 LeakproofKeyword
+1231 LeastKeyword
+1232 LeftKeyword
+1233 LevelKeyword
+1234 LikeKeyword
+1235 LimitKeyword
+1236 ListenKeyword
+1237 LoadKeyword
+1238 LocalKeyword
+1239 LocaltimeKeyword
+1240 LocaltimestampKeyword
+1241 LocationKeyword
+1242 LockKeyword
+1243 LockedKeyword
+1244 LoggedKeyword
+1245 LsnKeyword
+1246 MappingKeyword
+1247 MatchKeyword
+1248 MatchedKeyword
+1249 MaterializedKeyword
+1250 MaxvalueKeyword
+1251 MergeKeyword
+1252 MergeActionKeyword
+1253 MethodKeyword
+1254 MinuteKeyword
+1255 MinvalueKeyword
+1256 ModeKeyword
+1257 MonthKeyword
+1258 MoveKeyword
+1259 NameKeyword
+1260 NamesKeyword
+1261 NationalKeyword
+1262 NaturalKeyword
+1263 NcharKeyword
+1264 NestedKeyword
+1265 NewKeyword
+1266 NextKeyword
+1267 NfcKeyword
+1268 NfdKeyword
+1269 NfkcKeyword
+1270 NfkdKeyword
+1271 NoKeyword
+1272 NoneKeyword
+1273 NormalizeKeyword
+1274 NormalizedKeyword
+1275 NotKeyword
+1276 NothingKeyword
+1277 NotifyKeyword
+1278 NotnullKeyword
+1279 NowaitKeyword
+1280 NullKeyword
+1281 NullifKeyword
+1282 NullsKeyword
+1283 NumericKeyword
+1284 ObjectKeyword
+1285 ObjectsKeyword
+1286 OfKeyword
+1287 OffKeyword
+1288 OffsetKeyword
+1289 OidsKeyword
+1290 OldKeyword
+1291 OmitKeyword
+1292 OnKeyword
+1293 OnlyKeyword
+1294 OperatorKeyword
+1295 OptionKeyword
+1296 OptionsKeyword
+1297 OrKeyword
+1298 OrderKeyword
+1299 OrdinalityKeyword
+1300 OthersKeyword
+1301 OutKeyword
+1302 OuterKeyword
+1303 OverKeyword
+1304 OverlapsKeyword
+1305 OverlayKeyword
+1306 OverridingKeyword
+1307 OwnedKeyword
+1308 OwnerKeyword
+1309 ParallelKeyword
+1310 ParameterKeyword
+1311 ParserKeyword
+1312 PartialKeyword
+1313 PartitionKeyword
+1314 PassingKeyword
+1315 PasswordKeyword
+1316 PathKeyword
+1317 PeriodKeyword
+1318 PlacingKeyword
+1319 PlanKeyword
+1320 PlansKeyword
+1321 PolicyKeyword
+1322 PositionKeyword
+1323 PrecedingKeyword
+1324 PrecisionKeyword
+1325 PrepareKeyword
+1326 PreparedKeyword
+1327 PreserveKeyword
+1328 PrimaryKeyword
+1329 PriorKeyword
+1330 PrivilegesKeyword
+1331 ProceduralKeyword
+1332 ProcedureKeyword
+1333 ProceduresKeyword
+1334 ProgramKeyword
+1335 PublicationKeyword
+1336 QuoteKeyword
+1337 QuotesKeyword
+1338 RangeKeyword
+1339 ReadKeyword
+1340 RealKeyword
+1341 ReassignKeyword
+1342 RecursiveKeyword
+1343 RefKeyword
+1344 ReferencesKeyword
+1345 ReferencingKeyword
+1346 RefreshKeyword
+1347 ReindexKeyword
+1348 RelativeKeyword
+1349 ReleaseKeyword
+1350 RenameKeyword
+1351 RepackKeyword
+1352 RepeatableKeyword
+1353 ReplaceKeyword
+1354 ReplicaKeyword
+1355 ResetKeyword
+1356 RespectKeyword
+1357 RestartKeyword
+1358 RestrictKeyword
+1359 ReturnKeyword
+1360 ReturningKeyword
+1361 ReturnsKeyword
+1362 RevokeKeyword
+1363 RightKeyword
+1364 RoleKeyword
+1365 RollbackKeyword
+1366 RollupKeyword
+1367 RoutineKeyword
+1368 RoutinesKeyword
+1369 RowKeyword
+1370 RowsKeyword
+1371 RuleKeyword
+1372 SavepointKeyword
+1373 ScalarKeyword
+1374 SchemaKeyword
+1375 SchemasKeyword
+1376 ScrollKeyword
+1377 SearchKeyword
+1378 SecondKeyword
+1379 SecurityKeyword
+1380 SelectKeyword
+1381 SequenceKeyword
+1382 SequencesKeyword
+1383 SerializableKeyword
+1384 ServerKeyword
+1385 SessionKeyword
+1386 SessionUserKeyword
+1387 SetKeyword
+1388 SetofKeyword
+1389 SetsKeyword
+1390 ShareKeyword
+1391 ShowKeyword
+1392 SimilarKeyword
+1393 SimpleKeyword
+1394 SkipKeyword
+1395 SmallintKeyword
+1396 SnapshotKeyword
+1397 SomeKeyword
+1398 SourceKeyword
+1399 SqlKeyword
+1400 StableKeyword
+1401 StandaloneKeyword
+1402 StartKeyword
+1403 StatementKeyword
+1404 StatisticsKeyword
+1405 StdinKeyword
+1406 StdoutKeyword
+1407 StorageKeyword
+1408 StoredKeyword
+1409 StrictKeyword
+1410 StringKeyword
+1411 StripKeyword
+1412 SubscriptionKeyword
+1413 SubstringKeyword
+1414 SupportKeyword
+1415 SymmetricKeyword
+1416 SysidKeyword
+1417 SystemKeyword
+1418 SystemUserKeyword
+1419 TableKeyword
+1420 TablesKeyword
+1421 TablesampleKeyword
+1422 TablespaceKeyword
+1423 TargetKeyword
+1424 TempKeyword
+1425 TemplateKeyword
+1426 TemporaryKeyword
+1427 TextKeyword
+1428 ThenKeyword
+1429 TiesKeyword
+1430 TimeKeyword
+1431 TimestampKeyword
+1432 ToKeyword
+1433 TrailingKeyword
+1434 TransactionKeyword
+1435 TransformKeyword
+1436 TreatKeyword
+1437 TriggerKeyword
+1438 TrimKeyword
+1439 TrueKeyword
+1440 TruncateKeyword
+1441 TrustedKeyword
+1442 TypeKeyword
+1443 TypesKeyword
+1444 UescapeKeyword
+1445 UnboundedKeyword
+1446 UncommittedKeyword
+1447 UnconditionalKeyword
+1448 UnencryptedKeyword
+1449 UnionKeyword
+1450 UniqueKeyword
+1451 UnknownKeyword
+1452 UnlistenKeyword
+1453 UnloggedKeyword
+1454 UntilKeyword
+1455 UpdateKeyword
+1456 UserKeyword
+1457 UsingKeyword
+1458 VacuumKeyword
+1459 ValidKeyword
+1460 ValidateKeyword
+1461 ValidatorKeyword
+1462 ValueKeyword
+1463 ValuesKeyword
+1464 VarcharKeyword
+1465 VariadicKeyword
+1466 VaryingKeyword
+1467 VerboseKeyword
+1468 VersionKeyword
+1469 ViewKeyword
+1470 ViewsKeyword
+1471 VirtualKeyword
+1472 VolatileKeyword
+1473 WaitKeyword
+1474 WhenKeyword
+1475 WhereKeyword
+1476 WhitespaceKeyword
+1477 WindowKeyword
+1478 WithKeyword
+1479 WithinKeyword
+1480 WithoutKeyword
+1481 WorkKeyword
+1482 WrapperKeyword
+1483 WriteKeyword
+1484 XmlKeyword
+1485 XmlattributesKeyword
+1486 XmlconcatKeyword
+1487 XmlelementKeyword
+1488 XmlexistsKeyword
+1489 XmlforestKeyword
+1490 XmlnamespacesKeyword
+1491 XmlparseKeyword
+1492 XmlpiKeyword
+1493 XmlrootKeyword
+1494 XmlserializeKeyword
+1495 XmltableKeyword
+1496 YearKeyword
+1497 YesKeyword
+1498 ZoneKeyword
