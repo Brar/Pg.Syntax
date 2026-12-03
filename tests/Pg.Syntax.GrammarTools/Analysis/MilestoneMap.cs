@@ -28,14 +28,15 @@ public sealed class MilestoneMap
         _milestones = new int[grammar.Symbols.Count];
         _how = new string[grammar.Symbols.Count];
         var problems = new List<string>();
-        foreach (string line in seeds.Split('\n'))
+        foreach (string rawLine in seeds.Split('\n'))
         {
+            string line = rawLine.TrimEnd('\r');     // a checkout may have turned the line ends into CR LF
             if (line.Length == 0 || line[0] == '#')
             {
                 continue;
             }
 
-            string[] fields = line.TrimEnd('\r').Split('\t');
+            string[] fields = line.Split('\t');
             if (fields.Length != 3 || fields[1].Length != 2 || fields[1][0] != 'M' || fields[1][1] - '0' is < First or > Last)
             {
                 problems.Add($"'{line}' is no line of nonterminal, M2..M8 and reason");
