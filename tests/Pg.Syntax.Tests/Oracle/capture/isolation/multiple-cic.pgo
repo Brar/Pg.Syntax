@@ -1,0 +1,87 @@
+#pgo v1 source=capture:isolation/multiple-cic
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@78674baf3e6580e0 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176610,176611}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 5b34f62c8326dc79
+@af2fc49652456c74 sql 372 control connection top:2
+
+  CREATE TABLE mcic_one (
+	id int
+  );
+  CREATE TABLE mcic_two (
+	id int
+  );
+  CREATE FUNCTION lck_shr(bigint) RETURNS bool IMMUTABLE LANGUAGE plpgsql AS $$
+     BEGIN PERFORM pg_advisory_lock_shared($1); RETURN true; END;
+  $$;
+  CREATE FUNCTION unlck() RETURNS bool IMMUTABLE LANGUAGE plpgsql AS $$
+     BEGIN PERFORM pg_advisory_unlock_all(); RETURN true; END;
+  $$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|38;CREATE TABLE|42|77;CREATE FUNCTION|81|229;CREATE FUNCTION|233|370
+~lex 5f96f1d9b7e56d40
+@70aed7dca4500a79 sql 34 control connection nested:3
+SELECT pg_advisory_lock_shared($1)
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 1e34a2822e6c7f1e
+@e5244b214b6859a4 expr 4 control connection nested:4
+true
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex ac60bd73e77e5714
+@c5c03b8bf4b4f676 sql 31 control connection nested:5
+SELECT pg_advisory_unlock_all()
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 421c99a9f0880935
+@5370267dc1047a72 sql 92 control connection top:7
+
+  DROP TABLE mcic_one, mcic_two;
+  DROP FUNCTION lck_shr(bigint);
+  DROP FUNCTION unlck();
+
+=ok
+~by pg
+~stmts DROP TABLE|3|32;DROP FUNCTION|36|65;DROP FUNCTION|69|90
+~lex 81812cb91cb13369
+@9092e41b9144e16c sql 85 s1 top:1
+
+		CREATE INDEX CONCURRENTLY mcic_one_pkey ON mcic_one (id)
+		WHERE lck_shr(281457);
+
+=ok
+~by pg
+~stmts CREATE INDEX|3|83
+~lex 35d5be92ee7b05f0
+@4fec5c10238fb27d sql 15 s1 top:4
+SELECT unlck();
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex cfeca4994a9b755c
+@76db8f4e6eaf2cb7 sql 32 s2 top:1
+SELECT pg_advisory_lock(281457);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex ff66a8c0b389a7c6
+@f02130d55ffbeacd sql 77 s2 top:2
+
+		CREATE INDEX CONCURRENTLY mcic_two_pkey ON mcic_two (id)
+		WHERE unlck();
+
+=ok
+~by pg
+~stmts CREATE INDEX|3|75
+~lex 53bed0fda9793232

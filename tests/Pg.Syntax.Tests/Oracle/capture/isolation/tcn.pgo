@@ -1,0 +1,58 @@
+#pgo v1 source=capture:isolation/tcn
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@eab1e2fb049cc595 sql 70 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{178340}')
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 6962d3d07b5635ec
+@0f09d2b743eb3747 sql 204 control connection top:2
+
+  CREATE TABLE mytable (key int PRIMARY KEY, value text);
+  CREATE TRIGGER tcntrig AFTER INSERT OR UPDATE OR DELETE ON mytable
+    FOR EACH ROW EXECUTE FUNCTION triggered_change_notification(mychannel);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|57;CREATE TRIGGER|61|202
+~lex b2713fd27470668c
+@d9d571825ff39531 sql 23 control connection top:3
+
+  DROP TABLE mytable;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|21
+~lex 84219c28568739e3
+@16ab3a63422b7bc4 sql 17 s1 top:1
+LISTEN mychannel;
+=ok
+~by pg
+~stmts LISTEN|0|16
+~lex 6481b581a993e16f
+@78785dd7a86a6a6a sql 37 s1 top:2
+INSERT INTO mytable VALUES(1, 'one');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 5214350169360d4e
+@18a3f37736a0da5f sql 37 s1 top:3
+INSERT INTO mytable VALUES(2, 'two');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 9b63ab83988c281b
+@003585abbb1d3779 sql 47 s1 top:4
+UPDATE mytable SET value = 'foo' WHERE key = 2;
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex 99d61282f603437d
+@6477476a80e95a6c sql 20 s1 top:5
+DELETE FROM mytable;
+=ok
+~by pg
+~stmts DELETE|0|19
+~lex 2afa73deb456a710

@@ -1,0 +1,360 @@
+#pgo v1 source=capture:pg_regress/tuplesort
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c3d50567429d4b9c sql 175 top:3
+CREATE TEMP TABLE abbrev_abort_uuids (
+    id serial not null,
+    abort_increasing uuid,
+    abort_decreasing uuid,
+    noabort_increasing uuid,
+    noabort_decreasing uuid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|174
+~lex b5253adc27ba94dd
+@8f74ca9e7df0c958 sql 621 top:4
+INSERT INTO abbrev_abort_uuids (abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing)
+    SELECT
+        ('00000000-0000-0000-0000-'||to_char(g.i, '000000000000FM'))::uuid abort_increasing,
+        ('00000000-0000-0000-0000-'||to_char(20000 - g.i, '000000000000FM'))::uuid abort_decreasing,
+        (to_char(g.i % 10009, '00000000FM')||'-0000-0000-0000-'||to_char(g.i, '000000000000FM'))::uuid noabort_increasing,
+        (to_char(((20000 - g.i) % 10009), '00000000FM')||'-0000-0000-0000-'||to_char(20000 - g.i, '000000000000FM'))::uuid noabort_decreasing
+    FROM generate_series(0, 20000, 1) g(i);
+=ok
+~by pg
+~stmts INSERT|0|620
+~lex b08fa7cc894db68b
+@64fa08d3189f588e sql 45 top:5
+INSERT INTO abbrev_abort_uuids(id) VALUES(0);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 09a4b2c4d858ace6
+@a6a44efe0fcb167b sql 46 top:6
+INSERT INTO abbrev_abort_uuids DEFAULT VALUES;
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 4db1dbc29e5008ee
+@86aeb8bf734d6374 sql 304 top:8
+INSERT INTO abbrev_abort_uuids (abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing)
+    SELECT abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing
+    FROM abbrev_abort_uuids
+    WHERE (id < 10 OR id > 19990) AND id % 3 = 0 AND abort_increasing is not null;
+=ok
+~by pg
+~stmts INSERT|0|303
+~lex df62a07cb520cee6
+@f35fc99ba700dc8e sql 109 top:9
+SELECT abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_increasing OFFSET 20000 - 4;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 1f733b06e3534592
+@95d689d53aa72f1b sql 121 top:10
+SELECT abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_decreasing NULLS FIRST OFFSET 20000 - 4;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex db44bd4710c3cf4c de017bf83c774809
+@b0ce1fda09c0203c sql 115 top:11
+SELECT noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_increasing OFFSET 20000 - 4;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex b86a71926f95fef1
+@86a4a5cb0369a9b8 sql 127 top:12
+SELECT noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_decreasing NULLS FIRST OFFSET 20000 - 4;
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 8dc124b06c7be13d c010adb3434e9c98
+@d98cc2a8eddb1e28 sql 102 top:13
+SELECT abort_increasing, noabort_increasing FROM abbrev_abort_uuids ORDER BY abort_increasing LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 437fbdadaffc6732
+@68baea76d5e8ee3c sql 116 top:14
+SELECT abort_increasing, noabort_increasing FROM abbrev_abort_uuids ORDER BY noabort_increasing NULLS FIRST LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 8cd08b4d8f9fe962 d285b904a99dc7b0
+@fd19cf5cebda6a93 sql 99 top:15
+CREATE INDEX abbrev_abort_uuids__noabort_increasing_idx ON abbrev_abort_uuids (noabort_increasing);
+=ok
+~by pg
+~stmts CREATE INDEX|0|98
+~lex ab71270fbbe9700a
+@5023c038a06d180a sql 99 top:16
+CREATE INDEX abbrev_abort_uuids__noabort_decreasing_idx ON abbrev_abort_uuids (noabort_decreasing);
+=ok
+~by pg
+~stmts CREATE INDEX|0|98
+~lex e82d32e68c77ac2b
+@0f585b259f47d318 sql 130 top:17
+EXPLAIN (COSTS OFF)
+SELECT id, noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_increasing LIMIT 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 3dcdad627f1e5d3c
+@3462b39e3e5d4fef sql 110 top:18
+SELECT id, noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_increasing LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 730a3b11ea13e6e8
+@9d1a1e8c42a2338f sql 130 top:19
+EXPLAIN (COSTS OFF)
+SELECT id, noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_decreasing LIMIT 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 64a928b20bc4bec1
+@8298bbd8a2609e52 sql 110 top:20
+SELECT id, noabort_increasing, noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_decreasing LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 40bdc100a03409e2
+@6898ec97c71873c8 sql 95 top:21
+CREATE INDEX abbrev_abort_uuids__abort_increasing_idx ON abbrev_abort_uuids (abort_increasing);
+=ok
+~by pg
+~stmts CREATE INDEX|0|94
+~lex edd97c57bb41ea75
+@30336e27f1e25962 sql 95 top:22
+CREATE INDEX abbrev_abort_uuids__abort_decreasing_idx ON abbrev_abort_uuids (abort_decreasing);
+=ok
+~by pg
+~stmts CREATE INDEX|0|94
+~lex 70779253783eb5b2
+@fa082ea30960da49 sql 124 top:23
+EXPLAIN (COSTS OFF)
+SELECT id, abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_increasing LIMIT 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|123
+~lex 10826a0c02419868
+@2e8ef9050205137b sql 104 top:24
+SELECT id, abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_increasing LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex e0c3f39e12272f22
+@97ba6326d825ce19 sql 124 top:25
+EXPLAIN (COSTS OFF)
+SELECT id, abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_decreasing LIMIT 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|123
+~lex de509c6f06c2b9d4
+@3bfb90790f711407 sql 104 top:26
+SELECT id, abort_increasing, abort_decreasing FROM abbrev_abort_uuids ORDER BY abort_decreasing LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex e81d860079dc4d6f
+@67fd3e41e90832c6 sql 35 top:28
+SET LOCAL enable_indexscan = false;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 118bbdcee95c61fd
+@56369d4db415beef sql 74 top:29
+CLUSTER abbrev_abort_uuids USING abbrev_abort_uuids__abort_increasing_idx;
+=ok
+~by pg
+~stmts CLUSTER|0|73
+~lex 57d4dd81a647cb28
+@afaf5ddad5806ae7 sql 132 top:30
+SELECT id, abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing
+FROM abbrev_abort_uuids
+ORDER BY ctid LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex e391b6d923b3e32f
+@dbbbf2ec9d1212f2 sql 137 top:31
+SELECT id, abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing
+FROM abbrev_abort_uuids
+ORDER BY ctid DESC LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 203167ad6362c0ae
+@4b4fb37e9cb9e636 sql 74 top:35
+CLUSTER abbrev_abort_uuids USING abbrev_abort_uuids__abort_decreasing_idx;
+=ok
+~by pg
+~stmts CLUSTER|0|73
+~lex 4b9f824dd011a230
+@996472fdac3db8ce sql 76 top:41
+CLUSTER abbrev_abort_uuids USING abbrev_abort_uuids__noabort_increasing_idx;
+=ok
+~by pg
+~stmts CLUSTER|0|75
+~lex 1443385618d09321
+@2cb488e7a226a454 sql 76 top:47
+CLUSTER abbrev_abort_uuids USING abbrev_abort_uuids__noabort_decreasing_idx;
+=ok
+~by pg
+~stmts CLUSTER|0|75
+~lex 05bbb05ff2f5f0b3
+@95d60d6ebdb4b6da sql 118 top:51
+SELECT LEFT(a,10),b FROM
+    (VALUES(REPEAT('a', 512 * 1024),1),(REPEAT('b', 512 * 1024),2)) v(a,b)
+ORDER BY v.a DESC;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 27e3b0b01d602259
+@e91c2ea9f6e2b622 sql 126 top:54
+EXPLAIN (COSTS OFF) DECLARE c SCROLL CURSOR FOR SELECT noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_decreasing;
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 02c39e465812e25a
+@85b7d4f953ccf151 sql 106 top:55
+DECLARE c SCROLL CURSOR FOR SELECT noabort_decreasing FROM abbrev_abort_uuids ORDER BY noabort_decreasing;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|105
+~lex 2430bc1d6d9754c5
+@96a762bc87cfdc02 sql 22 top:58
+FETCH BACKWARD FROM c;
+=ok
+~by pg
+~stmts FETCH|0|21
+~lex b5063691e2998d5f
+@eb7b5b3b9c2560b7 sql 18 top:63
+FETCH LAST FROM c;
+=ok
+~by pg
+~stmts FETCH|0|17
+~lex fc92acfede3e6397
+@9c4221ccf7587cdd sql 29 top:73
+SET LOCAL work_mem = '100kB';
+=ok
+~by pg
+~stmts SET|0|28
+~lex fed0dbf3582e1263
+@270cf8ade716c771 sql 946 top:91
+SELECT
+    -- fixed-width by-value datum
+    (array_agg(id ORDER BY id DESC NULLS FIRST))[0:5],
+    -- fixed-width by-ref datum
+    (array_agg(abort_increasing ORDER BY abort_increasing DESC NULLS LAST))[0:5],
+    -- variable-width datum
+    (array_agg(id::text ORDER BY id::text DESC NULLS LAST))[0:5],
+    -- fixed width by-value datum tuplesort
+    percentile_disc(0.99) WITHIN GROUP (ORDER BY id),
+    -- ensure state is shared
+    percentile_disc(0.01) WITHIN GROUP (ORDER BY id),
+    -- fixed width by-ref datum tuplesort
+    percentile_disc(0.8) WITHIN GROUP (ORDER BY abort_increasing),
+    -- variable width by-ref datum tuplesort
+    percentile_disc(0.2) WITHIN GROUP (ORDER BY id::text),
+    -- multi-column tuplesort
+    rank('00000000-0000-0000-0000-000000000000', '2', '2') WITHIN GROUP (ORDER BY noabort_increasing, id, id::text)
+FROM (
+    SELECT * FROM abbrev_abort_uuids
+    UNION ALL
+    SELECT NULL, NULL, NULL, NULL, NULL) s;
+=ok
+~by pg
+~stmts SELECT|0|945
+~lex 9f9920e4464ab021 9b6df6f24c670656
+@4eece37bd0792fff sql 661 top:94
+SELECT
+    (array_agg(id ORDER BY id DESC NULLS FIRST))[0:5],
+    (array_agg(abort_increasing ORDER BY abort_increasing DESC NULLS LAST))[0:5],
+    (array_agg(id::text ORDER BY id::text DESC NULLS LAST))[0:5],
+    percentile_disc(0.99) WITHIN GROUP (ORDER BY id),
+    percentile_disc(0.01) WITHIN GROUP (ORDER BY id),
+    percentile_disc(0.8) WITHIN GROUP (ORDER BY abort_increasing),
+    percentile_disc(0.2) WITHIN GROUP (ORDER BY id::text),
+    rank('00000000-0000-0000-0000-000000000000', '2', '2') WITHIN GROUP (ORDER BY noabort_increasing, id, id::text)
+FROM (
+    SELECT * FROM abbrev_abort_uuids
+    UNION ALL
+    SELECT NULL, NULL, NULL, NULL, NULL) s;
+=ok
+~by pg
+~stmts SELECT|0|660
+~lex 75ac48fe5bb3c6ca 3d88fe5c4ceeee9d
+@a15c10dc381f7624 sql 67 top:96
+CREATE TEMP TABLE test_mark_restore(col1 int, col2 int, col12 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex b7a99be9a97a9c64
+@43fac3cdeed1c7bf sql 141 top:97
+INSERT INTO test_mark_restore(col1, col2, col12)
+   SELECT a.i, b.i, a.i * b.i FROM generate_series(1, 500) a(i), generate_series(1, 5) b(i);
+=ok
+~by pg
+~stmts INSERT|0|140
+~lex 9f3e3a2aec7feadc
+@e8a684c733088f85 sql 32 top:99
+SET LOCAL enable_nestloop = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 27ff75b20c53126c
+@7a6f3e0e2489927b sql 32 top:100
+SET LOCAL enable_hashjoin = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 49c4f66f53b0cc24
+@7bae29ee6cc0420d sql 32 top:101
+SET LOCAL enable_material = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 3197258289080e6f
+@9ff6ea16ef5413fa sql 330 top:102
+SELECT $$
+    SELECT col12, count(distinct a.col1), count(distinct a.col2), count(distinct b.col1), count(distinct b.col2), count(*)
+    FROM test_mark_restore a
+        JOIN test_mark_restore b USING(col12)
+    GROUP BY 1
+    HAVING count(*) > 1
+    ORDER BY 2 DESC, 1 DESC, 3 DESC, 4 DESC, 5 DESC, 6 DESC
+    LIMIT 10
+$$ AS qry 
+=ok
+~by pg
+~stmts SELECT|0|330
+~lex 9bae86c33fe3db5b
+@c92733ee7c3a3a3b sql 332 top:103
+EXPLAIN (COSTS OFF) 
+    SELECT col12, count(distinct a.col1), count(distinct a.col2), count(distinct b.col1), count(distinct b.col2), count(*)
+    FROM test_mark_restore a
+        JOIN test_mark_restore b USING(col12)
+    GROUP BY 1
+    HAVING count(*) > 1
+    ORDER BY 2 DESC, 1 DESC, 3 DESC, 4 DESC, 5 DESC, 6 DESC
+    LIMIT 10
+;
+=ok
+~by pg
+~stmts EXPLAIN|0|331
+~lex 000a0b696815a62b
+@764078279aaa61f2 sql 307 top:104
+SELECT col12, count(distinct a.col1), count(distinct a.col2), count(distinct b.col1), count(distinct b.col2), count(*)
+    FROM test_mark_restore a
+        JOIN test_mark_restore b USING(col12)
+    GROUP BY 1
+    HAVING count(*) > 1
+    ORDER BY 2 DESC, 1 DESC, 3 DESC, 4 DESC, 5 DESC, 6 DESC
+    LIMIT 10
+;
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex 3c8cb7d6c8195f21

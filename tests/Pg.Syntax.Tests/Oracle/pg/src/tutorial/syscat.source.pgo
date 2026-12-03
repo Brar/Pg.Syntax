@@ -1,0 +1,155 @@
+#pgo v1 source=pg:src/tutorial/syscat.source
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@60259e3283fae507 sql 30 syscat.source:18
+SET search_path TO pg_catalog;
+=ok
+~by pg
+~stmts SET|0|29
+~lex ffc575e5af2670d3
+@6b1f370e91ae5d55 sql 111 syscat.source:23
+SELECT rolname, datname
+  FROM pg_roles, pg_database
+  WHERE pg_roles.oid = datdba
+  ORDER BY rolname, datname;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 50bb950056de8242
+@6bd3bbb6959d7f43 sql 313 syscat.source:31
+SELECT n.nspname, c.relname
+  FROM pg_class c, pg_namespace n
+  WHERE c.relnamespace=n.oid
+    and c.relkind = 'r'                   -- not indices, views, etc
+    and n.nspname not like 'pg\_%'       -- not catalogs
+    and n.nspname != 'information_schema' -- not information_schema
+  ORDER BY nspname, relname;
+=ok
+~by pg
+~stmts SELECT|0|312
+~lex 2331288ab9692e37 ec412da98519b240
+@851828db1f36abdf sql 531 syscat.source:44
+SELECT n.nspname AS schema_name,
+       bc.relname AS class_name,
+       ic.relname AS index_name,
+       a.attname
+  FROM pg_namespace n,
+       pg_class bc,             -- base class
+       pg_class ic,             -- index class
+       pg_index i,
+       pg_attribute a           -- att in base
+  WHERE bc.relnamespace = n.oid
+     and i.indrelid = bc.oid
+     and i.indexrelid = ic.oid
+     and i.indkey[0] = a.attnum
+     and i.indnatts = 1
+     and a.attrelid = bc.oid
+  ORDER BY schema_name, class_name, index_name, attname;
+=ok
+~by pg
+~stmts SELECT|0|530
+~lex 7f72d438d22843d3
+@97d8d64b869a1141 sql 523 syscat.source:66
+SELECT n.nspname, c.relname, a.attname, format_type(t.oid, null) as typname
+  FROM pg_namespace n, pg_class c,
+       pg_attribute a, pg_type t
+  WHERE n.oid = c.relnamespace
+    and c.relkind = 'r'     -- no indices
+    and n.nspname not like 'pg\_%' -- no catalogs
+    and n.nspname != 'information_schema' -- no information_schema
+    and a.attnum > 0        -- no system att's
+    and not a.attisdropped   -- no dropped columns
+    and a.attrelid = c.oid
+    and a.atttypid = t.oid
+  ORDER BY nspname, relname, attname;
+=ok
+~by pg
+~stmts SELECT|0|522
+~lex 15d734285ac37379 4d922869bf473191
+@88cb9c0f545bfa83 sql 411 syscat.source:83
+SELECT n.nspname, r.rolname, format_type(t.oid, null) as typname
+  FROM pg_type t, pg_roles r, pg_namespace n
+  WHERE r.oid = t.typowner
+    and t.typnamespace = n.oid
+    and t.typrelid = 0   -- no complex types
+    and t.typelem = 0    -- no arrays
+    and n.nspname not like 'pg\_%' -- no built-in types
+    and n.nspname != 'information_schema' -- no information_schema
+  ORDER BY nspname, rolname, typname;
+=ok
+~by pg
+~stmts SELECT|0|410
+~lex 80e5950e896d76a4 2e42bf8ca19ebeef
+@f2c835a41a946a54 sql 414 syscat.source:97
+SELECT n.nspname, o.oprname AS prefix_op,
+       format_type(right_type.oid, null) AS operand,
+       format_type(result.oid, null) AS return_type
+  FROM pg_namespace n, pg_operator o,
+       pg_type right_type, pg_type result
+  WHERE o.oprnamespace = n.oid
+    and o.oprkind = 'l'           -- prefix ("left unary")
+    and o.oprright = right_type.oid
+    and o.oprresult = result.oid
+  ORDER BY nspname, operand;
+=ok
+~by pg
+~stmts SELECT|0|413
+~lex f439771ba85d73fb
+@59b7535a211ceea2 sql 527 syscat.source:112
+SELECT n.nspname, o.oprname AS binary_op,
+       format_type(left_type.oid, null) AS left_opr,
+       format_type(right_type.oid, null) AS right_opr,
+       format_type(result.oid, null) AS return_type
+  FROM pg_namespace n, pg_operator o, pg_type left_type,
+       pg_type right_type, pg_type result
+  WHERE o.oprnamespace = n.oid
+    and o.oprkind = 'b'         -- infix ("binary")
+    and o.oprleft = left_type.oid
+    and o.oprright = right_type.oid
+    and o.oprresult = result.oid
+  ORDER BY nspname, left_opr, right_opr;
+=ok
+~by pg
+~stmts SELECT|0|526
+~lex bb995a7469854754
+@1919cf120e3d7085 sql 425 syscat.source:130
+SELECT n.nspname, p.proname, p.pronargs, format_type(t.oid, null) as return_type
+  FROM pg_namespace n, pg_proc p,
+       pg_language l, pg_type t
+  WHERE p.pronamespace = n.oid
+    and n.nspname not like 'pg\_%' -- no catalogs
+    and n.nspname != 'information_schema' -- no information_schema
+    and p.prolang = l.oid
+    and p.prorettype = t.oid
+    and l.lanname = 'c'
+  ORDER BY nspname, proname, pronargs, return_type;
+=ok
+~by pg
+~stmts SELECT|0|424
+~lex 65d10d7d03d29a80 95a2e674af4022c0
+@e2e884758fbac008 sql 260 syscat.source:144
+SELECT n.nspname, p.proname, format_type(t.oid, null) as typname
+  FROM pg_namespace n, pg_aggregate a,
+       pg_proc p, pg_type t
+  WHERE p.pronamespace = n.oid
+    and a.aggfnoid = p.oid
+    and p.proargtypes[0] = t.oid
+  ORDER BY nspname, proname, typname;
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex 3cb29674ba90c114
+@0e25c993100f2165 sql 315 syscat.source:158
+SELECT am.amname, n.nspname, opf.opfname, opr.oprname
+  FROM pg_namespace n, pg_am am, pg_opfamily opf,
+       pg_amop amop, pg_operator opr
+  WHERE opf.opfnamespace = n.oid
+    and opf.opfmethod = am.oid
+    and amop.amopfamily = opf.oid
+    and amop.amopopr = opr.oid
+  ORDER BY nspname, amname, opfname, oprname;
+=ok
+~by pg
+~stmts SELECT|0|314
+~lex 1d0714f7b4a884e7

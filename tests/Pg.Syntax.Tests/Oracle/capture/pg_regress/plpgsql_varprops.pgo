@@ -1,0 +1,527 @@
+#pgo v1 source=capture:pg_regress/plpgsql_varprops
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f43e922bd2574ea4 sql 45 top:1
+create type var_record as (f1 int4, f2 int4);
+=ok
+~by pg
+~stmts CREATE TYPE|0|44
+~lex 5f8446c6050e5305
+@09238c7c124d6f8b sql 37 top:2
+create domain int_nn as int not null;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|36
+~lex 9dc70b801a426804
+@a2eb5e8e1a481e71 sql 51 top:3
+create domain var_record_nn as var_record not null;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|50
+~lex 59a661bed131f69e
+@19e769df8bd22835 sql 75 top:4
+create domain var_record_colnn as var_record check((value).f2 is not null);
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|74
+~lex 4b8a74e9b804a706
+@0e007c86d7e9b40f sql 75 top:5
+do $$
+declare x constant int := 42;
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|74
+~lex ed4be54590cc8928
+@8a148df9ddfcbe73 sql 62 top:11
+do $$
+declare x constant int;
+begin
+  x := 42;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|61
+~lex 331539f879fc9000
+@6478463929cd0395 sql 101 top:13
+do $$
+declare x constant int; y int;
+begin
+  for x, y in select 1, 2 loop  -- fail
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|100
+~lex 81d0adfb265040cd
+@1f02a0f2b0aee3e4 sql 67 top:16
+do $$
+declare x constant int[];
+begin
+  x[1] := 42;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|66
+~lex 7a4b4ddeb406c23c
+@6aa546ccdc855663 sql 138 top:18
+do $$
+declare x constant int[]; y int;
+begin
+  for x[1], y in select 1, 2 loop  -- fail (currently, unsupported syntax)
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|137
+~lex 2b421b59534c670e
+@1cca7484e440a093 sql 72 top:21
+do $$
+declare x constant var_record;
+begin
+  x.f1 := 42;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|71
+~lex 62aa7e7763c5909c
+@0e3db3bde78acdca type 10 nested:22
+var_record
+=ok
+~by pg
+~stmts TYPENAME|0|10
+~lex 7c18d7f82be8d22d
+@dcc67756dd7bc026 sql 111 top:23
+do $$
+declare x constant var_record; y int;
+begin
+  for x.f1, y in select 1, 2 loop  -- fail
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|110
+~lex 1432a4e7924e4dab
+@9f28c45acef3c302 sql 70 top:26
+do $$
+declare x int := sin(0);
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|69
+~lex b3b55d9cd7f00526
+@f56ec3e7d0cadb68 expr 6 nested:28
+sin(0)
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 7bb591637eea664e
+@c42a7ab8db3c6f22 sql 76 top:32
+do $$
+declare x int := 1/0;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|75
+~lex daab457a771455ec
+@65895fe67a44e669 sql 81 top:37
+do $$
+declare x bigint[] := array[1,3,5];
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|80
+~lex 8bf0576b602d2c3e
+@8e8c47bcdef286f7 type 9 nested:38
+bigint[] 
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 0e0173f139e348b9
+@55387b045fc31099 expr 12 nested:39
+array[1,3,5]
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 457a288cd3de3b20
+@e680458485d30073 sql 77 top:43
+do $$
+declare x record := row(1,2,3);
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|76
+~lex ae6d14e31d198d33
+@d3b6c8fd59f652d5 type 7 nested:44
+record 
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 30c6bb17ea3bb836
+@b824ff6ae82fcaae sql 79 top:49
+do $$
+declare x var_record := row(1,2);
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|78
+~lex e42f22c1eaaa3538
+@afb3dbd947fe5bb0 type 11 nested:50
+var_record 
+=ok
+~by pg
+~stmts TYPENAME|0|11
+~lex 5ff2f890c6a8f543
+@05ccc4fdccb848a2 expr 8 nested:51
+row(1,2)
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex a013f9bd032f5f9e
+@f4aeafeea9280ddf sql 78 top:55
+do $$
+declare x int not null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|77
+~lex cea473eb593f9ea5
+@779691d3c9b80597 sql 97 top:57
+do $$
+declare x int not null := 42;
+begin
+  raise notice 'x = %', x;
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|96
+~lex 12adc44528f3e928
+@4c592bf29b182964 assign1 9 nested:61
+x := null
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 104b5a8a2f2b851b
+@7540044a80344936 sql 86 top:65
+do $$
+declare x int not null := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|85
+~lex 28063033ed1f7e41
+@61fa718c9de31ba9 sql 81 top:70
+do $$
+declare x record not null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|80
+~lex 33fcb8aee8c625f1
+@1054cf70570e2e32 sql 157 top:72
+do $$
+declare x record not null := row(42);
+begin
+  raise notice 'x = %', x;
+  x := row(null);  -- ok
+  raise notice 'x = %', x;
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|156
+~lex eb39725e41b9b881
+@6b529d3a4b05833b expr 7 nested:74
+row(42)
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 119b26a1ba28db4c
+@f5fed4d4f3c381f7 assign1 14 nested:76
+x := row(null)
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 868c31a6bcc27ca1
+@cdb31a40511d8b53 sql 89 top:84
+do $$
+declare x record not null := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|88
+~lex 8916a12f3a6d0ba2
+@6153443bb73d0062 sql 85 top:89
+do $$
+declare x var_record not null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|84
+~lex 64b785a4a9c305eb
+@fbd696ca8bdc247b sql 169 top:91
+do $$
+declare x var_record not null := row(41,42);
+begin
+  raise notice 'x = %', x;
+  x := row(null,null);  -- ok
+  raise notice 'x = %', x;
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|168
+~lex fe3147e60c9493da
+@61215055f367760c expr 10 nested:93
+row(41,42)
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 9b15dc59c83a3526
+@3b7349c25b7a4eb8 assign1 19 nested:95
+x := row(null,null)
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex c9158c922191edc2
+@7e23d165500c5651 sql 93 top:103
+do $$
+declare x var_record not null := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|92
+~lex 69b5c887121e6202
+@b1cb2e0678fd4bfd sql 376 top:108
+do $$
+begin
+  for i in 1..3 loop
+    declare
+      x int;
+      y int := i;
+      r record;
+      c var_record;
+    begin
+      if i = 1 then
+        x := 42;
+        r := row(i, i+1);
+        c := row(i, i+1);
+      end if;
+      raise notice 'x = %', x;
+      raise notice 'y = %', y;
+      raise notice 'r = %', r;
+      raise notice 'c = %', c;
+    end;
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|375
+~lex 2f82887d5e67af85
+@f30359821e2fa04b expr 5 nested:116
+i = 1
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex b74d05e0784fed36
+@239fbb3a7c038a96 assign1 7 nested:117
+x := 42
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 7bbe1ec956f4018e
+@3d0182c15c3c86fa assign1 16 nested:118
+r := row(i, i+1)
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex ce7a468e423f6248
+@5f3c82698504d902 assign1 16 nested:119
+c := row(i, i+1)
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex a5441e815dbd87dc
+@fff49b5d444eba4b sql 72 top:135
+do $$
+declare x int_nn;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|71
+~lex d3b463c0022e9e84
+@3fbd2c1058536ee6 type 6 nested:136
+int_nn
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex a561d59e397ed2fb
+@eb17d827a5b83223 sql 80 top:138
+do $$
+declare x int_nn := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|79
+~lex 493cfc1e73289863
+@367f706352627b41 type 7 nested:139
+int_nn 
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 304d6cdb6f51f013
+@ee97fc42a7812a30 sql 91 top:143
+do $$
+declare x int_nn := 42;
+begin
+  raise notice 'x = %', x;
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|90
+~lex 3677d69d93ec2d4f
+@c9bf0e047a8b5e87 sql 79 top:151
+do $$
+declare x var_record_nn;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|78
+~lex 34046d204a774e5b
+@7473aa654aebfea2 type 13 nested:152
+var_record_nn
+=ok
+~by pg
+~stmts TYPENAME|0|13
+~lex 89a5254ae59dd8a7
+@83234ea75956db69 sql 87 top:154
+do $$
+declare x var_record_nn := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|86
+~lex c14591a46b98543d
+@b5a705a33caf08b1 type 14 nested:155
+var_record_nn 
+=ok
+~by pg
+~stmts TYPENAME|0|14
+~lex 2952e152769c2220
+@8af4664524115a0a sql 134 top:159
+do $$
+declare x var_record_nn := row(1,2);
+begin
+  raise notice 'x = %', x;
+  x := row(null,null);  -- ok
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|133
+~lex 604a684d38759747
+@803b160a96700ee6 sql 82 top:169
+do $$
+declare x var_record_colnn;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|81
+~lex 2577a66e03625531
+@dbaf8741cf9230e6 type 16 nested:170
+var_record_colnn
+=ok
+~by pg
+~stmts TYPENAME|0|16
+~lex 1400983cfb810794
+@5edda8f427037fa0 sql 90 top:172
+do $$
+declare x var_record_colnn := null;  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|89
+~lex 4058f132d21653fa
+@d8af53e3b2791b38 type 17 nested:173
+var_record_colnn 
+=ok
+~by pg
+~stmts TYPENAME|0|17
+~lex 799157c2825c70bb
+@fe00e5298106fb0d sql 97 top:177
+do $$
+declare x var_record_colnn := row(1,null);  -- fail
+begin
+  raise notice 'x = %', x;
+end$$;
+=ok
+~by pg
+~stmts DO|0|96
+~lex 2b003c7d986fd384
+@40b8672cb6e809ea expr 11 nested:179
+row(1,null)
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 42858bed96a54b88
+@d3611401a606a3b3 sql 107 top:182
+do $$
+declare x var_record_colnn := row(1,2);
+begin
+  raise notice 'x = %', x;
+  x := null;  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|106
+~lex c32879895596c8cb
+@9f867ce90104c556 sql 117 top:190
+do $$
+declare x var_record_colnn := row(1,2);
+begin
+  raise notice 'x = %', x;
+  x := row(null,null);  -- fail
+end$$;
+=ok
+~by pg
+~stmts DO|0|116
+~lex f366fa18b98cf886

@@ -1,0 +1,946 @@
+#pgo v1 source=capture:pg_regress/file_fdw
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5e4a1bb3220c50ac sql 92 top:2
+DROP ROLE IF EXISTS regress_file_fdw_superuser, regress_file_fdw_user, regress_no_priv_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|91
+~lex 60c77bc23f931596
+@6bd589253aa45092 sql 55 top:4
+CREATE ROLE regress_file_fdw_superuser LOGIN SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|54
+~lex 2cf4bcbc4b15c37f
+@e23b1c678bcd3bea sql 40 top:5
+CREATE ROLE regress_file_fdw_user LOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|39
+~lex e2b68639224f679f
+@5ca7ee0bdb2f183a sql 39 top:6
+CREATE ROLE regress_no_priv_user LOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex 1b528560ab00eb9c
+@175ea76b21e89cc7 sql 26 top:7
+CREATE EXTENSION file_fdw;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|25
+~lex 41b1ca3c9f311dbc
+@de7230d2fde4dae2 sql 415 nested:8
+/* contrib/file_fdw/file_fdw--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION file_fdw_handler()
+RETURNS fdw_handler
+AS '$libdir/file_fdw'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION file_fdw_validator(text[], oid)
+RETURNS void
+AS '$libdir/file_fdw'
+LANGUAGE C STRICT;
+
+CREATE FOREIGN DATA WRAPPER file_fdw
+  HANDLER file_fdw_handler
+  VALIDATOR file_fdw_validator;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|213;CREATE FUNCTION|216|316;CREATE FOREIGN DATA WRAPPER|319|413
+~lex 956647c5c8a23666
+@c67f85b79710d926 sql 332 top:9
+CREATE FUNCTION explain_filter(text) RETURNS setof text
+LANGUAGE plpgsql AS
+$$
+declare
+    ln text;
+begin
+    for ln in execute $1
+    loop
+        -- Remove the path portion of foreign file names
+        ln := regexp_replace(ln, 'Foreign File: .*/([a-z.]+)$', 'Foreign File: .../\1');
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|331
+~lex 958572e48b6e3fa1
+@0fe898a32ed26d2f assign1 79 nested:12
+ln := regexp_replace(ln, 'Foreign File: .*/([a-z.]+)$', 'Foreign File: .../\1')
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 4a1e756725ff0631
+@bdfeafffd1b2144c sql 36 top:13
+SET ROLE regress_file_fdw_superuser;
+=ok
+~by pg
+~stmts SET|0|35
+~lex 40ab58be61831d99
+@a6c642cad4b5c464 sql 56 top:14
+CREATE SERVER file_server FOREIGN DATA WRAPPER file_fdw;
+=ok
+~by pg
+~stmts CREATE SERVER|0|55
+~lex 7e91b31d38abe874
+@bf4c63c0b0a3746c sql 31 top:15
+SET ROLE regress_file_fdw_user;
+=ok
+~by pg
+~stmts SET|0|30
+~lex fe7b0a450b9789fb
+@9941c0bc273b63d0 sql 92 top:16
+CREATE FOREIGN DATA WRAPPER file_fdw2 HANDLER file_fdw_handler VALIDATOR file_fdw_validator;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|91
+~lex 36176ed2ba3861d8
+@45b49e858e1ed58a sql 57 top:17
+CREATE SERVER file_server2 FOREIGN DATA WRAPPER file_fdw;
+=ok
+~by pg
+~stmts CREATE SERVER|0|56
+~lex 44a83d087d648df4
+@3bbe0bab2b4b4720 sql 65 top:18
+CREATE USER MAPPING FOR regress_file_fdw_user SERVER file_server;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|64
+~lex a9bb4f60243f856d
+@932797a01b1064f0 sql 67 top:20
+GRANT USAGE ON FOREIGN SERVER file_server TO regress_file_fdw_user;
+=ok
+~by pg
+~stmts GRANT|0|66
+~lex 250edd97fa42a599
+@77828d0430052e3d sql 70 top:24
+CREATE USER MAPPING FOR regress_file_fdw_superuser SERVER file_server;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|69
+~lex d5f55eeaf0e21538
+@66ab7b58fa13adff sql 64 top:25
+CREATE USER MAPPING FOR regress_no_priv_user SERVER file_server;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|63
+~lex 4010c3492b591943
+@c616a9d74fef7fcf sql 67 top:26
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (foo 'bar');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|66
+~lex 200e8e760fbc12cf
+@4ee166197cb25a7d sql 70 top:27
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS ("a=b" 'true');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|69
+~lex 4967347d1c05b754
+@1b0c356819e5954a sql 70 top:28
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'xml');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|69
+~lex fb5865c6fc7351d5
+@1c6bd9b1831c4202 sql 82 top:29
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', quote ':');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|81
+~lex 2014d608248c08f5
+@c3d427d7328fa3af sql 83 top:30
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', escape ':');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|82
+~lex 901796c0867d2a8f
+@46145bd93b8c6786 sql 88 top:31
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'binary', header 'true');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|87
+~lex 7ac2565486d361ed
+@6db01dd3183c2914 sql 84 top:32
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'binary', quote ':');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|83
+~lex 1594c88c03c8b9fa
+@7f4ad532cbafa260 sql 85 top:33
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'binary', escape ':');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|84
+~lex 009803f3d40a5151
+@596933678be3fcde sql 86 top:34
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', delimiter 'a');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|85
+~lex a61690c79ce03325
+@9bce931b7ad23f18 sql 83 top:35
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', escape '-');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|82
+~lex d83b87ce1b7b36d0
+@08ca19f6b57bf6ef sql 93 top:36
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', quote '-', null '=-=');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|92
+~lex 4e8c160387120733
+@577d15ce4686ef96 sql 97 top:37
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', delimiter '-', null '=-=');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|96
+~lex 4c976fb22d9d97ee
+@45b2b01265e2fb9b sql 96 top:38
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', delimiter '-', quote '-');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|95
+~lex 8c5e2c5579bdc92c
+@82fa5bf94f9a4070 sql 87 top:39
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', delimiter '---');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|86
+~lex 05aee4b2352f1f19
+@38f8f4c8d8292203 sql 83 top:40
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', quote '---');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|82
+~lex b3fc9e1a6ad0f89c
+@821f540786210caa sql 84 top:41
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', escape '---');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|83
+~lex 219a7ea99340a3a3
+@82c264160614f138 sql 86 top:42
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', delimiter '\');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|85
+~lex 8c12e52e5d368496
+@56b7868994885b4c sql 86 top:43
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', delimiter '.');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|85
+~lex b2f891d99db1d20e
+@05c3d2b2513383e0 sql 86 top:44
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'text', delimiter '1');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|85
+~lex f5563b5ceab6186b
+@5b7d891833621849 sql 85 top:46
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', delimiter '
+');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|84
+~lex cce622131c775d01
+@2d93d1de8a08b6a4 sql 80 top:47
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'csv', null '
+');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|79
+~lex 704e2e6cbbb80f86
+@8a8e412b13f0f84d sql 80 top:48
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (on_error 'unsupported');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|79
+~lex 8ec14ed13b37a17b
+@6ab751b5f2fb3ab9 sql 92 top:49
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (format 'binary', on_error 'ignore');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|91
+~lex 523519b1b403413f
+@74b77e5ae17a0473 sql 85 top:50
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (log_verbosity 'unsupported');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|84
+~lex 59acd29beace6cc8
+@9e7df58f4c58f4d0 sql 74 top:51
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (reject_limit '1');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|73
+~lex 1307b36af6c08172
+@6d92ada8d9988859 sql 93 top:52
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (on_error 'ignore', reject_limit '0');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|92
+~lex a728aa0538f98478
+@cb2dcd5f0ea12ca1 sql 69 top:53
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (header '-1');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|68
+~lex c7ff932607763a8f
+@a6ceb186a3cddea6 sql 70 top:54
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (header '2.5');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|69
+~lex da54e8451c85fce2
+@5ceb68b30aca807c sql 78 top:55
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (header 'unsupported');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|77
+~lex 7e810c4ac9d2ff1c
+@45f095c59f0c43d5 sql 47 top:56
+CREATE FOREIGN TABLE tbl () SERVER file_server;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|46
+~lex 1f6098ba638bfb90
+@283ccfd8f1fcefc0 sql 184 top:57
+CREATE FOREIGN TABLE agg_text (
+	a	int2 CHECK (a >= 0),
+	b	float4
+) SERVER file_server
+OPTIONS (format 'text', filename '/pg/contrib/file_fdw/data/agg.data', delimiter '	', null '\N');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|183
+~lex ed45a5b7c1b3e090
+@9dbcf1eeeebf0c82 sql 50 top:58
+GRANT SELECT ON agg_text TO regress_file_fdw_user;
+=ok
+~by pg
+~stmts GRANT|0|49
+~lex 401f691aaf5ff158
+@af4d46a46b1d81a1 sql 202 top:59
+CREATE FOREIGN TABLE agg_csv (
+	a	int2,
+	b	float4
+) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/agg.csv', header 'true', delimiter ';', quote '@', escape '"', null '');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|201
+~lex 7291f577e21333fd
+@14cce4aca43527b5 sql 47 top:60
+ALTER FOREIGN TABLE agg_csv ADD CHECK (a >= 0);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|46
+~lex 57fa4c075e6fe1b9
+@68d1f874429655fb sql 202 top:61
+CREATE FOREIGN TABLE agg_bad (
+	a	int2,
+	b	float4
+) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/agg.bad', header 'true', delimiter ';', quote '@', escape '"', null '');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|201
+~lex f1f6c9395b1fca7a
+@4409845798291b21 sql 47 top:62
+ALTER FOREIGN TABLE agg_bad ADD CHECK (a >= 0);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|46
+~lex c2fd9ddf5bf30a2a
+@8ebfc8fbd2e83e47 sql 175 top:63
+CREATE FOREIGN TABLE header_match ("1" int, foo text) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/list1.csv', delimiter ',', header 'match');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|174
+~lex 0d34987d36f55c40
+@e0c0c7b20ca26162 sql 27 top:64
+SELECT * FROM header_match;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 8c33cd30bbbaf9b3
+@4e9ddc6911565785 sql 180 top:65
+CREATE FOREIGN TABLE header_doesnt_match (a int, foo text) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/list1.csv', delimiter ',', header 'match');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|179
+~lex 35bfc550063b5db7
+@31fec03a7726898c sql 34 top:66
+SELECT * FROM header_doesnt_match;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 3e295e3d517d4a87
+@8a9a2412501c7518 sql 163 top:67
+CREATE FOREIGN TABLE multi_header (a int, b text) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/multiline_header.csv', header '2');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|162
+~lex a2758f2bb4f1be6a
+@dc34a9a35de584ba sql 38 top:68
+SELECT * FROM multi_header ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 9f05a8807dee5981
+@090014ad45208c62 sql 168 top:69
+CREATE FOREIGN TABLE multi_header_skip (a int, b text) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/multiline_header.csv', header '5');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|167
+~lex 0740daeffc6273c3
+@f6fbc300591ff7ac sql 39 top:70
+SELECT count(*) FROM multi_header_skip;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8cefc263de9258ef
+@7a25be3e1a88eaa7 sql 318 top:71
+CREATE FOREIGN TABLE text_csv (
+    word1 text OPTIONS (force_not_null 'true'),
+    word2 text OPTIONS (force_not_null 'off'),
+    word3 text OPTIONS (force_null 'true'),
+    word4 text OPTIONS (force_null 'off')
+) SERVER file_server
+OPTIONS (format 'text', filename '/pg/contrib/file_fdw/data/text.csv', null 'NULL');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|317
+~lex 114c27dbef887a36
+@1c4fcb58b7d20367 sql 23 top:72
+SELECT * FROM text_csv;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 1cf8632e163dc00c
+@9d445e9075a68085 sql 56 top:73
+ALTER FOREIGN TABLE text_csv OPTIONS (SET format 'csv');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|55
+~lex e192c020bb98a03e
+@0202d9e876a70fd6 sql 76 top:75
+ALTER FOREIGN TABLE text_csv ALTER COLUMN word1 OPTIONS (force_null 'true');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|75
+~lex b3e5bba613eaee3d
+@a1df052557ff6c28 sql 80 top:76
+ALTER FOREIGN TABLE text_csv ALTER COLUMN word3 OPTIONS (force_not_null 'true');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|79
+~lex da11fbe3eb50878e
+@bc3616adbde6c25c sql 69 top:77
+ALTER FOREIGN DATA WRAPPER file_fdw OPTIONS (ADD force_not_null '*');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|68
+~lex dca4d3c4d7783608
+@9c84117d9ae4d8b4 sql 58 top:78
+ALTER SERVER file_server OPTIONS (ADD force_not_null '*');
+=ok
+~by pg
+~stmts ALTER SERVER|0|57
+~lex 1bacec6c864ab926
+@91b7a8b3e005dbe4 sql 79 top:79
+CREATE USER MAPPING FOR public SERVER file_server OPTIONS (force_not_null '*');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|78
+~lex a66a50a70801ee70
+@cd27a40bc2cf2d6f sql 76 top:80
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (force_not_null '*');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|75
+~lex 8b9874d5cf84421f
+@2e4646e3ff750dab sql 65 top:81
+ALTER FOREIGN DATA WRAPPER file_fdw OPTIONS (ADD force_null '*');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|64
+~lex 518b3c7d27bbee5c
+@cb05e10c273ac448 sql 54 top:82
+ALTER SERVER file_server OPTIONS (ADD force_null '*');
+=ok
+~by pg
+~stmts ALTER SERVER|0|53
+~lex 0fea7ec07a267906
+@d40fd65c4dd49658 sql 75 top:83
+CREATE USER MAPPING FOR public SERVER file_server OPTIONS (force_null '*');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|74
+~lex e6a41b1655443348
+@249062a62ba63cc3 sql 72 top:84
+CREATE FOREIGN TABLE tbl () SERVER file_server OPTIONS (force_null '*');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|71
+~lex 8e1ae420f8b67d39
+@986b2f3306728786 sql 49 top:85
+SELECT * FROM agg_text WHERE b > 10.0 ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d35fe05b749b79b1
+@0634bec7d534dbe2 sql 33 top:86
+SELECT * FROM agg_csv ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex c4590bde19522c9e
+@fa5758fb936158d0 sql 68 top:87
+SELECT * FROM agg_csv c JOIN agg_text t ON (t.a = c.a) ORDER BY c.a;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 069bad1ad75e05f5
+@c77e963a42395886 sql 22 top:88
+SELECT * FROM agg_bad;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 21f5e00fc9063edb
+@c20de959cabc0b2f sql 62 top:89
+ALTER FOREIGN TABLE agg_bad OPTIONS (ADD on_error 'set_null');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|61
+~lex 7bb0a2f73e79cca4
+@acc1df04289ff52a sql 60 top:91
+ALTER FOREIGN TABLE agg_bad OPTIONS (SET on_error 'ignore');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|59
+~lex 4122a105e4e67beb
+@5be11d82f4851428 sql 65 top:93
+ALTER FOREIGN TABLE agg_bad OPTIONS (ADD log_verbosity 'silent');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|64
+~lex 111058d4f61461b4
+@d22d8d4ea739350a sql 59 top:95
+ALTER FOREIGN TABLE agg_bad OPTIONS (ADD reject_limit '1');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|58
+~lex 5d30372960521bf6
+@f64feb5c1ded1118 sql 59 top:97
+ALTER FOREIGN TABLE agg_bad OPTIONS (SET reject_limit '2');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|58
+~lex bdcc328ee0544f0b
+@c7183977632c0286 sql 16 top:99
+ANALYZE agg_bad;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex 1acd061498458cf1
+@0bba71c261b59bfa sql 78 top:100
+SELECT explain_filter('EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_csv');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 103af36d7e275be8
+@f443cc57c0cfbf77 sql 52 nested:103
+EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_csv
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 57bcc73f04839cc5
+@24f124bd799d6710 sql 54 top:105
+PREPARE st(int) AS SELECT * FROM agg_csv WHERE a = $1;
+=ok
+~by pg
+~stmts PREPARE|0|53
+~lex a64eaea4d52b3156
+@cd2dc304459336a5 sql 16 top:106
+EXECUTE st(100);
+=ok
+~by pg
+~stmts EXECUTE|0|15
+~lex 5dccc09462e884d4
+@bb4356af253d0754 sql 14 top:108
+DEALLOCATE st;
+=ok
+~by pg
+~stmts DEALLOCATE|0|13
+~lex 257d73bf64b51b87
+@b839a8c4d61579e1 sql 42 top:109
+SELECT tableoid::regclass, b FROM agg_csv;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 9fbfc42275475bc1
+@de68ff58f4bc8833 sql 34 top:110
+INSERT INTO agg_csv VALUES(1,2.0);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 50a19c00d41771f0
+@6bd81ced52c19c20 sql 25 top:111
+UPDATE agg_csv SET a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|24
+~lex 7a2387fdb2815dd9
+@9757a0ba594db1a4 sql 34 top:112
+DELETE FROM agg_csv WHERE a = 100;
+=ok
+~by pg
+~stmts DELETE|0|33
+~lex 4ee0a43171375c56
+@9a19e85048cfc618 sql 17 top:113
+TRUNCATE agg_csv;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|16
+~lex b450fe99f3f10ea4
+@56976e40a9d507a8 sql 33 top:114
+SELECT * FROM agg_csv FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 3fe10e82b5ce2305
+@33720c7229813d1b sql 24 top:115
+COPY agg_csv FROM STDIN;
+=ok
+~by pg
+~stmts COPY|0|23
+~lex 319d1797779011e7
+@8d53e40f9baa73bd sql 90 top:116
+SELECT explain_filter('EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_csv WHERE a < 0');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex d34b198ea41dbc2a
+@5fcac8b58954db46 sql 64 nested:117
+EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_csv WHERE a < 0
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 3d47661ff6c7c20a
+@5371e440f6da8663 sql 34 top:118
+SELECT * FROM agg_csv WHERE a < 0;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex c26fc52af58c0132
+@bb95a3fa1ef455f2 sql 32 top:119
+SET constraint_exclusion = 'on';
+=ok
+~by pg
+~stmts SET|0|31
+~lex e2bba4611a49774b
+@a522ef6aed32237e sql 27 top:123
+RESET constraint_exclusion;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 76fbce7a8af8c3b4
+@5a476218536b2072 sql 36 top:124
+CREATE TABLE agg (a int2, b float4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 106a4f8c27069f20
+@b3c5a54a10715a39 sql 40 top:125
+ALTER FOREIGN TABLE agg_csv INHERIT agg;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|39
+~lex 98f1d6350b69283f
+@836c86b784e68349 sql 38 top:126
+SELECT tableoid::regclass, * FROM agg;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 76191273da36e469
+@f3a1041f0b7b9444 sql 42 top:127
+SELECT tableoid::regclass, * FROM agg_csv;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 8bb6e442fa614e0c
+@4486b9dcbd1cb4a8 sql 43 top:128
+SELECT tableoid::regclass, * FROM ONLY agg;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 4cf03253aa0f7664
+@c2f513ced7c1fc62 sql 21 top:129
+UPDATE agg SET a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|20
+~lex 896654d293036285
+@8f359af002e6c2c8 sql 30 top:130
+DELETE FROM agg WHERE a = 100;
+=ok
+~by pg
+~stmts DELETE|0|29
+~lex 85c1801ac715098a
+@908b3a7bc1f8485b sql 49 top:131
+SELECT tableoid::regclass, * FROM agg FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d6e49780fc0a3a73
+@09a1181e6c485bd6 sql 43 top:132
+ALTER FOREIGN TABLE agg_csv NO INHERIT agg;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|42
+~lex 0ce29585a9ad8b92
+@59393414c77a6bc7 sql 15 top:133
+DROP TABLE agg;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex dd9e1cd8ef6ea135
+@c59f948e72c5db29 sql 54 top:135
+CREATE TABLE pt (a int, b text) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex c14b41d61546f175
+@22543c5bb0c3cca5 sql 163 top:136
+CREATE FOREIGN TABLE p1 partition of pt for values in (1) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/list1.csv', delimiter ',');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|162
+~lex 7b1f0105eb1505e5
+@eea678ff31163c85 sql 50 top:137
+CREATE TABLE p2 partition of pt for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 55378f60fa402f59
+@6cc31e20cb117d59 sql 37 top:138
+SELECT tableoid::regclass, * FROM pt;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 57bde91ecfb9b378
+@19ae91c99c83dd35 sql 37 top:139
+SELECT tableoid::regclass, * FROM p1;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 97ded19e781ae8d4
+@e8ce420ef994e553 sql 37 top:140
+SELECT tableoid::regclass, * FROM p2;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex df26a00ff32500cd
+@20af5b899021ec77 sql 86 top:141
+COPY pt FROM '/pg/contrib/file_fdw/data/list2.bad' with (format 'csv', delimiter ',');
+=ok
+~by pg
+~stmts COPY|0|85
+~lex 0a50f416a09f7771
+@d3c4fa2719e8868f sql 86 top:142
+COPY pt FROM '/pg/contrib/file_fdw/data/list2.csv' with (format 'csv', delimiter ',');
+=ok
+~by pg
+~stmts COPY|0|85
+~lex 812e37d91e5e296f
+@679238efb0472f7c sql 35 top:146
+INSERT INTO pt VALUES (1, 'xyzzy');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 6d70bb6ef8debffa
+@0df3d2e577a96d74 sql 35 top:147
+INSERT INTO pt VALUES (2, 'xyzzy');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 7e2e215aea61a2c3
+@0c6e6e6a1b47d19a sql 32 top:148
+UPDATE pt set a = 1 where a = 2;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex edf5779e4b5fdf0f
+@390c40fe6b1a5845 sql 14 top:152
+DROP TABLE p2;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex e2ab1f7bf7473832
+@fec21a7e5ac448c5 sql 36 top:153
+SET enable_partition_pruning TO off;
+=ok
+~by pg
+~stmts SET|0|35
+~lex f0fe37ed44d0a2cf
+@a7c7d71258864873 sql 27 top:154
+DELETE FROM pt WHERE false;
+=ok
+~by pg
+~stmts DELETE|0|26
+~lex a417717e70d7be71
+@643c6fa9f4d35438 sql 34 top:155
+UPDATE pt SET b = 'x' WHERE false;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex eb214d3bd45498c5
+@8f83b59390a7ec91 sql 105 top:156
+MERGE INTO pt t USING (VALUES (1, 'x'::text)) AS s(a, b)
+  ON false WHEN MATCHED THEN UPDATE SET b = s.b;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex 41673d066e8023f0
+@2722ae861203a95e sql 35 top:157
+SET enable_partition_pruning TO on;
+=ok
+~by pg
+~stmts SET|0|34
+~lex b223eac5851c7339
+@68608f3a4bf87306 sql 14 top:161
+DROP TABLE pt;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 5a5ed07492da7a7c
+@5588611fbe7353c5 sql 190 top:162
+CREATE FOREIGN TABLE gft1 (a int, b text, c text GENERATED ALWAYS AS ('foo') STORED) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/list1.csv', delimiter ',');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|189
+~lex 993a142ab28234f6
+@8a2cf9350f644d49 sql 22 top:163
+SELECT a, c FROM gft1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 7d921ef63f7237dd
+@6f6076001e5e17c9 sql 24 top:164
+DROP FOREIGN TABLE gft1;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|23
+~lex 9c2819321b07885d
+@dd8d575df9b0cba5 sql 272 top:165
+CREATE FOREIGN TABLE copy_default (
+	id integer,
+	text_value text not null default 'test',
+	ts_value timestamp without time zone not null default '2022-07-05'
+) SERVER file_server
+OPTIONS (format 'csv', filename '/pg/contrib/file_fdw/data/copy_default.csv', default '\D');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|271
+~lex ee505a184e4a788b 4bc9110e0cf3ecd1
+@c893bc64cf050759 sql 50 top:166
+SELECT id, text_value, ts_value FROM copy_default;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b481119cb1842f2b
+@90baf5d86895779d sql 21 top:167
+ANALYZE copy_default;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex 6eee5cec6da8a929
+@5e17237f51f00560 sql 126 top:168
+SELECT most_common_vals
+FROM pg_stats
+WHERE schemaname = 'public' AND tablename = 'copy_default'
+  AND attname = 'text_value';
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 0cb0d748c1420545
+@98831521e0d59540 sql 32 top:169
+DROP FOREIGN TABLE copy_default;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|31
+~lex 512c413c7824c1e5
+@c8aff9f27cb36d23 sql 34 top:171
+SELECT * FROM agg_text ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 0987f3b696957ad7
+@998ea1a288a7217d sql 30 top:174
+SET ROLE regress_no_priv_user;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 8c55222225a90500
+@fa0cbfac1fb83db2 sql 91 top:177
+SELECT explain_filter('EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_text WHERE a > 0');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex ba6ab5f2dc0c61f8
+@87222d58944bf6aa sql 65 nested:178
+EXPLAIN (VERBOSE, COSTS FALSE) SELECT * FROM agg_text WHERE a > 0
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex f24013fb01ecccad
+@b6878e99bfe8ea05 sql 63 top:179
+DROP USER MAPPING FOR regress_file_fdw_user SERVER file_server;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|62
+~lex db9da2de1826bf62
+@b31c40b7562b1782 sql 60 top:182
+ALTER FOREIGN TABLE agg_text OWNER TO regress_file_fdw_user;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|59
+~lex 9dae57d988751344
+@d6e9236523d39a47 sql 57 top:183
+ALTER FOREIGN TABLE agg_text OPTIONS (SET format 'text');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|56
+~lex b5cc1b9d3edb5f55
+@603623bd0bb3d658 sql 32 top:188
+DROP EXTENSION file_fdw CASCADE;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|31
+~lex b0e32bf961816a57
+@6dc91ed01bcd9979 sql 82 top:189
+DROP ROLE regress_file_fdw_superuser, regress_file_fdw_user, regress_no_priv_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|81
+~lex 8716e144e696fcbb

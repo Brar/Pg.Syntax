@@ -1,0 +1,551 @@
+#pgo v1 source=pg:contrib/pgcrypto/pgcrypto--1.3.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@fc28d9addb2487da sql 5682 pgcrypto--1.3.sql:1 script
+/* contrib/pgcrypto/pgcrypto--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION digest(text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_digest'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION digest(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_digest'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION hmac(text, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_hmac'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION hmac(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_hmac'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION crypt(text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_crypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gen_salt(text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_gen_salt'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gen_salt(text, int4)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_gen_salt_rounds'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION encrypt(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_encrypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION decrypt(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_decrypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION encrypt_iv(bytea, bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_encrypt_iv'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION decrypt_iv(bytea, bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_decrypt_iv'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gen_random_bytes(int4)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_random_bytes'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gen_random_uuid()
+RETURNS uuid
+AS '$libdir/pgcrypto', 'pg_random_uuid'
+LANGUAGE C VOLATILE PARALLEL SAFE;
+
+--
+-- pgp_sym_encrypt(data, key)
+--
+CREATE FUNCTION pgp_sym_encrypt(text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_sym_encrypt_bytea(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+--
+-- pgp_sym_encrypt(data, key, args)
+--
+CREATE FUNCTION pgp_sym_encrypt(text, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_sym_encrypt_bytea(bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+--
+-- pgp_sym_decrypt(data, key)
+--
+CREATE FUNCTION pgp_sym_decrypt(bytea, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_sym_decrypt_bytea(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- pgp_sym_decrypt(data, key, args)
+--
+CREATE FUNCTION pgp_sym_decrypt(bytea, text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_sym_decrypt_bytea(bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- pgp_pub_encrypt(data, key)
+--
+CREATE FUNCTION pgp_pub_encrypt(text, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_pub_encrypt_bytea(bytea, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+--
+-- pgp_pub_encrypt(data, key, args)
+--
+CREATE FUNCTION pgp_pub_encrypt(text, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_pub_encrypt_bytea(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+--
+-- pgp_pub_decrypt(data, key)
+--
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- pgp_pub_decrypt(data, key, psw)
+--
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- pgp_pub_decrypt(data, key, psw, arg)
+--
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea, text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- PGP key ID
+--
+CREATE FUNCTION pgp_key_id(bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_key_id_w'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- pgp armor
+--
+CREATE FUNCTION armor(bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_armor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION armor(bytea, text[], text[])
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_armor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION dearmor(text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_dearmor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgp_armor_headers(text, key OUT text, value OUT text)
+RETURNS SETOF record
+AS '$libdir/pgcrypto', 'pgp_armor_headers'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|244;CREATE FUNCTION|247|373;CREATE FUNCTION|376|503;CREATE FUNCTION|506|635;CREATE FUNCTION|638|760;CREATE FUNCTION|763|884;CREATE FUNCTION|887|1021;CREATE FUNCTION|1024|1159;CREATE FUNCTION|1162|1297;CREATE FUNCTION|1300|1448;CREATE FUNCTION|1451|1599;CREATE FUNCTION|1602|1736;CREATE FUNCTION|1739|1859;CREATE FUNCTION|1898|2033;CREATE FUNCTION|2036|2179;CREATE FUNCTION|2224|2365;CREATE FUNCTION|2368|2517;CREATE FUNCTION|2556|2701;CREATE FUNCTION|2704|2857;CREATE FUNCTION|2902|3053;CREATE FUNCTION|3056|3215;CREATE FUNCTION|3254|3390;CREATE FUNCTION|3393|3537;CREATE FUNCTION|3582|3724;CREATE FUNCTION|3727|3877;CREATE FUNCTION|3916|4062;CREATE FUNCTION|4065|4219;CREATE FUNCTION|4263|4415;CREATE FUNCTION|4418|4578;CREATE FUNCTION|4627|4785;CREATE FUNCTION|4788|4954;CREATE FUNCTION|4977|5103;CREATE FUNCTION|5125|5242;CREATE FUNCTION|5245|5378;CREATE FUNCTION|5381|5502;CREATE FUNCTION|5505|5680
+~lex 4a8d03f9afaa58f3
+@85e57fe1eb77462b sql 126 pgcrypto--1.3.sql:6
+CREATE FUNCTION digest(text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_digest'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex d9c59dc12d32a9a6
+@92002b667d4f3e5c sql 127 pgcrypto--1.3.sql:11
+CREATE FUNCTION digest(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_digest'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex 98a6ade222808e61
+@fff8cd1f9482340b sql 128 pgcrypto--1.3.sql:16
+CREATE FUNCTION hmac(text, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_hmac'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex edfae2447367260a
+@3eb8f706086227e9 sql 130 pgcrypto--1.3.sql:21
+CREATE FUNCTION hmac(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_hmac'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|129
+~lex 9556eb5e9ec93ca3
+@ca3dda75cccca47c sql 123 pgcrypto--1.3.sql:26
+CREATE FUNCTION crypt(text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_crypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|122
+~lex 7cce67297e99a51a
+@f0025ef667b10395 sql 122 pgcrypto--1.3.sql:31
+CREATE FUNCTION gen_salt(text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_gen_salt'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex f605f1a92a4492d0
+@7796e5699e4e4d50 sql 135 pgcrypto--1.3.sql:36
+CREATE FUNCTION gen_salt(text, int4)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_gen_salt_rounds'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex 56191c3b61efeadc
+@f0dbd232bdb0d0e2 sql 136 pgcrypto--1.3.sql:41
+CREATE FUNCTION encrypt(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_encrypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex 58bcf82cc78facfe
+@1d79435e3948a2af sql 136 pgcrypto--1.3.sql:46
+CREATE FUNCTION decrypt(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_decrypt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex f3a880608df93776
+@76b4d6c434855a05 sql 149 pgcrypto--1.3.sql:51
+CREATE FUNCTION encrypt_iv(bytea, bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_encrypt_iv'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex 8be8962f50beab70
+@357c20c60d1fc7ee sql 149 pgcrypto--1.3.sql:56
+CREATE FUNCTION decrypt_iv(bytea, bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_decrypt_iv'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex b341fe4ce1b16985
+@40a06f7b1a3acc46 sql 135 pgcrypto--1.3.sql:61
+CREATE FUNCTION gen_random_bytes(int4)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_random_bytes'
+LANGUAGE C VOLATILE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex bcb90505bfd134bf
+@09f599e1a9b74368 sql 121 pgcrypto--1.3.sql:66
+CREATE FUNCTION gen_random_uuid()
+RETURNS uuid
+AS '$libdir/pgcrypto', 'pg_random_uuid'
+LANGUAGE C VOLATILE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex b2591d47070bef44
+@813a5f41b51a97dd sql 136 pgcrypto--1.3.sql:74
+CREATE FUNCTION pgp_sym_encrypt(text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex 8ab25c73d81f9770
+@5a5d98afed6a2af4 sql 144 pgcrypto--1.3.sql:79
+CREATE FUNCTION pgp_sym_encrypt_bytea(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex ffe2b65f203196f5
+@027fa9eee8675cdb sql 142 pgcrypto--1.3.sql:87
+CREATE FUNCTION pgp_sym_encrypt(text, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex a3d61a6602f130c8
+@ef97ae664b435898 sql 150 pgcrypto--1.3.sql:92
+CREATE FUNCTION pgp_sym_encrypt_bytea(bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|149
+~lex a47252cd80e8161a
+@38db1d08eb28f8f9 sql 146 pgcrypto--1.3.sql:100
+CREATE FUNCTION pgp_sym_decrypt(bytea, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex b47d06f57d36ad9d
+@9ebfaa78e41cd3e8 sql 154 pgcrypto--1.3.sql:105
+CREATE FUNCTION pgp_sym_decrypt_bytea(bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|153
+~lex 18163e3fe4ae2efe
+@5909c81d8d296119 sql 152 pgcrypto--1.3.sql:113
+CREATE FUNCTION pgp_sym_decrypt(bytea, text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex 6f0fe292252b410c
+@49b6726aa2113cc3 sql 160 pgcrypto--1.3.sql:118
+CREATE FUNCTION pgp_sym_decrypt_bytea(bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_sym_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 1c1db1f9297dca68
+@758523e19da0171c sql 137 pgcrypto--1.3.sql:126
+CREATE FUNCTION pgp_pub_encrypt(text, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|136
+~lex 9ef057d7bc0438ba
+@4fb8868e05cbc7fe sql 145 pgcrypto--1.3.sql:131
+CREATE FUNCTION pgp_pub_encrypt_bytea(bytea, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex 2c5011b85dca04f2
+@7288ab44dbc7a320 sql 143 pgcrypto--1.3.sql:139
+CREATE FUNCTION pgp_pub_encrypt(text, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_text'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex 489294d63c94c51f
+@ef576171a678256a sql 151 pgcrypto--1.3.sql:144
+CREATE FUNCTION pgp_pub_encrypt_bytea(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_encrypt_bytea'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|150
+~lex a082c4f2268cad69
+@411caf0c12e763f5 sql 147 pgcrypto--1.3.sql:152
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 7efac540b317e8eb
+@41fcc22dc0fbaa88 sql 155 pgcrypto--1.3.sql:157
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|154
+~lex 63254e6d30c9f106
+@ae1787292c79b5a8 sql 153 pgcrypto--1.3.sql:165
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|152
+~lex e1dbdbcfc4fe47b3
+@c0cd7a3207ff814e sql 161 pgcrypto--1.3.sql:170
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|160
+~lex 442f709f5d33cac0
+@4b920be9e6dfb693 sql 159 pgcrypto--1.3.sql:178
+CREATE FUNCTION pgp_pub_decrypt(bytea, bytea, text, text)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_text'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex 4f994c0db014cd07
+@98f2ac805edc2e70 sql 167 pgcrypto--1.3.sql:183
+CREATE FUNCTION pgp_pub_decrypt_bytea(bytea, bytea, text, text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pgp_pub_decrypt_bytea'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|166
+~lex 40640cb85b4d9ca0
+@1e6bbd2332faacd3 sql 127 pgcrypto--1.3.sql:191
+CREATE FUNCTION pgp_key_id(bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pgp_key_id_w'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex e941ae50e4c04c89
+@167394165153e014 sql 118 pgcrypto--1.3.sql:199
+CREATE FUNCTION armor(bytea)
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_armor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex d9306d36eb3614c5
+@bc52fc2066f74c90 sql 134 pgcrypto--1.3.sql:204
+CREATE FUNCTION armor(bytea, text[], text[])
+RETURNS text
+AS '$libdir/pgcrypto', 'pg_armor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|133
+~lex d41ec9f01ad9c631
+@9eff4681cdc31747 sql 122 pgcrypto--1.3.sql:209
+CREATE FUNCTION dearmor(text)
+RETURNS bytea
+AS '$libdir/pgcrypto', 'pg_dearmor'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex 560fc3cbe47596ec
+@9da2378848ad8bf6 sql 176 pgcrypto--1.3.sql:214
+CREATE FUNCTION pgp_armor_headers(text, key OUT text, value OUT text)
+RETURNS SETOF record
+AS '$libdir/pgcrypto', 'pgp_armor_headers'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|175
+~lex 5332b0808d86c401

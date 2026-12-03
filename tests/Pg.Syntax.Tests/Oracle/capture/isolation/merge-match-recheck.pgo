@@ -1,0 +1,266 @@
+#pgo v1 source=capture:isolation/merge-match-recheck
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@39fc2960b55c63a6 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176415,176416}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 175675f54a29626e
+@a75fc32596b3aaf5 sql 1100 control connection top:2
+
+  CREATE TABLE target (key int primary key, balance integer, status text, val text);
+  INSERT INTO target VALUES (1, 160, 's1', 'setup');
+
+  CREATE TABLE target_pa (key int, balance integer, status text, val text) PARTITION BY RANGE (balance);
+  CREATE TABLE target_pa1 PARTITION OF target_pa FOR VALUES FROM (-100) TO (200);
+  CREATE TABLE target_pa2 PARTITION OF target_pa FOR VALUES FROM (200) TO (1000);
+  INSERT INTO target_pa VALUES (1, 160, 's1', 'setup');
+
+  CREATE TABLE target_tg (key int primary key, balance integer, status text, val text);
+  CREATE FUNCTION target_tg_trig_fn() RETURNS trigger LANGUAGE plpgsql AS
+  $$
+  BEGIN
+    IF tg_op = 'INSERT' THEN
+      RAISE NOTICE 'Insert: %', NEW;
+      RETURN NEW;
+    ELSIF tg_op = 'UPDATE' THEN
+      RAISE NOTICE 'Update: % -> %', OLD, NEW;
+      RETURN NEW;
+    ELSE
+      RAISE NOTICE 'Delete: %', OLD;
+      RETURN OLD;
+    END IF;
+  END
+  $$;
+  CREATE TRIGGER target_tg_trig BEFORE INSERT OR UPDATE OR DELETE ON target_tg
+    FOR EACH ROW EXECUTE FUNCTION target_tg_trig_fn();
+  INSERT INTO target_tg VALUES (1, 160, 's1', 'setup');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|84;INSERT|88|137;CREATE TABLE|142|243;CREATE TABLE|247|325;CREATE TABLE|329|407;INSERT|411|463;CREATE TABLE|468|552;CREATE FUNCTION|556|908;CREATE TRIGGER|912|1042;INSERT|1046|1098
+~lex fdcaf88d890e6e87
+@7d3c2a5b8c5240fb sql 338 s1 top:2
+
+  MERGE INTO target t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND status = 's1' THEN
+	UPDATE SET status = 's2', val = t.val || ' when1'
+  WHEN MATCHED AND status = 's2' THEN
+	UPDATE SET status = 's3', val = t.val || ' when2'
+  WHEN MATCHED AND status = 's3' THEN
+	UPDATE SET status = 's4', val = t.val || ' when3';
+
+=ok
+~by pg
+~stmts MERGE|3|336
+~lex 8cd30df2306f4d5d
+@f06044d5dd402b5e sql 341 s1 top:6
+
+  MERGE INTO target_tg t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND status = 's1' THEN
+	UPDATE SET status = 's2', val = t.val || ' when1'
+  WHEN MATCHED AND status = 's2' THEN
+	UPDATE SET status = 's3', val = t.val || ' when2'
+  WHEN MATCHED AND status = 's3' THEN
+	UPDATE SET status = 's4', val = t.val || ' when3';
+
+=ok
+~by pg
+~stmts MERGE|3|339
+~lex 403177a7a1f4d7a7
+@395a313be74449b1 sql 500 s1 top:46
+
+  MERGE INTO target t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND balance < 0 THEN
+    DELETE
+  WHEN MATCHED AND balance < 100 THEN
+	UPDATE SET balance = balance * 2, val = t.val || ' when1'
+  WHEN MATCHED AND balance < 200 THEN
+	UPDATE SET balance = balance * 4, val = t.val || ' when2'
+  WHEN MATCHED AND balance < 300 THEN
+	UPDATE SET balance = balance * 8, val = t.val || ' when3'
+  RETURNING t.key, old.balance AS old_balance, new.balance AS new_balance, t.status, t.val;
+
+=ok
+~by pg
+~stmts MERGE|3|498
+~lex 42abe71e47a02fdf
+@85ba610743f5e378 sql 503 s1 top:50
+
+  MERGE INTO target_pa t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND balance < 0 THEN
+    DELETE
+  WHEN MATCHED AND balance < 100 THEN
+	UPDATE SET balance = balance * 2, val = t.val || ' when1'
+  WHEN MATCHED AND balance < 200 THEN
+	UPDATE SET balance = balance * 4, val = t.val || ' when2'
+  WHEN MATCHED AND balance < 300 THEN
+	UPDATE SET balance = balance * 8, val = t.val || ' when3'
+  RETURNING t.key, old.balance AS old_balance, new.balance AS new_balance, t.status, t.val;
+
+=ok
+~by pg
+~stmts MERGE|3|501
+~lex c55d48f7255bb553
+@5d94e7374e411f5f sql 572 s1 top:54
+
+  WITH t AS (
+    MERGE INTO target_tg t
+    USING (SELECT 1 as key) s
+    ON s.key = t.key
+    WHEN MATCHED AND balance < 0 THEN
+      DELETE
+    WHEN MATCHED AND balance < 100 THEN
+      UPDATE SET balance = balance * 2, val = t.val || ' when1'
+    WHEN MATCHED AND balance < 200 THEN
+      UPDATE SET balance = balance * 4, val = t.val || ' when2'
+    WHEN MATCHED AND balance < 300 THEN
+      UPDATE SET balance = balance * 8, val = t.val || ' when3'
+    RETURNING t.key, old.balance AS old_balance, new.balance AS new_balance, t.status, t.val
+  )
+  SELECT * FROM t;
+
+=ok
+~by pg
+~stmts SELECT|3|570
+~lex a889beef57b13819
+@eca1b13626da3cc7 sql 217 s1 top:103
+
+  MERGE INTO target t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND balance < 100 THEN
+	UPDATE SET balance = balance * 2, val = t.val || ' when1'
+  WHEN MATCHED AND balance < 200 THEN
+    DELETE;
+
+=ok
+~by pg
+~stmts MERGE|3|215
+~lex 01d37035a8e28bff
+@6ae3edc5bde12b0e sql 220 s1 top:107
+
+  MERGE INTO target_tg t
+  USING (SELECT 1 as key) s
+  ON s.key = t.key
+  WHEN MATCHED AND balance < 100 THEN
+	UPDATE SET balance = balance * 2, val = t.val || ' when1'
+  WHEN MATCHED AND balance < 200 THEN
+    DELETE;
+
+=ok
+~by pg
+~stmts MERGE|3|218
+~lex 700803c9990ead60
+@e26047baaa2efa3b sql 97 s2 top:2
+UPDATE target t SET balance = balance + 10, val = t.val || ' updated by update1' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|96
+~lex 6a1047c0ec8ae4ea
+@d34051708220b0f6 sql 103 s2 top:5
+UPDATE target_tg t SET balance = balance + 10, val = t.val || ' updated by update1_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|102
+~lex c3051de88ff158dc
+@d813cab8066294bc sql 88 s2 top:12
+UPDATE target t SET status = 's2', val = t.val || ' updated by update2' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex aaf600c1f09979a6
+@4898ab5622edd027 sql 94 s2 top:15
+UPDATE target_tg t SET status = 's2', val = t.val || ' updated by update2_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex d2f6dbf2a70b57fa
+@e25f9d2dfb54cc76 sql 88 s2 top:22
+UPDATE target t SET status = 's3', val = t.val || ' updated by update3' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex 702fc0e7ba15198f
+@20a4f273fc4535fc sql 94 s2 top:25
+UPDATE target_tg t SET status = 's3', val = t.val || ' updated by update3_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex 9e598604534cabff
+@e00e8082913c55b6 sql 88 s2 top:32
+UPDATE target t SET status = 's5', val = t.val || ' updated by update5' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex 7d4bcf65fc4bf00e
+@02743b4900ecbbf5 sql 94 s2 top:35
+UPDATE target_tg t SET status = 's5', val = t.val || ' updated by update5_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex e74340deb190ef19
+@15db713631b14ab4 sql 91 s2 top:42
+UPDATE target t SET balance = 50, val = t.val || ' updated by update_bal1' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex 3ec7fe6711de8579
+@95acaec9a82a7040 sql 97 s2 top:45
+UPDATE target_pa t SET balance = 50, val = t.val || ' updated by update_bal1_pa' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|96
+~lex f46c02ae28b7f86d
+@753a9be9ac6c7bc7 sql 97 s2 top:48
+UPDATE target_tg t SET balance = 50, val = t.val || ' updated by update_bal1_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|96
+~lex 89989b57e875a59b
+@e0c08b7a174ab039 sql 98 s2 top:56
+UPDATE target t SET balance = balance - 100, val = t.val || ' updated by update6' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|97
+~lex ff5c6ea73a99721b
+@1b3a394de8590499 sql 103 s2 top:59
+UPDATE target_pa t SET balance = balance + 10, val = t.val || ' updated by update1_pa' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|102
+~lex f9646522f383d598
+@f9e21e92ff18ebc0 sql 104 s2 top:60
+UPDATE target_pa t SET balance = balance - 100, val = t.val || ' updated by update6_pa' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|103
+~lex d45b788d4a7fb0b1
+@4b906c0d3f1f4ea9 sql 104 s2 top:68
+UPDATE target_tg t SET balance = balance - 100, val = t.val || ' updated by update6_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|103
+~lex 6e12c3493e398128
+@b7e466fa39c2010a sql 88 s2 top:87
+UPDATE target t SET balance = 350, val = t.val || ' updated by update7' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex 769d809c0bc1f8cd
+@9633706c429ba817 sql 99 s2 top:91
+UPDATE target_pa t SET balance = 210, val = t.val || ' updated by update1_pa_move' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|98
+~lex dc65f5e4690af97b

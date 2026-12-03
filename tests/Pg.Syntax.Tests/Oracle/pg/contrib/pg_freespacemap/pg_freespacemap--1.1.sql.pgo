@@ -1,0 +1,69 @@
+#pgo v1 source=pg:contrib/pg_freespacemap/pg_freespacemap--1.1.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@44d2c553340a6ab5 sql 838 pg_freespacemap--1.1.sql:1 script
+/* contrib/pg_freespacemap/pg_freespacemap--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Register the C function.
+CREATE FUNCTION pg_freespace(regclass, bigint)
+RETURNS int2
+AS '$libdir/pg_freespacemap', 'pg_freespace'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+-- pg_freespace shows the recorded space avail at each block in a relation
+CREATE FUNCTION
+  pg_freespace(rel regclass, blkno OUT bigint, avail OUT int2)
+RETURNS SETOF RECORD
+AS $$
+  SELECT blkno, pg_freespace($1, blkno) AS avail
+  FROM generate_series(0, pg_relation_size($1) / current_setting('block_size')::bigint - 1) AS blkno;
+$$
+LANGUAGE SQL PARALLEL SAFE;
+
+
+-- Don't want these to be available to public.
+REVOKE ALL ON FUNCTION pg_freespace(regclass, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_freespace(regclass) FROM PUBLIC;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|161|297;CREATE FUNCTION|375|661;REVOKE|712|777;REVOKE|779|836
+~lex 873e347f5080bee7
+@c847c05f472d2e01 sql 137 pg_freespacemap--1.1.sql:7
+CREATE FUNCTION pg_freespace(regclass, bigint)
+RETURNS int2
+AS '$libdir/pg_freespacemap', 'pg_freespace'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|136
+~lex 73e9dec3c8620ee7
+@b531fadb860193b7 sql 287 pg_freespacemap--1.1.sql:13
+CREATE FUNCTION
+  pg_freespace(rel regclass, blkno OUT bigint, avail OUT int2)
+RETURNS SETOF RECORD
+AS $$
+  SELECT blkno, pg_freespace($1, blkno) AS avail
+  FROM generate_series(0, pg_relation_size($1) / current_setting('block_size')::bigint - 1) AS blkno;
+$$
+LANGUAGE SQL PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|286
+~lex 47c5046dba8554d0
+@f1e6a7c978c7f072 sql 66 pg_freespacemap--1.1.sql:24
+REVOKE ALL ON FUNCTION pg_freespace(regclass, bigint) FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|65
+~lex 36d0c223093e9a6c
+@7fb61dafa75e33af sql 58 pg_freespacemap--1.1.sql:25
+REVOKE ALL ON FUNCTION pg_freespace(regclass) FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex fe612d8a9d6f92aa

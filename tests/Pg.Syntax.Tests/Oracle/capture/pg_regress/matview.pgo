@@ -1,0 +1,2647 @@
+#pgo v1 source=capture:pg_regress/matview
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d3d3191e1734942f sql 94 top:1
+CREATE TABLE mvtest_t (id int NOT NULL PRIMARY KEY, type text NOT NULL, amt numeric NOT NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 3f7e5af7fdbbd47b
+@ae30a2e257650884 sql 103 top:2
+INSERT INTO mvtest_t VALUES
+  (1, 'x', 2),
+  (2, 'x', 3),
+  (3, 'y', 5),
+  (4, 'y', 7),
+  (5, 'z', 11);
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 447027bff8f1191b
+@bf09e1c41697748d sql 85 top:3
+CREATE VIEW mvtest_tv AS SELECT type, sum(amt) AS totamt FROM mvtest_t GROUP BY type;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 2e791fa4591f17d3
+@864b26bf143f61ef sql 38 top:4
+SELECT * FROM mvtest_tv ORDER BY type;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 9aa46e36495cd6c2
+@8c9a20e13216b93c sql 133 top:5
+EXPLAIN (costs off)
+  CREATE MATERIALIZED VIEW mvtest_tm AS SELECT type, sum(amt) AS totamt FROM mvtest_t GROUP BY type WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex df38cd05e67e6174
+@2ae3ec8a885b8f20 sql 111 top:6
+CREATE MATERIALIZED VIEW mvtest_tm AS SELECT type, sum(amt) AS totamt FROM mvtest_t GROUP BY type WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|110
+~lex 09bfc27b31aee39d
+@b158f4477d55d219 sql 70 top:7
+SELECT relispopulated FROM pg_class WHERE oid = 'mvtest_tm'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9a0f3071dd3fb1f7
+@47864022b7e80ed3 sql 38 top:8
+SELECT * FROM mvtest_tm ORDER BY type;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 38fac42358b90b4a
+@3e3f04aa5873dadb sql 36 top:9
+REFRESH MATERIALIZED VIEW mvtest_tm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|35
+~lex 20dc2f02bb27e823
+@110f1f14a5e60862 sql 55 top:11
+CREATE UNIQUE INDEX mvtest_tm_type ON mvtest_tm (type);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex b175bfccdd37b214
+@b6db4439f0042730 sql 99 top:13
+EXPLAIN (costs off)
+  CREATE MATERIALIZED VIEW mvtest_tvm AS SELECT * FROM mvtest_tv ORDER BY type;
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex de53ff575d3289da
+@b8130207398b40fd sql 77 top:14
+CREATE MATERIALIZED VIEW mvtest_tvm AS SELECT * FROM mvtest_tv ORDER BY type;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|76
+~lex 75ccfb98505d32fc
+@29591e0b59f0cd3c sql 25 top:15
+SELECT * FROM mvtest_tvm;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex eec0f11e4d2b86c6
+@0e299959af24d037 sql 85 top:16
+CREATE MATERIALIZED VIEW mvtest_tmm AS SELECT sum(totamt) AS grandtot FROM mvtest_tm;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|84
+~lex ce60f130c4ba211a
+@2781772188ee788b sql 87 top:17
+CREATE MATERIALIZED VIEW mvtest_tvmm AS SELECT sum(totamt) AS grandtot FROM mvtest_tvm;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|86
+~lex f878a4eaea74f7d9
+@e6d57404f6e7173b sql 69 top:18
+CREATE UNIQUE INDEX mvtest_tvmm_expr ON mvtest_tvmm ((grandtot > 0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 0c10ebae7c4efc07
+@74cd4a8d4d373953 sql 82 top:19
+CREATE UNIQUE INDEX mvtest_tvmm_pred ON mvtest_tvmm (grandtot) WHERE grandtot < 0;
+=ok
+~by pg
+~stmts CREATE INDEX|0|81
+~lex 395933b56b0e6b06
+@1b777e0b677b25c2 sql 72 top:20
+CREATE VIEW mvtest_tvv AS SELECT sum(totamt) AS grandtot FROM mvtest_tv;
+=ok
+~by pg
+~stmts CREATE VIEW|0|71
+~lex 28d05b0321892fb0
+@b017d17b82268174 sql 87 top:21
+EXPLAIN (costs off)
+  CREATE MATERIALIZED VIEW mvtest_tvvm AS SELECT * FROM mvtest_tvv;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex e233fc7ecbbe375c
+@b475d9d927a0ec1f sql 65 top:22
+CREATE MATERIALIZED VIEW mvtest_tvvm AS SELECT * FROM mvtest_tvv;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|64
+~lex 7d3ec73bb1f61402
+@f00069e4042e7360 sql 54 top:23
+CREATE VIEW mvtest_tvvmv AS SELECT * FROM mvtest_tvvm;
+=ok
+~by pg
+~stmts CREATE VIEW|0|53
+~lex 464a1140e0c8c362
+@57189963dc547905 sql 65 top:24
+CREATE MATERIALIZED VIEW mvtest_bb AS SELECT * FROM mvtest_tvvmv;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|64
+~lex 0294d3ab49428fa5
+@19db447375565dbd sql 47 top:25
+CREATE INDEX mvtest_aa ON mvtest_bb (grandtot);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex ba0e0dcdbf6d2f5a
+@405e77eff8deda96 sql 315 top:26
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mvtest_tvm)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|314
+~lex fa8e2ad603a7fc73
+@18d400bc6b45a54f sql 648 top:27
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185523';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex a59bda586ae8504d
+@1a9c1544c8c43819 sql 786 top:28
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185523' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 38cae3bb3a2dc2a2
+@9ad601af820d9462 sql 306 top:29
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185523' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 7998e453f673af2d
+@630453b9b047027a sql 403 top:30
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185523')
+                     UNION ALL VALUES ('185523'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 4cf281ab38275d9c
+@2c227aac43254156 sql 580 top:31
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185523' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex c1ed0b8aec1cd30e
+@04d8617781a38ab6 sql 429 top:32
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185523'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex c8fe780c7bd37fe8
+@790b3eb9c354a2f1 sql 1293 top:33
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185523' and pg_catalog.pg_relation_is_publishable('185523')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185523'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185523')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185523' OR pr.prrelid = pg_catalog.pg_partition_root('185523')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 1c4631f60434dd79
+@4af537156d96df1e sql 267 top:34
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185523' OR pr.prrelid = pg_catalog.pg_partition_root('185523'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 7c480765a43a48e3
+@16779f22490b8511 sql 357 top:35
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '185523'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex bef08de8e35b6b59
+@549b07e3317f8b76 sql 93 top:36
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185523'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex a24978355527dcd4
+@248e693212e1b871 sql 208 top:38
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185523' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 853694f84df4a0df
+@f4aee3eb910758b2 sql 237 top:39
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185523'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex ad4ce7c9f2bf839f
+@2cba5b8246054af1 sql 350 top:40
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185523'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex f0e405c46b3701f8
+@1c01e10939a249bb sql 316 top:55
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mvtest_tvvm)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|315
+~lex 120087192244b04c
+@e82f4d2f5cf8d7f6 sql 648 top:56
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185688';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex c0abc0005cc180f1
+@ee18920b9e08d98a sql 786 top:57
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185688' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex a8bdb8ee433c14e5
+@ee2dcdbd68416d53 sql 306 top:58
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185688' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex f8dd3f433ad154f7
+@d9c37e85e39bc73e sql 403 top:59
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185688')
+                     UNION ALL VALUES ('185688'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex dafdf209bb316066
+@6b7a17514fe86998 sql 580 top:60
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185688' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 7b6fa34b0e80aa32
+@16678afb17e6049f sql 429 top:61
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185688'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 9317754198e998fd
+@0a89264c289d474c sql 1293 top:62
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185688' and pg_catalog.pg_relation_is_publishable('185688')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185688'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185688')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185688' OR pr.prrelid = pg_catalog.pg_partition_root('185688')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 32df20016018f49d
+@650e66fe8ba779a2 sql 267 top:63
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185688' OR pr.prrelid = pg_catalog.pg_partition_root('185688'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex e902c651b7518b9a
+@cb0c8b8b929a24b6 sql 357 top:64
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '185688'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex e4071fd82bbc5b77
+@ff542cb28eeb9326 sql 93 top:65
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185688'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 789df56765e37c95
+@5b6470564366cc56 sql 208 top:66
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185688' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex c564c082e867d6c5
+@1ffbbd71a607cb17 sql 237 top:67
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185688'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 13187374163fb616
+@5698b1a4fbbcdb32 sql 350 top:68
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185688'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 9f97dea0b4a78f9d
+@890bdeacf096b04c sql 314 top:69
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mvtest_bb)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|313
+~lex 26c349b5d3a1e6f2
+@333dfb34f685ddc0 sql 648 top:70
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185729';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex ae7ac88114b86668
+@a9252d62543188d6 sql 786 top:71
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185729' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex d71cb97ab84c3b3c
+@a4739e00f2b3bdcd sql 615 top:72
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '185729' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex b94d882ff1e7393b
+@3984ba669670c4ca sql 306 top:73
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185729' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 32693b464433c88e
+@589677c3b12c6ce9 sql 403 top:74
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185729')
+                     UNION ALL VALUES ('185729'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 2316282528989170
+@e124a9473b46444e sql 580 top:75
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185729' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 8579aa5e401f7e1f
+@0941b38417d7e844 sql 429 top:76
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185729'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 5da0329d4e662435
+@849c431dd45cc5ec sql 1293 top:77
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185729' and pg_catalog.pg_relation_is_publishable('185729')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185729'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185729')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185729' OR pr.prrelid = pg_catalog.pg_partition_root('185729')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex bc1cb7db808baac9
+@891cd5deb206928b sql 267 top:78
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185729' OR pr.prrelid = pg_catalog.pg_partition_root('185729'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 8d08e77b2487ed09
+@fcdce47bbda8fa84 sql 357 top:79
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '185729'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex bc7111e3c8da7db1
+@2d0b1073693576ae sql 93 top:80
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185729'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 6d8e70e03115b36a
+@6def36eed0d3c6ec sql 208 top:81
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185729' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex c6bb2bf438b92b28
+@d0a19f2c70034069 sql 237 top:82
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185729'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex fa6587dda1ad295b
+@d1c37d8f49e89a1d sql 350 top:83
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185729'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 0b748dfb216734ac
+@be04787b6b1b502c sql 30 top:84
+CREATE SCHEMA mvtest_mvschema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|29
+~lex 6fa91feaed24de5f
+@ea525e979f0e8c1a sql 62 top:85
+ALTER MATERIALIZED VIEW mvtest_tvm SET SCHEMA mvtest_mvschema;
+=ok
+~by pg
+~stmts ALTER MATERIALIZED VIEW|0|61
+~lex 0da2605d33d182ab
+@94b10f23f908a735 sql 316 top:87
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mvtest_tvmm)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|315
+~lex 645b4d9a9cff68a0
+@3f7dd66855ed82b9 sql 648 top:88
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185607';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 834d738cc85159bd
+@676b6eec15bebc6c sql 786 top:89
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185607' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex f76113ebdbf7e9f2
+@cdca61f4b8fe8994 sql 615 top:90
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '185607' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex e3d3ccf3d4a3bedc
+@49d0c38a43de2f71 sql 306 top:91
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185607' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 4817298aed4e4630
+@890689ca9b095861 sql 403 top:92
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185607')
+                     UNION ALL VALUES ('185607'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex a6dbfec941361a4a
+@d3c7b728da32549d sql 580 top:93
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185607' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 8316546d8083acd7
+@332a6501c561b9c2 sql 429 top:94
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185607'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 1cc1ed00e28a1452
+@1b62a2921450ec6a sql 1293 top:95
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185607' and pg_catalog.pg_relation_is_publishable('185607')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185607'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185607')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185607' OR pr.prrelid = pg_catalog.pg_partition_root('185607')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 8107e4c5e0315ebf
+@3032b14a9c8c9590 sql 267 top:96
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185607' OR pr.prrelid = pg_catalog.pg_partition_root('185607'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 0715d7d2bcb06f4c
+@2125142877a0c33a sql 357 top:97
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '185607'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex a1cf2d7378851301
+@dbcf0bee3bbc0ccb sql 93 top:98
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185607'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 7d5c755ba5ea3506
+@f542655dc5b2ddef sql 208 top:99
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185607' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex bb44225b03f69efc
+@8e9a5959e87d91b4 sql 237 top:100
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185607'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex f1e46cf410dd88a9
+@41a7c63618322c32 sql 350 top:101
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185607'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 243910b0dfd3bfbe
+@ebc71cd5b9007dd4 sql 42 top:102
+SET search_path = mvtest_mvschema, public;
+=ok
+~by pg
+~stmts SET|0|41
+~lex d4d88c177b92ee77
+@357634b908556c6b sql 41 top:117
+INSERT INTO mvtest_t VALUES (6, 'z', 13);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex c8f811be61e59dd4
+@afeb27076a9dd79e sql 39 top:119
+SELECT * FROM mvtest_tvm ORDER BY type;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3711726b38cbf5b0
+@7f03d56d9f01d02e sql 49 top:120
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_tm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|48
+~lex 08b353e483874af5
+@8170cea3ec07a30e sql 33 nested:121
+ANALYZE pg_temp_56.pg_temp_185406
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 1f8188e3567785f7
+@5d5c1bab07b009bc sql 305 nested:122
+SELECT newdata.*::pg_temp_56.pg_temp_185406 FROM pg_temp_56.pg_temp_185406 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_185406 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 2006fe00c431a9e5
+@6bb87e008d7f88bf sql 66 nested:123
+CREATE TEMP TABLE pg_temp_56.pg_temp_185406_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex c5a24fe3a4f00cfd
+@b1b3eee50b5e0cea sql 84 nested:124
+ALTER TABLE pg_temp_56.pg_temp_185406_2 ADD COLUMN newdata pg_temp_56.pg_temp_185406
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex c9dc3d3bcb93b5b8
+@4537752d9c7b6571 sql 324 nested:125
+INSERT INTO pg_temp_56.pg_temp_185406_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_56.pg_temp_185406 AS newdata FROM public.mvtest_tm mv FULL JOIN pg_temp_56.pg_temp_185406 newdata ON (newdata.type OPERATOR(pg_catalog.=) mv.type AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|324
+~lex 5f31a9169e2a8a18
+@64e00a48af456bd1 sql 35 nested:126
+ANALYZE pg_temp_56.pg_temp_185406_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 9c0c1f43758217de
+@c50052e9cd222d24 sql 177 nested:127
+DELETE FROM public.mvtest_tm mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_56.pg_temp_185406_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|177
+~lex e13e8d6fa323bdf1
+@f6322a135380df56 sql 108 nested:128
+INSERT INTO public.mvtest_tm SELECT (diff.newdata).* FROM pg_temp_56.pg_temp_185406_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 1917debdeecf44c2
+@7359db32c4a252fa sql 65 nested:129
+DROP TABLE pg_temp_56.pg_temp_185406_2, pg_temp_56.pg_temp_185406
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex fc3ce746f9bbabd0
+@633e04e69c28e1f8 sql 37 top:130
+REFRESH MATERIALIZED VIEW mvtest_tvm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|36
+~lex 704f95c7a9ffecaf
+@64431399b2beba03 sql 47 top:134
+EXPLAIN (costs off)
+  SELECT * FROM mvtest_tmm;
+=ok
+~by pg
+~stmts EXPLAIN|0|46
+~lex 5736fd4a3e6e7253
+@c8a01d651a0c41c6 sql 48 top:135
+EXPLAIN (costs off)
+  SELECT * FROM mvtest_tvmm;
+=ok
+~by pg
+~stmts EXPLAIN|0|47
+~lex db136273b7c4d5ae
+@bda8a582c37002c5 sql 48 top:136
+EXPLAIN (costs off)
+  SELECT * FROM mvtest_tvvm;
+=ok
+~by pg
+~stmts EXPLAIN|0|47
+~lex 24ba516136ba0abb
+@b316ab4e6bbd03d9 sql 25 top:137
+SELECT * FROM mvtest_tmm;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex f95d85c08d9ac9fd
+@5d8656ea24ad7fb4 sql 26 top:138
+SELECT * FROM mvtest_tvmm;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e5548824ed3898ee
+@73bdbd613c9c9130 sql 26 top:139
+SELECT * FROM mvtest_tvvm;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 253a0f82c425ecfb
+@6a48557cc3bb04b9 sql 37 top:140
+REFRESH MATERIALIZED VIEW mvtest_tmm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|36
+~lex 1563ae17f2a7afda
+@ccbe1aeb6ca0e9cf sql 51 top:141
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_tvmm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|50
+~lex 0aaa6370240271be
+@4db463e53a0e2b5d sql 38 top:142
+REFRESH MATERIALIZED VIEW mvtest_tvmm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|37
+~lex 84e18672930839ff
+@ab88841a605d12c8 sql 38 top:143
+REFRESH MATERIALIZED VIEW mvtest_tvvm;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|37
+~lex 5fd27c29a98efcc4
+@de4d0743e8a36cbe sql 44 top:150
+DROP MATERIALIZED VIEW IF EXISTS no_such_mv;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|43
+~lex d8bf2fba4222c0bb
+@45b0ed66775232be sql 64 top:151
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_tvmm WITH NO DATA;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|63
+~lex ec8099beafe5e624
+@2e1146d22e00953d sql 36 top:152
+SELECT * FROM mvtest_tvvm FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 55c5413dc7ef04ba
+@6ee2d09cbad3c2ef sql 92 top:153
+CREATE TEMP TABLE mvtest_temp_t (id int NOT NULL, type text NOT NULL, amt numeric NOT NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex ac5928756640387d
+@b604e54d8adadd2c sql 71 top:154
+CREATE MATERIALIZED VIEW mvtest_temp_tm AS SELECT * FROM mvtest_temp_t;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|70
+~lex f84b231b63c41bf2
+@8f77f28442cc3c29 sql 114 top:155
+SELECT type, m.totamt AS mtot, v.totamt AS vtot FROM mvtest_tm m LEFT JOIN mvtest_tv v USING (type) ORDER BY type;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 077e38954424418f
+@f3064410252de9f7 sql 20 top:156
+DROP TABLE mvtest_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex b789fff34f5552a5
+@89f1c8958589248f sql 28 top:158
+DROP TABLE mvtest_t CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 8f5037a2b97f1aee
+@73742d187bf3dec2 sql 39 top:160
+CREATE VIEW mvtest_vt1 AS SELECT 1 moo;
+=ok
+~by pg
+~stmts CREATE VIEW|0|38
+~lex 3508ec9ac6994a2a
+@8ba548f471b81897 sql 104 top:161
+CREATE VIEW mvtest_vt2 AS SELECT moo, 2*moo FROM mvtest_vt1 UNION ALL SELECT moo, 3*moo FROM mvtest_vt1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|103
+~lex bec01f9f6e88a613
+@546cd9cc33e9692d sql 315 top:162
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mvtest_vt2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|314
+~lex 183befbc7135e2b3
+@279c36394e5fe827 sql 648 top:163
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186045';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 9f83889afe3a624d
+@08752fb8d3e3e182 sql 702 top:164
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186045' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex d0ce952ee0451e05
+@cf91653a1a516d30 sql 93 top:165
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('186045'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 5438960f2920f3f9
+@afd5cd2dc5e752ea sql 208 top:166
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '186045' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 8e33076fec8f245c
+@5fbc7a9dcede363e sql 115 top:167
+CREATE MATERIALIZED VIEW mv_test2 AS SELECT moo, 2*moo FROM mvtest_vt2 UNION ALL SELECT moo, 3*moo FROM mvtest_vt2;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|114
+~lex b28d66c7f875a417
+@0ace8509af74ad80 sql 313 top:168
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mv_test2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex df65fff33b9a3975
+@6b12d4adc0157ba4 sql 648 top:169
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186070';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 919cd73dcb3df5b1
+@99098b549b5df589 sql 786 top:170
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186070' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 2ff000162ee2af04
+@7dd53afe52ff0f42 sql 306 top:171
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '186070' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 11ef491929e23896
+@54829afc1a885535 sql 403 top:172
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('186070')
+                     UNION ALL VALUES ('186070'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 60038ff037460460
+@620f1176553a10e7 sql 580 top:173
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '186070' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex af92dd1823a2cd68
+@5b1e57dee3d2a275 sql 429 top:174
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '186070'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex f031ecef047e0475
+@b319660453919dd9 sql 1293 top:175
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='186070' and pg_catalog.pg_relation_is_publishable('186070')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '186070'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('186070')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '186070' OR pr.prrelid = pg_catalog.pg_partition_root('186070')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 8dc3d9ae0bb520a6
+@217d7d70cca4d1ac sql 267 top:176
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '186070' OR pr.prrelid = pg_catalog.pg_partition_root('186070'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 4bf9e839e3ef5971
+@4ea8af27ab95f5b4 sql 357 top:177
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '186070'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex f903e981bb611d56
+@d0311f9217128da9 sql 93 top:178
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('186070'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex bdf52569b0a87d60
+@7882bf34d62b63ae sql 208 top:179
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '186070' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex c4cb7c92f7598e01
+@f0f1aac5d8eb23f2 sql 237 top:180
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '186070'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex ebeea89c6873efb4
+@73541f46e7731fcb sql 350 top:181
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '186070'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 684a15a838155203
+@d84f1a41656bc697 sql 78 top:182
+CREATE MATERIALIZED VIEW mv_test3 AS SELECT * FROM mv_test2 WHERE moo = 12345;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|77
+~lex 81d2f07aa38f5634
+@33757893aebefbcd sql 69 top:183
+SELECT relispopulated FROM pg_class WHERE oid = 'mv_test3'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 817c0845ae06b242
+@27af1d14fb87104f sql 29 top:184
+DROP VIEW mvtest_vt1 CASCADE;
+=ok
+~by pg
+~stmts DROP VIEW|0|28
+~lex 067dff3b3fa13789
+@71dc93967817c0e3 sql 47 top:185
+CREATE TABLE mvtest_foo(a, b) AS VALUES(1, 10);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|46
+~lex 114db775a1bd7bb7
+@a195d936a246c4db sql 63 top:186
+CREATE MATERIALIZED VIEW mvtest_mv AS SELECT * FROM mvtest_foo;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|62
+~lex c0303cd447b7bb5b
+@2baedee546c62cc4 sql 36 top:187
+CREATE UNIQUE INDEX ON mvtest_mv(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|35
+~lex f64d25e4ca1226ed
+@8fe3c1c2a862d1a4 sql 48 top:188
+INSERT INTO mvtest_foo SELECT * FROM mvtest_foo;
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex afbb3e4a84e58adc
+@802839763aad473d sql 36 top:189
+REFRESH MATERIALIZED VIEW mvtest_mv;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|35
+~lex 2f38b825baf53511
+@d790b7d53540439c sql 49 top:190
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_mv;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|48
+~lex f3927ee1439827c0
+@ebbdab1a17a3cdd9 sql 33 nested:191
+ANALYZE pg_temp_56.pg_temp_186119
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 00cff8cf91560607
+@8755897e1a16113a sql 305 nested:192
+SELECT newdata.*::pg_temp_56.pg_temp_186119 FROM pg_temp_56.pg_temp_186119 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186119 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex c99473c0f34f4495
+@8a9a8c6d9ba4c5da sql 30 top:193
+DROP TABLE mvtest_foo CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 02553296cde43a00
+@53440bcd406efc11 sql 52 top:194
+CREATE TABLE mvtest_foo(a, b, c) AS VALUES(1, 2, 3);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|51
+~lex 049ba8e84d1b64c6
+@c5a1059ea465a573 sql 37 top:196
+CREATE UNIQUE INDEX ON mvtest_mv (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex a9b0f2e212a8d573
+@a777884c06277d05 sql 37 top:197
+CREATE UNIQUE INDEX ON mvtest_mv (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 86afe2334a25778b
+@c8fbc94dcaeb1484 sql 37 top:198
+CREATE UNIQUE INDEX on mvtest_mv (c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 6b87c03ade981513
+@a5d48a412a502356 sql 39 top:199
+INSERT INTO mvtest_foo VALUES(2, 3, 4);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 58ff493482860364
+@342b2c013c28bfd3 sql 39 top:200
+INSERT INTO mvtest_foo VALUES(3, 4, 5);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex c9bc23c994fa2e0e
+@2246a6882b57ae3e sql 33 nested:203
+ANALYZE pg_temp_56.pg_temp_186199
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 1f88b6c11e459f14
+@c5568a52c957add5 sql 305 nested:204
+SELECT newdata.*::pg_temp_56.pg_temp_186199 FROM pg_temp_56.pg_temp_186199 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186199 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex bc73d291511e3541
+@d3082c6edc4c1854 sql 66 nested:205
+CREATE TEMP TABLE pg_temp_56.pg_temp_186199_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 933450ce988e92aa
+@925fda563b1dc7c1 sql 84 nested:206
+ALTER TABLE pg_temp_56.pg_temp_186199_2 ADD COLUMN newdata pg_temp_56.pg_temp_186199
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 7eb2cb3af21d61ea
+@cfa3937a28aa0833 sql 402 nested:207
+INSERT INTO pg_temp_56.pg_temp_186199_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_56.pg_temp_186199 AS newdata FROM public.mvtest_mv mv FULL JOIN pg_temp_56.pg_temp_186199 newdata ON (newdata.a OPERATOR(pg_catalog.=) mv.a AND newdata.b OPERATOR(pg_catalog.=) mv.b AND newdata.c OPERATOR(pg_catalog.=) mv.c AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|402
+~lex 85192bd99c34bba7
+@a1f968807a241a80 sql 35 nested:208
+ANALYZE pg_temp_56.pg_temp_186199_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex e0f388e219f1f7e0
+@fe9e9e3eea2278d0 sql 177 nested:209
+DELETE FROM public.mvtest_mv mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_56.pg_temp_186199_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|177
+~lex de8d73e00a72a9f3
+@349c2f4d6ec0a03b sql 108 nested:210
+INSERT INTO public.mvtest_mv SELECT (diff.newdata).* FROM pg_temp_56.pg_temp_186199_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 1f386779cc66fc7b
+@241ceaf0540d8bbc sql 65 nested:211
+DROP TABLE pg_temp_56.pg_temp_186199_2, pg_temp_56.pg_temp_186199
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 39380db94151acb0
+@74b7b517d0a0c9fa sql 69 top:213
+CREATE MATERIALIZED VIEW mvtest_mv1 AS SELECT 1 AS col1 WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|68
+~lex e8c3ca2516b10a8f
+@a45f220a9bf129d3 sql 129 top:214
+CREATE MATERIALIZED VIEW mvtest_mv2 AS SELECT * FROM mvtest_mv1
+  WHERE col1 = (SELECT LEAST(col1) FROM mvtest_mv1) WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|128
+~lex 1cc6bd4ddc62d2a4
+@289fa3972cb3d8d8 sql 42 top:215
+DROP MATERIALIZED VIEW mvtest_mv1 CASCADE;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|41
+~lex 7cb58b0ba44925d1
+@26302d5c404cd737 sql 57 top:216
+CREATE TABLE mvtest_boxes (id serial primary key, b box);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 3d2faa558b9dd7a8
+@278279273ec167de sql 128 top:217
+INSERT INTO mvtest_boxes (b) VALUES
+  ('(32,32),(31,31)'),
+  ('(2.0000004,2.0000004),(1,1)'),
+  ('(1.9999996,1.9999996),(1,1)');
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex 0dc228fdee44b1f0
+@3b76f61d7120538f sql 68 top:218
+CREATE MATERIALIZED VIEW mvtest_boxmv AS SELECT * FROM mvtest_boxes;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|67
+~lex 576911b0cd73f77d
+@9d5d890df114321b sql 57 top:219
+CREATE UNIQUE INDEX mvtest_boxmv_id ON mvtest_boxmv (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|56
+~lex e5f8c0aa83be9197
+@469f7e404f5b2133 sql 55 top:220
+UPDATE mvtest_boxes SET b = '(2,2),(1,1)' WHERE id = 2;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex 20713fffeec7d6a0
+@1ac1e07b0a07ec80 sql 52 top:221
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_boxmv;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|51
+~lex df85d7bd83826e00
+@5d464d5731cc9928 sql 33 nested:222
+ANALYZE pg_temp_56.pg_temp_186341
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 18676122cd56b240
+@1802e3bca4c3ba54 sql 305 nested:223
+SELECT newdata.*::pg_temp_56.pg_temp_186341 FROM pg_temp_56.pg_temp_186341 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186341 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 741bd278fd9804f0
+@b75cf76ad83b9f67 sql 66 nested:224
+CREATE TEMP TABLE pg_temp_56.pg_temp_186341_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex d764831e21ec884b
+@50624918306f5601 sql 84 nested:225
+ALTER TABLE pg_temp_56.pg_temp_186341_2 ADD COLUMN newdata pg_temp_56.pg_temp_186341
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 4b4fa8c332265c5b
+@cc3a35cf576f60a9 sql 323 nested:226
+INSERT INTO pg_temp_56.pg_temp_186341_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_56.pg_temp_186341 AS newdata FROM public.mvtest_boxmv mv FULL JOIN pg_temp_56.pg_temp_186341 newdata ON (newdata.id OPERATOR(pg_catalog.=) mv.id AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|323
+~lex 213153917dde9ec6
+@ab01aa9162f42fa0 sql 35 nested:227
+ANALYZE pg_temp_56.pg_temp_186341_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex d4b208fa90f1c999
+@b206cb0970af5d27 sql 180 nested:228
+DELETE FROM public.mvtest_boxmv mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_56.pg_temp_186341_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|180
+~lex 1b457c3057d92386
+@7653b51ee24c100b sql 111 nested:229
+INSERT INTO public.mvtest_boxmv SELECT (diff.newdata).* FROM pg_temp_56.pg_temp_186341_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex 952d0cbe4ac037a3
+@d4d8e639f63bfc06 sql 65 nested:230
+DROP TABLE pg_temp_56.pg_temp_186341_2, pg_temp_56.pg_temp_186341
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex d50d3b8544568707
+@f84c28ced922d86d sql 39 top:231
+SELECT * FROM mvtest_boxmv ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6734a5a21a10aec4
+@103f332f975fbfbf sql 32 top:232
+DROP TABLE mvtest_boxes CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex a06e8de620acf1f4
+@6f686608b911dbab sql 37 top:233
+CREATE TABLE mvtest_v (i int, j int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex e1ed14b78d9a432f
+@6e3ce6733eb9e4a6 sql 79 top:234
+CREATE MATERIALIZED VIEW mvtest_mv_v (ii, jj, kk) AS SELECT i, j FROM mvtest_v;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|78
+~lex eddedd13a8d77c14
+@616633a4305d3018 sql 75 top:235
+CREATE MATERIALIZED VIEW mvtest_mv_v (ii, jj) AS SELECT i, j FROM mvtest_v;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|74
+~lex 260a68ff9e385565
+@6c0f89e3d63fee58 sql 73 top:236
+CREATE MATERIALIZED VIEW mvtest_mv_v_2 (ii) AS SELECT i, j FROM mvtest_v;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|72
+~lex 1cd809cf303467dd
+@913bbdc1892e4fd6 sql 94 top:237
+CREATE MATERIALIZED VIEW mvtest_mv_v_3 (ii, jj, kk) AS SELECT i, j FROM mvtest_v WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|93
+~lex c0cb00e64a0632b5
+@58f8a47c9649702f sql 90 top:238
+CREATE MATERIALIZED VIEW mvtest_mv_v_3 (ii, jj) AS SELECT i, j FROM mvtest_v WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|89
+~lex f487589bf15bed7b
+@ab1bfa2903fdd7e9 sql 86 top:239
+CREATE MATERIALIZED VIEW mvtest_mv_v_4 (ii) AS SELECT i, j FROM mvtest_v WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|85
+~lex 5a5ce6309a0d2532
+@23c4e0c8b849da39 sql 42 top:240
+ALTER TABLE mvtest_v RENAME COLUMN i TO x;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 31a11bbabd1312f2
+@944febd5da99da99 sql 35 top:241
+INSERT INTO mvtest_v values (1, 2);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 712ebe4fc97b4d4b
+@d102bfdf04d3b41a sql 55 top:242
+CREATE UNIQUE INDEX mvtest_mv_v_ii ON mvtest_mv_v (ii);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex 09646b50b5da8e67
+@5f1fc77c5aa64082 sql 38 top:243
+REFRESH MATERIALIZED VIEW mvtest_mv_v;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|37
+~lex 1c07768578a58697
+@5bf67e58b5dcd2f9 sql 38 top:244
+UPDATE mvtest_v SET j = 3 WHERE x = 1;
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex 4629fb50de8880f4
+@b7d5115abad45f77 sql 51 top:245
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_mv_v;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|50
+~lex 15fddaf07d6080f0
+@b768ef3a882e876e sql 33 nested:246
+ANALYZE pg_temp_56.pg_temp_186398
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 098f9db715135c96
+@9376ead7e3ef8618 sql 305 nested:247
+SELECT newdata.*::pg_temp_56.pg_temp_186398 FROM pg_temp_56.pg_temp_186398 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186398 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 554649d6b5bd855a
+@bbb35bf709b9a9d4 sql 66 nested:248
+CREATE TEMP TABLE pg_temp_56.pg_temp_186398_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 9c423153c68027f0
+@afad1a4e003ff50e sql 84 nested:249
+ALTER TABLE pg_temp_56.pg_temp_186398_2 ADD COLUMN newdata pg_temp_56.pg_temp_186398
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 009877b4dd2ae4d4
+@730167e58e07ae0d sql 322 nested:250
+INSERT INTO pg_temp_56.pg_temp_186398_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_56.pg_temp_186398 AS newdata FROM public.mvtest_mv_v mv FULL JOIN pg_temp_56.pg_temp_186398 newdata ON (newdata.ii OPERATOR(pg_catalog.=) mv.ii AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|322
+~lex d7f1634223591957
+@3ac5414ca101ca3e sql 35 nested:251
+ANALYZE pg_temp_56.pg_temp_186398_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex b23e1a6d2822d8d3
+@acded03133d83196 sql 179 nested:252
+DELETE FROM public.mvtest_mv_v mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_56.pg_temp_186398_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|179
+~lex 551f37ca20a95e62
+@0b9433e7e9fb9ae8 sql 110 nested:253
+INSERT INTO public.mvtest_mv_v SELECT (diff.newdata).* FROM pg_temp_56.pg_temp_186398_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|110
+~lex ac7f65ee3e2b4bad
+@407cc09070521711 sql 65 nested:254
+DROP TABLE pg_temp_56.pg_temp_186398_2, pg_temp_56.pg_temp_186398
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex b637b0ab40255221
+@2e6a4899a6663a98 sql 40 top:255
+REFRESH MATERIALIZED VIEW mvtest_mv_v_2;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|39
+~lex 267e5c6c55365271
+@76242ee5d29c9935 sql 40 top:256
+REFRESH MATERIALIZED VIEW mvtest_mv_v_3;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|39
+~lex 575edababe3ca11c
+@560e0abde34bc582 sql 40 top:257
+REFRESH MATERIALIZED VIEW mvtest_mv_v_4;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|39
+~lex 7967dcf7551b5665
+@bdc20039a4aaebf3 sql 23 top:258
+SELECT * FROM mvtest_v;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex eb24ee60530befcd
+@5596ee3cbe5a197e sql 26 top:259
+SELECT * FROM mvtest_mv_v;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 39f841b3462e3a50
+@9bdfa41e07f37546 sql 28 top:260
+SELECT * FROM mvtest_mv_v_2;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 55e35b25d2bfe313
+@72db6ec1fb7b5eeb sql 28 top:261
+SELECT * FROM mvtest_mv_v_3;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 12a2c9b78dac0cf2
+@ad67e6402c3a1f38 sql 28 top:262
+SELECT * FROM mvtest_mv_v_4;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 11aa2fb8f0985656
+@274981a2ebe75e9c sql 28 top:263
+DROP TABLE mvtest_v CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 01ca5308b6ff70f0
+@85a6f8ad2c35064d sql 124 top:264
+CREATE MATERIALIZED VIEW mv_unspecified_types AS
+  SELECT 42 as i, 42.5 as num, 'foo' as u, 'foo'::unknown as u2, null as n;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|123
+~lex 3a61fb77378d57c8
+@cdc50d007b76b60a sql 325 top:265
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(mv_unspecified_types)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|324
+~lex 8d7f8933a8b762eb
+@a255801f88001ffc sql 648 top:266
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186562';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 194984f888b8ee76
+@d23b16492199a232 sql 786 top:267
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186562' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 9868702b8b4f362c
+@ad5ab78d1e30a3e0 sql 306 top:268
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '186562' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 94e395763f3b51b1
+@1185bf603f691ee5 sql 403 top:269
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('186562')
+                     UNION ALL VALUES ('186562'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 0936fd514c3f51f2
+@df17275a4e52ef62 sql 580 top:270
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '186562' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 29a53d3346a77d4a
+@8f1eecd05783872c sql 429 top:271
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '186562'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 644d18d085457941
+@53f9882c9b060822 sql 1293 top:272
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='186562' and pg_catalog.pg_relation_is_publishable('186562')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '186562'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('186562')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '186562' OR pr.prrelid = pg_catalog.pg_partition_root('186562')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 196dfcfad268a1fa
+@031d956f857ed155 sql 267 top:273
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '186562' OR pr.prrelid = pg_catalog.pg_partition_root('186562'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 17199a646de96bdc
+@e8adba038e222d5a sql 357 top:274
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '186562'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex fd3013514060edcb
+@54802aec7323fab0 sql 93 top:275
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('186562'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 6de98fb7d14d774d
+@7b587a77fcc44bb7 sql 208 top:276
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '186562' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 7e9887e14096e871
+@e382e99cf5d88e02 sql 237 top:277
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '186562'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex d384b9da1cb65920
+@afd77f5777e1e26a sql 350 top:278
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '186562'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 8d2e0abc67076e53
+@b81fca18e3cf539f sql 35 top:279
+SELECT * FROM mv_unspecified_types;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 75c08101324dda62
+@7ffb3233c27bd5aa sql 44 top:280
+DROP MATERIALIZED VIEW mv_unspecified_types;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|43
+~lex 391e8b3ee3383b95
+@f96b2abd1c016bbb sql 57 top:281
+create materialized view mvtest_error as select 1/0 as x;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|56
+~lex 39544e990c186b86
+@1461db42d6e95354 sql 70 top:282
+create materialized view mvtest_error as select 1/0 as x with no data;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|69
+~lex 916f2c41b884b126
+@10aac19518cbcabb sql 39 top:283
+refresh materialized view mvtest_error;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|38
+~lex 2ba3eb391f69d9f4
+@b39050663ccf17e5 sql 36 top:284
+drop materialized view mvtest_error;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|35
+~lex 9230b16686a9372e
+@c9b9fdd4dbcaef13 sql 59 top:285
+CREATE TABLE mvtest_v AS SELECT generate_series(1,10) AS a;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|58
+~lex e10fdaa0b7a2b1ad
+@42cf857fa323299f sql 76 top:286
+CREATE MATERIALIZED VIEW mvtest_mv_v AS SELECT a FROM mvtest_v WHERE a <= 5;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|75
+~lex 2ee69ebbd43bb306
+@96184b7b18fe5cc4 sql 97 top:287
+DELETE FROM mvtest_v WHERE EXISTS ( SELECT * FROM mvtest_mv_v WHERE mvtest_mv_v.a = mvtest_v.a );
+=ok
+~by pg
+~stmts DELETE|0|96
+~lex 4688183e41a1b6d1
+@bf132b0d408f9ba6 sql 32 top:291
+CREATE ROLE regress_user_mvtest;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex 5bfadb5d0ecb91fb
+@0b66c5a11f8f56b3 sql 29 top:292
+SET ROLE regress_user_mvtest;
+=ok
+~by pg
+~stmts SET|0|28
+~lex c1ccf81da98fa07b
+@85c90cf278705f67 sql 236 top:293
+CREATE TABLE mvtest_foo_data AS SELECT i,
+  i+1 AS tid,
+  fipshash(random()::text) AS mv,
+  fipshash(random()::text) AS newdata,
+  fipshash(random()::text) AS newdata2,
+  fipshash(random()::text) AS diff
+  FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|235
+~lex cc7f0fabc1609a4b
+@8c986b7dca1f974c sql 72 top:294
+CREATE MATERIALIZED VIEW mvtest_mv_foo AS SELECT * FROM mvtest_foo_data;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|71
+~lex 7b890ba61408872f
+@11fcb21beec5ce15 sql 86 top:296
+CREATE MATERIALIZED VIEW IF NOT EXISTS mvtest_mv_foo AS SELECT * FROM mvtest_foo_data;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|85
+~lex 803af2a2ad99bccd
+@a263e167825fba68 sql 41 top:297
+CREATE UNIQUE INDEX ON mvtest_mv_foo (i);
+=ok
+~by pg
+~stmts CREATE INDEX|0|40
+~lex af7ecb01532eb71a
+@b20b680d1f04fcfd sql 40 top:299
+REFRESH MATERIALIZED VIEW mvtest_mv_foo;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|39
+~lex 100840f7c7d9ba15
+@962d36c7c7e59c01 sql 53 top:300
+REFRESH MATERIALIZED VIEW CONCURRENTLY mvtest_mv_foo;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|52
+~lex 7ab8821818876ab6
+@bf58f53b79abe45c sql 33 nested:301
+ANALYZE pg_temp_56.pg_temp_186701
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex ff05dfd3bb6abb43
+@d5d63e80d148c78d sql 305 nested:302
+SELECT newdata.*::pg_temp_56.pg_temp_186701 FROM pg_temp_56.pg_temp_186701 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186701 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 1b3485b6541d6785
+@27f4e076d3271df5 sql 66 nested:303
+CREATE TEMP TABLE pg_temp_56.pg_temp_186701_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 778723c001718024
+@ba783ddf3220c654 sql 84 nested:304
+ALTER TABLE pg_temp_56.pg_temp_186701_2 ADD COLUMN newdata pg_temp_56.pg_temp_186701
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex bdcf012288e82d7c
+@97b5f6ff807bbab0 sql 322 nested:305
+INSERT INTO pg_temp_56.pg_temp_186701_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_56.pg_temp_186701 AS newdata FROM public.mvtest_mv_foo mv FULL JOIN pg_temp_56.pg_temp_186701 newdata ON (newdata.i OPERATOR(pg_catalog.=) mv.i AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|322
+~lex a8eac5be4f6ea6c4
+@387334dfdf4afd06 sql 35 nested:306
+ANALYZE pg_temp_56.pg_temp_186701_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 12582cff83ad6751
+@3a7bf219af0541a5 sql 181 nested:307
+DELETE FROM public.mvtest_mv_foo mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_56.pg_temp_186701_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 75d63f807e6481df
+@4bcbefa30f84de1b sql 112 nested:308
+INSERT INTO public.mvtest_mv_foo SELECT (diff.newdata).* FROM pg_temp_56.pg_temp_186701_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 38994f5bd177c916
+@910ece28489ce3f6 sql 65 nested:309
+DROP TABLE pg_temp_56.pg_temp_186701_2, pg_temp_56.pg_temp_186701
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 2900ab743eaafcec
+@abe0ce887339344d sql 42 top:310
+DROP OWNED BY regress_user_mvtest CASCADE;
+=ok
+~by pg
+~stmts DROP OWNED|0|41
+~lex 55c22b1593a53f18
+@082bda66e5c8e436 sql 30 top:311
+DROP ROLE regress_user_mvtest;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex 2c89d26730ccff07
+@c29eb8f693408626 sql 184 top:313
+CREATE OR REPLACE FUNCTION mvtest_drop_the_index()
+  RETURNS bool AS $$
+BEGIN
+  EXECUTE 'DROP INDEX IF EXISTS mvtest_mvschema.mvtest_drop_idx';
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|183
+~lex e4e2ae35209b17c2
+@4807142805450adb expr 54 nested:314
+'DROP INDEX IF EXISTS mvtest_mvschema.mvtest_drop_idx'
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex d74fb2e9e1c03286
+@11e3750faa05a2ad sql 91 top:316
+CREATE MATERIALIZED VIEW drop_idx_matview AS
+  SELECT 1 as i WHERE mvtest_drop_the_index();
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|90
+~lex e375d1c95299e71b
+@50c44187c6a53e5c sql 52 nested:318
+DROP INDEX IF EXISTS mvtest_mvschema.mvtest_drop_idx
+=ok
+~by pg
+~stmts DROP INDEX|0|52
+~lex d1486883151b3ff8
+@7d814a591eee5bc1 sql 60 top:320
+CREATE UNIQUE INDEX mvtest_drop_idx ON drop_idx_matview (i);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex 30e15c2a5c41cdff
+@40ce1ee2b215bd90 sql 56 top:321
+REFRESH MATERIALIZED VIEW CONCURRENTLY drop_idx_matview;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|55
+~lex 07ee9b400a45a0f9
+@bad31893f5ff710c sql 33 nested:323
+ANALYZE pg_temp_56.pg_temp_186791
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex a410b4bb8b59a9ee
+@b71604ba31c7e1d7 sql 305 nested:324
+SELECT newdata.*::pg_temp_56.pg_temp_186791 FROM pg_temp_56.pg_temp_186791 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_56.pg_temp_186791 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 176b4a6542e2f6e0
+@e8bbac39a8951b60 sql 66 nested:325
+CREATE TEMP TABLE pg_temp_56.pg_temp_186791_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex e5f2b0ad49799e14
+@19f93cf88a79b69a sql 84 nested:326
+ALTER TABLE pg_temp_56.pg_temp_186791_2 ADD COLUMN newdata pg_temp_56.pg_temp_186791
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 116cbd7d7eb3d53e
+@146848ffac71497d sql 40 top:327
+DROP MATERIALIZED VIEW drop_idx_matview;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|39
+~lex fe0153a093ef0bf3
+@553b259baa039e9b sql 201 top:330
+CREATE FUNCTION mvtest_func()
+  RETURNS void AS $$
+BEGIN
+  CREATE MATERIALIZED VIEW mvtest1 AS SELECT 1 AS x;
+  CREATE MATERIALIZED VIEW mvtest2 AS SELECT 1 AS x WITH NO DATA;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|200
+~lex e7295cb5d6a25570
+@d7d27da0e0b9632c sql 49 nested:331
+CREATE MATERIALIZED VIEW mvtest1 AS SELECT 1 AS x
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|49
+~lex 84b4ad1cde3f51f7
+@a6b47cd3afecd070 sql 62 nested:332
+CREATE MATERIALIZED VIEW mvtest2 AS SELECT 1 AS x WITH NO DATA
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|62
+~lex 91ef1b76dd4459fd
+@8f9528b7dbb2a2a3 sql 21 top:333
+SELECT mvtest_func();
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 1eb928f079593ac0
+@860b92819613cbed sql 22 top:336
+SELECT * FROM mvtest1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex d78b283c66426808
+@a22fb2b3228e25f1 sql 22 top:337
+SELECT * FROM mvtest2;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 76fa65d25f5dd0d2
+@565c1df1e0c825fb sql 29 top:339
+CREATE SCHEMA matview_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex a7ae95c2d26bb60a
+@3c9be02f07b8263d sql 33 top:340
+CREATE USER regress_matview_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|32
+~lex 0d334ffa850db935
+@fed1adf17d4c5671 sql 107 top:341
+ALTER DEFAULT PRIVILEGES FOR ROLE regress_matview_user
+  REVOKE INSERT ON TABLES FROM regress_matview_user;
+=ok
+~by pg
+~stmts ALTER DEFAULT PRIVILEGES|0|106
+~lex 6ba2ac1de04efd58
+@a2f4760f54cafea4 sql 45 top:342
+GRANT ALL ON SCHEMA matview_schema TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex b810690bb60a4997
+@f85abb92474500b8 sql 47 top:343
+SET SESSION AUTHORIZATION regress_matview_user;
+=ok
+~by pg
+~stmts SET|0|46
+~lex 09c8126f2ec4a6d0
+@bb5a89dff788da54 sql 102 top:344
+CREATE MATERIALIZED VIEW matview_schema.mv_withdata1 (a) AS
+  SELECT generate_series(1, 10) WITH DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|101
+~lex 4383d09317b46215
+@a141a61e1902102d sql 171 top:345
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW matview_schema.mv_withdata2 (a) AS
+  SELECT generate_series(1, 10) WITH DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|170
+~lex 041bc215e6f7a61b
+@05f83f67f4878c7f sql 54 top:346
+REFRESH MATERIALIZED VIEW matview_schema.mv_withdata2;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|53
+~lex a868fe6a4b6bf8c8
+@b5386e2820ff6219 sql 103 top:347
+CREATE MATERIALIZED VIEW matview_schema.mv_nodata1 (a) AS
+  SELECT generate_series(1, 10) WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|102
+~lex 4c4c994285fa39d0
+@a0fd3ece4467522a sql 172 top:348
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW matview_schema.mv_nodata2 (a) AS
+  SELECT generate_series(1, 10) WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex 33672ade148aa101
+@dba820e4ee30070f sql 52 top:349
+REFRESH MATERIALIZED VIEW matview_schema.mv_nodata2;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|51
+~lex f4b804ba8910027b
+@83220425c385e150 sql 104 top:351
+ALTER DEFAULT PRIVILEGES FOR ROLE regress_matview_user
+  GRANT INSERT ON TABLES TO regress_matview_user;
+=ok
+~by pg
+~stmts ALTER DEFAULT PRIVILEGES|0|103
+~lex 572e94059f62db45
+@9c4c62a69f6b515f sql 35 top:352
+DROP SCHEMA matview_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|34
+~lex 9eb106aed3ec961b
+@7c7ace59c99a5322 sql 31 top:353
+DROP USER regress_matview_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|30
+~lex c09870bf26e354a5
+@79571a4cc4b2fe7c sql 53 top:354
+CREATE MATERIALIZED VIEW matview_ine_tab AS SELECT 1;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|52
+~lex 5476b006eb5970d4
+@9fce9326e4f4e620 sql 57 top:355
+CREATE MATERIALIZED VIEW matview_ine_tab AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|56
+~lex 38e6123b602ea003
+@df0755f5d3fbdb45 sql 73 top:356
+CREATE MATERIALIZED VIEW IF NOT EXISTS matview_ine_tab AS
+  SELECT 1 / 0;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|72
+~lex 7df3151d8784e19c
+@03b46de1db2b6849 sql 72 top:357
+CREATE MATERIALIZED VIEW matview_ine_tab AS
+  SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|71
+~lex c94fcae030a41cd7
+@d96e21ee02bac74f sql 86 top:358
+CREATE MATERIALIZED VIEW IF NOT EXISTS matview_ine_tab AS
+  SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|85
+~lex a8abbf5815b5044d
+@1ea5f5dd4ece9e13 sql 130 top:359
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW matview_ine_tab AS
+    SELECT 1 / 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 4b2a821b0e08960a
+@14f6e30256b709c4 sql 144 top:360
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW IF NOT EXISTS matview_ine_tab AS
+    SELECT 1 / 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex b0b6a2d8224b95e0
+@6146d3042433983f sql 143 top:361
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW matview_ine_tab AS
+    SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex ba2e2d650a878328
+@fa9710c33f7cf95a sql 157 top:362
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE MATERIALIZED VIEW IF NOT EXISTS matview_ine_tab AS
+    SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex c458a2e383dff52e
+@887598fed6bb00df sql 39 top:363
+DROP MATERIALIZED VIEW matview_ine_tab;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|38
+~lex a8df3729a1b8fb89

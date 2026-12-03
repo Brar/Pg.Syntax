@@ -1,0 +1,122 @@
+#pgo v1 source=pg:doc/src/sgml/ref/create_statistics.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@052fa4176edb1cb3 sql 45 create_statistics.sgml:204
+CREATE TABLE t1 (
+    a   int,
+    b   int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 2c8b011a0a51ea22
+@ba6b9d32fc4457b2 sql 89 create_statistics.sgml:209
+INSERT INTO t1 SELECT i/100, i/500
+                 FROM generate_series(1,1000000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 89e37e4b7b0e91e5
+@f9fe08821e368eec sql 59 create_statistics.sgml:215
+EXPLAIN ANALYZE SELECT * FROM t1 WHERE (a = 1) AND (b = 0);
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 12f202e1c62193da
+@3d163d9a4359cfb9 sql 52 create_statistics.sgml:217
+CREATE STATISTICS s1 (dependencies) ON a, b FROM t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|51
+~lex 5d7b3fc500edc51c
+@5e1311c5f3cc0733 sql 45 create_statistics.sgml:238
+CREATE TABLE t2 (
+    a   int,
+    b   int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex c266ff348d1da906
+@c8ced82182d700d5 sql 99 create_statistics.sgml:243
+INSERT INTO t2 SELECT mod(i,100), mod(i,100)
+                 FROM generate_series(1,1000000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 469299bffca020ce
+@c77719db28465077 sql 43 create_statistics.sgml:246
+CREATE STATISTICS s2 (mcv) ON a, b FROM t2;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|42
+~lex b623d5897db72eb5
+@8fd7626a4d10b5c8 sql 11 create_statistics.sgml:248
+ANALYZE t2;
+=ok
+~by pg
+~stmts ANALYZE|0|10
+~lex 9120b1857a859e64
+@984dc3a397c07ab3 sql 59 create_statistics.sgml:251
+EXPLAIN ANALYZE SELECT * FROM t2 WHERE (a = 1) AND (b = 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 3af6cfc7c04de4d3
+@61dc1ebaed854894 sql 59 create_statistics.sgml:254
+EXPLAIN ANALYZE SELECT * FROM t2 WHERE (a = 1) AND (b = 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex c22a0c255de2ec38
+@d6fe35ef2af689f8 sql 38 create_statistics.sgml:273
+CREATE TABLE t3 (
+    a   timestamp
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex be366978cfe49087
+@741a51f14fe6f527 sql 212 create_statistics.sgml:277
+INSERT INTO t3 SELECT i FROM generate_series('2020-01-01'::timestamp,
+                                             '2020-12-31'::timestamp,
+                                             '1 minute'::interval) s(i);
+=ok
+~by pg
+~stmts INSERT|0|211
+~lex e164b3f3d2c2d884
+@1e494ad9e5ebbe8f sql 11 create_statistics.sgml:281
+ANALYZE t3;
+=ok
+~by pg
+~stmts ANALYZE|0|10
+~lex 9a2c49f31acf0f49
+@cbc7287c3fce1dc7 sql 90 create_statistics.sgml:284
+EXPLAIN ANALYZE SELECT * FROM t3
+  WHERE date_trunc('month', a) = '2020-01-01'::timestamp;
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex a7533805e9510243
+@f68cae3ec6bc0522 sql 155 create_statistics.sgml:287
+EXPLAIN ANALYZE SELECT * FROM t3
+  WHERE date_trunc('day', a) BETWEEN '2020-01-01'::timestamp
+                                 AND '2020-06-30'::timestamp;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex 65d0221ba3180e1d
+@b81de4295215e3a5 sql 93 create_statistics.sgml:291
+EXPLAIN ANALYZE SELECT date_trunc('month', a), date_trunc('day', a)
+   FROM t3 GROUP BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 637e6f326644ba37
+@107f85227452f8ff sql 89 create_statistics.sgml:296
+CREATE STATISTICS s3 (ndistinct) ON date_trunc('month', a), date_trunc('day', a) FROM t3;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|88
+~lex 75d3496411dac719

@@ -1,0 +1,1296 @@
+#pgo v1 source=capture:pg_regress/sqljson_jsontable
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ff430d92b0eba31d sql 29 top:1
+SELECT JSON_TABLE('[]', '$');
+=err 42601 18 syntax error at or near "("
+~by pg
+~lex 18f7af78af940883
+~src scanner_yyerror
+@eb7683064e863d73 sql 91 top:2
+SELECT * FROM JSON_TABLE('[]', 'strict $.a' COLUMNS (js2 int PATH '$') DEFAULT 1 ON ERROR);
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex e480f24bc0417d8f
+@0e66a3d52fbf1642 sql 86 top:3
+SELECT * FROM JSON_TABLE('[]', 'strict $.a' COLUMNS (js2 int PATH '$') NULL ON ERROR);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 0fc71b70ecb4ad98
+@2cfac82a6df19482 sql 87 top:4
+SELECT * FROM JSON_TABLE('[]', 'strict $.a' COLUMNS (js2 int PATH '$') EMPTY ON ERROR);
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 8c39954c7a73bdbd
+@34d7930ed56d5417 sql 87 top:5
+SELECT * FROM JSON_TABLE('[]', 'strict $.a' COLUMNS (js2 int PATH '$') ERROR ON ERROR);
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 7369827f3a6311cf
+@ddddceea26c2b8f1 sql 81 top:6
+SELECT * FROM JSON_TABLE(jsonb'"1.23"', '$.a' as js2 COLUMNS (js2 int path '$'));
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 6da6b0ca4d08cefa
+@0dffb08e12ad1e3d sql 47 top:7
+SELECT * FROM JSON_TABLE(NULL, '$' COLUMNS ());
+=err 42601 45 syntax error at or near ")"
+~by pg
+~lex b0ee4dc065c4c6ab
+~src scanner_yyerror
+@e6fb9bdacb1e0403 sql 81 top:8
+SELECT * FROM JSON_TABLE (NULL::jsonb, '$' COLUMNS (v1 timestamp)) AS f (v1, v2);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 72bd91bc339f3398
+@bc5ac2d285ccdef7 sql 92 top:9
+SELECT * FROM JSON_TABLE(jsonb'"1.23"', '$.a' COLUMNS (js2 int path '$', js2 int path '$'));
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 707be2a453a02dec
+@8c98ef110eb386c8 sql 35 top:10
+create type comp as (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|34
+~lex 81d9e08dbc22c64b
+@e28b89a9ac72141c sql 123 top:11
+SELECT * FROM JSON_TABLE(jsonb '{"rec": "(1,2)"}', '$' COLUMNS (id FOR ORDINALITY, comp comp path '$.rec' omit quotes)) jt;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 840466b34f33055f
+@ad4d6bb967f2641b sql 15 top:12
+drop type comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|14
+~lex 2991fe5127a9c9c9
+@92fae3d201a09f51 sql 65 top:13
+SELECT * FROM JSON_TABLE(NULL::jsonb, '$' COLUMNS (foo int)) bar;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex bf2a2bc7e71f61cc
+@8e98e97e3f63ab05 sql 81 top:14
+SELECT * FROM JSON_TABLE(jsonb'"1.23"', 'strict $.a' COLUMNS (js2 int PATH '$'));
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 8b2cc0bbd709d14a
+@49f38218fe87f30c sql 85 top:15
+SELECT * FROM JSON_TABLE(jsonb '123', '$'
+	COLUMNS (item int PATH '$', foo int)) bar;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex f0bf2af2770fd75f
+@75fdd08d9f20ed12 sql 63 top:16
+CREATE DOMAIN jsonb_test_domain AS text CHECK (value <> 'foo');
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|62
+~lex 3e518981273d0056
+@e53ce45b7271aa8e sql 175 top:17
+CREATE TEMP TABLE json_table_test (js) AS
+	(VALUES
+		('1'),
+		('[]'),
+		('{}'),
+		('[1, 1.23, "2", "aaaaaaa", "foo", null, false, true, {"aaa": 123}, "[1,2]", "\"str\""]')
+	);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|174
+~lex 9bd2936a028ad5b2
+@5eb5d459a000c47d sql 364 top:18
+SELECT *
+FROM json_table_test vals
+	LEFT OUTER JOIN
+	JSON_TABLE(
+		vals.js::jsonb, 'lax $[*]'
+		COLUMNS (
+			id FOR ORDINALITY,
+			"int" int PATH '$',
+			"text" text PATH '$',
+			"char(4)" char(4) PATH '$',
+			"bool" bool PATH '$',
+			"numeric" numeric PATH '$',
+			"domain" jsonb_test_domain PATH '$',
+			js json PATH '$',
+			jb jsonb PATH '$'
+		)
+	) jt
+	ON true;
+=ok
+~by pg
+~stmts SELECT|0|363
+~lex 4f31ef4dbb5a8015
+@a3ed4344bcd564c1 sql 346 top:19
+SELECT *
+FROM json_table_test vals
+	LEFT OUTER JOIN
+	JSON_TABLE(
+		vals.js::jsonb, 'lax $[*]'
+		COLUMNS (
+			id FOR ORDINALITY,
+			jst text    FORMAT JSON  PATH '$',
+			jsc char(4) FORMAT JSON  PATH '$',
+			jsv varchar(4) FORMAT JSON  PATH '$',
+			jsb jsonb FORMAT JSON PATH '$',
+			jsbq jsonb FORMAT JSON PATH '$' OMIT QUOTES
+		)
+	) jt
+	ON true;
+=ok
+~by pg
+~stmts SELECT|0|345
+~lex f9745d08b0b06477 ee38e1ec60175434
+@4b6c93c7c19e8c4a sql 338 top:20
+SELECT *
+FROM json_table_test vals
+	LEFT OUTER JOIN
+	JSON_TABLE(
+		vals.js::jsonb, 'lax $[*]'
+		COLUMNS (
+			id FOR ORDINALITY,
+			exists1 bool EXISTS PATH '$.aaa',
+			exists2 int EXISTS PATH '$.aaa',
+			exists3 int EXISTS PATH 'strict $.aaa' UNKNOWN ON ERROR,
+			exists4 text EXISTS PATH 'strict $.aaa' FALSE ON ERROR
+		)
+	) jt
+	ON true;
+=ok
+~by pg
+~stmts SELECT|0|337
+~lex 1a563774c6c35744
+@f9d83ef8fb6e7f1d sql 388 top:21
+SELECT *
+FROM json_table_test vals
+	LEFT OUTER JOIN
+	JSON_TABLE(
+		vals.js::jsonb, 'lax $[*]'
+		COLUMNS (
+			id FOR ORDINALITY,
+			aaa int, -- "aaa" has implicit path '$."aaa"'
+			aaa1 int PATH '$.aaa',
+			js2 json PATH '$',
+			jsb2w jsonb PATH '$' WITH WRAPPER,
+			jsb2q jsonb PATH '$' OMIT QUOTES,
+			ia int[] PATH '$',
+			ta text[] PATH '$',
+			jba jsonb[] PATH '$'
+		)
+	) jt
+	ON true;
+=ok
+~by pg
+~stmts SELECT|0|387
+~lex 2fd98117e12b1b83
+@4a04077b80362e2e sql 138 top:22
+SELECT * FROM JSON_TABLE(jsonb '{"d1": "H"}', '$'
+    COLUMNS (js1 jsonb_test_domain PATH '$.a2' DEFAULT '"foo1"'::jsonb::text ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 7c3e5f69a2c99fed
+@59c250d19adc9cc9 sql 141 top:23
+SELECT * FROM JSON_TABLE(jsonb '{"d1": "H"}', '$'
+    COLUMNS (js1 jsonb_test_domain PATH '$.a2' DEFAULT 'foo'::jsonb_test_domain ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex af28baa763f1b860
+@8cfb9dd0dc4a2433 sql 142 top:24
+SELECT * FROM JSON_TABLE(jsonb '{"d1": "H"}', '$'
+    COLUMNS (js1 jsonb_test_domain PATH '$.a2' DEFAULT 'foo1'::jsonb_test_domain ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex f1eab92298327b59
+@621cff55b02f141d sql 144 top:25
+SELECT * FROM JSON_TABLE(jsonb '{"d1": "foo"}', '$'
+    COLUMNS (js1 jsonb_test_domain PATH '$.d1' DEFAULT 'foo2'::jsonb_test_domain ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 15bae1fa235d166f
+@7407a873df0be89f sql 126 top:26
+SELECT * FROM JSON_TABLE(jsonb '{"d1": "foo"}', '$'
+    COLUMNS (js1 oid[] PATH '$.d2' DEFAULT '{1}'::int[]::oid[] ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 5ec714c3beeb8617
+@9af02cf65c71a24a sql 109 top:27
+SELECT * FROM JSON_TABLE(jsonb '{}', '$'
+    COLUMNS (c numeric(4,1) PATH '$.x' DEFAULT 99999.999 ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 8738dfee0d1253ab
+@5641df88614d8397 sql 102 top:28
+SELECT * FROM JSON_TABLE(jsonb '{}', '$'
+    COLUMNS (c bit(3) PATH '$.x' DEFAULT b'10101' ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex e0e1ebd6bf8cab7d
+@29bf838ab8e15928 sql 118 top:29
+SELECT * FROM JSON_TABLE(jsonb '{}', '$'
+    COLUMNS (c numeric(4,1) PATH '$.x' DEFAULT abs(NULL::numeric) ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 341c927967ec3dc8
+@6ba8141793d59b09 sql 317 top:30
+CREATE VIEW jsonb_table_view2 AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			"int" int PATH '$',
+			"text" text PATH '$',
+			"char(4)" char(4) PATH '$',
+			"bool" bool PATH '$',
+			"numeric" numeric PATH '$',
+			"domain" jsonb_test_domain PATH '$'));
+=ok
+~by pg
+~stmts CREATE VIEW|0|316
+~lex 46e76256cf2b6482
+@0872d483fbda833d sql 302 top:31
+CREATE VIEW jsonb_table_view3 AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			js json PATH '$',
+			jb jsonb PATH '$',
+			jst text    FORMAT JSON  PATH '$',
+			jsc char(4) FORMAT JSON  PATH '$',
+			jsv varchar(4) FORMAT JSON  PATH '$'));
+=ok
+~by pg
+~stmts CREATE VIEW|0|301
+~lex 869bfa5d4efe7ad6 6f438235665aa388
+@5dc88013cf8fdb6e sql 329 top:32
+CREATE VIEW jsonb_table_view4 AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+            jsb jsonb   FORMAT JSON PATH '$',
+            jsbq jsonb FORMAT JSON PATH '$' OMIT QUOTES,
+            aaa int, -- implicit path '$."aaa"',
+            aaa1 int PATH '$.aaa'));
+=ok
+~by pg
+~stmts CREATE VIEW|0|328
+~lex 8940d79360bea930 257b60af42ea2af2
+@c6fd21252f3b57db sql 290 top:33
+CREATE VIEW jsonb_table_view5 AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			exists1 bool EXISTS PATH '$.aaa',
+			exists2 int EXISTS PATH '$.aaa' TRUE ON ERROR,
+			exists3 text EXISTS PATH 'strict $.aaa' UNKNOWN ON ERROR));
+=ok
+~by pg
+~stmts CREATE VIEW|0|289
+~lex 079afffd10a7b1fe
+@ca1585019081efa5 sql 309 top:34
+CREATE VIEW jsonb_table_view6 AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			js2 json PATH '$',
+			jsb2w jsonb PATH '$' WITH WRAPPER,
+			jsb2q jsonb PATH '$' OMIT QUOTES,
+			ia int[] PATH '$',
+			ta text[] PATH '$',
+			jba jsonb[] PATH '$'));
+=ok
+~by pg
+~stmts CREATE VIEW|0|308
+~lex 262abee051fec99d
+@0b218841f6376b85 sql 84 top:35
+/* Get view's OID */
+SELECT 'jsonb_table_view2'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex 8c0c3f5ed301f2ec
+@6b449e26bc2c683c sql 518 top:36
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 198893
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex aae51b6568f1d764
+@4424dfb141150153 sql 84 top:38
+/* Get view's OID */
+SELECT 'jsonb_table_view3'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex baaf132d25db7824
+@f987358e1a0cc754 sql 518 top:39
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 198903
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 1b3c588f9a49d615
+@3d5e130b303f614e sql 84 top:40
+/* Get view's OID */
+SELECT 'jsonb_table_view4'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex 9ddcf438f048df31
+@d38bed45a839b424 sql 518 top:41
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 198922
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 3f61f715a11b52d5
+@8a251cc5dd511119 sql 84 top:42
+/* Get view's OID */
+SELECT 'jsonb_table_view5'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex d756580b2646b81c
+@d1524650d5ebaf37 sql 518 top:43
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 198928
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 26e2d5b2c4050024
+@8889b1d1bfe1a983 sql 84 top:44
+/* Get view's OID */
+SELECT 'jsonb_table_view6'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex ac2cd7ab7b6bd8ec
+@bc58b2d5ff30d2aa sql 518 top:45
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 198934
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 7477516847470c97
+@99f5e5c43efb172d sql 61 top:46
+EXPLAIN (COSTS OFF, VERBOSE) SELECT * FROM jsonb_table_view2;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex e111444dc20c5c8e
+@1c2c9f9576e15552 sql 61 top:47
+EXPLAIN (COSTS OFF, VERBOSE) SELECT * FROM jsonb_table_view3;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 36d20f0758c5c639
+@98af41320248687b sql 61 top:48
+EXPLAIN (COSTS OFF, VERBOSE) SELECT * FROM jsonb_table_view4;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 228963980fefd1ee
+@ab4a616b68f3b7f0 sql 61 top:49
+EXPLAIN (COSTS OFF, VERBOSE) SELECT * FROM jsonb_table_view5;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 0eb55eef65f07c8e
+@d3788c56fa96b25d sql 61 top:50
+EXPLAIN (COSTS OFF, VERBOSE) SELECT * FROM jsonb_table_view6;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 8f1db358f994d4b5
+@9b9a221c295956c0 sql 226 top:51
+EXPLAIN (COSTS OFF, VERBOSE)
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			id FOR ORDINALITY,
+			"int" int PATH '$',
+			"text" text PATH '$'
+	)) json_table_func;
+=ok
+~by pg
+~stmts EXPLAIN|0|225
+~lex efb08cad3dc89972
+@9b0caefdc6154eac sql 239 top:52
+EXPLAIN (COSTS OFF, FORMAT JSON, VERBOSE)
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			id FOR ORDINALITY,
+			"int" int PATH '$',
+			"text" text PATH '$'
+	)) json_table_func;
+=ok
+~by pg
+~stmts EXPLAIN|0|238
+~lex 40e0218ad116e29e 9d1f7ed7092b11fb
+@707aa1d89ceb8fab sql 28 top:53
+DROP VIEW jsonb_table_view2;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex d2fc950419727587
+@ff4109d867a14771 sql 28 top:54
+DROP VIEW jsonb_table_view3;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex 9ef49e57b45d5bb0
+@69131346b2ca792a sql 28 top:55
+DROP VIEW jsonb_table_view4;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex f9fdd8a51960737b
+@9c79b39a828531ef sql 28 top:56
+DROP VIEW jsonb_table_view5;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex 029e2c70ac172473
+@a96ec6eb660a0019 sql 28 top:57
+DROP VIEW jsonb_table_view6;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex c8e7c6bde8d296ef
+@1998becf77b76a17 sql 30 top:58
+DROP DOMAIN jsonb_test_domain;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|29
+~lex 050b7b0dbd6b4c35
+@ed0e64072a631034 sql 125 top:59
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (id FOR ORDINALITY, id2 FOR ORDINALITY, a int PATH '$.a' ERROR ON EMPTY)) jt;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 43fb7148aae8fe37
+@68b7b2c264ea1f67 sql 103 top:60
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (id FOR ORDINALITY, a int PATH '$' ERROR ON EMPTY)) jt;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 31ca4779efa59da1
+@a59bc24c83eabd57 sql 112 top:61
+SELECT *
+FROM
+	(VALUES ('1'), ('"err"')) vals(js),
+	JSON_TABLE(vals.js::jsonb, '$' COLUMNS (a int PATH '$')) jt;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 499b9ca51c8c3abb
+@5b3c24fc80e20ed8 sql 154 top:62
+SELECT *
+FROM
+	(VALUES ('1'), ('"err"')) vals(js)
+		LEFT OUTER JOIN
+	JSON_TABLE(vals.js::jsonb, '$' COLUMNS (a int PATH '$' ERROR ON ERROR)) jt
+		ON true;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex e83977c4f70819cf
+@db5177d2744f681c sql 86 top:64
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int PATH '$.a' ERROR ON EMPTY)) jt;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 1056374913cd5c0e
+@1e532b1ba33b0017 sql 108 top:65
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int PATH 'strict $.a' ERROR ON ERROR) ERROR ON ERROR) jt;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex a7afb71cd8d3db59
+@63cb6a4aa5c488d8 sql 105 top:66
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int PATH 'lax $.a' ERROR ON EMPTY) ERROR ON ERROR) jt;
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex dcf79bfb4ad4827c
+@f067177fbb469cb3 sql 111 top:67
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int PATH '$'   DEFAULT 1 ON EMPTY DEFAULT 2 ON ERROR)) jt;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex abec0e0ec26ec991
+@6ab5bb990057d305 sql 118 top:68
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int PATH 'strict $.a' DEFAULT 1 ON EMPTY DEFAULT 2 ON ERROR)) jt;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex c97abfe12f54e9c4
+@fc5d7af931151139 sql 115 top:69
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int PATH 'lax $.a' DEFAULT 1 ON EMPTY DEFAULT 2 ON ERROR)) jt;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 65819f132ee56edc
+@38e30e91fda9378b sql 93 top:70
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int4 EXISTS PATH '$.a' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex c8ba250e5550212d
+@fd9c44c13609ab26 sql 91 top:71
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int4 EXISTS PATH '$' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 65edf14a23265db4
+@8aae314fb9557876 sql 78 top:72
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int2 EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3c47ade881896b8d
+@20369ac90b89333e sql 78 top:73
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a int8 EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 482cfcb9b879bf88
+@370c7fefb0a78cb6 sql 80 top:74
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a float4 EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex a269650aaf4459cb
+@dfd574474a70e36f sql 81 top:75
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a char(3) EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 51d288a9bc3a9a20
+@854684e140284938 sql 96 top:76
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a char(3) EXISTS PATH '$.a' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 1d1184f7d1f99e31
+@777ccce6dc360dd5 sql 96 top:77
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a char(5) EXISTS PATH '$.a' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 64803260be885499
+@29505d065f5d1411 sql 78 top:78
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a json EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 4e4c3da4e63ae63b
+@7c69675ddef780b9 sql 79 top:79
+SELECT * FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a jsonb EXISTS PATH '$.a'));
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex e3842ff15e583c7f
+@68b180df048ac53e sql 27 top:80
+CREATE DOMAIN dint4 AS int;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|26
+~lex 1ab6766870304ca4
+@73e10ef9c70f65cd sql 49 top:81
+CREATE DOMAIN dint4_0 AS int CHECK (VALUE <> 0 );
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|48
+~lex 7dda1e8db74ca7c0
+@ec7f255a34ba99f7 sql 89 top:82
+SELECT a, a::bool FROM JSON_TABLE(jsonb '"a"', '$' COLUMNS (a dint4 EXISTS PATH '$.a' ));
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex c97a72e211ab94aa
+@275c481ec5a9b7b6 sql 94 top:83
+SELECT a, a::bool FROM JSON_TABLE(jsonb '{"a":1}', '$' COLUMNS (a dint4_0 EXISTS PATH '$.b'));
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 206e3b7836c7ceeb
+@fd489de0a4f24115 sql 109 top:84
+SELECT a, a::bool FROM JSON_TABLE(jsonb '{"a":1}', '$' COLUMNS (a dint4_0 EXISTS PATH '$.b' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 5863560e035d24e9
+@3c5089067afbacff sql 109 top:85
+SELECT a, a::bool FROM JSON_TABLE(jsonb '{"a":1}', '$' COLUMNS (a dint4_0 EXISTS PATH '$.b' FALSE ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 38a2fff9c5b6822f
+@ff223896bf3461ed sql 108 top:86
+SELECT a, a::bool FROM JSON_TABLE(jsonb '{"a":1}', '$' COLUMNS (a dint4_0 EXISTS PATH '$.b' TRUE ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex b3e0b345120bf025
+@6f9dda4ce6a304a7 sql 97 top:87
+SELECT * FROM JSON_TABLE('{}', '$' COLUMNS (a int PATH '$.a' DEFAULT (0::dint4_0 + 0) ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex a9da3e39ecb6fa6d
+@136ae27bc4eff4f4 sql 109 top:88
+SELECT * FROM JSON_TABLE('{}', '$' COLUMNS (a int PATH '$.a' KEEP QUOTES DEFAULT (0::dint4_0 + 0) ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 215c9b8cd362f437
+@85153ec574d885e6 sql 120 top:89
+SELECT * FROM JSON_TABLE('{}', '$' COLUMNS (a int PATH '$.a' DEFAULT (('a' || (random() * 0)::int)::int + 0) ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex af11981da433ce9c
+@88e248af5d76f674 sql 132 top:91
+SELECT * FROM JSON_TABLE('{}', '$' COLUMNS (a int PATH '$.a' KEEP QUOTES DEFAULT (('a' || (random() * 0)::int)::int + 0) ON EMPTY));
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 51d3125fe63ab905
+@eae29e570635a8ea sql 27 top:93
+DROP DOMAIN dint4, dint4_0;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|26
+~lex 7a316a54b7444f99
+@de70d327e6f7005e sql 105 top:94
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text PATH '$' KEEP QUOTES ON SCALAR STRING));
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 278bf64f48c972ab
+@6e17f5d3afda99c2 sql 105 top:95
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text PATH '$' OMIT QUOTES ON SCALAR STRING));
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 056dc52a662b7615
+@6c602a109b55ecd0 sql 100 top:96
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text FORMAT JSON PATH '$' KEEP QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 5b674ea7459d4139 060d30f30f92c402
+@6dbcb6fefa5c9cc4 sql 100 top:97
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text FORMAT JSON PATH '$' OMIT QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 08651a1f7ce36eb9 b0d3df33ac9503c6
+@7f83039af56ae244 sql 116 top:98
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text FORMAT JSON PATH '$' WITHOUT WRAPPER KEEP QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex ba238bb3e8fa03b2 afa985fd483190a7
+@071414d5319dbade sql 104 top:99
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text PATH '$' WITHOUT WRAPPER OMIT QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 01c2772358a371b0
+@f3ebe20061602a59 sql 101 top:100
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text FORMAT JSON PATH '$' WITH WRAPPER));
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 5ae3682dac9fe07e d6f454b478d01e93
+@10a5015e7b5c0ae9 sql 101 top:101
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text PATH '$' WITH WRAPPER OMIT QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex e0bbd673b6712c87
+@680219021b426dff sql 113 top:102
+SELECT * FROM JSON_TABLE(jsonb '"world"', '$' COLUMNS (item text FORMAT JSON PATH '$' WITH WRAPPER KEEP QUOTES));
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 120393e9310c775e acd8df7ef346d737
+@05a975657ad0cc32 sql 126 top:103
+SELECT *
+FROM JSON_TABLE(
+	jsonb '[1,2,3]',
+	'$[*] ? (@ < $x)'
+		PASSING 3 AS x
+		COLUMNS (y text FORMAT JSON PATH '$')
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 691672d143179123 fe3773e970f07afa
+@237845ea7e244c9f sql 146 top:104
+SELECT *
+FROM JSON_TABLE(
+	jsonb '[1,2,3]',
+	'$[*] ? (@ < $x)'
+		PASSING 10 AS x, 3 AS y
+		COLUMNS (a text FORMAT JSON PATH '$ ? (@ < $y)')
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 88cf236ac1a82d94 9da35badc70018cb
+@926ad04a8bba2924 sql 233 top:105
+SELECT *
+FROM JSON_TABLE(
+	jsonb '[1,2,3]',
+	'$[*] ? (@ < $x)'
+		PASSING (SELECT 3) AS x, 1 + (SELECT 1) AS y
+		COLUMNS (
+			a int PATH '$',
+			b text FORMAT JSON PATH '$ ? (@ == $y)',
+			c bool EXISTS PATH '$ ? (@ >= $y)'
+		)
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|232
+~lex 6c47a09cb63c1c9c 8303d505c707e261
+@47d369770655eec7 sql 383 top:106
+SELECT x, jt.*
+FROM
+	generate_series(1, 3) x,
+	JSON_TABLE(
+		jsonb '[[1,2,3]]',
+		'$[*]'
+		PASSING (SELECT x) AS x,
+				EXISTS (SELECT 1 WHERE x > 1) AS e,
+				x IN (SELECT 2) AS i,
+				to_jsonb(ARRAY(SELECT x)) AS arr
+		COLUMNS (
+			NESTED PATH '$[*] ? (@ >= $x)'
+			COLUMNS (
+				z int PATH '$',
+				e bool PATH '$e',
+				i bool PATH '$i',
+				arr jsonb PATH '$arr'
+			)
+		)
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|382
+~lex 0d34543ac466b011
+@3041248ffdc3f88e sql 210 top:107
+CREATE VIEW jsonb_table_view_passing_sublink AS
+SELECT *
+FROM JSON_TABLE(
+	jsonb '[1,2,3]',
+	'$[*] ? (@ < $x)'
+		PASSING (SELECT 3) AS x
+		COLUMNS (a int PATH '$', b bool EXISTS PATH '$ ? (@ == $x - 1)')
+	) jt;
+=ok
+~by pg
+~stmts CREATE VIEW|0|209
+~lex 3747eb38603f05e4
+@c033990a0fd99f1e sql 99 top:108
+/* Get view's OID */
+SELECT 'jsonb_table_view_passing_sublink'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|99
+~lex 8886cc81446cb638
+@115f43492d745335 sql 518 top:109
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199018
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 76edb342ecb9a1b9
+@d97d471c54fa6b47 sql 47 top:110
+SELECT * FROM jsonb_table_view_passing_sublink;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 1a557af052f36870
+@f0aa0f18a5d7623a sql 43 top:111
+DROP VIEW jsonb_table_view_passing_sublink;
+=ok
+~by pg
+~stmts DROP VIEW|0|42
+~lex 9b8f6af8ef186ba0
+@aeacf48f06fbdd3a sql 82 top:112
+SELECT * FROM JSON_TABLE(jsonb '{"a": 123}', '$' || '.' || 'a' COLUMNS (foo int));
+=err 0A000 46 only string constants are supported in JSON_TABLE path specification
+~by pg
+~lex 524ebf8ca9395853
+~src base_yyparse r1949
+@da65fde41bbbd9f5 sql 113 top:113
+SELECT * FROM JSON_TABLE('{"a": [{"b": "1"}, {"b": "2"}]}', '$' COLUMNS (b json path '$.a[*].b' ERROR ON ERROR));
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 6609aaa9edd8b8b5
+@bbc99b8ee719e704 sql 124 top:114
+SELECT * FROM JSON_TABLE(
+	jsonb '[]', '$' AS a
+	COLUMNS (
+		b int,
+		NESTED PATH '$' AS a
+		COLUMNS (
+			c int
+		)
+	)
+) jt;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 3a69fc9fdb417dc7
+@8c20a3facf6eea7d sql 126 top:115
+SELECT * FROM JSON_TABLE(
+	jsonb '[]', '$' AS a
+	COLUMNS (
+		b int,
+		NESTED PATH '$' AS n_a
+		COLUMNS (
+			c int
+		)
+	)
+) jt;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex ae8f172ea433ba59
+@c5dd8b6af4751de3 sql 119 top:116
+SELECT * FROM JSON_TABLE(
+	jsonb '[]', '$'
+	COLUMNS (
+		b int,
+		NESTED PATH '$' AS b
+		COLUMNS (
+			c int
+		)
+	)
+) jt;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 133eecba15c86740
+@613d11e7732f63eb sql 197 top:117
+SELECT * FROM JSON_TABLE(
+	jsonb '[]', '$'
+	COLUMNS (
+		NESTED PATH '$' AS a
+		COLUMNS (
+			b int
+		),
+		NESTED PATH '$'
+		COLUMNS (
+			NESTED PATH '$' AS a
+			COLUMNS (
+				c int
+			)
+		)
+	)
+) jt;
+=ok
+~by pg
+~stmts SELECT|0|196
+~lex 7d3df1a1f472ea93
+@9ce23bdc83bb8589 sql 46 top:118
+CREATE TEMP TABLE jsonb_table_test (js jsonb);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 0afbda8569559fb6
+@856da32231ac9b77 sql 204 top:119
+INSERT INTO jsonb_table_test
+VALUES (
+	'[
+		{"a":  1,  "b": [], "c": []},
+		{"a":  2,  "b": [1, 2, 3], "c": [10, null, 20]},
+		{"a":  3,  "b": [1, 2], "c": []},
+		{"x": "4", "b": [1, 2], "c": 123}
+	 ]'
+);
+=ok
+~by pg
+~stmts INSERT|0|203
+~lex e55465ffd34fd5ca
+@809ac2d87dc17a40 sql 340 top:120
+select
+	jt.*
+from
+	jsonb_table_test jtt,
+	json_table (
+		jtt.js,'strict $[*]' as p
+		columns (
+			n for ordinality,
+			a int path 'lax $.a' default -1 on empty,
+			nested path 'strict $.b[*]' as pb columns (b_id for ordinality, b int path '$' ),
+			nested path 'strict $.c[*]' as pc columns (c_id for ordinality, c int path '$' )
+		)
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|339
+~lex 79ba8dc6153e79f9
+@a5efddfbdbe34f35 sql 307 top:121
+SELECT *
+FROM
+	generate_series(1, 3) x,
+	generate_series(1, 3) y,
+	JSON_TABLE(jsonb
+		'[[1,2,3],[2,3,4,5],[3,4,5,6]]',
+		'strict $[*] ? (@[*] <= $x)'
+		PASSING x AS x, y AS y
+		COLUMNS (
+			y text FORMAT JSON PATH '$',
+			NESTED PATH 'strict $[*] ? (@ == $y)'
+			COLUMNS (
+				z int PATH '$'
+			)
+		)
+	) jt;
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex 59880f79e4bc76e0 8175d6005837788f
+@dd8f4e0c8e8dcc36 sql 475 top:122
+CREATE VIEW jsonb_table_view_nested AS
+SELECT * FROM
+	JSON_TABLE(
+		jsonb 'null', 'lax $[*]' PASSING 1 + 2 AS a, json '"foo"' AS "b c"
+		COLUMNS (
+			id FOR ORDINALITY,
+			NESTED PATH '$[1]' AS p1 COLUMNS (
+				a1 int,
+				NESTED PATH '$[*]' AS "p1 1" COLUMNS (
+					a11 text
+				),
+				b1 text
+			),
+			NESTED PATH '$[2]' AS p2 COLUMNS (
+				NESTED PATH '$[*]' AS "p2:1" COLUMNS (
+					a21 text
+				),
+				NESTED PATH '$[*]' AS p22 COLUMNS (
+					a22 text
+				)
+			)
+		)
+	);
+=ok
+~by pg
+~stmts CREATE VIEW|0|474
+~lex 7948b822be422eaa
+@e84e2cd295e655c0 sql 90 top:123
+/* Get view's OID */
+SELECT 'jsonb_table_view_nested'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|90
+~lex 9f077552bce8acbe
+@1eee73b5e7360e9f sql 518 top:124
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199041
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex a7b073fc43dc1f07
+@9e046e3fba4fb0bc sql 34 top:125
+DROP VIEW jsonb_table_view_nested;
+=ok
+~by pg
+~stmts DROP VIEW|0|33
+~lex f004207c6a451e03
+@ca2b9a971899470b sql 26 top:126
+CREATE TABLE s (js jsonb);
+=ok
+~by pg
+~stmts CREATE TABLE|0|25
+~lex 5feb88d14089d75e
+@dbc6e7ba11e23c3f sql 184 top:127
+INSERT INTO s VALUES
+	('{"a":{"za":[{"z1": [11,2222]},{"z21": [22, 234,2345]},{"z22": [32, 204,145]}]},"c": 3}'),
+	('{"a":{"za":[{"z1": [21,4222]},{"z21": [32, 134,1345]}]},"c": 10}');
+=ok
+~by pg
+~stmts INSERT|0|183
+~lex 2a249def64fb8a05
+@02b4fbd22e8157aa sql 218 top:128
+SELECT sub.* FROM s,
+	JSON_TABLE(js, '$' PASSING 32 AS x, 13 AS y COLUMNS (
+		xx int path '$.c',
+		NESTED PATH '$.a.za[1]' columns (NESTED PATH '$.z21[*]' COLUMNS (z21 int path '$?(@ >= $"x")' ERROR ON ERROR))
+	)) sub;
+=ok
+~by pg
+~stmts SELECT|0|217
+~lex 47bfa5ea69d94e7a
+@27408f79d9c0a5d0 sql 521 top:129
+SELECT sub.* FROM s,
+	(VALUES (23)) x(x), generate_series(13, 13) y,
+	JSON_TABLE(js, '$' AS c1 PASSING x AS x, y AS y COLUMNS (
+		NESTED PATH '$.a.za[2]' COLUMNS (
+			NESTED PATH '$.z22[*]' as z22 COLUMNS (c int PATH '$')),
+			NESTED PATH '$.a.za[1]' columns (d int[] PATH '$.z21'),
+			NESTED PATH '$.a.za[0]' columns (NESTED PATH '$.z1[*]' as z1 COLUMNS (a int PATH  '$')),
+			xx1 int PATH '$.c',
+			NESTED PATH '$.a.za[1]'  columns (NESTED PATH '$.z21[*]' as z21 COLUMNS (b int PATH '$')),
+			xx int PATH '$.c'
+	)) sub;
+=ok
+~by pg
+~stmts SELECT|0|520
+~lex 6b68b5c4f39043d7
+@e02430ae88cd9140 sql 362 top:130
+SELECT sub.* FROM s,
+	(VALUES (23)) x(x), generate_series(13, 13) y,
+	JSON_TABLE(js, '$' AS c1 PASSING x AS x, y AS y COLUMNS (
+		xx1 int PATH '$.c',
+		NESTED PATH '$.a.za[0].z1[*]' COLUMNS (NESTED PATH '$ ?(@ >= ($"x" -2))' COLUMNS (a int PATH '$')),
+		NESTED PATH '$.a.za[0]' COLUMNS (NESTED PATH '$.z1[*] ? (@ >= ($"x" -2))' COLUMNS (b int PATH '$'))
+	)) sub;
+=ok
+~by pg
+~stmts SELECT|0|361
+~lex 0b9d530bc891ef70
+@bc54625706e58dd8 sql 544 top:131
+SELECT sub.* FROM s,
+	(VALUES (23)) x(x),
+	generate_series(13, 13) y,
+	JSON_TABLE(js, '$' AS c1 PASSING x AS x, y AS y
+	COLUMNS (
+		xx1 int PATH '$.c',
+		NESTED PATH '$.a.za[1]'
+			COLUMNS (NESTED PATH '$.z21[*]' COLUMNS (b int PATH '$')),
+		NESTED PATH '$.a.za[1] ? (@.z21[*] >= ($"x"-1))' COLUMNS
+			(NESTED PATH '$.z21[*] ? (@ >= ($"y" + 3))' as z22 COLUMNS (a int PATH '$ ? (@ >= ($"y" + 12))')),
+		NESTED PATH '$.a.za[1]' COLUMNS
+			(NESTED PATH '$.z21[*] ? (@ >= ($"y" +121))' as z21 COLUMNS (c int PATH '$ ? (@ > ($"x" +111))'))
+	)) sub;
+=ok
+~by pg
+~stmts SELECT|0|543
+~lex bd5785688b3f8985
+@fc0491774243591b sql 593 top:132
+SELECT sub.* FROM s,
+	(values(23)) x(x),
+	generate_series(13, 13) y,
+	JSON_TABLE(js, '$' AS c1 PASSING x AS x, y AS y
+	COLUMNS (
+		xx1 int PATH '$.c',
+		NESTED PATH '$.a.za[2]' COLUMNS (NESTED PATH '$.z22[*]' as z22 COLUMNS (c int PATH '$')),
+		NESTED PATH '$.a.za[1]' COLUMNS (d json PATH '$ ? (@.z21[*] == ($"x" -1))'),
+		NESTED PATH '$.a.za[0]' COLUMNS (NESTED PATH '$.z1[*] ? (@ >= ($"x" -2))' as z1 COLUMNS (a int PATH '$')),
+		NESTED PATH '$.a.za[1]' COLUMNS
+			(NESTED PATH '$.z21[*] ? (@ >= ($"y" +121))' as z21 COLUMNS (b int PATH '$ ? (@ > ($"x" +111))' DEFAULT 0 ON EMPTY))
+	)) sub;
+=ok
+~by pg
+~stmts SELECT|0|592
+~lex f8d82aa35d619a4f
+@5c88bab28c13530c sql 690 top:133
+CREATE OR REPLACE VIEW jsonb_table_view7 AS
+SELECT sub.* FROM s,
+	(values(23)) x(x),
+	generate_series(13, 13) y,
+	JSON_TABLE(js, '$' AS c1 PASSING x AS x, y AS y
+	COLUMNS (
+		xx1 int PATH '$.c',
+		NESTED PATH '$.a.za[2]' COLUMNS (NESTED PATH '$.z22[*]' as z22 COLUMNS (c int PATH '$' WITHOUT WRAPPER OMIT QUOTES)),
+		NESTED PATH '$.a.za[1]' COLUMNS (d json PATH '$ ? (@.z21[*] == ($"x" -1))' WITH WRAPPER),
+		NESTED PATH '$.a.za[0]' COLUMNS (NESTED PATH '$.z1[*] ? (@ >= ($"x" -2))' as z1 COLUMNS (a int PATH '$' KEEP QUOTES)),
+		NESTED PATH '$.a.za[1]' COLUMNS
+			(NESTED PATH '$.z21[*] ? (@ >= ($"y" +121))' as z21 COLUMNS (b int PATH '$ ? (@ > ($"x" +111))' DEFAULT 0 ON EMPTY))
+	)) sub;
+=ok
+~by pg
+~stmts CREATE VIEW|0|689
+~lex c51150fdf434e4ad
+@2bba08d33b75008d sql 84 top:134
+/* Get view's OID */
+SELECT 'jsonb_table_view7'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|84
+~lex 53d3e3dc90905592
+@785fa833327d21e5 sql 518 top:135
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199091
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 387b882850641a6e
+@2abf2166b5b841c9 sql 28 top:136
+DROP VIEW jsonb_table_view7;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex 30403ad28a1e4bd2
+@142e407d78edf45b sql 13 top:137
+DROP TABLE s;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex a103995a16639e78
+@8ea5aa01870c7d00 sql 86 top:138
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int exists empty object on empty));
+=err 42601 79 syntax error at or near "empty"
+~by pg
+~lex 49c8944d145994b4
+~src scanner_yyerror
+@c886c3dfbb98d9eb sql 71 top:139
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int) NULL ON ERROR);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5786ddda6b9c217f
+@a71c7bf9ad7e53a9 sql 71 top:140
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int true on empty));
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d53d9be93bc98d5d
+@ff53cdc504111f6b sql 83 top:141
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int omit quotes true on error));
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 27a4df83326bc672
+@00ef0371b7faff55 sql 86 top:142
+SELECT * FROM JSON_TABLE(jsonb '1', '$' COLUMNS (a int exists empty object on error));
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 8a2b2cc3d374577c
+@3eea38d84e4411c0 sql 95 top:143
+CREATE VIEW json_table_view8 AS SELECT * from JSON_TABLE('"a"', '$' COLUMNS (a text PATH '$'));
+=ok
+~by pg
+~stmts CREATE VIEW|0|94
+~lex 0231d324676ee90d
+@1ac8a89a38bd0c7f sql 83 top:144
+/* Get view's OID */
+SELECT 'json_table_view8'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|83
+~lex b37ec90b6a6ed999
+@2745be979c17264a sql 518 top:145
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199113
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex a86e5f0152532385
+@5fa5536304ddfbb9 sql 110 top:146
+CREATE VIEW json_table_view9 AS SELECT * from JSON_TABLE('"a"', '$' COLUMNS (a text PATH '$') ERROR ON ERROR);
+=ok
+~by pg
+~stmts CREATE VIEW|0|109
+~lex dee2704c55f1479c
+@7c6a81818d9c9d53 sql 83 top:147
+/* Get view's OID */
+SELECT 'json_table_view9'::pg_catalog.regclass::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|21|83
+~lex 6e2657cdacffba85
+@5e64e095664bf5ef sql 518 top:148
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199121
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex e2bfc0825d87f004
+@e798db7656f1aac1 sql 45 top:149
+DROP VIEW json_table_view8, json_table_view9;
+=ok
+~by pg
+~stmts DROP VIEW|0|44
+~lex ae73378087bb4b67
+@56ad12dfc631187f sql 110 top:150
+CREATE VIEW json_table_view8 AS SELECT * from JSON_TABLE('"a"', '$' COLUMNS (a text PATH '$') EMPTY ON ERROR);
+=ok
+~by pg
+~stmts CREATE VIEW|0|109
+~lex 361904632cbfa8f1
+@60f2f58ab36d5425 sql 518 top:152
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199139
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 6a28a90de7eddf86
+@e760424cb6ab2d1f sql 116 top:153
+CREATE VIEW json_table_view9 AS SELECT * from JSON_TABLE('"a"', '$' COLUMNS (a text PATH '$') EMPTY ARRAY ON ERROR);
+=ok
+~by pg
+~stmts CREATE VIEW|0|115
+~lex 921d329e5c4b0fa2
+@9104957ee75afe64 sql 518 top:155
+/* Get view's definition and details */
+SELECT nspname, relname, relkind, pg_catalog.pg_get_viewdef(c.oid, true), pg_catalog.array_remove(pg_catalog.array_remove(c.reloptions,'check_option=local'),'check_option=cascaded') AS reloptions, CASE WHEN 'check_option=local' = ANY (c.reloptions) THEN 'LOCAL'::text WHEN 'check_option=cascaded' = ANY (c.reloptions) THEN 'CASCADED'::text ELSE NULL END AS checkoption FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid WHERE c.oid = 199154
+=ok
+~by pg
+~stmts SELECT|40|518
+~lex 64795c416909b3ed
+@82e53d978a5578bf sql 107 top:157
+SELECT * FROM JSON_TABLE(jsonb_build_object('k', ROW(1, 2) < ROW(3, 4)), '$'
+	COLUMNS (a bool PATH '$.k'));
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex c84584486dd488f8
+@6ccc7a1bd7cecd6c sql 107 top:158
+SELECT * FROM JSON_TABLE(jsonb_build_object('k', 'a' < 'b' COLLATE "C"), '$'
+	COLUMNS (a bool PATH '$.k'));
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 4980fec79dafec77
+@b65d79c3d3dd1f5f sql 105 top:159
+SELECT * FROM JSON_TABLE(jsonb '{}', '$' PASSING 'a' < 'b' COLLATE "C" AS x
+	COLUMNS (a bool PATH '$x'));
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 67bfbbf6d005b2ee
+@fc1e12436a6fe26f sql 105 top:160
+SELECT * FROM JSON_TABLE(jsonb '{}', '$' PASSING ROW(1, 2) < ROW(3, 4) AS x
+	COLUMNS (a bool PATH '$x'));
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 23aaeb40eb2157d7

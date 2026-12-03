@@ -1,0 +1,98 @@
+#pgo v1 source=capture:isolation/fk-crosstype-recheck
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@431c18156b2326f3 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176233,176234}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 451a8581662b5a0d
+@0ef8e79581e72541 sql 383 control connection top:2
+
+  CREATE TABLE fkct_pk (k date PRIMARY KEY, payload text);
+  CREATE TABLE fkct_fk (id int, t timestamp REFERENCES fkct_pk(k));
+  INSERT INTO fkct_pk VALUES ('2020-01-01', 'p1');
+
+  CREATE TABLE fkct_pk_same (k timestamp PRIMARY KEY, payload text);
+  CREATE TABLE fkct_fk_same (id int, t timestamp REFERENCES fkct_pk_same(k));
+  INSERT INTO fkct_pk_same VALUES ('2020-01-01', 'p1');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|58;CREATE TABLE|62|126;INSERT|130|177;CREATE TABLE|182|247;CREATE TABLE|251|325;INSERT|329|381
+~lex 5bee0b467aae04a8
+@87c0ddd61e69eede sql 60 control connection top:3
+
+  DROP TABLE fkct_fk, fkct_pk, fkct_fk_same, fkct_pk_same;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|58
+~lex 967bc4fe9f200066
+@c5e9decc270e1346 sql 57 s1 top:2
+UPDATE fkct_pk SET k = '2020-06-01' WHERE payload = 'p1';
+=ok
+~by pg
+~stmts UPDATE|0|56
+~lex 335c2a31d24f1b81
+@400c9fed746145c0 sql 94 s1 nested:3
+SELECT 1 FROM ONLY "public"."fkct_pk" x WHERE "k" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 13cfd4148b5868e9
+@06a805644fa3897d sql 94 s1 nested:4
+SELECT 1 FROM ONLY "public"."fkct_fk" x WHERE $1 OPERATOR(pg_catalog.=) "t" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 97a830fef0e6b6ec
+@4d6f9f86063793a5 sql 57 s1 top:5
+UPDATE fkct_pk SET k = '2020-01-01' WHERE payload = 'p1';
+=ok
+~by pg
+~stmts UPDATE|0|56
+~lex 32cc843ebf596d3b
+@67e517a054a7494f sql 62 s1 top:13
+UPDATE fkct_pk_same SET k = '2020-06-01' WHERE payload = 'p1';
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 9cfd43b30c1589ac
+@75217fd9bd6234fe sql 99 s1 nested:14
+SELECT 1 FROM ONLY "public"."fkct_pk_same" x WHERE "k" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex f9716b332a7d4bd5
+@9e57a20eea8742da sql 99 s1 nested:15
+SELECT 1 FROM ONLY "public"."fkct_fk_same" x WHERE $1 OPERATOR(pg_catalog.=) "t" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex ef314b0781e83dec
+@40a9b84ac87337db sql 62 s1 top:16
+UPDATE fkct_pk_same SET k = '2020-01-01' WHERE payload = 'p1';
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 5d133cf66cbdcb82
+@86060d3ec10cff6e sql 82 s2 top:1
+INSERT INTO fkct_fk SELECT g, '2020-01-01'::timestamp FROM generate_series(1,2) g;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex b7dd0ea23e278e40
+@529c0da1c4d63ebe sql 22 s2 top:2
+SELECT k FROM fkct_pk;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 78c9d21b07362266
+@ed1bb1529511f0bd sql 87 s2 top:5
+INSERT INTO fkct_fk_same SELECT g, '2020-01-01'::timestamp FROM generate_series(1,2) g;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 6d68ca8412c32ec3

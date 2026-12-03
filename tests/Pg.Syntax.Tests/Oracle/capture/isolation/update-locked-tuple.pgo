@@ -1,0 +1,52 @@
+#pgo v1 source=capture:isolation/update-locked-tuple
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d14458cdbb47d678 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176478,176479}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 39067b6bc62ba32d
+@51b625b1d76c860d sql 442 control connection top:2
+
+   DROP TABLE IF EXISTS users, orders;
+   CREATE TABLE users (id INTEGER PRIMARY KEY,
+                       name varchar,
+                       sometime timestamp);
+   CREATE TABLE orders (id INTEGER PRIMARY KEY,
+                        name varchar,
+                        user_id INTEGER REFERENCES users (id));
+   INSERT INTO users (id, name) VALUES (1, 'olivier');
+   INSERT INTO orders (id, name) VALUES (1, 'order of olivier (1)');
+
+=ok
+~by pg
+~stmts DROP TABLE|4|38;CREATE TABLE|43|166;CREATE TABLE|171|316;INSERT|321|371;INSERT|376|440
+~lex b4e39db1d9c859c5
+@0339951567bbc5a0 sql 30 control connection top:3
+
+   DROP TABLE users, orders;
+
+=ok
+~by pg
+~stmts DROP TABLE|4|28
+~lex 4eb42487bb1dbbd7
+@7199ce01dde589b3 sql 74 s1 top:2
+UPDATE orders SET name = 'order of olivier (2)', user_id = 1 WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex cba59209dc5c9e16
+@75c829d515bc825a sql 74 s1 top:3
+UPDATE orders SET name = 'order of olivier (3)', user_id = 1 WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex 686b0dcd92a06396
+@e82c377cecc0da9f sql 54 s2 top:2
+UPDATE users SET sometime = '1830-10-04' WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 2edeef4cbb32374d

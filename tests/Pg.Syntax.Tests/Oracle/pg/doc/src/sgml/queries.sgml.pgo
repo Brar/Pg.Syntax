@@ -1,0 +1,590 @@
+#pgo v1 source=pg:doc/src/sgml/queries.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8dc1e3f685eec1ad sql 21 queries.sgml:41
+SELECT * FROM table1;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex b266416f1eb0eba7
+@0d999bc7e2000544 sql 28 queries.sgml:58
+SELECT a, b + c FROM table1;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 01f9cae7ee0e4a69
+@3ef7d340cf2e7482 sql 13 queries.sgml:72
+SELECT 3 * 4;
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex a61f9a191e8c0cf7
+@b94febaf1e037ca0 sql 16 queries.sgml:77
+SELECT random();
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 933c4ba07aa23b47
+@16b58c5e075bdfed sql 90 queries.sgml:573
+SELECT * FROM some_very_long_table_name s JOIN another_fairly_long_name a ON s.id = a.num;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 3b1c8551ab051cad
+@5241dedb40614114 sql 49 queries.sgml:583
+SELECT * FROM my_table AS m WHERE my_table.a > 5;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex dbb1415218292d5b
+@e083a186e637c2c7 sql 83 queries.sgml:591
+SELECT * FROM people AS mother JOIN people AS child ON mother.id = child.mother_id;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 1289e3fcb1bb4f09
+@566e928fd26e12a2 sql 115 queries.sgml:601
+SELECT * FROM my_table AS a CROSS JOIN my_table AS b ...
+SELECT * FROM (my_table AS a CROSS JOIN my_table) AS b ...
+=err 42601 54 syntax error at or near ".."
+~by pg
+~lex 97d83ab6b58e1408
+~src scanner_yyerror
+@567054eb114011dd sql 57 queries.sgml:622
+SELECT a.* FROM my_table AS a JOIN your_table AS b ON ...
+=err 42601 55 syntax error at or near ".."
+~by pg
+~lex ee0eb8269a5f7745
+~src scanner_yyerror
+@78d8e7909b3a136b sql 64 queries.sgml:626
+SELECT a.* FROM (my_table AS a JOIN your_table AS b ON ...) AS c
+=err 42601 56 syntax error at or near ".."
+~by pg
+~lex f7d0123e2731f7c8
+~src scanner_yyerror
+@c8941e47e877852f sql 57 queries.sgml:748
+CREATE TABLE foo (fooid int, foosubid int, fooname text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 95dc9d47c7176780
+@8c0e8e6852012e28 sql 108 queries.sgml:750
+CREATE FUNCTION getfoo(int) RETURNS SETOF foo AS $$
+    SELECT * FROM foo WHERE fooid = $1;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 326cb3bd536ec668
+@de439ab79bf3d913 sql 30 queries.sgml:754
+SELECT * FROM getfoo(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 164a6ad49eed2666
+@9e8bcaf79850b2b8 sql 205 queries.sgml:756
+SELECT * FROM foo
+    WHERE foosubid IN (
+                        SELECT foosubid
+                        FROM getfoo(foo.fooid) z
+                        WHERE z.fooid = foo.fooid
+                      );
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex e6e0751395f02c98
+@04db1438b63ae555 sql 49 queries.sgml:763
+CREATE VIEW vw_getfoo AS SELECT * FROM getfoo(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|48
+~lex daebb021acb80661
+@600090b47cd53e50 sql 24 queries.sgml:765
+SELECT * FROM vw_getfoo;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e0db3c7edc4e919c
+@46a395b8cc51802c sql 150 queries.sgml:802
+SELECT *
+    FROM dblink('dbname=mydb', 'SELECT proname, prosrc FROM pg_proc')
+      AS t1(proname name, prosrc text)
+    WHERE proname LIKE 'bytea%';
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex cbf055dfd32f3c23
+@3b840a162e4c1283 sql 200 queries.sgml:819
+SELECT *
+FROM ROWS FROM
+    (
+        json_to_recordset('[{"a":40,"b":"foo"},{"a":"100","b":"bar"}]')
+            AS (a INTEGER, b TEXT),
+        generate_series(1, 3)
+    ) AS x (p, q, s)
+ORDER BY p;
+=ok
+~by pg
+~stmts SELECT|0|199
+~lex c4ebbf7765eb1c02
+@ca5b03d85427b3ae sql 73 queries.sgml:828
+p  |  q  | s
+-----+-----+---
+  40 | foo | 1
+ 100 | bar | 2
+     |     | 3
+=err 42601 1 syntax error at or near "p"
+~by pg
+~lex 56c65f4441b58d2b
+~src scanner_yyerror
+@1147e2026a202bc6 sql 76 queries.sgml:889
+SELECT * FROM foo, LATERAL (SELECT * FROM bar WHERE bar.id = foo.bar_id) ss;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 4a21967f99e614a4
+@0fcdecd00a930aab sql 49 queries.sgml:894
+SELECT * FROM foo, bar WHERE bar.id = foo.bar_id;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 358df4776f5337c1
+@db55445fe9267a4c sql 170 queries.sgml:903
+SELECT p1.id, p2.id, v1, v2
+FROM polygons p1, polygons p2,
+     LATERAL vertices(p1.poly) v1,
+     LATERAL vertices(p2.poly) v2
+WHERE (v1 <-> v2) < 10 AND p1.id != p2.id;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 9393afccc99c7c56
+@7c609e003ac53bb0 sql 185 queries.sgml:911
+SELECT p1.id, p2.id, v1, v2
+FROM polygons p1 CROSS JOIN LATERAL vertices(p1.poly) v1,
+     polygons p2 CROSS JOIN LATERAL vertices(p2.poly) v2
+WHERE (v1 <-> v2) < 10 AND p1.id != p2.id;
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex b75eb61153ec6b87
+@bb80dabff98b19b9 sql 111 queries.sgml:930
+SELECT m.name
+FROM manufacturers m LEFT JOIN LATERAL get_product_names(m.id) pname ON true
+WHERE pname IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex aab4b04670d94410
+@473c0ace6b1348dd sql 360 queries.sgml:999
+SELECT ... FROM fdt WHERE c1 > 5
+SELECT ... FROM fdt WHERE c1 IN (1, 2, 3)
+SELECT ... FROM fdt WHERE c1 IN (SELECT c1 FROM t2)
+SELECT ... FROM fdt WHERE c1 IN (SELECT c3 FROM t2 WHERE c2 = fdt.c1 + 10)
+SELECT ... FROM fdt WHERE c1 BETWEEN (SELECT c3 FROM t2 WHERE c2 = fdt.c1 + 10) AND 100
+SELECT ... FROM fdt WHERE EXISTS (SELECT c1 FROM t2 WHERE c2 > fdt.c1)
+=err 42601 8 syntax error at or near ".."
+~by pg
+~lex 0a2e59dd61a25f14
+~src scanner_yyerror
+@d559ffb94e3f4bd6 sql 273 queries.sgml:1197
+SELECT product_id, p.name, (sum(s.units) * (p.price - p.cost)) AS profit
+    FROM products p LEFT JOIN sales s USING (product_id)
+    WHERE s.date > CURRENT_DATE - INTERVAL '4 weeks'
+    GROUP BY product_id, p.name, p.price, p.cost
+    HAVING sum(p.price * s.units) > 5000;
+=ok
+~by pg
+~stmts SELECT|0|272
+~lex 11a81faf78b38c79
+@c879cdcb5dc75d30 sql 23 queries.sgml:1522
+SELECT a, b, c FROM ...
+=err 42601 21 syntax error at or near ".."
+~by pg
+~lex af52c41401fc236b
+~src scanner_yyerror
+@9ebcc49079068d97 sql 38 queries.sgml:1537
+SELECT tbl1.a, tbl2.a, tbl1.b FROM ...
+=err 42601 36 syntax error at or near ".."
+~by pg
+~lex 1263a5996b050c67
+~src scanner_yyerror
+@ef0e8cb777ecbc27 sql 30 queries.sgml:1542
+SELECT tbl1.*, tbl2.a FROM ...
+=err 42601 28 syntax error at or near ".."
+~by pg
+~lex f1fba473d599a7db
+~src scanner_yyerror
+@a11d6a8fd7f477cd sql 40 queries.sgml:1572
+SELECT a AS value, b + c AS sum FROM ...
+=err 42601 38 syntax error at or near ".."
+~by pg
+~lex 66c0e0c87a7578ba
+~src scanner_yyerror
+@b4f8f8028f0badcd sql 36 queries.sgml:1595
+SELECT a from, b + c AS sum FROM ...
+=err 42601 14 syntax error at or near ","
+~by pg
+~lex 78d09b658cb21ab2
+~src scanner_yyerror
+@557dbcaf1296bf87 sql 78 queries.sgml:1599
+SELECT a AS from, b + c AS sum FROM ...
+SELECT a "from", b + c AS sum FROM ...
+=err 42601 37 syntax error at or near ".."
+~by pg
+~lex 07e5d754b2567ce9
+~src scanner_yyerror
+@de90d1c016000230 sql 42 queries.sgml:1831
+SELECT a, b FROM table1 ORDER BY a + b, c;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 216b364dae9dbae3
+@8bbd99ef7151282e sql 48 queries.sgml:1874
+SELECT a + b AS sum, c FROM table1 ORDER BY sum;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex f1cb49cc744952c0
+@793eb0b00527fb2f sql 51 queries.sgml:1875
+SELECT a, max(b) FROM table1 GROUP BY a ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex d23e59fa25051793
+@1bd751dd8c8f2fb4 sql 52 queries.sgml:1881
+SELECT a + b AS sum, c FROM table1 ORDER BY sum + c;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3d0349c172921f8f
+@3ad5573c82d2184d sql 44 queries.sgml:1999
+VALUES (1, 'one'), (2, 'two'), (3, 'three');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 2bafc3a1ace2bbd8
+@1b3cccb831f77114 sql 92 queries.sgml:2005
+SELECT 1 AS column1, 'one' AS column2
+UNION ALL
+SELECT 2, 'two'
+UNION ALL
+SELECT 3, 'three';
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 0478b57fa53e390f
+@7d55e42259c3e433 sql 78 queries.sgml:2018
+SELECT * FROM (VALUES (1, 'one'), (2, 'two'), (3, 'three')) AS t (num,letter);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex a041bdf520f04f81
+@9d7c90a4dca8a77c sql 436 queries.sgml:2084
+WITH regional_sales AS (
+    SELECT region, SUM(amount) AS total_sales
+    FROM orders
+    GROUP BY region
+), top_regions AS (
+    SELECT region
+    FROM regional_sales
+    WHERE total_sales > (SELECT SUM(total_sales)/10 FROM regional_sales)
+)
+SELECT region,
+       product,
+       SUM(quantity) AS product_units,
+       SUM(amount) AS product_sales
+FROM orders
+WHERE region IN (SELECT region FROM top_regions)
+GROUP BY region, product;
+=ok
+~by pg
+~stmts SELECT|0|435
+~lex c6ca574fe59fc3ce
+@6100854f5fe5d558 sql 111 queries.sgml:2130
+WITH RECURSIVE t(n) AS (
+    VALUES (1)
+  UNION ALL
+    SELECT n+1 FROM t WHERE n < 100
+)
+SELECT sum(n) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex e5a0bdbf728de646
+@3dbeb8458b9a1dbb sql 358 queries.sgml:2205
+WITH RECURSIVE included_parts(sub_part, part, quantity) AS (
+    SELECT sub_part, part, quantity FROM parts WHERE part = 'our_product'
+  UNION ALL
+    SELECT p.sub_part, p.part, p.quantity * pr.quantity
+    FROM included_parts pr, parts p
+    WHERE p.part = pr.sub_part
+)
+SELECT sub_part, SUM(quantity) AS total_quantity
+FROM included_parts
+GROUP BY sub_part
+=ok
+~by pg
+~stmts SELECT|0|358
+~lex 0fbcbc9581fe5d65
+@3fb7330c90f13e9c sql 225 queries.sgml:2238
+WITH RECURSIVE search_tree(id, link, data) AS (
+    SELECT t.id, t.link, t.data
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+)
+SELECT * FROM search_tree;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex da629a56c2929395
+@1314eac7be53d270 sql 272 queries.sgml:2252
+WITH RECURSIVE search_tree(id, link, data, path) AS (
+    SELECT t.id, t.link, t.data, ARRAY[t.id]
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data, path || t.id
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+)
+SELECT * FROM search_tree ORDER BY path;
+=ok
+~by pg
+~stmts SELECT|0|271
+~lex f213fd39cca9de37
+@8464736911a21e59 sql 294 queries.sgml:2270
+WITH RECURSIVE search_tree(id, link, data, path) AS (
+    SELECT t.id, t.link, t.data, ARRAY[ROW(t.f1, t.f2)]
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data, path || ROW(t.f1, t.f2)
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+)
+SELECT * FROM search_tree ORDER BY path;
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex a79d70ff2fe40ad9
+@b4a672f720929940 sql 261 queries.sgml:2295
+WITH RECURSIVE search_tree(id, link, data, depth) AS (
+    SELECT t.id, t.link, t.data, 0
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data, depth + 1
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+)
+SELECT * FROM search_tree ORDER BY depth;
+=ok
+~by pg
+~stmts SELECT|0|260
+~lex 5f09e3c0641b3db6
+@b761345c20ebaa8e sql 281 queries.sgml:2324
+WITH RECURSIVE search_tree(id, link, data) AS (
+    SELECT t.id, t.link, t.data
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+) SEARCH DEPTH FIRST BY id SET ordercol
+SELECT * FROM search_tree ORDER BY ordercol;
+=ok
+~by pg
+~stmts SELECT|0|280
+~lex 1dc8163ac02c5d39
+@047796bb2c5e72bf sql 283 queries.sgml:2334
+WITH RECURSIVE search_tree(id, link, data) AS (
+    SELECT t.id, t.link, t.data
+    FROM tree t
+  UNION ALL
+    SELECT t.id, t.link, t.data
+    FROM tree t, search_tree st
+    WHERE t.id = st.link
+) SEARCH BREADTH FIRST BY id SET ordercol
+SELECT * FROM search_tree ORDER BY ordercol;
+=ok
+~by pg
+~stmts SELECT|0|282
+~lex 0e79cc482c54f847
+@5593e2144be1ff1b sql 254 queries.sgml:2370
+WITH RECURSIVE search_graph(id, link, data, depth) AS (
+    SELECT g.id, g.link, g.data, 0
+    FROM graph g
+  UNION ALL
+    SELECT g.id, g.link, g.data, sg.depth + 1
+    FROM graph g, search_graph sg
+    WHERE g.id = sg.link
+)
+SELECT * FROM search_graph;
+=ok
+~by pg
+~stmts SELECT|0|253
+~lex 409106c145e54fe8
+@d91856abee9142d1 sql 363 queries.sgml:2389
+WITH RECURSIVE search_graph(id, link, data, depth, is_cycle, path) AS (
+    SELECT g.id, g.link, g.data, 0,
+      false,
+      ARRAY[g.id]
+    FROM graph g
+  UNION ALL
+    SELECT g.id, g.link, g.data, sg.depth + 1,
+      g.id = ANY(path),
+      path || g.id
+    FROM graph g, search_graph sg
+    WHERE g.id = sg.link AND NOT is_cycle
+)
+SELECT * FROM search_graph;
+=ok
+~by pg
+~stmts SELECT|0|362
+~lex e4f425e836aaf05d
+@e05852b9520d319e sql 396 queries.sgml:2414
+WITH RECURSIVE search_graph(id, link, data, depth, is_cycle, path) AS (
+    SELECT g.id, g.link, g.data, 0,
+      false,
+      ARRAY[ROW(g.f1, g.f2)]
+    FROM graph g
+  UNION ALL
+    SELECT g.id, g.link, g.data, sg.depth + 1,
+      ROW(g.f1, g.f2) = ANY(path),
+      path || ROW(g.f1, g.f2)
+    FROM graph g, search_graph sg
+    WHERE g.id = sg.link AND NOT is_cycle
+)
+SELECT * FROM search_graph;
+=ok
+~by pg
+~stmts SELECT|0|395
+~lex 0d00b07e36ff8b0d
+@cc628adbaf139d1e sql 287 queries.sgml:2442
+WITH RECURSIVE search_graph(id, link, data, depth) AS (
+    SELECT g.id, g.link, g.data, 1
+    FROM graph g
+  UNION ALL
+    SELECT g.id, g.link, g.data, sg.depth + 1
+    FROM graph g, search_graph sg
+    WHERE g.id = sg.link
+) CYCLE id SET is_cycle USING path
+SELECT * FROM search_graph;
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex d8221c9f40135548
+@4ca6f8cd71ec9274 sql 100 queries.sgml:2480
+WITH RECURSIVE t(n) AS (
+    SELECT 1
+  UNION ALL
+    SELECT n+1 FROM t
+)
+SELECT n FROM t LIMIT 100;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex a13656d23a3fe816
+@ee865ec9da82220f sql 74 queries.sgml:2543
+WITH w AS (
+    SELECT * FROM big_table
+)
+SELECT * FROM w WHERE key = 123;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 24f71fa29c90e209
+@dd531e8bc4a21357 sql 40 queries.sgml:2551
+SELECT * FROM big_table WHERE key = 123;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 00d361973b14f925
+@c46f1d439e27ed8f sql 115 queries.sgml:2557
+WITH w AS (
+    SELECT * FROM big_table
+)
+SELECT * FROM w AS w1 JOIN w AS w2 ON w1.key = w2.ref
+WHERE w2.key = 123;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 2cc1213e2763ea56
+@bdc6037e3d8ca479 sql 132 queries.sgml:2568
+WITH w AS NOT MATERIALIZED (
+    SELECT * FROM big_table
+)
+SELECT * FROM w AS w1 JOIN w AS w2 ON w1.key = w2.ref
+WHERE w2.key = 123;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 4c1181a628aee447
+@2a1e4dcfcad111a4 sql 130 queries.sgml:2582
+WITH w AS (
+    SELECT key, very_expensive_function(val) AS f FROM some_table
+)
+SELECT * FROM w AS w1 JOIN w AS w2 ON w1.f = w2.f;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex bd83839b1d95a019
+@00e376d1c7ba4820 sql 189 queries.sgml:2613
+WITH moved_rows AS (
+    DELETE FROM products
+    WHERE
+        "date" >= '2010-10-01' AND
+        "date" < '2010-11-01'
+    RETURNING *
+)
+INSERT INTO products_log
+SELECT * FROM moved_rows;
+=ok
+~by pg
+~stmts INSERT|0|188
+~lex c6f80602694a7142
+@c7fcb8c4b5f85fc2 sql 50 queries.sgml:2655
+WITH t AS (
+    DELETE FROM foo
+)
+DELETE FROM bar;
+=ok
+~by pg
+~stmts DELETE|0|49
+~lex 4073de8db0cea0f3
+@cd9a639856ae6cd9 sql 294 queries.sgml:2672
+WITH RECURSIVE included_parts(sub_part, part) AS (
+    SELECT sub_part, part FROM parts WHERE part = 'our_product'
+  UNION ALL
+    SELECT p.sub_part, p.part
+    FROM included_parts pr, parts p
+    WHERE p.part = pr.sub_part
+)
+DELETE FROM parts
+  WHERE part IN (SELECT part FROM included_parts);
+=ok
+~by pg
+~stmts DELETE|0|293
+~lex f0b43883c79aa20d
+@e0f998eff4f7e7c0 sql 98 queries.sgml:2708
+WITH t AS (
+    UPDATE products SET price = price * 1.05
+    RETURNING *
+)
+SELECT * FROM products;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex a4816dd7a2f298ac
+@b2cc2d5a8ff1baa6 sql 91 queries.sgml:2719
+WITH t AS (
+    UPDATE products SET price = price * 1.05
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 3e2fa9250c24ae26

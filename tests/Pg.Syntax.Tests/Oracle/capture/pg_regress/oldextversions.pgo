@@ -1,0 +1,103 @@
+#pgo v1 source=capture:pg_regress/oldextversions
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@67763dae4937521b sql 27 top:1
+DROP EXTENSION pageinspect;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|26
+~lex de1eb09626f61f53
+@95432aa68f1f0b7e sql 43 top:2
+CREATE EXTENSION pageinspect VERSION '1.8';
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|42
+~lex eee8dfbb38d34308
+@490cfae90162175c sql 36 top:7
+CREATE TABLE test1 (a int8, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 429309a2dc06855d
+@4928413532d5c3fc sql 53 top:8
+INSERT INTO test1 VALUES (72057594037927937, 'text');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex c35d6c23f488a49c
+@275ac4bdf44ed11b sql 56 top:10
+SELECT octet_length(get_raw_page('test1', 0)) AS main_0;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f9f456cab5177a58
+@720c8fadd17703b2 sql 64 top:11
+SELECT octet_length(get_raw_page('test1', 'main', 0)) AS main_0;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f4852fecbfc49984
+@ca00fc770cec18d1 sql 85 top:12
+SELECT page_checksum(get_raw_page('test1', 0), 0) IS NOT NULL AS silly_checksum_test;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 0c148b4e79c490d5
+@e5fcc4b9e86fd6bb sql 44 top:15
+ALTER EXTENSION pageinspect UPDATE TO '1.9';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|43
+~lex d06785971f7147b6
+@730334d2663a0374 sql 576 top:17
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname OPERATOR(pg_catalog.~) '^(page_header)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|575
+~lex 31e27f0f94354415
+@1af9c549a473d7f5 sql 68 top:18
+SELECT pagesize, version FROM page_header(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 97fe203d8d21924b
+@2d817151894fb0b9 sql 45 top:19
+ALTER EXTENSION pageinspect UPDATE TO '1.11';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|44
+~lex 6b2fea6aaf607171
+@bfcc260ea27588fd sql 55 top:22
+CREATE INDEX test_1_a_brin_idx ON test1 USING BRIN (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex 03bed62f9568512c
+@fec14a501e61e94a sql 89 top:23
+SELECT * FROM brin_page_items(get_raw_page('test_1_a_brin_idx', 2), 'test_1_a_brin_idx');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 95d653ba2c7b044c
+@c4eca82573806a00 sql 45 top:24
+ALTER EXTENSION pageinspect UPDATE TO '1.12';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|44
+~lex 54b706419996b813

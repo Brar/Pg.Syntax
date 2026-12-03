@@ -1,0 +1,1307 @@
+#pgo v1 source=pg:contrib/intarray/intarray--1.2.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a0d79f2281387cf4 sql 12283 intarray--1.2.sql:1 script
+/* contrib/intarray/intarray--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- Create the user-defined type for the 1-D integer arrays (_int4)
+--
+
+-- Query type
+CREATE FUNCTION bqarr_in(cstring)
+RETURNS query_int
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION bqarr_out(query_int)
+RETURNS cstring
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE query_int (
+	INTERNALLENGTH = -1,
+	INPUT = bqarr_in,
+	OUTPUT = bqarr_out
+);
+
+--only for debug
+CREATE FUNCTION querytree(query_int)
+RETURNS text
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+
+CREATE FUNCTION boolop(_int4, query_int)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION boolop(_int4, query_int) IS 'boolean operation with array';
+
+CREATE FUNCTION rboolop(query_int, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION rboolop(query_int, _int4) IS 'boolean operation with array';
+
+CREATE FUNCTION _int_matchsel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE OPERATOR @@ (
+	LEFTARG = _int4,
+	RIGHTARG = query_int,
+	PROCEDURE = boolop,
+	COMMUTATOR = '~~',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+
+CREATE OPERATOR ~~ (
+	LEFTARG = query_int,
+	RIGHTARG = _int4,
+	PROCEDURE = rboolop,
+	COMMUTATOR = '@@',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+
+
+--
+-- External C-functions for R-tree methods
+--
+
+-- Comparison methods
+
+CREATE FUNCTION _int_contains(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_contains(_int4, _int4) IS 'contains';
+
+CREATE FUNCTION _int_contained(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_contained(_int4, _int4) IS 'contained in';
+
+CREATE FUNCTION _int_overlap(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_overlap(_int4, _int4) IS 'overlaps';
+
+CREATE FUNCTION _int_same(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_same(_int4, _int4) IS 'same as';
+
+CREATE FUNCTION _int_different(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_different(_int4, _int4) IS 'different';
+
+-- support routines for indexing
+
+CREATE FUNCTION _int_union(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_inter(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_overlap_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contains_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contained_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_overlap_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contains_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contained_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+--
+-- OPERATORS
+--
+
+CREATE OPERATOR && (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_overlap,
+	COMMUTATOR = '&&',
+	RESTRICT = _int_overlap_sel,
+	JOIN = _int_overlap_joinsel
+);
+
+--CREATE OPERATOR = (
+--	LEFTARG = _int4,
+--	RIGHTARG = _int4,
+--	PROCEDURE = _int_same,
+--	COMMUTATOR = '=',
+--	NEGATOR = '<>',
+--	RESTRICT = eqsel,
+--	JOIN = eqjoinsel,
+--	SORT1 = '<',
+--	SORT2 = '<'
+--);
+
+--CREATE OPERATOR <> (
+--	LEFTARG = _int4,
+--	RIGHTARG = _int4,
+--	PROCEDURE = _int_different,
+--	COMMUTATOR = '<>',
+--	NEGATOR = '=',
+--	RESTRICT = neqsel,
+--	JOIN = neqjoinsel
+--);
+
+CREATE OPERATOR @> (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '<@',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+
+CREATE OPERATOR <@ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@>',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+
+-- obsolete:
+CREATE OPERATOR @ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '~',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+
+CREATE OPERATOR ~ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+
+--------------
+CREATE FUNCTION intset(int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION icount(_int4)
+RETURNS int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR # (
+	RIGHTARG = _int4,
+	PROCEDURE = icount
+);
+
+CREATE FUNCTION sort(_int4, text)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort_asc(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort_desc(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION uniq(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION idx(_int4, int4)
+RETURNS int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR # (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = idx
+);
+
+CREATE FUNCTION subarray(_int4, int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION subarray(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION intarray_push_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_push_elem
+);
+
+CREATE FUNCTION intarray_push_array(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = +,
+	PROCEDURE = intarray_push_array
+);
+
+CREATE FUNCTION intarray_del_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_del_elem
+);
+
+CREATE FUNCTION intset_union_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intset_union_elem
+);
+
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = |,
+	PROCEDURE = _int_union
+);
+
+CREATE FUNCTION intset_subtract(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = intset_subtract
+);
+
+CREATE OPERATOR & (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = &,
+	PROCEDURE = _int_inter
+);
+--------------
+
+-- define the GiST support methods
+CREATE FUNCTION g_int_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_compress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_decompress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_union(internal, internal)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_same(_int4, _int4, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+
+-- Create the operator class for indexing
+
+CREATE OPERATOR CLASS gist__int_ops
+DEFAULT FOR TYPE _int4 USING gist AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_int_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_int_union (internal, internal),
+	FUNCTION	3	g_int_compress (internal),
+	FUNCTION	4	g_int_decompress (internal),
+	FUNCTION	5	g_int_penalty (internal, internal, internal),
+	FUNCTION	6	g_int_picksplit (internal, internal),
+	FUNCTION	7	g_int_same (_int4, _int4, internal);
+
+
+---------------------------------------------
+-- intbig
+---------------------------------------------
+-- define the GiST support methods
+
+CREATE FUNCTION _intbig_in(cstring)
+RETURNS intbig_gkey
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _intbig_out(intbig_gkey)
+RETURNS cstring
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE intbig_gkey (
+        INTERNALLENGTH = -1,
+        INPUT = _intbig_in,
+        OUTPUT = _intbig_out
+);
+
+CREATE FUNCTION g_intbig_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_compress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_decompress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_union(internal, internal)
+RETURNS intbig_gkey
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_same(intbig_gkey, intbig_gkey, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- register the opclass for indexing (not as default)
+
+CREATE OPERATOR CLASS gist__intbig_ops
+FOR TYPE _int4 USING gist
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_intbig_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_intbig_union (internal, internal),
+	FUNCTION	3	g_intbig_compress (internal),
+	FUNCTION	4	g_intbig_decompress (internal),
+	FUNCTION	5	g_intbig_penalty (internal, internal, internal),
+	FUNCTION	6	g_intbig_picksplit (internal, internal),
+	FUNCTION	7	g_intbig_same (intbig_gkey, intbig_gkey, internal),
+	STORAGE		intbig_gkey;
+
+--GIN
+
+CREATE FUNCTION ginint4_queryextract(_int4, internal, int2, internal, internal, internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ginint4_consistent(internal, int2, _int4, int4, internal, internal, internal, internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR CLASS gin__int_ops
+FOR TYPE _int4 USING gin
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	btint4cmp (int4, int4),
+	FUNCTION	2	ginarrayextract (anyarray, internal, internal),
+	FUNCTION	3	ginint4_queryextract (_int4, internal, int2, internal, internal, internal, internal),
+	FUNCTION	4	ginint4_consistent (internal, int2, _int4, int4, internal, internal, internal, internal),
+	STORAGE		int4;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|207|322;CREATE FUNCTION|325|441;CREATE TYPE|444|530;CREATE FUNCTION|550|663;CREATE FUNCTION|667|784;COMMENT|787|865;CREATE FUNCTION|868|986;COMMENT|989|1068;CREATE FUNCTION|1071|1210;CREATE OPERATOR|1213|1364;CREATE OPERATOR|1367|1519;CREATE FUNCTION|1596|1716;COMMENT|1719|1780;CREATE FUNCTION|1783|1904;COMMENT|1907|1973;CREATE FUNCTION|1976|2095;COMMENT|2098|2158;CREATE FUNCTION|2161|2277;COMMENT|2280|2336;CREATE FUNCTION|2339|2460;COMMENT|2463|2526;CREATE FUNCTION|2563|2681;CREATE FUNCTION|2684|2802;CREATE FUNCTION|2805|2947;CREATE FUNCTION|2950|3093;CREATE FUNCTION|3096|3240;CREATE FUNCTION|3243|3400;CREATE FUNCTION|3403|3561;CREATE FUNCTION|3564|3723;CREATE OPERATOR|3746|3911;CREATE OPERATOR|4306|4474;CREATE OPERATOR|4477|4648;CREATE OPERATOR|4664|4830;CREATE OPERATOR|4833|5002;CREATE FUNCTION|5020|5126;CREATE FUNCTION|5129|5235;CREATE OPERATOR|5238|5298;CREATE FUNCTION|5301|5412;CREATE FUNCTION|5415|5520;CREATE FUNCTION|5523|5632;CREATE FUNCTION|5635|5745;CREATE FUNCTION|5748|5853;CREATE FUNCTION|5856|5965;CREATE OPERATOR|5968|6042;CREATE FUNCTION|6045|6166;CREATE FUNCTION|6169|6284;CREATE FUNCTION|6287|6412;CREATE OPERATOR|6415|6504;CREATE FUNCTION|6507|6634;CREATE OPERATOR|6637|6745;CREATE FUNCTION|6748|6872;CREATE OPERATOR|6875|6963;CREATE FUNCTION|6966|7090;CREATE OPERATOR|7093|7181;CREATE OPERATOR|7184|7283;CREATE FUNCTION|7286|7409;CREATE OPERATOR|7412|7499;CREATE OPERATOR|7502|7601;CREATE FUNCTION|7654|7801;CREATE FUNCTION|7804|7925;CREATE FUNCTION|7928|8051;CREATE FUNCTION|8054|8192;CREATE FUNCTION|8195|8327;CREATE FUNCTION|8330|8455;CREATE FUNCTION|8458|8589;CREATE OPERATOR CLASS|8636|9215;CREATE FUNCTION|9357|9476;CREATE FUNCTION|9479|9599;CREATE TYPE|9602|9715;CREATE FUNCTION|9718|9868;CREATE FUNCTION|9871|9995;CREATE FUNCTION|9998|10124;CREATE FUNCTION|10127|10268;CREATE FUNCTION|10271|10406;CREATE FUNCTION|10409|10543;CREATE FUNCTION|10546|10692;CREATE OPERATOR CLASS|10750|11380;CREATE FUNCTION|11390|11570;CREATE FUNCTION|11573|11753;CREATE OPERATOR CLASS|11756|12281
+~lex ff89a77e50364c66
+@9565d294a98780a6 sql 116 intarray--1.2.sql:11
+CREATE FUNCTION bqarr_in(cstring)
+RETURNS query_int
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 38d1104acb4637d7
+@217ff4718f535684 sql 117 intarray--1.2.sql:16
+CREATE FUNCTION bqarr_out(query_int)
+RETURNS cstring
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex dc997be6d36b8d77
+@8df4f6bd169a93c3 sql 87 intarray--1.2.sql:21
+CREATE TYPE query_int (
+	INTERNALLENGTH = -1,
+	INPUT = bqarr_in,
+	OUTPUT = bqarr_out
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|86
+~lex 5ccef45246d4d581
+@5cc93dac27e434ec sql 114 intarray--1.2.sql:28
+CREATE FUNCTION querytree(query_int)
+RETURNS text
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 871fe0e8c9eadcda
+@701d672acaccd870 sql 118 intarray--1.2.sql:34
+CREATE FUNCTION boolop(_int4, query_int)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex 035a13c0e2cf8d6e
+@2d0fd4e8f31a3e71 sql 79 intarray--1.2.sql:39
+COMMENT ON FUNCTION boolop(_int4, query_int) IS 'boolean operation with array';
+=ok
+~by pg
+~stmts COMMENT|0|78
+~lex cd2a134a4a121c3d
+@2664085854871356 sql 119 intarray--1.2.sql:41
+CREATE FUNCTION rboolop(query_int, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|118
+~lex d626cf418ae1ff3f
+@28c3df1863869583 sql 80 intarray--1.2.sql:46
+COMMENT ON FUNCTION rboolop(query_int, _int4) IS 'boolean operation with array';
+=ok
+~by pg
+~stmts COMMENT|0|79
+~lex 8c8400ad63bed500
+@75374a99f3c9ce47 sql 140 intarray--1.2.sql:48
+CREATE FUNCTION _int_matchsel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex cf7edca40f518456
+@bcfbc8ddcd9fe42e sql 152 intarray--1.2.sql:53
+CREATE OPERATOR @@ (
+	LEFTARG = _int4,
+	RIGHTARG = query_int,
+	PROCEDURE = boolop,
+	COMMUTATOR = '~~',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|151
+~lex f913491d5ef91fb0
+@686a72a09e37a009 sql 153 intarray--1.2.sql:62
+CREATE OPERATOR ~~ (
+	LEFTARG = query_int,
+	RIGHTARG = _int4,
+	PROCEDURE = rboolop,
+	COMMUTATOR = '@@',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|152
+~lex 22ca6af45a39197c
+@824d199dc1292fde sql 121 intarray--1.2.sql:78
+CREATE FUNCTION _int_contains(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex f3550454be913a54
+@b37606cfd1a50a9c sql 62 intarray--1.2.sql:83
+COMMENT ON FUNCTION _int_contains(_int4, _int4) IS 'contains';
+=ok
+~by pg
+~stmts COMMENT|0|61
+~lex d97cd05ff084565b
+@08e1575e6a290085 sql 122 intarray--1.2.sql:85
+CREATE FUNCTION _int_contained(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex 854d22db3846abaf
+@a871e1a60a1da2b1 sql 67 intarray--1.2.sql:90
+COMMENT ON FUNCTION _int_contained(_int4, _int4) IS 'contained in';
+=ok
+~by pg
+~stmts COMMENT|0|66
+~lex a93a651b501b02d7
+@7070faf65c5fa954 sql 120 intarray--1.2.sql:92
+CREATE FUNCTION _int_overlap(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex 4286100e1141785e
+@7d02f3507f6c8061 sql 61 intarray--1.2.sql:97
+COMMENT ON FUNCTION _int_overlap(_int4, _int4) IS 'overlaps';
+=ok
+~by pg
+~stmts COMMENT|0|60
+~lex abcc93a793a969c3
+@d294518ab24bf909 sql 117 intarray--1.2.sql:99
+CREATE FUNCTION _int_same(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex 792ac3e4b1b33c12
+@af84eb2181d8d08b sql 57 intarray--1.2.sql:104
+COMMENT ON FUNCTION _int_same(_int4, _int4) IS 'same as';
+=ok
+~by pg
+~stmts COMMENT|0|56
+~lex 09f5191dbaaaa128
+@077dfae3e713c839 sql 122 intarray--1.2.sql:106
+CREATE FUNCTION _int_different(_int4, _int4)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex f833bea396812e03
+@74fa5dfd5304014c sql 64 intarray--1.2.sql:111
+COMMENT ON FUNCTION _int_different(_int4, _int4) IS 'different';
+=ok
+~by pg
+~stmts COMMENT|0|63
+~lex 0f0e01f8a974b823
+@3cb2a2f3c6a09162 sql 119 intarray--1.2.sql:115
+CREATE FUNCTION _int_union(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|118
+~lex 34f1cb122f7dcdd2
+@3c192599a7e2e17b sql 119 intarray--1.2.sql:120
+CREATE FUNCTION _int_inter(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|118
+~lex f2580e8db973253a
+@7eac81721210a687 sql 143 intarray--1.2.sql:125
+CREATE FUNCTION _int_overlap_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex 3cf91744eb63bd9d
+@0a2770b197a78d37 sql 144 intarray--1.2.sql:130
+CREATE FUNCTION _int_contains_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex 093076b97b1db984
+@57ceacc347740343 sql 145 intarray--1.2.sql:135
+CREATE FUNCTION _int_contained_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex e9978b25ad4c321d
+@c090e0241ccd884e sql 158 intarray--1.2.sql:140
+CREATE FUNCTION _int_overlap_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|157
+~lex cf512996088a6d96
+@9e68ca4ac0147012 sql 159 intarray--1.2.sql:145
+CREATE FUNCTION _int_contains_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex 16e3788b55d224fc
+@fbba2ba155b1e374 sql 160 intarray--1.2.sql:150
+CREATE FUNCTION _int_contained_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/intarray'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 09dc73d98f055435
+@8cc3dabfe1092bd6 sql 166 intarray--1.2.sql:159
+CREATE OPERATOR && (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_overlap,
+	COMMUTATOR = '&&',
+	RESTRICT = _int_overlap_sel,
+	JOIN = _int_overlap_joinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|165
+~lex 9b586db3aa364c34
+@28d4bb218c5bcb47 sql 169 intarray--1.2.sql:190
+CREATE OPERATOR @> (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '<@',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|168
+~lex 405f1d6dc7bb848b
+@864ca042a4ebb20b sql 172 intarray--1.2.sql:199
+CREATE OPERATOR <@ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@>',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|171
+~lex a235d646401cbeb5
+@662c8f1916fc33a9 sql 167 intarray--1.2.sql:209
+CREATE OPERATOR @ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '~',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|166
+~lex 6a6eec698d80cf65
+@01bd45471a7b81b8 sql 170 intarray--1.2.sql:218
+CREATE OPERATOR ~ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|169
+~lex 9ad468c90e90e950
+@e5445d632d3f09c8 sql 107 intarray--1.2.sql:228
+CREATE FUNCTION intset(int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 60dd55417f700743
+@f915b307af20a254 sql 107 intarray--1.2.sql:233
+CREATE FUNCTION icount(_int4)
+RETURNS int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 177dab6d5b080f4b
+@b09613117e6fcfb9 sql 61 intarray--1.2.sql:238
+CREATE OPERATOR # (
+	RIGHTARG = _int4,
+	PROCEDURE = icount
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|60
+~lex 1dcecf09ea796148
+@5f8f30d26f86d9b3 sql 112 intarray--1.2.sql:243
+CREATE FUNCTION sort(_int4, text)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex cc2d4988eba48c0b
+@222c7e67daba6162 sql 106 intarray--1.2.sql:248
+CREATE FUNCTION sort(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex 00aeaa4c41980611
+@57a17aaa2fc4f2f8 sql 110 intarray--1.2.sql:253
+CREATE FUNCTION sort_asc(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex f70d3687aff7e54e
+@5b69f5b90903c3d1 sql 111 intarray--1.2.sql:258
+CREATE FUNCTION sort_desc(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|110
+~lex c2cabec734009295
+@56504ed68843e22e sql 106 intarray--1.2.sql:263
+CREATE FUNCTION uniq(_int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex 361186e7be77f331
+@efcaafd683eb0fd6 sql 110 intarray--1.2.sql:268
+CREATE FUNCTION idx(_int4, int4)
+RETURNS int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 9327490b21e6ecb4
+@b123c12a4e84a29f sql 75 intarray--1.2.sql:273
+CREATE OPERATOR # (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = idx
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|74
+~lex e9ff151878dd17dc
+@a46e0720a5df8cc2 sql 122 intarray--1.2.sql:279
+CREATE FUNCTION subarray(_int4, int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex cf4d54b3fc3da83a
+@627fef8988fe721f sql 116 intarray--1.2.sql:284
+CREATE FUNCTION subarray(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 48a2c37e134cf431
+@bc6a4c75ae39e9ad sql 126 intarray--1.2.sql:289
+CREATE FUNCTION intarray_push_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex aa4a049eec364691
+@85313df4b1736fc5 sql 90 intarray--1.2.sql:294
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_push_elem
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|89
+~lex 1973394366decdbe
+@c33e7aeaa360b9cc sql 128 intarray--1.2.sql:300
+CREATE FUNCTION intarray_push_array(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex c0c52da566519553
+@569e65c371f13845 sql 109 intarray--1.2.sql:305
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = +,
+	PROCEDURE = intarray_push_array
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|108
+~lex 6bae9d31a4f6f235
+@7a799a145cc6b258 sql 125 intarray--1.2.sql:312
+CREATE FUNCTION intarray_del_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 131a2eeeb27c8989
+@1ae6ae4d2125bbda sql 89 intarray--1.2.sql:317
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_del_elem
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|88
+~lex d9b29c1e44a24fb7
+@b56265959c19910b sql 125 intarray--1.2.sql:323
+CREATE FUNCTION intset_union_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 6fffb230bafb19d4
+@bbd5fef00eb488a2 sql 89 intarray--1.2.sql:328
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intset_union_elem
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|88
+~lex 50b6dda8a07d1225
+@5f1a2a60df544d6e sql 100 intarray--1.2.sql:334
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = |,
+	PROCEDURE = _int_union
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|99
+~lex 54420a8cd96cb61b
+@838942efa47798a0 sql 124 intarray--1.2.sql:341
+CREATE FUNCTION intset_subtract(_int4, _int4)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 0ce221bab6561008
+@d50b66a7aeedc0ae sql 88 intarray--1.2.sql:346
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = intset_subtract
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|87
+~lex ff98d67f3275e4fe
+@fc1567c5ebfd7881 sql 100 intarray--1.2.sql:352
+CREATE OPERATOR & (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = &,
+	PROCEDURE = _int_inter
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|99
+~lex 3d91d1dc0ebc6438
+@cd92ad04a272d7de sql 148 intarray--1.2.sql:361
+CREATE FUNCTION g_int_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|147
+~lex 86e3f7e48ada16f9
+@27ab508154615afa sql 122 intarray--1.2.sql:366
+CREATE FUNCTION g_int_compress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex 8dd59feee094e5a8
+@350256f2388520a3 sql 124 intarray--1.2.sql:371
+CREATE FUNCTION g_int_decompress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex cf74895f3d4c9bbb
+@351a5557ab1b4f13 sql 139 intarray--1.2.sql:376
+CREATE FUNCTION g_int_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex ddbaea85eea518a4
+@a9d2cc93ff8bcb51 sql 133 intarray--1.2.sql:381
+CREATE FUNCTION g_int_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex 17e1436c5f5ec460
+@2d0deb701a2d275d sql 126 intarray--1.2.sql:386
+CREATE FUNCTION g_int_union(internal, internal)
+RETURNS _int4
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex b78538d07f187744
+@9e5476ecfeac7b29 sql 132 intarray--1.2.sql:391
+CREATE FUNCTION g_int_same(_int4, _int4, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex ffb324e889ad4e8f
+@7e13cfb2924eea9c sql 580 intarray--1.2.sql:399
+CREATE OPERATOR CLASS gist__int_ops
+DEFAULT FOR TYPE _int4 USING gist AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_int_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_int_union (internal, internal),
+	FUNCTION	3	g_int_compress (internal),
+	FUNCTION	4	g_int_decompress (internal),
+	FUNCTION	5	g_int_penalty (internal, internal, internal),
+	FUNCTION	6	g_int_picksplit (internal, internal),
+	FUNCTION	7	g_int_same (_int4, _int4, internal);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|579
+~lex 8c4340c021c8e429
+@1b4915cdca0136fe sql 120 intarray--1.2.sql:422
+CREATE FUNCTION _intbig_in(cstring)
+RETURNS intbig_gkey
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex 41beb1115bf9cddb
+@06acedde9b845851 sql 121 intarray--1.2.sql:427
+CREATE FUNCTION _intbig_out(intbig_gkey)
+RETURNS cstring
+AS '$libdir/intarray'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex 0e31dea13bf746d9
+@aa389e34a1c65464 sql 114 intarray--1.2.sql:432
+CREATE TYPE intbig_gkey (
+        INTERNALLENGTH = -1,
+        INPUT = _intbig_in,
+        OUTPUT = _intbig_out
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|113
+~lex 9fdd5c3991364842
+@2ac100039aafeb98 sql 151 intarray--1.2.sql:438
+CREATE FUNCTION g_intbig_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|150
+~lex 7594cf2d387d2190
+@1aa337af88b9ca69 sql 125 intarray--1.2.sql:443
+CREATE FUNCTION g_intbig_compress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 8147e78ddfcdcc62
+@3b0ae3ccc6d011b8 sql 127 intarray--1.2.sql:448
+CREATE FUNCTION g_intbig_decompress(internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex 94af2124b27aa682
+@7aef6ab5eec5e78e sql 142 intarray--1.2.sql:453
+CREATE FUNCTION g_intbig_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 8074367a72584f2a
+@6d10cb73ad51c490 sql 136 intarray--1.2.sql:458
+CREATE FUNCTION g_intbig_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex 9a0030628ae6b7a9
+@a4fcdb70809d3d75 sql 135 intarray--1.2.sql:463
+CREATE FUNCTION g_intbig_union(internal, internal)
+RETURNS intbig_gkey
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex e73500b275826471
+@7f6076ce5d10608d sql 147 intarray--1.2.sql:468
+CREATE FUNCTION g_intbig_same(intbig_gkey, intbig_gkey, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 92dfdd03a4130b88
+@f90b599c18c10151 sql 631 intarray--1.2.sql:475
+CREATE OPERATOR CLASS gist__intbig_ops
+FOR TYPE _int4 USING gist
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_intbig_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_intbig_union (internal, internal),
+	FUNCTION	3	g_intbig_compress (internal),
+	FUNCTION	4	g_intbig_decompress (internal),
+	FUNCTION	5	g_intbig_penalty (internal, internal, internal),
+	FUNCTION	6	g_intbig_picksplit (internal, internal),
+	FUNCTION	7	g_intbig_same (intbig_gkey, intbig_gkey, internal),
+	STORAGE		intbig_gkey;
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|630
+~lex ffa791edbf1bfcd3
+@9ff8da875a4ffacf sql 181 intarray--1.2.sql:496
+CREATE FUNCTION ginint4_queryextract(_int4, internal, int2, internal, internal, internal, internal)
+RETURNS internal
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex 780a3a5303ab0853
+@de7fbadc6336254f sql 181 intarray--1.2.sql:501
+CREATE FUNCTION ginint4_consistent(internal, int2, _int4, int4, internal, internal, internal, internal)
+RETURNS bool
+AS '$libdir/intarray'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex b5553af17135d995
+@4e5c4b15aaba67e4 sql 526 intarray--1.2.sql:506
+CREATE OPERATOR CLASS gin__int_ops
+FOR TYPE _int4 USING gin
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	btint4cmp (int4, int4),
+	FUNCTION	2	ginarrayextract (anyarray, internal, internal),
+	FUNCTION	3	ginint4_queryextract (_int4, internal, int2, internal, internal, internal, internal),
+	FUNCTION	4	ginint4_consistent (internal, int2, _int4, int4, internal, internal, internal, internal),
+	STORAGE		int4;
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|525
+~lex e89e33d4dfb34537

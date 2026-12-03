@@ -1,0 +1,41 @@
+#pgo v1 source=capture:isolation/drop-owned-grant
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@034741dad2dab63b sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176884,176885}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 083716b0e8778feb
+@9cd78f8cb49f2293 sql 306 control connection top:2
+
+	CREATE ROLE regress_dropowned_role;
+	CREATE ROLE regress_dropowned_member;
+	CREATE ROLE regress_dropowned_grantor;
+	GRANT regress_dropowned_role TO regress_dropowned_grantor
+		WITH ADMIN OPTION;
+	SET ROLE regress_dropowned_grantor;
+	GRANT regress_dropowned_role TO regress_dropowned_member;
+	RESET ROLE;
+
+=ok
+~by pg
+~stmts CREATE ROLE|2|36;CREATE ROLE|39|75;CREATE ROLE|78|115;GRANT ROLE|118|195;SET|198|232;GRANT ROLE|235|291;RESET|294|304
+~lex 25caf62160de3e37
+@ac56a55d10575fc1 sql 111 control connection top:3
+
+	DROP ROLE regress_dropowned_member;
+	DROP ROLE regress_dropowned_grantor;
+	DROP ROLE regress_dropowned_role;
+
+=ok
+~by pg
+~stmts DROP ROLE|2|36;DROP ROLE|39|74;DROP ROLE|77|109
+~lex 3a8cc9a6af11b6a6
+@64b72773cd15c6d1 sql 40 s1 top:2
+DROP OWNED BY regress_dropowned_grantor;
+=ok
+~by pg
+~stmts DROP OWNED|0|39
+~lex 4048a9f8bf45e3b9

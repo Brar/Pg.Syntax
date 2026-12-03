@@ -1,0 +1,695 @@
+#pgo v1 source=capture:pg_regress/create_operator
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@afbc5050837c0bba sql 107 top:1
+CREATE OPERATOR ## (
+   leftarg = path,
+   rightarg = path,
+   function = path_inter,
+   commutator = ##
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|106
+~lex 99696feecdb5de7e
+@69bcc4b5a53ff2c8 sql 80 top:2
+CREATE OPERATOR @#@ (
+   rightarg = int8,		-- prefix
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|79
+~lex af6cc902dcb4f72b
+@fe2a346f3e3b23ce sql 109 top:3
+CREATE OPERATOR #%# (
+   leftarg = int8,		-- fail, postfix is no longer supported
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|108
+~lex 2b369109424ab895
+@66c275daea7bbfd8 sql 14 top:4
+SELECT @#@ 24;
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex a2fa9403b59c6b08
+@bc9bc1c7a0d4d5e7 sql 17 top:5
+select @@##@@ 24;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 291faddac57cbd08
+@c961793aa330804a sql 29 top:6
+set search_path = pg_catalog;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 5117cfb50f450bae
+@7a6e9d090551f2e0 sql 14 top:7
+select @#@ 24;
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex a2fa9403b59c6b08
+@3a4ff8885ad21ce1 sql 18 top:8
+reset search_path;
+=ok
+~by pg
+~stmts RESET|0|17
+~lex 270920ccd259b8e8
+@8e697d9d9dd63aea sql 16 top:9
+select @#@ 24.0;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 90637ea2fa31998c
+@badd06f0dee752c4 sql 56 top:10
+COMMENT ON OPERATOR ###### (NONE, int4) IS 'bad prefix';
+=ok
+~by pg
+~stmts COMMENT|0|55
+~lex d3c2bca3b028c6c5
+@8624503a1bfe4db6 sql 57 top:11
+COMMENT ON OPERATOR ###### (int4, NONE) IS 'bad postfix';
+=ok
+~by pg
+~stmts COMMENT|0|56
+~lex e6d58c6ebd0ccdab
+@e28e452419be1729 sql 55 top:12
+COMMENT ON OPERATOR ###### (int4, int8) IS 'bad infix';
+=ok
+~by pg
+~stmts COMMENT|0|54
+~lex d941513fba01d66e
+@208836c71d06bb4d sql 34 top:13
+DROP OPERATOR ###### (NONE, int4);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex 4f6a77554a7fd282
+@fa47501ad00bf8e9 sql 34 top:14
+DROP OPERATOR ###### (int4, NONE);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex e7d9271e47df826e
+@1edea75f9d8b3d03 sql 34 top:15
+DROP OPERATOR ###### (int4, int8);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex 0439b8e270fd58e3
+@b4214ab5038911ee sql 68 top:16
+CREATE OPERATOR => (
+   rightarg = int8,
+   procedure = factorial
+);
+=err 42601 17 syntax error at or near "=>"
+~by pg
+~lex e6bfc8c53df15745
+~src scanner_yyerror
+@fddc9a5f9e88f7f0 sql 69 top:17
+CREATE OPERATOR !=- (
+   rightarg = int8,
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|68
+~lex e61a39b6b42460b1
+@7fd2b013477f9fdb sql 14 top:18
+SELECT !=- 10;
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex eae44634d12ce6b4
+@f40865e0935b4ae5 sql 14 top:19
+SELECT 10 !=-;
+=err 42601 14 syntax error at or near ";"
+~by pg
+~lex 4b31460da0c721a6
+~src scanner_yyerror
+@4f2ebb3886bade55 sql 30 top:20
+SELECT 2 !=/**/ 1, 2 !=/**/ 2;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex a8eeb78137e9778f
+@f4a9ad04140d755c sql 48 top:21
+SELECT 2 !=-- comment to be removed by psql
+  1;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex c8cd6f61e48e1175
+@c4d94b27b1f7494a sql 164 top:22
+DO $$ -- use DO to protect -- from psql
+  declare r boolean;
+  begin
+    execute $e$ select 2 !=-- comment
+      1 $e$ into r;
+    raise info 'r = %', r;
+  end;
+$$;
+=ok
+~by pg
+~stmts DO|0|163
+~lex 1f43b06a4c606360
+@caef15d173c913ac expr 37 nested:24
+$e$ select 2 !=-- comment
+      1 $e$
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex c121f3a1c9d43acd
+@abf8a8b3eb81787f sql 31 nested:27
+ select 2 !=-- comment
+      1 
+=ok
+~by pg
+~stmts SELECT|1|31
+~lex 40646dd4d907fc28
+@f4f41dae34c3eb49 sql 32 top:29
+SELECT true<>-1 BETWEEN 1 AND 1;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex da9dc5d3507177af
+@104e196daa232994 sql 36 top:30
+SELECT false<>/**/1 BETWEEN 1 AND 1;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 5df0f7e0f5ac1912
+@3649bfcb4b997693 sql 33 top:31
+SELECT false<=-1 BETWEEN 1 AND 1;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 435c46972be40f82
+@a336e84b67cdf57e sql 33 top:32
+SELECT false>=-1 BETWEEN 1 AND 1;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 98b476debeaf7c25
+@e79f03cdedcaaea4 sql 36 top:33
+SELECT 2<=/**/3, 3>=/**/2, 2<>/**/3;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex db2495b857389953
+@f06adb6ba67fa584 sql 36 top:34
+SELECT 3<=/**/2, 2>=/**/3, 2<>/**/2;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 06e333390b221f6a
+@a699cb46768c3a45 sql 28 top:36
+CREATE ROLE regress_rol_op1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex cbb2aed3d584a481
+@ab11f38c3501275a sql 25 top:37
+CREATE SCHEMA schema_op1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|24
+~lex 9641e98b9832236b
+@2d56f55862bc631f sql 43 top:38
+GRANT USAGE ON SCHEMA schema_op1 TO PUBLIC;
+=ok
+~by pg
+~stmts GRANT|0|42
+~lex b2693762e64dadf5
+@1af1fe248ed13bae sql 55 top:39
+REVOKE USAGE ON SCHEMA schema_op1 FROM regress_rol_op1;
+=ok
+~by pg
+~stmts REVOKE|0|54
+~lex 351c1977d78f487e
+@0782e079135b2941 sql 25 top:40
+SET ROLE regress_rol_op1;
+=ok
+~by pg
+~stmts SET|0|24
+~lex e55d42ee46781282
+@0c23c994c5428718 sql 80 top:41
+CREATE OPERATOR schema_op1.#*# (
+   rightarg = int8,
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|79
+~lex 1c2aa7f97ef452c3
+@211d51e4327f839b sql 74 top:44
+CREATE OPERATOR #*# (
+   leftarg = SETOF int8,
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|73
+~lex dfbd5cf9d89a0672
+@42a32631d3f1ef1c sql 75 top:47
+CREATE OPERATOR #*# (
+   rightarg = SETOF int8,
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|74
+~lex 5670ce5ea3435e75
+@026812ab3a48da8a sql 126 top:50
+CREATE OR REPLACE FUNCTION fn_op2(boolean, boolean)
+RETURNS boolean AS $$
+    SELECT NULL::BOOLEAN;
+$$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex e455d8c5c8e2d523
+@cc69eab9065f5a53 sql 27 nested:51
+
+    SELECT NULL::BOOLEAN;
+
+=ok
+~by pg
+~stmts SELECT|5|25
+~lex bf47abe1c8b8581c
+@b87f9dcaeaefeb59 sql 237 top:52
+CREATE OPERATOR ===== (
+    LEFTARG = boolean,
+    RIGHTARG = boolean,
+    PROCEDURE = fn_op2,
+    COMMUTATOR = =====,
+    NEGATOR = !====,
+    RESTRICT = contsel,
+    JOIN = contjoinsel,
+    SORT1, SORT2, LTCMP, GTCMP, HASHES, MERGES
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|236
+~lex 591377b658905ef6
+@2c306040afa3d451 sql 152 top:53
+SELECT oprname, oprcode, oprresult::regtype,
+       oprcom::regoper, oprnegate::regoper
+FROM pg_operator WHERE oprname IN ('=====', '!====') ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex a0c6c56e00186e97
+@0c614f309386285f sql 189 top:54
+CREATE OPERATOR !==== (
+    LEFTARG = boolean,
+    RIGHTARG = boolean,
+    PROCEDURE = fn_op2,
+    COMMUTATOR = !====
+    -- notice we leave NEGATOR to be inferred from the prior command
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|188
+~lex 1b5f5b88887405df
+@6f817821aa7f3685 sql 93 top:57
+CREATE OPERATOR #@%# (
+   rightarg = int8,
+   procedure = factorial,
+   invalid_att = int8
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|92
+~lex cc90697c354cf28f
+@80ba4a4011446c3c sql 50 top:58
+CREATE OPERATOR #@%# (
+   procedure = factorial
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|49
+~lex acea444d8967d3b6
+@0c102be58b882076 sql 44 top:59
+CREATE OPERATOR #@%# (
+   rightarg = int8
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|43
+~lex e8423ca362e62c31
+@5945986e7689a165 sql 28 top:61
+CREATE ROLE regress_rol_op3;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex d00d888e619af48c
+@76ee8603700c3da8 sql 55 top:62
+CREATE TYPE type_op3 AS ENUM ('new', 'open', 'closed');
+=ok
+~by pg
+~stmts CREATE TYPE|0|54
+~lex 6b1bf96cd8a56791
+@04156dfeb5c91289 sql 107 top:63
+CREATE FUNCTION fn_op3(type_op3, int8)
+RETURNS int8 AS $$
+    SELECT NULL::int8;
+$$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 3d0c047d3d525805
+@d227c107ac493ee7 sql 24 nested:64
+
+    SELECT NULL::int8;
+
+=ok
+~by pg
+~stmts SELECT|5|22
+~lex c079a2d1e8015dfa
+@9d764148646af124 sql 51 top:65
+REVOKE USAGE ON TYPE type_op3 FROM regress_rol_op3;
+=ok
+~by pg
+~stmts REVOKE|0|50
+~lex e1d4aace174e0b22
+@687e5d9bf7a36e7c sql 42 top:66
+REVOKE USAGE ON TYPE type_op3 FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|41
+~lex 432cdac8544edd8d
+@41760101bd7671c9 sql 25 top:67
+SET ROLE regress_rol_op3;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 1e0b9a8e683adac7
+@4aa83f5915adfe18 sql 89 top:68
+CREATE OPERATOR #*# (
+   leftarg = type_op3,
+   rightarg = int8,
+   procedure = fn_op3
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|88
+~lex 7c734513d02c292f
+@d5dc85c0965b2c83 sql 28 top:71
+CREATE ROLE regress_rol_op4;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex d6ebe432c3d102c7
+@f3a10dfdc6475170 sql 55 top:72
+CREATE TYPE type_op4 AS ENUM ('new', 'open', 'closed');
+=ok
+~by pg
+~stmts CREATE TYPE|0|54
+~lex 9ffcfb294841a868
+@92e13e47aafad51e sql 107 top:73
+CREATE FUNCTION fn_op4(int8, type_op4)
+RETURNS int8 AS $$
+    SELECT NULL::int8;
+$$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 198458817839b136
+@ad8b26f0d876997a sql 51 top:75
+REVOKE USAGE ON TYPE type_op4 FROM regress_rol_op4;
+=ok
+~by pg
+~stmts REVOKE|0|50
+~lex 1461768f78258d3c
+@519ee8954e59b161 sql 42 top:76
+REVOKE USAGE ON TYPE type_op4 FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|41
+~lex 6cbe755d6a6d280c
+@42d1a8e23dd8aac9 sql 25 top:77
+SET ROLE regress_rol_op4;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 88d402d4908c5c58
+@3715b33859c89695 sql 89 top:78
+CREATE OPERATOR #*# (
+   leftarg = int8,
+   rightarg = type_op4,
+   procedure = fn_op4
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|88
+~lex addb8fd0ec2aeaf1
+@82357e5c4b4e7d4c sql 28 top:81
+CREATE ROLE regress_rol_op5;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex b275549b90e25a25
+@1f58831f9c6aa786 sql 55 top:82
+CREATE TYPE type_op5 AS ENUM ('new', 'open', 'closed');
+=ok
+~by pg
+~stmts CREATE TYPE|0|54
+~lex 51884893cdc47842
+@e3e8b83eeb21f9dd sql 103 top:83
+CREATE FUNCTION fn_op5(int8, int8)
+RETURNS int8 AS $$
+    SELECT NULL::int8;
+$$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex e5f6dca2d9ad7e48
+@b0651cbb81aed17c sql 67 top:85
+REVOKE EXECUTE ON FUNCTION fn_op5(int8, int8) FROM regress_rol_op5;
+=ok
+~by pg
+~stmts REVOKE|0|66
+~lex 437accf48d5a063e
+@8c21a47560c7f85e sql 58 top:86
+REVOKE EXECUTE ON FUNCTION fn_op5(int8, int8) FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex fcc68d26c96a5aed
+@7bad863f5c65f076 sql 25 top:87
+SET ROLE regress_rol_op5;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 4f39c797bd816911
+@df08ca0403f322c1 sql 85 top:88
+CREATE OPERATOR #*# (
+   leftarg = int8,
+   rightarg = int8,
+   procedure = fn_op5
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|84
+~lex cc23cf3c3de6b85f
+@c799bc283fe23104 sql 28 top:91
+CREATE ROLE regress_rol_op6;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex 1c0f43f42e449bfc
+@639546033a56ca9b sql 55 top:92
+CREATE TYPE type_op6 AS ENUM ('new', 'open', 'closed');
+=ok
+~by pg
+~stmts CREATE TYPE|0|54
+~lex e3a9fe41231f46c0
+@787ea69fe7fe30f3 sql 111 top:93
+CREATE FUNCTION fn_op6(int8, int8)
+RETURNS type_op6 AS $$
+    SELECT NULL::type_op6;
+$$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|110
+~lex f0282bf8d71f85f6
+@1e0e65a1a1b9b987 sql 28 nested:94
+
+    SELECT NULL::type_op6;
+
+=ok
+~by pg
+~stmts SELECT|5|26
+~lex 73275cfc6ac9d369
+@233c0d9ed2105194 sql 51 top:95
+REVOKE USAGE ON TYPE type_op6 FROM regress_rol_op6;
+=ok
+~by pg
+~stmts REVOKE|0|50
+~lex a0d61adad42497ad
+@81c7df547be21525 sql 42 top:96
+REVOKE USAGE ON TYPE type_op6 FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|41
+~lex 77c02bad6c156350
+@c745b2b7e0eacd44 sql 25 top:97
+SET ROLE regress_rol_op6;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 5ccc0d3eb01bf1d8
+@cecef987b97325b6 sql 85 top:98
+CREATE OPERATOR #*# (
+   leftarg = int8,
+   rightarg = int8,
+   procedure = fn_op6
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|84
+~lex 77c3a535ee410e11
+@f4d2c3a2590ce225 sql 113 top:101
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    negator = ===
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|112
+~lex 91705116e03fe32e
+@55f62acd4a188c0f sql 119 top:104
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    commutator = ===!!!
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|118
+~lex 5fcd194c7846e9ec
+@80fc76093e30ad52 sql 119 top:105
+CREATE OPERATOR ===!!! (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4ne,
+    negator = ===!!!
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|118
+~lex 80daac1e0e8b2cfe
+@56225bbc476ee73e sql 115 top:108
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    commutator = <<
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|114
+~lex 08a105a9b7a6e191
+@23b15cd1d0cca6be sql 97 top:112
+CREATE OPERATOR ===!!! (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4pl
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|96
+~lex 369974c4df15efb4
+@c72c37f0075ff14a sql 112 top:115
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    negator = <<
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|111
+~lex 2bebf810981a4ba4
+@94bb1dd0d61bf6dd sql 116 top:118
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    negator = ===!!!
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|115
+~lex 225424f89e21bebb
+@c58b2d3369e9773e sql 114 top:121
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    commutator = =
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|113
+~lex 6ee9b4293aea7083
+@ad49eb84abcb4fe7 sql 112 top:122
+CREATE OPERATOR === (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    negator = <>
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|111
+~lex 62c3e5587660ded8
+@a688d8069c426fbe sql 118 top:125
+CREATE OPERATOR ===!!! (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    commutator = <<
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|117
+~lex c77a6a678eefbd61
+@3dbb0b78ff1aeea7 sql 115 top:129
+CREATE OPERATOR ===!!! (
+    leftarg = integer,
+    rightarg = integer,
+    procedure = int4eq,
+    negator = <<
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|114
+~lex 3fa78299addab8a3
+@4c35fbb3444c35f0 sql 228 top:131
+CREATE OPERATOR ===
+(
+	"Leftarg" = box,
+	"Rightarg" = box,
+	"Procedure" = area_equal_function,
+	"Commutator" = ===,
+	"Negator" = !==,
+	"Restrict" = area_restriction_function,
+	"Join" = area_join_function,
+	"Hashes",
+	"Merges"
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|227
+~lex 9732f592a70ff206

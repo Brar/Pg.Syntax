@@ -1,0 +1,1275 @@
+#pgo v1 source=pg:contrib/btree_gist/btree_gist--1.5--1.6.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@0a64e91a83aa8b21 sql 13338 btree_gist--1.5--1.6.sql:1 script
+/* contrib/btree_gist/btree_gist--1.5--1.6.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- This upgrade script marks all btree_gist functions as parallel safe.
+
+-- Input/output functions for GiST key types (gbtreekey*)
+ALTER FUNCTION gbtreekey4_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey4_out(gbtreekey4) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey8_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey8_out(gbtreekey8) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey16_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey16_out(gbtreekey16) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey32_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey32_out(gbtreekey32) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey_var_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gbtreekey_var_out(gbtreekey_var) PARALLEL SAFE;
+
+-- Functions, which implement distance operators (<->)
+ALTER FUNCTION cash_dist(money, money) PARALLEL SAFE;
+ALTER FUNCTION date_dist(date, date) PARALLEL SAFE;
+ALTER FUNCTION float4_dist(real, real) PARALLEL SAFE;
+ALTER FUNCTION float8_dist(double precision, double precision) PARALLEL SAFE;
+ALTER FUNCTION int2_dist(smallint, smallint) PARALLEL SAFE;
+ALTER FUNCTION int4_dist(integer, integer) PARALLEL SAFE;
+ALTER FUNCTION int8_dist(bigint, bigint) PARALLEL SAFE;
+ALTER FUNCTION interval_dist(interval, interval) PARALLEL SAFE;
+ALTER FUNCTION oid_dist(oid, oid) PARALLEL SAFE;
+ALTER FUNCTION time_dist(time without time zone, time without time zone) PARALLEL SAFE;
+ALTER FUNCTION ts_dist(timestamp without time zone, timestamp without time zone) PARALLEL SAFE;
+ALTER FUNCTION tstz_dist(timestamp with time zone, timestamp with time zone) PARALLEL SAFE;
+
+-- GiST support methods
+ALTER FUNCTION gbt_oid_consistent(internal, oid, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_distance(internal, oid, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_var_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_var_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_oid_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_consistent(internal, smallint, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_distance(internal, smallint, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int2_same(gbtreekey4, gbtreekey4, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_consistent(internal, integer, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_distance(internal, integer, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int4_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_consistent(internal, bigint, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_distance(internal, bigint, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_int8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_consistent(internal, real, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_distance(internal, real, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float4_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_consistent(internal, double precision, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_distance(internal, double precision, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_float8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_consistent(internal, timestamp without time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_distance(internal, timestamp without time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_tstz_consistent(internal, timestamp with time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_tstz_distance(internal, timestamp with time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_tstz_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_ts_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_consistent(internal, time without time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_distance(internal, time without time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_timetz_consistent(internal, time with time zone, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_timetz_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_time_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_consistent(internal, date, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_distance(internal, date, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_date_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_consistent(internal, interval, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_distance(internal, interval, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_intv_same(gbtreekey32, gbtreekey32, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_consistent(internal, money, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_distance(internal, money, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_cash_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_consistent(internal, macaddr, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_consistent(internal, text, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bpchar_consistent(internal, character, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bpchar_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_text_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_consistent(internal, bytea, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bytea_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_consistent(internal, numeric, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_numeric_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_consistent(internal, bit, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bit_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_consistent(internal, inet, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_inet_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_consistent(internal, uuid, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_uuid_same(gbtreekey32, gbtreekey32, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_consistent(internal, macaddr8, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_macad8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_consistent(internal, anyenum, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_enum_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts ALTER FUNCTION|259|310;ALTER FUNCTION|312|367;ALTER FUNCTION|369|420;ALTER FUNCTION|422|477;ALTER FUNCTION|479|531;ALTER FUNCTION|533|590;ALTER FUNCTION|592|644;ALTER FUNCTION|646|703;ALTER FUNCTION|705|759;ALTER FUNCTION|761|822;ALTER FUNCTION|880|932;ALTER FUNCTION|934|984;ALTER FUNCTION|986|1038;ALTER FUNCTION|1040|1116;ALTER FUNCTION|1118|1176;ALTER FUNCTION|1178|1234;ALTER FUNCTION|1236|1290;ALTER FUNCTION|1292|1354;ALTER FUNCTION|1356|1403;ALTER FUNCTION|1405|1491;ALTER FUNCTION|1493|1587;ALTER FUNCTION|1589|1679;ALTER FUNCTION|1706|1793;ALTER FUNCTION|1795|1880;ALTER FUNCTION|1882|1934;ALTER FUNCTION|1936|1991;ALTER FUNCTION|1993|2046;ALTER FUNCTION|2048|2105;ALTER FUNCTION|2107|2159;ALTER FUNCTION|2161|2235;ALTER FUNCTION|2237|2303;ALTER FUNCTION|2305|2367;ALTER FUNCTION|2369|2444;ALTER FUNCTION|2446|2539;ALTER FUNCTION|2541|2632;ALTER FUNCTION|2634|2690;ALTER FUNCTION|2692|2745;ALTER FUNCTION|2747|2822;ALTER FUNCTION|2824|2891;ALTER FUNCTION|2893|2956;ALTER FUNCTION|2958|3034;ALTER FUNCTION|3036|3128;ALTER FUNCTION|3130|3220;ALTER FUNCTION|3222|3278;ALTER FUNCTION|3280|3333;ALTER FUNCTION|3335|3410;ALTER FUNCTION|3412|3479;ALTER FUNCTION|3481|3544;ALTER FUNCTION|3546|3622;ALTER FUNCTION|3624|3715;ALTER FUNCTION|3717|3806;ALTER FUNCTION|3808|3864;ALTER FUNCTION|3866|3919;ALTER FUNCTION|3921|3996;ALTER FUNCTION|3998|4065;ALTER FUNCTION|4067|4130;ALTER FUNCTION|4132|4210;ALTER FUNCTION|4212|4303;ALTER FUNCTION|4305|4394;ALTER FUNCTION|4396|4454;ALTER FUNCTION|4456|4511;ALTER FUNCTION|4513|4590;ALTER FUNCTION|4592|4661;ALTER FUNCTION|4663|4728;ALTER FUNCTION|4730|4808;ALTER FUNCTION|4810|4913;ALTER FUNCTION|4915|5016;ALTER FUNCTION|5018|5076;ALTER FUNCTION|5078|5133;ALTER FUNCTION|5135|5212;ALTER FUNCTION|5214|5283;ALTER FUNCTION|5285|5350;ALTER FUNCTION|5352|5432;ALTER FUNCTION|5434|5544;ALTER FUNCTION|5546|5654;ALTER FUNCTION|5656|5765;ALTER FUNCTION|5767|5874;ALTER FUNCTION|5876|5930;ALTER FUNCTION|5932|5988;ALTER FUNCTION|5990|6041;ALTER FUNCTION|6043|6116;ALTER FUNCTION|6118|6183;ALTER FUNCTION|6185|6246;ALTER FUNCTION|6248|6324;ALTER FUNCTION|6326|6433;ALTER FUNCTION|6435|6540;ALTER FUNCTION|6542|6648;ALTER FUNCTION|6650|6706;ALTER FUNCTION|6708|6766;ALTER FUNCTION|6768|6821;ALTER FUNCTION|6823|6898;ALTER FUNCTION|6900|6967;ALTER FUNCTION|6969|7032;ALTER FUNCTION|7034|7112;ALTER FUNCTION|7114|7203;ALTER FUNCTION|7205|7292;ALTER FUNCTION|7294|7350;ALTER FUNCTION|7352|7405;ALTER FUNCTION|7407|7482;ALTER FUNCTION|7484|7551;ALTER FUNCTION|7553|7616;ALTER FUNCTION|7618|7694;ALTER FUNCTION|7696|7789;ALTER FUNCTION|7791|7882;ALTER FUNCTION|7884|7940;ALTER FUNCTION|7942|8000;ALTER FUNCTION|8002|8055;ALTER FUNCTION|8057|8132;ALTER FUNCTION|8134|8201;ALTER FUNCTION|8203|8266;ALTER FUNCTION|8268|8346;ALTER FUNCTION|8348|8438;ALTER FUNCTION|8440|8528;ALTER FUNCTION|8530|8586;ALTER FUNCTION|8588|8641;ALTER FUNCTION|8643|8718;ALTER FUNCTION|8720|8787;ALTER FUNCTION|8789|8852;ALTER FUNCTION|8854|8932;ALTER FUNCTION|8934|9027;ALTER FUNCTION|9029|9086;ALTER FUNCTION|9088|9142;ALTER FUNCTION|9144|9220;ALTER FUNCTION|9222|9290;ALTER FUNCTION|9292|9356;ALTER FUNCTION|9358|9437;ALTER FUNCTION|9439|9528;ALTER FUNCTION|9530|9626;ALTER FUNCTION|9628|9684;ALTER FUNCTION|9686|9744;ALTER FUNCTION|9746|9821;ALTER FUNCTION|9823|9890;ALTER FUNCTION|9892|9955;ALTER FUNCTION|9957|10039;ALTER FUNCTION|10041|10132;ALTER FUNCTION|10134|10191;ALTER FUNCTION|10193|10269;ALTER FUNCTION|10271|10339;ALTER FUNCTION|10341|10405;ALTER FUNCTION|10407|10490;ALTER FUNCTION|10492|10587;ALTER FUNCTION|10589|10648;ALTER FUNCTION|10650|10728;ALTER FUNCTION|10730|10800;ALTER FUNCTION|10802|10868;ALTER FUNCTION|10870|10955;ALTER FUNCTION|10957|11044;ALTER FUNCTION|11046|11101;ALTER FUNCTION|11103|11177;ALTER FUNCTION|11179|11245;ALTER FUNCTION|11247|11309;ALTER FUNCTION|11311|11392;ALTER FUNCTION|11394|11483;ALTER FUNCTION|11485|11541;ALTER FUNCTION|11543|11618;ALTER FUNCTION|11620|11687;ALTER FUNCTION|11689|11752;ALTER FUNCTION|11754|11832;ALTER FUNCTION|11834|11923;ALTER FUNCTION|11925|11978;ALTER FUNCTION|11980|12036;ALTER FUNCTION|12038|12113;ALTER FUNCTION|12115|12182;ALTER FUNCTION|12184|12247;ALTER FUNCTION|12249|12327;ALTER FUNCTION|12329|12424;ALTER FUNCTION|12426|12484;ALTER FUNCTION|12486|12541;ALTER FUNCTION|12543|12620;ALTER FUNCTION|12622|12691;ALTER FUNCTION|12693|12758;ALTER FUNCTION|12760|12840;ALTER FUNCTION|12842|12934;ALTER FUNCTION|12936|12992;ALTER FUNCTION|12994|13047;ALTER FUNCTION|13049|13124;ALTER FUNCTION|13126|13193;ALTER FUNCTION|13195|13258;ALTER FUNCTION|13260|13336
+~lex 9685b1ecb4efd268 99637ec7e295fb08
+@ded7115a2dc47f9c sql 52 btree_gist--1.5--1.6.sql:9
+ALTER FUNCTION gbtreekey4_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 220f3b96007fc575
+@d0293fbd80ced77f sql 56 btree_gist--1.5--1.6.sql:10
+ALTER FUNCTION gbtreekey4_out(gbtreekey4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex be14230e12f1347f
+@393f8a3e9dffbdf0 sql 52 btree_gist--1.5--1.6.sql:11
+ALTER FUNCTION gbtreekey8_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex f4147bf5cf928f2f
+@0d1ff00daaa19443 sql 56 btree_gist--1.5--1.6.sql:12
+ALTER FUNCTION gbtreekey8_out(gbtreekey8) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex fcf0a7c4384545ac
+@2552b802d0919f2a sql 53 btree_gist--1.5--1.6.sql:13
+ALTER FUNCTION gbtreekey16_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 202fd963ccaed5ff
+@85ae46a7372f7f9c sql 58 btree_gist--1.5--1.6.sql:14
+ALTER FUNCTION gbtreekey16_out(gbtreekey16) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 9e6c56a6b4325208
+@338f97360102d4e5 sql 53 btree_gist--1.5--1.6.sql:15
+ALTER FUNCTION gbtreekey32_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex d687918877b9a295
+@f521bb72d23ccd61 sql 58 btree_gist--1.5--1.6.sql:16
+ALTER FUNCTION gbtreekey32_out(gbtreekey32) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex c98e32a683152c94
+@f6a4eaedd66d12d3 sql 55 btree_gist--1.5--1.6.sql:17
+ALTER FUNCTION gbtreekey_var_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 2b922eaa95dd308b
+@2cd2b53b2a0be624 sql 62 btree_gist--1.5--1.6.sql:18
+ALTER FUNCTION gbtreekey_var_out(gbtreekey_var) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex c28e870b1b48aef1
+@20783ce2e017a9a5 sql 53 btree_gist--1.5--1.6.sql:21
+ALTER FUNCTION cash_dist(money, money) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex b24a357a1ac32285
+@5beea9f22296f8d3 sql 51 btree_gist--1.5--1.6.sql:22
+ALTER FUNCTION date_dist(date, date) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex bb43b70eb037d43d
+@4418bae1501c5960 sql 53 btree_gist--1.5--1.6.sql:23
+ALTER FUNCTION float4_dist(real, real) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex bbcb7635b0f8bdd6
+@7878a8cf8333f98a sql 77 btree_gist--1.5--1.6.sql:24
+ALTER FUNCTION float8_dist(double precision, double precision) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 3327deb2e6deb112
+@33f2fee3826a8b0f sql 59 btree_gist--1.5--1.6.sql:25
+ALTER FUNCTION int2_dist(smallint, smallint) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 7f6452f7f6af1e50
+@dfe05ba6cdf619ed sql 57 btree_gist--1.5--1.6.sql:26
+ALTER FUNCTION int4_dist(integer, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex ee6ffdab98dcc666
+@d0f7177717ae7ec8 sql 55 btree_gist--1.5--1.6.sql:27
+ALTER FUNCTION int8_dist(bigint, bigint) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex a30de442354ff64e
+@482275c78538813a sql 63 btree_gist--1.5--1.6.sql:28
+ALTER FUNCTION interval_dist(interval, interval) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex b9911c39120260e2
+@de7d79e9e42b0a83 sql 48 btree_gist--1.5--1.6.sql:29
+ALTER FUNCTION oid_dist(oid, oid) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex fc9f896d764253d9
+@e6fdc3a6546b5890 sql 87 btree_gist--1.5--1.6.sql:30
+ALTER FUNCTION time_dist(time without time zone, time without time zone) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|86
+~lex bbc8c0b2b6d69868 6a598f7dc65dbd2e
+@fab72bca0da7f9a3 sql 95 btree_gist--1.5--1.6.sql:31
+ALTER FUNCTION ts_dist(timestamp without time zone, timestamp without time zone) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|94
+~lex d37066e148e04f46 4d8e9fb4d4585301
+@d5deceb94ad2ed2c sql 91 btree_gist--1.5--1.6.sql:32
+ALTER FUNCTION tstz_dist(timestamp with time zone, timestamp with time zone) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|90
+~lex 2bb00bb4ed809394 ea1d2e172d739957
+@5b705024ad3fa2c7 sql 88 btree_gist--1.5--1.6.sql:35
+ALTER FUNCTION gbt_oid_consistent(internal, oid, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|87
+~lex 04a3f108b2a52540
+@05cfd092ad793fd2 sql 86 btree_gist--1.5--1.6.sql:36
+ALTER FUNCTION gbt_oid_distance(internal, oid, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|85
+~lex 95400e5a7a8810a1
+@d9a93a2d425414f5 sql 53 btree_gist--1.5--1.6.sql:37
+ALTER FUNCTION gbt_oid_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex e42c1e51618d55cc
+@c23f1e73bbed62f3 sql 56 btree_gist--1.5--1.6.sql:38
+ALTER FUNCTION gbt_oid_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 22b0798aa14538df
+@e23537938a18d060 sql 54 btree_gist--1.5--1.6.sql:39
+ALTER FUNCTION gbt_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 70ac36b7b85093ff
+@df7c0dd8701b2694 sql 58 btree_gist--1.5--1.6.sql:40
+ALTER FUNCTION gbt_var_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 3e36ddc53057f27c
+@2f06f7342ba227f1 sql 53 btree_gist--1.5--1.6.sql:41
+ALTER FUNCTION gbt_var_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 7ece7e489cd48b7c
+@e9420fdc954363fd sql 75 btree_gist--1.5--1.6.sql:42
+ALTER FUNCTION gbt_oid_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|74
+~lex 76aa399564ab5535
+@ac628e192edf3919 sql 67 btree_gist--1.5--1.6.sql:43
+ALTER FUNCTION gbt_oid_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex 201005668597c140
+@e198c97f5fb8199d sql 63 btree_gist--1.5--1.6.sql:44
+ALTER FUNCTION gbt_oid_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex 185d0de316132a3c
+@0c287d73bb3c6152 sql 76 btree_gist--1.5--1.6.sql:45
+ALTER FUNCTION gbt_oid_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 06e7e86148bc0af7
+@0bb6f66d1687e365 sql 94 btree_gist--1.5--1.6.sql:46
+ALTER FUNCTION gbt_int2_consistent(internal, smallint, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|93
+~lex 8462601f7c51ec55
+@05d96bdc1cce51de sql 92 btree_gist--1.5--1.6.sql:47
+ALTER FUNCTION gbt_int2_distance(internal, smallint, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|91
+~lex dd8b6d8e379b0186
+@28b49304fbcafadd sql 57 btree_gist--1.5--1.6.sql:48
+ALTER FUNCTION gbt_int2_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 25a36105444d50e2
+@e10ede60850765ec sql 54 btree_gist--1.5--1.6.sql:49
+ALTER FUNCTION gbt_int2_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex fdf32cfe5ea26497
+@fee165e54324e8ce sql 76 btree_gist--1.5--1.6.sql:50
+ALTER FUNCTION gbt_int2_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 5f2c5f6dc5e2cf18
+@6b4e488565ec100c sql 68 btree_gist--1.5--1.6.sql:51
+ALTER FUNCTION gbt_int2_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 557de5f0f5c061cb
+@759e3528a006210c sql 64 btree_gist--1.5--1.6.sql:52
+ALTER FUNCTION gbt_int2_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 4a79612872f3e3f3
+@f8fbdbf43f062f8c sql 77 btree_gist--1.5--1.6.sql:53
+ALTER FUNCTION gbt_int2_same(gbtreekey4, gbtreekey4, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 7e6a8271a6907ae7
+@754c5851074fff50 sql 93 btree_gist--1.5--1.6.sql:54
+ALTER FUNCTION gbt_int4_consistent(internal, integer, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|92
+~lex f34119153bcd090a
+@039e2e013831f008 sql 91 btree_gist--1.5--1.6.sql:55
+ALTER FUNCTION gbt_int4_distance(internal, integer, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|90
+~lex 20f67db19bb608af
+@ca932d1adb0557d5 sql 57 btree_gist--1.5--1.6.sql:56
+ALTER FUNCTION gbt_int4_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 99a197a39721929f
+@5917efc8e4f43c5e sql 54 btree_gist--1.5--1.6.sql:57
+ALTER FUNCTION gbt_int4_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 2a8ceb090c4a106b
+@45719317cfc8a399 sql 76 btree_gist--1.5--1.6.sql:58
+ALTER FUNCTION gbt_int4_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex c61c5239366d3b53
+@25773f43c9d4c6ce sql 68 btree_gist--1.5--1.6.sql:59
+ALTER FUNCTION gbt_int4_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex ca465ef0e745fc3c
+@90744bc1eaa9eb81 sql 64 btree_gist--1.5--1.6.sql:60
+ALTER FUNCTION gbt_int4_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 49c0a6e28319fc40
+@df79eb2fa434bc22 sql 77 btree_gist--1.5--1.6.sql:61
+ALTER FUNCTION gbt_int4_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex e6f96ff51b60833f
+@d74c8a653f839050 sql 92 btree_gist--1.5--1.6.sql:62
+ALTER FUNCTION gbt_int8_consistent(internal, bigint, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|91
+~lex e7e2114e4802e61a
+@ac9b69e4d45c3e14 sql 90 btree_gist--1.5--1.6.sql:63
+ALTER FUNCTION gbt_int8_distance(internal, bigint, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 15b8a8bdadf32219
+@37655695b4abfa01 sql 57 btree_gist--1.5--1.6.sql:64
+ALTER FUNCTION gbt_int8_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 57026886aeb8a090
+@52e3f703c5744886 sql 54 btree_gist--1.5--1.6.sql:65
+ALTER FUNCTION gbt_int8_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 179641bdf781dd5a
+@9585d3a5ccdb13af sql 76 btree_gist--1.5--1.6.sql:66
+ALTER FUNCTION gbt_int8_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 4f2bbc2fbdadc1d3
+@6e7a964657ad5fa4 sql 68 btree_gist--1.5--1.6.sql:67
+ALTER FUNCTION gbt_int8_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex c9ad24b7d619df5d
+@49e8b6edc5298313 sql 64 btree_gist--1.5--1.6.sql:68
+ALTER FUNCTION gbt_int8_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex a7ce7088c248a072
+@24e597f3141eb6b7 sql 79 btree_gist--1.5--1.6.sql:69
+ALTER FUNCTION gbt_int8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex e13f109c338ff3e8
+@7fa78a4fde992f40 sql 92 btree_gist--1.5--1.6.sql:70
+ALTER FUNCTION gbt_float4_consistent(internal, real, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|91
+~lex 38cc9c0f4a0c7282
+@d4c171040e3fe683 sql 90 btree_gist--1.5--1.6.sql:71
+ALTER FUNCTION gbt_float4_distance(internal, real, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 06b22c9b4e18f02e
+@fdf272ef5e667984 sql 59 btree_gist--1.5--1.6.sql:72
+ALTER FUNCTION gbt_float4_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 0b40cf8ece1daf0f
+@d5ce38b120873181 sql 56 btree_gist--1.5--1.6.sql:73
+ALTER FUNCTION gbt_float4_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 2a3a73faee14aa0e
+@5b3a19768594eaf3 sql 78 btree_gist--1.5--1.6.sql:74
+ALTER FUNCTION gbt_float4_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|77
+~lex af0d9604a0b2e905
+@13dad66e1ef87d3a sql 70 btree_gist--1.5--1.6.sql:75
+ALTER FUNCTION gbt_float4_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|69
+~lex 4740bc09f4d58654
+@9affca9256c59875 sql 66 btree_gist--1.5--1.6.sql:76
+ALTER FUNCTION gbt_float4_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex fc8478c6526d4da6
+@fed9df238292a71b sql 79 btree_gist--1.5--1.6.sql:77
+ALTER FUNCTION gbt_float4_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex 0a95f68c09e3e303
+@6c5d40dace84abff sql 104 btree_gist--1.5--1.6.sql:78
+ALTER FUNCTION gbt_float8_consistent(internal, double precision, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|103
+~lex a82f4406a2653e83
+@29c5b1d328b1009d sql 102 btree_gist--1.5--1.6.sql:79
+ALTER FUNCTION gbt_float8_distance(internal, double precision, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|101
+~lex ddaa63ff1edcafee
+@6ced16eb75c3b3c8 sql 59 btree_gist--1.5--1.6.sql:80
+ALTER FUNCTION gbt_float8_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex d3db9d916f98a689
+@3edab6b17d24cb1b sql 56 btree_gist--1.5--1.6.sql:81
+ALTER FUNCTION gbt_float8_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 8413a0116959bcce
+@4b523fd57280e468 sql 78 btree_gist--1.5--1.6.sql:82
+ALTER FUNCTION gbt_float8_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|77
+~lex bb61f791a2b945ae
+@b6e37c724288b608 sql 70 btree_gist--1.5--1.6.sql:83
+ALTER FUNCTION gbt_float8_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|69
+~lex 8bbfe0faec190916
+@946f0a68d07e7c18 sql 66 btree_gist--1.5--1.6.sql:84
+ALTER FUNCTION gbt_float8_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex c87c1d321d00a8a4
+@582ab5ed38b94473 sql 81 btree_gist--1.5--1.6.sql:85
+ALTER FUNCTION gbt_float8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|80
+~lex 4a59b9352e2d7ae7
+@8667cc9624cca542 sql 111 btree_gist--1.5--1.6.sql:86
+ALTER FUNCTION gbt_ts_consistent(internal, timestamp without time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|110
+~lex 4d4a62d599ee2b23 cf58a3e215677cdb
+@78a01d84a6bd7fa8 sql 109 btree_gist--1.5--1.6.sql:87
+ALTER FUNCTION gbt_ts_distance(internal, timestamp without time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|108
+~lex c42ef9d518da3f06 686f4ebba081a029
+@dd4cfec169a4d2d6 sql 110 btree_gist--1.5--1.6.sql:88
+ALTER FUNCTION gbt_tstz_consistent(internal, timestamp with time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|109
+~lex b4e4acee7bc9d971 07c2e75cd5adff59
+@dfb2196e601eafe7 sql 108 btree_gist--1.5--1.6.sql:89
+ALTER FUNCTION gbt_tstz_distance(internal, timestamp with time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|107
+~lex 2d82512437cd6eac f6df4a46256e04ab
+@25a866b01e1c9f8e sql 55 btree_gist--1.5--1.6.sql:90
+ALTER FUNCTION gbt_ts_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 48ec4b6983b08fce
+@6d0ad55246f9dbd8 sql 57 btree_gist--1.5--1.6.sql:91
+ALTER FUNCTION gbt_tstz_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex bda8c4b750061b64
+@ed30b5c454b7d9f3 sql 52 btree_gist--1.5--1.6.sql:92
+ALTER FUNCTION gbt_ts_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 68fc048d2ae3828e
+@e2edb1bdfefb3145 sql 74 btree_gist--1.5--1.6.sql:93
+ALTER FUNCTION gbt_ts_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|73
+~lex b8d837178c4f5d37
+@d6deb9c493551ae5 sql 66 btree_gist--1.5--1.6.sql:94
+ALTER FUNCTION gbt_ts_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex 8b038a93aabeceac
+@7e540f79170dfd9c sql 62 btree_gist--1.5--1.6.sql:95
+ALTER FUNCTION gbt_ts_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex 8651b01320bb481e
+@a2b678aae2074cb0 sql 77 btree_gist--1.5--1.6.sql:96
+ALTER FUNCTION gbt_ts_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 828a2166ae042851
+@961ef8294789a88f sql 108 btree_gist--1.5--1.6.sql:97
+ALTER FUNCTION gbt_time_consistent(internal, time without time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|107
+~lex 873cc64fbd776ff1 9fb82cc6f3e1605d
+@be9317bf7c41fc4f sql 106 btree_gist--1.5--1.6.sql:98
+ALTER FUNCTION gbt_time_distance(internal, time without time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|105
+~lex 944c6f54af9d6910 cebd18203310d7d2
+@4775c14613681475 sql 107 btree_gist--1.5--1.6.sql:99
+ALTER FUNCTION gbt_timetz_consistent(internal, time with time zone, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|106
+~lex 81c30fbb32713500 1587ddd22ae763cb
+@7d054b8042bda529 sql 57 btree_gist--1.5--1.6.sql:100
+ALTER FUNCTION gbt_time_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 12bbbfc400d345c1
+@6a12195947a74542 sql 59 btree_gist--1.5--1.6.sql:101
+ALTER FUNCTION gbt_timetz_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 55eba597b8d126c9
+@a6718cac7ae3101e sql 54 btree_gist--1.5--1.6.sql:102
+ALTER FUNCTION gbt_time_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 07637172ddacee7d
+@6424ee1599790ac0 sql 76 btree_gist--1.5--1.6.sql:103
+ALTER FUNCTION gbt_time_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex e835e0d87e29c343
+@89496037b41824c6 sql 68 btree_gist--1.5--1.6.sql:104
+ALTER FUNCTION gbt_time_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 3c9047a7fb23fd56
+@b1e3ed19f423dbed sql 64 btree_gist--1.5--1.6.sql:105
+ALTER FUNCTION gbt_time_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 7b2ba2b2424ab9d8
+@e6b9723bd41cd6ce sql 79 btree_gist--1.5--1.6.sql:106
+ALTER FUNCTION gbt_time_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex 0457b85cf85f977d
+@951b80331378301f sql 90 btree_gist--1.5--1.6.sql:107
+ALTER FUNCTION gbt_date_consistent(internal, date, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 58024888c7acf5af
+@3113a4ce2e623dce sql 88 btree_gist--1.5--1.6.sql:108
+ALTER FUNCTION gbt_date_distance(internal, date, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|87
+~lex c6fc166e97ef76ae
+@d45af4fab3d264e5 sql 57 btree_gist--1.5--1.6.sql:109
+ALTER FUNCTION gbt_date_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 022a18c5bf21d4a6
+@2a128f7d5d286443 sql 54 btree_gist--1.5--1.6.sql:110
+ALTER FUNCTION gbt_date_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 37ef7564f1e4f966
+@8c02bc78a3434d5a sql 76 btree_gist--1.5--1.6.sql:111
+ALTER FUNCTION gbt_date_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 58e2becfa74079e0
+@e63e81b26be71ebd sql 68 btree_gist--1.5--1.6.sql:112
+ALTER FUNCTION gbt_date_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 24979461a42bbac1
+@d199189bb12dc6f2 sql 64 btree_gist--1.5--1.6.sql:113
+ALTER FUNCTION gbt_date_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex b850d0baf018ed4c
+@cba34104cf1f6c7d sql 77 btree_gist--1.5--1.6.sql:114
+ALTER FUNCTION gbt_date_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex fa6012a0c6afdf90
+@dfd9c7c6f13f74d5 sql 94 btree_gist--1.5--1.6.sql:115
+ALTER FUNCTION gbt_intv_consistent(internal, interval, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|93
+~lex 59f798db4a915049
+@e8f9b1f4d604a5ba sql 92 btree_gist--1.5--1.6.sql:116
+ALTER FUNCTION gbt_intv_distance(internal, interval, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|91
+~lex 119485bbaf5470ba
+@97a486e6dd273c62 sql 57 btree_gist--1.5--1.6.sql:117
+ALTER FUNCTION gbt_intv_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 7d3acbd470e44c53
+@58e6821fd99a6fd2 sql 59 btree_gist--1.5--1.6.sql:118
+ALTER FUNCTION gbt_intv_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 199ce05a1483ae18
+@53de5e1f771cfcd9 sql 54 btree_gist--1.5--1.6.sql:119
+ALTER FUNCTION gbt_intv_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 4a894898773784cc
+@01f5ee8f5603fd65 sql 76 btree_gist--1.5--1.6.sql:120
+ALTER FUNCTION gbt_intv_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 07124d554e4cf552
+@17ada08670be25b7 sql 68 btree_gist--1.5--1.6.sql:121
+ALTER FUNCTION gbt_intv_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex d2bb349c74a48afa
+@ca76426272688500 sql 64 btree_gist--1.5--1.6.sql:122
+ALTER FUNCTION gbt_intv_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 2062f37446c1575c
+@1d30e6a7b6ad2e94 sql 79 btree_gist--1.5--1.6.sql:123
+ALTER FUNCTION gbt_intv_same(gbtreekey32, gbtreekey32, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex c87eaa6e7114417f
+@ed6a43c8cc469a0b sql 91 btree_gist--1.5--1.6.sql:124
+ALTER FUNCTION gbt_cash_consistent(internal, money, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|90
+~lex 28215762291b5fcc
+@0f810938775def7e sql 89 btree_gist--1.5--1.6.sql:125
+ALTER FUNCTION gbt_cash_distance(internal, money, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|88
+~lex 0ebabce89f88bc57
+@33d5204da8fe08d2 sql 57 btree_gist--1.5--1.6.sql:126
+ALTER FUNCTION gbt_cash_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 545e3a5db40f5061
+@0b48b12fb483fca4 sql 54 btree_gist--1.5--1.6.sql:127
+ALTER FUNCTION gbt_cash_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex bb897776f484d00a
+@531d0e6a38044282 sql 76 btree_gist--1.5--1.6.sql:128
+ALTER FUNCTION gbt_cash_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 7b703c6616b863f4
+@58175b250a10c06e sql 68 btree_gist--1.5--1.6.sql:129
+ALTER FUNCTION gbt_cash_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 7a404562aad3e673
+@8f79e4313006e9d0 sql 64 btree_gist--1.5--1.6.sql:130
+ALTER FUNCTION gbt_cash_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 5279fd726fb440f1
+@be116d9f24100b78 sql 79 btree_gist--1.5--1.6.sql:131
+ALTER FUNCTION gbt_cash_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex 960a12b4a58c384d
+@2f5f8e8786cb86af sql 94 btree_gist--1.5--1.6.sql:132
+ALTER FUNCTION gbt_macad_consistent(internal, macaddr, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|93
+~lex 7e571eccde480356
+@240305e0ddc923b2 sql 58 btree_gist--1.5--1.6.sql:133
+ALTER FUNCTION gbt_macad_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 1147c6ea22fc1d06
+@789d12672d48a8ec sql 55 btree_gist--1.5--1.6.sql:134
+ALTER FUNCTION gbt_macad_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex b3880df819337e0b
+@3da3fdfc7170cb5a sql 77 btree_gist--1.5--1.6.sql:135
+ALTER FUNCTION gbt_macad_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 4e4a96b09906e8a3
+@cd4355e29a0491c9 sql 69 btree_gist--1.5--1.6.sql:136
+ALTER FUNCTION gbt_macad_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|68
+~lex 7ad474a295c5284c
+@33cafc17b46e4c2e sql 65 btree_gist--1.5--1.6.sql:137
+ALTER FUNCTION gbt_macad_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex 2ed55318d2f47e57
+@468a45c0361196f5 sql 80 btree_gist--1.5--1.6.sql:138
+ALTER FUNCTION gbt_macad_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|79
+~lex 558b5f106562e33a
+@96f56ade0270f2f8 sql 90 btree_gist--1.5--1.6.sql:139
+ALTER FUNCTION gbt_text_consistent(internal, text, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex b0862c499274cf23
+@52f2c1fb61106da7 sql 97 btree_gist--1.5--1.6.sql:140
+ALTER FUNCTION gbt_bpchar_consistent(internal, character, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|96
+~lex 4175effadd02377f
+@4776cd194148bf22 sql 57 btree_gist--1.5--1.6.sql:141
+ALTER FUNCTION gbt_text_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 7c284e77a3279499
+@b919aa8c79d05adb sql 59 btree_gist--1.5--1.6.sql:142
+ALTER FUNCTION gbt_bpchar_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 15517e0a321f441d
+@55c4827c44407b45 sql 76 btree_gist--1.5--1.6.sql:143
+ALTER FUNCTION gbt_text_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 2bdbd5e2284e046a
+@0af7d1ed2f2177fe sql 68 btree_gist--1.5--1.6.sql:144
+ALTER FUNCTION gbt_text_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 3810678e7ef9d363
+@f9d791ca3e877c42 sql 64 btree_gist--1.5--1.6.sql:145
+ALTER FUNCTION gbt_text_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex b889e10032d24d24
+@e8b6c211371e865b sql 83 btree_gist--1.5--1.6.sql:146
+ALTER FUNCTION gbt_text_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|82
+~lex 3c19bf7843fd194a
+@cdef6b25bfb7f7c8 sql 92 btree_gist--1.5--1.6.sql:147
+ALTER FUNCTION gbt_bytea_consistent(internal, bytea, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|91
+~lex 68754d7b04f58a5a
+@3737eb64cfae37ce sql 58 btree_gist--1.5--1.6.sql:148
+ALTER FUNCTION gbt_bytea_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 3447949ea7d821e0
+@e7b1bdc739e08c58 sql 77 btree_gist--1.5--1.6.sql:149
+ALTER FUNCTION gbt_bytea_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 764b6e075bd74d11
+@d0081236585b4a4e sql 69 btree_gist--1.5--1.6.sql:150
+ALTER FUNCTION gbt_bytea_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|68
+~lex 73367c3fbddc6f2f
+@d0e1d03c80a8ec6b sql 65 btree_gist--1.5--1.6.sql:151
+ALTER FUNCTION gbt_bytea_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex 9af6cdf454c52290
+@e90ec623fc6d9674 sql 84 btree_gist--1.5--1.6.sql:152
+ALTER FUNCTION gbt_bytea_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|83
+~lex 6a03a5b258fb2747
+@6a20c43f56547bf3 sql 96 btree_gist--1.5--1.6.sql:153
+ALTER FUNCTION gbt_numeric_consistent(internal, numeric, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|95
+~lex 265b84982946345c
+@52421930467c32ff sql 60 btree_gist--1.5--1.6.sql:154
+ALTER FUNCTION gbt_numeric_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex abcad9c2574a27fb
+@df4c84ee2e3a14fd sql 79 btree_gist--1.5--1.6.sql:155
+ALTER FUNCTION gbt_numeric_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex a07785306ba726e7
+@f7528b0cc12d52d3 sql 71 btree_gist--1.5--1.6.sql:156
+ALTER FUNCTION gbt_numeric_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|70
+~lex 89ea501ee6c6568c
+@72c7a1ad9ac35ae3 sql 67 btree_gist--1.5--1.6.sql:157
+ALTER FUNCTION gbt_numeric_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex b74bfd9dd20864b3
+@6ada7d65c02c1da0 sql 86 btree_gist--1.5--1.6.sql:158
+ALTER FUNCTION gbt_numeric_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|85
+~lex 98262aa897a4e2b9
+@fc2aaf7b9685d338 sql 88 btree_gist--1.5--1.6.sql:159
+ALTER FUNCTION gbt_bit_consistent(internal, bit, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|87
+~lex 89ed1df47e263677
+@8f2ae17058ffdae7 sql 56 btree_gist--1.5--1.6.sql:160
+ALTER FUNCTION gbt_bit_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 20be65752e00249b
+@18dfca8fc77d61f0 sql 75 btree_gist--1.5--1.6.sql:161
+ALTER FUNCTION gbt_bit_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|74
+~lex dd0897cc832d17b0
+@4c44aab60898d2b6 sql 67 btree_gist--1.5--1.6.sql:162
+ALTER FUNCTION gbt_bit_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex 7fdb6ad611a67b4c
+@b753574884b7dc61 sql 63 btree_gist--1.5--1.6.sql:163
+ALTER FUNCTION gbt_bit_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex c64cbf10856ed777
+@a1ca4bf2fc1c951e sql 82 btree_gist--1.5--1.6.sql:164
+ALTER FUNCTION gbt_bit_same(gbtreekey_var, gbtreekey_var, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|81
+~lex a5f44f9eb30d891f
+@c00ffbff8cfc9e80 sql 90 btree_gist--1.5--1.6.sql:165
+ALTER FUNCTION gbt_inet_consistent(internal, inet, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 99c6a271701af6b4
+@d6ed52368590a086 sql 57 btree_gist--1.5--1.6.sql:166
+ALTER FUNCTION gbt_inet_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex e33c0e74bbca111c
+@6594f7a55d766d2a sql 76 btree_gist--1.5--1.6.sql:167
+ALTER FUNCTION gbt_inet_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 726e5f703767d12c
+@d2422e6ab8aa0252 sql 68 btree_gist--1.5--1.6.sql:168
+ALTER FUNCTION gbt_inet_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex e70dd3ee441f244f
+@9064ff6c0acb2be5 sql 64 btree_gist--1.5--1.6.sql:169
+ALTER FUNCTION gbt_inet_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 7310dfc8426dc694
+@11e2a76708e78fa4 sql 79 btree_gist--1.5--1.6.sql:170
+ALTER FUNCTION gbt_inet_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex f55ccbdb1e491a26
+@9719c967a78ce7a7 sql 90 btree_gist--1.5--1.6.sql:171
+ALTER FUNCTION gbt_uuid_consistent(internal, uuid, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 1c239f626ef266cb
+@897b909fee5bd022 sql 54 btree_gist--1.5--1.6.sql:172
+ALTER FUNCTION gbt_uuid_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 025e7b9678e619fe
+@54237ccaf038192a sql 57 btree_gist--1.5--1.6.sql:173
+ALTER FUNCTION gbt_uuid_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 80a0ecacae47708a
+@ec6e7db5d8a3b200 sql 76 btree_gist--1.5--1.6.sql:174
+ALTER FUNCTION gbt_uuid_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 8d112c3599b60219
+@44c62d46834b1046 sql 68 btree_gist--1.5--1.6.sql:175
+ALTER FUNCTION gbt_uuid_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 0692290ef9ea0d02
+@820bc795f2667555 sql 64 btree_gist--1.5--1.6.sql:176
+ALTER FUNCTION gbt_uuid_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 711e556c2ccb5be5
+@36fde2a1ec099c37 sql 79 btree_gist--1.5--1.6.sql:177
+ALTER FUNCTION gbt_uuid_same(gbtreekey32, gbtreekey32, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex 1f946a70de61bf7b
+@fd80335225f8659d sql 96 btree_gist--1.5--1.6.sql:178
+ALTER FUNCTION gbt_macad8_consistent(internal, macaddr8, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|95
+~lex 6c59732fe85158e7
+@06aa39d017440ccb sql 59 btree_gist--1.5--1.6.sql:179
+ALTER FUNCTION gbt_macad8_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 17bebea8e4e97eaa
+@162c44096e9af7fc sql 56 btree_gist--1.5--1.6.sql:180
+ALTER FUNCTION gbt_macad8_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 53ef8f7d17dd0d13
+@309e3e53ea902a73 sql 78 btree_gist--1.5--1.6.sql:181
+ALTER FUNCTION gbt_macad8_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|77
+~lex 14089acf3f2a8600
+@dad0a4da2be4faa7 sql 70 btree_gist--1.5--1.6.sql:182
+ALTER FUNCTION gbt_macad8_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|69
+~lex 67360325bd7ee341
+@5286f6f129fc7803 sql 66 btree_gist--1.5--1.6.sql:183
+ALTER FUNCTION gbt_macad8_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex f0230c1691015f20
+@b10915f5d709532d sql 81 btree_gist--1.5--1.6.sql:184
+ALTER FUNCTION gbt_macad8_same(gbtreekey16, gbtreekey16, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|80
+~lex 1c0e3db04cf69cf5
+@566e0e3f17845ee0 sql 93 btree_gist--1.5--1.6.sql:185
+ALTER FUNCTION gbt_enum_consistent(internal, anyenum, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|92
+~lex 43e6fff263320c1a
+@788032e7911efc33 sql 57 btree_gist--1.5--1.6.sql:186
+ALTER FUNCTION gbt_enum_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 977fae1b94320a39
+@94367ad528cccb00 sql 54 btree_gist--1.5--1.6.sql:187
+ALTER FUNCTION gbt_enum_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 984a77619e8ab1f8
+@6f925892593ea021 sql 76 btree_gist--1.5--1.6.sql:188
+ALTER FUNCTION gbt_enum_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex cfede3bd1d8ec6c5
+@21ebbc596ea67c30 sql 68 btree_gist--1.5--1.6.sql:189
+ALTER FUNCTION gbt_enum_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex caf9fa39fd372545
+@b29d88124ac3074c sql 64 btree_gist--1.5--1.6.sql:190
+ALTER FUNCTION gbt_enum_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex c00c009ff254f793
+@921067390efca484 sql 77 btree_gist--1.5--1.6.sql:191
+ALTER FUNCTION gbt_enum_same(gbtreekey8, gbtreekey8, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 994cdc28c9c83622

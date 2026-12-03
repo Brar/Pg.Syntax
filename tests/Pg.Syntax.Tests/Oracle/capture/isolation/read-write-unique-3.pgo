@@ -1,0 +1,55 @@
+#pgo v1 source=capture:isolation/read-write-unique-3
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@763a84843d9d715d sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{175993,175994}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex b5bd4f10ca404c11
+@9349c7073d75d58b sql 271 control connection top:2
+
+  CREATE TABLE test (
+    key   integer UNIQUE,
+    val   text
+  );
+
+  CREATE OR REPLACE FUNCTION insert_unique(k integer, v text) RETURNS void
+  LANGUAGE SQL AS $$
+    INSERT INTO test (key, val) SELECT k, v WHERE NOT EXISTS (SELECT key FROM test WHERE key = k);
+  $$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|67;CREATE FUNCTION|72|269
+~lex efdbd3a5220c6460
+@c3c8a3e1b04723a4 sql 102 control connection nested:3
+
+    INSERT INTO test (key, val) SELECT k, v WHERE NOT EXISTS (SELECT key FROM test WHERE key = k);
+  
+=ok
+~by pg
+~stmts INSERT|5|98
+~lex 573374c0ab324247
+@3eaed390be3e207d sql 66 control connection top:4
+
+  DROP FUNCTION insert_unique(integer, text);
+  DROP TABLE test;
+
+=ok
+~by pg
+~stmts DROP FUNCTION|3|45;DROP TABLE|49|64
+~lex ab8170ff7ca5f650
+@486d1ed8c6dd4838 sql 29 s1 top:2
+SELECT insert_unique(1, '1');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 1945cdc22d68b2f8
+@58f8e3557cdc916b sql 29 s2 top:2
+SELECT insert_unique(1, '2');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 536296f447cb4d7f

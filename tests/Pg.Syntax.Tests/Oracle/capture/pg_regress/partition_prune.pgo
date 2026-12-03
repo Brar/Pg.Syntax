@@ -1,0 +1,4989 @@
+#pgo v1 source=capture:pg_regress/partition_prune
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3621c1d4fdeb4e1f sql 377 top:1
+create function explain_analyze(query text) returns setof text
+language plpgsql as
+$$
+declare
+    ln text;
+begin
+    for ln in
+        execute format('explain (analyze, costs off, summary off, timing off, buffers off) %s',
+            query)
+    loop
+        ln := regexp_replace(ln, 'Maximum Storage: \d+', 'Maximum Storage: N');
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|376
+~lex cc1596c93edad49b
+@40535604ec091b21 assign1 70 nested:4
+ln := regexp_replace(ln, 'Maximum Storage: \d+', 'Maximum Storage: N')
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5731a17aac451512
+@cbb9468de8c00e48 sql 41 top:5
+set plan_cache_mode = force_generic_plan;
+=ok
+~by pg
+~stmts SET|0|40
+~lex 940c0af024f98f61
+@f866bd3a1bb47755 sql 47 top:6
+create table lp (a char) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex e7641ca11b5b9dee
+@5865a12e77aea2a3 sql 48 top:7
+create table lp_default partition of lp default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 9cb4edb5a4cee86b
+@3f931344cd00eab2 sql 60 top:8
+create table lp_ef partition of lp for values in ('e', 'f');
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 8e5f68c0c187c379
+@cb33df7e67bfc1bd sql 60 top:9
+create table lp_ad partition of lp for values in ('a', 'd');
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 9da0c5b54e0fe7f8
+@08451f1daa48b38f sql 60 top:10
+create table lp_bc partition of lp for values in ('b', 'c');
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 1e9809a3fc8e155a
+@f633635d3bcf09ed sql 54 top:11
+create table lp_g partition of lp for values in ('g');
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 7bde156782995698
+@69a53bc9da20ed8a sql 58 top:12
+create table lp_null partition of lp for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex cf69d7c8e28447d1
+@7c6cfb93016e2a17 sql 37 top:13
+explain (costs off) select * from lp;
+=ok
+~by pg
+~stmts EXPLAIN|0|36
+~lex bcf4566d58633492
+@13f6cc48a4640773 sql 63 top:14
+explain (costs off) select * from lp where a > 'a' and a < 'd';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 525a40edf9ba2759
+@71d7e9f2c22a79dd sql 64 top:15
+explain (costs off) select * from lp where a > 'a' and a <= 'd';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex fc78577371a47676
+@8cc07f5648565080 sql 51 top:16
+explain (costs off) select * from lp where a = 'a';
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 8e918dbc843fdba4
+@68eac40fa204ffdc sql 51 top:17
+explain (costs off) select * from lp where 'a' = a;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex b9d8916a3386e3ac
+@6a62b3eba643a152 sql 72 top:18
+/* commuted */
+explain (costs off) select * from lp where a is not null;
+=ok
+~by pg
+~stmts EXPLAIN|15|71
+~lex 96c49e7f9346111e
+@f4d51b74efd898ff sql 53 top:19
+explain (costs off) select * from lp where a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 762948b8c7a72705
+@9f84673ca4252e9c sql 62 top:20
+explain (costs off) select * from lp where a = 'a' or a = 'c';
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex ca394083be85157e
+@140ae948c095d7d0 sql 82 top:21
+explain (costs off) select * from lp where a is not null and (a = 'a' or a = 'c');
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 91d1cbc30d90f1d5
+@63676babecd47c7f sql 52 top:22
+explain (costs off) select * from lp where a <> 'g';
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex 8cc402880e3862d1
+@bcd3c8349d12660f sql 65 top:23
+explain (costs off) select * from lp where a <> 'a' and a <> 'd';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 7394242a1e51c38c
+@7a4d9b36e16661db sql 63 top:24
+explain (costs off) select * from lp where a not in ('a', 'd');
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 2ef65472f852b06b 07e9f72e73708a4a
+@a7be46386363855b sql 69 top:25
+create table coll_pruning (a text collate "C") partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 375254838028c1d2
+@13a4a9cdfcc4d767 sql 74 top:26
+create table coll_pruning_a partition of coll_pruning for values in ('a');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex c1adf2cb5602189a
+@1f636f95cea93c27 sql 74 top:27
+create table coll_pruning_b partition of coll_pruning for values in ('b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 1bf5a3d2a47e662b
+@c84cfc276b49067a sql 64 top:28
+create table coll_pruning_def partition of coll_pruning default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex a3dd348c53dc0300
+@043e250af1528734 sql 85 top:29
+explain (costs off) select * from coll_pruning where a collate "C" = 'a' collate "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex eeb3cc94e32c6760
+@be3dc265fb50b1f9 sql 93 top:30
+explain (costs off) select * from coll_pruning where a collate "POSIX" = 'a' collate "POSIX";
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 23189b4000143991
+@7cdd54c2f0fbc8c1 sql 59 top:31
+create table rlp (a int, b varchar) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex e8315ff9df98b644
+@f430cf6ed281a298 sql 72 top:32
+create table rlp_default partition of rlp default partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex e00fb2ba40d74da7
+@c1b0eb010bc1f42f sql 66 top:33
+create table rlp_default_default partition of rlp_default default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 8124e14ea9bde602
+@19a56f08a0c945eb sql 72 top:34
+create table rlp_default_10 partition of rlp_default for values in (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 4625f16b54637594
+@1018a766e96d6a1e sql 72 top:35
+create table rlp_default_30 partition of rlp_default for values in (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex ccb48e5a63d284d6
+@123adbd0786010ce sql 76 top:36
+create table rlp_default_null partition of rlp_default for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex c216388fb7c1f71a
+@369b9c398dd19ad9 sql 69 top:37
+create table rlp1 partition of rlp for values from (minvalue) to (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 4a68f671d68469fb
+@d3e6cd4c0d4148d4 sql 63 top:38
+create table rlp2 partition of rlp for values from (1) to (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex d82d02e419590d19
+@9ec446288e2d7df3 sql 71 top:39
+create table rlp3 (b varchar, a int) partition by list (b varchar_ops);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex b6a23b5cd838537b
+@845a0abf140f3aac sql 52 top:40
+create table rlp3_default partition of rlp3 default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex aed6f84d46e8c198
+@0c2d94222af535e9 sql 67 top:41
+create table rlp3abcd partition of rlp3 for values in ('ab', 'cd');
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex b9903bd517004f7a
+@ba5f2e9b87e2b263 sql 67 top:42
+create table rlp3efgh partition of rlp3 for values in ('ef', 'gh');
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex b54f57121eee5243
+@6b9d283e5f96bf53 sql 69 top:43
+create table rlp3nullxy partition of rlp3 for values in (null, 'xy');
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex d093635826de5273
+@b87b0eeca6769bf9 sql 67 top:44
+alter table rlp attach partition rlp3 for values from (15) to (20);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 6d3bcfb70dbf1c7e
+@9abdeac135dbe38e sql 87 top:45
+create table rlp4 partition of rlp for values from (20) to (30) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 67c88e75b9de5e14
+@e44f52d760c53e89 sql 52 top:46
+create table rlp4_default partition of rlp4 default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex a9b186271ff7be8d
+@dfc91b7805666f89 sql 67 top:47
+create table rlp4_1 partition of rlp4 for values from (20) to (25);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 17cd0791d5f98e64
+@b8c246dacea03f6e sql 67 top:48
+create table rlp4_2 partition of rlp4 for values from (25) to (29);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 10b44f2c4de00ee6
+@b1badb5f0658720f sql 93 top:49
+create table rlp5 partition of rlp for values from (31) to (maxvalue) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 28f0d677c007ef16
+@1329713758ef9e45 sql 52 top:50
+create table rlp5_default partition of rlp5 default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex c276f46063621ba2
+@0304c5e3e8014ec8 sql 67 top:51
+create table rlp5_1 partition of rlp5 for values from (31) to (40);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 97989873d9093489
+@553545db7c52875b sql 50 top:52
+explain (costs off) select * from rlp where a < 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex 00e6316fef89fc6f
+@f9ba85aa96c0cc0e sql 50 top:53
+explain (costs off) select * from rlp where 1 > a;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex 321b433bb237c998
+@91a0ccaf1e1c8982 sql 66 top:54
+/* commuted */
+explain (costs off) select * from rlp where a <= 1;
+=ok
+~by pg
+~stmts EXPLAIN|15|65
+~lex 6cc8943d7d76f1a8
+@daaddaa2fd557a94 sql 50 top:55
+explain (costs off) select * from rlp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex e7a97872fe3c6581
+@71739b0a503d6067 sql 58 top:56
+explain (costs off) select * from rlp where a = 1::bigint;
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex c53426d29ecfed3b
+@acf1da3005ca2481 sql 79 top:57
+/* same as above */
+explain (costs off) select * from rlp where a = 1::numeric;
+=ok
+~by pg
+~stmts EXPLAIN|20|78
+~lex 47fbf1bb8ed979b1
+@1e5afb21ee591183 sql 69 top:58
+/* no pruning */
+explain (costs off) select * from rlp where a <= 10;
+=ok
+~by pg
+~stmts EXPLAIN|17|68
+~lex 6af97b27e5f8ca6f
+@0d9f52d0c0733995 sql 51 top:59
+explain (costs off) select * from rlp where a > 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex fbf7dd8473cd0db4
+@fe98d2f2b0552dd2 sql 51 top:60
+explain (costs off) select * from rlp where a < 15;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex b6edc60045395b43
+@d5ed31af2290c5f7 sql 52 top:61
+explain (costs off) select * from rlp where a <= 15;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex a66ac23cdc8ae0ea
+@dadd7c993cce9ed5 sql 64 top:62
+explain (costs off) select * from rlp where a > 15 and b = 'ab';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 6549caa396b0e89b
+@68dbccd3033dfeba sql 51 top:63
+explain (costs off) select * from rlp where a = 16;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex e480a33a6c612d8b
+@224afa4438bd738c sql 82 top:64
+explain (costs off) select * from rlp where a = 16 and b in ('not', 'in', 'here');
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 5da3c2b22a8df48e
+@a74340d93d9febd2 sql 64 top:65
+explain (costs off) select * from rlp where a = 16 and b < 'ab';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 50dc391f5619884f
+@a05dccd7763cbf7e sql 65 top:66
+explain (costs off) select * from rlp where a = 16 and b <= 'ab';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 6922bab113e969f8
+@8e0ce3c1e7b4e05d sql 65 top:67
+explain (costs off) select * from rlp where a = 16 and b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 7a5279d3ce715578
+@f317329ff22053ff sql 69 top:68
+explain (costs off) select * from rlp where a = 16 and b is not null;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 22c60572bac386be
+@4d5ee2056d4f0e37 sql 54 top:69
+explain (costs off) select * from rlp where a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|53
+~lex 2333bccba498caa6
+@3a985244b1197cac sql 58 top:70
+explain (costs off) select * from rlp where a is not null;
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex e031532b75daf84d
+@d326d6f34cfbf19a sql 51 top:71
+explain (costs off) select * from rlp where a > 30;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex dea886a0b8f748f3
+@f698d96846905a2f sql 51 top:72
+explain (costs off) select * from rlp where a = 30;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex e52f46814456992c
+@429f7c5ae05d7274 sql 82 top:73
+/* only default is scanned */
+explain (costs off) select * from rlp where a <= 31;
+=ok
+~by pg
+~stmts EXPLAIN|30|81
+~lex 3cf2d5b76c7e8e07
+@e75fe81242cc68d2 sql 59 top:74
+explain (costs off) select * from rlp where a = 1 or a = 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex f04e2f6b2381bd13
+@0fc79f4b4d4b3c71 sql 62 top:75
+explain (costs off) select * from rlp where a = 1 or b = 'ab';
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex a11f56335d61b6d7
+@8242d8e0016aa469 sql 62 top:76
+explain (costs off) select * from rlp where a > 20 and a < 27;
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex 952bea745c077b63
+@300d7f4895bf69aa sql 51 top:77
+explain (costs off) select * from rlp where a = 29;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 48ac541e055834c7
+@0efe93e800e75c42 sql 52 top:78
+explain (costs off) select * from rlp where a >= 29;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex cc131bb3d351a442
+@80d2834fd6d57b03 sql 73 top:79
+explain (costs off) select * from rlp where a < 1 or (a > 20 and a < 25);
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 821f6d44f0891b7d
+@099877987583a631 sql 61 top:80
+explain (costs off) select * from rlp where a = 20 or a = 40;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex d79e8706650e6bc1
+@0a3081db27feeb7e sql 52 top:81
+explain (costs off) select * from rlp3 where a = 20;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex cc5eb7880d775365
+@bf98acedb5476d56 sql 109 top:82
+/* empty */
+-- redundant clauses are eliminated
+explain (costs off) select * from rlp where a > 1 and a = 10;
+=ok
+~by pg
+~stmts EXPLAIN|48|108
+~lex 815a6344832def19
+@7bcc8948cb141f22 sql 80 top:83
+/* only default */
+explain (costs off) select * from rlp where a > 1 and a >=15;
+=ok
+~by pg
+~stmts EXPLAIN|19|79
+~lex ba65ab87f56559b9
+@842686bc91ab28ff sql 98 top:84
+/* rlp3 onwards, including default */
+explain (costs off) select * from rlp where a = 1 and a = 3;
+=ok
+~by pg
+~stmts EXPLAIN|38|97
+~lex 27ca3dc636d66b33
+@77ae93fbdcb21a06 sql 96 top:85
+/* empty */
+explain (costs off) select * from rlp where (a = 1 and a = 3) or (a > 1 and a = 15);
+=ok
+~by pg
+~stmts EXPLAIN|12|95
+~lex 6771b9d5a4506ec2
+@74c1a7832261cce1 sql 54 top:86
+create table rangepart (a int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 74fe5fb5d0c8e1e6
+@d31a4d03726aaa21 sql 75 top:87
+create table rangepart1 partition of rangepart for values from (0) to (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 91eb8d022888886e
+@d109ef00b717c5eb sql 76 top:88
+create table rangepart2 partition of rangepart for values from (10) to (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 4262e71764f5755e
+@41f8b67f5140d507 sql 58 top:89
+create table rangepart_def partition of rangepart default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 2813d7c08d529a00
+@91487fbc9ec2b14f sql 61 top:90
+explain (costs off) select * from rangepart where a in(5,15);
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 011fcb25082b7f3f
+@c42e0195e78698c6 sql 62 top:91
+explain (costs off) select * from rangepart where a in(20,21);
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex e014db6122a036ec
+@a7b2967302370ab3 sql 62 top:92
+explain (costs off) select * from rangepart where a in(-1,20);
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex 1f263724c00c3dde
+@839fefb0d723fa7c sql 85 top:93
+explain (costs off) select * from rangepart where a is not null and a in(-1,5,15,20);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex f6c1a5645beeead0
+@a9258254d9c59885 sql 21 top:94
+drop table rangepart;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 59e3be2e5e121ae8
+@e056f64a3bb9f7c0 sql 74 top:95
+create table mc3p (a int, b int, c int) partition by range (a, abs(b), c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 50e91b0531dad11c
+@980500f278e15082 sql 52 top:96
+create table mc3p_default partition of mc3p default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex e39fd68339e96531
+@59378f30fc7bb3a2 sql 97 top:97
+create table mc3p0 partition of mc3p for values from (minvalue, minvalue, minvalue) to (1, 1, 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex 484fcf4c2f7fcfc9
+@07c73cebf29390b5 sql 78 top:98
+create table mc3p1 partition of mc3p for values from (1, 1, 1) to (10, 5, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 46a90a1f0938dbef
+@77120818caa48577 sql 81 top:99
+create table mc3p2 partition of mc3p for values from (10, 5, 10) to (10, 10, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex e7705d1cfe73de90
+@16565613439a3761 sql 82 top:100
+create table mc3p3 partition of mc3p for values from (10, 10, 10) to (10, 10, 20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 6b2d74b8cb3d700a
+@e436ebc84efdd253 sql 94 top:101
+create table mc3p4 partition of mc3p for values from (10, 10, 20) to (10, maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 03b9b6b0077afd0f
+@651359505dd6b755 sql 80 top:102
+create table mc3p5 partition of mc3p for values from (11, 1, 1) to (20, 10, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex d9eca6febbe1ee13
+@01c2762f5f9179a8 sql 82 top:103
+create table mc3p6 partition of mc3p for values from (20, 10, 10) to (20, 20, 20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex d1349e3615c2be8a
+@ae6ce988c36fda66 sql 100 top:104
+create table mc3p7 partition of mc3p for values from (20, 20, 20) to (maxvalue, maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 5d802e5a56da6736
+@ea69a2968de069a5 sql 51 top:105
+explain (costs off) select * from mc3p where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 09fea77c30912a4a
+@0a2090c5d12c5149 sql 66 top:106
+explain (costs off) select * from mc3p where a = 1 and abs(b) < 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 995e373898637f71
+@414d20c58aedf4e0 sql 66 top:107
+explain (costs off) select * from mc3p where a = 1 and abs(b) = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 9a382f2c28a30730
+@65bca91a5f43ef67 sql 76 top:108
+explain (costs off) select * from mc3p where a = 1 and abs(b) = 1 and c < 8;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 1bf0cb248e91ae46
+@989a0b965174908d sql 80 top:109
+explain (costs off) select * from mc3p where a = 10 and abs(b) between 5 and 35;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 226eafc552049b17
+@76e5cdfd8ec7d03c sql 52 top:110
+explain (costs off) select * from mc3p where a > 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex 62dd04f1969903e7
+@982949b33ab84d71 sql 53 top:111
+explain (costs off) select * from mc3p where a >= 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 2672a3656bcaf190
+@68cde557b7619166 sql 52 top:112
+explain (costs off) select * from mc3p where a < 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex 70b1583de62fc525
+@c56629c9e63a0e91 sql 69 top:113
+explain (costs off) select * from mc3p where a <= 10 and abs(b) < 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 3666b07e4f142d90
+@08e8f8dc08e6a1b1 sql 67 top:114
+explain (costs off) select * from mc3p where a = 11 and abs(b) = 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 3f81b887ab14765e
+@cd3451e71e1a11c6 sql 80 top:115
+explain (costs off) select * from mc3p where a = 20 and abs(b) = 10 and c = 100;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex ed281e5a70b49d77
+@01f1fe94af16e396 sql 52 top:116
+explain (costs off) select * from mc3p where a > 20;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex f525b268b81d7727
+@86f9f01b5cd6c0a1 sql 53 top:117
+explain (costs off) select * from mc3p where a >= 20;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 6301d82feedc67d2
+@8c8eefc1e6c13bb4 sql 139 top:118
+explain (costs off) select * from mc3p where (a = 1 and abs(b) = 1 and c = 1) or (a = 10 and abs(b) = 5 and c = 10) or (a > 11 and a < 20);
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 8dc3847a3e3e0c16
+@0a73de00029d7fe6 sql 148 top:119
+explain (costs off) select * from mc3p where (a = 1 and abs(b) = 1 and c = 1) or (a = 10 and abs(b) = 5 and c = 10) or (a > 11 and a < 20) or a < 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 2a34224428fc3acc
+@1954fa379c319096 sql 157 top:120
+explain (costs off) select * from mc3p where (a = 1 and abs(b) = 1 and c = 1) or (a = 10 and abs(b) = 5 and c = 10) or (a > 11 and a < 20) or a < 1 or a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex af72f7cbe9e4a000
+@5ae22a718921cce0 sql 74 top:121
+explain (costs off) select * from mc3p where a = 1 or abs(b) = 1 or c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex a346797247f79b00
+@eac6f1ff67b16771 sql 96 top:122
+explain (costs off) select * from mc3p where (a = 1 and abs(b) = 1) or (a = 10 and abs(b) = 10);
+=ok
+~by pg
+~stmts EXPLAIN|0|95
+~lex c42bc6da71a74164
+@9997bf0ba4d4cfff sql 95 top:123
+explain (costs off) select * from mc3p where (a = 1 and abs(b) = 1) or (a = 10 and abs(b) = 9);
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex a6e9258309493732
+@14e7d309d265c981 sql 59 top:124
+create table mc2p (a int, b int) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 9c4723b96867001b
+@ebc1e777fecb753f sql 52 top:125
+create table mc2p_default partition of mc2p default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 169e1ee149f5d725
+@055e68ff81b88975 sql 91 top:126
+create table mc2p0 partition of mc2p for values from (minvalue, minvalue) to (1, minvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 62092f093bf2c578
+@8af875de95d8510a sql 77 top:127
+create table mc2p1 partition of mc2p for values from (1, minvalue) to (1, 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 100127df9e1b33b8
+@3de89b7b5ba5fd6a sql 77 top:128
+create table mc2p2 partition of mc2p for values from (1, 1) to (2, minvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex bf82103041229912
+@705749b5de547821 sql 77 top:129
+create table mc2p3 partition of mc2p for values from (2, minvalue) to (2, 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 6b062e53c099d0f4
+@bc704a368e57e4bf sql 77 top:130
+create table mc2p4 partition of mc2p for values from (2, 1) to (2, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 993594dcefb82d55
+@d175762b62e1ced1 sql 91 top:131
+create table mc2p5 partition of mc2p for values from (2, maxvalue) to (maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 68ab1b6de503d359
+@3a7d93ba353e6e55 sql 51 top:132
+explain (costs off) select * from mc2p where a < 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 095b2a684ab219e9
+@fc1a18b7493a8f1b sql 61 top:133
+explain (costs off) select * from mc2p where a = 2 and b < 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex f896e04d32db103c
+@e86e399f4a7fcee2 sql 51 top:134
+explain (costs off) select * from mc2p where a > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 7e64a4b675bc0bce
+@9d5bbcfc7061185b sql 61 top:135
+explain (costs off) select * from mc2p where a = 1 and b > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex c8576bb94a082890
+@e5e9423e5b965b2c sql 65 top:136
+explain (costs off) select * from mc2p where a = 1 and b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 53463f8358889980
+@2ccec392c4518d16 sql 69 top:137
+explain (costs off) select * from mc2p where a is null and b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex a044d6458d9d6f75
+@b5cbf674bfc40c82 sql 65 top:138
+explain (costs off) select * from mc2p where a is null and b = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex a6917419970e91be
+@11a3f7fc11a96707 sql 55 top:139
+explain (costs off) select * from mc2p where a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|54
+~lex 106d76ebc2aa91ca
+@c87116678f2735d2 sql 55 top:140
+explain (costs off) select * from mc2p where b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|54
+~lex 78c2b45ca19a73d7
+@dc9bebfafeb103c4 sql 60 top:141
+create table mc2ap (a int, b int) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex bac3e4ca5c1fd6a5
+@6d4339b194a3cd55 sql 72 top:142
+create table mc2ap1 partition of mc2ap for values from (1, 4) to (1, 7);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex e5067b9780d06e3b
+@3ca374141eb456d5 sql 72 top:143
+create table mc2ap2 partition of mc2ap for values from (1, 7) to (3, 8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex f83d3ba1e8cac11a
+@867caa14df0ced6e sql 72 top:144
+create table mc2ap3 partition of mc2ap for values from (4, 8) to (6, 9);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 2b7a339f44cb9c01
+@da108e080e81e8e5 sql 50 top:145
+create table mc2ap_def partition of mc2ap default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 35091ce966552c82
+@93a26d6d63b42def sql 60 top:146
+explain (costs off) select count(*) from mc2ap where a <= 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex d9657a1006242225
+@e5489627acda6e9c sql 17 top:147
+drop table mc2ap;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 462efce245dd0a0c
+@1ac4d41e387bbf86 sql 64 top:148
+create table mc2bp (c1 int, c2 int) partition by range (c1, c2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 912fb3d85f34ddd2
+@36647eb0710bf685 sql 72 top:149
+create table mc2bp1 partition of mc2bp for values from (7, 2) to (7, 7);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 967ed847b292a1fe
+@5e337dc360853b28 sql 50 top:150
+create table mc2bp_def partition of mc2bp default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 2d727c81028bd39a
+@2dbcdb8632ecedc6 sql 60 top:151
+explain (costs off) select count(*) from mc2bp where c1 > 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex cfc59b87a643538f
+@a132de70ee1d5653 sql 17 top:152
+drop table mc2bp;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex ea47e5600ba9439b
+@5c41811ed0b7310b sql 63 top:153
+create table mc2pdmax (a int, b int) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 1c17f0344078e85d
+@07acee76fbe35fac sql 60 top:154
+create table mc2pdmax_default partition of mc2pdmax default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 8ff646c27502ea5b
+@92e381f7f761e632 sql 87 top:155
+create table mc2pdmax1 partition of mc2pdmax for values from (13, 0) to (19, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 75b9ccf8c0b9ff6a
+@fd21b37cb92ec5da sql 68 top:156
+explain (costs off) select * from mc2pdmax where a = 32 and b >= -7;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 7cf6e904e1ca3cfc
+@e5440105efa85f4f sql 68 top:157
+explain (costs off) select * from mc2pdmax where a >= 25 and b >= 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex c780e9d08ce2f8d3
+@a6997cf16e2b0e73 sql 67 top:158
+explain (costs off) select * from mc2pdmax where a = 19 and b >= 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 34506f537c7337c9
+@d15dcf932566a828 sql 68 top:159
+explain (costs off) select * from mc2pdmax where a >= 19 and b >= 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 534cfc00c05daa71
+@657b988ef39bace2 sql 20 top:160
+drop table mc2pdmax;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 4844035b0fe8f941
+@311bd50cfc44b123 sql 63 top:161
+create table mc2pdmin (a int, b int) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 4fb57b4ddce0851d
+@48bb5cda97d9b9cd sql 60 top:162
+create table mc2pdmin_default partition of mc2pdmin default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex bbc028c26eaa0911
+@1420df47e9613033 sql 87 top:163
+create table mc2pdmin1 partition of mc2pdmin for values from (13, minvalue) to (19, 5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 89e6a375bb7a9508
+@b7f7f3ad7dc571f9 sql 66 top:164
+explain (costs off) select * from mc2pdmin where a = 5 and b <= 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 11cedc010ef3d3f3
+@131d88317d714ce6 sql 67 top:165
+explain (costs off) select * from mc2pdmin where a = 13 and b <= 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex db6b6db6ed23515c
+@e614a36706aef2e5 sql 68 top:166
+explain (costs off) select * from mc2pdmin where a <= 13 and b <= 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 331dfdbae03f6450
+@7f55ef681ffdca9f sql 20 top:167
+drop table mc2pdmin;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 436e241193de9123
+@7852210f7808352b sql 62 top:168
+create table mc2pinf (a int, b int) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 5fd3bd0c028d872f
+@5349fef006e1ef35 sql 58 top:169
+create table mc2pinf_default partition of mc2pinf default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 6ec56d67ad5e07b1
+@010c137522f35894 sql 90 top:170
+create table mc2pinf1 partition of mc2pinf for values from (0, 0) to (maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 4715d3b10f6aa977
+@9413665ddff5194c sql 90 top:171
+create table mc2pinf2 partition of mc2pinf for values from (minvalue, minvalue) to (0, 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 9ccaf26297f1e0e1
+@8c724c22ffe0330a sql 67 top:172
+explain (costs off) select * from mc2pinf where a = 32 and b >= -7;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex c344b2065047ef9c
+@6e0f723a38bf1826 sql 67 top:173
+explain (costs off) select * from mc2pinf where a = -32 and b <= 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex b16a3d40604702cf
+@2950b315d70b0264 sql 19 top:174
+drop table mc2pinf;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 1bd38ef15697995d
+@b8c383b5890d7fd4 sql 53 top:175
+create table boolpart (a bool) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex a0d8168fdeb5ede6
+@5aac8bd0cec3e187 sql 60 top:176
+create table boolpart_default partition of boolpart default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 371065a5075844b2
+@1dbd350e12572cb7 sql 69 top:177
+create table boolpart_t partition of boolpart for values in ('true');
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex dc7067d74c0fc640
+@991ea2094845c255 sql 70 top:178
+create table boolpart_f partition of boolpart for values in ('false');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 56cc89fd405fee08
+@7baa65bda1ca63c6 sql 52 top:179
+insert into boolpart values (true), (false), (null);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex b9857def3a6317ce
+@73356be63f2ce5a1 sql 68 top:180
+explain (costs off) select * from boolpart where a in (true, false);
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex f8adbac9348794c2
+@c9ab32c5a09d6c66 sql 59 top:181
+explain (costs off) select * from boolpart where a = false;
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 1280d8b67110944b
+@e8568156ba85889c sql 63 top:182
+explain (costs off) select * from boolpart where not a = false;
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 9df2c35cd2bb5155
+@3335e4ebcd04b13f sql 76 top:183
+explain (costs off) select * from boolpart where a is true or a is not true;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 3bec8e583ff6b9b6
+@e1bee6c13f0df02b sql 63 top:184
+explain (costs off) select * from boolpart where a is not true;
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex e773afc1142d6fbb
+@c6a6b3b633809c8e sql 82 top:185
+explain (costs off) select * from boolpart where a is not true and a is not false;
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex c03940b4b44a6b20
+@ff4b816d97f8fedb sql 62 top:186
+explain (costs off) select * from boolpart where a is unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex eba71dba5ae4f7f3
+@20bbfd8398b2a641 sql 66 top:187
+explain (costs off) select * from boolpart where a is not unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex bfb9345a968b4413
+@83f47d61f68d6a2a sql 48 top:188
+select * from boolpart where a in (true, false);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2bc3e7bb3d282bd6
+@2114c73a384ce39f sql 39 top:189
+select * from boolpart where a = false;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 07eea13967621f78
+@e228bb0522c2bbd8 sql 43 top:190
+select * from boolpart where not a = false;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1273f069e1af861f
+@0bbb2b69be6d7a1c sql 56 top:191
+select * from boolpart where a is true or a is not true;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 15c58905ce6efb96
+@2956adb5ec1abbbb sql 43 top:192
+select * from boolpart where a is not true;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 5199367487322fb7
+@a3e0be28889d60a7 sql 62 top:193
+select * from boolpart where a is not true and a is not false;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 862fad05201d85cd
+@29612e19fe0252c4 sql 42 top:194
+select * from boolpart where a is unknown;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 2f3ca240aae33c44
+@a0ed14b307313762 sql 46 top:195
+select * from boolpart where a is not unknown;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 92e58e75c20ae942
+@03a2705aab34ae26 sql 37 top:196
+delete from boolpart where a is null;
+=ok
+~by pg
+~stmts DELETE|0|36
+~lex 1db908cd6f8d77a7
+@1e5eea0939f2f663 sql 70 top:197
+create table boolpart_null partition of boolpart for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 0379c7af3335401a
+@714715ecb9ed7ce3 sql 34 top:198
+insert into boolpart values(null);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 1fe5a0764f43d018
+@d50619dffb23ecf5 sql 64 top:201
+explain (costs off) select * from boolpart where a is not false;
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 53dc2d5b8e92d52b
+@d10f8f1bdf920d5f sql 44 top:205
+select * from boolpart where a is not false;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 911039c1d01d9530
+@96ebb5e368d253bf sql 83 top:207
+explain (costs off) select * from boolpart where a is not unknown and a is unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 294f74d6cd74d36a
+@4e6ef79cba490f34 sql 77 top:208
+explain (costs off) select * from boolpart where a is false and a is unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex f1e24d3966eb37b2
+@0c8639ce9dadb478 sql 76 top:209
+explain (costs off) select * from boolpart where a is true and a is unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex cd63aaf6166fb73c
+@0d46021b4b3f8e2e sql 60 top:210
+create table iboolpart (a bool) partition by list ((not a));
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex bc7a307b4ab52a31
+@f72690f34ab4578d sql 62 top:211
+create table iboolpart_default partition of iboolpart default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 7f95e0cb2973fb6e
+@9c0f0fc0b9df93a5 sql 71 top:212
+create table iboolpart_f partition of iboolpart for values in ('true');
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 28215fb4e1d9f8c2
+@5ef6234f44021496 sql 72 top:213
+create table iboolpart_t partition of iboolpart for values in ('false');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 129a800684801625
+@998320290f576dfe sql 53 top:214
+insert into iboolpart values (true), (false), (null);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 5dd57870481a0d1f
+@06ca334c6df415e0 sql 69 top:215
+explain (costs off) select * from iboolpart where a in (true, false);
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 69e234a2ffc0903c
+@5540be1e37773ea4 sql 60 top:216
+explain (costs off) select * from iboolpart where a = false;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex b3843f576c32f17c
+@962c9f8537664245 sql 64 top:217
+explain (costs off) select * from iboolpart where not a = false;
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 3d2d33c384319567
+@73f47660c12be52e sql 77 top:218
+explain (costs off) select * from iboolpart where a is true or a is not true;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 22b20d0cae305c5e
+@b2c51d82ec6ba894 sql 64 top:219
+explain (costs off) select * from iboolpart where a is not true;
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex eea52aaec4db4b8f
+@dad1fc51d1195f5a sql 83 top:220
+explain (costs off) select * from iboolpart where a is not true and a is not false;
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex d0ee6783516d2c3e
+@eb9a489d74d8185e sql 63 top:221
+explain (costs off) select * from iboolpart where a is unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 8c6d17d3187d2a42
+@9aa5930b45e2c7f2 sql 67 top:222
+explain (costs off) select * from iboolpart where a is not unknown;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex b8b1d2c5fa6b7028
+@22302ed9f93edc68 sql 49 top:223
+select * from iboolpart where a in (true, false);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex f4662b826899d0e2
+@48beb8465b0917a7 sql 40 top:224
+select * from iboolpart where a = false;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d6ee73323a033c5d
+@8501df862ce6a4c9 sql 44 top:225
+select * from iboolpart where not a = false;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 4cff21fec2b1802a
+@56c613ad903c1fa4 sql 57 top:226
+select * from iboolpart where a is true or a is not true;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2190e58332cc1287
+@97ecc7d64d5f9479 sql 44 top:227
+select * from iboolpart where a is not true;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex f075ced71e108866
+@3c46665a94dd2299 sql 63 top:228
+select * from iboolpart where a is not true and a is not false;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 97f2034e131036d5
+@ea253b92a2dc0cac sql 43 top:229
+select * from iboolpart where a is unknown;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 39b6fd31e0dc68cd
+@76806ff2db1b7187 sql 47 top:230
+select * from iboolpart where a is not unknown;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 9ed28536a3cf6af2
+@a6612cd81dd8c8ba sql 38 top:231
+delete from iboolpart where a is null;
+=ok
+~by pg
+~stmts DELETE|0|37
+~lex c9e5fa30f929a016
+@37b6032bfd906267 sql 72 top:232
+create table iboolpart_null partition of iboolpart for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 9c46e09875491773
+@3f64a12488cc8d50 sql 35 top:233
+insert into iboolpart values(null);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 415d222277347ae0
+@78619d6da91338c3 sql 45 top:236
+select * from iboolpart where a is not false;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 8c4e696da63711cb
+@7c3bff619c08eb3e sql 75 top:237
+create table boolrangep (a bool, b bool, c int) partition by range (a,b,c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex b144e43008efe0a1
+@b4d7c224bde0a0fb sql 114 top:238
+create table boolrangep_tf partition of boolrangep for values from ('true', 'false', 0) to ('true', 'false', 100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|113
+~lex e627c8c91f74979c
+@880bd58a9d898c82 sql 114 top:239
+create table boolrangep_ft partition of boolrangep for values from ('false', 'true', 0) to ('false', 'true', 100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|113
+~lex 78d3e8dd1c87255b
+@a81d10863170316d sql 116 top:240
+create table boolrangep_ff1 partition of boolrangep for values from ('false', 'false', 0) to ('false', 'false', 50);
+=ok
+~by pg
+~stmts CREATE TABLE|0|115
+~lex 1cf477630ecd99c4
+@aefd5540306b6308 sql 118 top:241
+create table boolrangep_ff2 partition of boolrangep for values from ('false', 'false', 50) to ('false', 'false', 100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex ad40f1831d290ec5
+@4c6b48681cf5025d sql 61 top:242
+create table boolrangep_null partition of boolrangep default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 61ee1e1e96b3adbe
+@fac9f9dfc2287ef5 sql 79 top:243
+explain (costs off)  select * from boolrangep where not a and not b and c = 25;
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 66c79270b6ffb939
+@95b921105ad49599 sql 87 top:244
+explain (costs off)  select * from boolrangep where a is not true and not b and c = 25;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 5b89bfdc11a67150
+@bfd6650719d97838 sql 88 top:245
+explain (costs off)  select * from boolrangep where a is not false and not b and c = 25;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex f51963234d4d4a88
+@d640cd82ef50916a sql 58 top:246
+create table coercepart (a varchar) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 6d14332b784d01a2
+@65a26a9e10421ae4 sql 72 top:247
+create table coercepart_ab partition of coercepart for values in ('ab');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 7f468a8620018878
+@0fabb24db72d3f88 sql 72 top:248
+create table coercepart_bc partition of coercepart for values in ('bc');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex e9a33fd14485946d
+@0a24f2eb7e2a5365 sql 72 top:249
+create table coercepart_cd partition of coercepart for values in ('cd');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 5b3b8e0ab1af8780
+@730320066ea6f4b4 sql 84 top:250
+explain (costs off) select * from coercepart where a in ('ab', to_char(125, '999'));
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex b336feb810f1a5e1
+@53d5940ada504116 sql 68 top:251
+explain (costs off) select * from coercepart where a ~ any ('{ab}');
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex c21f8be0955468ab
+@da00f05c6672720d sql 69 top:252
+explain (costs off) select * from coercepart where a !~ all ('{ab}');
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 18959db2666d8fe9
+@b0afe1f405a1ced9 sql 71 top:253
+explain (costs off) select * from coercepart where a ~ any ('{ab,bc}');
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 6a7313370fe96b84
+@0fed238d3c557235 sql 72 top:254
+explain (costs off) select * from coercepart where a !~ all ('{ab,bc}');
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 1c94ed03181c5678
+@f6a1e0507e3f497e sql 71 top:255
+explain (costs off) select * from coercepart where a = any ('{ab,bc}');
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 563d77a2ba8dc1cc
+@49197b171ae8fa87 sql 73 top:256
+explain (costs off) select * from coercepart where a = any ('{ab,null}');
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 669c13cbee365049
+@55a0152144aa96c6 sql 74 top:257
+explain (costs off) select * from coercepart where a = any (null::text[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 227863e11eab62f4
+@b0d7fd52a0c573f6 sql 68 top:258
+explain (costs off) select * from coercepart where a = all ('{ab}');
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 91cab32ac93e9375
+@23f262b41e0a0c08 sql 71 top:259
+explain (costs off) select * from coercepart where a = all ('{ab,bc}');
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 978bcf6b8328f1dd
+@5c19284df72df303 sql 73 top:260
+explain (costs off) select * from coercepart where a = all ('{ab,null}');
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 70ad8cd5f7f16211
+@042c3ea497177be8 sql 74 top:261
+explain (costs off) select * from coercepart where a = all (null::text[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 82407072a6efb59e
+@b54483308c33cece sql 22 top:262
+drop table coercepart;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex a1b7b3b8b7f8c6eb
+@33f80e3f649bcc6d sql 55 top:263
+CREATE TABLE part (a INT, b INT) PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 54eb3388ad5e0a20
+@3ea19e080f11d422 sql 67 top:264
+CREATE TABLE part_p1 PARTITION OF part FOR VALUES IN (-2,-1,0,1,2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex b0b97d33d2c10c22
+@0adb11de5f91a3cd sql 69 top:265
+CREATE TABLE part_p2 PARTITION OF part DEFAULT PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 73ec534e3b80dbcb
+@6f66988be83ed9e2 sql 53 top:266
+CREATE TABLE part_p2_p1 PARTITION OF part_p2 DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex c2e640063679049f
+@9f2b221ee195eaf1 sql 44 top:267
+CREATE TABLE part_rev (b INT, c INT, a INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex b60bb1c4a7635870
+@3741bce64939a606 sql 61 top:268
+ALTER TABLE part ATTACH PARTITION part_rev FOR VALUES IN (3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex bdb155b2ee417455
+@f04d9dcb52277137 sql 35 top:269
+ALTER TABLE part_rev DROP COLUMN c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|34
+~lex fec9eee9e7a59499
+@0d2154b77553e25b sql 72 top:271
+INSERT INTO part VALUES (-1,-1), (1,1), (2,NULL), (NULL,-2),(NULL,NULL);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 0945e7b0377247f6
+@3fba6d1870fc31ee sql 103 top:272
+EXPLAIN (COSTS OFF) SELECT tableoid::regclass as part, a, b FROM part WHERE a IS NULL ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex e18b22d039e614b2
+@ae57077422bf7795 sql 64 top:273
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM part p(x) ORDER BY x;
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 75200fd53519b952
+@3789fd372197a307 sql 148 top:274
+explain (costs off) select * from mc2p t1, lateral (select count(*) from mc3p t2 where t2.a = t1.b and abs(t2.b) = 1 and t2.c = 1) s where t1.a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 555a6e94bdb86a34
+@dfb904ad2be798fa sql 148 top:275
+explain (costs off) select * from mc2p t1, lateral (select count(*) from mc3p t2 where t2.c = t1.b and abs(t2.b) = 1 and t2.a = 1) s where t1.a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 06a039e9fd2f3ab5
+@75d5ec0c7b549bac sql 145 top:276
+explain (costs off) select * from mc2p t1, lateral (select count(*) from mc3p t2 where t2.a = 1 and abs(t2.b) = 1 and t2.c = 1) s where t1.a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|144
+~lex 0a1718e97cce3d31
+@7da21d9215b0c664 sql 47 top:277
+create table rp (a int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 0c7326318a9e08b3
+@a3820d00f0c18345 sql 67 top:278
+create table rp0 partition of rp for values from (minvalue) to (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex ad95109e79864961
+@7f14f1978f6029ff sql 60 top:279
+create table rp1 partition of rp for values from (1) to (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 90541e801f8ee7fe
+@e410fba5a2c813d9 sql 67 top:280
+create table rp2 partition of rp for values from (2) to (maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 51efbba02a86bbe4
+@01a977ec28d1567a sql 50 top:281
+explain (costs off) select * from rp where a <> 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex 604d1d7533521d19
+@c9384cc1fc5e6dcd sql 61 top:282
+explain (costs off) select * from rp where a <> 1 and a <> 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex a3b6ef4304c07f38
+@1af3df6e5e09e170 sql 52 top:283
+explain (costs off) select * from lp where a <> 'a';
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex 9addca5ea9adb797
+@a5af3eaf5f0ea093 sql 66 top:284
+explain (costs off) select * from lp where a <> 'a' and a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 58920a91cf24f40c
+@195055e846d30dd1 sql 80 top:285
+explain (costs off) select * from lp where (a <> 'a' and a <> 'd') or a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex da9531da02ad2ebc
+@ca01fcdeca28936d sql 111 top:286
+explain (costs off) select * from rlp where a = 15 and b <> 'ab' and b <> 'cd' and b <> 'xy' and b is not null;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 8443b6aca7f18e0f
+@364a14a47fdaeb82 sql 117 top:287
+create table coll_pruning_multi (a text) partition by range (substr(a, 1) collate "POSIX", substr(a, 1) collate "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|116
+~lex aafed888f402837e
+@14e87e02e9321f8f sql 106 top:288
+create table coll_pruning_multi1 partition of coll_pruning_multi for values from ('a', 'a') to ('a', 'e');
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 285884a2354abfba
+@893eaa58bce536d8 sql 106 top:289
+create table coll_pruning_multi2 partition of coll_pruning_multi for values from ('a', 'e') to ('a', 'z');
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 742fba2e653b9ce1
+@d327d4e181edc4c2 sql 106 top:290
+create table coll_pruning_multi3 partition of coll_pruning_multi for values from ('b', 'a') to ('b', 'e');
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex be481cac84fafca0
+@10e75ef13cd27fb1 sql 90 top:291
+explain (costs off) select * from coll_pruning_multi where substr(a, 1) = 'e' collate "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex d2410b0587c8e0ac
+@44a546ad3c32d0bd sql 94 top:292
+explain (costs off) select * from coll_pruning_multi where substr(a, 1) = 'a' collate "POSIX";
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex e5e5fd4f730c89b8
+@fc10c8c3597d5610 sql 129 top:293
+explain (costs off) select * from coll_pruning_multi where substr(a, 1) = 'e' collate "C" and substr(a, 1) = 'a' collate "POSIX";
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex 3b9f860242b7e6d6
+@7fb4e5d531dd36ec sql 60 top:294
+create table like_op_noprune (a text) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex f1d1536828be0bca
+@8f25c1ce8bb56155 sql 81 top:295
+create table like_op_noprune1 partition of like_op_noprune for values in ('ABC');
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex d25fb74274b90f7f
+@5f48e939ad745ed6 sql 81 top:296
+create table like_op_noprune2 partition of like_op_noprune for values in ('BCD');
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 490b1922e9773d47
+@4fa66c5db2122661 sql 69 top:297
+explain (costs off) select * from like_op_noprune where a like '%BC';
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex c98528d5816407f5
+@5168ef4c7a97e24c sql 64 top:298
+create table lparted_by_int2 (a smallint) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 69f57a295766db6d
+@4e682c2dd0129e0c sql 78 top:299
+create table lparted_by_int2_1 partition of lparted_by_int2 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex c0fe42e5fb79053d
+@0792450f97fa6cae sql 86 top:300
+create table lparted_by_int2_16384 partition of lparted_by_int2 for values in (16384);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 5a834978a9be655c
+@e5c3c9162c2e6b67 sql 80 top:301
+explain (costs off) select * from lparted_by_int2 where a = 100_000_000_000_000;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 57721fc3873e5c0b
+@29802da775ffde4c sql 65 top:302
+create table rparted_by_int2 (a smallint) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 2758e1d0a9329796
+@fd04a35c42b16de4 sql 88 top:303
+create table rparted_by_int2_1 partition of rparted_by_int2 for values from (1) to (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex c4ca5af35af7b8c2
+@bd20f984387f113c sql 96 top:304
+create table rparted_by_int2_16384 partition of rparted_by_int2 for values from (10) to (16384);
+=ok
+~by pg
+~stmts CREATE TABLE|0|95
+~lex 76dd18e725bbf104
+@b31d0d74c6a42756 sql 80 top:305
+explain (costs off) select * from rparted_by_int2 where a > 100_000_000_000_000;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 7f1aaccab4ade149
+@040b588731b10138 sql 105 top:306
+create table rparted_by_int2_maxvalue partition of rparted_by_int2 for values from (16384) to (maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|104
+~lex 9fe9da2cbd1e047c
+@8ba81b245419c90b sql 153 top:308
+drop table lp, coll_pruning, rlp, mc3p, mc2p, boolpart, iboolpart, boolrangep, rp, coll_pruning_multi, like_op_noprune, lparted_by_int2, rparted_by_int2;
+=ok
+~by pg
+~stmts DROP TABLE|0|152
+~lex 4a56f43972cfaf89
+@bb86062648758156 sql 65 top:309
+create table asptab (id int primary key) partition by range (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 415c6c1c133b8fa0
+@c419f4369074d822 sql 68 top:310
+create table asptab0 partition of asptab for values from (0) to (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 8ca7d50fe3b56784
+@e2259cb4713eea62 sql 68 top:311
+create table asptab1 partition of asptab for values from (1) to (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex a83a5879d26e290a
+@bfebd6998976d397 sql 175 top:312
+explain (costs off)
+select * from
+  (select exists (select 1 from int4_tbl tinner where f1 = touter.f1) as b
+   from int4_tbl touter) ss,
+  asptab
+where asptab.id > ss.b::int;
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex 1316ae02543f8edd
+@1ee5013bcfdd99e4 sql 98 top:313
+explain (costs off)
+select * from asptab where id = (null::int in (select f1 from int4_tbl))::int;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex ae3bb13663bfbf71
+@23d910790e6d0445 sql 18 top:314
+drop table asptab;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 81cb23356c7b8d94
+@750b3aaef0828aa2 sql 104 top:315
+create table hp (a int, b text, c int)
+  partition by hash (a part_test_int4_ops, b part_test_text_ops);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex 280a694d4b8e4ba1
+@17497d47e0fa0ca8 sql 74 top:316
+create table hp0 partition of hp for values with (modulus 4, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex fc0a1acfb0e36bb4
+@67aef50f6ee17d5b sql 74 top:317
+create table hp3 partition of hp for values with (modulus 4, remainder 3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 0a02226a85eab489
+@d8088d274b1c97d3 sql 74 top:318
+create table hp1 partition of hp for values with (modulus 4, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 53c67ed23b51cc05
+@156ff5c22edc77c2 sql 74 top:319
+create table hp2 partition of hp for values with (modulus 4, remainder 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 0574cc004dd0e853
+@cbb7400dcf1fab12 sql 38 top:320
+insert into hp values (null, null, 0);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 815838cebc1917eb
+@8e87aacd404bd9fa sql 35 top:321
+insert into hp values (1, null, 1);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex eb8f8bb8750d887e
+@9a85ccd04a071641 sql 36 top:323
+insert into hp values (1, 'xxx', 2);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 19cb6b92b0dae321
+@8aa764086e28c28e sql 39 top:325
+insert into hp values (null, 'xxx', 3);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 49eb9f295051beb5
+@5f30a8d5c484eced sql 36 top:326
+insert into hp values (2, 'xxx', 4);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 4945fa36eb38017d
+@77345b8ed3834ccb sql 38 top:327
+insert into hp values (1, 'abcde', 5);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex b7a56205da80e891
+@5606083c8cd9cc7d sql 48 top:328
+select tableoid::regclass, * from hp order by c;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 3f7c2e03013e7d8f
+@e7e63a927d9bbff4 sql 49 top:329
+explain (costs off) select * from hp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|48
+~lex 64bc61e85fbdf07b
+@cff510f6c7e47956 sql 53 top:330
+explain (costs off) select * from hp where b = 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 4f70fe4a34b9151a
+@053470530e3dd9af sql 53 top:331
+explain (costs off) select * from hp where a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 201066b9dd97be02
+@c14edf38e0f3a241 sql 53 top:332
+explain (costs off) select * from hp where b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex eaca3a8911a3c55c
+@08aeb7c39f6b5045 sql 63 top:333
+explain (costs off) select * from hp where a < 1 and b = 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 9f03ce86e9aa63ac
+@6047dbf7c63d3385 sql 64 top:334
+explain (costs off) select * from hp where a <> 1 and b = 'yyy';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 7be8e643b0da86d7
+@1185bf480e663bca sql 65 top:335
+explain (costs off) select * from hp where a <> 1 and b <> 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex c4d7fbb26a1cefab
+@0ab501f61bc2b15e sql 67 top:336
+explain (costs off) select * from hp where a is null and b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex eaea46eaff6a3436
+@3c9a9f2fb70f2643 sql 63 top:337
+explain (costs off) select * from hp where a = 1 and b is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 525c2f2b53420627
+@4cf7cda43fbecf91 sql 63 top:338
+explain (costs off) select * from hp where a = 1 and b = 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 848e8bd1fbb9317c
+@6ecb5734c760207c sql 67 top:339
+explain (costs off) select * from hp where a is null and b = 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 3a891320c2e18b17
+@4aff5e5281da7b7e sql 63 top:340
+explain (costs off) select * from hp where a = 2 and b = 'xxx';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex f8c360793623ce21
+@d2707064f7535f5d sql 65 top:341
+explain (costs off) select * from hp where a = 1 and b = 'abcde';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 370557abcc70189f
+@7049b366d5772b28 sql 121 top:342
+explain (costs off) select * from hp where (a = 1 and b = 'abcde') or (a = 2 and b = 'xxx') or (a is null and b is null);
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 173dc2cb63e151c4
+@8aadaf35eb2bfe9e sql 15 top:343
+drop table hp1;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 4fe58dddf7b98a2a
+@64651be2d1fc2781 sql 15 top:344
+drop table hp3;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 43a527ad14002f3a
+@336063e74d28a887 sql 88 top:346
+explain (costs off) select * from hp where a = 1 and b = 'abcde' and
+  (c = 2 or c = 3);
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 2e68af5669bb2bb4
+@3c8e989ea906c7db sql 15 top:347
+drop table hp2;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex b8754ed14b47271c
+@43a165a34818fead sql 71 top:349
+create table ab (a int not null, b int not null) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 7f7344c312ba7328
+@6cfb148de01515b3 sql 74 top:350
+create table ab_a2 partition of ab for values in(2) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 5908a53602407cd0
+@d87ee55ea55706a2 sql 59 top:351
+create table ab_a2_b1 partition of ab_a2 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 9cf6fd42b628bfca
+@31ce22b836eb9c46 sql 59 top:352
+create table ab_a2_b2 partition of ab_a2 for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 7ba7cf6c8c4c63a2
+@b2e9f40bb7efa698 sql 59 top:353
+create table ab_a2_b3 partition of ab_a2 for values in (3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex a759033bbe495b0a
+@e7892dd22764f856 sql 74 top:354
+create table ab_a1 partition of ab for values in(1) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 7f6a57002f2dbe2f
+@9b122e43198087f9 sql 59 top:355
+create table ab_a1_b1 partition of ab_a1 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 03ef81c59cf65b0a
+@ec85f0b42e7304c8 sql 59 top:356
+create table ab_a1_b2 partition of ab_a1 for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 1f42996ea62dcdde
+@798de00d02da2d63 sql 59 top:357
+create table ab_a1_b3 partition of ab_a1 for values in (3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 277291b6c71e7686
+@c3f9b2a9606d4dd5 sql 74 top:358
+create table ab_a3 partition of ab for values in(3) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 73621bab44212a84
+@98a848bebf1d4ba8 sql 59 top:359
+create table ab_a3_b1 partition of ab_a3 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 219eedd9c8744216
+@1ab5cd5c6dc5a89d sql 59 top:360
+create table ab_a3_b2 partition of ab_a3 for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex fdefe8aeb34ed9ec
+@01e640a00cce81a7 sql 59 top:361
+create table ab_a3_b3 partition of ab_a3 for values in (3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 5630d5ee33945d83
+@d50456f6172d3968 sql 88 top:363
+prepare ab_q1 (int, int, int) as
+select * from ab where a between $1 and $2 and b <= $3;
+=ok
+~by pg
+~stmts PREPARE|0|87
+~lex e3a1febd64f26515
+@6094e672df5e2b1c sql 91 top:364
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q1 (2, 2, 3);
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex d892d5d8cf16ccde
+@a3c30776040ce358 sql 91 top:365
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q1 (1, 2, 3);
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex dd3dcb091136444c
+@6a4d3bfa4d4e5992 sql 17 top:366
+deallocate ab_q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex a97c1358c4a07179
+@9e86afba846eccd1 sql 81 top:367
+prepare ab_q1 (int, int) as
+select a from ab where a between $1 and $2 and b < 3;
+=ok
+~by pg
+~stmts PREPARE|0|80
+~lex 3e4a1f2280bcef85
+@5e1e3c1c64d471f4 sql 88 top:368
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q1 (2, 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex e5f26fdca9f3fd9c
+@78732ddeda42fcdc sql 88 top:369
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q1 (2, 4);
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 53fd2e642248265d
+@59e261d297bb6afc sql 90 top:370
+prepare ab_q2 (int, int) as
+select a from ab where a between $1 and $2 and b < (select 3);
+=ok
+~by pg
+~stmts PREPARE|0|89
+~lex e431e5f6d1478197
+@425596dcd02f93d6 sql 88 top:371
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q2 (2, 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 9e5ea599fbd6e7d3
+@d3750c2c57d365ff sql 90 top:372
+prepare ab_q3 (int, int) as
+select a from ab where b between $1 and $2 and a < (select 3);
+=ok
+~by pg
+~stmts PREPARE|0|89
+~lex a7900de2bb877325
+@2d1b9c934c04ebbe sql 88 top:373
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q3 (2, 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex f8bbc189b88faff0
+@b921c387882379c3 sql 68 top:377
+prepare hp_q1 (text) as
+select * from hp where a is null and b = $1;
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex a13521e68bdfbe4c
+@de87e12eb7c5cf2d sql 41 top:378
+explain (costs off) execute hp_q1('xxx');
+=ok
+~by pg
+~stmts EXPLAIN|0|40
+~lex d212ce27a5320797
+@35a8f76812fdc293 sql 17 top:379
+deallocate hp_q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex e0705e17634fe3b9
+@dcbdc6859fdc4bf3 sql 14 top:380
+drop table hp;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 6f8fcf12c66b7403
+@4a084e3fa2366241 sql 53 top:381
+create table list_part (a int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 2d0cddb6dff1bbc2
+@b83eaadc452edc25 sql 65 top:382
+create table list_part1 partition of list_part for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 803025d9aee72df1
+@f01ea9063e30751f sql 65 top:383
+create table list_part2 partition of list_part for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 0a33d8768ba3733c
+@1a2320da341e412d sql 65 top:384
+create table list_part3 partition of list_part for values in (3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 067006c00dc64eaf
+@cf956d057eed3126 sql 65 top:385
+create table list_part4 partition of list_part for values in (4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 399119a9420ed81c
+@302ec8d938334fbc sql 50 top:386
+insert into list_part select generate_series(1,4);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex bec73bb4d68867ab
+@81c3fe649e3580d3 sql 94 top:388
+declare cur SCROLL CURSOR for select 1 from list_part where a > (select 1) and a < (select 4);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|93
+~lex 75767220ed2c6725
+@f59153e559ec5d17 sql 16 top:389
+move 3 from cur;
+=ok
+~by pg
+~stmts MOVE|0|15
+~lex 970e3666a5b8c630
+@4c8c66ba26ae682d sql 28 top:390
+fetch backward all from cur;
+=ok
+~by pg
+~stmts FETCH|0|27
+~lex 2f01cd14cff2878a
+@adace0b4ef4b56d7 sql 100 top:393
+create function list_part_fn(int) returns int as $$ begin return $1; end;$$ language plpgsql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 9ea9fb0d16742acd
+@bc7c4c913068b6ce sql 117 top:394
+explain (analyze, costs off, summary off, timing off, buffers off) select * from list_part where a = list_part_fn(1);
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex dc4a0012c887cd4a
+@61681adafeebe9b0 sql 117 top:395
+explain (analyze, costs off, summary off, timing off, buffers off) select * from list_part where a = list_part_fn(a);
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 7fcc00cfeb232a44
+@c44e5072c0240d72 sql 121 top:396
+explain (analyze, costs off, summary off, timing off, buffers off) select * from list_part where a = list_part_fn(1) + a;
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex f2d6f2e2bb9af8ea
+@730d51851b6ec6b0 sql 21 top:398
+drop table list_part;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 1e5be5a7e7fff29c
+@53400da52daa306f sql 687 top:399
+create function explain_parallel_append(text) returns setof text
+language plpgsql as
+$$
+declare
+    ln text;
+begin
+    for ln in
+        execute format('explain (analyze, costs off, summary off, timing off, buffers off) %s',
+            $1)
+    loop
+        ln := regexp_replace(ln, 'Workers Launched: \d+', 'Workers Launched: N');
+        ln := regexp_replace(ln, 'actual rows=\d+(?:\.\d+)? loops=\d+', 'actual rows=N loops=N');
+        ln := regexp_replace(ln, 'Rows Removed by Filter: \d+', 'Rows Removed by Filter: N');
+        perform regexp_matches(ln, 'Index Searches: \d+');
+        if found then
+          continue;
+        end if;
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|686
+~lex 9fca3f5dc9530bf4
+@42c45d34ac5ec587 expr 95 nested:401
+format('explain (analyze, costs off, summary off, timing off, buffers off) %s',
+            $1)
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex f72901553c95c4e5
+@9af5f6f27253b250 assign1 72 nested:402
+ln := regexp_replace(ln, 'Workers Launched: \d+', 'Workers Launched: N')
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex dafe0cea14736b89
+@615b1de2f6c5fdbb assign1 88 nested:403
+ln := regexp_replace(ln, 'actual rows=\d+(?:\.\d+)? loops=\d+', 'actual rows=N loops=N')
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex dbaccdfa28fc9c36
+@1a8b51905b6779f9 assign1 84 nested:404
+ln := regexp_replace(ln, 'Rows Removed by Filter: \d+', 'Rows Removed by Filter: N')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 771fba82d0d3c665
+@4090220b95d804ec sql 48 nested:405
+SELECT regexp_matches(ln, 'Index Searches: \d+')
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d7c675eae1a00a9d
+@566521c5d523c692 expr 5 nested:406
+found
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex b149d4a6914e2600
+@45127407c4c36272 sql 86 top:407
+prepare ab_q4 (int, int) as
+select avg(a) from ab where a between $1 and $2 and b < 4;
+=ok
+~by pg
+~stmts PREPARE|0|85
+~lex 877cef97faf2b80f
+@cc430258d364e1e9 sql 55 top:412
+select explain_parallel_append('execute ab_q4 (2, 2)');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 2ebb625d3921dfed
+@b40a75ad0a3fdf5a sql 87 nested:415
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q4 (2, 2)
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 83eb40395891faf5
+@6f380d56d0a4090d sql 86 top:421
+prepare ab_q5 (int, int, int) as
+select avg(a) from ab where a in($1,$2,$3) and b < 4;
+=ok
+~by pg
+~stmts PREPARE|0|85
+~lex 45e56ec6df7e5a69
+@8033e7dc7dd9f133 sql 58 top:422
+select explain_parallel_append('execute ab_q5 (1, 1, 1)');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b16b10056aaad53e
+@e312ad34db1722eb sql 90 nested:423
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q5 (1, 1, 1)
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex bb03c6be0b5a5563
+@7aba68fb96722bf5 sql 58 top:424
+select explain_parallel_append('execute ab_q5 (2, 3, 3)');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex da8b820fdd584433
+@280194eacb41efce sql 90 nested:425
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q5 (2, 3, 3)
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex f40c0101c7205154
+@4821d9b28e8ec3ea sql 61 top:426
+select explain_parallel_append('execute ab_q5 (33, 44, 55)');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 19bd14b32833c9b8
+@46699e8d4abcb4e3 sql 93 nested:427
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q5 (33, 44, 55)
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 6c6e9513c12141d9
+@6987a1a287773b09 sql 109 top:428
+select explain_parallel_append('select count(*) from ab where (a = (select 1) or a = (select 3)) and b = 2');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 497460a2d702b2ea
+@6dff90632e275d5b sql 141 nested:429
+explain (analyze, costs off, summary off, timing off, buffers off) select count(*) from ab where (a = (select 1) or a = (select 3)) and b = 2
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex a4de5da0df9665f3
+@ecadb0a724972c84 sql 37 top:430
+create table lprt_a (a int not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 86e9276ceb844431
+@e3911146b022b2ba sql 56 top:431
+insert into lprt_a select 0 from generate_series(1,100);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex e9ef8e10326292b8
+@11c275bb721c59e0 sql 33 top:432
+insert into lprt_a values(1),(1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 629453fbfb6ac06c
+@f5e290a5728bba8c sql 15 top:433
+analyze lprt_a;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 6c8975ce46d2e28f
+@075c1c91252affc0 sql 44 top:434
+create index ab_a2_b1_a_idx on ab_a2_b1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 5fa5230363dd18f5
+@a0d8a26a5a49b8b7 sql 44 top:435
+create index ab_a2_b2_a_idx on ab_a2_b2 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 722bc66cfac00fe2
+@930f246b5446252f sql 44 top:436
+create index ab_a2_b3_a_idx on ab_a2_b3 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 956360654a105a03
+@cc9c2d80aed72ffa sql 44 top:437
+create index ab_a1_b1_a_idx on ab_a1_b1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex baf6a37d4fee8a4d
+@7c3187f5756ff14f sql 44 top:438
+create index ab_a1_b2_a_idx on ab_a1_b2 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 0607e655a7f88787
+@cc4974f6bbd83de0 sql 44 top:439
+create index ab_a1_b3_a_idx on ab_a1_b3 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex e8ce810d85dc0f5a
+@14b1cb2bf5588d2c sql 44 top:440
+create index ab_a3_b1_a_idx on ab_a3_b1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex e67c1e1054db9b80
+@d692e8bfc971ee5f sql 44 top:441
+create index ab_a3_b2_a_idx on ab_a3_b2 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 297c95c4ceec2756
+@493c794a722efefc sql 44 top:442
+create index ab_a3_b3_a_idx on ab_a3_b3 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 5fbeb61e6a728f40
+@49e8bad56b93ff77 sql 23 top:445
+set enable_memoize = 0;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 454d16d7b9d678ca
+@b4dc2005f4ad4b58 sql 115 top:446
+select explain_parallel_append('select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(0, 0, 1)');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex aa50ce96de3bbdde
+@334910bbacf455ea sql 147 nested:447
+explain (analyze, costs off, summary off, timing off, buffers off) select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(0, 0, 1)
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex c988bc1a38e5eabc
+@eb5dfee21bf19f43 sql 119 top:448
+select explain_parallel_append('select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a + 0 where a.a in(0, 0, 1)');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex ce5dd67d2366bfcc
+@cfb6b3a425c6eaa3 sql 151 nested:449
+explain (analyze, costs off, summary off, timing off, buffers off) select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a + 0 where a.a in(0, 0, 1)
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 00f625893dc86575
+@9fdd0d0efded2d94 sql 33 top:450
+insert into lprt_a values(3),(3);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 943ad305ae805b1f
+@59cb99aeaa5d1b75 sql 115 top:451
+select explain_parallel_append('select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(1, 0, 3)');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex d8600705e386f5f6
+@a95af0538d9b0d5e sql 147 nested:452
+explain (analyze, costs off, summary off, timing off, buffers off) select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(1, 0, 3)
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 6f55d254111a9633
+@8e99eee36c052049 sql 115 top:453
+select explain_parallel_append('select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(1, 0, 0)');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 39a0dcccd767f0cd
+@f3d25cb0994a5c61 sql 147 nested:454
+explain (analyze, costs off, summary off, timing off, buffers off) select avg(ab.a) from ab inner join lprt_a a on ab.a = a.a where a.a in(1, 0, 0)
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex d39bf1267c085cf3
+@92074990bf4cc3a1 sql 31 top:455
+delete from lprt_a where a = 1;
+=ok
+~by pg
+~stmts DELETE|0|30
+~lex ccfaf58799128185
+@0c0097fa1a46fece sql 160 top:465
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from ab where a = (select max(a) from lprt_a) and b = (select max(a)-1 from lprt_a);
+=ok
+~by pg
+~stmts EXPLAIN|0|159
+~lex 3776f2090059a184
+@29498b47fa238d6b sql 163 top:466
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from (select * from ab where a = 1 union all select * from ab) ab where b = (select 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|162
+~lex af5ee2f95276d6b1
+@25344ce8ce36d436 sql 188 top:467
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from (select * from ab where a = 1 union all (values(10,5)) union all select * from ab) ab where b = (select 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|187
+~lex 8753bfa357c676b4
+@87b2be807282d1a2 sql 33 top:468
+create table xy_1 (x int, y int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex c5aa50abe71b353b
+@e656ea9825cc1c05 sql 33 top:469
+insert into xy_1 values(100,-10);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 7189a6e0fea06e13
+@241c1321d2222e23 sql 25 top:471
+set enable_indexscan = 0;
+=ok
+~by pg
+~stmts SET|0|24
+~lex ec9213aec897b250
+@fe3ba7e66b0e01ff sql 211 top:472
+prepare ab_q6 as
+select * from (
+	select tableoid::regclass,a,b from ab
+union all
+	select tableoid::regclass,x,y from xy_1
+union all
+	select tableoid::regclass,a,b from ab
+) ab where a = $1 and b = (select -10);
+=ok
+~by pg
+~stmts PREPARE|0|210
+~lex 13075b3a125e9840
+@d7e98770bd45b72f sql 84 top:473
+explain (analyze, costs off, summary off, timing off, buffers off) execute ab_q6(1);
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 278b2b9ae859e2da
+@cf12c3e67120cd54 sql 19 top:474
+execute ab_q6(100);
+=ok
+~by pg
+~stmts EXECUTE|0|18
+~lex 67ab79edab6bc6c8
+@9b7053e4d5909463 sql 17 top:478
+deallocate ab_q2;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 760c3812bccc6b32
+@f31860885d43919a sql 17 top:479
+deallocate ab_q3;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 66344e0db70fbebe
+@6f9439b12a9f3cd0 sql 17 top:480
+deallocate ab_q4;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 0408cc2d42f5b2cd
+@4fdeccabc794d8c8 sql 17 top:481
+deallocate ab_q5;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 8fa6e83170e3371f
+@6e877b5495638b0d sql 17 top:482
+deallocate ab_q6;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 50f54a66cb22ec24
+@b3032f3fd7af12d7 sql 28 top:483
+insert into ab values (1,2);
+=ok
+~by pg
+~stmts INSERT|0|27
+~lex fd36d84d869f808f
+@17370fa103a68564 sql 93 top:484
+select explain_analyze('
+update ab_a1 set b = 3 from ab where ab.a = 1 and ab.a = ab_a1.a;');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 62015eb8a6121de1
+@8aaa3a4fb3bc74ad sql 133 nested:487
+explain (analyze, costs off, summary off, timing off, buffers off) 
+update ab_a1 set b = 3 from ab where ab.a = 1 and ab.a = ab_a1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 4806b21d736fa3ec
+@500d19743093401f sql 9 top:489
+table ab;
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 1c62320be3445679
+@5524243819f83218 sql 12 top:490
+truncate ab;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|11
+~lex d17ff77a460e70a8
+@08c954843cc517a9 sql 53 top:491
+insert into ab values (1, 1), (1, 2), (1, 3), (2, 1);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex a1d2920fde44017b
+@2a7dab2548bb2486 sql 89 top:492
+select explain_analyze('
+update ab_a1 set b = 3 from ab_a2 where ab_a2.b = (select 1);');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 914c736d65383fbb
+@6efa1bcf11a03d3c sql 129 nested:493
+explain (analyze, costs off, summary off, timing off, buffers off) 
+update ab_a1 set b = 3 from ab_a2 where ab_a2.b = (select 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex d8ef5400b0585c84
+@82ea40e3fb45ebc8 sql 37 top:494
+select tableoid::regclass, * from ab;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 8279f46b3f1061d9
+@46c3ba0f2abd85e2 sql 22 top:495
+drop table ab, lprt_a;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 464ea6d250bc3291
+@06bc1dd063b9d8ab sql 28 top:496
+create table tbl1(col1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 465db3007dd8a448
+@687a6934de83ccfd sql 37 top:497
+insert into tbl1 values (501), (505);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 41771e95ff247d45
+@490a1a65f11a3fb4 sql 55 top:498
+create table tprt (col1 int) partition by range (col1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 1134b6b9a7681b81
+@f37980eaa290d707 sql 67 top:499
+create table tprt_1 partition of tprt for values from (1) to (501);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex b61511ffec24b818
+@03a60559ec34ddb5 sql 70 top:500
+create table tprt_2 partition of tprt for values from (501) to (1001);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 34670d3c1e8ae289
+@8dc369c1bd61aab9 sql 71 top:501
+create table tprt_3 partition of tprt for values from (1001) to (2001);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex a4d79b3da65edd5d
+@7b3e98bc311fd28f sql 71 top:502
+create table tprt_4 partition of tprt for values from (2001) to (3001);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex bce99e009bbd56f4
+@8b1b6b6a182df653 sql 71 top:503
+create table tprt_5 partition of tprt for values from (3001) to (4001);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 6fc6fb1c16405c7a
+@28e0c776517dbbb3 sql 71 top:504
+create table tprt_6 partition of tprt for values from (4001) to (5001);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 265ccb9a3afd5411
+@7518324f2ec73e13 sql 40 top:505
+create index tprt1_idx on tprt_1 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 2f881f529a6bf40e
+@ba80afb4279587d7 sql 40 top:506
+create index tprt2_idx on tprt_2 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 66697366b36aa3df
+@1297e9d6b20ee23f sql 40 top:507
+create index tprt3_idx on tprt_3 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 897f5d7d4cc07c43
+@c7d72cfff4e69427 sql 40 top:508
+create index tprt4_idx on tprt_4 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 29b20bdb40872548
+@65bc54f5fed291cd sql 40 top:509
+create index tprt5_idx on tprt_5 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex ec8db7d8b87c30e5
+@44bf031d76599cb3 sql 40 top:510
+create index tprt6_idx on tprt_6 (col1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 1f977ea3a008100d
+@8e3998fe930635c4 sql 72 top:511
+insert into tprt values (10), (20), (501), (502), (505), (1001), (4500);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 1f8ecdaa52a38b07
+@c22ae24a34d15f28 sql 121 top:514
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from tbl1 join tprt on tbl1.col1 > tprt.col1;
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 05c8a0a44c765ca1
+@eb829da872e8b498 sql 121 top:515
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from tbl1 join tprt on tbl1.col1 = tprt.col1;
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 3f868b301141879b
+@bf7965f245770022 sql 109 top:516
+select tbl1.col1, tprt.col1 from tbl1
+inner join tprt on tbl1.col1 > tprt.col1
+order by tbl1.col1, tprt.col1;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 76ab235dde3aadd0
+@dab4a35f7726cb74 sql 109 top:517
+select tbl1.col1, tprt.col1 from tbl1
+inner join tprt on tbl1.col1 = tprt.col1
+order by tbl1.col1, tprt.col1;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex d002df3834b709f3
+@f219b0b77252f0bf sql 47 top:518
+insert into tbl1 values (1001), (1010), (1011);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 45f72ddbdd5e07fa
+@262d4b9a80011f40 sql 127 top:519
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from tbl1 inner join tprt on tbl1.col1 > tprt.col1;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex f0a68d19f3a44f0e
+@f389693d408eaef1 sql 127 top:520
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from tbl1 inner join tprt on tbl1.col1 = tprt.col1;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 55678a3da6af94ab
+@204c521e3f8100f2 sql 17 top:523
+delete from tbl1;
+=ok
+~by pg
+~stmts DELETE|0|16
+~lex bf65c503a9c9cd4f
+@f0be0cd783c95bf3 sql 31 top:524
+insert into tbl1 values (4400);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 4c78689be54232f2
+@df97a69319d48e10 sql 121 top:525
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from tbl1 join tprt on tbl1.col1 < tprt.col1;
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex dfb40cba0730ed35
+@b19ec8333e743864 sql 109 top:526
+select tbl1.col1, tprt.col1 from tbl1
+inner join tprt on tbl1.col1 < tprt.col1
+order by tbl1.col1, tprt.col1;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex d21bade02af62624
+@c274dfa61555ef73 sql 32 top:528
+insert into tbl1 values (10000);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 82fcb78ca16a8b75
+@a8af1f1662501de1 sql 22 top:531
+drop table tbl1, tprt;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 2159601ede53aaf3
+@847b90737d68874c sql 93 top:532
+create table part_abc (a int not null, b int not null, c int not null) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 6532d885d689baee
+@d0e8a82aeb69a2a5 sql 93 top:533
+create table part_bac (b int not null, a int not null, c int not null) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 3dbef444f18b5999
+@c84a6349c2152a0d sql 93 top:534
+create table part_cab (c int not null, a int not null, b int not null) partition by list (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 0464421eec5beb0e
+@02652a77d6d29e88 sql 74 top:535
+create table part_abc_p1 (a int not null, b int not null, c int not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex ee3165d386687305
+@6e4cdc41054a0f03 sql 64 top:536
+alter table part_abc attach partition part_bac for values in(1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex ed36fb2793a48de7
+@26ffb337a3392b08 sql 64 top:537
+alter table part_bac attach partition part_cab for values in(2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex 89a4ccbe7b9e7fd8
+@f166a5282f34fa9d sql 67 top:538
+alter table part_cab attach partition part_abc_p1 for values in(3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 35353169ad194a85
+@a59d5d5c2b50268a sql 97 top:539
+prepare part_abc_q1 (int, int, int) as
+select * from part_abc where a = $1 and b = $2 and c = $3;
+=ok
+~by pg
+~stmts PREPARE|0|96
+~lex 17313cb30a5f7f6c
+@321a6654a42551a4 sql 97 top:540
+explain (analyze, costs off, summary off, timing off, buffers off) execute part_abc_q1 (1, 2, 3);
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex d598bd2c49de8923
+@5af0af777735c3c8 sql 23 top:541
+deallocate part_abc_q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|22
+~lex 3f2d4100348b7f4c
+@4c660ef6215fbe5e sql 20 top:542
+drop table part_abc;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 726b59a91eaee9ab
+@392613d404e9861b sql 56 top:543
+create table listp (a int, b int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 9af25b6f91811939
+@5f9277996a4383f6 sql 79 top:544
+create table listp_1 partition of listp for values in(1) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 0b0e0f7fe7c6f037
+@9483d980bbde6382 sql 61 top:545
+create table listp_1_1 partition of listp_1 for values in(1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 4ef797af9d907745
+@1dbad00ebafa635e sql 79 top:546
+create table listp_2 partition of listp for values in(2) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 3409a19b2a34e448
+@7b47211d6ec61ec5 sql 61 top:547
+create table listp_2_1 partition of listp_2 for values in(2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex f2fd6b6d3e288758
+@446329dd822f9a43 sql 32 top:548
+select * from listp where b = 1;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex aad9149508dae789
+@eb36f8df92ae69ef sql 63 top:549
+prepare q1 (int,int) as select * from listp where b in ($1,$2);
+=ok
+~by pg
+~stmts PREPARE|0|62
+~lex 720e9684641ac99e
+@817e2181939382a9 sql 85 top:550
+explain (analyze, costs off, summary off, timing off, buffers off)  execute q1 (1,1);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex c0d0518a1665dcf0
+@7ecfab92b0dd6ff5 sql 85 top:551
+explain (analyze, costs off, summary off, timing off, buffers off)  execute q1 (2,2);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 9765691911066d85
+@0931d57e3448197c sql 85 top:552
+explain (analyze, costs off, summary off, timing off, buffers off)  execute q1 (0,0);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 42ffe95c66d0f262
+@c921b708c4185078 sql 14 top:553
+deallocate q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|13
+~lex 1bba2126617bce9b
+@5aace00ec1dbdacb sql 94 top:554
+prepare q1 (int,int,int,int) as select * from listp where b in($1,$2) and $3 <> b and $4 <> b;
+=ok
+~by pg
+~stmts PREPARE|0|93
+~lex f588f5b6cececb84
+@f62dc33c82a44655 sql 89 top:555
+explain (analyze, costs off, summary off, timing off, buffers off)  execute q1 (1,2,2,0);
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex f434d523591badf9
+@32ce4da4a9084803 sql 89 top:556
+explain (analyze, costs off, summary off, timing off, buffers off)  execute q1 (1,2,2,1);
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex dff81f4fe952f6f2
+@84e390442bf3268d sql 116 top:557
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from listp where a = (select null::int);
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex e7a804c32eb1f36c
+@7ccbcbb243f0d2f9 sql 17 top:558
+drop table listp;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 0fdc0ecf96c31403
+@da4a59d56ec2dbb7 sql 70 top:559
+create table stable_qual_pruning (a timestamp) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex b4dc767af72091c8
+@934f1d78e6647bae sql 118 top:560
+create table stable_qual_pruning1 partition of stable_qual_pruning
+  for values from ('2000-01-01') to ('2000-02-01');
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex beee60c42fb0d5fc
+@c43a1377eb19fb39 sql 118 top:561
+create table stable_qual_pruning2 partition of stable_qual_pruning
+  for values from ('2000-02-01') to ('2000-03-01');
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex 80d0a9ed56fbf02c
+@3eec3361a23e6e26 sql 118 top:562
+create table stable_qual_pruning3 partition of stable_qual_pruning
+  for values from ('3000-02-01') to ('3000-03-01');
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex 1207522c2591d977
+@ff8fe8d3d698a831 sql 126 top:563
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning where a < localtimestamp;
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 656203205ae186c9
+@4a94e147e74e4909 sql 137 top:564
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning where a < '2000-02-01'::timestamptz;
+=ok
+~by pg
+~stmts EXPLAIN|0|136
+~lex ea1a4bb8e402f4f3
+@ec2405c552b82f0f sql 165 top:565
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(array['2010-02-01', '2020-01-01']::timestamp[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|164
+~lex 5df4a5d023b038aa
+@90763b9a3f00e5d5 sql 165 top:566
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(array['2000-02-01', '2010-01-01']::timestamp[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|164
+~lex 43c921792628a1c1
+@641b4e08fd7a97eb sql 167 top:567
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(array['2000-02-01', localtimestamp]::timestamp[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex fd3152dcb9bc50fc
+@35aa07fdff92e6d7 sql 167 top:568
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(array['2010-02-01', '2020-01-01']::timestamptz[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 9d9ac978502728f3
+@e7fd0b3ed91c77ba sql 167 top:569
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(array['2000-02-01', '2010-01-01']::timestamptz[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex aadbc29967393ec3
+@ec917524e75549a8 sql 138 top:570
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from stable_qual_pruning
+  where a = any(null::timestamptz[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex 027d6ad9185de817
+@46f7f123ee5e8d3b sql 31 top:571
+drop table stable_qual_pruning;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 356e9073ef32221f
+@924d818e5ab12d90 sql 92 top:573
+create table mc3p0 partition of mc3p
+  for values from (0, 0, 0) to (0, maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 9819bed3871a0cc6
+@ff8e93b2d85314ba sql 92 top:574
+create table mc3p1 partition of mc3p
+  for values from (1, 1, 1) to (2, minvalue, minvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 0aaa16529138b818
+@8e93e1c58b353d84 sql 106 top:575
+create table mc3p2 partition of mc3p
+  for values from (2, minvalue, minvalue) to (3, maxvalue, maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex ec6ce18401c30f2c
+@a2ec49604c2e7122 sql 56 top:576
+insert into mc3p values (0, 1, 1), (1, 1, 1), (2, 1, 1);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex d267a303e7118e8f
+@f794c6801c193572 sql 113 top:577
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from mc3p where a < 3 and abs(b) = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|112
+~lex cfc2fe9d09c93fb7
+@1e84240c15c6addd sql 73 top:578
+prepare ps1 as
+  select * from mc3p where a = $1 and abs(b) < (select 3);
+=ok
+~by pg
+~stmts PREPARE|0|72
+~lex bc6558cb1b23b049
+@2a8c61c3c296b4eb sql 82 top:579
+explain (analyze, costs off, summary off, timing off, buffers off)
+execute ps1(1);
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 9e5fea382649734d
+@8cfa27e957df0264 sql 15 top:580
+deallocate ps1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|14
+~lex e21be73fdb7a587c
+@0f4c104fea9be019 sql 74 top:581
+prepare ps2 as
+  select * from mc3p where a <= $1 and abs(b) < (select 3);
+=ok
+~by pg
+~stmts PREPARE|0|73
+~lex 7ff5b482fde9e9b0
+@64a1ab772378220f sql 82 top:582
+explain (analyze, costs off, summary off, timing off, buffers off)
+execute ps2(1);
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex ea920c4d04283ae9
+@077d4ae08a1a17b3 sql 15 top:583
+deallocate ps2;
+=ok
+~by pg
+~stmts DEALLOCATE|0|14
+~lex 1c7178c3d2cea62d
+@93cc997f749ecc1e sql 16 top:584
+drop table mc3p;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex b8f774084c7a3959
+@60cbfc9603d383f2 sql 46 top:585
+create table boolvalues (value bool not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex f6eb53776496af81
+@4dfd3aa52b1a279f sql 41 top:586
+insert into boolvalues values('t'),('f');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex e08af55d902268b0
+@ce45083c38477a82 sql 50 top:587
+create table boolp (a bool) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 782f0a3f3e3107f5
+@d0218968fadc2a27 sql 59 top:588
+create table boolp_t partition of boolp for values in('t');
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 38b9bda0e4f63fca
+@45da576d652af9e0 sql 59 top:589
+create table boolp_f partition of boolp for values in('f');
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 29dc9d51150a2e4a
+@90ea44bc2ad57f45 sql 140 top:590
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from boolp where a = (select value from boolvalues where value);
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex 39727552c34f1346
+@e79d9f331714c675 sql 144 top:591
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from boolp where a = (select value from boolvalues where not value);
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex 91a303e2e363f293
+@bcf8f9f5c8555a1a sql 17 top:592
+drop table boolp;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex aa885f24deb9de99
+@05b9290c91e921cc sql 59 top:595
+create table ma_test (a int, b int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex a72112ca0544ce48
+@dfcba9569fe1854e sql 73 top:596
+create table ma_test_p1 partition of ma_test for values from (0) to (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 96cfc0f9325723b5
+@3c5906985b0a4b3b sql 74 top:597
+create table ma_test_p2 partition of ma_test for values from (10) to (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 0ebb776d28794100
+@02d029a454108c42 sql 74 top:598
+create table ma_test_p3 partition of ma_test for values from (20) to (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 4198b05890f85ef9
+@68552df2f81d1832 sql 63 top:599
+insert into ma_test select x,x from generate_series(0,29) t(x);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex ec7bb53bb1bedf08
+@bc2794238d0130aa sql 28 top:600
+create index on ma_test (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|27
+~lex 12ade7c3096e3182
+@700196388e035681 sql 16 top:601
+analyze ma_test;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex c11c0c364392caab
+@401e3af6d8fc0409 sql 85 top:602
+prepare mt_q1 (int) as select a from ma_test where a >= $1 and a % 10 = 5 order by b;
+=ok
+~by pg
+~stmts PREPARE|0|84
+~lex 5df2f74fde38bd3d
+@f5b10375a410fc81 sql 85 top:603
+explain (analyze, costs off, summary off, timing off, buffers off) execute mt_q1(15);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex b649a6bdc11adc54
+@55b2396deabc03b5 sql 18 top:604
+execute mt_q1(15);
+=ok
+~by pg
+~stmts EXECUTE|0|17
+~lex 61369ce13d3ffd3c
+@968c82dfafec3ad7 sql 85 top:605
+explain (analyze, costs off, summary off, timing off, buffers off) execute mt_q1(25);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 948892e34147960c
+@61dc274f1883af4e sql 18 top:606
+execute mt_q1(25);
+=ok
+~by pg
+~stmts EXECUTE|0|17
+~lex 2ca55caeac53373e
+@14e4923d45ca9555 sql 85 top:607
+explain (analyze, costs off, summary off, timing off, buffers off) execute mt_q1(35);
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 37f11656fd5d6ead
+@b08e0c7b84fb8f39 sql 18 top:608
+execute mt_q1(35);
+=ok
+~by pg
+~stmts EXECUTE|0|17
+~lex 2ba6e0db7220f4b4
+@d08fd1ae05daf736 sql 17 top:609
+deallocate mt_q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex 41b21b7edb3a347b
+@f439dc6acfb22be6 sql 78 top:610
+prepare mt_q2 (int) as select * from ma_test where a >= $1 order by b limit 1;
+=ok
+~by pg
+~stmts PREPARE|0|77
+~lex 416503148ecac214
+@7ed0d6698de29d41 sql 95 top:611
+explain (analyze, verbose, costs off, summary off, timing off, buffers off) execute mt_q2 (35);
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex e0072f88793d96d6
+@c6e131d54c58ff76 sql 17 top:612
+deallocate mt_q2;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex f7390a0d1a754d9e
+@8d2c936e77aa1da9 sql 143 top:613
+explain (analyze, costs off, summary off, timing off, buffers off) select * from ma_test where a >= (select min(b) from ma_test_p2) order by b;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex 0723820463ba3e7a
+@fd1f298ddc6e0f4e sql 19 top:616
+drop table ma_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 630bc52bae001afd
+@b175dc114993bfe5 sql 56 top:618
+create table pp_arrpart (a int[]) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 61a73e0bc0d38e43
+@0125c2b0834240d0 sql 71 top:619
+create table pp_arrpart1 partition of pp_arrpart for values in ('{1}');
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 23bdadaeabd810ff
+@e160c9f73c1e2162 sql 84 top:620
+create table pp_arrpart2 partition of pp_arrpart for values in ('{2, 3}', '{4, 5}');
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex e169645456b18721
+@98785084c347b033 sql 61 top:621
+explain (costs off) select * from pp_arrpart where a = '{1}';
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 2b30ef86acdab08e
+@5643144e36b2e066 sql 64 top:622
+explain (costs off) select * from pp_arrpart where a = '{1, 2}';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 5c4a020fdec90d96
+@80e2d2766e7eb5f0 sql 74 top:623
+explain (costs off) select * from pp_arrpart where a in ('{4, 5}', '{1}');
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex f7e4ac4b83de0b78
+@8257e95ee335ca35 sql 64 top:624
+explain (costs off) update pp_arrpart set a = a where a = '{1}';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex b95ade56b8d6e2fe
+@8a25f702c0ca7c79 sql 59 top:625
+explain (costs off) delete from pp_arrpart where a = '{1}';
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex a920faabdd7117d7
+@000b3753bc8bd770 sql 22 top:626
+drop table pp_arrpart;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 2a6cd1329afd8f89
+@e63bb59e5450abb9 sql 57 top:627
+create table pph_arrpart (a int[]) partition by hash (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 9dc5fef1308c345d
+@22885891354c6c4c sql 92 top:628
+create table pph_arrpart1 partition of pph_arrpart for values with (modulus 2, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex b3b7526a4d7458fe
+@96c547c5b0f42469 sql 92 top:629
+create table pph_arrpart2 partition of pph_arrpart for values with (modulus 2, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 74b9193cfe3bf636
+@547a495bd0ccd0ea sql 63 top:630
+insert into pph_arrpart values ('{1}'), ('{1, 2}'), ('{4, 5}');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 53f9240a41c7527b
+@e7a4d933ef414123 sql 57 top:631
+select tableoid::regclass, * from pph_arrpart order by 1;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex f1004988ab8e025a
+@b820947be16aa2b4 sql 62 top:632
+explain (costs off) select * from pph_arrpart where a = '{1}';
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex ec8e07ae3e1a072e
+@16104cbd6b8edb3d sql 65 top:633
+explain (costs off) select * from pph_arrpart where a = '{1, 2}';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 5c5827e0f99a8db9
+@b1b65640c7ec0a18 sql 75 top:634
+explain (costs off) select * from pph_arrpart where a in ('{4, 5}', '{1}');
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex da958193aa51f624
+@0d88f6fc95dab075 sql 23 top:635
+drop table pph_arrpart;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 62373eba4b16f10c
+@ee15da7b506bc444 sql 57 top:636
+create type pp_colors as enum ('green', 'blue', 'black');
+=ok
+~by pg
+~stmts CREATE TYPE|0|56
+~lex defcea9ecc53380f
+@d9846e6e910835f2 sql 61 top:637
+create table pp_enumpart (a pp_colors) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 5b12211a8b4e6b49
+@c9ce9e0b2146958f sql 80 top:638
+create table pp_enumpart_green partition of pp_enumpart for values in ('green');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 86a69544b438cc07
+@d07daa194ae774ad sql 78 top:639
+create table pp_enumpart_blue partition of pp_enumpart for values in ('blue');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 1e0c8f84e329d487
+@791d0c1275a5551b sql 63 top:640
+explain (costs off) select * from pp_enumpart where a = 'blue';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 36df35362dc250d5
+@0b86b114e92d59ec sql 64 top:641
+explain (costs off) select * from pp_enumpart where a = 'black';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex df09519be05c9876
+@5b61efd27bc03971 sql 23 top:642
+drop table pp_enumpart;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 9c916a6312b52635
+@cb47037c83aea694 sql 20 top:643
+drop type pp_colors;
+=ok
+~by pg
+~stmts DROP TYPE|0|19
+~lex df79a1a0b1a54430
+@630640994c41baa2 sql 41 top:644
+create type pp_rectype as (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|40
+~lex f4350e4a4856c0f7
+@d30f19759eb56326 sql 61 top:645
+create table pp_recpart (a pp_rectype) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex bdcfe699efeca3a2
+@2c35dd6589485452 sql 75 top:646
+create table pp_recpart_11 partition of pp_recpart for values in ('(1,1)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 38e8e1e9256b5e5a
+@b1a92a334e369ddf sql 75 top:647
+create table pp_recpart_23 partition of pp_recpart for values in ('(2,3)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex a10f134e5579c1f6
+@b2c7da5774f9b1f4 sql 75 top:648
+explain (costs off) select * from pp_recpart where a = '(1,1)'::pp_rectype;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex cdb89eec36005140
+@a874efe6a4cb67a3 sql 75 top:649
+explain (costs off) select * from pp_recpart where a = '(1,2)'::pp_rectype;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 23ff2f16d773bb22
+@3877a58b66fc6189 sql 22 top:650
+drop table pp_recpart;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 80ce4d523d657c3f
+@79446bcea38dd90d sql 21 top:651
+drop type pp_rectype;
+=ok
+~by pg
+~stmts DROP TYPE|0|20
+~lex 66cf4d721c750440
+@8be25bb6a379a346 sql 65 top:652
+create table pp_intrangepart (a int4range) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex c9b7b7fe9b851de8
+@4ded746368fdc37b sql 84 top:653
+create table pp_intrangepart12 partition of pp_intrangepart for values in ('[1,2]');
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex bb405e13dff98f18
+@9c3415bdcfea4524 sql 85 top:654
+create table pp_intrangepart2inf partition of pp_intrangepart for values in ('[2,)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex b78d2aa9c6597dbd
+@121305b210018e83 sql 79 top:655
+explain (costs off) select * from pp_intrangepart where a = '[1,2]'::int4range;
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 3edf143d13b87fb3
+@5c5689b5e2b70959 sql 79 top:656
+explain (costs off) select * from pp_intrangepart where a = '(1,2)'::int4range;
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 34d0147caee3d2a4
+@ba7f789be1d2825c sql 27 top:657
+drop table pp_intrangepart;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 0553490bd3dc52fa
+@25d10c806fd03588 sql 60 top:658
+create table pp_lp (a int, value int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex f6aeb8666448a41c
+@a3f331e0d49f1380 sql 56 top:659
+create table pp_lp1 partition of pp_lp for values in(1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 3986ef5c7e40bc82
+@ea06b880c3577a88 sql 56 top:660
+create table pp_lp2 partition of pp_lp for values in(2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex aa599469cd29aab4
+@0236bc174b45f27c sql 52 top:661
+explain (costs off) select * from pp_lp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex 6dc747b07672a7fd
+@cdf4742ae8d17d8d sql 60 top:662
+explain (costs off) update pp_lp set value = 10 where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex c0e87e02e05329ac
+@874a4f53d1c81e7e sql 50 top:663
+explain (costs off) delete from pp_lp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex ef3c5ea247627f44
+@9a92f3436fc60538 sql 35 top:664
+set enable_partition_pruning = off;
+=ok
+~by pg
+~stmts SET|0|34
+~lex cccb1cce655e630c
+@4106a1bb29ee5fca sql 39 top:665
+set constraint_exclusion = 'partition';
+=ok
+~by pg
+~stmts SET|0|38
+~lex cb1e705fbb94451c
+@14db1ef7611d938a sql 33 top:669
+set constraint_exclusion = 'off';
+=ok
+~by pg
+~stmts SET|0|32
+~lex 825b88ae34faa659
+@dc492da6b74cc442 sql 17 top:673
+drop table pp_lp;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 99adb367803ac8db
+@ddfe67cc6ce9d5a0 sql 39 top:674
+create table inh_lp (a int, value int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 898244d2891f06a1
+@6cd10b50951e22c4 sql 72 top:675
+create table inh_lp1 (a int, value int, check(a = 1)) inherits (inh_lp);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 5977528fd3aab799
+@386c217da7dc5abc sql 72 top:676
+create table inh_lp2 (a int, value int, check(a = 2)) inherits (inh_lp);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 35bc182215e89121
+@e39db0cbc7040ad6 sql 53 top:678
+explain (costs off) select * from inh_lp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 3c3457fdec70d6e7
+@d9dbd966ed6fa524 sql 61 top:679
+explain (costs off) update inh_lp set value = 10 where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex a4eaa3f4e7906875
+@b2acfedd188b258f sql 51 top:680
+explain (costs off) delete from inh_lp where a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 1b02e76a3fbf766c
+@6be71a2c14c914c2 sql 62 top:681
+explain (costs off) update inh_lp1 set value = 10 where a = 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex fbf0f34a87e5841a
+@810294bc2fad6905 sql 26 top:682
+drop table inh_lp cascade;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex d56f2f876726d257
+@890843986d6e19f6 sql 31 top:683
+reset enable_partition_pruning;
+=ok
+~by pg
+~stmts RESET|0|30
+~lex b69e48889931789b
+@2b789de5044de1e5 sql 63 top:685
+create temp table pp_temp_parent (a int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 563023b2e4f1599e
+@517f9132b73bbcb6 sql 79 top:686
+create temp table pp_temp_part_1 partition of pp_temp_parent for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex d25e0524a1554c1e
+@b356d9c1fb41908c sql 71 top:687
+create temp table pp_temp_part_def partition of pp_temp_parent default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex cb4f1ca616c8f1ba
+@4c79363b5fc6a624 sql 60 top:688
+explain (costs off) select * from pp_temp_parent where true;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex 6efa7216b9d79ea8
+@4937e912ed21de5c sql 61 top:689
+explain (costs off) select * from pp_temp_parent where a = 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex ee5864bc698ef198
+@b781ee890d7c8c55 sql 26 top:690
+drop table pp_temp_parent;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 295eb609d5203037
+@22ae255523e1b30e sql 64 top:691
+create temp table p (a int, b int, c int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex e612b7ed6aea8a96
+@65226b247c8052f7 sql 54 top:692
+create temp table p1 partition of p for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 77446e9fb5a2920e
+@5612e844b3fec394 sql 54 top:693
+create temp table p2 partition of p for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 72f17d2df9a287ff
+@136877b4c47ecdac sql 64 top:694
+create temp table q (a int, b int, c int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 45066b5481834d59
+@a5f53993c3f48e2a sql 76 top:695
+create temp table q1 partition of q for values in (1) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex f80cdc4d558193a2
+@8a891c89cd6f7703 sql 78 top:696
+create temp table q11 partition of q1 for values in (1) partition by list (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 3a7a251d6981b3ca
+@b27ffa4c782cbbc4 sql 58 top:697
+create temp table q111 partition of q11 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 939033ffa316f7ba
+@389998f4d303b4b6 sql 76 top:698
+create temp table q2 partition of q for values in (2) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex deb4a94bd4051683
+@5a4cea34487220d2 sql 56 top:699
+create temp table q21 partition of q2 for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 2400af73ce2500df
+@4c11fcdc19b9fe51 sql 56 top:700
+create temp table q22 partition of q2 for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 8d6c86241956f6cc
+@4a1da81a9f6e5fe7 sql 33 top:701
+insert into q22 values (2, 2, 3);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex b46e467a1914c28a
+@c0ab62698a699fdc sql 199 top:702
+explain (costs off)
+select *
+from (
+      select * from p
+      union all
+      select * from q1
+      union all
+      select 1, 1, 1
+     ) s(a, b, c)
+where s.a = 1 and s.b = 1 and s.c = (select 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|198
+~lex 79ddd465c455eb26
+@af577351461375eb sql 179 top:703
+select *
+from (
+      select * from p
+      union all
+      select * from q1
+      union all
+      select 1, 1, 1
+     ) s(a, b, c)
+where s.a = 1 and s.b = 1 and s.c = (select 1);
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 2e1ef12c9b673162
+@cae4aa3104baf99f sql 205 top:704
+prepare q (int, int) as
+select *
+from (
+      select * from p
+      union all
+      select * from q1
+      union all
+      select 1, 1, 1
+     ) s(a, b, c)
+where s.a = $1 and s.b = $2 and s.c = (select 1);
+=ok
+~by pg
+~stmts PREPARE|0|204
+~lex b7c5ea4ec71acb20
+@07fb8ec48f526e00 sql 37 top:705
+explain (costs off) execute q (1, 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|36
+~lex 2312b8e6c679ad1a
+@54490123ebe32b1f sql 17 top:706
+execute q (1, 1);
+=ok
+~by pg
+~stmts EXECUTE|0|16
+~lex 8a9df251f8d198de
+@2ad567d8b32aec88 sql 16 top:707
+drop table p, q;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex 6045252d1512ae31
+@396cd40d7566a296 sql 56 top:709
+create table listp1 partition of listp for values in(1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 9db539750e8f0326
+@090148d10bbca3e8 sql 77 top:710
+create table listp2 partition of listp for values in(2) partition by list(b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 82161cb40e67070f
+@60b7504334bbdce7 sql 62 top:711
+create table listp2_10 partition of listp2 for values in (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 080d269284fea53b
+@6d6fa85ca555f861 sql 120 top:712
+explain (analyze, costs off, summary off, timing off, buffers off)
+select * from listp where a = (select 2) and b <> 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|119
+~lex 1c8d24495148b802
+@d27de81a6e1fdcef sql 36 top:713
+set enable_partition_pruning to off;
+=ok
+~by pg
+~stmts SET|0|35
+~lex f0fe37ed44d0a2cf
+@e43ce664580c3e1a sql 40 top:714
+set constraint_exclusion to 'partition';
+=ok
+~by pg
+~stmts SET|0|39
+~lex 31f17ffd5685af78
+@2088cd8331cf65d0 sql 53 top:715
+explain (costs off) select * from listp1 where a = 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex d4d8759936acc612
+@e616336825ed4ebe sql 56 top:716
+explain (costs off) update listp1 set a = 1 where a = 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 1c856ce138047ef9
+@af9e335a43c0397c sql 33 top:717
+set constraint_exclusion to 'on';
+=ok
+~by pg
+~stmts SET|0|32
+~lex 87ce23d48d09d928
+@c5102f70fa1e7a05 sql 29 top:723
+set parallel_setup_cost to 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 37f888d3186d77f6
+@b29aace16621ad69 sql 29 top:724
+set parallel_tuple_cost to 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 8b24501b598f74bc
+@ca099a0c422c50bc sql 48 top:725
+create table listp (a int) partition by list(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 56a68a81ce5d8741
+@594130d1a4ee0046 sql 81 top:726
+create table listp_12 partition of listp for values in(1,2) partition by list(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 03afd82a844c7da1
+@cc9fc8656f6ae8e6 sql 63 top:727
+create table listp_12_1 partition of listp_12 for values in(1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 6da3d8d11cd96959
+@995f8da6ab0d2182 sql 63 top:728
+create table listp_12_2 partition of listp_12 for values in(2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 99aa01f31d451040
+@102c3bf3f8dd04ec sql 50 top:729
+alter table listp_12_1 set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 1e3a3764537291be
+@c25c5fa58e36bc0a sql 76 top:730
+select explain_parallel_append('select * from listp where a = (select 1);');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 3416cb8ad7a52e3d
+@a4312e569ba4b05f sql 108 nested:731
+explain (analyze, costs off, summary off, timing off, buffers off) select * from listp where a = (select 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex 16ce55b743166152
+@8b7e6552f90ad81d sql 130 top:732
+select explain_parallel_append(
+'select * from listp where a = (select 1)
+  union all
+select * from listp where a = (select 2);');
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 62f77386d3d24794
+@58d8d60a46f9cafb sql 161 nested:733
+explain (analyze, costs off, summary off, timing off, buffers off) select * from listp where a = (select 1)
+  union all
+select * from listp where a = (select 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 61367d67f02292e7
+@8ec218eb12b0d6e1 sql 58 top:738
+create table rangep (a int, b int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 744607865387fcb8
+@374c5610072b92db sql 100 top:739
+create table rangep_0_to_100 partition of rangep for values from (0) to (100) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex ae17f32e27a64f76
+@a1faebf2d5a177dc sql 77 top:740
+create table rangep_0_to_100_1 partition of rangep_0_to_100 for values in(1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 573116242714839b
+@40efbc4403d28f75 sql 77 top:741
+create table rangep_0_to_100_2 partition of rangep_0_to_100 for values in(2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex ca3314ca10710f0e
+@26cbabeea77d9e37 sql 77 top:742
+create table rangep_0_to_100_3 partition of rangep_0_to_100 for values in(3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 8351f7381af7be11
+@0ecef6a4be3a0a76 sql 82 top:743
+create table rangep_100_to_200 partition of rangep for values from (100) to (200);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex e989a612ce0e4bed
+@6438c257f93f1231 sql 27 top:744
+create index on rangep (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|26
+~lex 898857bfda497889
+@9cca5c78420b0a4f sql 136 top:745
+explain (analyze on, costs off, timing off, summary off, buffers off)
+select * from rangep where b IN((select 1),(select 2)) order by a;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 03d93caf526ee71a
+@ec929c488cf9bdcb sql 18 top:747
+drop table rangep;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 254b191ab75b3ee0
+@bd4a9ad21c957675 sql 73 top:748
+create table rp_prefix_test1 (a int, b varchar) partition by range(a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex a502235964acf593
+@dfbccdb7af31e873 sql 98 top:749
+create table rp_prefix_test1_p1 partition of rp_prefix_test1 for values from (1, 'a') to (1, 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 17a43f909a8062df
+@1069668512080aa4 sql 98 top:750
+create table rp_prefix_test1_p2 partition of rp_prefix_test1 for values from (2, 'a') to (2, 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 9967b7c1c505f8b7
+@c08703b4c3795cfc sql 75 top:751
+explain (costs off) select * from rp_prefix_test1 where a <= 1 and b = 'a';
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 6592443fb67b11ac
+@98a48217cb3b9336 sql 79 top:752
+create table rp_prefix_test2 (a int, b int, c int) partition by range(a, b, c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 2f301f47ef5b94d7
+@2888349325f54ed9 sql 101 top:753
+create table rp_prefix_test2_p1 partition of rp_prefix_test2 for values from (1, 1, 0) to (1, 1, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|100
+~lex 9a5d43c8cdb3e4f2
+@bcfeae2b63ad312d sql 101 top:754
+create table rp_prefix_test2_p2 partition of rp_prefix_test2 for values from (2, 2, 0) to (2, 2, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|100
+~lex d559f5fcf7802973
+@989919f684ac0e4d sql 84 top:755
+explain (costs off) select * from rp_prefix_test2 where a <= 1 and b = 1 and c >= 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex ed953b734f9927a4
+@8480ddaa65ac804f sql 89 top:756
+create table rp_prefix_test3 (a int, b int, c int, d int) partition by range(a, b, c, d);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 78f30d0bf09bcbb1
+@89ba81d14ddc9cc9 sql 107 top:757
+create table rp_prefix_test3_p1 partition of rp_prefix_test3 for values from (1, 1, 1, 0) to (1, 1, 1, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|106
+~lex eebce1395e414142
+@549f13883ebb3e0c sql 107 top:758
+create table rp_prefix_test3_p2 partition of rp_prefix_test3 for values from (2, 2, 2, 0) to (2, 2, 2, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|106
+~lex f44205a01459cbb3
+@cdc21eacc5ddd959 sql 107 top:759
+explain (costs off) select * from rp_prefix_test3 where a >= 1 and b >= 1 and b >= 2 and c >= 2 and d >= 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 1d399ccc41d08a78
+@81aafa6685ee4e14 sql 105 top:760
+explain (costs off) select * from rp_prefix_test3 where a >= 1 and b >= 1 and b = 2 and c = 2 and d >= 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex 75de972d114f6275
+@259bc86403d119f6 sql 27 top:761
+drop table rp_prefix_test1;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex ecab12f62ed50f83
+@7dddc04dfab1c1d8 sql 27 top:762
+drop table rp_prefix_test2;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex c61fa2a314f84565
+@c743e2554490ef4c sql 27 top:763
+drop table rp_prefix_test3;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 1fa5a9e8ee422bb2
+@0f56f72fb5646149 sql 166 top:764
+create table hp_prefix_test (a int, b int, c int, d int)
+  partition by hash (a part_test_int4_ops, b part_test_int4_ops, c part_test_int4_ops, d part_test_int4_ops);
+=ok
+~by pg
+~stmts CREATE TABLE|0|165
+~lex 5d14fdd65261e609
+@f3bde6d44f29884c sql 170 top:765
+select 'create table hp_prefix_test_p' || x::text || ' partition of hp_prefix_test for values with (modulus 8, remainder ' || x::text || ');'
+from generate_Series(0,7) x;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 465f27c679417d55
+@1a707616f0acf138 sql 100 top:767
+create table hp_prefix_test_p0 partition of hp_prefix_test for values with (modulus 8, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 8192357437373482
+@f9a4026a4148b575 sql 100 top:768
+create table hp_prefix_test_p1 partition of hp_prefix_test for values with (modulus 8, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex a2060656e78cb152
+@02115764218d3a1d sql 100 top:769
+create table hp_prefix_test_p2 partition of hp_prefix_test for values with (modulus 8, remainder 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 54881985d27c9d32
+@41392496fff1e242 sql 100 top:770
+create table hp_prefix_test_p3 partition of hp_prefix_test for values with (modulus 8, remainder 3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex b23f8566fe7dbd1f
+@d9c1aba71bd5c7ef sql 100 top:771
+create table hp_prefix_test_p4 partition of hp_prefix_test for values with (modulus 8, remainder 4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex f4b066ee65e18446
+@1f3c11b6660313e4 sql 100 top:772
+create table hp_prefix_test_p5 partition of hp_prefix_test for values with (modulus 8, remainder 5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 6d5753578da5ccd2
+@c52edb9a93f76d8e sql 100 top:773
+create table hp_prefix_test_p6 partition of hp_prefix_test for values with (modulus 8, remainder 6);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex de6a944181f56930
+@87728f4142f5a4f5 sql 100 top:774
+create table hp_prefix_test_p7 partition of hp_prefix_test for values with (modulus 8, remainder 7);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 86838c8e70a40cfb
+@1bb1a69a52d22647 sql 293 top:775
+insert into hp_prefix_test
+select
+  case a when 0 then null else 1 end,
+  case b when 0 then null else 2 end,
+  case c when 0 then null else 3 end,
+  case d when 0 then null else 4 end
+from
+  generate_series(0,1) a,
+  generate_series(0,1) b,
+  generate_Series(0,1) c,
+  generate_Series(0,1) d;
+=ok
+~by pg
+~stmts INSERT|0|292
+~lex 8582bf849d17604b
+@3296661a42b48510 sql 348 top:776
+select
+  'explain (costs off) select tableoid::regclass,* from hp_prefix_test where ' ||
+  string_agg(c.colname || case when g.s & (1 << c.colpos) = 0 then ' is null' else ' = ' || (colpos+1)::text end, ' and ' order by c.colpos)
+from (values('a',0),('b',1),('c',2),('d',3)) c(colname, colpos), generate_Series(0,15) g(s)
+group by g.s
+order by g.s;
+=ok
+~by pg
+~stmts SELECT|0|347
+~lex 06b6e07237c1b57e
+@5e6e6afa0d6f4091 sql 125 top:778
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c is null and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 48b9bc53c3ea04aa
+@a04b6b9c362345e3 sql 121 top:779
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c is null and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex a0b1e3abca796132
+@30fc7a269bc4bd1a sql 121 top:780
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c is null and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex f7058df7efa60ed7
+@f87658ece03caad2 sql 117 top:781
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c is null and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex a9b44ce4fabbbfec
+@3ce01946c775d6b2 sql 121 top:782
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c = 3 and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 289573f771691904
+@32578fcb83b076c2 sql 117 top:783
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c = 3 and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex d72167f0b22956ae
+@75a0b5ef56b254f7 sql 117 top:784
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c = 3 and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 94f0bbf46793accb
+@3b90b7317700f3f5 sql 113 top:785
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c = 3 and d is null
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 2d2261cc83100556
+@f0c8e5893b474054 sql 121 top:786
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c is null and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex f50cfb1589265675
+@370056967c01cc07 sql 117 top:787
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c is null and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 2c0194a1688e75f6
+@46e6476193039522 sql 117 top:788
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c is null and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 7e347cdaf749467a
+@ab35d2c18598836f sql 113 top:789
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c is null and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex e5ca10ed95e2a64a
+@a777256536ab2fd9 sql 117 top:790
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c = 3 and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 84ff13783bbfcfee
+@78753d0005b81801 sql 113 top:791
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c = 3 and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 903a89e12718e05c
+@d9a8b0abb7f6fcee sql 113 top:792
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c = 3 and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 2191985ca0f9965b
+@a222bfa8fba9e1ec sql 109 top:793
+explain (costs off) select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c = 3 and d = 4
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 11128c212dfccb50
+@c6caefb190f9fa33 sql 328 top:794
+select
+  'select tableoid::regclass,* from hp_prefix_test where ' ||
+  string_agg(c.colname || case when g.s & (1 << c.colpos) = 0 then ' is null' else ' = ' || (colpos+1)::text end, ' and ' order by c.colpos)
+from (values('a',0),('b',1),('c',2),('d',3)) c(colname, colpos), generate_Series(0,15) g(s)
+group by g.s
+order by g.s;
+=ok
+~by pg
+~stmts SELECT|0|327
+~lex ac60c2336ea3db48
+@b750b35579eaa405 sql 105 top:796
+select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c is null and d is null
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 8efaaed78f14bcd5
+@f27b0003ec07d69d sql 101 top:797
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c is null and d is null
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 3b0b5f0228a8d633
+@b51cdf16b8b44cc1 sql 101 top:798
+select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c is null and d is null
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 4762389f89664260
+@09ed7d3dc02f796d sql 97 top:799
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c is null and d is null
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 81e90595e9381036
+@2c0e55ed20527bd2 sql 101 top:800
+select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c = 3 and d is null
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex a2933b2e31e24d6c
+@4fe776578fba2417 sql 97 top:801
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c = 3 and d is null
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 26a22fffe880bb89
+@74020b2d95f6a6a8 sql 97 top:802
+select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c = 3 and d is null
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 2770896e175ee7cd
+@2f770621f8920690 sql 93 top:803
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c = 3 and d is null
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 0f54f214469d4e2b
+@bacca8896bdd44c1 sql 101 top:804
+select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c is null and d = 4
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 63459fd5a96febe2
+@90c95c2528b6e9c7 sql 97 top:805
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c is null and d = 4
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 8dcc6bd5019869e3
+@67d744d9c482d6ee sql 97 top:806
+select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c is null and d = 4
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 154d68b39689cb38
+@651b1496d4102eec sql 93 top:807
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c is null and d = 4
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 41a180dab40c73b5
+@531b138eb2f985c5 sql 97 top:808
+select tableoid::regclass,* from hp_prefix_test where a is null and b is null and c = 3 and d = 4
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex ea104b37cd2d3ff6
+@1a450b56231f8976 sql 93 top:809
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b is null and c = 3 and d = 4
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 5f2611ae26b9bda9
+@23cb2e07849a773d sql 93 top:810
+select tableoid::regclass,* from hp_prefix_test where a is null and b = 2 and c = 3 and d = 4
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex b465c29f36eb09b4
+@171ebae1475ce66c sql 89 top:811
+select tableoid::regclass,* from hp_prefix_test where a = 1 and b = 2 and c = 3 and d = 4
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 75705869d7a6e0e2
+@80ee2e6e91bcd1cb sql 26 top:812
+drop table hp_prefix_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex e69c7945f92c4762
+@670ec77736bf8bdd sql 117 top:813
+create operator === (
+   leftarg = int4,
+   rightarg = int4,
+   procedure = int4eq,
+   commutator = ===,
+   hashes
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|116
+~lex d648cce5682d640a
+@1d322f56f918d5e4 sql 128 top:814
+create operator class part_test_int4_ops2
+for type int4
+using hash as
+operator 1 ===,
+function 2 part_hashint4_noop(int4, int8);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|127
+~lex 00658416b8898016
+@bb6a5728490ee25b sql 112 top:815
+create table hp_contradict_test (a int, b int) partition by hash (a part_test_int4_ops2, b part_test_int4_ops2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|111
+~lex a5a1aee722cb54c9
+@5cf2cc4e2ba08479 sql 108 top:816
+create table hp_contradict_test_p1 partition of hp_contradict_test for values with (modulus 2, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex 6c9bb5f52809b7c2
+@02639875b1dedad5 sql 108 top:817
+create table hp_contradict_test_p2 partition of hp_contradict_test for values with (modulus 2, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex 7668c0f17e95d36f
+@87db0fc7e3f43d66 sql 93 top:818
+explain (costs off) select * from hp_contradict_test where a is null and a === 1 and b === 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex cc6244275c9029d7
+@701c6634ca125e5a sql 93 top:819
+explain (costs off) select * from hp_contradict_test where a === 1 and b === 1 and a is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex ae15636a8490d0df
+@b7ce3f8dab53051d sql 30 top:820
+drop table hp_contradict_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex a2081680c64df0a6
+@9313353cf4c06223 sql 51 top:821
+drop operator class part_test_int4_ops2 using hash;
+=ok
+~by pg
+~stmts DROP OPERATOR CLASS|0|50
+~lex da3a5e8493d6ab1e
+@2256c11601e72906 sql 30 top:822
+drop operator ===(int4, int4);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|29
+~lex 358cf8f7cdfad19e
+@69dab076cbff3059 sql 36 top:823
+drop function explain_analyze(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex b6889a7f7b6c0ae6
+@d6e9355f2b096112 sql 68 top:824
+create table part_abc (a int, b text, c bool) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex b0caf6ccf903e2d9
+@4e291ae50aa77f40 sql 48 top:825
+create table part_abc_1 (b text, a int, c bool);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 34afa5c0379744ed
+@9c18d28a74c8bb36 sql 48 top:826
+create table part_abc_2 (a int, c bool, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 797c53e831942d02
+@487f33b09e982a55 sql 67 top:827
+alter table part_abc attach partition part_abc_1 for values in (1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 62d8c89f3fae0c6f
+@7e585682d978f799 sql 67 top:828
+alter table part_abc attach partition part_abc_2 for values in (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 3755eb57a2b72888
+@f709fa79b09fbe87 sql 43 top:829
+insert into part_abc values (1, 'b', true);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex f6db508e2e2bcc4e
+@e8eeae1663d00681 sql 43 top:830
+insert into part_abc values (2, 'c', true);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex d4215c490bca9c94
+@46b1b601c8d52c82 sql 85 top:831
+create view part_abc_view as select * from part_abc where b <> 'a' with check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex e1d291679da2a989
+@6ae7c957af27db75 sql 89 top:832
+prepare update_part_abc_view as update part_abc_view set b = $2 where a = $1 returning *;
+=ok
+~by pg
+~stmts PREPARE|0|88
+~lex b09fd44e12e00541
+@71ce5e5a84efd206 sql 67 top:833
+explain (verbose, costs off) execute update_part_abc_view (1, 'd');
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 5b20e3acc80cbed4
+@d58a199e7860acc2 sql 38 top:834
+execute update_part_abc_view (1, 'd');
+=ok
+~by pg
+~stmts EXECUTE|0|37
+~lex 5ff67633e2e8a309
+@88878931c65594ec sql 67 top:835
+explain (verbose, costs off) execute update_part_abc_view (2, 'a');
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex eee11063401f87a2
+@87e73f478d2f7589 sql 38 top:836
+execute update_part_abc_view (2, 'a');
+=ok
+~by pg
+~stmts EXECUTE|0|37
+~lex 0d098a4e202e80d6
+@e945cae0ebde3f18 sql 67 top:837
+explain (verbose, costs off) execute update_part_abc_view (3, 'a');
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 1eeb12a4df87129f
+@7933ad600c3bbc27 sql 38 top:838
+execute update_part_abc_view (3, 'a');
+=ok
+~by pg
+~stmts EXECUTE|0|37
+~lex 6d2e9a683127697b
+@864337a11b7b38e7 sql 32 top:839
+deallocate update_part_abc_view;
+=ok
+~by pg
+~stmts DEALLOCATE|0|31
+~lex 66f6757a80484681
+@2aea3e375c7308b1 sql 95 top:840
+create function stable_one() returns int as $$ begin return 1; end; $$ language plpgsql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|94
+~lex 8a998ec7335a9b32
+@699239b062557923 sql 183 top:842
+explain (costs off)
+merge into part_abc_view pt
+using (select stable_one() as pid) as q join part_abc_1 pt1 on (q.pid = pt1.a) on pt.a = pt1.a
+when matched then delete returning pt.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|182
+~lex 9b7c1d18b6b4f7f1
+@25c77366e2deab37 sql 163 top:844
+merge into part_abc_view pt
+using (select stable_one() as pid) as q join part_abc_1 pt1 on (q.pid = pt1.a) on pt.a = pt1.a
+when matched then delete returning pt.a;
+=ok
+~by pg
+~stmts MERGE|0|162
+~lex fb4da7f7d395dcbf
+@4ce594a0476668e6 sql 20 top:845
+table part_abc_view;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex bb584359d4247a06
+@7bb3740732559fa8 sql 187 top:846
+explain (costs off)
+merge into part_abc_view pt
+using (select stable_one() + 2 as pid) as q join part_abc_1 pt1 on (q.pid = pt1.a) on pt.a = pt1.a
+when matched then delete returning pt.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|186
+~lex d19d9130d141f6de
+@a881c635fc5f7d7f sql 167 top:847
+merge into part_abc_view pt
+using (select stable_one() + 2 as pid) as q join part_abc_1 pt1 on (q.pid = pt1.a) on pt.a = pt1.a
+when matched then delete returning pt.a;
+=ok
+~by pg
+~stmts MERGE|0|166
+~lex 7c3cef788c41c7fe
+@6b1e50a3bbe4eb04 sql 225 top:850
+explain (costs off)
+merge into part_abc_view pt
+using (select stable_one() + 1 as pid) as q join part_abc_2 pt2 on (q.pid = pt2.a) on pt.a = stable_one() + 2
+when not matched then insert values (1, 'd', false) returning pt.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|224
+~lex cae439e356ec1e64
+@ddf095d4d1e29e0b sql 205 top:851
+merge into part_abc_view pt
+using (select stable_one() + 1 as pid) as q join part_abc_2 pt2 on (q.pid = pt2.a) on pt.a = stable_one() + 2
+when not matched then insert values (1, 'd', false) returning pt.a;
+=ok
+~by pg
+~stmts MERGE|0|204
+~lex 4756b2749bf83ece
+@230123692c8df3a5 sql 63 top:855
+create table part_abc_log (action text, a int, b text, c bool);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex c06138ad3518b19a
+@9cd8b4419dac5a95 sql 314 top:856
+explain (costs off)
+with t as (
+  merge into part_abc_view pt
+  using (select stable_one() + 1 as pid) as q join part_abc_2 pt2 on (q.pid = pt2.a) on pt.a = stable_one() + 2
+  when not matched then insert values (1, 'd', false) returning merge_action(), pt.*
+)
+insert into part_abc_log select * from t returning *;
+=ok
+~by pg
+~stmts EXPLAIN|0|313
+~lex f935ea52b1ce8e87
+@9e25456c29b76ab2 sql 294 top:857
+with t as (
+  merge into part_abc_view pt
+  using (select stable_one() + 1 as pid) as q join part_abc_2 pt2 on (q.pid = pt2.a) on pt.a = stable_one() + 2
+  when not matched then insert values (1, 'd', false) returning merge_action(), pt.*
+)
+insert into part_abc_log select * from t returning *;
+=ok
+~by pg
+~stmts INSERT|0|293
+~lex 070041c6237df290
+@4efc35b949d0fd29 sql 19 top:859
+table part_abc_log;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex ef176ad1627ba964
+@f0900292fca5d995 sql 29 top:861
+create index on part_abc (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|28
+~lex a076b3ae9d78823e
+@4f802ab15cc11773 sql 31 top:862
+alter table part_abc add d int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|30
+~lex cc9923376c8db131
+@3e2ed3b447146fb9 sql 90 top:863
+create table part_abc_3 partition of part_abc for values in (3, 4) partition by range (d);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex dd371eab53f8ebb7
+@4034b71ca36589c7 sql 84 top:864
+create table part_abc_3_1 partition of part_abc_3 for values from (minvalue) to (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex e542f28ab1a10e8a
+@54aed1b1a03bb128 sql 79 top:865
+create table part_abc_3_2 partition of part_abc_3 for values from (1) to (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex b6f541e0d00fc5fd
+@68a8f0babcaa9e78 sql 86 top:866
+create table part_abc_3_3 partition of part_abc_3 for values from (100) to (maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex e5063ddf7285f586
+@ff3787387d6d83d6 sql 252 top:867
+explain (costs off)
+select min(a) over (partition by a order by a) from part_abc where a >= stable_one() + 1 and d <= stable_one()
+union all
+select min(a) over (partition by a order by a) from part_abc where a >= stable_one() + 1 and d >= stable_one();
+=ok
+~by pg
+~stmts EXPLAIN|0|251
+~lex d726c34b33de21e0
+@66b069b503287e04 sql 24 top:868
+drop view part_abc_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|23
+~lex 718b46a99e64f7fa
+@4b5125cc8583c44f sql 60 top:870
+create table phv_part (a int, b text) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 221688084cb9bbed
+@4b99bfc51c0bb37a sql 64 top:871
+create table phv_part_1 partition of phv_part for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 29eca9542c2f7803
+@0f5fa67e780de27d sql 64 top:872
+create table phv_part_2 partition of phv_part for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 9977e82d58753929
+@a6c5f0400ef43f59 sql 70 top:873
+create table phv_part_null partition of phv_part for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 9e0fb960fd732924
+@ac64df0e823ed512 sql 67 top:874
+insert into phv_part values (1, 'one'), (2, 'two'), (null, 'null');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex 9ceb24c36899d0bc
+@06f25b94aa3f706d sql 110 top:875
+explain (costs off)
+select * from (select a, b from phv_part) t
+  where a = 1
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 68f721e015280d35
+@103d5445caacbc5b sql 90 top:876
+select * from (select a, b from phv_part) t
+  where a = 1
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex a7e9abb4392e1fa8
+@b83730e0012a8057 sql 125 top:877
+explain (costs off)
+select * from (select a::oid as x, b from phv_part) t
+  where x::int = 1
+  group by grouping sets (x, b);
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 73d46927a87efd85
+@620b365c60039ab3 sql 105 top:878
+select * from (select a::oid as x, b from phv_part) t
+  where x::int = 1
+  group by grouping sets (x, b);
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex c22a80a930e88e58
+@67424f3b49878b3d sql 119 top:879
+explain (costs off)
+select * from (select a, b from phv_part) t
+  where a in (1, null)
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 79aa462e8c9d6ca6
+@b663227afad32c16 sql 99 top:880
+select * from (select a, b from phv_part) t
+  where a in (1, null)
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex e499a00f8237af99
+@345f4d52336c5b0d sql 114 top:881
+explain (costs off)
+select * from (select a, b from phv_part) t
+  where a is null
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 2a85ab0d6f4efa37
+@f2f9649566fa52bd sql 94 top:882
+select * from (select a, b from phv_part) t
+  where a is null
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 1001f6ea19451770
+@c4f3ca6f8fc67929 sql 20 top:883
+drop table phv_part;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 34ef765a09ae94fe
+@d6c27e5c557f0666 sql 65 top:884
+create table phv_boolpart (a bool, b text) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex cb5c7c4dc11937ba
+@598a3dd4cc646493 sql 75 top:885
+create table phv_boolpart_t partition of phv_boolpart for values in (true);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 5e07eb69d7ddff38
+@ed1a74810eef9a5f sql 76 top:886
+create table phv_boolpart_f partition of phv_boolpart for values in (false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 9455c45259244cff
+@8bfeaa91e7c85658 sql 65 top:887
+create table phv_boolpart_null partition of phv_boolpart default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 99645cfabf837f42
+@726a8c8b01867841 sql 80 top:888
+insert into phv_boolpart values (true, 'yes'), (false, 'no'), (null, 'unknown');
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex b18a819901a89476
+@0a2e78d8003a4c22 sql 118 top:889
+explain (costs off)
+select * from (select a, b from phv_boolpart) t
+  where a is true
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 0a8829e0fc1e2229
+@f4ac030b5ab9ad09 sql 98 top:890
+select * from (select a, b from phv_boolpart) t
+  where a is true
+  group by grouping sets (a, b);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 068d1f3e8df9f7e4
+@33941173f2fe4530 sql 24 top:891
+drop table phv_boolpart;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 1f6ceabbf028c3ee

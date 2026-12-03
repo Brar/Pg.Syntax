@@ -1,0 +1,152 @@
+#pgo v1 source=capture:pg_regress/test_regex_utf8
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7c07d4ec1cd6b70b sql 88 top:3
+select * from test_regex('a[\u00fe-\u0507][\u00ff-\u0300]b', E'a\u0102\u02ffb', 'EMP*');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 0e2ff67294c97500
+@e35268aaf1d249cd sql 59 top:4
+select * from test_regex('a\U00001234x', E'a\u1234x', 'P');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 7cad59b338cbe3d0
+@881d3390dd5de062 sql 58 top:6
+select * from test_regex('a\U0001234x', E'a\u1234x', 'P');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex ce69ee7ddb7eb789
+@13ad75d1806bfbf6 sql 61 top:8
+select * from test_regex('a\U000012345x', E'a\u12345x', 'P');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex b29baf7e0daa482f
+@8f24f453595458c0 sql 59 top:10
+select * from test_regex('a\U1000000x', E'a\ufffd0x', 'P');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 5aa07e9a8089bea8
+@0420c89ece914039 sql 176 top:12
+select * from test_regex('a
+  [\u1000-\u1100]*
+  [\u3000-\u3100]*
+  [\u1234-\u25ff]+
+  [\u2000-\u35ff]*
+  [\u2600-\u2f00]*
+  \u1236\u1236x',
+  E'a\u1234\u1236\u1236x', 'xEMP');
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex dab603ae10559105
+@551794519c980eba sql 102 top:13
+select * from test_regex('[[:alnum:]]*[[:upper:]]*[\u1000-\u2000]*\u1237',
+  E'\u1500\u1237', 'ELMP');
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 34f027c2c9870ae3
+@ba57ab5abbcb7546 sql 97 top:14
+select * from test_regex('[[:alnum:]]*[[:upper:]]*[\u1000-\u2000]*\u1237',
+  E'A\u1239', 'ELMP');
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 2f62c63a8b35c99d
+@185009c8684de52d sql 103 top:15
+select * from test_regex('[[:alnum:]]*[[:upper:]]*[\u1000-\u2000]*\u1237',
+  E'\u1500\u1237', 'iELMP');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 0a2a6d2cc707b3dd
+@2304328d040ee2cd sql 66 top:16
+select * from test_regex('[[:alnum:]]+',  E'x*\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex ac39c19f862ca52e
+@1bbc6360d977325c sql 66 top:17
+select * from test_regex('[[:alpha:]]+',  E'x*\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 3125632de812888b
+@42427632e163e49b sql 65 top:18
+select * from test_regex('[[:ascii:]]+',  E'x\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 5039c47e0e3e3d8d
+@e61660d370259f54 sql 68 top:19
+select * from test_regex('[[:blank:]]+',  E'x \t\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1a1072bac736d479
+@1d003aa3a674e7c5 sql 65 top:20
+select * from test_regex('[[:cntrl:]]+',  E'x\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex db9f2a1d3c1e9bff
+@0f00561a559e42af sql 66 top:21
+select * from test_regex('[[:digit:]]+',  E'x9\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex ab5b5d48cd641fbd
+@fe09c7367e8e12b9 sql 83 top:22
+select * from test_regex('[[:graph:]]+',  E'x\u1500\u1237' COLLATE pg_c_utf8, 'L');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 7a3e6d3fa8799afe
+@9908cf72aa68fac7 sql 65 top:23
+select * from test_regex('[[:lower:]]+',  E'x\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 2ffdefd77f1a1a80
+@b700ed124106e747 sql 83 top:24
+select * from test_regex('[[:print:]]+',  E'x\u1500\u1237' COLLATE pg_c_utf8, 'L');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex d68a5496c3231ac2
+@5ad1fb30f4b6846f sql 66 top:25
+select * from test_regex('[[:punct:]]+',  E'x.\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex b4a2a59f9f773055
+@3baa28311959f95e sql 68 top:26
+select * from test_regex('[[:space:]]+',  E'x \t\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 6a85446491ad7580
+@0572d25d3bfdd673 sql 66 top:27
+select * from test_regex('[[:upper:]]+',  E'xX\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 8fe5cf327d26c2aa
+@17e1c3b1af143343 sql 68 top:28
+select * from test_regex('[[:xdigit:]]+',  E'xa9\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex e02e71853100cddc
+@191e43b823ed1c8b sql 66 top:29
+select * from test_regex('[[:word:]]+',  E'x_*\u1500\u1237', 'L');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 5892940d8f8aed5a

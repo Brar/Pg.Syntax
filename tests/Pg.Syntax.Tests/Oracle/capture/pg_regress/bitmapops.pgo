@@ -1,0 +1,72 @@
+#pgo v1 source=capture:pg_regress/bitmapops
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@fb2740f0029b896f sql 81 top:1
+CREATE TABLE bmscantest (a int, b int, t text) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 871d83ca95e9d870
+@9053193e9115eef4 sql 192 top:2
+INSERT INTO bmscantest
+  SELECT (r%53), (r%59), 'foooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo'
+  FROM generate_series(1,70000) r;
+=ok
+~by pg
+~stmts INSERT|0|191
+~lex 2e4200a82550a5cd
+@c4a20c95f6d19ac6 sql 41 top:3
+CREATE INDEX i_bmtest_a ON bmscantest(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|40
+~lex 31130a26c6cce5d9
+@41747688561fd7c3 sql 41 top:4
+CREATE INDEX i_bmtest_b ON bmscantest(b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|40
+~lex 4510eff23b2c10a1
+@47354bd35ba720b1 sql 27 top:5
+set enable_indexscan=false;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 1a6e159f6cbd0e16
+@9e313a2cb311cac3 sql 25 top:6
+set enable_seqscan=false;
+=ok
+~by pg
+~stmts SET|0|24
+~lex e5fc2a15f859caec
+@5b4590324e32d456 sql 18 top:7
+set work_mem = 64;
+=ok
+~by pg
+~stmts SET|0|17
+~lex f585420df2b63362
+@de23cdd0932ac19f sql 54 top:8
+SELECT count(*) FROM bmscantest WHERE a = 1 AND b = 1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 446b48b37d1ff9d8
+@26807fa026d822ec sql 27 top:9
+VACUUM (FREEZE) bmscantest;
+=ok
+~by pg
+~stmts VACUUM|0|26
+~lex e0b6d5b25ddb0630
+@05088c2c3e51897c sql 53 top:11
+SELECT count(*) FROM bmscantest WHERE a = 1 OR b = 1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 834e7da029c5987c
+@f759a52308c4f055 sql 22 top:12
+DROP TABLE bmscantest;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex d45debce7af9953b

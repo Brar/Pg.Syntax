@@ -1,0 +1,2222 @@
+#pgo v1 source=capture:pg_regress/cube
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f411bfbb3c741ad3 sql 22 top:1
+CREATE EXTENSION cube;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|21
+~lex 31c925c23fcee212
+@66156f345796f32a sql 9583 nested:2
+/* contrib/cube/cube--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Create the user-defined type for N-dimensional boxes
+
+CREATE FUNCTION cube_in(cstring)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(float8[], float8[]) RETURNS cube
+AS '$libdir/cube', 'cube_a_f8_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(float8[]) RETURNS cube
+AS '$libdir/cube', 'cube_a_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_out(cube)
+RETURNS cstring
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE TYPE cube (
+	INTERNALLENGTH = variable,
+	INPUT = cube_in,
+	OUTPUT = cube_out,
+	ALIGNMENT = double
+);
+
+COMMENT ON TYPE cube IS 'multi-dimensional cube ''(FLOAT-1, FLOAT-2, ..., FLOAT-N), (FLOAT-1, FLOAT-2, ..., FLOAT-N)''';
+
+--
+-- External C-functions for R-tree methods
+--
+
+-- Comparison methods
+
+CREATE FUNCTION cube_eq(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_eq(cube, cube) IS 'same as';
+
+CREATE FUNCTION cube_ne(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_ne(cube, cube) IS 'different';
+
+CREATE FUNCTION cube_lt(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_lt(cube, cube) IS 'lower than';
+
+CREATE FUNCTION cube_gt(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_gt(cube, cube) IS 'greater than';
+
+CREATE FUNCTION cube_le(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_le(cube, cube) IS 'lower than or equal to';
+
+CREATE FUNCTION cube_ge(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_ge(cube, cube) IS 'greater than or equal to';
+
+CREATE FUNCTION cube_cmp(cube, cube)
+RETURNS int4
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_cmp(cube, cube) IS 'btree comparison function';
+
+CREATE FUNCTION cube_contains(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_contains(cube, cube) IS 'contains';
+
+CREATE FUNCTION cube_contained(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_contained(cube, cube) IS 'contained in';
+
+CREATE FUNCTION cube_overlap(cube, cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+COMMENT ON FUNCTION cube_overlap(cube, cube) IS 'overlaps';
+
+-- support routines for indexing
+
+CREATE FUNCTION cube_union(cube, cube)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_inter(cube, cube)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_size(cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+
+-- Misc N-dimensional functions
+
+CREATE FUNCTION cube_subset(cube, int4[])
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- proximity routines
+
+CREATE FUNCTION cube_distance(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION distance_chebyshev(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION distance_taxicab(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Extracting elements functions
+
+CREATE FUNCTION cube_dim(cube)
+RETURNS int4
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_ll_coord(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_ur_coord(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_coord(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_coord_llur(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(float8) RETURNS cube
+AS '$libdir/cube', 'cube_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(float8, float8) RETURNS cube
+AS '$libdir/cube', 'cube_f8_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(cube, float8) RETURNS cube
+AS '$libdir/cube', 'cube_c_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube(cube, float8, float8) RETURNS cube
+AS '$libdir/cube', 'cube_c_f8_f8'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Test if cube is also a point
+
+CREATE FUNCTION cube_is_point(cube)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Increasing the size of a cube by a radius in at least n dimensions
+
+CREATE FUNCTION cube_enlarge(cube, float8, int4)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- OPERATORS
+--
+
+CREATE OPERATOR < (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_lt,
+	COMMUTATOR = '>', NEGATOR = '>=',
+	RESTRICT = scalarltsel, JOIN = scalarltjoinsel
+);
+
+CREATE OPERATOR > (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_gt,
+	COMMUTATOR = '<', NEGATOR = '<=',
+	RESTRICT = scalargtsel, JOIN = scalargtjoinsel
+);
+
+CREATE OPERATOR <= (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_le,
+	COMMUTATOR = '>=', NEGATOR = '>',
+	RESTRICT = scalarltsel, JOIN = scalarltjoinsel
+);
+
+CREATE OPERATOR >= (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_ge,
+	COMMUTATOR = '<=', NEGATOR = '<',
+	RESTRICT = scalargtsel, JOIN = scalargtjoinsel
+);
+
+CREATE OPERATOR && (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_overlap,
+	COMMUTATOR = '&&',
+	RESTRICT = areasel, JOIN = areajoinsel
+);
+
+CREATE OPERATOR = (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_eq,
+	COMMUTATOR = '=', NEGATOR = '<>',
+	RESTRICT = eqsel, JOIN = eqjoinsel,
+	MERGES
+);
+
+CREATE OPERATOR <> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_ne,
+	COMMUTATOR = '<>', NEGATOR = '=',
+	RESTRICT = neqsel, JOIN = neqjoinsel
+);
+
+CREATE OPERATOR @> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_contains,
+	COMMUTATOR = '<@',
+	RESTRICT = contsel, JOIN = contjoinsel
+);
+
+CREATE OPERATOR <@ (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_contained,
+	COMMUTATOR = '@>',
+	RESTRICT = contsel, JOIN = contjoinsel
+);
+
+CREATE OPERATOR -> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord
+);
+
+CREATE OPERATOR ~> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord_llur
+);
+
+CREATE OPERATOR <#> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_taxicab,
+	COMMUTATOR = '<#>'
+);
+
+CREATE OPERATOR <-> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_distance,
+	COMMUTATOR = '<->'
+);
+
+CREATE OPERATOR <=> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_chebyshev,
+	COMMUTATOR = '<=>'
+);
+
+-- these are obsolete/deprecated:
+CREATE OPERATOR @ (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_contains,
+	COMMUTATOR = '~',
+	RESTRICT = contsel, JOIN = contjoinsel
+);
+
+CREATE OPERATOR ~ (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_contained,
+	COMMUTATOR = '@',
+	RESTRICT = contsel, JOIN = contjoinsel
+);
+
+
+-- define the GiST support methods
+CREATE FUNCTION g_cube_consistent(internal,cube,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_compress(internal)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_decompress(internal)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_union(internal, internal)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_same(cube, cube, internal)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_cube_distance (internal, cube, smallint, oid, internal)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Create the operator classes for indexing
+
+CREATE OPERATOR CLASS cube_ops
+    DEFAULT FOR TYPE cube USING btree AS
+        OPERATOR        1       < ,
+        OPERATOR        2       <= ,
+        OPERATOR        3       = ,
+        OPERATOR        4       >= ,
+        OPERATOR        5       > ,
+        FUNCTION        1       cube_cmp(cube, cube);
+
+CREATE OPERATOR CLASS gist_cube_ops
+    DEFAULT FOR TYPE cube USING gist AS
+	OPERATOR	3	&& ,
+	OPERATOR	6	= ,
+	OPERATOR	7	@> ,
+	OPERATOR	8	<@ ,
+	OPERATOR	13	@ ,
+	OPERATOR	14	~ ,
+	OPERATOR	15	~> (cube, int) FOR ORDER BY float_ops,
+	OPERATOR	16	<#> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	17	<-> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	18	<=> (cube, cube) FOR ORDER BY float_ops,
+
+	FUNCTION	1	g_cube_consistent (internal, cube, smallint, oid, internal),
+	FUNCTION	2	g_cube_union (internal, internal),
+	FUNCTION	3	g_cube_compress (internal),
+	FUNCTION	4	g_cube_decompress (internal),
+	FUNCTION	5	g_cube_penalty (internal, internal, internal),
+	FUNCTION	6	g_cube_picksplit (internal, internal),
+	FUNCTION	7	g_cube_same (cube, cube, internal),
+	FUNCTION	8	g_cube_distance (internal, cube, smallint, oid, internal);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|168|273;CREATE FUNCTION|276|405;CREATE FUNCTION|408|524;CREATE FUNCTION|527|633;CREATE TYPE|636|742;COMMENT|745|864;CREATE FUNCTION|940|1048;COMMENT|1051|1103;CREATE FUNCTION|1106|1214;COMMENT|1217|1271;CREATE FUNCTION|1274|1382;COMMENT|1385|1440;CREATE FUNCTION|1443|1551;COMMENT|1554|1611;CREATE FUNCTION|1614|1722;COMMENT|1725|1792;CREATE FUNCTION|1795|1903;COMMENT|1906|1975;CREATE FUNCTION|1978|2087;COMMENT|2090|2161;CREATE FUNCTION|2164|2278;COMMENT|2281|2340;CREATE FUNCTION|2343|2458;COMMENT|2461|2525;CREATE FUNCTION|2528|2641;COMMENT|2644|2702;CREATE FUNCTION|2739|2850;CREATE FUNCTION|2853|2964;CREATE FUNCTION|2967|3073;CREATE FUNCTION|3110|3224;CREATE FUNCTION|3250|3366;CREATE FUNCTION|3369|3490;CREATE FUNCTION|3493|3612;CREATE FUNCTION|3649|3752;CREATE FUNCTION|3755|3871;CREATE FUNCTION|3874|3990;CREATE FUNCTION|3993|4106;CREATE FUNCTION|4109|4227;CREATE FUNCTION|4230|4342;CREATE FUNCTION|4345|4468;CREATE FUNCTION|4471|4591;CREATE FUNCTION|4594|4725;CREATE FUNCTION|4761|4869;CREATE FUNCTION|4943|5064;CREATE OPERATOR|5087|5246;CREATE OPERATOR|5249|5408;CREATE OPERATOR|5411|5571;CREATE OPERATOR|5574|5734;CREATE OPERATOR|5737|5879;CREATE OPERATOR|5882|6038;CREATE OPERATOR|6041|6191;CREATE OPERATOR|6194|6337;CREATE OPERATOR|6340|6484;CREATE OPERATOR|6487|6565;CREATE OPERATOR|6568|6651;CREATE OPERATOR|6654|6761;CREATE OPERATOR|6764|6868;CREATE OPERATOR|6871|6980;CREATE OPERATOR|7017|7158;CREATE OPERATOR|7161|7303;CREATE FUNCTION|7342|7485;CREATE FUNCTION|7488|7606;CREATE FUNCTION|7609|7729;CREATE FUNCTION|7732|7867;CREATE FUNCTION|7870|7999;CREATE FUNCTION|8002|8123;CREATE FUNCTION|8126|8252;CREATE FUNCTION|8255|8403;CREATE OPERATOR CLASS|8451|8757;CREATE OPERATOR CLASS|8760|9581
+~lex 76d6a7ef708bd26d
+@fb0379ff54e15f5e sql 292 nested:3
+/* contrib/cube/cube--1.2--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+ALTER OPERATOR <= (cube, cube) SET (
+	RESTRICT = scalarlesel, JOIN = scalarlejoinsel
+);
+
+ALTER OPERATOR >= (cube, cube) SET (
+	RESTRICT = scalargesel, JOIN = scalargejoinsel
+);
+
+=ok
+~by pg
+~stmts ALTER OPERATOR|115|201;ALTER OPERATOR|204|290
+~lex 45ed732da3182474
+@25096ec4da4255f7 sql 2314 nested:4
+/* contrib/cube/cube--1.3--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+--
+-- Get rid of unnecessary compress and decompress support functions.
+--
+-- To be allowed to drop the opclass entry for a support function,
+-- we must change the entry's dependency type from 'internal' to 'auto',
+-- as though it were a loose member of the opfamily rather than being
+-- bound into a particular opclass.  There's no SQL command for that,
+-- so fake it with a manual update on pg_depend.
+--
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.g_cube_compress(pg_catalog.internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i';
+
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.g_cube_decompress(pg_catalog.internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i';
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER OPERATOR FAMILY gist_cube_ops USING gist drop function 3 (cube);
+ALTER EXTENSION cube DROP function g_cube_compress(pg_catalog.internal);
+DROP FUNCTION g_cube_compress(pg_catalog.internal);
+
+ALTER OPERATOR FAMILY gist_cube_ops USING gist drop function 4 (cube);
+ALTER EXTENSION cube DROP function g_cube_decompress(pg_catalog.internal);
+DROP FUNCTION g_cube_decompress(pg_catalog.internal);
+
+=ok
+~by pg
+~stmts DO|522|1914;ALTER OPERATOR FAMILY|1917|1986;ALTER EXTENSION|1988|2059;DROP FUNCTION|2061|2111;ALTER OPERATOR FAMILY|2114|2183;ALTER EXTENSION|2185|2258;DROP FUNCTION|2260|2312
+~lex 5ac003486ef83a05
+@6f7f9372d3d019a4 type 16 nested:5
+pg_catalog.text 
+=ok
+~by pg
+~stmts TYPENAME|0|16
+~lex 20cff54c5d7c97a9
+@74c084f87823c5f3 expr 51 nested:7
+pg_catalog.quote_ident(pg_catalog.current_schema())
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 6580ca4894111de7
+@e262072c76c0a7cf expr 41 nested:8
+pg_catalog.current_setting('search_path')
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 1444e4899c81376f
+@1bb5fa12e798b1d1 sql 72 nested:9
+SELECT pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true)
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 62281ce67bc5271a
+@7f9670802578b879 sql 488 nested:10
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.g_cube_compress(pg_catalog.internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i'
+=ok
+~by pg
+~stmts UPDATE|0|488
+~lex b4f4af17ce286029
+@c52eeb2dd26c087a type 19 nested:11
+pg_catalog.internal
+=ok
+~by pg
+~stmts TYPENAME|0|19
+~lex dd44bd5fbcc8d752
+@b7bb532fc85808e9 sql 490 nested:21
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.g_cube_decompress(pg_catalog.internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i'
+=ok
+~by pg
+~stmts UPDATE|0|490
+~lex a1ec6ea8191bdaac
+@f499cfc264fef0a1 sql 59 nested:32
+SELECT pg_catalog.set_config('search_path', old_path, true)
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 7db01e8721cb4755
+@289194c90c032e29 sql 512 nested:33
+/* contrib/cube/cube--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Remove @ and ~
+DROP OPERATOR @ (cube, cube);
+DROP OPERATOR ~ (cube, cube);
+
+-- Add binary input/output handlers
+CREATE FUNCTION cube_recv(internal)
+RETURNS cube
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION cube_send(cube)
+RETURNS bytea
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+ALTER TYPE cube SET ( RECEIVE = cube_recv, SEND = cube_send );
+
+=ok
+~by pg
+~stmts DROP OPERATOR|133|161;DROP OPERATOR|163|191;CREATE FUNCTION|230|338;CREATE FUNCTION|341|446;ALTER TYPE|449|510
+~lex c020cfa7d812fd64
+@9ffa1e57a5e4ed78 sql 25 top:35
+SELECT '1'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 7492216c39e521ab
+@a546244e62b362dc sql 26 top:36
+SELECT '-1'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 4f975ccb00a7ea6e
+@4b31387b09595571 sql 26 top:37
+SELECT '1.'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0dec51966960ebbf
+@9245efa407f4525f sql 27 top:38
+SELECT '-1.'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex e01b88acb350070d
+@69199f0779ba453b sql 26 top:39
+SELECT '.1'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex fcb68e1947ba4e61
+@dffbae1d6089e9c0 sql 27 top:40
+SELECT '-.1'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 5b37df09082b25d9
+@81f7855672fa850c sql 27 top:41
+SELECT '1.0'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 512288d97aed2fcd
+@5a6d8f0dac18a522 sql 28 top:42
+SELECT '-1.0'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 3049d2a48ce2f8bf
+@e8b7338c5616fb65 sql 32 top:43
+SELECT 'infinity'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 02cfa0584693f2d4
+@2c0a472e3a75e0a8 sql 33 top:44
+SELECT '-infinity'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex cd4cc2896a7e7ae3
+@414196fc5ea3263f sql 27 top:45
+SELECT 'NaN'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 7e82c102b649bc87
+@d72cb031892621d3 sql 41 top:46
+SELECT '.1234567890123456'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3be9f765afb881ca
+@dbd84612d7f11a6a sql 42 top:47
+SELECT '+.1234567890123456'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b42861191dc4ac1f
+@f1c781789e48708e sql 42 top:48
+SELECT '-.1234567890123456'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 34e34908bec2b8fd
+@fb434282df17c867 sql 26 top:49
+SELECT '()'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 8a68a64c4210db5c
+@b5d4545333cb258d sql 27 top:50
+SELECT '1,2'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 8d77214c628dbe7d
+@034b63862997fec0 sql 29 top:51
+SELECT '(1,2)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 26891c7e2732ba68
+@2a93b265ec56a722 sql 33 top:52
+SELECT '1,2,3,4,5'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 91a206ff94f0ea14
+@78bd3a380e8e8a11 sql 35 top:53
+SELECT '(1,2,3,4,5)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 20b058c14854223f
+@55d4c943e4fcd8ff sql 29 top:54
+SELECT '(),()'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 6b433612c3c5aa32
+@23eb7c83e7f34a64 sql 31 top:55
+SELECT '(0),(0)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 6f1eb61b9adc8731
+@4275a5c909696da9 sql 31 top:56
+SELECT '(0),(1)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex f75ec02508bae79d
+@3efb1eb066bc333a sql 33 top:57
+SELECT '[(0),(0)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex a70b27808e9a257c
+@f08727f79beda5fa sql 33 top:58
+SELECT '[(0),(1)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8eaa41864c11b97c
+@a4aa711542d6889e sql 43 top:59
+SELECT '(0,0,0,0),(0,0,0,0)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 48df0162b1ed8090
+@b20cc7acdb6fcc42 sql 43 top:60
+SELECT '(0,0,0,0),(1,0,0,0)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 6d108f032bb375a0
+@22c70acd0fe6accb sql 45 top:61
+SELECT '[(0,0,0,0),(0,0,0,0)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex c1b312fd04a9a380
+@cb59dfb689705283 sql 45 top:62
+SELECT '[(0,0,0,0),(1,0,0,0)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex f6fda80f0cae8501
+@cee05f329b5c5433 sql 24 top:63
+SELECT ''::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 3ef9348a01602512
+@d071057b5438717d sql 27 top:64
+SELECT 'ABC'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 65e378f855446c90
+@d740ce0eeb8011af sql 26 top:65
+SELECT '[]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex a469bef93701335a
+@db1ee9b4973e949b sql 28 top:66
+SELECT '[()]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a79ce3b0e19ddf7f
+@207fe7aff48b1616 sql 29 top:67
+SELECT '[(1)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex ffffc61451ab74b4
+@133ee6d2b37430a3 sql 30 top:68
+SELECT '[(1),]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex e7bf2ffd31145c17
+@3ab7b5b4f5741d32 sql 31 top:69
+SELECT '[(1),2]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 31be66b6e58b379c
+@dfc173bffd77711d sql 37 top:70
+SELECT '[(1),(2),(3)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex d514eb1b78a61d71
+@f2f7f8e682305387 sql 26 top:71
+SELECT '1,'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 8bc1170685e734c4
+@fa326b74c346cf22 sql 28 top:72
+SELECT '1,2,'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex e37edbcec342e342
+@497bfef14c756201 sql 28 top:73
+SELECT '1,,2'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex eaee2a176a8e9b8e
+@c6cc8349e27899ab sql 28 top:74
+SELECT '(1,)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex cff5b08153871e2b
+@9192ffe4c579dc63 sql 30 top:75
+SELECT '(1,2,)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex fdc166911369b561
+@57d3dd154d30753f sql 30 top:76
+SELECT '(1,,2)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 5702e486c2b12d79
+@4cf553028d64e614 sql 34 top:77
+SELECT '[(1),(2)],'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7a903f26bb807083
+@7ec3d4a45216fc2a sql 39 top:78
+SELECT '[(1,2,3),(2,3)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex f5d6c330e22af3c9
+@93f3c90ff03523d2 sql 39 top:79
+SELECT '[(1,2),(1,2,3)]'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex cabf9b953b247e3c
+@ba8a05585ae869fd sql 32 top:80
+SELECT '(1),(2),'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex a263ba4d5585f039
+@7e2f5284e74f5988 sql 37 top:81
+SELECT '(1,2,3),(2,3)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 730fa6cba4a7a6ff
+@74eeaf67ccf37749 sql 37 top:82
+SELECT '(1,2),(1,2,3)'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 2aab6f6bed9b090f
+@c28a7b0629a2b2a9 sql 33 top:83
+SELECT '(1,2,3)ab'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 876dd82e27e3f7ab
+@9fc21629577ce1f0 sql 32 top:84
+SELECT '(1,2,3)a'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 36cd85d318c92f7d
+@17e40cdc6deb28a1 sql 30 top:85
+SELECT '(1,2)('::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex d1323d5606b618ac
+@0c7bd4e0d5e6ee98 sql 29 top:86
+SELECT '1,2ab'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 58f3322e848829d5
+@c5b16c2f71a92582 sql 28 top:87
+SELECT '1 e7'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex f76a7176b09ad59c
+@5d5562d706f4c025 sql 28 top:88
+SELECT '1,2a'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 51c2e3730356ea01
+@0fa5f5f95a2a258c sql 28 top:89
+SELECT '1..2'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex dcc9f21d9ee625ef
+@6201072f7c42a6dd sql 31 top:90
+SELECT '-1e-700'::cube AS cube;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 39ed19234bbcbcba
+@91b4285cbfa7dbeb sql 42 top:91
+SELECT pg_input_is_valid('(1,2)', 'cube');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 718f65b22c1425ec
+@d352edf78c33c8dd type 4 nested:92
+cube
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex 032bffdd215cf152
+@9876d9254d693982 sql 43 top:93
+SELECT pg_input_is_valid('[(1),]', 'cube');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 879a3f4d0a8938d7
+@4b292ca1023e31dc sql 44 top:95
+SELECT pg_input_is_valid('-1e-700', 'cube');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex fc0ca38dbc1f981a
+@0e1a4fb14659b7d6 sql 53 top:97
+SELECT * FROM pg_input_error_info('-1e-700', 'cube');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 69eead84fef2c488
+@99877e79962e069f sql 23 top:99
+SELECT cube(0::float8);
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex e801daeca1094502
+@9411e2f5757f1d99 sql 23 top:100
+SELECT cube(1::float8);
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex be182fb2ecd1f636
+@8c79c53e113d2926 sql 17 top:101
+SELECT cube(1,2);
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 9fdce1297409b72e
+@58e0c1dbf180ca93 sql 25 top:102
+SELECT cube(cube(1,2),3);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex f7bfe0cf8b71bb63
+@3a2d61766eb3e436 sql 27 top:103
+SELECT cube(cube(1,2),3,4);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex e96fce45bc05a7a1
+@56c84cd5279c08fe sql 35 top:104
+SELECT cube(cube(cube(1,2),3,4),5);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 14c544f8b66b6f88
+@c1ba72b0a1f95111 sql 37 top:105
+SELECT cube(cube(cube(1,2),3,4),5,6);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex a9a9017abc21332a
+@e12f5997b0c4e8ad sql 25 top:106
+SELECT '(0)'::text::cube;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 3329e57040ffba5f
+@dafbd45e62723e2a sql 52 top:107
+SELECT cube('{0,1,2}'::float[], '{3,4,5}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 670968c90dd19c41
+@d600acfadda2d683 sql 48 top:108
+SELECT cube('{0,1,2}'::float[], '{3}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex f4928a9ef6234077
+@692da4c9993926d9 sql 43 top:109
+SELECT cube(NULL::float[], '{3}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex cd1a13a0f97a85a2
+@435f239b1420dccd sql 32 top:110
+SELECT cube('{0,1,2}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 7bc83b071cc26104
+@eacda795c84a8448 sql 60 top:111
+SELECT cube_subset(cube('(1,3,5),(6,7,8)'), ARRAY[3,2,1,1]);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a50fc07dddd7d490
+@dfb9f18282f73422 sql 60 top:112
+SELECT cube_subset(cube('(1,3,5),(1,3,5)'), ARRAY[3,2,1,1]);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e6d270178879c372
+@be33e5cf2ce223de sql 56 top:113
+SELECT cube_subset(cube('(1,3,5),(6,7,8)'), ARRAY[4,0]);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 37b02e93e42383e2
+@f7256fe19d7946ce sql 56 top:114
+SELECT cube_subset(cube('(6,7,8),(6,7,8)'), ARRAY[4,0]);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex af713113734e81d0
+@49042702d658f391 sql 94 top:115
+SELECT cube_subset(cube('(6,7,8),(6,7,8)'), array(SELECT 1 as a FROM generate_series(1,100)));
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 561ab6df851d4187
+@07cce2d8f6efb228 sql 94 top:116
+SELECT cube_subset(cube('(6,7,8),(6,7,8)'), array(SELECT 1 as a FROM generate_series(1,101)));
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 8423bb61622c6216
+@e0a1b277980391f3 sql 27 top:117
+SELECT cube('(1,2),(1,2)');
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex b1836496256f0e2b
+@55e33141a992c2c8 sql 52 top:118
+SELECT cube('{0,1,2}'::float[], '{0,1,2}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 97788f4339319e83
+@591759ce9c655e75 sql 34 top:119
+SELECT cube('{5,6,7,8}'::float[]);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 4673252b414e84a6
+@de3e1b109949fc5d sql 18 top:120
+SELECT cube(1.37);
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 8511314b935030e7
+@5592abdbe2cbac76 sql 24 top:121
+SELECT cube(1.37, 1.37);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 54344623f3b8311f
+@d7c1206f8c10fc82 sql 27 top:122
+SELECT cube(cube(1,1), 42);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex c5a4e3db7c8c4cff
+@e219b0317ad99728 sql 27 top:123
+SELECT cube(cube(1,2), 42);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex a99a56b50b0790ab
+@6b04f50c619ca021 sql 31 top:124
+SELECT cube(cube(1,1), 42, 42);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 88f9721cf2fbc847
+@7b93426d471ac80e sql 31 top:125
+SELECT cube(cube(1,1), 42, 24);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 96463e07a15df6f0
+@bbd9b01ab8827d76 sql 31 top:126
+SELECT cube(cube(1,2), 42, 42);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 83e95080795fbd7c
+@82e911eef87aa52a sql 31 top:127
+SELECT cube(cube(1,2), 42, 24);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex dca95e324d641d38
+@665dc7dcef4e9133 sql 415 top:128
+select '(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)'::cube;
+=ok
+~by pg
+~stmts SELECT|0|414
+~lex 6b6280f90d479eea
+@4c067d7dabee4c78 sql 815 top:129
+select '(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)'::cube;
+=ok
+~by pg
+~stmts SELECT|0|814
+~lex 0b5d87dd248c10ef
+@b3be4d51da4860b4 sql 62 top:130
+select cube(array(SELECT 0 as a FROM generate_series(1,101)));
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 6968f18a2b90fed9
+@d086fb707f50caa0 sql 111 top:131
+select cube(array(SELECT 0 as a FROM generate_series(1,101)),array(SELECT 0 as a FROM generate_series(1,101)));
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 23db73ad6d0d9282
+@37613e5152a8a798 sql 62 top:132
+select cube(array(SELECT 0 as a FROM generate_series(1,100)));
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 5815487f8e83b08a
+@faa6399c731ed0fa sql 111 top:133
+select cube(array(SELECT 0 as a FROM generate_series(1,100)),array(SELECT 0 as a FROM generate_series(1,100)));
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex ab9c6ced96435f31
+@6469521b63e0bd97 sql 71 top:134
+select cube(cube(array(SELECT 0 as a FROM generate_series(1,100))), 0);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex b62f0c0debf72b47
+@1e9e51518a3a3a26 sql 123 top:135
+select cube(cube(array(SELECT 0 as a FROM generate_series(1,100)),array(SELECT 0 as a FROM generate_series(1,100))), 0, 0);
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 53f0d7b10ea14701
+@7555b96c2050bd6c sql 57 top:136
+SELECT '24, 33.20'::cube    =  '24, 33.20'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 329604833842d778
+@94482435701fcb10 sql 57 top:137
+SELECT '24, 33.20'::cube    != '24, 33.20'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex f6a663b437ba5cdb
+@5fc1cbc7f0f3bbb7 sql 57 top:138
+SELECT '24, 33.20'::cube    =  '24, 33.21'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex b80d5e114f1da7a8
+@819e6d0b8e4a89c8 sql 57 top:139
+SELECT '24, 33.20'::cube    != '24, 33.21'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 1b30273c594dbf66
+@69e517dd02cc688b sql 71 top:140
+SELECT '(2,0),(3,1)'::cube  =  '(2,0,0,0,0),(3,1,0,0,0)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 9484946b7aa05b35
+@d0e07a732e278f9a sql 71 top:141
+SELECT '(2,0),(3,1)'::cube  =  '(2,0,0,0,0),(3,1,0,0,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex f93b344f842a1ed0
+@c9c5e2fe3f708113 sql 39 top:142
+SELECT '1'::cube   > '2'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 38613733504ec71c
+@a06d6419f447f64a sql 39 top:143
+SELECT '1'::cube   < '2'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex c7187a3b1b7d3180
+@c407629bcab7a480 sql 41 top:144
+SELECT '1,1'::cube > '1,2'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3b6338d7b62639e0
+@39cbbb4ee6986834 sql 41 top:145
+SELECT '1,1'::cube < '1,2'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 0f5a6314638de41e
+@37eda40e4977f048 sql 81 top:146
+SELECT '(2,0),(3,1)'::cube             > '(2,0,0,0,0),(3,1,0,0,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 30fdb4da051a72f6
+@6fecaf8df12ad16a sql 81 top:147
+SELECT '(2,0),(3,1)'::cube             < '(2,0,0,0,0),(3,1,0,0,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 0871bca218f609b0
+@41fe6161fada5071 sql 81 top:148
+SELECT '(2,0),(3,1)'::cube             > '(2,0,0,0,1),(3,1,0,0,0)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 4ca552bb0fd57e28
+@8f29d72649b604a9 sql 81 top:149
+SELECT '(2,0),(3,1)'::cube             < '(2,0,0,0,1),(3,1,0,0,0)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex efea51b9b2640d49
+@7b77b64ce356a988 sql 81 top:150
+SELECT '(2,0),(3,1)'::cube             > '(2,0,0,0,0),(3,1,0,0,0)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex b4021693e3bc9845
+@9809f8ddfe4f67d6 sql 81 top:151
+SELECT '(2,0),(3,1)'::cube             < '(2,0,0,0,0),(3,1,0,0,0)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 62a163f61ae69dfb
+@28273143bbea3c6b sql 69 top:152
+SELECT '(2,0,0,0,0),(3,1,0,0,1)'::cube > '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 3b07d65af2d3a6ae
+@64e9dd9dbabe8593 sql 69 top:153
+SELECT '(2,0,0,0,0),(3,1,0,0,1)'::cube < '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex b8a87e6e6ac35e18
+@38d72837c967ed54 sql 69 top:154
+SELECT '(2,0,0,0,1),(3,1,0,0,0)'::cube > '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex bf703b2a07f02c8a
+@0d9c378b2bfa95fa sql 69 top:155
+SELECT '(2,0,0,0,1),(3,1,0,0,0)'::cube < '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 30d723a3206c214b
+@e58d167022ecdab9 sql 69 top:156
+SELECT '(2,0,0,0,0),(3,1,0,0,0)'::cube > '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 1dc5beb6959fd49c
+@247b8129068a1315 sql 69 top:157
+SELECT '(2,0,0,0,0),(3,1,0,0,0)'::cube < '(2,0),(3,1)'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex ffe28c4eecf88c75
+@43675d63e4e076c9 sql 38 top:158
+SELECT '1'::cube && '1'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e6ea93b4bff6768d
+@9813be4d5fd37c09 sql 38 top:159
+SELECT '1'::cube && '2'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ec180ff158e8af5e
+@9b35f62931bc934c sql 57 top:160
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '0'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2b97af89b5d1190e
+@8c877ea0ace07539 sql 57 top:161
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '1'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex bae2b1c0413dbfdb
+@7c8f1b0d1a3271e7 sql 61 top:162
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '1,1,1'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex cda2620e9c39012c
+@0e6af8bd583ec462 sql 73 top:163
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '[(1,1,1),(2,2,2)]'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 3272d32d58473ef7
+@c791753040e2a5bb sql 69 top:164
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '[(1,1),(2,2)]'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 758f27c84db40d9a
+@430e5c68fcadadea sql 73 top:165
+SELECT '[(-1,-1,-1),(1,1,1)]'::cube && '[(2,1,1),(2,2,2)]'::cube AS bool;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 390a46dd6e6bbfa4
+@874f29c1c8785fbf sql 77 top:166
+SELECT '0'::cube                 <@ '0'::cube                        AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 722099997550775a
+@7057cb7fe999497c sql 77 top:167
+SELECT '0,0,0'::cube             <@ '0,0,0'::cube                    AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 1d2cf59ad8c605e6
+@7b218c87111abc32 sql 77 top:168
+SELECT '0,0'::cube               <@ '0,0,1'::cube                    AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 52c940b85ac775fb
+@632e1f0704ed968e sql 77 top:169
+SELECT '0,0,0'::cube             <@ '0,0,1'::cube                    AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 493eb4eec9e521fe
+@07ca0da18c2a4efb sql 77 top:170
+SELECT '1,0,0'::cube             <@ '0,0,1'::cube                    AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex abe5f3e8a9f152e0
+@b00a6e8e1c37b310 sql 77 top:171
+SELECT '(1,0,0),(0,0,1)'::cube   <@ '(1,0,0),(0,0,1)'::cube          AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex a25d4d01edcda641
+@c58646b7c5eaa542 sql 77 top:172
+SELECT '(1,0,0),(0,0,1)'::cube   <@ '(-1,-1,-1),(1,1,1)'::cube       AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 07adf3d11c6fd9e3
+@bae47b5d078f86c1 sql 77 top:173
+SELECT '(1,0,0),(0,0,1)'::cube   <@ '(-1,-1,-1,-1),(1,1,1,1)'::cube  AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 66ee16209ccfb97f
+@fad623c3646ffd46 sql 77 top:174
+SELECT '0'::cube                 <@ '(-1),(1)'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex f2e3b1ac1f13d73e
+@86bc2e234f049d49 sql 77 top:175
+SELECT '1'::cube                 <@ '(-1),(1)'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 2e8e8a877fa59a50
+@f85729ac8c8b4523 sql 77 top:176
+SELECT '-1'::cube                <@ '(-1),(1)'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 71069f0cdf3223f3
+@b44860483090e30e sql 77 top:177
+SELECT '(-1),(1)'::cube          <@ '(-1),(1)'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex ff68c519b8ff09c4
+@b2de001394d0ec71 sql 77 top:178
+SELECT '(-1),(1)'::cube          <@ '(-1,-1),(1,1)'::cube            AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex c01efd0e17e7f15c
+@a0f93d74b3d54581 sql 77 top:179
+SELECT '(-2),(1)'::cube          <@ '(-1),(1)'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 2fe7ad16d2cc4804
+@987e61d292649aae sql 77 top:180
+SELECT '(-2),(1)'::cube          <@ '(-1,-1),(1,1)'::cube            AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex d4cf1870449f31e5
+@c2118e090bff8531 sql 77 top:181
+SELECT '0'::cube                        @> '0'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 704252e0d7598252
+@a064664b3164c1f2 sql 77 top:182
+SELECT '0,0,0'::cube                    @> '0,0,0'::cube             AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 2d81644a9ad1bdf7
+@af28d3ec0743adca sql 77 top:183
+SELECT '0,0,1'::cube                    @> '0,0'::cube               AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 109a3a3b0a4a2e39
+@b14e1fd9af3e7c7f sql 77 top:184
+SELECT '0,0,1'::cube                    @> '0,0,0'::cube             AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 2e3e360d5441cb6d
+@13a7cc37b662dcf1 sql 77 top:185
+SELECT '0,0,1'::cube                    @> '1,0,0'::cube             AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 4e777f44158d5592
+@dd0b827d394be243 sql 77 top:186
+SELECT '(1,0,0),(0,0,1)'::cube          @> '(1,0,0),(0,0,1)'::cube   AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex d583443f3906a1c1
+@be523406737e3d3e sql 77 top:187
+SELECT '(-1,-1,-1),(1,1,1)'::cube       @> '(1,0,0),(0,0,1)'::cube   AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 100493e2234fd2d1
+@447852af2b3321d3 sql 77 top:188
+SELECT '(-1,-1,-1,-1),(1,1,1,1)'::cube  @> '(1,0,0),(0,0,1)'::cube   AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 14427e8e2d014990
+@d035fb741461cc34 sql 77 top:189
+SELECT '(-1),(1)'::cube                 @> '0'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 90805b2dcb8e5d96
+@58ffeec1e833ebec sql 77 top:190
+SELECT '(-1),(1)'::cube                 @> '1'::cube                 AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 56f51f1e644ba280
+@9160fd37ca3f0440 sql 77 top:191
+SELECT '(-1),(1)'::cube                 @> '-1'::cube                AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex c3a69718d726135d
+@c98959778bab08a1 sql 77 top:192
+SELECT '(-1),(1)'::cube                 @> '(-1),(1)'::cube          AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex edc81bf405378116
+@0c5467d9869dabdb sql 77 top:193
+SELECT '(-1,-1),(1,1)'::cube            @> '(-1),(1)'::cube          AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 3de0a3b6e538fe86
+@12a0fad3cdae72b9 sql 77 top:194
+SELECT '(-1),(1)'::cube                 @> '(-2),(1)'::cube          AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 6b6e50b653a50306
+@bec6a4b26fd24341 sql 77 top:195
+SELECT '(-1,-1),(1,1)'::cube            @> '(-2),(1)'::cube          AS bool;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 75525c3c33e13887
+@f98e6b4fb43e390c sql 52 top:196
+SELECT cube_distance('(0)'::cube,'(2,2,2,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 8544bea419c4da37
+@088622c7a849ce17 sql 50 top:197
+SELECT cube_distance('(0)'::cube,'(.3,.4)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 6827172567a9d2c2
+@1a6d9d1c9dd4abc0 sql 54 top:198
+SELECT cube_distance('(2,3,4)'::cube,'(2,3,4)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 53f44f14da78634a
+@3b076d330ca7f860 sql 70 top:199
+SELECT cube_distance('(42,42,42,42)'::cube,'(137,137,137,137)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9d8164106842193a
+@9b12de608fde8ddb sql 59 top:200
+SELECT cube_distance('(42,42,42)'::cube,'(137,137)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 4896cb00f39dc67d
+@857b5c3e9d64bdd3 sql 29 top:201
+SELECT cube('(1,1.2)'::text);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 9b9afd00d738f8ac
+@2b182a50ea4206cb sql 18 top:202
+SELECT cube(NULL);
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 2d6ddfc1311d5408
+@d7d4de0cffd9fc60 sql 29 top:203
+SELECT cube_dim('(0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 3855de6e9dce3135
+@6433954560280e21 sql 31 top:204
+SELECT cube_dim('(0,0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 7fe01569b5cb81e3
+@c268e79fd5eb52dd sql 33 top:205
+SELECT cube_dim('(0,0,0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex a9a0b3bbb7def7ef
+@6bff32a3f45a9bbf sql 47 top:206
+SELECT cube_dim('(42,42,42),(42,42,42)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 4c9004acc49036de
+@14b2cccd646796c4 sql 55 top:207
+SELECT cube_dim('(4,8,15,16,23),(4,8,15,16,23)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 394131f33032cca5
+@cc293bbd4082716d sql 47 top:208
+SELECT cube_ll_coord('(-1,1),(2,-2)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 91847f04332a3910
+@7950289b5eb4bb44 sql 47 top:209
+SELECT cube_ll_coord('(-1,1),(2,-2)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 29c5308b246327c1
+@d1627dc310c0afb1 sql 47 top:210
+SELECT cube_ll_coord('(-1,1),(2,-2)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 3301fdb3f08f5dc4
+@075c993ee294b276 sql 45 top:211
+SELECT cube_ll_coord('(1,2),(1,2)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 58345a890c5ee6ab
+@82a5633a9c290d08 sql 45 top:212
+SELECT cube_ll_coord('(1,2),(1,2)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 3d8a1bf076e72fe6
+@8d2cf1d1f220ed20 sql 45 top:213
+SELECT cube_ll_coord('(1,2),(1,2)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 69eea5bf5febb237
+@127ecadc1ae7e91c sql 42 top:214
+SELECT cube_ll_coord('(42,137)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex dd70e46d3d658b67
+@d1be4c79e9a7693c sql 42 top:215
+SELECT cube_ll_coord('(42,137)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 19a5c70335b54f18
+@1eddecbc91b24b81 sql 42 top:216
+SELECT cube_ll_coord('(42,137)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 45e94ef9e88222de
+@e5ceabeadab024e0 sql 47 top:217
+SELECT cube_ur_coord('(-1,1),(2,-2)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 75a197ee07e26e13
+@447d412171454f3f sql 47 top:218
+SELECT cube_ur_coord('(-1,1),(2,-2)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 877a09358596ad2e
+@cc77d496bc6c406b sql 47 top:219
+SELECT cube_ur_coord('(-1,1),(2,-2)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 50bfd3ce8eeb0a74
+@bc0687acabf018ce sql 45 top:220
+SELECT cube_ur_coord('(1,2),(1,2)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 2f5834674d6abc56
+@b0b7b281ec94823c sql 45 top:221
+SELECT cube_ur_coord('(1,2),(1,2)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 1252bb746eee4101
+@b55987de6ca1c51e sql 45 top:222
+SELECT cube_ur_coord('(1,2),(1,2)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ca8168af809fc095
+@2b081e4f3f4cd1d2 sql 42 top:223
+SELECT cube_ur_coord('(42,137)'::cube, 1);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 90ed9f8da7637fbe
+@42bede23f3ffdaf9 sql 42 top:224
+SELECT cube_ur_coord('(42,137)'::cube, 2);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c6e4bf3858466e4a
+@d166f3a4dea26790 sql 42 top:225
+SELECT cube_ur_coord('(42,137)'::cube, 3);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 1033c68efe6a11d2
+@4562ed3b6b2d8ed0 sql 34 top:226
+SELECT cube_is_point('(0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 911dfcd88c521445
+@4656d978a181f4d8 sql 38 top:227
+SELECT cube_is_point('(0,1,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6e90203ba05c342d
+@a4678715a239e630 sql 46 top:228
+SELECT cube_is_point('(0,1,2),(0,1,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 189e483d99657aea
+@19b0369f7c5dcbf8 sql 47 top:229
+SELECT cube_is_point('(0,1,2),(-1,1,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7e69bb9274669a2e
+@0bb83ebd86dce072 sql 47 top:230
+SELECT cube_is_point('(0,1,2),(0,-1,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 528e8bc7951290bf
+@a61a9c7323acc0de sql 47 top:231
+SELECT cube_is_point('(0,1,2),(0,1,-2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 33cff40fc01fdf32
+@49bc0c837772d6a4 sql 39 top:232
+SELECT cube_enlarge('(0)'::cube, 0, 0);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 35f0009e805f359a
+@223a8c172b4cc88d sql 39 top:233
+SELECT cube_enlarge('(0)'::cube, 0, 1);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 1b411c3b114355df
+@ec446c3105ab1a35 sql 39 top:234
+SELECT cube_enlarge('(0)'::cube, 0, 2);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex fe0b381f2fe00e53
+@e558b5ae3b466017 sql 44 top:235
+SELECT cube_enlarge('(2),(-2)'::cube, 0, 4);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 9df9c6c5f66bee7a
+@dc55f6b6d78891bf sql 39 top:236
+SELECT cube_enlarge('(0)'::cube, 1, 0);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3e2929171846e71c
+@bac34f709ff99213 sql 39 top:237
+SELECT cube_enlarge('(0)'::cube, 1, 1);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex dfba0120d67fcd3f
+@81f5301485675676 sql 39 top:238
+SELECT cube_enlarge('(0)'::cube, 1, 2);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 5523d53e60401499
+@01fd09bf4387daa2 sql 44 top:239
+SELECT cube_enlarge('(2),(-2)'::cube, 1, 4);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 785ca78c8af738fb
+@b20ba761270399ab sql 40 top:240
+SELECT cube_enlarge('(0)'::cube, -1, 0);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex ee4f89d31e127ad1
+@fa2c5039eea9efc7 sql 40 top:241
+SELECT cube_enlarge('(0)'::cube, -1, 1);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex ac7497b4d30eb4a2
+@03fd3b4f03c59cac sql 40 top:242
+SELECT cube_enlarge('(0)'::cube, -1, 2);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 9287dbfc5802f312
+@1705a7e4a8041e71 sql 45 top:243
+SELECT cube_enlarge('(2),(-2)'::cube, -1, 4);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 80813142508f27de
+@5dbaa5c12e6279c1 sql 43 top:244
+SELECT cube_enlarge('(0,0,0)'::cube, 1, 0);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9d20116285a8d60d
+@79b6e3fb6df62274 sql 43 top:245
+SELECT cube_enlarge('(0,0,0)'::cube, 1, 2);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 7deb23f7bdb8d536
+@85ea23aa1b714e60 sql 49 top:246
+SELECT cube_enlarge('(2,-2),(-3,7)'::cube, 1, 2);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3abeb90e586d518d
+@2f238198c335851e sql 49 top:247
+SELECT cube_enlarge('(2,-2),(-3,7)'::cube, 3, 2);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 13811dc2c9ab8768
+@cd243673852da1b1 sql 50 top:248
+SELECT cube_enlarge('(2,-2),(-3,7)'::cube, -1, 2);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex e265132d83a5324c
+@dbed57773d315775 sql 50 top:249
+SELECT cube_enlarge('(2,-2),(-3,7)'::cube, -3, 2);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 056b2f6a5c576947
+@42215450349e0550 sql 61 top:250
+SELECT cube_enlarge('(42,-23,-23),(42,23,23)'::cube, -23, 5);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 25e29d861e6d5c04
+@fac0d6d2a2d3b522 sql 61 top:251
+SELECT cube_enlarge('(42,-23,-23),(42,23,23)'::cube, -24, 5);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 80eab7fb3bca0ba4
+@86fb8f65e3cb5614 sql 65 top:252
+SELECT cube_union('(1,2),(3,4)'::cube, '(5,6,7),(8,9,10)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 66e1840eb736da64
+@84ba4f373ea29282 sql 52 top:253
+SELECT cube_union('(1,2)'::cube, '(4,2,0,0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 999c6a57d13e5e46
+@ec31e5ddcb781b9a sql 60 top:254
+SELECT cube_union('(1,2),(1,2)'::cube, '(4,2),(4,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 6776c61a16da68ed
+@b7b87705f9b1a20a sql 60 top:255
+SELECT cube_union('(1,2),(1,2)'::cube, '(1,2),(1,2)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 6134f83cd73daedd
+@0256618f5e350f33 sql 64 top:256
+SELECT cube_union('(1,2),(1,2)'::cube, '(1,2,0),(1,2,0)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 6607fa1b60bfcef6
+@a9351b65035e8f7d sql 65 top:257
+SELECT cube_inter('(1,2),(10,11)'::cube, '(3,4), (16,15)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 04ce1d08792abb07
+@3889559b170ee5d1 sql 63 top:258
+SELECT cube_inter('(1,2),(10,11)'::cube, '(3,4), (6,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 8be12ae8e6d984e0
+@d6eefe2350de051a sql 67 top:259
+SELECT cube_inter('(1,2),(10,11)'::cube, '(13,14), (16,15)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 2d3b9eeab43af5b6
+@1058640b24d3e809 sql 66 top:260
+SELECT cube_inter('(1,2),(10,11)'::cube, '(3,14), (16,15)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex fb6452e9d6d28a14
+@bc973704eb5f99da sql 67 top:261
+SELECT cube_inter('(1,2),(10,11)'::cube, '(10,11), (16,15)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex aae239a7b911cb25
+@f3a74c8202dd13b8 sql 52 top:262
+SELECT cube_inter('(1,2,3)'::cube, '(1,2,3)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 2c73444d90c18d52
+@bc134bd875e1f1fc sql 52 top:263
+SELECT cube_inter('(1,2,3)'::cube, '(5,6,3)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex b21f7b6e2c226d6a
+@1a62424962def79f sql 40 top:264
+SELECT cube_size('(4,8),(15,16)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c0de3e7ae862bb18
+@f778a52b3ab0b46a sql 35 top:265
+SELECT cube_size('(42,137)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 4beae2b496a21efb
+@f682860da0e64386 sql 51 top:267
+SELECT cube_distance('(1,1)'::cube, '(4,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex c507afee4691029d
+@1032bad857798f30 sql 46 top:268
+SELECT '(1,1)'::cube <-> '(4,5)'::cube as d_e;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3913797b8f5cf77b
+@f7485e04eaae7b1b sql 56 top:270
+SELECT distance_chebyshev('(1,1)'::cube, '(4,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 99a1f6eb980db784
+@8ef30ae840eae6e9 sql 46 top:271
+SELECT '(1,1)'::cube <=> '(4,5)'::cube as d_c;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex cb5ca2a19fbca771
+@436da2c465e9552f sql 54 top:272
+SELECT distance_taxicab('(1,1)'::cube, '(4,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 96d50797f3caca14
+@8c032dc8d37212fd sql 46 top:273
+SELECT '(1,1)'::cube <#> '(4,5)'::cube as d_t;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 91b6cbb41c54dafc
+@b99c5f43628a1d8c sql 65 top:274
+SELECT cube_distance('(2,2),(10,10)'::cube, '(0,0),(5,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4171d506a922330b
+@c52aa8bbe5b68246 sql 70 top:275
+SELECT distance_chebyshev('(2,2),(10,10)'::cube, '(0,0),(5,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 94e50fa29948b273
+@2125a1ed429ce7aa sql 68 top:276
+SELECT distance_taxicab('(2,2),(10,10)'::cube, '(0,0),(5,5)'::cube);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ef8a9c8172719307
+@4224cff1e82a77c6 sql 49 top:277
+SELECT cube(array[10,20,30], array[40,50,60])->1;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 27f9597564331d5b
+@f3c2dcccbddaef77 sql 49 top:278
+SELECT cube(array[40,50,60], array[10,20,30])->1;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 08827000bb6daa67
+@5c1de48c01894b86 sql 49 top:279
+SELECT cube(array[10,20,30], array[40,50,60])->6;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 0cdf9cd5e5248268
+@b2e01aabdbc87669 sql 49 top:280
+SELECT cube(array[10,20,30], array[40,50,60])->0;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex ce4b559856f507b4
+@8571c301b98a36b4 sql 49 top:281
+SELECT cube(array[10,20,30], array[40,50,60])->7;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2948e46b045c493a
+@b25342f2154ac3c9 sql 50 top:282
+SELECT cube(array[10,20,30], array[40,50,60])->-1;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 63bc220eb24fe703
+@efaff7640bf6b1f5 sql 50 top:283
+SELECT cube(array[10,20,30], array[40,50,60])->-6;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 4e6840a0164d90d7
+@8e1516a33c1d062b sql 32 top:284
+SELECT cube(array[10,20,30])->3;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex b0845cd8598c67dc
+@40c7d87d24ead988 sql 32 top:285
+SELECT cube(array[10,20,30])->6;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex bfb25676cbe0380e
+@a3299f6c1d1ce484 sql 33 top:286
+SELECT cube(array[10,20,30])->-6;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b90f609ecb90510b
+@a6eb91d31752aa9c sql 49 top:287
+SELECT cube(array[10,20,30], array[40,50,60])~>1;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 431c5b3a8e7c2263
+@2610272c52e6605e sql 49 top:288
+SELECT cube(array[40,50,60], array[10,20,30])~>1;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 93c44094d2af65c5
+@bd3fa3f9802eddd1 sql 49 top:289
+SELECT cube(array[10,20,30], array[40,50,60])~>2;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d8a79c72c46e7473
+@06e2369369e03159 sql 49 top:290
+SELECT cube(array[40,50,60], array[10,20,30])~>2;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex c3373c382a9bfaa7
+@7610628152d44889 sql 49 top:291
+SELECT cube(array[10,20,30], array[40,50,60])~>3;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 0d17ed2be8dbf849
+@7434e39c63c7f8a8 sql 49 top:292
+SELECT cube(array[40,50,60], array[10,20,30])~>3;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 09d7d11297f0049d
+@49e5cdad0d883914 sql 49 top:293
+SELECT cube(array[40,50,60], array[10,20,30])~>0;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 714c3d43b8ac68f8
+@77c68787da3329cc sql 49 top:294
+SELECT cube(array[40,50,60], array[10,20,30])~>4;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3618c888ce7522c9
+@45a8809bc1e8bacb sql 52 top:295
+SELECT cube(array[40,50,60], array[10,20,30])~>(-1);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9b2117705629462b
+@08d8a0815f89c92e sql 32 top:296
+CREATE TABLE test_cube (c cube);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 06dd01032c4a080e
+@21c9c351f7c07f53 sql 27 top:297
+COPY  test_cube FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|27
+~lex 75586afe080ab6fd
+@35efdb84d4a87a14 sql 54 top:298
+CREATE INDEX test_cube_ix ON test_cube USING gist (c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|53
+~lex 797f97ab04c6fda1
+@6828189aeb2e3653 sql 66 top:299
+SELECT * FROM test_cube WHERE c && '(3000,1000),(0,0)' ORDER BY c;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d2cdf770318b1044
+@6e253e4f362f0007 sql 77 top:300
+SELECT * FROM test_cube WHERE c && '(3000,1000),(0,0)' GROUP BY c ORDER BY c;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex f7e90f5b97e614ef
+@13415aeb292b181a sql 86 top:302
+EXPLAIN (COSTS OFF)
+SELECT c FROM test_cube WHERE c <@ '(3000,1000),(0,0)' ORDER BY c;
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 3c85c4ae2ecd89eb
+@c0cf9b27df4d0815 sql 66 top:303
+SELECT c FROM test_cube WHERE c <@ '(3000,1000),(0,0)' ORDER BY c;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex df47b5a88bfc1734
+@58d91f27ce9d2d07 sql 70 top:305
+INSERT INTO test_cube VALUES ('(1,1)'), ('(100000)'), ('(0, 100000)');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex a21a77876091ffd9
+@a59f98478f9928c0 sql 122 top:308
+SELECT *, c <-> '(100, 100),(500, 500)'::cube as dist FROM test_cube ORDER BY c <-> '(100, 100),(500, 500)'::cube LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 85302dc16f1ec0f6
+@69b941e59d930539 sql 122 top:310
+SELECT *, c <=> '(100, 100),(500, 500)'::cube as dist FROM test_cube ORDER BY c <=> '(100, 100),(500, 500)'::cube LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 4989ed7891a40e41
+@98601d6218289aca sql 122 top:311
+SELECT *, c <#> '(100, 100),(500, 500)'::cube as dist FROM test_cube ORDER BY c <#> '(100, 100),(500, 500)'::cube LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex f1c2fd4997ef591b
+@28bb7c0d402fe46d sql 53 top:312
+SELECT c~>1, c FROM test_cube ORDER BY c~>1 LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex b587ae1835917c78
+@a3cf7d56026e934e sql 53 top:313
+SELECT c~>2, c FROM test_cube ORDER BY c~>2 LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex f33db93103624433
+@144ff058ea7ae22d sql 53 top:314
+SELECT c~>3, c FROM test_cube ORDER BY c~>3 LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex ede31fd48017b1a9
+@72bfc5d6c52d4866 sql 53 top:315
+SELECT c~>4, c FROM test_cube ORDER BY c~>4 LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 66e2111789247343
+@79e4466ba7d09b45 sql 59 top:316
+SELECT c~>(-1), c FROM test_cube ORDER BY c~>(-1) LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 095317666cb0bcbc
+@daf28cf6dcd2036d sql 59 top:317
+SELECT c~>(-2), c FROM test_cube ORDER BY c~>(-2) LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 4b1b29a598d23908
+@186ce10d1bd6da1e sql 59 top:318
+SELECT c~>(-3), c FROM test_cube ORDER BY c~>(-3) LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 75845be383c23d6b
+@67a44dabe8b86538 sql 59 top:319
+SELECT c~>(-4), c FROM test_cube ORDER BY c~>(-4) LIMIT 15;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 14d846b6fe3532fa

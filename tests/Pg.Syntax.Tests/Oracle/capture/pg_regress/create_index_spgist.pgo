@@ -1,0 +1,696 @@
+#pgo v1 source=capture:pg_regress/create_index_spgist
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6e9bf64aefea0d93 sql 81 top:1
+CREATE TABLE quad_point_tbl AS
+    SELECT point(unique1,unique2) AS p FROM tenk1;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|80
+~lex 2ba28aced5277eda
+@7f9f21ebffe5fd9b sql 90 top:2
+INSERT INTO quad_point_tbl
+    SELECT '(333.0,400.0)'::point FROM generate_series(1,1000);
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex a26eab005a4c81b1
+@1b4334110795f1c3 sql 57 top:3
+INSERT INTO quad_point_tbl VALUES (NULL), (NULL), (NULL);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex a3729256dfd761c6
+@6ddb9db5a19d1589 sql 60 top:4
+CREATE INDEX sp_quad_ind ON quad_point_tbl USING spgist (p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex db27134acb6412a9
+@393592350238544d sql 58 top:5
+CREATE TABLE kd_point_tbl AS SELECT * FROM quad_point_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|57
+~lex 03f0994cad364ba0
+@d6f78482122e8008 sql 69 top:6
+CREATE INDEX sp_kd_ind ON kd_point_tbl USING spgist (p kd_point_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 895000a7672bbf99
+@08fb3bdde6a3a3b0 sql 85 top:7
+CREATE TABLE radix_text_tbl AS
+    SELECT name AS t FROM road WHERE name !~ '^[0-9]';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|84
+~lex 0a650f49bce2127d
+@b9848a733e0afbbf sql 87 top:8
+INSERT INTO radix_text_tbl
+    SELECT 'P0123456789abcdef' FROM generate_series(1,1000);
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex f6e6a6bdf484d58b
+@54a62f26bc888dfa sql 55 top:9
+INSERT INTO radix_text_tbl VALUES ('P0123456789abcde');
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 8f9f1a6250903943
+@af87531979ede0c6 sql 57 top:10
+INSERT INTO radix_text_tbl VALUES ('P0123456789abcdefF');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 4dabf2031ca059f8
+@d6d367d401fd9a1b sql 61 top:11
+CREATE INDEX sp_radix_ind ON radix_text_tbl USING spgist (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 665cc69c4dd3f279
+@b5b2809773a94814 sql 52 top:15
+SELECT count(*) FROM quad_point_tbl WHERE p IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 7ee36f5030e6e7a9
+@741558d561250f57 sql 56 top:16
+SELECT count(*) FROM quad_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 9f6c5054743dd1e1
+@e31f10e93081ca2f sql 36 top:17
+SELECT count(*) FROM quad_point_tbl;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 41764b193c4f11e3
+@add9fb7fd208c3ae sql 73 top:18
+SELECT count(*) FROM quad_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 78e02a9660f7e751
+@402da926ac06f9d7 sql 73 top:19
+SELECT count(*) FROM quad_point_tbl WHERE box '(200,200,1000,1000)' @> p;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 989eb2c6e8d89ca1
+@1fe8431477754f3b sql 62 top:20
+SELECT count(*) FROM quad_point_tbl WHERE p << '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex d90512e86c6e29c3
+@fe55fba6f7fd3032 sql 62 top:21
+SELECT count(*) FROM quad_point_tbl WHERE p >> '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 3b64244d9f57d531
+@168ba74026746e4c sql 63 top:22
+SELECT count(*) FROM quad_point_tbl WHERE p <<| '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 7e8fa04ee73beaa0
+@cb512179c63d5b8b sql 63 top:23
+SELECT count(*) FROM quad_point_tbl WHERE p |>> '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 4236d3f02b03fe6f
+@798a487736b1859d sql 61 top:24
+SELECT count(*) FROM quad_point_tbl WHERE p ~= '(4585, 365)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex de65750635410bdf
+@7bd1f6da3ced9363 sql 136 top:25
+CREATE TEMP TABLE quad_point_tbl_ord_seq1 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|135
+~lex f984e40bbb994ff7
+@fa8850692cc8d4dc sql 173 top:26
+CREATE TEMP TABLE quad_point_tbl_ord_seq2 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|172
+~lex 2f124be00947459b
+@433063baa8eabe06 sql 164 top:27
+CREATE TEMP TABLE quad_point_tbl_ord_seq3 AS
+SELECT row_number() OVER (ORDER BY p <-> '333,400') n, p <-> '333,400' dist, p
+FROM quad_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|163
+~lex 7319d30c69618272
+@fdf2ee349b975f32 sql 66 top:28
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcdef';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 6988a856011ecbbc
+@83dc0ef905532494 sql 65 top:29
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcde';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 29ee7ec667741e73
+@cf1b406ba00d1bb4 sql 67 top:30
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcdefF';
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b2b77e2c606b8b8b
+@421201061f15d726 sql 86 top:31
+SELECT count(*) FROM radix_text_tbl WHERE t <    'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 8674cc2878ac150e
+@1f63ee7709580f86 sql 86 top:32
+SELECT count(*) FROM radix_text_tbl WHERE t ~<~  'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 6c6fa8e150ef36d8
+@a67f3f44dba09e7f sql 86 top:33
+SELECT count(*) FROM radix_text_tbl WHERE t <=   'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 3b0d7afc29a79dcc
+@a5d82091c71574c9 sql 86 top:34
+SELECT count(*) FROM radix_text_tbl WHERE t ~<=~ 'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex bda24c8aee89806e
+@9dcd43902b3f96c0 sql 86 top:35
+SELECT count(*) FROM radix_text_tbl WHERE t =    'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 9567c38fc160dd91
+@7b86daf5699b249e sql 86 top:36
+SELECT count(*) FROM radix_text_tbl WHERE t =    'Worth                         St  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex f074b63c82a0afcf
+@ab509a6072b66e31 sql 86 top:37
+SELECT count(*) FROM radix_text_tbl WHERE t >=   'Worth                         St  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex f3019cb0f6df382a
+@0e3eafd198a72018 sql 86 top:38
+SELECT count(*) FROM radix_text_tbl WHERE t ~>=~ 'Worth                         St  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 64bf30e4e0991da9
+@67b07fa886d8777c sql 86 top:39
+SELECT count(*) FROM radix_text_tbl WHERE t >    'Worth                         St  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 6802f5e7901aab40
+@3cc35f4e92f9113f sql 86 top:40
+SELECT count(*) FROM radix_text_tbl WHERE t ~>~  'Worth                         St  ';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex b1916b44bccbec1b
+@698e6a98a6887ce5 sql 56 top:41
+SELECT count(*) FROM radix_text_tbl WHERE t ^@  'Worth';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 98a6ebd400d069d5
+@600eb064633c81c1 sql 72 top:45
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p IS NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 6a034dd9020075b8
+@ad317df0af431c69 sql 76 top:47
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 3b93c64b49ef3ef4
+@44b5e5972939f48f sql 56 top:49
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 2aa6b6b9a8f2f698
+@55d9b68ae38d9aa0 sql 93 top:51
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex d5112f341a83ec81
+@cf9d8a62b83aeb31 sql 93 top:53
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE box '(200,200,1000,1000)' @> p;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 748319ebf4a49032
+@bfe0736bf07806f6 sql 82 top:55
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p << '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 27125986a21493f1
+@215d3a2f47b3d9f7 sql 82 top:57
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p >> '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex ce66da6eed90e182
+@26336553a1021bfb sql 83 top:59
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p <<| '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 811ad640100fb1b0
+@bff16b0d813af318 sql 83 top:61
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p |>> '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex a2155a7d3abb3021
+@9adca95b19ae8b9f sql 81 top:63
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_point_tbl WHERE p ~= '(4585, 365)';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 0e1d5bbc45f176bb
+@5dcdf3c47a9018b1 sql 111 top:65
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex d3e5c09d39170474
+@5d2b3585c768d3fe sql 136 top:66
+CREATE TEMP TABLE quad_point_tbl_ord_idx1 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|135
+~lex b683a4834543e38e
+@bbf069947053c615 sql 138 top:67
+SELECT * FROM quad_point_tbl_ord_seq1 seq FULL JOIN quad_point_tbl_ord_idx1 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex e42f59023c89c579
+@95a6b8b0df7d17e9 sql 148 top:68
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 62e66f22de6f0d70
+@7cf56018e6f3bd00 sql 173 top:69
+CREATE TEMP TABLE quad_point_tbl_ord_idx2 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM quad_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|172
+~lex 890adacfc42ef3af
+@43498401f29bc3f2 sql 138 top:70
+SELECT * FROM quad_point_tbl_ord_seq2 seq FULL JOIN quad_point_tbl_ord_idx2 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex ab390850698b2b8f
+@a4cef68df1e1077b sql 139 top:71
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '333,400') n, p <-> '333,400' dist, p
+FROM quad_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 5151af48e67cc576
+@ad3ae75606960f12 sql 164 top:72
+CREATE TEMP TABLE quad_point_tbl_ord_idx3 AS
+SELECT row_number() OVER (ORDER BY p <-> '333,400') n, p <-> '333,400' dist, p
+FROM quad_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|163
+~lex fd4521b159d7752a
+@733c63fd44e83f03 sql 138 top:73
+SELECT * FROM quad_point_tbl_ord_seq3 seq FULL JOIN quad_point_tbl_ord_idx3 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 9e99aef7d4751f02
+@3d159d7b310eb0a8 sql 91 top:74
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 1a7b27d1955f71da
+@ef7834e7dc4a3a47 sql 71 top:75
+SELECT count(*) FROM kd_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex e208315975e54c5f
+@e27572fcd5e280d3 sql 91 top:76
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE box '(200,200,1000,1000)' @> p;
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex b0f52e09bb541e73
+@21bdaaa2b5817eec sql 71 top:77
+SELECT count(*) FROM kd_point_tbl WHERE box '(200,200,1000,1000)' @> p;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex c8dbc4a5bec2ff2f
+@633f5eb49f7a93aa sql 80 top:78
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p << '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex ffbec2dc262d2e46
+@118f8e8b6d8913a1 sql 60 top:79
+SELECT count(*) FROM kd_point_tbl WHERE p << '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 7366173a4073641e
+@a7cc9ea82d323ba3 sql 80 top:80
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p >> '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 96e88d2a4d63dab5
+@be7385178cfef6bd sql 60 top:81
+SELECT count(*) FROM kd_point_tbl WHERE p >> '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 494a8c2aeb920e10
+@bb9c1a9f6fc20fbc sql 81 top:82
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p <<| '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex ecda8a8cd15dd07a
+@2799f25fa5a45a03 sql 61 top:83
+SELECT count(*) FROM kd_point_tbl WHERE p <<| '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 38d8d7eb530815b4
+@a33dc629c7d34362 sql 81 top:84
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p |>> '(5000, 4000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex ac450a5c884b2a4d
+@29045d57f85c2e8d sql 61 top:85
+SELECT count(*) FROM kd_point_tbl WHERE p |>> '(5000, 4000)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 25c4a9ee77807516
+@fc26c8f5c1329558 sql 79 top:86
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM kd_point_tbl WHERE p ~= '(4585, 365)';
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 9fcb6f55f885c759
+@62ebd7ef6bc4e0fb sql 59 top:87
+SELECT count(*) FROM kd_point_tbl WHERE p ~= '(4585, 365)';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 002794bd1ea7433c
+@a6f37b3db9032c05 sql 109 top:88
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM kd_point_tbl;
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 35a6ac000de2879d
+@d19691abd28d2379 sql 132 top:89
+CREATE TEMP TABLE kd_point_tbl_ord_idx1 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM kd_point_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|131
+~lex 047eb363ef858a2c
+@daffc3e6d6f16718 sql 136 top:90
+SELECT * FROM quad_point_tbl_ord_seq1 seq FULL JOIN kd_point_tbl_ord_idx1 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex e7ce58a66fee69d2
+@2d044da6c99c07f1 sql 146 top:91
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM kd_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts EXPLAIN|0|145
+~lex c5f337421cf8dfef
+@14f2ce4a69cec376 sql 169 top:92
+CREATE TEMP TABLE kd_point_tbl_ord_idx2 AS
+SELECT row_number() OVER (ORDER BY p <-> '0,0') n, p <-> '0,0' dist, p
+FROM kd_point_tbl WHERE p <@ box '(200,200,1000,1000)';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|168
+~lex a7fa79367e49b184
+@9e90f5e694e77e6b sql 136 top:93
+SELECT * FROM quad_point_tbl_ord_seq2 seq FULL JOIN kd_point_tbl_ord_idx2 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 329d03e9383b31c0
+@dd737b3e07177918 sql 137 top:94
+EXPLAIN (COSTS OFF)
+SELECT row_number() OVER (ORDER BY p <-> '333,400') n, p <-> '333,400' dist, p
+FROM kd_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|136
+~lex cf179e5c89099b85
+@a903d6f71096fc44 sql 160 top:95
+CREATE TEMP TABLE kd_point_tbl_ord_idx3 AS
+SELECT row_number() OVER (ORDER BY p <-> '333,400') n, p <-> '333,400' dist, p
+FROM kd_point_tbl WHERE p IS NOT NULL;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|159
+~lex ea2d663b5ef44f59
+@6aaf561191f354f4 sql 136 top:96
+SELECT * FROM quad_point_tbl_ord_seq3 seq FULL JOIN kd_point_tbl_ord_idx3 idx
+ON seq.n = idx.n
+WHERE seq.dist IS DISTINCT FROM idx.dist;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 760c26d960364e4e
+@31c4872acf8d1cf3 sql 70 top:98
+CREATE INDEX ON quad_point_tbl_ord_seq1 USING spgist(p) INCLUDE(dist);
+=ok
+~by pg
+~stmts CREATE INDEX|0|69
+~lex 052fdb14620a7c41
+@b331c14e92f48d21 sql 94 top:99
+EXPLAIN (COSTS OFF)
+SELECT p, dist FROM quad_point_tbl_ord_seq1 ORDER BY p <-> '0,0' LIMIT 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 8865e693986ad5ce
+@99eaa8e98be36ada sql 74 top:100
+SELECT p, dist FROM quad_point_tbl_ord_seq1 ORDER BY p <-> '0,0' LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ea7878d7615095ac
+@5d9c305295b6ec73 sql 25 top:101
+RESET extra_float_digits;
+=ok
+~by pg
+~stmts RESET|0|24
+~lex 9c03f89dce603fb9
+@6a0e9d96f00029e2 sql 134 top:102
+SELECT (SELECT p FROM kd_point_tbl ORDER BY p <-> pt, p <-> '0,0' LIMIT 1)
+FROM (VALUES (point '1,2'), (NULL), ('1234,5678')) pts(pt);
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 27187b119e3f1128
+@9dd1517ad3e94e56 sql 86 top:103
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcdef';
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 8d1828a9f0cac152
+@f6224f7e6361b844 sql 85 top:105
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcde';
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 0368004b690dde4f
+@31bcd55cd40d0069 sql 87 top:107
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t = 'P0123456789abcdefF';
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 19ed8ec1c55d716e
+@52d2dcfeae61b052 sql 106 top:109
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t <    'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 299b274eecca075e
+@f5d82af198ec10b1 sql 106 top:111
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t ~<~  'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 1f2b00048889fe5b
+@bab7a4a15328a8f0 sql 106 top:113
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t <=   'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex ddcf5c5586e16cb5
+@3142aef6fe04895e sql 106 top:115
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t ~<=~ 'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 1038a3098c21f0f5
+@f04c432728e429a5 sql 106 top:117
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t =    'Aztec                         Ct  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex fb482bfc76c12f83
+@c3dc4ee271e49549 sql 106 top:119
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t =    'Worth                         St  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 5a934ae15880f7d6
+@7f97661af9df9eba sql 106 top:121
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t >=   'Worth                         St  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 6c60942140828771
+@c2caa54cfb112ebb sql 106 top:123
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t ~>=~ 'Worth                         St  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex e90dd47bd3209701
+@a77dd620c159deb0 sql 106 top:125
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t >    'Worth                         St  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex a99ad7f5e82ac28b
+@3fd2b2d52d459dca sql 106 top:127
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t ~>~  'Worth                         St  ';
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex eafef7e231b24901
+@4e075b0b7feb99d4 sql 76 top:129
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE t ^@	 'Worth';
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 7e6afc5cb5316566
+@32f92704bcd147d3 sql 56 top:130
+SELECT count(*) FROM radix_text_tbl WHERE t ^@	 'Worth';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 98a6ebd400d069d5
+@32815cc117a6304b sql 86 top:131
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM radix_text_tbl WHERE starts_with(t, 'Worth');
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 0b8990f447d5a7db
+@6affed2941e16eb7 sql 66 top:132
+SELECT count(*) FROM radix_text_tbl WHERE starts_with(t, 'Worth');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d03aaf55b7182249

@@ -925,9 +925,9 @@ Each test gives the expected outcome (`accept` or `reject`), the exact input, an
 - **T-03-024** · reject · `COPY t FROM PROGRAM STDIN`  
   42601 'STDIN/STDOUT not allowed with PROGRAM' with NO cursor position (@8 is the empty copy_delimiter).
 - **T-03-025** · reject · `COPY t FROM PROGRAM STDIN USING DELIMITERS ','`  
-  Same error, but the position is at USING (@8).
+  Same error, but the position is at USING (@8): position 27.
 - **T-03-026** · reject · `COPY (SELECT 1) TO PROGRAM STDOUT`  
-  Same error, with the position at TO (@5).
+  Same error, with the position at TO (@5): position 17.
 - **T-03-027** · reject · `COPY t TO STDOUT WHERE a = 1 garbage`  
   CopyStmt is reduced by default before 'garbage' is checked: 42601 'WHERE clause not allowed with COPY TO' at WHERE, HINT 'Try the COPY (SELECT ... WHERE ...) TO variant.'
 - **T-03-028** · reject · `COPY t TO STDOUT WHERE a = 1 = 2`  

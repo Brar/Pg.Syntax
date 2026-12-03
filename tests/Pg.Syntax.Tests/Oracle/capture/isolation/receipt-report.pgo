@@ -1,0 +1,60 @@
+#pgo v1 source=capture:isolation/receipt-report
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f76cdf6a00c81302 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176011,176012,176013}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex d5b619843f7cb266
+@217e97ab3ed22f3c sql 432 control connection top:2
+
+  CREATE TABLE ctl (k text NOT NULL PRIMARY KEY, deposit_date date NOT NULL);
+  INSERT INTO ctl VALUES ('receipt', DATE '2008-12-22');
+  CREATE TABLE receipt (receipt_no int NOT NULL PRIMARY KEY, deposit_date date NOT NULL, amount numeric(13,2));
+  INSERT INTO receipt VALUES (1, (SELECT deposit_date FROM ctl WHERE k = 'receipt'), 1.00);
+  INSERT INTO receipt VALUES (2, (SELECT deposit_date FROM ctl WHERE k = 'receipt'), 2.00);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|77;INSERT|81|134;CREATE TABLE|138|246;INSERT|250|338;INSERT|342|430
+~lex 5b8b1c52b1a5d64f
+@b1f929525c88caad sql 28 control connection top:3
+
+  DROP TABLE ctl, receipt;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|26
+~lex 8b5600031a50a504
+@0b2777021b0e4c1d sql 89 s1 top:2
+INSERT INTO receipt VALUES (3, (SELECT deposit_date FROM ctl WHERE k = 'receipt'), 4.00);
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 93d90b95b97bcdcc
+@57fd65a7315e19ce sql 68 s2 top:2
+UPDATE ctl SET deposit_date = DATE '2008-12-23' WHERE k = 'receipt';
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 9466af0c08f81f10
+@409c9fde4675f718 sql 46 s3 top:1
+BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY;
+=ok
+~by pg
+~stmts BEGIN|0|45
+~lex dfdcfd127fd2acd7
+@ac7855a10c5d8675 sql 38 s3 top:2
+SELECT * FROM ctl WHERE k = 'receipt';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex fae17559952651fd
+@06a233e3556002cd sql 61 s3 top:3
+SELECT * FROM receipt WHERE deposit_date = DATE '2008-12-22';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 7809427ebc0d1843

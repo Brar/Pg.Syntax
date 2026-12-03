@@ -1,0 +1,108 @@
+#pgo v1 source=capture:isolation/detach-partition-concurrently-1
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@077740a19469119b sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176151,176152,176153}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 6cb58ad3a87e1840
+@7f65f58d9e0c440c sql 272 control connection top:2
+
+  DROP TABLE IF EXISTS d_listp, d_listp1, d_listp2;
+  CREATE TABLE d_listp (a int) PARTITION BY LIST(a);
+  CREATE TABLE d_listp1 PARTITION OF d_listp FOR VALUES IN (1);
+  CREATE TABLE d_listp2 PARTITION OF d_listp FOR VALUES IN (2);
+  INSERT INTO d_listp VALUES (1),(2);
+
+=ok
+~by pg
+~stmts DROP TABLE|3|51;CREATE TABLE|55|104;CREATE TABLE|108|168;CREATE TABLE|172|232;INSERT|236|270
+~lex fe6a93091cecac3e
+@bcf6c385883addfd sql 61 control connection top:3
+
+    DROP TABLE IF EXISTS d_listp, d_listp2, d_listp_foobar;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|59
+~lex 89d8e31b02d85b40
+@6346436bcee76fc5 sql 22 s1 top:2
+SELECT * FROM d_listp;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 199f998a0f8bc05f
+@6d7f2082bdb69c92 sql 31 s1 top:13
+INSERT INTO d_listp VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 5087ddba1d1a3a6b
+@398cbe592900c693 sql 31 s1 top:18
+INSERT INTO d_listp VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 09d5c606e5501b29
+@56166f1922d9f6ca sql 38 s1 top:22
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+=ok
+~by pg
+~stmts BEGIN|0|37
+~lex bf00b4800a353493
+@9754bc9afcea39fb sql 50 s1 top:35
+PREPARE f(int) AS INSERT INTO d_listp VALUES ($1);
+=ok
+~by pg
+~stmts PREPARE|0|49
+~lex 5e77c33cf193ee60
+@ec21e676bb834afa sql 13 s1 top:38
+EXECUTE f(1);
+=ok
+~by pg
+~stmts EXECUTE|0|12
+~lex 8b4c15694045b491
+@85b95ca9acce7f7a sql 13 s1 top:39
+DEALLOCATE f;
+=ok
+~by pg
+~stmts DEALLOCATE|0|12
+~lex 0f828fdd265aba64
+@fa31ee46d0d0ab83 sql 13 s1 top:43
+EXECUTE f(2);
+=ok
+~by pg
+~stmts EXECUTE|0|12
+~lex 81663be1a1bbb2a9
+@0a88e551adbfd74e sql 49 s1 top:62
+PREPARE f(int) AS INSERT INTO d_listp VALUES (1);
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 016d490cbf2c2df8
+@793e51346eb425fb sql 49 s1 top:68
+PREPARE f(int) AS INSERT INTO d_listp VALUES (2);
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 6c385b4ecb7e832a
+@24acfdcf573831cf sql 59 s2 top:1
+ALTER TABLE d_listp DETACH PARTITION d_listp2 CONCURRENTLY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex ded54fadac32e20d
+@35355d651e34932f sql 20 s2 top:3
+DROP TABLE d_listp2;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 1915b616d4494aaa
+@6092fdb788ce7417 sql 69 s3 top:2
+SELECT relpartbound IS NULL FROM pg_class where relname = 'd_listp2';
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 6acfb6d72bc24251

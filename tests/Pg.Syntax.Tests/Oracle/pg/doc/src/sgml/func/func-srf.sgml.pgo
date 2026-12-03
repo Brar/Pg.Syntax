@@ -1,0 +1,109 @@
+#pgo v1 source=pg:doc/src/sgml/func/func-srf.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@920d31ab91a4645b sql 35 func-srf.sgml:90
+SELECT * FROM generate_series(2,4);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d7bc264cf8324008
+@33799df2797ff717 sql 132 func-srf.sgml:91
+generate_series
+-----------------
+               2
+               3
+               4
+(3 rows)
+SELECT * FROM generate_series(5,1,-2);
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex 0465de99e8449a8d
+~src scanner_yyerror
+@794d30fce9d04c2a sql 129 func-srf.sgml:99
+generate_series
+-----------------
+               5
+               3
+               1
+(3 rows)
+SELECT * FROM generate_series(4,3);
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex f3709f8b836807cc
+~src scanner_yyerror
+@f2018a20c45e8fe1 sql 79 func-srf.sgml:107
+generate_series
+-----------------
+(0 rows)
+SELECT generate_series(1.1, 4, 1.3);
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex fdbcbf7c27411535
+~src scanner_yyerror
+@3400ed3fc4ec31e3 sql 224 func-srf.sgml:112
+generate_series
+-----------------
+             1.1
+             2.4
+             3.7
+(3 rows)
+-- this example relies on the date-plus-integer operator:
+SELECT current_date + s.a AS dates FROM generate_series(0,14,7) AS s(a);
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex 06ea16e285165efb
+~src scanner_yyerror
+@42aedd66a1a7dfd7 sql 187 func-srf.sgml:121
+dates
+------------
+ 2004-02-05
+ 2004-02-12
+ 2004-02-19
+(3 rows)
+SELECT * FROM generate_series('2008-03-01 00:00'::timestamp,
+                              '2008-03-04 12:00', '10 hours');
+=err 42601 1 syntax error at or near "dates"
+~by pg
+~lex eab60583860b9168
+~src scanner_yyerror
+@eb06e5f3a553b8d3 sql 523 func-srf.sgml:130
+generate_series
+---------------------
+ 2008-03-01 00:00:00
+ 2008-03-01 10:00:00
+ 2008-03-01 20:00:00
+ 2008-03-02 06:00:00
+ 2008-03-02 16:00:00
+ 2008-03-03 02:00:00
+ 2008-03-03 12:00:00
+ 2008-03-03 22:00:00
+ 2008-03-04 08:00:00
+(9 rows)
+-- this example assumes that TimeZone is set to UTC; note the DST transition:
+SELECT * FROM generate_series('2001-10-22 00:00 -04:00'::timestamptz,
+                              '2001-11-01 00:00 -05:00'::timestamptz,
+                              '1 day'::interval, 'America/New_York');
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex f859119ebe7bd1e3
+~src scanner_yyerror
+@b4144dd763a217e0 sql 314 func-srf.sgml:147
+generate_series
+------------------------
+ 2001-10-22 04:00:00+00
+ 2001-10-23 04:00:00+00
+ 2001-10-24 04:00:00+00
+ 2001-10-25 04:00:00+00
+ 2001-10-26 04:00:00+00
+ 2001-10-27 04:00:00+00
+ 2001-10-28 04:00:00+00
+ 2001-10-29 05:00:00+00
+ 2001-10-30 05:00:00+00
+ 2001-10-31 05:00:00+00
+ 2001-11-01 05:00:00+00
+(11 rows)
+=err 42601 1 syntax error at or near "generate_series"
+~by pg
+~lex a1196ce6c707c5fc
+~src scanner_yyerror

@@ -1,0 +1,47 @@
+#pgo v1 source=capture:isolation/partial-index
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@9df54e63199901b3 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176055,176056}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f4e054788c40b6f1
+@8bfdf3f36a827eec sql 239 control connection top:2
+
+ create table test_t (id integer, val1 text, val2 integer);
+ create index test_idx on test_t(id) where val2 = 1;
+ insert into test_t (select generate_series(0, 10000), 'a', 2);
+ insert into test_t (select generate_series(0, 10), 'a', 1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|59;CREATE INDEX|62|112;INSERT|115|176;INSERT|179|237
+~lex a3779aaea5a96b26
+@129f43a3bc4d9944 sql 21 control connection top:3
+
+ DROP TABLE test_t;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|19
+~lex 43910e57118a0106
+@1e174e89fe1f3963 sql 36 s1 top:2
+select * from test_t where val2 = 1;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex d33aaef661958806
+@5afd806e2462fd5b sql 54 s1 top:3
+update test_t set val2 = 2 where val2 = 1 and id = 10;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 4ea0ea1338518d7d
+@7b90bb01adb07e64 sql 53 s2 top:2
+update test_t set val2 = 2 where val2 = 1 and id = 9;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 08458ce93f712c8e

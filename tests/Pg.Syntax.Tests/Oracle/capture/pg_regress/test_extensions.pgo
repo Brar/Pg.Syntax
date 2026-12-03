@@ -1,0 +1,1336 @@
+#pgo v1 source=capture:pg_regress/test_extensions
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@201860938d4a2a6b sql 25 top:1
+CREATE SCHEMA has$dollar;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|24
+~lex b061eb08efb54f10
+@af779449ee058e1d sql 27 top:2
+CREATE EXTENSION test_ext1;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex 0036484bf458ad5e
+@73a7cde30920402b sql 44 top:3
+CREATE EXTENSION test_ext1 SCHEMA test_ext1;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|43
+~lex cba2d34db4d6ff94
+@76d2a0db13e54df4 sql 43 top:4
+CREATE EXTENSION test_ext1 SCHEMA test_ext;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|42
+~lex 87b882fc2f891123
+@e43449802b9399c8 sql 45 top:5
+CREATE EXTENSION test_ext1 SCHEMA has$dollar;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|44
+~lex 49a21e14076a69ed
+@9791cda577ba51de sql 53 top:6
+CREATE EXTENSION test_ext1 SCHEMA has$dollar CASCADE;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|52
+~lex fa5d7d04904b6de1
+@736e3344ed0d54d4 sql 276 nested:7
+/* src/test/modules/test_extensions/test_ext3--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE TABLE test_ext3_table (col_old INT);
+
+ALTER TABLE test_ext3_table RENAME col_old TO col_new;
+
+UPDATE test_ext3_table SET col_new = 0;
+
+=ok
+~by pg
+~stmts CREATE TABLE|135|177;ALTER TABLE|180|233;UPDATE|236|274
+~lex 45b97a6578237425
+@bb36c2e3951feb8f sql 134 nested:9
+/* src/test/modules/test_extensions/test_ext2--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+=ok
+~by pg
+~stmts 
+~lex d6faab4cc206446d
+@77acb6701fd1b0e5 sql 134 nested:10
+/* src/test/modules/test_extensions/test_ext4--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+=ok
+~by pg
+~stmts 
+~lex d6faab4cc206446d
+@1308de52a1ec85e8 sql 134 nested:11
+/* src/test/modules/test_extensions/test_ext1--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+=ok
+~by pg
+~stmts 
+~lex d6faab4cc206446d
+@700a8423ff357c6a sql 157 top:12
+SELECT extname, nspname, extversion, extrelocatable FROM pg_extension e, pg_namespace n WHERE extname LIKE 'test_ext%' AND e.extnamespace = n.oid ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 7f2add90eaa049e6
+@042365a098797db5 sql 42 top:13
+CREATE EXTENSION test_ext_cyclic1 CASCADE;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|41
+~lex 6e9d12c4e06dc906
+@b2afea6d63b82558 sql 31 top:14
+DROP SCHEMA has$dollar CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|30
+~lex 319f45cefd95f82c
+@5d4cdccb8b1a642e sql 27 top:16
+CREATE EXTENSION test_ext6;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex 168ed7f8536700c8
+@ad99f4a316dd6e7a sql 43 nested:17
+grant usage on schema test_ext6 to public;
+
+=ok
+~by pg
+~stmts GRANT|0|41
+~lex bd754e652ce01b19
+@542f40a956366701 sql 25 top:18
+DROP EXTENSION test_ext6;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|24
+~lex 3fb93d07c5c25dd3
+@d2f1a0507460fe48 sql 50 top:21
+create table old_table1 (col1 serial primary key);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex cfb7657ddbec4e18
+@6734dc50d022df8f sql 27 top:22
+create extension test_ext7;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex 16dcc06ba509580b
+@535d29b1900c29fe sql 455 nested:23
+/* src/test/modules/test_extensions/test_ext7--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- link some existing serial-owning table to the extension
+alter extension test_ext7 add table old_table1;
+alter extension test_ext7 add sequence old_table1_col1_seq;
+
+-- ordinary member tables with serial columns
+create table ext7_table1 (col1 serial primary key);
+
+create table ext7_table2 (col2 serial primary key);
+
+=ok
+~by pg
+~stmts ALTER EXTENSION|195|241;ALTER EXTENSION|243|301;CREATE TABLE|350|400;CREATE TABLE|403|453
+~lex 8a90358e0df5df51
+@3674cf7d5ddf8db3 sql 188 top:24
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext7)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|187
+~lex 58901f577b97a151
+@166577726004e0ce sql 266 top:25
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '246907' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex b1ca57ff743d93e5
+@7c4587d1e6028ba3 sql 42 top:26
+alter extension test_ext7 update to '2.0';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|41
+~lex 097f5530322483a7
+@f91c0b64632f341b sql 227 nested:27
+/* src/test/modules/test_extensions/test_ext7--1.0--2.0.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- drop some tables with serial columns
+drop table ext7_table1;
+drop table old_table1;
+
+=ok
+~by pg
+~stmts DROP TABLE|180|202;DROP TABLE|204|225
+~lex a40103fae9959198
+@fe93e3b0f945fc92 sql 45 top:30
+alter extension test_ext7 update to '2.1bad';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|44
+~lex 48c549281c8ccb14
+@36dd624d38699b0d sql 465 nested:31
+/* src/test/modules/test_extensions/test_ext7--2.0--2.1bad.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- test reporting of a simple syntax error in an extension script
+CREATE FUNCTION my_okay_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+
+CREATE FUNCTIN my_erroneous_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+
+CREATE FUNCTION my_other_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+
+=err 42601 301 syntax error at or near "FUNCTIN"
+~by pg
+~lex fef835f01b0c82e0
+~src scanner_yyerror
+@c1a9e1b2d425a8d9 sql 45 top:32
+alter extension test_ext7 update to '2.2bad';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|44
+~lex 65d137ea999436fa
+@d29e9961dae1e3c4 sql 423 nested:33
+/* src/test/modules/test_extensions/test_ext7--2.0--2.2bad.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- test reporting of a nested syntax error in an extension script
+SET LOCAL check_function_bodies = on;
+
+CREATE FUNCTION my_erroneous_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + , 1 $$;
+
+CREATE FUNCTION my_other_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+
+=ok
+~by pg
+~stmts SET|209|245;CREATE FUNCTION|248|336;CREATE FUNCTION|339|421
+~lex 04ff63d5b1b2ef7c
+@100ad22058a5a147 sql 17 nested:34
+ SELECT $1 + , 1 
+=err 42601 14 syntax error at or near ","
+~by pg
+~lex d08403e5cbe6951c
+~src scanner_yyerror
+@315965545599cc09 sql 27 top:35
+create extension test_ext8;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex 861a0b01d456d603
+@345280059d9cc965 sql 617 nested:36
+/* src/test/modules/test_extensions/test_ext8--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- create some random data type
+create domain posint as int check (value > 0);
+
+-- use it in regular and temporary tables and functions
+
+create table ext8_table1 (f1 posint);
+
+create temp table ext8_temp_table1 (f1 posint);
+
+create function ext8_even (posint) returns bool as
+  'select ($1 % 2) = 0' language sql;
+
+create function pg_temp.ext8_temp_even (posint) returns bool as
+  'select ($1 % 2) = 0' language sql;
+
+-- we intentionally don't drop the temp objects before exiting
+
+=ok
+~by pg
+~stmts CREATE DOMAIN|168|213;CREATE TABLE|273|309;CREATE TABLE|312|358;CREATE FUNCTION|361|448;CREATE FUNCTION|451|551
+~lex 45edae3257082888
+@2753f3650131c290 sql 309 top:37
+select regexp_replace(pg_describe_object(classid, objid, objsubid),
+                      'pg_temp_\d+', 'pg_temp', 'g') as "Object description"
+from pg_depend
+where refclassid = 'pg_extension'::regclass and deptype = 'e' and
+  refobjid = (select oid from pg_extension where extname = 'test_ext8')
+order by 1;
+=ok
+~by pg
+~stmts SELECT|0|308
+~lex 774746c043dc45d6
+@6b9384ed779d14e2 sql 25 top:38
+drop extension test_ext8;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|24
+~lex e56d9acf29dd3c3c
+@a48c3727059d1242 sql 34 top:42
+select pg_backend_pid() as oldpid 
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex aedbf5ee1fe4f7b8
+@b97d17316df5a315 sql 229 top:43
+do 'declare c int = 0;
+begin
+  while (select count(*) from pg_stat_activity where pid = '
+    '178957'
+  ') > 0 loop c := c + 1; perform pg_stat_clear_snapshot(); end loop;
+  raise log ''test_extensions looped % times'', c;
+end';
+=ok
+~by pg
+~stmts DO|0|228
+~lex d094366ad73aca9e
+@d2489d93a1dcab42 expr 62 nested:46
+(select count(*) from pg_stat_activity where pid = 178957) > 0
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 1f7b87f7fa2a69c9
+@14075627a628b002 assign1 10 nested:47
+c := c + 1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 342e098e087bc0a4
+@e4e64d09060493e4 sql 188 top:53
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext8)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|187
+~lex e578593c3cf48762
+@49f2c8bf3975b24a sql 266 top:54
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '246939' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex cc6423540100e5d6
+@69de0c10254ebb6e sql 27 top:56
+create extension test_ext9;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex 93bd0467c81ed336
+@8a7dc52d521dd6e4 sql 332 nested:57
+/* src/test/modules/test_extensions/test_ext9--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- check handling of types as extension members
+create type varbitrange as range (subtype = varbit);
+create table sometable (f1 real, f2 real);
+create type somecomposite as (f1 float8, f2 float8);
+
+=ok
+~by pg
+~stmts CREATE TYPE|183|234;CREATE TABLE|236|277;CREATE TYPE|279|330
+~lex 32500ed2f2b3f390
+@47821f468e9c6a48 sql 188 top:58
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext9)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|187
+~lex dfbfc9b81f47a726
+@94af298dec33d449 sql 266 top:59
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '246951' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex 5a7107f8002d7a99
+@0b7f55b2765bf4ba sql 48 top:60
+alter extension test_ext9 drop type varbitrange;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|47
+~lex 7fc7dc214ffae637
+@5da3da6b131b9013 sql 47 top:63
+alter extension test_ext9 add type varbitrange;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|46
+~lex 333da2c6cd9f4914
+@45194961c25f0fa9 sql 47 top:66
+alter extension test_ext9 drop table sometable;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|46
+~lex 84535eeb250635a6
+@3d9d2d8438b63a19 sql 46 top:69
+alter extension test_ext9 add table sometable;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|45
+~lex 3d960d90b9d21c0b
+@979797e67cc6c7f7 sql 25 top:72
+drop extension test_ext9;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|24
+~lex 39e37f968bbc28bd
+@1c22154e6eab46dc sql 35 top:73
+CREATE TEMP TABLE test_ext4_tab ();
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 0f1997b3fde393e1
+@dffb89361b3f868c sql 359 top:74
+CREATE OR REPLACE FUNCTION create_extension_with_temp_schema()
+  RETURNS VOID AS $$
+  DECLARE
+    tmpschema text;
+    query text;
+  BEGIN
+    SELECT INTO tmpschema pg_my_temp_schema()::regnamespace;
+    query := 'CREATE EXTENSION test_ext4 SCHEMA ' || tmpschema || ' CASCADE;';
+    RAISE NOTICE 'query %', query;
+    EXECUTE query;
+  END; $$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|358
+~lex 30d5f2cce5baef52
+@dc3781b794f37b20 sql 55 nested:77
+SELECT                pg_my_temp_schema()::regnamespace
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex cbb494b68ba14dc1
+@4178f0b66415f313 assign1 73 nested:78
+query := 'CREATE EXTENSION test_ext4 SCHEMA ' || tmpschema || ' CASCADE;'
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex a2f7bc58624740e8
+@05638d96319e9434 sql 43 top:81
+SELECT create_extension_with_temp_schema();
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex fac59989ca0a517c
+@ab52ecada491736d sql 53 nested:86
+CREATE EXTENSION test_ext4 SCHEMA pg_temp_49 CASCADE;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|52
+~lex 3dc3d34f6a3115be
+@f0aca48ad0935293 sql 25 top:87
+DROP TABLE test_ext4_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex d3768b89040cbc73
+@db6a13f1b14ba3fb sql 50 top:88
+DROP FUNCTION create_extension_with_temp_schema();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|49
+~lex 5edafb0b3dcac14e
+@3fc1a980654585eb sql 34 top:89
+CREATE EXTENSION test_ext_evttrig;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|33
+~lex 85f5202c2c6fccdd
+@6770a0926e15e49e sql 485 nested:90
+/* src/test/modules/test_extensions/test_event_trigger--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Base table with event trigger, used in a regression test involving
+-- extension upgrades.
+CREATE TABLE t (id text);
+CREATE OR REPLACE FUNCTION _evt_table_rewrite_fnct()
+RETURNS EVENT_TRIGGER LANGUAGE plpgsql AS
+$$
+  BEGIN
+  END;
+$$;
+CREATE EVENT TRIGGER table_rewrite_trg
+  ON table_rewrite
+  EXECUTE PROCEDURE _evt_table_rewrite_fnct();
+
+=ok
+~by pg
+~stmts CREATE TABLE|237|261;CREATE FUNCTION|263|378;CREATE EVENT TRIGGER|380|483
+~lex 0d1b0b0da603b7bd
+@3a8f017dca88e8da sql 49 top:91
+ALTER EXTENSION test_ext_evttrig UPDATE TO '2.0';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|48
+~lex fe2ee112c1690ccc
+@568fe7446af19dfd sql 271 nested:92
+/* src/test/modules/test_extensions/test_event_trigger--1.0--2.0.sql */
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Test extension upgrade with event trigger.
+ALTER EVENT TRIGGER table_rewrite_trg DISABLE;
+ALTER TABLE t DROP COLUMN id;
+
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|194|239;ALTER TABLE|241|269
+~lex fc5575d4dd02b479
+@832366ab0ed50af9 sql 32 top:93
+DROP EXTENSION test_ext_evttrig;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|31
+~lex 627331145345c253
+@a5ca82bd605356ba sql 106 top:94
+CREATE FUNCTION ext_cor_func() RETURNS text
+  AS $$ SELECT 'ext_cor_func: original'::text $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex b6fc6e058f3cbd21
+@c20a431e6eb5113f sql 39 nested:95
+ SELECT 'ext_cor_func: original'::text 
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex 9aac562c14efd0c8
+@206fe7aebf1d970a sql 30 top:96
+CREATE EXTENSION test_ext_cor;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|29
+~lex fcecef22dabcc630
+@868e969dd7f9b428 sql 760 nested:97
+/* src/test/modules/test_extensions/test_ext_cor--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- It's generally bad style to use CREATE OR REPLACE unnecessarily.
+-- Test what happens if an extension does it anyway.
+
+CREATE OR REPLACE FUNCTION ext_cor_func() RETURNS text
+  AS $$ SELECT 'ext_cor_func: from extension'::text $$ LANGUAGE sql;
+
+CREATE OR REPLACE VIEW ext_cor_view AS
+  SELECT 'ext_cor_view: from extension'::text AS col;
+
+-- These are for testing replacement of a shell type/operator, which works
+-- enough like an implicit OR REPLACE to be important to check.
+
+CREATE TYPE test_ext_type AS ENUM('x', 'y');
+
+CREATE OPERATOR <<@@ ( PROCEDURE = pt_contained_poly,
+  LEFTARG = point, RIGHTARG = polygon );
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|260|382;CREATE VIEW|385|476;CREATE TYPE|619|662;CREATE OPERATOR|665|758
+~lex da405118cfcc7834
+@65d71a767bde5f73 sql 22 top:98
+SELECT ext_cor_func();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 47392de34e60958f
+@558fbbf29657ab37 sql 29 top:100
+DROP FUNCTION ext_cor_func();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|28
+~lex 6d13385bcb360f3a
+@9985915021c4dae3 sql 75 top:101
+CREATE VIEW ext_cor_view AS
+  SELECT 'ext_cor_view: original'::text AS col;
+=ok
+~by pg
+~stmts CREATE VIEW|0|74
+~lex 3eaf1f002140dc41
+@7ec664b436e35678 sql 27 top:105
+SELECT * FROM ext_cor_view;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 3769663ae456ae7f
+@74b0c54cc11c7b8e sql 23 top:106
+DROP VIEW ext_cor_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|22
+~lex 67cad9c4c0056ef6
+@2170c4f0b3fbb6e6 sql 26 top:107
+CREATE TYPE test_ext_type;
+=ok
+~by pg
+~stmts CREATE TYPE|0|25
+~lex de9a997daebfdf55
+@14727527024860d4 sql 24 top:110
+DROP TYPE test_ext_type;
+=ok
+~by pg
+~stmts DROP TYPE|0|23
+~lex 79c9c5cb1c291a78
+@16bb7e81a65fc9cd sql 113 top:111
+CREATE OPERATOR @@>> ( PROCEDURE = poly_contain_pt,
+  LEFTARG = polygon, RIGHTARG = point,
+  COMMUTATOR = <<@@ );
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|112
+~lex ce6d6c43b0030491
+@6008c1e3fc9d074d sql 36 top:114
+DROP OPERATOR <<@@ (point, polygon);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|35
+~lex a1defbb6f770f964
+@75081f8eb6b798ce sql 45 nested:118
+ SELECT 'ext_cor_func: from extension'::text 
+=ok
+~by pg
+~stmts SELECT|1|45
+~lex 7963f11f0c4cfc3c
+@c9b2cc0e710b4b40 sql 26 top:120
+SELECT 'x'::test_ext_type;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 29ea213810d1dda4
+@62325ac8fbe9b07d sql 53 top:121
+SELECT point(0,0) <<@@ polygon(circle(point(0,0),1));
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 2b961436c0c8d2fd
+@96486e61693186eb sql 191 top:122
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext_cor)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|190
+~lex fe0e096fe05af473
+@bc6d047a97a1714f sql 266 top:123
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '247013' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex 1c43ee1118c02b96
+@0875fb3657be7137 sql 39 top:124
+CREATE ROLE regress_extowner SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex 5290ab955151e033
+@691a8d7b5dd7f582 sql 26 top:125
+SET ROLE regress_extowner;
+=ok
+~by pg
+~stmts SET|0|25
+~lex e616365b25aadd20
+@cce751283bb3c983 sql 22 top:127
+CREATE SCHEMA "$user";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|21
+~lex 9ed6da833c43b7c8
+@66813cf67538adc7 sql 46 top:128
+CREATE EXTENSION test_ext_cine SCHEMA "$user";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|45
+~lex e6a35f97d4acff6a
+@99567311984c5c9f sql 31 top:131
+CREATE SCHEMA regress_extowner;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|30
+~lex 8ceecc1f19f20e10
+@8128a785056276b1 sql 26 top:132
+SET search_path = "$user";
+=ok
+~by pg
+~stmts SET|0|25
+~lex 02ae56ff15a66584
+@0d9f6d87545e404d sql 31 top:133
+CREATE EXTENSION test_ext_cine;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex a6d30b79edf2ad9e
+@41da048268e4219c sql 775 nested:134
+/* src/test/modules/test_extensions/test_ext_cine--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- CREATE IF NOT EXISTS is an entirely unsound thing for an extension
+-- to be doing, but let's at least plug the major security hole in it.
+--
+
+CREATE COLLATION IF NOT EXISTS ext_cine_coll
+  ( LC_COLLATE = "POSIX", LC_CTYPE = "POSIX" );
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS ext_cine_mv AS SELECT 42 AS f1;
+
+CREATE FOREIGN DATA WRAPPER ext_cine_fdw;
+
+CREATE SERVER IF NOT EXISTS ext_cine_srv FOREIGN DATA WRAPPER ext_cine_fdw;
+
+CREATE SCHEMA IF NOT EXISTS ext_cine_schema;
+
+CREATE SEQUENCE IF NOT EXISTS ext_cine_seq;
+
+CREATE TABLE IF NOT EXISTS ext_cine_tab1 (x int);
+
+CREATE TABLE IF NOT EXISTS ext_cine_tab2 AS SELECT 42 AS y;
+
+=ok
+~by pg
+~stmts CREATE COLLATION|287|378;CREATE MATERIALIZED VIEW|381|450;CREATE FOREIGN DATA WRAPPER|453|493;CREATE SERVER|496|570;CREATE SCHEMA|573|616;CREATE SEQUENCE|619|661;CREATE TABLE|664|712;CREATE TABLE AS|715|773
+~lex eec5557dbdd21986
+@ad0208bdd79f864f sql 80 top:135
+SELECT relnamespace::regnamespace FROM pg_class
+	WHERE relname = 'ext_cine_seq';
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 8e48d32612c30e02
+@49b117a90aa0dbb9 sql 48 top:136
+ALTER SCHEMA regress_extowner RENAME TO "$user";
+=ok
+~by pg
+~stmts ALTER SCHEMA|0|47
+~lex 1df908c9617e9028
+@95debafce45335ac sql 46 top:138
+ALTER EXTENSION test_ext_cine UPDATE TO '1.1';
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|45
+~lex f6adfc5b4e8f0e57
+@b50f8d6647f911b7 sql 31 top:141
+DROP OWNED BY regress_extowner;
+=ok
+~by pg
+~stmts DROP OWNED|0|30
+~lex fa5a0e6d050a8830
+@8652fe7c5ed9d89e sql 27 top:142
+DROP ROLE regress_extowner;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex 1fd116791a5d0b98
+@480d5506b0ab5e32 sql 70 top:143
+CREATE COLLATION ext_cine_coll
+  ( LC_COLLATE = "C", LC_CTYPE = "C" );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|69
+~lex e4d896f8ea0d240c
+@27394958b8c4334d sql 29 top:146
+DROP COLLATION ext_cine_coll;
+=ok
+~by pg
+~stmts DROP COLLATION|0|28
+~lex 147dc07d79807692
+@41994e56ac976ddd sql 56 top:147
+CREATE MATERIALIZED VIEW ext_cine_mv AS SELECT 11 AS f1;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|55
+~lex 5f3c6ffcfe939892
+@8546ecbe205b4b3f sql 35 top:150
+DROP MATERIALIZED VIEW ext_cine_mv;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|34
+~lex 24e335370bb0cef1
+@244118eba1cfe11d sql 54 top:152
+CREATE SERVER ext_cine_srv FOREIGN DATA WRAPPER dummy;
+=ok
+~by pg
+~stmts CREATE SERVER|0|53
+~lex 6789d2f8e891c04d
+@7ea66f0f5ee9b781 sql 25 top:155
+DROP SERVER ext_cine_srv;
+=ok
+~by pg
+~stmts DROP SERVER|0|24
+~lex fafb785b5550756d
+@8ff486cfc7485a91 sql 30 top:156
+CREATE SCHEMA ext_cine_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|29
+~lex 76f018d2e6e7c8f3
+@ad55b12e037c450b sql 28 top:159
+DROP SCHEMA ext_cine_schema;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|27
+~lex 7d22088e4c97977f
+@3114ef11af2cf4dc sql 29 top:160
+CREATE SEQUENCE ext_cine_seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|28
+~lex defcc643342ad8a6
+@e4d36fef2bfada8e sql 27 top:163
+DROP SEQUENCE ext_cine_seq;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|26
+~lex d43cf3c095d2513e
+@f8407ec9b8a113ff sql 35 top:164
+CREATE TABLE ext_cine_tab1 (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 80a409e44a42793d
+@cc88f62b7d539073 sql 25 top:167
+DROP TABLE ext_cine_tab1;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex d16cca2c2ba7963a
+@ea6928eaa4add2d7 sql 45 top:168
+CREATE TABLE ext_cine_tab2 AS SELECT 42 AS y;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|44
+~lex 0cce1ca9802b11b8
+@b18472f608cb5ec0 sql 25 top:171
+DROP TABLE ext_cine_tab2;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 17a12d773236c288
+@c9181d7c6dd55da6 sql 192 top:174
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext_cine)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|191
+~lex babd4fa6117a81c6
+@4cc7d2eaa31acc18 sql 266 top:175
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '247132' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex 69740a8f2997a13d
+@847e82101f42297d sql 751 nested:177
+/* src/test/modules/test_extensions/test_ext_cine--1.0--1.1.sql */
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+--
+-- These are the same commands as in the 1.0 script; we expect them
+-- to do nothing.
+--
+
+CREATE COLLATION IF NOT EXISTS ext_cine_coll
+  ( LC_COLLATE = "POSIX", LC_CTYPE = "POSIX" );
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS ext_cine_mv AS SELECT 42 AS f1;
+
+CREATE SERVER IF NOT EXISTS ext_cine_srv FOREIGN DATA WRAPPER ext_cine_fdw;
+
+CREATE SCHEMA IF NOT EXISTS ext_cine_schema;
+
+CREATE SEQUENCE IF NOT EXISTS ext_cine_seq;
+
+CREATE TABLE IF NOT EXISTS ext_cine_tab1 (x int);
+
+CREATE TABLE IF NOT EXISTS ext_cine_tab2 AS SELECT 42 AS y;
+
+-- just to verify the script ran
+CREATE TABLE ext_cine_tab3 (z int);
+
+=ok
+~by pg
+~stmts CREATE COLLATION|236|327;CREATE MATERIALIZED VIEW|330|399;CREATE SERVER|402|476;CREATE SCHEMA|479|522;CREATE SEQUENCE|525|567;CREATE TABLE|570|618;CREATE TABLE AS|621|679;CREATE TABLE|715|749
+~lex 2125529576020d72
+@000d2264e2f5f213 sql 26 top:180
+CREATE SCHEMA "has space";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|25
+~lex 807ea1c2dc291b42
+@13e0af3d71900fc2 sql 28 top:181
+CREATE SCHEMA "has
+newline";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|27
+~lex 9645d987eb7291cb
+@1417ccde8acfcd89 sql 31 top:182
+CREATE SCHEMA "has@extschema@";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|30
+~lex 206738c043fe0e0c
+@854731bec40cb109 sql 29 top:183
+CREATE SCHEMA "has--comment";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 7f960860ee182ff1
+@2db10acc0f16a2d2 sql 29 top:184
+CREATE SCHEMA "has/*comment";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 48f050c10b62abaa
+@8768c922fa1bc547 sql 29 top:185
+CREATE SCHEMA "has*/comment";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 0468db7c4177b533
+@19cad4f8c4720d83 sql 30 top:186
+CREATE SCHEMA "has@extowner@";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|29
+~lex a40a63ec304075a9
+@06edcc1349765f9d sql 35 top:187
+CREATE SCHEMA "hasMODULE_PATHNAME";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|34
+~lex fc207e10b620d16f
+@50f33075e84a806a sql 54 top:188
+CREATE EXTENSION test_ext_extschema SCHEMA has$dollar;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|53
+~lex 50aad693bcea7797
+@0102ad10f4483137 sql 57 top:189
+CREATE EXTENSION test_ext_extschema SCHEMA "has
+newline";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|56
+~lex 02358c14c1926d3f
+@40c6f564e3ec8a86 sql 60 top:190
+CREATE EXTENSION test_ext_extschema SCHEMA "has@extschema@";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|59
+~lex 8e1524a423c5d3c3
+@836eb18e9586b40e sql 58 top:191
+CREATE EXTENSION test_ext_extschema SCHEMA "has--comment";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|57
+~lex 26ee53110dcd15d4
+@e3da5777dd2b33a8 sql 58 top:192
+CREATE EXTENSION test_ext_extschema SCHEMA "has/*comment";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|57
+~lex cd28a34e2836af37
+@613a3fcc698501da sql 58 top:193
+CREATE EXTENSION test_ext_extschema SCHEMA "has*/comment";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|57
+~lex 411638fbb96710dd
+@0ba5763650d73941 sql 59 top:194
+CREATE EXTENSION test_ext_extschema SCHEMA "has@extowner@";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|58
+~lex 389b9339b4c7923e
+@a9ef2d88b308be70 sql 64 top:195
+CREATE EXTENSION test_ext_extschema SCHEMA "hasMODULE_PATHNAME";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|63
+~lex ed558d084a5c62e3
+@0df741172d8bfb17 sql 55 top:196
+CREATE EXTENSION test_ext_extschema SCHEMA "has space";
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|54
+~lex 0fd7ccf0d48ba5ca
+@3deb41d89fe09935 sql 169 nested:197
+/* src/test/modules/test_extensions/test_ext_extschema--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+SELECT 1 AS "has space";
+
+=ok
+~by pg
+~stmts SELECT|144|167
+~lex 4bf67471fd455112
+@7fc482832c33e925 sql 17 top:198
+CREATE SCHEMA s1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|16
+~lex 155779769f566d17
+@4b64e77c93f5a0cb sql 17 top:199
+CREATE SCHEMA s2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|16
+~lex 169a45adf7b446b5
+@62cfd05e49d62fa5 sql 47 top:200
+CREATE EXTENSION test_ext_set_schema SCHEMA s1;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|46
+~lex e63e1893233cfe8e
+@ddbc2a2936aade1f sql 561 nested:201
+/* src/test/modules/test_extensions/test_ext_set_schema--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Create various object types that need extra handling by SET SCHEMA.
+
+CREATE TABLE ess_table (f1 int primary key, f2 int, f3 text,
+                        constraint ess_c check (f1 != f2));
+
+CREATE FUNCTION ess_func(int) RETURNS text
+BEGIN ATOMIC
+  SELECT f3 FROM ess_table WHERE f1 = $1;
+END;
+
+CREATE TYPE ess_range_type AS RANGE (subtype = text);
+
+CREATE TYPE ess_composite_type AS (f1 int, f2 ess_range_type);
+
+=ok
+~by pg
+~stmts CREATE TABLE|217|336;CREATE FUNCTION|339|440;CREATE TYPE|443|495;CREATE TYPE|498|559
+~lex 2e2c690508e44d7c
+@b784fdb9b2b6d431 sql 50 top:202
+ALTER EXTENSION test_ext_set_schema SET SCHEMA s2;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|49
+~lex 794e40b6b42e96d7
+@08bf7ffd4d61a511 sql 198 top:203
+/* Get matching installed extensions */
+SELECT e.extname, e.oid
+FROM pg_catalog.pg_extension e
+WHERE e.extname OPERATOR(pg_catalog.~) '^(test_ext_set_schema)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|40|197
+~lex f1725d43354f7e44
+@5cbfa5432bc52da1 sql 266 top:204
+/* Get installed extension's contents */
+SELECT pg_catalog.pg_describe_object(classid, objid, 0) AS "Object description"
+FROM pg_catalog.pg_depend
+WHERE refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass AND refobjid = '247173' AND deptype = 'e'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|265
+~lex 84beef55b7f70747
+@161c2fe471040758 sql 91 top:205
+/* Get function's OID */
+SELECT 's2.ess_func(int)'::pg_catalog.regprocedure::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|91
+~lex 4e81ccbccc3302f0
+@fc374a1abe111a2e sql 76 top:207
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(247183)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex a3fb783f129975a5
+@b0b9f841d3175154 sql 29 top:208
+CREATE SCHEMA test_func_dep1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 8b10e0b036585106
+@4c99f2916b37aa0b sql 29 top:209
+CREATE SCHEMA test_func_dep2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex dba8c0e3cf035998
+@fe5aae405016a71f sql 29 top:210
+CREATE SCHEMA test_func_dep3;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex a1fd2b9142604ccb
+@b6c24e307c00e345 sql 60 top:211
+CREATE EXTENSION test_ext_req_schema1 SCHEMA test_func_dep1;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|59
+~lex 35eb8fb831c1e62d
+@7ca3cdead3e8b40c sql 223 nested:212
+/* src/test/modules/test_extensions/test_ext_req_schema1--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION dep_req1() RETURNS text
+LANGUAGE SQL AS $$ SELECT 'req1' $$;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|146|221
+~lex 682380dd16cf2c9f
+@76c521f8113cfde0 sql 67 top:213
+ALTER FUNCTION test_func_dep1.dep_req1() SET SCHEMA test_func_dep2;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex f81d832c9f5f5053
+@6e8b465d6ccb01be sql 313 top:214
+SELECT pg_describe_object(classid, objid, objsubid) as obj,
+       pg_describe_object(refclassid, refobjid, refobjsubid) as objref,
+       deptype
+  FROM pg_depend
+  WHERE classid = 'pg_extension'::regclass AND
+        objid = (SELECT oid FROM pg_extension WHERE extname = 'test_ext_req_schema1')
+  ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|312
+~lex c4f1b0f37dd3b9fc
+@74d21882c9b9eadb sql 63 top:215
+ALTER EXTENSION test_ext_req_schema1 SET SCHEMA test_func_dep3;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|62
+~lex bd44ba4f56b565bf
+@346523bfb8c145a9 sql 67 top:216
+ALTER FUNCTION test_func_dep2.dep_req1() SET SCHEMA test_func_dep1;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex ad8da3b4e04515f2
+@0fe4168d54c6cd52 sql 44 top:219
+DROP EXTENSION test_ext_req_schema1 CASCADE;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|43
+~lex d24c3d4b6b44691d
+@10bf6556a45ce1ab sql 27 top:220
+DROP SCHEMA test_func_dep1;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|26
+~lex 15966c77ee2aec62
+@3a54d6cf7d779e3f sql 27 top:221
+DROP SCHEMA test_func_dep2;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|26
+~lex cb7d014fe523fd7c
+@3e23550a55c7e88e sql 27 top:222
+DROP SCHEMA test_func_dep3;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|26
+~lex 94d115dd8a1f493d
+@c273df3d0af81436 sql 56 top:223
+CREATE EXTENSION test_ext_req_schema1 SCHEMA has$dollar;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|55
+~lex a49f8bca125ea49b
+@a0fe4532d978f10b sql 46 top:225
+CREATE EXTENSION test_ext_req_schema3 CASCADE;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|45
+~lex 8eceedb46fd97520
+@4d72157484f9a593 sql 36 top:226
+DROP EXTENSION test_ext_req_schema1;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|35
+~lex 6f7add53f6145bae
+@3ffc78191c19b480 sql 25 top:227
+CREATE SCHEMA test_s_dep;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|24
+~lex 556cdcb1af6627f2
+@60bb9536742f0b45 sql 56 top:228
+CREATE EXTENSION test_ext_req_schema1 SCHEMA test_s_dep;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|55
+~lex 22c4429c837bd249
+@f9d2f89556561d5c sql 316 nested:231
+/* src/test/modules/test_extensions/test_ext_req_schema2--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- This formulation can handle relocation of the required extension.
+CREATE FUNCTION dep_req2() RETURNS text
+BEGIN ATOMIC
+  SELECT test_s_dep.dep_req1() || ' req2';
+END;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|215|314
+~lex c7515d0c091d9e86
+@c93b3f85ba0ba59b sql 471 nested:232
+/* src/test/modules/test_extensions/test_ext_req_schema3--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- This formulation cannot handle relocation of the required extension.
+CREATE FUNCTION dep_req3() RETURNS text
+LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+AS $$ SELECT test_s_dep.dep_req1() || ' req3' $$;
+
+CREATE FUNCTION dep_req3b() RETURNS text
+LANGUAGE SQL IMMUTABLE PARALLEL SAFE
+AS $$ SELECT public.dep_req2() || ' req3b' $$;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|218|343;CREATE FUNCTION|346|469
+~lex d5fc3661794e14f2
+@f0f1daa0adc4bc41 sql 29 top:233
+SELECT test_s_dep.dep_req1();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f50ecf9df29e1626
+@a6783834d5540e62 sql 15 nested:234
+ SELECT 'req1' 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex de376018c8012338
+@c752a1396eb3edaa sql 18 top:235
+SELECT dep_req2();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex ddcef26972f270c3
+@a0f9540bd94e3885 sql 18 top:237
+SELECT dep_req3();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 1b141d4889ff9ee2
+@d512d31454b6ec16 sql 41 nested:238
+ SELECT test_s_dep.dep_req1() || ' req3' 
+=ok
+~by pg
+~stmts SELECT|1|41
+~lex 6e154942536a2232
+@1f1b5c681b9e0dfa sql 19 top:240
+SELECT dep_req3b();
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 8da96fcb4d29613d
+@c2b2464266a0cce8 sql 38 nested:241
+ SELECT public.dep_req2() || ' req3b' 
+=ok
+~by pg
+~stmts SELECT|1|38
+~lex aeb1f680c355c41e
+@6fc1cd18760606fe sql 26 top:243
+CREATE SCHEMA test_s_dep2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|25
+~lex 5910b6dc029505e0
+@fdfc8a2c74e372bc sql 60 top:244
+ALTER EXTENSION test_ext_req_schema1 SET SCHEMA test_s_dep2;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|59
+~lex d78eaf258e4d9863
+@535882ec62f7ae95 sql 59 top:245
+ALTER EXTENSION test_ext_req_schema2 SET SCHEMA test_s_dep;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|58
+~lex ef3e5932cc975308
+@3ba49e4f5663944e sql 29 top:248
+SELECT test_s_dep.dep_req2();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex b03b5f2035ab768b
+@cb2c4f74d7a51938 sql 36 top:253
+DROP EXTENSION test_ext_req_schema3;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|35
+~lex 00770784c52b359b
+@3e6c9ece3f200cd1 sql 30 top:255
+SELECT test_s_dep2.dep_req1();
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 77ea3b0e904adb5f

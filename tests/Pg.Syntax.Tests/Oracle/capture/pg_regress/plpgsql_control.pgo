@@ -1,0 +1,1009 @@
+#pgo v1 source=capture:pg_regress/plpgsql_control
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@743d68c0ad1a66bc sql 856 top:1
+do $$
+begin
+  -- basic case
+  for i in 1..3 loop
+    raise notice '1..3: i = %', i;
+  end loop;
+  -- with BY, end matches exactly
+  for i in 1..10 by 3 loop
+    raise notice '1..10 by 3: i = %', i;
+  end loop;
+  -- with BY, end does not match
+  for i in 1..11 by 3 loop
+    raise notice '1..11 by 3: i = %', i;
+  end loop;
+  -- zero iterations
+  for i in 1..0 by 3 loop
+    raise notice '1..0 by 3: i = %', i;
+  end loop;
+  -- REVERSE
+  for i in reverse 10..0 by 3 loop
+    raise notice 'reverse 10..0 by 3: i = %', i;
+  end loop;
+  -- potential overflow
+  for i in 2147483620..2147483647 by 10 loop
+    raise notice '2147483620..2147483647 by 10: i = %', i;
+  end loop;
+  -- potential overflow, reverse direction
+  for i in reverse -2147483620..-2147483647 by 10 loop
+    raise notice 'reverse -2147483620..-2147483647 by 10: i = %', i;
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|855
+~lex 57951d21bdc48d8d
+@fba5fe6efee9c741 expr 2 nested:10
+11
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex e07017dbda93a6a1
+@6bc83c8af6d488f7 expr 10 nested:21
+2147483620
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 53590f725fff9e20
+@706818056c73cfb1 expr 10 nested:22
+2147483647
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex e24f20d1a7dd49a2
+@3790528f9267d67e expr 11 nested:25
+-2147483620
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 60e9a7dea794c85b
+@2cd9b1b752102506 expr 11 nested:26
+-2147483647
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 82ac3c6550d2c0e8
+@1130c36346176ce4 sql 96 top:55
+do $$
+begin
+  for i in 1..3 by 0 loop
+    raise notice '1..3 by 0: i = %', i;
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|95
+~lex 92d5733291947c0b
+@7213e96c1ad6256c sql 98 top:63
+do $$
+begin
+  for i in 1..3 by -1 loop
+    raise notice '1..3 by -1: i = %', i;
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|97
+~lex 343a11c755db1305
+@77eb7854c4f9dcb4 sql 114 top:71
+do $$
+begin
+  for i in reverse 1..3 by -1 loop
+    raise notice 'reverse 1..3 by -1: i = %', i;
+  end loop;
+end$$;
+=ok
+~by pg
+~stmts DO|0|113
+~lex c955cb82097b9c8a
+@f9dd47d21ed68cbd sql 48 top:79
+create table conttesttbl(idx serial, v integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 3b516b18e844483a
+@2466cbd44fe54bcc sql 38 top:80
+insert into conttesttbl(v) values(10);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 894b26cafc19449a
+@77cda07ef4eb7b29 sql 38 top:81
+insert into conttesttbl(v) values(20);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex c8135ea8c51448dd
+@ef09464bb8bcc182 sql 38 top:82
+insert into conttesttbl(v) values(30);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 8aacf8ed0a1fe6ea
+@015eab759f689b16 sql 38 top:83
+insert into conttesttbl(v) values(40);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 82b60966e316c900
+@5b980e5d67b0e2dd sql 1891 top:84
+create function continue_test1() returns void as $$
+declare _i integer = 0; _r record;
+begin
+  raise notice '---1---';
+  loop
+    _i := _i + 1;
+    raise notice '%', _i;
+    continue when _i < 10;
+    exit;
+  end loop;
+
+  raise notice '---2---';
+  <<lbl>>
+  loop
+    _i := _i - 1;
+    loop
+      raise notice '%', _i;
+      continue lbl when _i > 0;
+      exit lbl;
+    end loop;
+  end loop;
+
+  raise notice '---3---';
+  <<the_loop>>
+  while _i < 10 loop
+    _i := _i + 1;
+    continue the_loop when _i % 2 = 0;
+    raise notice '%', _i;
+  end loop;
+
+  raise notice '---4---';
+  for _i in 1..10 loop
+    begin
+      -- applies to outer loop, not the nested begin block
+      continue when _i < 5;
+      raise notice '%', _i;
+    end;
+  end loop;
+
+  raise notice '---5---';
+  for _r in select * from conttesttbl loop
+    continue when _r.v <= 20;
+    raise notice '%', _r.v;
+  end loop;
+
+  raise notice '---6---';
+  for _r in execute 'select * from conttesttbl' loop
+    continue when _r.v <= 20;
+    raise notice '%', _r.v;
+  end loop;
+
+  raise notice '---7---';
+  <<looplabel>>
+  for _i in 1..3 loop
+    continue looplabel when _i = 2;
+    raise notice '%', _i;
+  end loop;
+
+  raise notice '---8---';
+  _i := 1;
+  while _i <= 3 loop
+    raise notice '%', _i;
+    _i := _i + 1;
+    continue when _i = 3;
+  end loop;
+
+  raise notice '---9---';
+  for _r in select * from conttesttbl order by v limit 1 loop
+    raise notice '%', _r.v;
+    continue;
+  end loop;
+
+  raise notice '---10---';
+  for _r in execute 'select * from conttesttbl order by v limit 1' loop
+    raise notice '%', _r.v;
+    continue;
+  end loop;
+
+  raise notice '---11---';
+  <<outerlooplabel>>
+  for _i in 1..2 loop
+    raise notice 'outer %', _i;
+    <<innerlooplabel>>
+    for _j in 1..3 loop
+      continue outerlooplabel when _j = 2;
+      raise notice 'inner %', _j;
+    end loop;
+  end loop;
+end; $$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1890
+~lex 4a3934df0144546c
+@cff752b86c31fbcc assign1 12 nested:88
+_i := _i + 1
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex eec8bc39a6c89cd4
+@e97893213746b491 expr 2 nested:89
+_i
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex af7148c7da9f2806
+@d619f9dd20df1d17 expr 7 nested:90
+_i < 10
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 56757fc7ccc405cc
+@d82b8ae4a6877b93 assign1 12 nested:91
+_i := _i - 1
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex d1dccc6748571b58
+@6b18aa98d0cf9aaa expr 6 nested:93
+_i > 0
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 788af2f68f9ffb9e
+@be9caf7161dd4dcb expr 10 nested:96
+_i % 2 = 0
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex ee50dc951e0f9da5
+@2c7ed32858b29d5b expr 6 nested:100
+_i < 5
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 9b99edc2b38f07e4
+@a20dd10b4a9b3d4b sql 25 nested:102
+select * from conttesttbl
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex f2b993405126ace6
+@18c2668c58e862b6 expr 10 nested:103
+_r.v <= 20
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 5d7c08d2cffebcd2
+@6a6250e1920f65b9 expr 4 nested:104
+_r.v
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 6899ca9cc0b09ac5
+@4999849b8fea832f expr 27 nested:105
+'select * from conttesttbl'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 5acc5be4e1daf096
+@07d99f81a05093b9 expr 6 nested:110
+_i = 2
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex ee5631081aad8f48
+@81bbe4d099b5cdf0 assign1 7 nested:112
+_i := 1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex f5872ef9820ce075
+@8f15074c73ffd901 expr 7 nested:113
+_i <= 3
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 548d8e4729e1e9e6
+@52804da0264cfc3f expr 6 nested:116
+_i = 3
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex f3bbfd471d5ea24e
+@517b538f94a8fad9 sql 44 nested:117
+select * from conttesttbl order by v limit 1
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 9be9f8bb99f2f62c
+@acbade052d02af2d expr 46 nested:119
+'select * from conttesttbl order by v limit 1'
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 5e6d8add1b337916
+@cf2002d2938e3818 expr 6 nested:126
+_j = 2
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 2802b61fd3c1a144
+@bc957b2176e1c446 expr 2 nested:127
+_j
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 28efa15cd856eef1
+@1e4188f0801f66f7 sql 24 top:128
+select continue_test1();
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 1136d6a931ba6877
+@a7e9c84121b0215c sql 121 top:172
+create function continue_error1() returns void as $$
+begin
+    begin
+        continue;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex 3496385fa6807886
+@48cde4116c11b1c2 sql 113 top:173
+create function exit_error1() returns void as $$
+begin
+    begin
+        exit;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 71b2fd4ada86c04f
+@f628ff742d9ec905 sql 170 top:174
+create function continue_error2() returns void as $$
+begin
+    begin
+        loop
+            continue no_such_label;
+        end loop;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|169
+~lex f83ee66e963062d7
+@1b99d5a388b468ff sql 162 top:175
+create function exit_error2() returns void as $$
+begin
+    begin
+        loop
+            exit no_such_label;
+        end loop;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex 246d966be28f9813
+@32565b449ff6bda1 sql 190 top:176
+create function continue_error3() returns void as $$
+begin
+    <<begin_block1>>
+    begin
+        loop
+            continue begin_block1;
+        end loop;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|189
+~lex d84df5f31f8bc00a
+@422a89939fa07afa sql 233 top:177
+create function exit_block1() returns void as $$
+begin
+    <<begin_block1>>
+    begin
+        loop
+            exit begin_block1;
+            raise exception 'should not get here';
+        end loop;
+    end;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|232
+~lex 2840937260c7455d
+@0f0ab28d9991fc2c sql 21 top:178
+select exit_block1();
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 7d1661b6f49aadfc
+@e8e4a417a40f8619 sql 285 top:179
+create function end_label1() returns void as $$
+<<blbl>>
+begin
+  <<flbl1>>
+  for i in 1 .. 10 loop
+    raise notice 'i = %', i;
+    exit flbl1;
+  end loop flbl1;
+  <<flbl2>>
+  for j in 1 .. 10 loop
+    raise notice 'j = %', j;
+    exit flbl2;
+  end loop;
+end blbl;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|284
+~lex c2ce62f54961b0ac
+@c2a263d7b8b37493 sql 20 top:186
+select end_label1();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 8de9b95499ecc7de
+@65f8efe93e01f30c sql 132 top:193
+create function end_label2() returns void as $$
+begin
+  for _i in 1 .. 10 loop
+    exit;
+  end loop flbl1;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex f7e1e33acec6f1f0
+@3f117d235ade489d sql 172 top:196
+create function end_label3() returns void as $$
+<<outer_label>>
+begin
+  <<inner_label>>
+  for _i in 1 .. 10 loop
+    exit;
+  end loop outer_label;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|171
+~lex 7f04326ad78b5def
+@49fa4927e10a81b2 sql 154 top:199
+create function end_label4() returns void as $$
+<<outer_label>>
+begin
+  for _i in 1 .. 10 loop
+    exit;
+  end loop outer_label;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|153
+~lex 98badea9eff33c64
+@e7d74b421132a872 sql 280 top:202
+do $$
+begin
+for i in 1..10 loop
+  <<innerblock>>
+  begin
+    begin  -- unlabeled block
+      exit;
+      raise notice 'should not get here';
+    end;
+    raise notice 'should not get here, either';
+  end;
+  raise notice 'nor here';
+end loop;
+raise notice 'should get here';
+end$$;
+=ok
+~by pg
+~stmts DO|0|279
+~lex 88e91770f5882082
+@36153aec44de1c49 sql 332 top:207
+do $$
+<<outerblock>>
+begin
+  <<innerblock>>
+  begin
+    <<moreinnerblock>>
+    begin
+      begin  -- unlabeled block
+        exit innerblock;
+        raise notice 'should not get here';
+      end;
+      raise notice 'should not get here, either';
+    end;
+    raise notice 'nor here';
+  end;
+  raise notice 'should get here';
+end$$;
+=ok
+~by pg
+~stmts DO|0|331
+~lex 8f33b773e832d8a8
+@147f22b770c0a2ed sql 172 top:208
+do $$
+<<outerblock>>
+begin
+  <<innerblock>>
+  begin
+    exit outerblock;
+    raise notice 'should not get here';
+  end;
+  raise notice 'should not get here, either';
+end$$;
+=ok
+~by pg
+~stmts DO|0|171
+~lex 62c0e7cbdbe57de7
+@5361b17dc33c9394 sql 425 top:209
+do $$
+begin
+  <<outermostwhile>>
+  while 1 > 0 loop
+    <<outerwhile>>
+    while 1 > 0 loop
+      <<innerwhile>>
+      while 1 > 0 loop
+        exit;
+        raise notice 'should not get here';
+      end loop;
+      raise notice 'should get here';
+      exit outermostwhile;
+      raise notice 'should not get here, either';
+    end loop;
+    raise notice 'nor here';
+  end loop;
+  raise notice 'should get here, too';
+end$$;
+=ok
+~by pg
+~stmts DO|0|424
+~lex 729e23b214dc7c38
+@05df758422e21416 expr 5 nested:210
+1 > 0
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex e0e45234160180b0
+@a68a50fdcdb2f903 sql 248 top:216
+do $$
+begin
+  <<outerwhile>>
+  while 1 > 0 loop
+    while 1 > 0 loop
+      exit outerwhile;
+      raise notice 'should not get here';
+    end loop;
+    raise notice 'should not get here, either';
+  end loop;
+  raise notice 'should get here';
+end$$;
+=ok
+~by pg
+~stmts DO|0|247
+~lex 63e588cf066589b5
+@3fa0503c3418f573 sql 471 top:221
+do $$
+declare i int := 0;
+begin
+  <<outermostwhile>>
+  while i < 2 loop
+    raise notice 'outermostwhile, i = %', i;
+    i := i + 1;
+    <<outerwhile>>
+    while 1 > 0 loop
+      <<innerwhile>>
+      while 1 > 0 loop
+        continue outermostwhile;
+        raise notice 'should not get here';
+      end loop;
+      raise notice 'should not get here, either';
+    end loop;
+    raise notice 'nor here';
+  end loop;
+  raise notice 'out of outermostwhile, i = %', i;
+end$$;
+=ok
+~by pg
+~stmts DO|0|470
+~lex 85e7f96a460b71f3
+@e6f42a329edca9b4 expr 5 nested:224
+i < 2
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 08fb1bf7d6b71945
+@cc37b1991cb9b53d sql 212 top:237
+create function return_from_while() returns int language plpgsql as $$
+declare i int := 0;
+begin
+  while i < 10 loop
+    if i > 2 then
+      return i;
+    end if;
+    i := i + 1;
+  end loop;
+  return null;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|211
+~lex 8758f1a09d9b43d1
+@b5789cf0c42d8b51 expr 6 nested:240
+i < 10
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex d60223003b3734a1
+@981076a38f5b8f1a expr 5 nested:241
+i > 2
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex bb8c3b718d24ca29
+@dcab93dcc6036fda sql 27 top:244
+select return_from_while();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 10b141930933c0ce
+@3443109c6471f2f2 sql 869 top:249
+create function for_vect() returns void as $proc$
+<<lbl>>declare a integer; b varchar; c varchar; r record;
+begin
+  -- fori
+  for i in 1 .. 3 loop
+    raise notice '%', i;
+  end loop;
+  -- fore with record var
+  for r in select gs as aa, 'BB' as bb, 'CC' as cc from generate_series(1,4) gs loop
+    raise notice '% % %', r.aa, r.bb, r.cc;
+  end loop;
+  -- fore with single scalar
+  for a in select gs from generate_series(1,4) gs loop
+    raise notice '%', a;
+  end loop;
+  -- fore with multiple scalars
+  for a,b,c in select gs, 'BB','CC' from generate_series(1,4) gs loop
+    raise notice '% % %', a, b, c;
+  end loop;
+  -- using qualified names in fors, fore is enabled, disabled only for fori
+  for lbl.a, lbl.b, lbl.c in execute $$select gs, 'bb','cc' from generate_series(1,4) gs$$ loop
+    raise notice '% % %', a, b, c;
+  end loop;
+end;
+$proc$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|868
+~lex 4087e521f735cfca
+@f513ed08f2ad6740 sql 68 nested:257
+select gs as aa, 'BB' as bb, 'CC' as cc from generate_series(1,4) gs
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex b9c03df67c7547cc
+@c712d3e3cd7d8eb6 expr 4 nested:258
+r.aa
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex d274c5e42086f1da
+@09e48c9c74b13cdf expr 4 nested:259
+r.bb
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 7accf3f6f3f062aa
+@e3b12cb831625795 expr 4 nested:260
+r.cc
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 88d7d9a38a44dbe1
+@fd44036b69c54760 sql 38 nested:261
+select gs from generate_series(1,4) gs
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex b0d9ed72c1a952dc
+@ee98ac9fba3544b8 sql 49 nested:263
+select gs, 'BB','CC' from generate_series(1,4) gs
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 84c1b9ed6ac7af40
+@6a117e8f6754d2f4 expr 53 nested:267
+$$select gs, 'bb','cc' from generate_series(1,4) gs$$
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 7390bd57d1091c60
+@2732d076b96155e2 sql 18 top:271
+select for_vect();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex d5d9f4e393c10c71
+@faef4b2b6088cd2e sql 49 nested:286
+select gs, 'bb','cc' from generate_series(1,4) gs
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 7eb109d7e6d9009c
+@01aa5eaabbd6e14b sql 389 top:290
+create or replace function case_test(bigint) returns text as $$
+declare a int = 10;
+        b int = 1;
+begin
+  case $1
+    when 1 then
+      return 'one';
+    when 2 then
+      return 'two';
+    when 3,4,3+5 then
+      return 'three, four or eight';
+    when a then
+      return 'ten';
+    when a+b, a+b+1 then
+      return 'eleven, twelve';
+  end case;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|388
+~lex af16f685fa608954
+@7dca07ae63d95aaa expr 5 nested:297
+'one'
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 40000d920a4b87ee
+@7bbeea779f3ff8dc expr 5 nested:299
+'two'
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex bc0ff01eafc57653
+@66907f32ac8721d3 expr 7 nested:300
+3,4,3+5
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 420a89f8f23820d6
+@77a3d389db615020 expr 22 nested:301
+'three, four or eight'
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex e501872ca3a6126f
+@2beb090b19c0318f expr 5 nested:303
+'ten'
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 0bc1a10c22b10318
+@cba1468a8fb24c46 expr 10 nested:304
+a+b, a+b+1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex f6d5ab60b42af9b2
+@0194b65a923f5dbb expr 16 nested:305
+'eleven, twelve'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex bfa5fe49bf13ce2b
+@8716440063028485 sql 20 top:306
+select case_test(1);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex edcadcf010de8daa
+@91756cb059c1ba77 expr 29 nested:310
+"__Case__Variable_4__" IN (1)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 81103a07419e5212
+@6b49168dc1c2bfa0 sql 20 top:312
+select case_test(2);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 56057e66b2275a94
+@966949bb318043db expr 29 nested:313
+"__Case__Variable_4__" IN (2)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 191158d5ea69018e
+@94075311443560a2 sql 20 top:315
+select case_test(3);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex e02add845291db4c
+@e4b41a94a669b52a expr 35 nested:316
+"__Case__Variable_4__" IN (3,4,3+5)
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 81298dc538a7da39
+@d25a4ef59cf1e645 sql 20 top:318
+select case_test(4);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 307792bfa218c890
+@317fb7ce602ed177 sql 20 top:319
+select case_test(5);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 0edd39ca833ab97f
+@a852049aa371d48b expr 29 nested:320
+"__Case__Variable_4__" IN (a)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 5b5875860bbe4f51
+@7cc3c40f96c7695a expr 38 nested:321
+"__Case__Variable_4__" IN (a+b, a+b+1)
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 9690a9798c85406f
+@6ddda57eb61b7be6 sql 20 top:322
+select case_test(8);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex a16ab52926053aef
+@05d7e498360593d3 sql 21 top:323
+select case_test(10);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex ed03bba163637969
+@41c1c7aa11538ce9 sql 21 top:325
+select case_test(11);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex a76ffe37befd1f75
+@8f91bf86eb3b5466 sql 21 top:327
+select case_test(12);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex c2d14be726ff0db0
+@9d1a6443f296fc72 sql 21 top:328
+select case_test(13);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 67f7cd511265ec99
+@ebf3903636908452 sql 220 top:329
+create or replace function catch() returns void as $$
+begin
+  raise notice '%', case_test(6);
+exception
+  when case_not_found then
+    raise notice 'caught case_not_found % %', SQLSTATE, SQLERRM;
+end
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|219
+~lex 399cdee034ff8986
+@6df717c542382116 expr 12 nested:330
+case_test(6)
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 45a5bca31cd8443c
+@16d1f9727b4a8760 expr 8 nested:331
+SQLSTATE
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 1a69aa0c5826859a
+@2fef77f226c74f48 sql 15 top:333
+select catch();
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 378457434526cad3
+@3c5bc9e946a79458 sql 264 top:337
+create or replace function case_test(bigint) returns text as $$
+declare a int = 10;
+begin
+  case
+    when $1 = 1 then
+      return 'one';
+    when $1 = a + 2 then
+      return 'twelve';
+    else
+      return 'other';
+  end case;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|263
+~lex c8be842ff5048179
+@acd72426c37cbd99 expr 6 nested:340
+$1 = 1
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 6857f35646f01173
+@44e3d7112f667e3c expr 10 nested:342
+$1 = a + 2
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 276e9e77c9de9731
+@20d07f0a72f6be63 expr 8 nested:343
+'twelve'
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 2cd5a045d21fe40d
+@b68b55a19f5e46f9 expr 7 nested:344
+'other'
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 09296cf4fbec4996
+@9ebc48a705471965 sql 217 top:355
+create or replace function case_comment(int) returns text as $$
+begin
+  case $1
+    when 1 -- comment before THEN
+      then return 'one';
+    else
+      return 'other';
+  end case;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|216
+~lex 1d0b3630e78139c6
+@cfa37fffb2cf3aa2 sql 23 top:360
+select case_comment(1);
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex a91aa3889a95b6d1
+@2534eaae53da4be7 expr 29 nested:362
+"__Case__Variable_2__" IN (1)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex d618fa7633ad570d

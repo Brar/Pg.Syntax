@@ -1,0 +1,280 @@
+#pgo v1 source=capture:pg_regress/tid
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d9f489c132075f88 sql 122 top:1
+SELECT
+  '(0,0)'::tid as tid00,
+  '(0,1)'::tid as tid01,
+  '(-1,0)'::tid as tidm10,
+  '(4294967295,65535)'::tid as tidmax;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex ad5d164fddb3eadb
+@24c146d9bce9358c sql 29 top:2
+SELECT '(4294967296,1)'::tid;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 98b38d53c8a5f1b7
+@8d8415c30bcd5359 sql 24 top:3
+SELECT '(1,65536)'::tid;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e6e34ac818ebee25
+@f366ad926e988d68 sql 39 top:4
+SELECT pg_input_is_valid('(0)', 'tid');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 2e55117dfa65908b
+@eee2bf3ecd1cada4 sql 48 top:6
+SELECT * FROM pg_input_error_info('(0)', 'tid');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4a4f6bb177a18001
+@ce079de32614b0c8 sql 42 top:8
+SELECT pg_input_is_valid('(0,-1)', 'tid');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex ba019964d5f1c15e
+@040f09ade23809ca sql 51 top:10
+SELECT * FROM pg_input_error_info('(0,-1)', 'tid');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex bff9b93563ac84ca
+@5fba5987144c03fc sql 57 top:12
+SELECT tid_block('(0,0)'::tid), tid_offset('(0,0)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex a49d84143636c5ff
+@b9bd4de12ee4b514 sql 57 top:13
+SELECT tid_block('(0,1)'::tid), tid_offset('(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex e319530dda084198
+@afe7c15b332ca2b4 sql 59 top:14
+SELECT tid_block('(42,7)'::tid), tid_offset('(42,7)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3104b67ed71c2f6e
+@c9110b785e5aadfb sql 83 top:15
+SELECT tid_block('(4294967295,65535)'::tid), tid_offset('(4294967295,65535)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 17de91270d83d39a
+@aeb15879f413bc06 sql 32 top:16
+SELECT tid_block('(-1,0)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex f5ea9c8ad0204dc1
+@8fb02540146286e9 sql 51 top:17
+SELECT tid_block(NULL::tid), tid_offset(NULL::tid);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 59458d37796b4351
+@c85ccba014242d5b sql 201 top:18
+SELECT t, tid_block(t), tid_offset(t),
+       format('(%s,%s)', tid_block(t), tid_offset(t))::tid = t AS roundtrip_ok
+FROM (VALUES ('(0,0)'::tid), ('(1,42)'::tid), ('(4294967295,65535)'::tid)) AS v(t);
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 1f0c58bf4848ea08
+@91c587432d89a1f0 sql 29 top:19
+CREATE TABLE tid_tab (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 5756757ffc52c1a5
+@ba3dca5b4657d5f8 sql 36 top:20
+INSERT INTO tid_tab VALUES (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 32d9caa6c011a858
+@ec22389657171ba7 sql 30 top:21
+SELECT min(ctid) FROM tid_tab;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 893944e695254c8c
+@fa2d90cb17ac565a sql 30 top:22
+SELECT max(ctid) FROM tid_tab;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex b3218ffbaf47a125
+@913b878668af016f sql 60 top:23
+SELECT ctid, tid_block(ctid), tid_offset(ctid) FROM tid_tab;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 010fce3511d66a58
+@ec5ec0fc5f4627e7 sql 76 top:24
+SELECT ctid FROM tid_tab WHERE tid_block(ctid) = 0 AND tid_offset(ctid) = 1;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 119a3dcd9e61ed03
+@1e84558679714565 sql 17 top:25
+TRUNCATE tid_tab;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|16
+~lex d635961438024758
+@41fe7f1d21b28914 sql 62 top:26
+CREATE MATERIALIZED VIEW tid_matview AS SELECT a FROM tid_tab;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|61
+~lex 964ea7b7d267cfe4
+@cda2a46e18c7e818 sql 51 top:27
+SELECT currtid2('tid_matview'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 21a2afce7ca964bf
+@1cc44cf0e87ba88a sql 31 top:28
+INSERT INTO tid_tab VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 3709760e08f5037d
+@332373a847af49d8 sql 38 top:29
+REFRESH MATERIALIZED VIEW tid_matview;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|37
+~lex 86282c1a95858f3b
+@fe0d5128e96863ad sql 35 top:31
+DROP MATERIALIZED VIEW tid_matview;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|34
+~lex 1f37eec0949f2b0e
+@699a8ff570def2aa sql 24 top:33
+CREATE SEQUENCE tid_seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|23
+~lex b09c23814c1bb378
+@4322b6854a487aea sql 47 top:34
+SELECT currtid2('tid_seq'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 811442158a107699
+@eeae19578954716d sql 22 top:35
+DROP SEQUENCE tid_seq;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|21
+~lex 5a376d615c118fb4
+@07a298f5f1ea6c03 sql 35 top:36
+CREATE INDEX tid_ind ON tid_tab(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 821984f171ae4e55
+@63c020b876cb2e65 sql 47 top:37
+SELECT currtid2('tid_ind'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 4cf5b01b3a89c4ea
+@837c9415fc1aae4b sql 19 top:38
+DROP INDEX tid_ind;
+=ok
+~by pg
+~stmts DROP INDEX|0|18
+~lex 06604c75aed70a66
+@88548731683b38d9 sql 53 top:39
+CREATE TABLE tid_part (a int) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 25ec910f8e19ba9d
+@a838766e9aff3148 sql 48 top:40
+SELECT currtid2('tid_part'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 20b2502a110e43d3
+@05bb63dc61463aa2 sql 20 top:41
+DROP TABLE tid_part;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 334a7d367de5715f
+@23e47e74ac6aa2e6 sql 54 top:42
+CREATE VIEW tid_view_no_ctid AS SELECT a FROM tid_tab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|53
+~lex 080fcdda5c9136f8
+@1a0fe04191a3391a sql 56 top:43
+SELECT currtid2('tid_view_no_ctid'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex d73469af0c283d90
+@7c2d5bf5964124de sql 27 top:44
+DROP VIEW tid_view_no_ctid;
+=ok
+~by pg
+~stmts DROP VIEW|0|26
+~lex 69ca472cb735fa54
+@a4bb00287deb5b3a sql 62 top:45
+CREATE VIEW tid_view_with_ctid AS SELECT ctid, a FROM tid_tab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|61
+~lex 61bcdb965a5c1f75
+@105d28a0dc04f3e6 sql 58 top:46
+SELECT currtid2('tid_view_with_ctid'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 7c423dabb0645e31
+@267f9c4553a82fa8 sql 29 top:49
+DROP VIEW tid_view_with_ctid;
+=ok
+~by pg
+~stmts DROP VIEW|0|28
+~lex a06c6fdc2d449f41
+@ca4367a379ce1a6f sql 59 top:51
+CREATE VIEW tid_view_fake_ctid AS SELECT 1 AS ctid, 2 AS a;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex 764e85cac29b0bde
+@84253d93bb8049a5 sql 58 top:52
+SELECT currtid2('tid_view_fake_ctid'::text, '(0,1)'::tid);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b0f63d3e28016b41
+@8a0222b07a04b083 sql 29 top:53
+DROP VIEW tid_view_fake_ctid;
+=ok
+~by pg
+~stmts DROP VIEW|0|28
+~lex 2449462c7cade103
+@45c5bee71863df29 sql 27 top:54
+DROP TABLE tid_tab CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex ca5738cb76b93ce4

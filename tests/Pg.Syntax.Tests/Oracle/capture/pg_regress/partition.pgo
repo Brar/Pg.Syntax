@@ -1,0 +1,497 @@
+#pgo v1 source=capture:pg_regress/partition
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f460079622ced862 sql 105 top:1
+create function mydouble(int) returns int strict immutable parallel safe
+begin atomic select $1 * 2; end;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex cbd32fb869111bb5
+@47d31ad287a6737b sql 42 top:2
+create collation mycollation from "POSIX";
+=ok
+~by pg
+~stmts CREATE COLLATION|0|41
+~lex 0fdc07a043088687
+@50fa4263e3068eb8 sql 85 top:3
+create table pt (category int, sdata seg, tdata text)
+  partition by list (category);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex 8776793bcf9653f3
+@e5f98ef43380b7e5 sql 54 top:4
+create table pt12 partition of pt for values in (1,2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 0e2b46db345b8aee
+@6039530e3ec41d6e sql 47 top:5
+insert into pt values(1, '0 .. 1'::seg, 'zed');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 520ba642251739ef
+@64cc0cf603b321a4 sql 51 top:6
+create index pti1 on pt ((mydouble(category) + 1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|50
+~lex 403f903b3d6a0b83
+@b56ce25cd5401dae sql 40 top:7
+create index pti2 on pt (sdata seg_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex d8ed34d2d55a1616
+@baf0f4eb67a224bf sql 52 top:8
+create index pti3 on pt (tdata collate mycollation);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex b5ebcdd1f89607a6
+@2bf388f4e9db6d8a sql 54 top:9
+create table pt34 partition of pt for values in (3,4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 0cbc563d039861b0
+@2d3c13bd4d8daefb sql 48 top:10
+insert into pt values(4, '-1 .. 1'::seg, 'foo');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 77e430035101e7e3
+@12d79971b07b3eae sql 307 top:11
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(pt)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|306
+~lex 3f8ab0b81477ade1
+@c6bdd0021dd4f540 sql 648 top:12
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '243857';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 9e835d95ccc13ba7
+@abf35e1fcf74f5da sql 786 top:13
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '243857' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 49d11e4f4ff5ac28
+@e7828e011fc9e844 sql 112 top:14
+/* Get partitioning information for this table */
+SELECT pg_catalog.pg_get_partkeydef('243857'::pg_catalog.oid);
+=ok
+~by pg
+~stmts SELECT|50|111
+~lex bc1fd5a9df1df240
+@279032448fe12138 sql 615 top:15
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '243857' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex 568e98fda44ccbef
+@0088787ec639ef87 sql 415 top:16
+/* Get foreign key constraints for this table */
+SELECT conrelid = '243857'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('243857')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex d5ff6609db9d1896
+@0b1a0ce4de3de7c1 sql 403 top:17
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('243857')
+                     UNION ALL VALUES ('243857'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex e9a98707e22459a0
+@558bb1ce1e3a87f2 sql 580 top:18
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '243857' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 564b0f20e3a7cd2f
+@cec487b287b6b5a6 sql 429 top:19
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '243857'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 9fa67f1c6fe3738d
+@e670bcc7215ad645 sql 1293 top:20
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='243857' and pg_catalog.pg_relation_is_publishable('243857')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '243857'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('243857')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '243857' OR pr.prrelid = pg_catalog.pg_partition_root('243857')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex f62a5578d78d43ae
+@83b1f9c60c06febf sql 267 top:21
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '243857' OR pr.prrelid = pg_catalog.pg_partition_root('243857'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex e5382fd70c6931e9
+@acb63720319ea9fc sql 357 top:22
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '243857'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex a4145b04201cf43e
+@363c5b21ebe94c08 sql 237 top:23
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '243857'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 4264a28c9e29f474
+@cadd91fc4c5f5d13 sql 350 top:24
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '243857'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 26e50f9c60eafffd
+@d54f27f543030533 sql 309 top:25
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(pt12)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|308
+~lex 6c59df557688c499
+@7a5f0e2c9631e0db sql 648 top:26
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '243860';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex af3bc7dd39b8c505
+@bdd562a81acf00cb sql 786 top:27
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '243860' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex cf81a9eb82a1ee02
+@faef1067f92c0413 sql 313 top:28
+/* Get partitioning information for this partition */
+SELECT inhparent::pg_catalog.regclass,
+  pg_catalog.pg_get_expr(c.relpartbound, c.oid),
+  inhdetachpending,
+  pg_catalog.pg_get_partition_constraintdef(c.oid)
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_inherits i ON c.oid = inhrelid
+WHERE c.oid = '243860';
+=ok
+~by pg
+~stmts SELECT|54|312
+~lex 75706a45c34eb194
+@54e943ff3137e701 sql 615 top:29
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '243860' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex 78bf7cf8f5edcfff
+@be39f4bfe185c962 sql 415 top:30
+/* Get foreign key constraints for this table */
+SELECT conrelid = '243860'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('243860')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex 5c260e246810cc82
+@3319490d4835e9bc sql 403 top:31
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('243860')
+                     UNION ALL VALUES ('243860'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 1e2f4bd5d8159310
+@53016f030c5c4c28 sql 580 top:32
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '243860' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 6efc5382a2858808
+@71ea7319f2a68ec9 sql 429 top:33
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '243860'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex a24202dd16e728be
+@ef69d03fdf69c42b sql 1293 top:34
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='243860' and pg_catalog.pg_relation_is_publishable('243860')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '243860'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('243860')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '243860' OR pr.prrelid = pg_catalog.pg_partition_root('243860')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 01ec4eca4ef30438
+@c04d2956df453e60 sql 267 top:35
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '243860' OR pr.prrelid = pg_catalog.pg_partition_root('243860'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex e84840566efb3b1a
+@5f9d25072493bf46 sql 357 top:36
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '243860'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 3944cd1292e4f8b3
+@389d0324c3e0d0f1 sql 237 top:37
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '243860'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 2c727784d0b3ad23
+@eb976bc05de61add sql 350 top:38
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '243860'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 0fab08977dc5785d

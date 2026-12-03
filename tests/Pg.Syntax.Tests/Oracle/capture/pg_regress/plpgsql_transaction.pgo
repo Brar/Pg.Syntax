@@ -1,0 +1,1129 @@
+#pgo v1 source=capture:pg_regress/plpgsql_transaction
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@4eb66dbc3fcbe0d0 sql 268 top:2
+CREATE PROCEDURE transaction_test1(x int, y text)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    FOR i IN 0..x LOOP
+        INSERT INTO test1 (a, b) VALUES (i, y);
+        IF i % 2 = 0 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+    END LOOP;
+END
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|267
+~lex 4d30a96839376714
+@8c40521c0cdd411b sql 38 nested:5
+INSERT INTO test1 (a, b) VALUES (i, y)
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex e8a436b7da207a10
+@5cdd43df63b45909 expr 9 nested:6
+i % 2 = 0
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 99df4bc4de00692a
+@788eb4f75eeffc60 sql 33 top:7
+CALL transaction_test1(9, 'foo');
+=ok
+~by pg
+~stmts CALL|0|32
+~lex d7b0b221883eab44
+@94d21ff55f536c1b sql 212 top:14
+DO
+LANGUAGE plpgsql
+$$
+BEGIN
+    FOR i IN 0..9 LOOP
+        INSERT INTO test1 (a) VALUES (i);
+        IF i % 2 = 0 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+    END LOOP;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|211
+~lex e5aeef3e710bc815
+@045ce3572faeafcd sql 32 nested:17
+INSERT INTO test1 (a) VALUES (i)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 096eea116aef2f6c
+@7979c3dea94d0ff3 sql 18 top:24
+START TRANSACTION;
+=ok
+~by pg
+~stmts START TRANSACTION|0|17
+~lex b7f0988331cc501e
+@2d0421bba2a80028 sql 35 top:25
+CALL transaction_test1(9, 'error');
+=ok
+~by pg
+~stmts CALL|0|34
+~lex a24a633f44a93f93
+@96e2e8764c7d950f sql 44 top:28
+DO LANGUAGE plpgsql $$ BEGIN COMMIT; END $$;
+=ok
+~by pg
+~stmts DO|0|43
+~lex fbf965897cde1f36
+@af29caf5a402d8f5 sql 274 top:31
+CREATE FUNCTION transaction_test2() RETURNS int
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    FOR i IN 0..9 LOOP
+        INSERT INTO test1 (a) VALUES (i);
+        IF i % 2 = 0 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+    END LOOP;
+    RETURN 1;
+END
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|273
+~lex 6ff4e91666385a7b
+@a2c0d11cd8e2454b sql 27 top:37
+SELECT transaction_test2();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 98b572d586f8b9c4
+@8716db7435d17dd6 sql 139 top:43
+CREATE FUNCTION transaction_test3() RETURNS int
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL transaction_test1(9, 'error');
+    RETURN 1;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex 265f2634d813bc00
+@7d24f688ce2d6381 sql 34 nested:44
+CALL transaction_test1(9, 'error')
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 6623a437e96d7cec
+@bdce140d32f9bbb2 sql 27 top:46
+SELECT transaction_test3();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex a99114adf448a25b
+@9b97742070040cb4 sql 160 top:49
+CREATE FUNCTION transaction_test4() RETURNS int
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    EXECUTE 'DO LANGUAGE plpgsql $x$ BEGIN COMMIT; END $x$';
+    RETURN 1;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 056023c36d95161d
+@6d218b49ec25a113 expr 47 nested:50
+'DO LANGUAGE plpgsql $x$ BEGIN COMMIT; END $x$'
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 5f4a25606484a990
+@681ad3d569a6fce7 sql 27 top:52
+SELECT transaction_test4();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 87bdfe93b79e7e2b
+@0fea1dfb78b2541f sql 45 nested:54
+DO LANGUAGE plpgsql $x$ BEGIN COMMIT; END $x$
+=ok
+~by pg
+~stmts DO|0|45
+~lex 59f9910faaca49f0
+@155c1d4e9051fa27 sql 105 top:55
+CREATE PROCEDURE transaction_test5()
+LANGUAGE plpgsql
+SET work_mem = 555
+AS $$
+BEGIN
+    COMMIT;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|104
+~lex e01003148760bfa9
+@eee4a253e539e6d4 sql 25 top:56
+CALL transaction_test5();
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 42a29a81c2512dd3
+@f1386a422b2f97f8 sql 104 top:57
+CREATE PROCEDURE transaction_test5b()
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    COMMIT;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|103
+~lex 7c3576f5a0e16f63
+@6f71cf0bc8b9450a sql 26 top:58
+CALL transaction_test5b();
+=ok
+~by pg
+~stmts CALL|0|25
+~lex 1807179ec7bde467
+@e49e728eb1736bac sql 114 top:60
+CREATE PROCEDURE transaction_test6(c text)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL transaction_test1(9, c);
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|113
+~lex 874a20b890a5df77
+@7d58842d5021225b sql 28 nested:61
+CALL transaction_test1(9, c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex 9daeb93b526cf8ff
+@258b4f6692573b6f sql 30 top:62
+CALL transaction_test6('bar');
+=ok
+~by pg
+~stmts CALL|0|29
+~lex 9fbfbda6fb76ff8a
+@77bcb74d76482a2c sql 133 top:66
+CREATE PROCEDURE transaction_test7()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DO 'BEGIN CALL transaction_test1(9, $x$baz$x$); END;';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|132
+~lex 298ea35a87118b4a
+@737dc324dfabc8d1 sql 53 nested:67
+DO 'BEGIN CALL transaction_test1(9, $x$baz$x$); END;'
+=ok
+~by pg
+~stmts DO|0|53
+~lex 69234ff9aac60613
+@87c38f5d69c606c8 sql 25 top:68
+CALL transaction_test7();
+=ok
+~by pg
+~stmts CALL|0|24
+~lex d838da3e44200c8a
+@7ee806a827a2a63b sql 36 nested:70
+CALL transaction_test1(9, $x$baz$x$)
+=ok
+~by pg
+~stmts CALL|0|36
+~lex 7200316089164c92
+@a541bed08bbf789e sql 127 top:73
+CREATE PROCEDURE transaction_test8()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    EXECUTE 'CALL transaction_test1(10, $x$baz$x$)';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|126
+~lex a3fa33875ba87c19
+@14cb008c0169824a expr 39 nested:74
+'CALL transaction_test1(10, $x$baz$x$)'
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d0700997825e06cd
+@eebe67bb72635d29 sql 25 top:75
+CALL transaction_test8();
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 522c6d9c5d3d31ec
+@f20d9d07e51041bf sql 37 nested:77
+CALL transaction_test1(10, $x$baz$x$)
+=ok
+~by pg
+~stmts CALL|0|37
+~lex 6a83e7e1c7882d36
+@db25e91335773415 sql 27 top:78
+CREATE TABLE test2 (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 8f1250ff9dcdcb6d
+@f12f7f5d74fefbcc sql 49 top:79
+INSERT INTO test2 VALUES (0), (1), (2), (3), (4);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 0f03c9ea13d86ca7
+@6977d47f843aea1d sql 182 top:81
+DO LANGUAGE plpgsql $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM test2 ORDER BY x LOOP
+        INSERT INTO test1 (a) VALUES (r.x);
+        COMMIT;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|181
+~lex fb3c2951eb9aabbf
+@4c472427d1fe2a0e sql 30 nested:83
+SELECT * FROM test2 ORDER BY x
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 26c9324d4c8578af
+@bc20035c29f01f2f sql 34 nested:84
+INSERT INTO test1 (a) VALUES (r.x)
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex a9559bf0cc5841a6
+@a377e2d1b10b8422 sql 25 top:88
+SELECT * FROM pg_cursors;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c50db746c76d535d
+@5c310a0ed061c4e0 sql 189 top:90
+DO LANGUAGE plpgsql $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM test2 ORDER BY x LOOP
+        INSERT INTO test1 (a) VALUES (12/(r.x-2));
+        COMMIT;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|188
+~lex a11128b94104a756
+@1b110fecd292a535 sql 41 nested:93
+INSERT INTO test1 (a) VALUES (12/(r.x-2))
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 295de7d82ad169ce
+@e271ad0076361966 sql 184 top:99
+DO LANGUAGE plpgsql $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM test2 ORDER BY x LOOP
+        INSERT INTO test1 (a) VALUES (r.x);
+        ROLLBACK;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|183
+~lex e8ab46defcdf983b
+@278895e1502eeef0 sql 265 top:108
+DO LANGUAGE plpgsql $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM test2 ORDER BY x LOOP
+        INSERT INTO test1 (a) VALUES (r.x);
+        IF r.x % 2 = 0 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|264
+~lex 52bf44257407b9b1
+@fa24cc32b84b7fed expr 11 nested:112
+r.x % 2 = 0
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 58895856ed17d68a
+@0bbaa10ba396f5bd sql 192 top:119
+DO LANGUAGE plpgsql $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN UPDATE test2 SET x = x * 2 RETURNING x LOOP
+        INSERT INTO test1 (a) VALUES (r.x);
+        ROLLBACK;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|191
+~lex 4ce1e77aa8252be5
+@0bbd430f07efd888 sql 38 nested:121
+UPDATE test2 SET x = x * 2 RETURNING x
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex 28bba0c3a0811aff
+@4bfaf96a8b3c65dd sql 20 top:126
+SELECT * FROM test2;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex bb777f024ff0bc77
+@3be0a469b9ba4a4a sql 59 top:129
+INSERT INTO test1 VALUES (1,'one'), (2,'two'), (3,'three');
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex 664901683248a277
+@8b4f91656efdece4 sql 217 top:130
+DO LANGUAGE plpgsql $$
+DECLARE
+    l_cur CURSOR FOR SELECT a FROM test1 ORDER BY 1 FOR UPDATE;
+BEGIN
+    FOR r IN l_cur LOOP
+      UPDATE test1 SET b = b || ' ' || b WHERE a = r.a;
+      COMMIT;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|216
+~lex 9b34cdc7f6f24aec
+@89a87926384d83a8 sql 41 nested:131
+SELECT a FROM test1 ORDER BY 1 FOR UPDATE
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 93cf9c53067f4fc5
+@e3ed87d81b066158 sql 48 nested:132
+UPDATE test1 SET b = b || ' ' || b WHERE a = r.a
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex 09733f5e9e12a06f
+@83c103d275788d2b sql 188 top:139
+DO LANGUAGE plpgsql $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT a FROM test1 FOR UPDATE LOOP
+      UPDATE test1 SET b = b || ' ' || b WHERE a = r.a;
+      COMMIT;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|187
+~lex 42ee279a8877b112
+@01cc58c27640a011 sql 30 nested:141
+SELECT a FROM test1 FOR UPDATE
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 0564872ab655d24d
+@9e9ae3711b6f5ce3 sql 275 top:148
+DO LANGUAGE plpgsql $$
+BEGIN
+    BEGIN
+        INSERT INTO test1 (a) VALUES (1);
+        COMMIT;
+        INSERT INTO test1 (a) VALUES (1/0);
+        COMMIT;
+    EXCEPTION
+        WHEN division_by_zero THEN
+            RAISE NOTICE 'caught division_by_zero';
+    END;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|274
+~lex b20a4858cee8aa2c
+@4447b83757913d3a sql 32 nested:149
+INSERT INTO test1 (a) VALUES (1)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex bfd834b4920128cb
+@6a4b666bcf5426b6 sql 34 nested:150
+INSERT INTO test1 (a) VALUES (1/0)
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 8c3243a6d210aef4
+@b3784a85d00108c9 sql 279 top:154
+DO LANGUAGE plpgsql $$
+BEGIN
+    BEGIN
+        INSERT INTO test1 (a) VALUES (1);
+        ROLLBACK;
+        INSERT INTO test1 (a) VALUES (1/0);
+        ROLLBACK;
+    EXCEPTION
+        WHEN division_by_zero THEN
+            RAISE NOTICE 'caught division_by_zero';
+    END;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|278
+~lex d3ab91be2a221534
+@d2a60e125de2f663 sql 360 top:160
+DO LANGUAGE plpgsql $$
+BEGIN
+    FOR i IN 1..10 LOOP
+      BEGIN
+        INSERT INTO test1 VALUES (i, 'good');
+        INSERT INTO test1 VALUES (i/0, 'bad');
+      EXCEPTION
+        WHEN division_by_zero THEN
+            INSERT INTO test1 VALUES (i, 'exception');
+            IF (i % 3) > 0 THEN COMMIT; ELSE ROLLBACK; END IF;
+      END;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|359
+~lex d71f3c8f5c07e4e8
+@e92f36b352990b77 sql 36 nested:163
+INSERT INTO test1 VALUES (i, 'good')
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex de6083ff3ad5e4ba
+@6d9a3fd7c328f4c0 sql 37 nested:164
+INSERT INTO test1 VALUES (i/0, 'bad')
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 24055bb9c0908f99
+@b312d824c545a859 sql 41 nested:165
+INSERT INTO test1 VALUES (i, 'exception')
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 0177d96e15eed4a9
+@48dc8ab881c787a9 expr 11 nested:166
+(i % 3) > 0
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 4e1fd8ccf04b7a58
+@0676b7df983963b5 sql 33 top:174
+CREATE TEMP TABLE test4(f1 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 9031b6add03358e5
+@e020b262ef8d03a4 sql 55 top:175
+ALTER TABLE test4 ALTER COLUMN f1 SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 19e5d5867e8cf456
+@d832c55d3a0d7c82 sql 47 top:176
+INSERT INTO test4 SELECT repeat('xyzzy', 2000);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 959332fa67c7a82d
+@81ff9feadd7cd43d sql 97 top:177
+CREATE FUNCTION data_source(i int) RETURNS TEXT LANGUAGE sql
+AS 'select f1 from test4' IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex eb9309644b817b86
+@672e006b7b62bfbb sql 20 nested:178
+select f1 from test4
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 1012c30951c17216
+@ce20bb90ec97f8e1 sql 148 top:179
+DO $$
+declare x text;
+begin
+  for i in 1..3 loop
+    x := data_source(i);
+    commit;
+  end loop;
+  raise notice 'length(x) = %', length(x);
+end $$;
+=ok
+~by pg
+~stmts DO|0|147
+~lex c370bc8d4d03b57c
+@30807ac8f9202a13 assign1 19 nested:183
+x := data_source(i)
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex f5b96b6b8c237d28
+@bc7b0212fa3742e2 sql 279 top:191
+DO LANGUAGE plpgsql $$
+declare
+  c test1 := row(42, 'hello');
+  r bool;
+begin
+  for i in 1..3 loop
+    r := c is not null;
+    raise notice 'r = %', r;
+    commit;
+  end loop;
+  for i in 1..3 loop
+    r := c is null;
+    raise notice 'r = %', r;
+    rollback;
+  end loop;
+end
+$$;
+=ok
+~by pg
+~stmts DO|0|278
+~lex 1eeb64f564693f12
+@116d7a45825f20d7 type 6 nested:192
+test1 
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex ff9675b7529e98fa
+@14df17529d8bcb88 expr 16 nested:193
+row(42, 'hello')
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 213c3d109809318e
+@881fb87460138a9f assign1 18 nested:197
+r := c is not null
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 5f61ce4bdec1d9f7
+@c97e5a981568c9db assign1 14 nested:201
+r := c is null
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex fcdbd91856fd7e49
+@6f994b7b3a083db4 sql 313 top:212
+DO LANGUAGE plpgsql $$
+BEGIN
+    CREATE TABLE test3 (y int UNIQUE DEFERRABLE INITIALLY DEFERRED);
+    COMMIT;
+    INSERT INTO test3 (y) VALUES (1);
+    COMMIT;
+    INSERT INTO test3 (y) VALUES (1);
+    INSERT INTO test3 (y) VALUES (2);
+    COMMIT;
+    INSERT INTO test3 (y) VALUES (3);  -- won't get here
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|312
+~lex dc37298adcf71a9e
+@2a2949517493ce8d sql 63 nested:213
+CREATE TABLE test3 (y int UNIQUE DEFERRABLE INITIALLY DEFERRED)
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 20e1314196715e72
+@4b2846e682a524cd sql 32 nested:214
+INSERT INTO test3 (y) VALUES (1)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 9f4a4a03a479b308
+@5173c10ab8098f4b sql 32 nested:216
+INSERT INTO test3 (y) VALUES (2)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex a58fb2e930925d10
+@511ec9ce9b244fe9 sql 32 nested:217
+INSERT INTO test3 (y) VALUES (3)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 3c261263379d6025
+@4c0325fc10edee11 sql 20 top:222
+SELECT * FROM test3;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 184de40ff10a110b
+@b0f192ed6a9cfa0e sql 241 top:223
+CREATE PROCEDURE cursor_fail_during_commit()
+ LANGUAGE plpgsql
+AS $$
+  DECLARE id int;
+  BEGIN
+    FOR id IN SELECT 1/(x-1000) FROM generate_series(1,1000) x LOOP
+        INSERT INTO test1 VALUES(id);
+        COMMIT;
+    END LOOP;
+  END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|240
+~lex f743784328537c36
+@bf966ecf6bd6e46a sql 48 nested:225
+SELECT 1/(x-1000) FROM generate_series(1,1000) x
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 5000ba78f5f3afc9
+@14cd0d7c95784e7e sql 28 nested:226
+INSERT INTO test1 VALUES(id)
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex 8c72c8e2e476022a
+@8cc88755f336a740 sql 33 top:228
+CALL cursor_fail_during_commit();
+=ok
+~by pg
+~stmts CALL|0|32
+~lex eefc809f45e64fb1
+@cb43c6bf86c2653e sql 27 top:231
+SELECT count(*) FROM test1;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex feab1b1871719234
+@7994c1ddae51cf2a sql 245 top:232
+CREATE PROCEDURE cursor_fail_during_rollback()
+ LANGUAGE plpgsql
+AS $$
+  DECLARE id int;
+  BEGIN
+    FOR id IN SELECT 1/(x-1000) FROM generate_series(1,1000) x LOOP
+        INSERT INTO test1 VALUES(id);
+        ROLLBACK;
+    END LOOP;
+  END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|244
+~lex c7c833dae0c050f9
+@88b72f2f73306388 sql 35 top:237
+CALL cursor_fail_during_rollback();
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 11c71f1b9bc2d280
+@d68f5676bf697b9c sql 407 top:241
+DO LANGUAGE plpgsql $$
+BEGIN
+    PERFORM 1;
+    RAISE INFO '%', current_setting('transaction_isolation');
+    COMMIT;
+    SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+    PERFORM 1;
+    RAISE INFO '%', current_setting('transaction_isolation');
+    COMMIT;
+    SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    PERFORM 1;
+    RAISE INFO '%', current_setting('transaction_isolation');
+    COMMIT;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|406
+~lex 70537874c55d2fef
+@8d24bda2d637ceab expr 40 nested:243
+current_setting('transaction_isolation')
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 050ac755a304b3d6
+@b129001dbf679c20 sql 44 nested:247
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE
+=ok
+~by pg
+~stmts SET|0|44
+~lex 98675d0aa940a5a6
+@4d43f5d8362f7518 sql 90 top:258
+DO LANGUAGE plpgsql $$
+BEGIN
+    SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|89
+~lex 47a603a94912a31a
+@de8838b7b432a010 sql 56 top:261
+DO LANGUAGE plpgsql $$
+BEGIN
+    SAVEPOINT foo;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|55
+~lex 508b5e8126489318
+@afa4b42266424cd4 sql 13 nested:262
+SAVEPOINT foo
+=ok
+~by pg
+~stmts SAVEPOINT|0|13
+~lex fbeda33777355414
+@a41dfde983d14308 sql 59 top:264
+DO LANGUAGE plpgsql $$
+BEGIN
+    EXECUTE 'COMMIT';
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|58
+~lex 233be078da0cdc78
+@7ff944a07e529a5f expr 8 nested:265
+'COMMIT'
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 4cf19b32331208fd
+@f56169a945e71ec6 sql 15 top:268
+TRUNCATE test2;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|14
+~lex d15cf3afff9eec99
+@33c93f1bec77e6a9 sql 90 top:269
+CREATE PROCEDURE transaction_test9()
+LANGUAGE SQL
+AS $$
+INSERT INTO test2 VALUES (42);
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|89
+~lex a27bcba6a4bddaeb
+@aef8f03b28c7b6af sql 32 nested:270
+
+INSERT INTO test2 VALUES (42);
+
+=ok
+~by pg
+~stmts INSERT|1|30
+~lex 42901fba0a8332a1
+@2e00aa9d81920a5b sql 76 top:271
+DO LANGUAGE plpgsql $$
+BEGIN
+  ROLLBACK;
+  CALL transaction_test9();
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|75
+~lex b2a4208d3fe7b3dc
+@e69e542d5691d07f sql 24 nested:272
+CALL transaction_test9()
+=ok
+~by pg
+~stmts CALL|0|24
+~lex fbd7f74e60e0e499
+@75322d2db18d3e9a sql 99 top:276
+CREATE FUNCTION report_count() RETURNS int
+STABLE LANGUAGE sql
+AS $$ SELECT COUNT(*) FROM test2 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|98
+~lex ebd8c1c662298f38
+@a8b33b5831ef8245 sql 28 nested:277
+ SELECT COUNT(*) FROM test2 
+=ok
+~by pg
+~stmts SELECT|1|28
+~lex f67424bfc9cd9712
+@5a028efab2804215 sql 114 top:278
+CREATE PROCEDURE transaction_test9b(cnt int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'count = %', cnt;
+END
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|113
+~lex 2f0b7222f916d886
+@db135dfeeb55c08a sql 143 top:280
+DO $$
+BEGIN
+    CALL transaction_test9b(report_count());
+    INSERT INTO test2 VALUES(43);
+    CALL transaction_test9b(report_count());
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|142
+~lex dae062c9492b19cb
+@5d8955a08c3e150f sql 39 nested:281
+CALL transaction_test9b(report_count())
+=ok
+~by pg
+~stmts CALL|0|39
+~lex ba1f20e2a8911593
+@ca9f248c308ddf45 sql 28 nested:282
+INSERT INTO test2 VALUES(43)
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex 8a4834299662a96e
+@5efc452b24856646 sql 111 top:291
+CREATE PROCEDURE transaction_test10a(INOUT x int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  x := x + 1;
+  COMMIT;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|110
+~lex e963ccb4d8f6cdcb
+@b23d588febb4b847 assign1 10 nested:292
+x := x + 1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 00122b0836e6ba78
+@0b0cbe78e094f531 sql 29 top:293
+CALL transaction_test10a(10);
+=ok
+~by pg
+~stmts CALL|0|28
+~lex c9edcc0549c0d652
+@3deecd803204bdb7 sql 113 top:295
+CREATE PROCEDURE transaction_test10b(INOUT x int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  x := x - 1;
+  ROLLBACK;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|112
+~lex a4ecb377224c8a99
+@a3259fa7ec66f931 assign1 10 nested:296
+x := x - 1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 07a3745662e4f9df
+@092dbeea512c822e sql 29 top:297
+CALL transaction_test10b(10);
+=ok
+~by pg
+~stmts CALL|0|28
+~lex e153a2696fcebf0a
+@9b3cf354c0d0af7e sql 627 top:299
+CREATE PROCEDURE transaction_test11()
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  s1 timestamp with time zone;
+  s2 timestamp with time zone;
+  s3 timestamp with time zone;
+  t1 timestamp with time zone;
+  t2 timestamp with time zone;
+  t3 timestamp with time zone;
+BEGIN
+  s1 := statement_timestamp();
+  t1 := transaction_timestamp();
+  ASSERT s1 = t1;
+  PERFORM pg_sleep(0.001);
+  COMMIT;
+  s2 := statement_timestamp();
+  t2 := transaction_timestamp();
+  ASSERT s2 = s1;
+  ASSERT t2 > t1;
+  PERFORM pg_sleep(0.001);
+  ROLLBACK;
+  s3 := statement_timestamp();
+  t3 := transaction_timestamp();
+  ASSERT s3 = s1;
+  ASSERT t3 > t2;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|626
+~lex f3ada3d6dbf18717
+@b23f3f1e755724e0 type 24 nested:300
+timestamp with time zone
+=ok
+~by pg
+~stmts TYPENAME|0|24
+~lex 67ef6b71e40d0ac0 09bfece9b4a8ecb3
+@cad8ebbec5ad7b1e assign1 27 nested:306
+s1 := statement_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 6d52f0c0497aca9a
+@6de2c2486caf9854 assign1 29 nested:307
+t1 := transaction_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex ea8c600aa54a5c4f
+@22a5e97417a39372 expr 7 nested:308
+s1 = t1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 0fb79a913e07bb89
+@d0da5260f25cae45 sql 22 nested:309
+SELECT pg_sleep(0.001)
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex fac31d0d7e9fabc4
+@0bedcde48b8fc8e8 assign1 27 nested:310
+s2 := statement_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 1d49dae2ad1c3d87
+@6d52a56a209c8cd7 assign1 29 nested:311
+t2 := transaction_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 1888e2adfaeec3f1
+@ea08803884f0184f expr 7 nested:312
+s2 = s1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 3941c2739a2f95fe
+@e78e94b6bf233e85 expr 7 nested:313
+t2 > t1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex f8f8cf44171db235
+@c3401c7dfd975554 assign1 27 nested:315
+s3 := statement_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 7e94e0b62ebfaef0
+@3fc1d92cbfed225e assign1 29 nested:316
+t3 := transaction_timestamp()
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex c1875569955fb43e
+@e7b8994d77cee02d expr 7 nested:317
+s3 = s1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex e9cc09d2079882b8
+@ad353c8d2ef4c475 expr 7 nested:318
+t3 > t2
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 384ce11d4e0a3958
+@2e02d91a9ab786c9 sql 26 top:319
+CALL transaction_test11();
+=ok
+~by pg
+~stmts CALL|0|25
+~lex 4f4926b7f7e2da88
+@e78114dfe02be287 sql 389 top:334
+DO LANGUAGE plpgsql $$
+BEGIN
+    ROLLBACK;
+    SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+    FOR i IN 0..3 LOOP
+        RAISE INFO 'transaction_isolation = %', current_setting('transaction_isolation');
+        INSERT INTO test1 (a) VALUES (i);
+        IF i % 2 = 0 THEN
+            COMMIT AND CHAIN;
+        ELSE
+            ROLLBACK AND CHAIN;
+        END IF;
+    END LOOP;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|388
+~lex 3c7ca788b1fdfa96
+@10cd4e95e716b8cc sql 17 top:350
+DROP TABLE test3;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex b53ed97b618c9953

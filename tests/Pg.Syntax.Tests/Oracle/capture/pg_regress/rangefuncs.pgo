@@ -1,0 +1,2158 @@
+#pgo v1 source=capture:pg_regress/rangefuncs
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b3077d4341126f1b sql 45 top:1
+CREATE TABLE rngfunc2(rngfuncid int, f2 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex a4d57340171e6bce
+@eaf91213f88f93b0 sql 35 top:2
+INSERT INTO rngfunc2 VALUES(1, 11);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 01fc223230c4433e
+@7370deaa4cdc8d1d sql 35 top:3
+INSERT INTO rngfunc2 VALUES(2, 22);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 16dc755889675ced
+@73b6e139324247ab sql 36 top:4
+INSERT INTO rngfunc2 VALUES(1, 111);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 34d2e9f690083e5d
+@ecea2e7c46ad46a5 sql 128 top:5
+CREATE FUNCTION rngfunct(int) returns setof rngfunc2 as 'SELECT * FROM rngfunc2 WHERE rngfuncid = $1 ORDER BY f2;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 5a10af4c556fe09d
+@275ccdc84eb2ba63 sql 56 nested:6
+SELECT * FROM rngfunc2 WHERE rngfuncid = $1 ORDER BY f2;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f3e1770bb6fce4b6
+@3dcfe8642e6a98ca sql 56 top:7
+select * from rngfunct(1) with ordinality as z(a,b,ord);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 1251c0de7b9d755e 4d60ff0a652128df
+@b1449e4bf67f68aa sql 70 top:9
+select * from rngfunct(1) with ordinality as z(a,b,ord) where b > 100;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 2694cf60b038e5b2 eb7a8aac8c45b1df
+@fe53a0ba899393dc sql 62 top:10
+select a,b,ord from rngfunct(1) with ordinality as z(a,b,ord);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex aa2717ef60a7befa 415cd887ca9a1e9b
+@d5a1ed51e476624f sql 69 top:11
+select a,ord from unnest(array['a','b']) with ordinality as z(a,ord);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 88d4bc697a0ac45f 23db131c4f715e7e
+@02724434a9c1c27e sql 65 top:12
+select * from unnest(array['a','b']) with ordinality as z(a,ord);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 047bb9a9bf9516bf 5983300d02ba35ff
+@b766aea70256f387 sql 73 top:13
+select a,ord from unnest(array[1.0::float8]) with ordinality as z(a,ord);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 6fedc2f69e85bf1f 2f32800f79dd9651
+@cd025a8c461aaf07 sql 69 top:14
+select * from unnest(array[1.0::float8]) with ordinality as z(a,ord);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex d5657f082674dae7 36f1a7355b5447f5
+@5d310bbc1e86ed77 sql 70 top:15
+select row_to_json(s.*) from generate_series(11,14) with ordinality s;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8dfca0cbeff71e41 068be39b807cf321
+@d9897064edbd7a27 sql 122 top:16
+create temporary view vw_ord as select * from (values (1)) v(n) join rngfunct(1) with ordinality as z(a,b,ord) on (n=ord);
+=ok
+~by pg
+~stmts CREATE VIEW|0|121
+~lex 42e05fb2b5fcf839 d8f3bf8d3343fa46
+@78de749707b01fff sql 21 top:17
+select * from vw_ord;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 56a695e492bc0638
+@454bba3682187c85 sql 56 top:18
+select definition from pg_views where viewname='vw_ord';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex c140f31e366884a8
+@712d1b21ca51d099 sql 17 top:20
+drop view vw_ord;
+=ok
+~by pg
+~stmts DROP VIEW|0|16
+~lex b94d0fd82d5c3dc2
+@efd6ca66af335dde sql 83 top:21
+select * from rows from(rngfunct(1),rngfunct(2)) with ordinality as z(a,b,c,d,ord);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex b9288e38db05b801 43901fd209977208
+@354d4696dd71f435 sql 149 top:22
+create temporary view vw_ord as select * from (values (1)) v(n) join rows from(rngfunct(1),rngfunct(2)) with ordinality as z(a,b,c,d,ord) on (n=ord);
+=ok
+~by pg
+~stmts CREATE VIEW|0|148
+~lex e369c912ec97a4e0 a75a26b44b3c1f43
+@4fc653459d48d713 sql 65 top:26
+select * from unnest(array[10,20],array['foo','bar'],array[1.0]);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex c0fb9310b961b9c5
+@22230f3b07f28b5a sql 97 top:27
+select * from unnest(array[10,20],array['foo','bar'],array[1.0]) with ordinality as z(a,b,c,ord);
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex dc57f34f255c1dd0 391b87c7c636a3d4
+@7b0a7363a359b83b sql 108 top:28
+select * from rows from(unnest(array[10,20],array['foo','bar'],array[1.0])) with ordinality as z(a,b,c,ord);
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 2a871ba7e4c29fa7 1a54694ad9caead4
+@13594edba17f98b1 sql 123 top:29
+select * from rows from(unnest(array[10,20],array['foo','bar']), generate_series(101,102)) with ordinality as z(a,b,c,ord);
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 23c22c2d9364a476 abef5c63f4c2da2c
+@ba71d2aaf84a34a5 sql 109 top:30
+create temporary view vw_ord as select * from unnest(array[10,20],array['foo','bar'],array[1.0]) as z(a,b,c);
+=ok
+~by pg
+~stmts CREATE VIEW|0|108
+~lex 10a0d7edfaa7c20a
+@5cb8b8b582a972cc sql 120 top:34
+create temporary view vw_ord as select * from rows from(unnest(array[10,20],array['foo','bar'],array[1.0])) as z(a,b,c);
+=ok
+~by pg
+~stmts CREATE VIEW|0|119
+~lex 164eb10df56b4101
+@ed9c91f2e6944470 sql 131 top:38
+create temporary view vw_ord as select * from rows from(unnest(array[10,20],array['foo','bar']), generate_series(1,2)) as z(a,b,c);
+=ok
+~by pg
+~stmts CREATE VIEW|0|130
+~lex bec1535e4878e201
+@ced95bd8426a7d2b sql 128 top:43
+declare rf_cur scroll cursor for select * from rows from(generate_series(1,5),generate_series(1,2)) with ordinality as g(i,j,o);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|127
+~lex 4da624245907d6aa f6499a36ba6f0d00
+@6721c98fc9f51da5 sql 22 top:44
+fetch all from rf_cur;
+=ok
+~by pg
+~stmts FETCH|0|21
+~lex 5ed6116d6a4842cf
+@8b6a71d4c967c187 sql 31 top:45
+fetch backward all from rf_cur;
+=ok
+~by pg
+~stmts FETCH|0|30
+~lex 1f2a7b0a3cceb025
+@586792b71b979db5 sql 23 top:47
+fetch next from rf_cur;
+=ok
+~by pg
+~stmts FETCH|0|22
+~lex 743b959e1e3ef2d4
+@2d839aff21561632 sql 24 top:49
+fetch prior from rf_cur;
+=ok
+~by pg
+~stmts FETCH|0|23
+~lex d257672078f75b35
+@6c43a688dacc3d81 sql 29 top:50
+fetch absolute 1 from rf_cur;
+=ok
+~by pg
+~stmts FETCH|0|28
+~lex c154b66ef3b58c78
+@99971d350944fd05 sql 80 top:58
+select * from rngfunc2, rngfunct(rngfunc2.rngfuncid) z where rngfunc2.f2 = z.f2;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 3a970c28cc8cc32b
+@a5fd6b5dde64aa62 sql 117 top:59
+select * from rngfunc2, rngfunct(rngfunc2.rngfuncid) with ordinality as z(rngfuncid,f2,ord) where rngfunc2.f2 = z.f2;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 94bd7f4238e09f2a 17400ec359e0938e
+@96322bf487ee5f52 sql 135 top:60
+select * from rngfunc2 where f2 in (select f2 from rngfunct(rngfunc2.rngfuncid) z where z.rngfuncid = rngfunc2.rngfuncid) ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 2ada0388b8cabda4
+@5aa1b6ce38224311 sql 118 top:61
+select * from rngfunc2 where f2 in (select f2 from rngfunct(1) z where z.rngfuncid = rngfunc2.rngfuncid) ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex e5e24ef58947de63
+@8202cd7680d4518f sql 118 top:62
+select * from rngfunc2 where f2 in (select f2 from rngfunct(rngfunc2.rngfuncid) z where z.rngfuncid = 1) ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex c7b43d4ae5980b32
+@0741472988326847 sql 84 top:63
+select rngfunct.rngfuncid, rngfunct.f2 from rngfunct(sin(pi()/2)::int) ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 728e0f673bb49445
+@387bbd78c9e7b503 sql 110 top:64
+CREATE TABLE rngfunc (rngfuncid int, rngfuncsubid int, rngfuncname text, primary key(rngfuncid,rngfuncsubid));
+=ok
+~by pg
+~stmts CREATE TABLE|0|109
+~lex 79f837a6041baa3c
+@679517df0d111504 sql 38 top:65
+INSERT INTO rngfunc VALUES(1,1,'Joe');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 00e569ba12d5f4bf
+@09b296426dbc03ea sql 37 top:66
+INSERT INTO rngfunc VALUES(1,2,'Ed');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 8c630ecff218adda
+@bbdee88c5fec8be0 sql 39 top:67
+INSERT INTO rngfunc VALUES(2,1,'Mary');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 2ec7582bd080f0c6
+@99618bbb0da4d004 sql 74 top:68
+CREATE FUNCTION getrngfunc1(int) RETURNS int AS 'SELECT $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|73
+~lex 1f7e253b6107099f
+@98d994b3f2f8ee32 sql 35 top:70
+SELECT * FROM getrngfunc1(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 4cd77f50603b9b78
+@06f9514c6dbe87c0 sql 56 top:72
+SELECT * FROM getrngfunc1(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 849d71cbce91042c d11c8ee584f853ae
+@bf0d39bcb4e362d5 sql 58 top:74
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc1(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex 7b65d6966e0f5136
+@198fe22529093825 sql 28 top:75
+SELECT * FROM vw_getrngfunc;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 250408987acd8d78
+@bcee4fbf4dcf61fc sql 24 top:77
+DROP VIEW vw_getrngfunc;
+=ok
+~by pg
+~stmts DROP VIEW|0|23
+~lex 5651edbaa9fe1bce
+@344a422dabfc6a29 sql 85 top:78
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc1(1) WITH ORDINALITY as t1(v,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 9b06866aed290bcf 791616c950b8ebe7
+@a8ef5b7b397ad2fe sql 121 top:82
+CREATE FUNCTION getrngfunc2(int) RETURNS setof int AS 'SELECT rngfuncid FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex 26cf2c75174fa565
+@45614c3c46cf46bf sql 51 nested:83
+SELECT rngfuncid FROM rngfunc WHERE rngfuncid = $1;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 511b8a2716a7e5f3
+@65a18b3a81545aae sql 35 top:84
+SELECT * FROM getrngfunc2(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex dbc691f828dccc62
+@ece561b4ae4bfc42 sql 56 top:86
+SELECT * FROM getrngfunc2(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 0f8b892434e169f6 594f890301e72b85
+@196ca798d5d84ee5 sql 58 top:87
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc2(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex 22f0a9d6753dc754
+@6d42052be96d2924 sql 85 top:90
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc2(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 22e056998000b88f 302ca4739f19bdac
+@034dd39dc083ec86 sql 124 top:93
+CREATE FUNCTION getrngfunc3(int) RETURNS setof text AS 'SELECT rngfuncname FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex a3720da5d8e45b4b
+@39fc54ddf7dde73d sql 53 nested:94
+SELECT rngfuncname FROM rngfunc WHERE rngfuncid = $1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 081f31077baa2a67
+@eecffad86fb0c386 sql 35 top:95
+SELECT * FROM getrngfunc3(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8bf1c54c31c723d5
+@ff2d5c0ec39ed590 sql 56 top:97
+SELECT * FROM getrngfunc3(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 663d291405a98012 8311194668367e9f
+@b2667867d62a71e6 sql 58 top:98
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc3(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex 3160f010daf5e0b3
+@3bbcb492ec00e0cc sql 85 top:101
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc3(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 5caa576d086e4efb 204e7f471f60669c
+@b6818eb618399d2b sql 111 top:104
+CREATE FUNCTION getrngfunc4(int) RETURNS rngfunc AS 'SELECT * FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|110
+~lex 177f1943864eb3b3
+@23bf178b5dd32987 sql 43 nested:105
+SELECT * FROM rngfunc WHERE rngfuncid = $1;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 6c9d872e89b6701a
+@f14c32b4ee545b6a sql 35 top:106
+SELECT * FROM getrngfunc4(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8f8e5156a8d237c4
+@fa5ce4161a6a73cc sql 60 top:109
+SELECT * FROM getrngfunc4(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e15e1b7ee54e1e4f 639952959604521e
+@3ce186ff78f710d7 sql 58 top:111
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc4(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex a4eeeceadb0647d6
+@7010cf686d7b5c4a sql 89 top:115
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc4(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex 6e2a6fde3a2459f7 aabfeeb547627eb4
+@57b5b1d775ab757a sql 117 top:119
+CREATE FUNCTION getrngfunc5(int) RETURNS setof rngfunc AS 'SELECT * FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex c63f9b8a76519d74
+@807ca0671cfecd65 sql 35 top:121
+SELECT * FROM getrngfunc5(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 75c5c6ad228f4179
+@e8975e2fe296f34c sql 60 top:123
+SELECT * FROM getrngfunc5(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 09578fbc85184523 c4632e4d3985e6dc
+@5b1230fea284a0e9 sql 58 top:124
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc5(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex a14cd3b592ac14bc
+@dc8f52804813a8de sql 89 top:127
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc5(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex 915e3d6c68f9d21f a222b40df6b524ff
+@9b672b8020db828a sql 110 top:130
+CREATE FUNCTION getrngfunc6(int) RETURNS RECORD AS 'SELECT * FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 4ca488e38214730f
+@8550d2ad66711d1d sql 86 top:132
+SELECT * FROM getrngfunc6(1) AS t1(rngfuncid int, rngfuncsubid int, rngfuncname text);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex bb006ee3016ac566
+@c9d9d117d3ef3396 sql 113 top:134
+SELECT * FROM ROWS FROM( getrngfunc6(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text) ) WITH ORDINALITY;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex c12712cdf88ddb8a 4097599e54baed3f
+@41f876685d4581a3 sql 113 top:135
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc6(1) AS
+(rngfuncid int, rngfuncsubid int, rngfuncname text);
+=ok
+~by pg
+~stmts CREATE VIEW|0|112
+~lex 285a7ffbc04c4981
+@6358b4edf981c281 sql 160 top:138
+CREATE VIEW vw_getrngfunc AS
+  SELECT * FROM ROWS FROM( getrngfunc6(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text) )
+                WITH ORDINALITY;
+=ok
+~by pg
+~stmts CREATE VIEW|0|159
+~lex 5ac0c85939f82362 b1084dec37d3ecf3
+@12d30648dcb87bec sql 116 top:141
+CREATE FUNCTION getrngfunc7(int) RETURNS setof record AS 'SELECT * FROM rngfunc WHERE rngfuncid = $1;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 2e525faf8baf020c
+@30a3e0db2821b594 sql 86 top:143
+SELECT * FROM getrngfunc7(1) AS t1(rngfuncid int, rngfuncsubid int, rngfuncname text);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 7d16d88ee300f04a
+@776e7b0d0aed5ad1 sql 113 top:145
+SELECT * FROM ROWS FROM( getrngfunc7(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text) ) WITH ORDINALITY;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex fb7dd63d2324a1d6 d83c18a76bce34ba
+@37c1535e75000326 sql 113 top:146
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc7(1) AS
+(rngfuncid int, rngfuncsubid int, rngfuncname text);
+=ok
+~by pg
+~stmts CREATE VIEW|0|112
+~lex 15b1626f5a065e71
+@1489e735fd2b81c9 sql 160 top:149
+CREATE VIEW vw_getrngfunc AS
+  SELECT * FROM ROWS FROM( getrngfunc7(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text) )
+                WITH ORDINALITY;
+=ok
+~by pg
+~stmts CREATE VIEW|0|159
+~lex b7a2413f4c5a1681 70644ef9beed1731
+@885f6056105e9aa1 sql 189 top:152
+CREATE FUNCTION getrngfunc8(int) RETURNS int AS 'DECLARE rngfuncint int; BEGIN SELECT rngfuncid into rngfuncint FROM rngfunc WHERE rngfuncid = $1; RETURN rngfuncint; END;' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|188
+~lex 2943ace86e7f539c
+@e3d9391a868292b3 sql 66 nested:154
+SELECT rngfuncid                 FROM rngfunc WHERE rngfuncid = $1
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 4a0245246365c5cc
+@7c12fe1d6eed6537 sql 35 top:155
+SELECT * FROM getrngfunc8(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 85d6ba628722f12f
+@f8619c32551af8b6 sql 56 top:157
+SELECT * FROM getrngfunc8(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ee27b8aafb525783 d0ec1f2612f37804
+@5dcc2f8f6c2c9d97 sql 58 top:158
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc8(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex c7bef90df1e83db0
+@c498dddefb57484a sql 85 top:161
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc8(1) WITH ORDINALITY AS t1(v,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex b157122cae4a747d dca0c73eaf67a0f6
+@dce4a80c6184549b sql 197 top:164
+CREATE FUNCTION getrngfunc9(int) RETURNS rngfunc AS 'DECLARE rngfunctup rngfunc%ROWTYPE; BEGIN SELECT * into rngfunctup FROM rngfunc WHERE rngfuncid = $1; RETURN rngfunctup; END;' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|196
+~lex 28b3a4b28ed5caa8
+@75e797625bedb8d8 sql 58 nested:165
+SELECT *                 FROM rngfunc WHERE rngfuncid = $1
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 95dc358deafc719b
+@4a27608be6943969 sql 35 top:166
+SELECT * FROM getrngfunc9(1) AS t1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 7b3b8e3f61073e64
+@7484136d69dcf8cf sql 60 top:168
+SELECT * FROM getrngfunc9(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 624fc428b50126f9 5a5c6b35feea056a
+@127237320a77ad5e sql 58 top:169
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc9(1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex a1f508c65f45f70a
+@634ff1a286b4d095 sql 89 top:172
+CREATE VIEW vw_getrngfunc AS SELECT * FROM getrngfunc9(1) WITH ORDINALITY AS t1(a,b,c,o);
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex 14b1c53a7467f7e1 c042f1d276bc5afe
+@f3bee39e4464fbcf sql 410 top:175
+select * from rows from(getrngfunc1(1),getrngfunc2(1),getrngfunc3(1),getrngfunc4(1),getrngfunc5(1),
+                    getrngfunc6(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text),
+                    getrngfunc7(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text),
+                    getrngfunc8(1),getrngfunc9(1))
+              with ordinality as t1(a,b,c,d,e,f,g,h,i,j,k,l,m,o,p,q,r,s,t,u);
+=ok
+~by pg
+~stmts SELECT|0|409
+~lex 1d9509b9a8b665cd f71848664ed66522
+@0ba00b1c74132f10 sql 410 top:178
+select * from rows from(getrngfunc9(1),getrngfunc8(1),
+                    getrngfunc7(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text),
+                    getrngfunc6(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text),
+                    getrngfunc5(1),getrngfunc4(1),getrngfunc3(1),getrngfunc2(1),getrngfunc1(1))
+              with ordinality as t1(a,b,c,d,e,f,g,h,i,j,k,l,m,o,p,q,r,s,t,u);
+=ok
+~by pg
+~stmts SELECT|0|409
+~lex d5fd342f7e0ad7a9 c176488e15efd4eb
+@1b14af909a1b7bfb sql 264 top:181
+create temporary view vw_rngfunc as
+  select * from rows from(getrngfunc9(1),
+                      getrngfunc7(1) AS (rngfuncid int, rngfuncsubid int, rngfuncname text),
+                      getrngfunc1(1))
+                with ordinality as t1(a,b,c,d,e,f,g,n);
+=ok
+~by pg
+~stmts CREATE VIEW|0|263
+~lex eb0d52182c092023 859566b64ad9a103
+@f4480222a6c56a9f sql 25 top:182
+select * from vw_rngfunc;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c5c4e97b4a80c4bf
+@ed5a4a411a7ab2e5 sql 36 top:184
+select pg_get_viewdef('vw_rngfunc');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 4074c2845b537850
+@b0779143cc6c1d4b sql 21 top:185
+drop view vw_rngfunc;
+=ok
+~by pg
+~stmts DROP VIEW|0|20
+~lex a0f42e104bdc1661
+@95ef12c083f14d5e sql 31 top:186
+DROP FUNCTION getrngfunc1(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 79b3dfc1b1357412
+@ec8c2ea4988d9abf sql 31 top:187
+DROP FUNCTION getrngfunc2(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 8b40e661c155d8ad
+@f9d951ad8b9ab596 sql 31 top:188
+DROP FUNCTION getrngfunc3(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 50edc697df02dd8d
+@6df62a619d3c43d8 sql 31 top:189
+DROP FUNCTION getrngfunc4(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex a64cc76bbceeb3a7
+@ded84ed89ea83cad sql 31 top:190
+DROP FUNCTION getrngfunc5(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 7a6327ccd6689d10
+@8ba696e50aed69f9 sql 31 top:191
+DROP FUNCTION getrngfunc6(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 21306afd9224835d
+@6efaa02e1c74d3be sql 31 top:192
+DROP FUNCTION getrngfunc7(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 5922a45b56789a20
+@4c9406b6d51ff6e5 sql 31 top:193
+DROP FUNCTION getrngfunc8(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex fea3a180154c23f8
+@bf7a7ed4471045a6 sql 31 top:194
+DROP FUNCTION getrngfunc9(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 3f7c6aa23ea22784
+@753000f5c7ed541c sql 28 top:195
+DROP FUNCTION rngfunct(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex e6fcdb3f78398de9
+@c10e599b7ac536a5 sql 20 top:196
+DROP TABLE rngfunc2;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex dbcd54b90ef7542e
+@ebbc035ed533593d sql 19 top:197
+DROP TABLE rngfunc;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 4ee881748326d5a8
+@71a54abfadea11fa sql 46 top:198
+CREATE TEMPORARY SEQUENCE rngfunc_rescan_seq1;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|45
+~lex b6770b0070ed0abf
+@76fba64d2d4f3954 sql 46 top:199
+CREATE TEMPORARY SEQUENCE rngfunc_rescan_seq2;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|45
+~lex ce35236677bdc805
+@25b1ab5383e8b43e sql 54 top:200
+CREATE TYPE rngfunc_rescan_t AS (i integer, s bigint);
+=ok
+~by pg
+~stmts CREATE TYPE|0|53
+~lex f90920dc296e4e20
+@a1aae76d4b1feb09 sql 160 top:201
+CREATE FUNCTION rngfunc_sql(int,int) RETURNS setof rngfunc_rescan_t AS 'SELECT i, nextval(''rngfunc_rescan_seq1'') FROM generate_series($1,$2) i;' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 245f753bf6f6ffbf
+@9e719d573ff22dd0 sql 71 nested:202
+SELECT i, nextval('rngfunc_rescan_seq1') FROM generate_series($1,$2) i;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 692b5159802c7e5a
+@28bc0f311bf76899 sql 183 top:203
+CREATE FUNCTION rngfunc_mat(int,int) RETURNS setof rngfunc_rescan_t AS 'begin for i in $1..$2 loop return next (i, nextval(''rngfunc_rescan_seq2'')); end loop; end;' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|182
+~lex f8822c9c845fff93
+@d633c830ea757fa5 expr 35 nested:206
+(i, nextval('rngfunc_rescan_seq2'))
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 9be958218a0657ab
+@979a4303d393f117 sql 83 top:207
+SELECT setval('rngfunc_rescan_seq1',1,false),setval('rngfunc_rescan_seq2',1,false);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex b514af21ba8ac933
+@acf91985b55651d1 sql 82 top:208
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN rngfunc_sql(11,13) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex a09f0df5b678ceeb
+@39eb2d61099a08dc sql 110 top:211
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN rngfunc_sql(11,13) WITH ORDINALITY AS f(i,s,o) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 3075969956521e3e 1889460fd3a77de9
+@abe5eb2496add407 sql 82 top:213
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN rngfunc_mat(11,13) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 7d41f731f20c2f93
+@c0183f06b0841466 sql 110 top:218
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN rngfunc_mat(11,13) WITH ORDINALITY AS f(i,s,o) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex ab6cc97c2d7a55d5 ff9fc3e55aed121a
+@9170e82e59224f85 sql 155 top:220
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN ROWS FROM( rngfunc_sql(11,13), rngfunc_mat(11,13) ) WITH ORDINALITY AS f(i1,s1,i2,s2,o) ON (r+i1+i2)<100;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 6c888e297a0932f0 e34879c0af3e1ea5
+@c12cc37e58b3b73a sql 91 top:221
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN generate_series(11,13) f(i) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 17a2472d647cfd50
+@aa73dd856a2a4b26 sql 112 top:222
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN generate_series(11,13) WITH ORDINALITY AS f(i,o) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 73426bea76d80456 7e2a42a349f40dbc
+@9ea7e88450583693 sql 92 top:223
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN unnest(array[10,20,30]) f(i) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b8d86b68022fecde
+@bd2d90b6eff7ec06 sql 113 top:224
+SELECT * FROM (VALUES (1),(2),(3)) v(r) LEFT JOIN unnest(array[10,20,30]) WITH ORDINALITY AS f(i,o) ON (r+i)<100;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 61051c5a3bd8bf55 86fad26d718e0e37
+@6d5bd7c36ed4f0b9 sql 62 top:226
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_sql(10+r,13);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 45e40dbf983f600b
+@cba7ccdd5294b030 sql 90 top:228
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_sql(10+r,13) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 37853424561169af 83f57cef3e70c516
+@585c909d6a3a7ef6 sql 62 top:230
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_sql(11,10+r);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 3707e210f840731e
+@0d040508bc67b1e2 sql 90 top:232
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_sql(11,10+r) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 85cc8957c05f792e 8ba071855a73e141
+@cd7ca4acec4d350e sql 76 top:234
+SELECT * FROM (VALUES (11,12),(13,15),(16,20)) v(r1,r2), rngfunc_sql(r1,r2);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 86f6d6464d36cc2e
+@24265c8dd4c7d9b8 sql 104 top:236
+SELECT * FROM (VALUES (11,12),(13,15),(16,20)) v(r1,r2), rngfunc_sql(r1,r2) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex e8b74139d046a08b 2a748003cf8aff87
+@5b5e47910e117d87 sql 62 top:238
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_mat(10+r,13);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 6b349a4a6314fda2
+@3870eaa7ba005720 sql 90 top:240
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_mat(10+r,13) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 55bd29eecff61f80 46408df98f5853d6
+@88a0a89fa6e7a1f5 sql 62 top:242
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_mat(11,10+r);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 14790f64222322f5
+@9d1dca43b0602985 sql 90 top:244
+SELECT * FROM (VALUES (1),(2),(3)) v(r), rngfunc_mat(11,10+r) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex ebe1a88a0a66d110 a37337526613b0c0
+@75c8f85f1a86b302 sql 76 top:246
+SELECT * FROM (VALUES (11,12),(13,15),(16,20)) v(r1,r2), rngfunc_mat(r1,r2);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 296c315d960f3448
+@93ae694cd2c78816 sql 104 top:248
+SELECT * FROM (VALUES (11,12),(13,15),(16,20)) v(r1,r2), rngfunc_mat(r1,r2) WITH ORDINALITY AS f(i,s,o);
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 189a3d2e2105bb7b 5bcb13def94b0b68
+@b96f8e3bd1565c65 sql 95 top:250
+SELECT * FROM (VALUES (1),(2),(3)) v(r), ROWS FROM( rngfunc_sql(11,11), rngfunc_mat(10+r,13) );
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex c3f335118b678a44
+@b4a8cb2f3f068c08 sql 95 top:252
+SELECT * FROM (VALUES (1),(2),(3)) v(r), ROWS FROM( rngfunc_sql(10+r,13), rngfunc_mat(11,11) );
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 34fafa1edbe0e7bc
+@bb83a1659bacf76e sql 97 top:254
+SELECT * FROM (VALUES (1),(2),(3)) v(r), ROWS FROM( rngfunc_sql(10+r,13), rngfunc_mat(10+r,13) );
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 54e01c380683fd38
+@2191fa0de95c79e7 sql 123 top:256
+SELECT * FROM generate_series(1,2) r1, generate_series(r1,3) r2, ROWS FROM( rngfunc_sql(10+r1,13), rngfunc_mat(10+r2,13) );
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex b92f4ce221eb21f9
+@640132f60ed0280d sql 73 top:257
+SELECT * FROM (VALUES (1),(2),(3)) v(r), generate_series(10+r,20-r) f(i);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex e1ea3c8c8edf8067
+@09f7d2430f84678b sql 94 top:258
+SELECT * FROM (VALUES (1),(2),(3)) v(r), generate_series(10+r,20-r) WITH ORDINALITY AS f(i,o);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 33938d9c5d8e897b f9ce6ba18ea4cbe3
+@60bc28816b4dbd82 sql 76 top:259
+SELECT * FROM (VALUES (1),(2),(3)) v(r), unnest(array[r*10,r*20,r*30]) f(i);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex d8816d5cc73b1025
+@61e09270c2da570b sql 97 top:260
+SELECT * FROM (VALUES (1),(2),(3)) v(r), unnest(array[r*10,r*20,r*30]) WITH ORDINALITY AS f(i,o);
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 7370a1aa9715b4d9 9d83a397911ea68d
+@1dcdcbede2e032b3 sql 223 top:261
+SELECT * FROM (VALUES (1),(2),(3)) v1(r1),
+              LATERAL (SELECT r1, * FROM (VALUES (10),(20),(30)) v2(r2)
+                                         LEFT JOIN generate_series(21,23) f(i) ON ((r2+i)<100) OFFSET 0) s1;
+=ok
+~by pg
+~stmts SELECT|0|222
+~lex 2b13068626ad78ca
+@20628b39a7984917 sql 226 top:262
+SELECT * FROM (VALUES (1),(2),(3)) v1(r1),
+              LATERAL (SELECT r1, * FROM (VALUES (10),(20),(30)) v2(r2)
+                                         LEFT JOIN generate_series(20+r1,23) f(i) ON ((r2+i)<100) OFFSET 0) s1;
+=ok
+~by pg
+~stmts SELECT|0|225
+~lex 949b0180b76b4cac
+@45a81ecb5d17bc6e sql 225 top:263
+SELECT * FROM (VALUES (1),(2),(3)) v1(r1),
+              LATERAL (SELECT r1, * FROM (VALUES (10),(20),(30)) v2(r2)
+                                         LEFT JOIN generate_series(r2,r2+3) f(i) ON ((r2+i)<100) OFFSET 0) s1;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex f2c8a36f7680f02e
+@b345d378bcf12297 sql 227 top:264
+SELECT * FROM (VALUES (1),(2),(3)) v1(r1),
+              LATERAL (SELECT r1, * FROM (VALUES (10),(20),(30)) v2(r2)
+                                         LEFT JOIN generate_series(r1,2+r2/5) f(i) ON ((r2+i)<100) OFFSET 0) s1;
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex ff2b30004e4f995a
+@4b349254405d62a3 sql 389 top:265
+SELECT *
+FROM (VALUES (1),(2)) v1(r1)
+    LEFT JOIN LATERAL (
+        SELECT *
+        FROM generate_series(1, v1.r1) AS gs1
+        LEFT JOIN LATERAL (
+            SELECT *
+            FROM generate_series(1, gs1) AS gs2
+            LEFT JOIN generate_series(1, gs2) AS gs3 ON TRUE
+        ) AS ss1 ON TRUE
+        FULL JOIN generate_series(1, v1.r1) AS gs4 ON FALSE
+    ) AS ss0 ON TRUE;
+=ok
+~by pg
+~stmts SELECT|0|388
+~lex 8b5271d4bec6132d
+@9d9ffb3e4a3d2d9a sql 35 top:266
+DROP FUNCTION rngfunc_sql(int,int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|34
+~lex 6656011c38ccc838
+@ee2195adbd37129d sql 35 top:267
+DROP FUNCTION rngfunc_mat(int,int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|34
+~lex 663b333e8cbd9686
+@b611966c3ca5a1bd sql 34 top:268
+DROP SEQUENCE rngfunc_rescan_seq1;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|33
+~lex 2368db5e1540d6dc
+@cb0b010c27c3abbf sql 34 top:269
+DROP SEQUENCE rngfunc_rescan_seq2;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|33
+~lex a494706a1716bdb0
+@c9fa777185dec919 sql 77 top:270
+CREATE FUNCTION rngfunc(in f1 int, out f2 int)
+AS 'select $1+1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|76
+~lex d747ac033329c0e3
+@6c75e1e2ae97c57e sql 19 top:272
+SELECT rngfunc(42);
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 9116fe7be53411e9
+@95d5ac5ff726c80d sql 26 top:274
+SELECT * FROM rngfunc(42);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 84189b24418f67fd
+@ae29f67e2498a5e1 sql 34 top:276
+SELECT * FROM rngfunc(42) AS p(x);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6d52bf55a924cdea
+@abdbf563aed59d8a sql 100 top:278
+CREATE OR REPLACE FUNCTION rngfunc(in f1 int, out f2 int) RETURNS int
+AS 'select $1+1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 13232b6d71189bb5
+@3d215fbbd20e1e95 sql 102 top:280
+CREATE OR REPLACE FUNCTION rngfunc(in f1 int, out f2 int) RETURNS float
+AS 'select $1+1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 8cfc4dbdc63d7a4c
+@7ab87ac12226d6c9 sql 113 top:281
+CREATE OR REPLACE FUNCTION rngfunc(in f1 int, out f2 int, out f3 text) RETURNS int
+AS 'select $1+1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 16c487a7f5a3d658
+@b10f234dbfc11026 sql 116 top:282
+CREATE OR REPLACE FUNCTION rngfunc(in f1 int, out f2 int, out f3 text)
+RETURNS record
+AS 'select $1+1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex d49a37eb7ddd0191
+@f34f28930159a9b3 sql 118 top:283
+CREATE OR REPLACE FUNCTION rngfuncr(in f1 int, out f2 int, out text)
+AS $$select $1-1, $1::text || 'z'$$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex cbef44924bc3896a
+@b1ddf91271c2f40f sql 28 nested:284
+select $1-1, $1::text || 'z'
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 7e867aa30fa9fff7
+@6010244f6e005a09 sql 38 top:285
+SELECT f1, rngfuncr(f1) FROM int4_tbl;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 67c7d3c241386811
+@f8957d5e0dca26d8 sql 27 top:287
+SELECT * FROM rngfuncr(42);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex eb1dca62707c82cb
+@f89ce457072723fe sql 37 top:288
+SELECT * FROM rngfuncr(42) AS p(a,b);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex fd14d8281936f4da
+@878c120f55ad6bb4 sql 120 top:289
+CREATE OR REPLACE FUNCTION rngfuncb(in f1 int, inout f2 int, out text)
+AS $$select $2-1, $1::text || 'z'$$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex a0557087c78efdd6
+@76e814b2c599604a sql 28 nested:290
+select $2-1, $1::text || 'z'
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex cf74042cd81f4b48
+@d8543682bfcccd57 sql 44 top:291
+SELECT f1, rngfuncb(f1, f1/2) FROM int4_tbl;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex e7937466a8259913
+@04d87a85fdf5e116 sql 31 top:293
+SELECT * FROM rngfuncb(42, 99);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 0ec4143464dcef7f
+@7a64f01ab894f568 sql 41 top:294
+SELECT * FROM rngfuncb(42, 99) AS p(a,b);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex a9b38ca84c9bebaf
+@9c239ff38ce52bc9 sql 27 top:295
+DROP FUNCTION rngfunc(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex ae72e14b5348f419
+@cf7550d98cb77a82 sql 56 top:296
+DROP FUNCTION rngfuncr(in f2 int, out f1 int, out text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|55
+~lex c49463fa23aca770
+@341bca78fa411c2c sql 48 top:297
+DROP FUNCTION rngfuncb(in f1 int, inout f2 int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|47
+~lex 01280da436f3ab3c
+@54f69c22bcf4aacd sql 114 top:298
+CREATE FUNCTION dup (f1 anyelement, f2 out anyelement, f3 out anyarray)
+AS 'select $1, array[$1,$1]' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 4a7fe6140e2aee32
+@d429722395747dc9 sql 23 nested:299
+select $1, array[$1,$1]
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 6f7cf0a1c62e1f69
+@3ef98844493ac93a sql 15 top:300
+SELECT dup(22);
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex bf5266a23b2bb50c
+@618ed03fb65aaa07 sql 18 top:302
+SELECT dup('xyz');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 2078f5ce44784f10
+@20d9544593393eba sql 24 top:303
+SELECT dup('xyz'::text);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 9e211eda1b871333
+@bfbc37b1ab843b49 sql 31 top:305
+SELECT * FROM dup('xyz'::text);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 7e2014d9e6cd865d
+@6f45e16df00ed6d4 sql 112 top:306
+CREATE OR REPLACE FUNCTION dup (inout f2 anyelement, out f3 anyarray)
+AS 'select $1, array[$1,$1]' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 48d659734579b600
+@a9db0dbf257098ba sql 30 top:307
+DROP FUNCTION dup(anyelement);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex d19eb607268fc0f5
+@7d39c77589d14fa0 sql 107 top:313
+CREATE FUNCTION bad (f1 int, out f2 anyelement, out f3 anyarray)
+AS 'select $1, array[$1,$1]' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 3402f9c105214641
+@dba18058cdecbf55 sql 143 top:314
+CREATE FUNCTION dup (f1 anycompatible, f2 anycompatiblearray, f3 out anycompatible, f4 out anycompatiblearray)
+AS 'select $1, $2' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex 914a92a2a64b2587
+@f43b11444c7a00fb sql 13 nested:315
+select $1, $2
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 446822899c7d05ff
+@ad7fc2ced0bd751a sql 26 top:316
+SELECT dup(22, array[44]);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e0a948b445351d59
+@8a8ddbac9f554cab sql 27 top:318
+SELECT dup(4.5, array[44]);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 583e73c776e058d7
+@b740126c2142e173 sql 34 top:320
+SELECT dup(22, array[44::bigint]);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 01a28af0638fdb3d
+@7ba30b326a6302ae sql 71 top:322
+SELECT *, pg_typeof(f3), pg_typeof(f4) FROM dup(22, array[44::bigint]);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 51c97877d70e7afe
+@76e5f1c62f285d07 sql 59 top:323
+DROP FUNCTION dup(f1 anycompatible, f2 anycompatiblearray);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|58
+~lex 32fb51a1f1309d04
+@e2f13ff6d12037ec sql 188 top:324
+CREATE FUNCTION dup (f1 anycompatiblerange, f2 out anycompatible, f3 out anycompatiblearray, f4 out anycompatiblerange)
+AS 'select lower($1), array[lower($1), upper($1)], $1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|187
+~lex a2baf2f84ffba474
+@1defd2fbb3aafcb1 sql 49 nested:325
+select lower($1), array[lower($1), upper($1)], $1
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex dd105cd8cf1f44e2
+@bd32aef02e98744a sql 27 top:326
+SELECT dup(int4range(4,7));
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 2d5aec4774ca6cb9
+@61cd344e195118e5 sql 26 top:328
+SELECT dup(numrange(4,7));
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2b979db1cca5a553
+@f8ccfbbb1acdf77d sql 36 top:330
+SELECT dup(textrange('aaa', 'bbb'));
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6949b8d1df91009a
+@d486058d21337e4a sql 41 top:332
+DROP FUNCTION dup(f1 anycompatiblerange);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|40
+~lex aa717711024a845b
+@6fa84ca52ffd3196 sql 125 top:333
+CREATE FUNCTION bad (f1 anyarray, out f2 anycompatible, out f3 anycompatiblearray)
+AS 'select $1, array[$1,$1]' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 7b3bbe751102597c
+@c9e7045c0a0647c7 sql 120 top:334
+CREATE OR REPLACE FUNCTION rngfunc()
+RETURNS TABLE(a int)
+AS $$ SELECT a FROM generate_series(1,5) a(a) $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex b5d8cbddad787b27
+@8848c0fe16c9cdcf sql 41 nested:335
+ SELECT a FROM generate_series(1,5) a(a) 
+=ok
+~by pg
+~stmts SELECT|1|41
+~lex 468b8a01a58a3ede
+@64a8557c841bd87d sql 24 top:336
+SELECT * FROM rngfunc();
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 6e6a8b0275b69552
+@772ce84e85ce9b7a sql 24 top:338
+DROP FUNCTION rngfunc();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|23
+~lex fa1425fe27d39503
+@7d8212a6e24e16c9 sql 185 top:339
+CREATE OR REPLACE FUNCTION rngfunc(int)
+RETURNS TABLE(a int, b int)
+AS $$ SELECT a, b
+         FROM generate_series(1,$1) a(a),
+              generate_series(1,$1) b(b) $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|184
+~lex 32946db09884b77b
+@11833451ff740cc4 sql 96 nested:340
+ SELECT a, b
+         FROM generate_series(1,$1) a(a),
+              generate_series(1,$1) b(b) 
+=ok
+~by pg
+~stmts SELECT|1|96
+~lex 879bb9118c596aa1
+@45c7b56da640d46d sql 25 top:341
+SELECT * FROM rngfunc(3);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d11866a1ec9c1239
+@42449dd790ce3d58 sql 121 top:344
+CREATE OR REPLACE FUNCTION rngfunc()
+RETURNS TABLE(a varchar(5))
+AS $$ SELECT 'hello'::varchar(5) $$ LANGUAGE sql STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex a429fa0c6ab83205
+@83b27972d78dc0da sql 28 nested:345
+ SELECT 'hello'::varchar(5) 
+=ok
+~by pg
+~stmts SELECT|1|28
+~lex ac2ab8e0ff83230d
+@5b4aa691b39e2b7d sql 35 top:346
+SELECT * FROM rngfunc() GROUP BY 1;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d96828beea1b03d5
+@8c5eab37bf8e2dcb sql 43 top:349
+create temp table tt(f1 serial, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 5d9ad5c3f499c7bb
+@973d6eff3657ad30 sql 111 top:350
+create function insert_tt(text) returns int as
+$$ insert into tt(data) values($1) returning f1 $$
+language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|110
+~lex efbe066fc78c8aba
+@1b9ab408b7aa1ab1 sql 46 nested:351
+ insert into tt(data) values($1) returning f1 
+=ok
+~by pg
+~stmts INSERT|1|46
+~lex 903510103fbdbb9f
+@bd8f638b4dceea05 sql 24 top:352
+select insert_tt('foo');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex ab61fe622265d5c8
+@89ea91e5bf936d3e sql 24 top:355
+select insert_tt('bar');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 9475579f7f362bb1
+@7f6b528fdd3f158c sql 17 top:357
+select * from tt;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex daaecad97c6a6dd9
+@c8cee805cbda543c sql 131 top:358
+create or replace function insert_tt(text) returns int as
+$$ insert into tt(data) values($1),($1||$1) returning f1 $$
+language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex dd39613fba5808b6
+@8758be2192d6c947 sql 55 nested:359
+ insert into tt(data) values($1),($1||$1) returning f1 
+=ok
+~by pg
+~stmts INSERT|1|55
+~lex 943c103fb14c449e
+@c5dee23251884575 sql 25 top:360
+select insert_tt('fool');
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 3f134c43b8ea80fb
+@989348693ba7c012 sql 139 top:364
+create or replace function insert_tt2(text,text) returns setof int as
+$$ insert into tt(data) values($1),($2) returning f1 $$
+language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex 456bb953c032d099
+@7d0be9e75edabbf9 sql 51 nested:365
+ insert into tt(data) values($1),($2) returning f1 
+=ok
+~by pg
+~stmts INSERT|1|51
+~lex 8745e65a4dcbbb2c
+@1a1abf257eaed5db sql 39 top:366
+select insert_tt2('foolish','barrish');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6c122ac019633624
+@152273aa5f96e444 sql 39 top:368
+select * from insert_tt2('baz','quux');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex bc105860ae997710
+@8d2bb2448585efa2 sql 47 top:370
+select insert_tt2('foolish','barrish') limit 1;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 435af027c2081a7c
+@30f3db5c80dac435 sql 153 top:372
+create function noticetrigger() returns trigger as $$
+begin
+  raise notice 'noticetrigger % %', new.f1, new.data;
+  return null;
+end $$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|152
+~lex 85f781cf4a13511a
+@c21e32a6ae51867e expr 6 nested:373
+new.f1
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 89cbc0aa3bfb8ed6
+@7f077ebe3b5a8141 expr 8 nested:374
+new.data
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex e7b803666f1bb4f4
+@35df7e6eb811cb16 sql 96 top:376
+create trigger tnoticetrigger after insert on tt for each row
+execute procedure noticetrigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|95
+~lex 4f6032d31a355e21
+@1d2beba7fbf9f1fd sql 44 top:377
+select insert_tt2('foolme','barme') limit 1;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 1359502ce30c2547
+@300d5a25d564f091 sql 44 top:382
+create temp table tt_log(f1 int, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex bbe90ff220756a9d
+@64b23d632fcae55b sql 89 top:383
+create rule insert_tt_rule as on insert to tt do also
+  insert into tt_log values(new.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|88
+~lex 94dc7790ccc863ef
+@340a0f0f8f2e353c sql 46 top:384
+select insert_tt2('foollog','barlog') limit 1;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 944275cf91b1898d
+@b5050353f90d0d52 sql 21 top:386
+select * from tt_log;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 228bd0ddd15b56b3
+@1dcfbedb542f1a3a sql 170 top:387
+create function rngfunc1(n integer, out a text, out b text)
+  returns setof record
+  language sql
+  as $$ select 'foo ' || i, 'bar ' || i from generate_series(1,$1) i $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|169
+~lex 587aad8c950346d1
+@f13cc3b8209a94da sql 62 nested:388
+ select 'foo ' || i, 'bar ' || i from generate_series(1,$1) i 
+=ok
+~by pg
+~stmts SELECT|1|62
+~lex 4af5d4f661bac7d1
+@a8b2fc8b229f84ed sql 50 top:390
+select t.a, t, t.a from rngfunc1(10000) t limit 1;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 3b9a61dc99f09de0
+@f363333e31004984 sql 34 top:398
+drop function rngfunc1(n integer);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 859a8803d741bfee
+@9b26b738d537a7d8 sql 173 top:399
+create function array_to_set(anyarray) returns setof record as $$
+  select i AS "index", $1[i] AS "value" from generate_subscripts($1, 1) i
+$$ language sql strict immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|172
+~lex 7864bf55dcaf018d
+@265fbc6402215789 sql 75 nested:400
+
+  select i AS "index", $1[i] AS "value" from generate_subscripts($1, 1) i
+
+=ok
+~by pg
+~stmts SELECT|3|75
+~lex dcf2afa5d19a8f8f
+@8f02aba6b18d94d8 sql 41 top:401
+select array_to_set(array['one', 'two']);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 2b3bec39f68e8d8a
+@7843b3c7942c8808 sql 69 top:403
+select * from array_to_set(array['one', 'two']) as t(f1 int,f2 text);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 20835939a4561ed4
+@602a5e5998021996 sql 48 top:405
+select * from array_to_set(array['one', 'two']);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex feb172da76bdd14d
+@c6e31e96763baa70 sql 78 top:406
+select * from array_to_set(array['one', 'two']) as t(f1 numeric(4,2),f2 text);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 9b3b1788fd19c66a
+@cd480b0d11a6727a sql 71 top:408
+select * from array_to_set(array['one', 'two']) as t(f1 point,f2 text);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 00763e3d548aa72d
+@13caf32971fb2a7f sql 109 top:410
+explain (verbose, costs off)
+  select * from array_to_set(array['one', 'two']) as t(f1 numeric(4,2),f2 text);
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 7631c7c78439c075
+@3f66b25bc1a5b332 sql 177 top:411
+create or replace function array_to_set(anyarray) returns setof record as $$
+  select i AS "index", $1[i] AS "value" from generate_subscripts($1, 1) i
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|176
+~lex 99aa17c9c46b711b
+@5df25c57d0ba281f sql 44 top:423
+create temp table rngfunc(f1 int8, f2 int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 02a0a89899bf2549
+@20a0e1027da49ba8 sql 115 top:424
+create function testrngfunc() returns record as $$
+  insert into rngfunc values (1,2) returning *;
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|114
+~lex 9e0f53e69d20168f
+@75b64097b59c6da9 sql 49 nested:425
+
+  insert into rngfunc values (1,2) returning *;
+
+=ok
+~by pg
+~stmts INSERT|3|47
+~lex 569f329d6bea472f
+@57d3dc0c72118d23 sql 21 top:426
+select testrngfunc();
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 79c05ba52833cbe3
+@c7e073596db31fa5 sql 50 top:428
+select * from testrngfunc() as t(f1 int8,f2 int8);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 890b535aeea14ffe
+@21f65b98a9e39e8e sql 28 top:430
+select * from testrngfunc();
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 2fe50d7fa31db5bd
+@a8ca16bb156433d3 sql 28 top:431
+drop function testrngfunc();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex 4aeba68b737b8367
+@ae9f65aa9eb87485 sql 128 top:432
+create function testrngfunc() returns setof record as $$
+  insert into rngfunc values (1,2), (3,4) returning *;
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 0eecc2daabc23e14
+@7a234da6eb9e2147 sql 56 nested:433
+
+  insert into rngfunc values (1,2), (3,4) returning *;
+
+=ok
+~by pg
+~stmts INSERT|3|54
+~lex d19b283a45d5f692
+@b4408618b631b820 sql 65 top:440
+create type rngfunc_type as (f1 numeric(35,6), f2 numeric(35,2));
+=ok
+~by pg
+~stmts CREATE TYPE|0|64
+~lex d1260b3cfb288608
+@ff7903caa52ee153 sql 136 top:441
+create function testrngfunc() returns rngfunc_type as $$
+  select 7.136178319899999964, 7.136178319899999964;
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex be04bb6c4ce8fb91
+@c5bc8097b2953931 sql 54 nested:442
+
+  select 7.136178319899999964, 7.136178319899999964;
+
+=ok
+~by pg
+~stmts SELECT|3|52
+~lex 7d7eddf3ceea0248
+@92df6e772cfc36da sql 50 top:443
+explain (verbose, costs off)
+select testrngfunc();
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex 0f85ac613b0b3e80
+@e1dad22e1f331d3f sql 57 top:446
+explain (verbose, costs off)
+select * from testrngfunc();
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex 37ea74022bbad144
+@55ddd589e9f1a3bc sql 146 top:448
+create or replace function testrngfunc() returns rngfunc_type as $$
+  select 7.136178319899999964, 7.136178319899999964;
+$$ language sql volatile;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex a7bf23360a556c12
+@a171e8ae3de1dfca sql 142 top:460
+create function testrngfunc() returns setof rngfunc_type as $$
+  select 7.136178319899999964, 7.136178319899999964;
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex ef0f114bfd76080b
+@27f9aefd003f30e0 sql 152 top:469
+create or replace function testrngfunc() returns setof rngfunc_type as $$
+  select 7.136178319899999964, 7.136178319899999964;
+$$ language sql volatile;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex b39ed462352ec99f
+@8f8df57f4306680a sql 144 top:476
+create or replace function testrngfunc() returns setof rngfunc_type as $$
+  select 1, 2 union select 3, 4 order by 1;
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex 96cd9eb1e20aaccb
+@33fdf35630fe33b5 sql 45 nested:477
+
+  select 1, 2 union select 3, 4 order by 1;
+
+=ok
+~by pg
+~stmts SELECT|3|43
+~lex aeaba4fa13d695f1
+@f91372937042fb53 sql 54 top:486
+select * from pg_get_keywords() as t(f1 int8,f2 int8);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1fdaf3294871d1b8
+@b5c84f18cd5e8845 sql 43 top:487
+select * from sin(3) as t(f1 int8,f2 int8);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 63239c6624bb44db
+@b563260f007c610d sql 31 top:488
+drop type rngfunc_type cascade;
+=ok
+~by pg
+~stmts DROP TYPE|0|30
+~lex 81826d1572c7ea76
+@6e7fa5c949969a77 sql 100 top:489
+create temp table users (userid text, seq int, email text, todrop bool, moredrop int, enabled bool);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 23c31c6037e6140c
+@5a2e55f75b2c2467 sql 55 top:490
+insert into users values ('id',1,'email',true,11,true);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex f28adec0f5d55e70
+@374e6a0c00e6dc6c sql 57 top:491
+insert into users values ('id2',2,'email2',true,12,true);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 9addff8d1efbbc73
+@9f5e8ad8d21af9db sql 37 top:492
+alter table users drop column todrop;
+=ok
+~by pg
+~stmts ALTER TABLE|0|36
+~lex 8087e3b9db2a01cd
+@fb2242ca4b5eeb39 sql 132 top:493
+create or replace function get_first_user() returns users as
+$$ SELECT * FROM users ORDER BY userid LIMIT 1; $$
+language sql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex a2f18879eadc7e50
+@7e1560740e6abb7b sql 46 nested:494
+ SELECT * FROM users ORDER BY userid LIMIT 1; 
+=ok
+~by pg
+~stmts SELECT|1|44
+~lex 7b9b83d3a7b9c6dd
+@2862941306013320 sql 24 top:495
+SELECT get_first_user();
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 56a8c559a4fb5888
+@3a41e4b2f583e6bc sql 31 top:498
+SELECT * FROM get_first_user();
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex aa48ba30a358b3b2
+@61ae2d076525bc56 sql 125 top:500
+create or replace function get_users() returns setof users as
+$$ SELECT * FROM users ORDER BY userid; $$
+language sql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex cb2b4d6774bf114f
+@0717863fd2f8829a sql 38 nested:501
+ SELECT * FROM users ORDER BY userid; 
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex ab9975fd2c91089f
+@a4a1617671389e5c sql 19 top:502
+SELECT get_users();
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 2eea6187bfab7ea7
+@e1fe84a9d36aef1f sql 26 top:504
+SELECT * FROM get_users();
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2e77cd3843abb865
+@3b60b61864b5b689 sql 42 top:506
+SELECT * FROM get_users() WITH ORDINALITY;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 81c64354a500d97a facf48b606e5e707
+@0bf71c3b2e9ecf78 sql 77 top:507
+SELECT * FROM ROWS FROM(generate_series(10,11), get_users()) WITH ORDINALITY;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 0c25c956f7bfc077 9b37734be12db566
+@5c44815ee8bea1f7 sql 77 top:508
+SELECT * FROM ROWS FROM(get_users(), generate_series(10,11)) WITH ORDINALITY;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 33b9fce0a9c6c5f7 caf017f05c1e635b
+@068a006f0cb68eb6 sql 107 top:509
+create temp view usersview as
+SELECT * FROM ROWS FROM(get_users(), generate_series(10,11)) WITH ORDINALITY;
+=ok
+~by pg
+~stmts CREATE VIEW|0|106
+~lex 3c0ccc85f71c4076 be008b301f26fccf
+@5bea79496c506f17 sql 24 top:510
+select * from usersview;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex f32e0277fa5326c9
+@41fc0bb49336874f sql 39 top:511
+alter table users add column junk text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|38
+~lex dd12724638916b54
+@61030914378fc4be sql 39 top:514
+alter table users drop column moredrop;
+=ok
+~by pg
+~stmts ALTER TABLE|0|38
+~lex 39676d4bf7fcf3d2
+@9fece8d9b36aa964 sql 317 top:516
+delete from pg_depend where
+  objid = (select oid from pg_rewrite
+           where ev_class = 'usersview'::regclass and rulename = '_RETURN')
+  and refobjsubid = 5
+returning pg_describe_object(classid, objid, objsubid) as obj,
+          pg_describe_object(refclassid, refobjid, refobjsubid) as ref,
+          deptype;
+=ok
+~by pg
+~stmts DELETE|0|316
+~lex 35753cbd75c3ed81
+@1d65480b182ae336 sql 48 top:521
+alter table users alter column seq type numeric;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex b367a10ba79bb0bc
+@2af7ec19b7db1f07 sql 317 top:523
+delete from pg_depend where
+  objid = (select oid from pg_rewrite
+           where ev_class = 'usersview'::regclass and rulename = '_RETURN')
+  and refobjsubid = 2
+returning pg_describe_object(classid, objid, objsubid) as obj,
+          pg_describe_object(refclassid, refobjid, refobjsubid) as ref,
+          deptype;
+=ok
+~by pg
+~stmts DELETE|0|316
+~lex e54faef25617add5
+@3bec8e81df8e078e sql 20 top:528
+drop view usersview;
+=ok
+~by pg
+~stmts DROP VIEW|0|19
+~lex 41a25a2c423996f2
+@d4bb854145e41dc7 sql 31 top:529
+drop function get_first_user();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex dcb1b5cd42cdecde
+@e6f66f94a9c6c255 sql 26 top:530
+drop function get_users();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex 9c0b540cdfa50296
+@39c82615a14eee97 sql 17 top:531
+drop table users;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 4f1a266eb55869b0
+@aecc5dbe1447615a sql 144 top:532
+create or replace function rngfuncbar() returns setof text as
+$$ select 'foo'::varchar union all select 'bar'::varchar ; $$
+language sql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex c2c08f30be783dfa
+@bc95bf4d1fab69ad sql 57 nested:533
+ select 'foo'::varchar union all select 'bar'::varchar ; 
+=ok
+~by pg
+~stmts SELECT|1|55
+~lex 055ad8d904b5ef92
+@966be0466c95577f sql 20 top:534
+select rngfuncbar();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 8133301d1ab56a0e
+@ef8fcd05be18c44e sql 27 top:536
+select * from rngfuncbar();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex accd92d98693a3fb
+@f16fd2f4b38def0e sql 56 top:538
+explain (verbose, costs off) select * from rngfuncbar();
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 18809cbc698d8f15
+@a14c37343cdac14d sql 27 top:540
+drop function rngfuncbar();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex 93b13e946831864a
+@edbc7246ba05937b sql 102 top:541
+create or replace function rngfuncbar(out integer, out numeric) as
+$$ select (1, 2.1) $$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex e5ccf007d9513b36
+@bba99bc1eab55d69 sql 17 nested:542
+ select (1, 2.1) 
+=ok
+~by pg
+~stmts SELECT|1|17
+~lex 138d849e77841512
+@91c0c70841316e18 sql 100 top:545
+create or replace function rngfuncbar(out integer, out numeric) as
+$$ select (1, 2) $$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 9c85bb5d2c1ca685
+@b5de3c8a53d56c27 sql 15 nested:546
+ select (1, 2) 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex 9f0795349afaf847
+@9a7d5d634ce84dec sql 105 top:549
+create or replace function rngfuncbar(out integer, out numeric) as
+$$ select (1, 2.1, 3) $$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 904fe7a857fe1ce8
+@e217f977cc653ef3 sql 20 nested:550
+ select (1, 2.1, 3) 
+=ok
+~by pg
+~stmts SELECT|1|20
+~lex 233033d89c8d0e9a
+@d7ac267b1119800b sql 97 top:554
+create function extractq2(t int8_tbl) returns int8 as $$
+  select t.q2
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex 45cce2b7b9d10f5c
+@bc6735434f2aa6fc sql 15 nested:555
+
+  select t.q2
+
+=ok
+~by pg
+~stmts SELECT|3|15
+~lex bcda3c4ded54380f
+@a5b118c1bda08b30 sql 78 top:556
+explain (verbose, costs off)
+select x from int8_tbl, extractq2(int8_tbl) f(x);
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex e759fa3ee471b67b
+@33da8bb5a7f16d1b sql 49 top:558
+select x from int8_tbl, extractq2(int8_tbl) f(x);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 7ddd995234dd5c3a
+@aa6c6d7e10a2b575 sql 128 top:560
+create function extractq2_2(t int8_tbl) returns table(ret1 int8) as $$
+  select extractq2(t) offset 0
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 871f93e07612be33
+@4224d7abe067151f sql 32 nested:561
+
+  select extractq2(t) offset 0
+
+=ok
+~by pg
+~stmts SELECT|3|32
+~lex 35e948c93378ad35
+@396daf116ffda340 sql 80 top:562
+explain (verbose, costs off)
+select x from int8_tbl, extractq2_2(int8_tbl) f(x);
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex dd21a8c8954327ec
+@534de9ae55784143 sql 51 top:565
+select x from int8_tbl, extractq2_2(int8_tbl) f(x);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 13ec59fe81d12582
+@1263872938bdaec1 sql 123 top:568
+create function extractq2_2_opt(t int8_tbl) returns table(ret1 int8) as $$
+  select extractq2(t)
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|122
+~lex 24d25f833d18dbbe
+@0fe32b7b4ab2520e sql 23 nested:569
+
+  select extractq2(t)
+
+=ok
+~by pg
+~stmts SELECT|3|23
+~lex 67c6c9776eddd834
+@f51d7512ae07665b sql 84 top:570
+explain (verbose, costs off)
+select x from int8_tbl, extractq2_2_opt(int8_tbl) f(x);
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 9736a058008a11c5
+@c6ca36f6ffe3b474 sql 55 top:573
+select x from int8_tbl, extractq2_2_opt(int8_tbl) f(x);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex f973908bbc48d626
+@286b06e601121c46 sql 44 top:576
+create type rngfunc2 as (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|43
+~lex f748fe13c0ca666c
+@e8ca69c2b5af2c3e sql 83 top:577
+select *, row_to_json(u) from unnest(array[(1,'foo')::rngfunc2, null::rngfunc2]) u;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 2d8d46d51cb26dd6
+@907cdb04556b0b14 sql 78 top:578
+select *, row_to_json(u) from unnest(array[null::rngfunc2, null::rngfunc2]) u;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 13d6d4c9e4389e07
+@4d99bff2b8d0862c sql 99 top:579
+select *, row_to_json(u) from unnest(array[null::rngfunc2, (1,'foo')::rngfunc2, null::rngfunc2]) u;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 12ef1eff5b489e88
+@371dd71b352d0ab4 sql 60 top:580
+select *, row_to_json(u) from unnest(array[]::rngfunc2[]) u;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 26dce29260f816dd
+@b157233c04535db5 sql 19 top:581
+drop type rngfunc2;
+=ok
+~by pg
+~stmts DROP TYPE|0|18
+~lex 57072f501d8fef42
+@89616f076051b8a9 sql 267 top:582
+explain (verbose, costs off)
+select * from
+  (select jsonb_path_query_array(module->'lectures', '$[*]') as lecture
+   from unnest(array['{"lectures": [{"id": "1"}]}'::jsonb])
+        as unnested_modules(module)) as ss,
+  jsonb_to_recordset(ss.lecture) as j (id text);
+=ok
+~by pg
+~stmts EXPLAIN|0|266
+~lex 7d6253438e32c631
+@357456af0d5f4310 sql 238 top:583
+select * from
+  (select jsonb_path_query_array(module->'lectures', '$[*]') as lecture
+   from unnest(array['{"lectures": [{"id": "1"}]}'::jsonb])
+        as unnested_modules(module)) as ss,
+  jsonb_to_recordset(ss.lecture) as j (id text);
+=ok
+~by pg
+~stmts SELECT|0|237
+~lex 0cf18b74b78b0b80
+@dc03a198630b0bfb sql 83 top:584
+with a(b) as (values (row(1,2,3)))
+select * from a, coalesce(b) as c(d int, e int);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 22d620ef8b74515c
+@de6733de0dd2bc9b sql 97 top:585
+with a(b) as (values (row(1,2,3)))
+select * from a, coalesce(b) as c(d int, e int, f int, g int);
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 771c7421b3963dc1
+@d8991a58d862019a sql 92 top:586
+with a(b) as (values (row(1,2,3)))
+select * from a, coalesce(b) as c(d int, e int, f float);
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b187e32629d5b19d
+@c6a02fda3db0fd0b sql 59 top:587
+select * from int8_tbl, coalesce(row(1)) as (a int, b int);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex bdbd6df547f0d589

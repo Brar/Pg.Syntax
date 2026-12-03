@@ -1,0 +1,457 @@
+#pgo v1 source=capture:isolation/eval-plan-qual-trigger
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cab6bb0c795a106b sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176279,176280,176281,176282}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b4f13b783a3f2847
+@5aa684ba54746e98 sql 1199 control connection top:2
+
+    CREATE TABLE trigtest(key text primary key, data text);
+
+    CREATE FUNCTION noisy_oper(p_comment text, p_a anynonarray, p_op text, p_b anynonarray)
+    RETURNS bool LANGUAGE plpgsql AS $body$
+        DECLARE
+            r bool;
+        BEGIN
+            EXECUTE format('SELECT $1 %s $2', p_op) INTO r USING p_a, p_b;
+            RAISE NOTICE '%: % % % % %: %', p_comment, pg_typeof(p_a), p_a, p_op, pg_typeof(p_b), p_b, r;
+        RETURN r;
+    END;$body$;
+
+    CREATE FUNCTION trig_report() RETURNS TRIGGER LANGUAGE plpgsql AS $body$
+    DECLARE
+	r_new text;
+	r_old text;
+	r_ret record;
+    BEGIN
+	-- In older releases it wasn't allowed to reference OLD/NEW
+        -- when not applicable for TG_WHEN
+	IF TG_OP = 'INSERT' THEN
+	    r_old = NULL;
+	    r_new = NEW;
+	    r_ret = NEW;
+	ELSIF TG_OP = 'DELETE' THEN
+	    r_old = OLD;
+	    r_new = NULL;
+	    r_ret = OLD;
+	ELSIF TG_OP = 'UPDATE' THEN
+	    r_old = OLD;
+	    r_new = NEW;
+	    r_ret = NEW;
+	END IF;
+
+	IF TG_WHEN = 'AFTER' THEN
+	   r_ret = NULL;
+	END IF;
+
+        RAISE NOTICE 'trigger: name %; when: %; lev: %s; op: %; old: % new: %',
+            TG_NAME, TG_WHEN, TG_LEVEL, TG_OP, r_old, r_new;
+
+	RETURN r_ret;
+    END;
+    $body$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|59;CREATE FUNCTION|66|461;CREATE FUNCTION|468|1197
+~lex 8683fcc99002edc8
+@6310a2e1bbb35650 type 4 control connection nested:3
+bool
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex 74b0d36ece480b7b
+@b011ad1df54a4391 expr 31 control connection nested:4
+format('SELECT $1 %s $2', p_op)
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 14fb7fb9770aa5c2
+@b7ad1ba96acab6a4 expr 3 control connection nested:5
+p_a
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 7c1747c8e2a3ba90
+@b4dc0fd83daf3b41 expr 3 control connection nested:6
+p_b
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex d8653779b8950a3f
+@4e909f0eb537d2c0 expr 9 control connection nested:7
+p_comment
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 47642997995ee81d
+@f5c9f4dcafa4055c expr 14 control connection nested:8
+pg_typeof(p_a)
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 692b9f21742f0a9e
+@d47ccba212ba82b9 expr 4 control connection nested:10
+p_op
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 465f4ee845a974f9
+@17ac6d41a99fb778 expr 14 control connection nested:11
+pg_typeof(p_b)
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 2c7df573e314aef9
+@db4f89d1ef53b21e expr 1 control connection nested:13
+r
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 36874525fea9afdf
+@ea7d7ee8f36fd6b8 type 4 control connection nested:14
+text
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex 8989bd7ed3a7d160
+@197b3e6dd14e8f22 type 6 control connection nested:16
+record
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex 87e58c3ed5b05ed9
+@53b8ca509e7d79df expr 16 control connection nested:17
+TG_OP = 'INSERT'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 3d620d4d888f3bcb
+@2074f655e2af54e0 assign1 12 control connection nested:18
+r_old = NULL
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex e06cd72d2293110a
+@7156f86eb8f311f6 assign1 11 control connection nested:19
+r_new = NEW
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 834086ffee5f8ba1
+@21da1b9c700715b6 assign1 11 control connection nested:20
+r_ret = NEW
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 719d34f2c863cacf
+@3c1771cc72e430ed expr 16 control connection nested:21
+TG_OP = 'DELETE'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 225f383c11a40f4e
+@6a3008fbb342eb0c assign1 11 control connection nested:22
+r_old = OLD
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex cdb379c428845977
+@1af4bab1fb3cfd5c assign1 12 control connection nested:23
+r_new = NULL
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex acd41d7a8b7f084f
+@6f41615e31bb3bb2 assign1 11 control connection nested:24
+r_ret = OLD
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex e2efeec8ef766682
+@7c52a61adf186c22 expr 16 control connection nested:25
+TG_OP = 'UPDATE'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 7180c96993b14721
+@5f153ae804d70904 expr 17 control connection nested:29
+TG_WHEN = 'AFTER'
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex adacc95692e486db
+@9a28a7b54edee3f8 assign1 12 control connection nested:30
+r_ret = NULL
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 20dbf4711aa3d1bc
+@55ad1b5b06a00929 expr 7 control connection nested:31
+TG_NAME
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 8b1a7d212b74d161
+@1f87d9ff4c4cc708 expr 7 control connection nested:32
+TG_WHEN
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 02825ee375936231
+@8daaf671f8537b38 expr 8 control connection nested:33
+TG_LEVEL
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex e91c966c569e432d
+@aa1e631fc37abc53 expr 5 control connection nested:34
+TG_OP
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 4cae85e6cdac224a
+@f95073ff4f2b8072 expr 5 control connection nested:35
+r_old
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 3de4e9e387429365
+@441a1401f34a5d86 expr 5 control connection nested:36
+r_new
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex e71087987cae0e33
+@37336380824bce32 sql 130 control connection top:37
+
+     DROP TABLE trigtest;
+     DROP FUNCTION noisy_oper(text, anynonarray, text, anynonarray);
+     DROP FUNCTION trig_report();
+
+=ok
+~by pg
+~stmts DROP TABLE|6|25;DROP FUNCTION|32|94;DROP FUNCTION|101|128
+~lex 709001eea7f566d0
+@a9cb03d6c25d517d sql 41 s0 top:1
+SELECT * FROM trigtest ORDER BY key, data
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex cc2f6bf0b20fce0f
+@a089995cea88ba73 sql 94 s1 top:1
+CREATE TRIGGER rep_b_u BEFORE UPDATE ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|93
+~lex 54254f02c2d5df53
+@55b0b30a86c35bcb sql 93 s1 top:2
+CREATE TRIGGER rep_a_u AFTER UPDATE ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|92
+~lex 690d21501f4192d1
+@680183fc90549249 sql 62 s1 top:3
+INSERT INTO trigtest VALUES ('key-a', 'val-a-s1') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex dc6a682fcfa7797b
+@856166e31b0f1f9b sql 62 s1 top:4
+INSERT INTO trigtest VALUES ('key-b', 'val-b-s1') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex fc8bb53e99515433
+@db64f40c966ecaa1 sql 47 s1 top:5
+BEGIN ISOLATION LEVEL READ COMMITTED; SELECT 1;
+=ok
+~by pg
+~stmts BEGIN|0|36;SELECT|38|46
+~lex 5881698acd6a49e8
+@7549dac085936c8b sql 174 s1 top:6
+
+    UPDATE trigtest SET data = data || '-ups1'
+    WHERE
+        noisy_oper('upd', key, '=', 'key-a') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *;
+
+=ok
+~by pg
+~stmts UPDATE|5|172
+~lex d5eb5ec7f8ce6a21
+@0437984800c62716 sql 14 s1 nested:11
+SELECT $1 = $2
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 0ebc98a48a539e90
+@76688a7484d92d5a sql 15 s1 nested:19
+SELECT $1 <> $2
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 0d23b3a20aef82fc
+@0b3b068b29187d9d sql 9 s1 top:108
+ROLLBACK;
+=ok
+~by pg
+~stmts ROLLBACK|0|8
+~lex 868316bd666bf4a5
+@229030ae51d6ce67 sql 94 s1 top:109
+CREATE TRIGGER rep_b_d BEFORE DELETE ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|93
+~lex 4361de5f663a3a0f
+@73f35d90a85c1679 sql 93 s1 top:111
+CREATE TRIGGER rep_a_d AFTER DELETE ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|92
+~lex 0966766c652dd943
+@300a4ec64dd1f48e sql 151 s1 top:448
+
+    DELETE FROM trigtest
+    WHERE
+        noisy_oper('upd', key, '=', 'key-a') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *
+
+=ok
+~by pg
+~stmts DELETE|5|151
+~lex 147bc76038279166
+@5b87961a8512c499 sql 94 s1 top:549
+CREATE TRIGGER rep_b_i BEFORE INSERT ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|93
+~lex a395d05b25a312a0
+@a28b0239a2fc45cb sql 93 s1 top:551
+CREATE TRIGGER rep_a_i AFTER INSERT ON trigtest FOR EACH ROW EXECUTE PROCEDURE trig_report();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|92
+~lex c47540c3f65eb6ba
+@28a7fdc07251ef17 sql 62 s1 top:1340
+INSERT INTO trigtest VALUES ('key-c', 'val-c-s1') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex c52d285712c6ef2a
+@0dfc0d3e7efcf30b sql 190 s1 top:1342
+
+    UPDATE trigtest SET key = 'key-b', data = data || '-tobs1'
+    WHERE
+        noisy_oper('upk', key, '=', 'key-a') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *;
+
+=ok
+~by pg
+~stmts UPDATE|5|188
+~lex 8a9077da838e5422
+@c91a4bd38ff96c83 sql 174 s1 top:1803
+
+    UPDATE trigtest SET data = data || '-ups1'
+    WHERE
+        noisy_oper('upd', key, '=', 'key-b') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *;
+
+=ok
+~by pg
+~stmts UPDATE|5|172
+~lex 9447091279b02aa7
+@3d09c484ba036dd5 sql 151 s1 top:1851
+
+    DELETE FROM trigtest
+    WHERE
+        noisy_oper('upd', key, '=', 'key-b') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *
+
+=ok
+~by pg
+~stmts DELETE|5|151
+~lex 614f3c83ab9db983
+@9d71ac7622a9edcd sql 48 s1 top:1894
+BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1;
+=ok
+~by pg
+~stmts BEGIN|0|37;SELECT|39|47
+~lex 4ded6b6bd5e4f761
+@f22e23d3470138a1 sql 227 s2 top:2
+
+    UPDATE trigtest SET data = data || '-ups2'
+    WHERE
+        noisy_oper('upd', key, '=', 'key-a') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *, new.data = old.data || '-ups2' AS check_old_and_new;
+
+=ok
+~by pg
+~stmts UPDATE|5|225
+~lex 06fee0264e50a4e4
+@63445fd9fe5334d1 sql 182 s2 top:102
+
+    DELETE FROM trigtest
+    WHERE
+        noisy_oper('upd', key, '=', 'key-a') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *, data = old.data AS check_old;
+
+=ok
+~by pg
+~stmts DELETE|5|180
+~lex 1025be0fea15d2c8
+@7900a4b1c480309f sql 62 s2 top:469
+INSERT INTO trigtest VALUES ('key-a', 'val-a-s2') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex a19ef86a92b8d4d3
+@dcb0836029563ee6 sql 351 s2 top:518
+
+    INSERT INTO trigtest VALUES ('key-a', 'val-a-upss2')
+    ON CONFLICT (key)
+        DO UPDATE SET data = trigtest.data || '-upserts2'
+        WHERE
+            noisy_oper('upd', trigtest.key, '=', 'key-a') AND
+            noisy_oper('upk', trigtest.data, '<>', 'mismatch')
+    RETURNING *, new.data = old.data || '-upserts2' AS check_old_and_new;
+
+=ok
+~by pg
+~stmts INSERT|5|349
+~lex 55aa09d00be6b4a1
+@756fcb87bfeaf6f2 sql 174 s2 top:1141
+
+    UPDATE trigtest SET data = data || '-ups2'
+    WHERE
+        noisy_oper('upd', key, '=', 'key-b') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *;
+
+=ok
+~by pg
+~stmts UPDATE|5|172
+~lex 3c4349b19ab3f081
+@875021707a0290a4 sql 231 s2 top:1157
+
+    UPDATE trigtest SET data = data || '-ups2'
+    WHERE
+        noisy_oper('upd', key, '<>', 'mismatch') AND
+        noisy_oper('upk', data, '<>', 'mismatch')
+    RETURNING *, new.data = old.data || '-ups2' AS check_old_and_new;
+
+=ok
+~by pg
+~stmts UPDATE|5|229
+~lex 59c19480fceb1c4e

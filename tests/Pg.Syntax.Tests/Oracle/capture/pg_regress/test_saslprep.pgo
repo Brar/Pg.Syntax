@@ -1,0 +1,72 @@
+#pgo v1 source=capture:pg_regress/test_saslprep
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d0347ce7cdfe5483 sql 31 top:1
+CREATE EXTENSION test_saslprep;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex 42e810d2eebaf747
+@a4112fecf5713f22 sql 641 nested:2
+/* src/test/modules/test_saslprep/test_saslprep--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- test_saslprep(bytea)
+--
+-- Tests single byte sequence in SASLprep.
+--
+CREATE FUNCTION test_saslprep(IN src bytea,
+    OUT res bytea,
+    OUT status text)
+RETURNS record
+AS '$libdir/test_saslprep'
+LANGUAGE C STRICT;
+
+--
+-- test_saslprep_ranges
+--
+-- Tests all possible ranges of byte sequences in SASLprep.
+--
+CREATE FUNCTION test_saslprep_ranges(
+    OUT codepoint text,
+    OUT status text,
+    OUT src bytea,
+    OUT res bytea)
+RETURNS SETOF record
+AS '$libdir/test_saslprep'
+LANGUAGE C STRICT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|214|357;CREATE FUNCTION|453|639
+~lex cc92156de803aea3
+@5445dcb3777133bd sql 29 top:3
+SELECT test_saslprep('\xef');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex e95848219dc7a9c8
+@1c54df9a4491c14a sql 298 top:4
+SELECT
+    CASE
+      WHEN a = 0   THEN '<NUL>'
+      WHEN a < 32  THEN '<CTL_' || a::text || '>'
+      WHEN a = 127 THEN '<DEL>'
+      ELSE chr(a) END AS dat,
+    set_byte('\x00'::bytea, 0, a) AS byt,
+    test_saslprep(set_byte('\x00'::bytea, 0, a)) AS saslprep
+  FROM generate_series(0,127) AS a;
+=ok
+~by pg
+~stmts SELECT|0|297
+~lex 760e1faee13804a3
+@7d6a43655551fc78 sql 29 top:5
+DROP EXTENSION test_saslprep;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|28
+~lex 089aa7c8f32e2805

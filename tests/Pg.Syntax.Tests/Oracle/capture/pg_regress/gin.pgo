@@ -1,0 +1,608 @@
+#pgo v1 source=capture:pg_regress/gin
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cf0a74dec72e542a sql 68 top:1
+create table gin_test_tbl(i int4[]) with (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 6803577ff5fb6db2
+@37e94f5b46928f4b sql 112 top:2
+create index gin_test_idx on gin_test_tbl using gin (i)
+  with (fastupdate = on, gin_pending_list_limit = 4096);
+=ok
+~by pg
+~stmts CREATE INDEX|0|111
+~lex 37f72e7b8fbeffa6
+@03b28f34f85e1377 sql 80 top:3
+insert into gin_test_tbl select array[1, 2, g] from generate_series(1, 20000) g;
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 0d55fd47b772d53e
+@af350db745a7afed sql 79 top:4
+insert into gin_test_tbl select array[1, 3, g] from generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex b0d0e8cfc6db1113
+@6f74c3c49e4a25db sql 57 top:5
+select gin_clean_pending_list('gin_test_idx')>10 as many;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 30f9e94a0fda8c5d
+@90f8714595ea7fe7 sql 79 top:6
+insert into gin_test_tbl select array[3, 1, g] from generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex ee231c76f772dee9
+@34dda97fe8e249d5 sql 20 top:7
+vacuum gin_test_tbl;
+=ok
+~by pg
+~stmts VACUUM|0|19
+~lex d0d7779e71133e6a
+@57f129bd57989274 sql 46 top:8
+select gin_clean_pending_list('gin_test_idx');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f19d3215e8c2898f
+@2f52ecccb714606f sql 45 top:9
+delete from gin_test_tbl where i @> array[2];
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 42d08418372d53a5
+@03c6c95947c049ee sql 48 top:11
+alter index gin_test_idx set (fastupdate = off);
+=ok
+~by pg
+~stmts ALTER INDEX|0|47
+~lex 086cae66754d83e3
+@f5ce1be4348c897a sql 79 top:12
+insert into gin_test_tbl select array[1, 2, g] from generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 8108e6a68556f7dc
+@b197af8432b2c35f sql 79 top:16
+explain (costs off)
+select count(*) from gin_test_tbl where i @> array[1, 999];
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex dbf16a58e9568613
+@7504d76756f40c37 sql 59 top:17
+select count(*) from gin_test_tbl where i @> array[1, 999];
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3c92e576927408af
+@00ac3bd64f79f1e0 sql 34 top:18
+set gin_fuzzy_search_limit = 1000;
+=ok
+~by pg
+~stmts SET|0|33
+~lex e56625fcec610ab2
+@bed40c468ae6c7e9 sql 84 top:19
+explain (costs off)
+select count(*) > 0 as ok from gin_test_tbl where i @> array[1];
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex cb5b456b0aaf1131
+@203edef33d292ab5 sql 64 top:20
+select count(*) > 0 as ok from gin_test_tbl where i @> array[1];
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 102521fd2a5d151c
+@5af6233732153495 sql 29 top:21
+reset gin_fuzzy_search_limit;
+=ok
+~by pg
+~stmts RESET|0|28
+~lex c34f76a6cbf811a6
+@537c63623fb11f8f sql 53 top:22
+create temp table t_gin_test_tbl(i int4[], j int4[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex f376605e2e111eff
+@a2887a1fe028fb75 sql 48 top:23
+create index on t_gin_test_tbl using gin (i, j);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex 7607d1b909839862
+@77b1b08778a169c0 sql 231 top:24
+insert into t_gin_test_tbl
+values
+  (null,    null),
+  ('{}',    null),
+  ('{1}',   null),
+  ('{1,2}', null),
+  (null,    '{}'),
+  (null,    '{10}'),
+  ('{1,2}', '{10}'),
+  ('{2}',   '{10}'),
+  ('{1,3}', '{}'),
+  ('{1,1}', '{10}');
+=ok
+~by pg
+~stmts INSERT|0|230
+~lex 023af4f1aad89db3
+@7f125f9beaae6dd4 sql 69 top:26
+explain (costs off)
+select * from t_gin_test_tbl where array[0] <@ i;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 1e6ed47541d846e1
+@e85e2b1a8f9d0763 sql 49 top:27
+select * from t_gin_test_tbl where array[0] <@ i;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b2db58221dcc806d
+@c9cc719e293fda11 sql 71 top:28
+select * from t_gin_test_tbl where array[0] <@ i and '{}'::int4[] <@ j;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 31043393835a1b98
+@c45bc4ddd07a88eb sql 65 top:29
+explain (costs off)
+select * from t_gin_test_tbl where i @> '{}';
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex e1b9bc2cb619192c
+@f9298ccafa2cddcf sql 45 top:30
+select * from t_gin_test_tbl where i @> '{}';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 36f34b62fc943204
+@e6d1fbb89d431a32 sql 251 top:31
+create function explain_query_json(query_sql text)
+returns table (explain_line json)
+language plpgsql as
+$$
+begin
+  set enable_seqscan = off;
+  set enable_bitmapscan = on;
+  return query execute 'EXPLAIN (ANALYZE, FORMAT json) ' || query_sql;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|250
+~lex 885b12dea3e94cd9
+@2afe466cc0b5fd6e sql 24 nested:32
+set enable_seqscan = off
+=ok
+~by pg
+~stmts SET|0|24
+~lex 33e0a6bf91d1d378
+@c89581ae147ff5c6 sql 26 nested:33
+set enable_bitmapscan = on
+=ok
+~by pg
+~stmts SET|0|26
+~lex 6844bfe0e7f06a49
+@b48982895c483c38 expr 46 nested:34
+'EXPLAIN (ANALYZE, FORMAT json) ' || query_sql
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex dcb80caaaf6d2720
+@3831f715b226c123 sql 205 top:35
+create function execute_text_query_index(query_sql text)
+returns setof text
+language plpgsql
+as
+$$
+begin
+  set enable_seqscan = off;
+  set enable_bitmapscan = on;
+  return query execute query_sql;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|204
+~lex 76c837877ee0bab7
+@e13e1991db4efb06 expr 9 nested:38
+query_sql
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 22011416d93c1360
+@53f434c5cae5b8ae sql 204 top:39
+create function execute_text_query_heap(query_sql text)
+returns setof text
+language plpgsql
+as
+$$
+begin
+  set enable_seqscan = on;
+  set enable_bitmapscan = off;
+  return query execute query_sql;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|203
+~lex 49ebb2370c27142e
+@96c3b7615018222b sql 23 nested:40
+set enable_seqscan = on
+=ok
+~by pg
+~stmts SET|0|23
+~lex 9ec7ca88c2a028f1
+@f90ba17b87da7e62 sql 27 nested:41
+set enable_bitmapscan = off
+=ok
+~by pg
+~stmts SET|0|27
+~lex 66a8c0731545b39c
+@3184a7800b04eaf2 sql 901 top:43
+select
+  query,
+  js->0->'Plan'->'Plans'->0->'Actual Rows' as "return by index",
+  js->0->'Plan'->'Rows Removed by Index Recheck' as "removed by recheck",
+  (res_index = res_heap) as "match"
+from
+  (values
+    ($$ i @> '{}' $$),
+    ($$ j @> '{}' $$),
+    ($$ i @> '{}' and j @> '{}' $$),
+    ($$ i @> '{1}' $$),
+    ($$ i @> '{1}' and j @> '{}' $$),
+    ($$ i @> '{1}' and i @> '{}' and j @> '{}' $$),
+    ($$ j @> '{10}' $$),
+    ($$ j @> '{10}' and i @> '{}' $$),
+    ($$ j @> '{10}' and j @> '{}' and i @> '{}' $$),
+    ($$ i @> '{1}' and j @> '{10}' $$)
+  ) q(query),
+  lateral explain_query_json($$select * from t_gin_test_tbl where $$ || query) js,
+  lateral execute_text_query_index($$select string_agg((i, j)::text, ' ') from t_gin_test_tbl where $$ || query) res_index,
+  lateral execute_text_query_heap($$select string_agg((i, j)::text, ' ') from t_gin_test_tbl where $$ || query) res_heap;
+=ok
+~by pg
+~stmts SELECT|0|900
+~lex c4fe67b7b6e0996b
+@37fd72e4e515648d sql 77 nested:47
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex e48a6d14054850c1 ce00b081d1170834
+@42c14c530c0d8461 sql 74 nested:51
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 67b2e1a244f7f5c7
+@0cf3b85856fcb0d2 sql 77 nested:56
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  j @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex e371e8ecf874eae5 ebe55e4f826664eb
+@bbd357b928745d39 sql 74 nested:57
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  j @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 045bcd7cc0b12fa9
+@1f85565e0ccb15b7 sql 91 nested:59
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{}' and j @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex f578d7c162302a7b 9ba51f633578605a
+@0b0e1df11714de6e sql 88 nested:60
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{}' and j @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 6cae6daf37fa12cb
+@4dbfe3229eef6954 sql 78 nested:62
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{1}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 5beb1c09cb98cfb7 0ac120f38a83075d
+@2b46911ee4a592aa sql 75 nested:63
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{1}' 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 13b3fd957b88f243
+@7177bd2ef575c3b2 sql 92 nested:65
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{1}' and j @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 53fdff0d6caea564 65ecf4d6addb8499
+@4f3309fa5379c97b sql 89 nested:66
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{1}' and j @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex abf6cac3d07cce71
+@d46318dc45b307d6 sql 106 nested:68
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{1}' and i @> '{}' and j @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex adfcd8c4f9688135 25bf5e28537ee897
+@b9c9735d747e3929 sql 103 nested:69
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{1}' and i @> '{}' and j @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 9b3d6d3ac012afcb
+@7b57aca4bfc9a808 sql 79 nested:71
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  j @> '{10}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex b8afadc8684ae46c b765c16faa97f8cc
+@dc8a85d6ca638cc3 sql 76 nested:72
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  j @> '{10}' 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 560912b7cf459f36
+@1118cc026c059ddb sql 93 nested:74
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  j @> '{10}' and i @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 63b32f2a45d98310 60acff89db5edfcf
+@73c8b9b198c3b774 sql 90 nested:75
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  j @> '{10}' and i @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex a7e8560aa1b95afe
+@4cec2133c2a44f5b sql 107 nested:77
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  j @> '{10}' and j @> '{}' and i @> '{}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex ad1567d08ed2c87b 02d37dcf5e3b93c1
+@4751a6f453f7b9a9 sql 104 nested:78
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  j @> '{10}' and j @> '{}' and i @> '{}' 
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 03723996ad80c1a7
+@f863152658b5006c sql 94 nested:80
+EXPLAIN (ANALYZE, FORMAT json) select * from t_gin_test_tbl where  i @> '{1}' and j @> '{10}' 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 09563eb067279368 893bbaf33db34a54
+@621d1b76d35d2b4f sql 91 nested:81
+select string_agg((i, j)::text, ' ') from t_gin_test_tbl where  i @> '{1}' and j @> '{10}' 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 637fdabf1ffddecc
+@28c04d7fb801cf18 sql 106 top:85
+insert into t_gin_test_tbl select array[1, g, g/10], array[2, g, g/10]
+  from generate_series(1, 20000) g;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 44f7f40c71a2c1e6
+@d5710ee89f32e16b sql 68 top:86
+select gin_clean_pending_list('t_gin_test_tbl_i_j_idx') is not null;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex d1a841929f025d66
+@4a529865ba37ad73 sql 23 top:87
+analyze t_gin_test_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|22
+~lex cf9bf8ac1e48cd4d
+@a677de18eca98e82 sql 27 top:89
+set enable_bitmapscan = on;
+=ok
+~by pg
+~stmts SET|0|26
+~lex a257801df201608d
+@7ad95c828289d0dd sql 77 top:90
+explain (costs off)
+select count(*) from t_gin_test_tbl where j @> array[50];
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex ef7d0eeed5ee85b4
+@0cb3b3651c675063 sql 57 top:91
+select count(*) from t_gin_test_tbl where j @> array[50];
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 86e6969232815274
+@2cce15bb1578171d sql 76 top:92
+explain (costs off)
+select count(*) from t_gin_test_tbl where j @> array[2];
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 6b259b70d4d16e4b
+@a5bec16e8d05cfa0 sql 56 top:93
+select count(*) from t_gin_test_tbl where j @> array[2];
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ac19f4cbe9a2a06e
+@cb6562dd16d30658 sql 79 top:94
+explain (costs off)
+select count(*) from t_gin_test_tbl where j @> '{}'::int[];
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex c8bedfdc2a34f901
+@51e07faef21eefe7 sql 59 top:95
+select count(*) from t_gin_test_tbl where j @> '{}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex d73b504a35bd441e
+@e2b1177f0fb90f37 sql 47 top:96
+delete from t_gin_test_tbl where j @> array[2];
+=ok
+~by pg
+~stmts DELETE|0|46
+~lex 8b138b03f2719a9e
+@41c5b80621b9c422 sql 22 top:97
+vacuum t_gin_test_tbl;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex f996763c6cd9b538
+@ab671073008f6926 sql 26 top:103
+drop table t_gin_test_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 3daba7aef3bfec91
+@47c366f10851fbd2 sql 57 top:104
+create unlogged table t_gin_test_tbl(i int4[], j int4[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex aa03d36839ca6f47
+@c70be54a692014b9 sql 93 top:106
+insert into t_gin_test_tbl
+values
+  (null,    null),
+  ('{}',    null),
+  ('{1}',   '{2,3}');
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 99dd52b8a7a81e35
+@8536b0428daea002 sql 36 top:108
+CREATE TABLE test1 (x int, y int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 4ce3bb9c67c78146
+@9bd12a4e5a7c487f sql 45 top:109
+INSERT INTO test1 VALUES (1, ARRAY[11, 111]);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 735843e3a1e1f648
+@19559c6316dc3d18 sql 72 top:110
+CREATE INDEX test1_y_idx ON test1 USING gin (y) WITH (fastupdate = off);
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex 83cb7647c4832ea0
+@087c07433bb058d4 sql 64 top:111
+SELECT * FROM gin_metapage_info(get_raw_page('test1_y_idx', 0));
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f79ca4a5926debc9
+@e35c58f8b4dfe7ba sql 64 top:112
+SELECT * FROM gin_metapage_info(get_raw_page('test1_y_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8229c170aee6b122
+@9483d4d89f854518 sql 67 top:113
+SELECT * FROM gin_page_opaque_info(get_raw_page('test1_y_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 3ab5dc57bf559076
+@b8f87e917ba3859b sql 65 top:114
+SELECT * FROM gin_leafpage_items(get_raw_page('test1_y_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 25fe4ab4dd78efe8
+@ebc49e4f6d43622e sql 72 top:115
+INSERT INTO test1 SELECT x, ARRAY[1,10] FROM generate_series(2,10000) x;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex ca9d1e61d02c9202
+@8be4f6e784b5158c sql 206 top:116
+SELECT COUNT(*) > 0
+FROM gin_leafpage_items(get_raw_page('test1_y_idx',
+                        (pg_relation_size('test1_y_idx') /
+                         current_setting('block_size')::bigint)::int - 1));
+=ok
+~by pg
+~stmts SELECT|0|205
+~lex a4046fd3c148d90e
+@1162b6ddf0135082 sql 40 top:117
+SELECT gin_leafpage_items('aaa'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 4c91088abcf7e968
+@9ef040c58ce19bef sql 39 top:118
+SELECT gin_metapage_info('bbb'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 84a0a8b7cc31c9de
+@896026ed91b714ea sql 42 top:119
+SELECT gin_page_opaque_info('ccc'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 37fc5cd536f632a0
+@c80348527be8b6e1 sql 58 top:120
+SELECT * FROM gin_metapage_info(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b25921e6321a27fc
+@7abfc715f6b9bbe9 sql 61 top:121
+SELECT * FROM gin_page_opaque_info(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex a8c56c6348f7a297
+@89e7b1ee63e02f19 sql 59 top:122
+SELECT * FROM gin_leafpage_items(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 7ba645e505ae9d67
+@18806794c072d211 sql 61 top:124
+SELECT gin_leafpage_items(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex d1f631f66a0462eb
+@c99b546e5e3ad448 sql 60 top:125
+SELECT gin_metapage_info(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 2b7d34e14fa70c8c
+@34cdbebb6d12ece9 sql 63 top:126
+SELECT gin_page_opaque_info(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex b55471040f69e29f

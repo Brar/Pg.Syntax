@@ -1,0 +1,125 @@
+#pgo v1 source=capture:isolation/partition-key-update-4
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@bcb36f435a431573 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176777,176778}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex d2d31c1e843eebff
+@6e246296d3c74da1 sql 1081 control connection top:2
+
+  --
+  -- Setup to test concurrent handling of ExecDelete().
+  --
+  CREATE TABLE foo (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE foo1 PARTITION OF foo FOR VALUES IN (1);
+  CREATE TABLE foo2 PARTITION OF foo FOR VALUES IN (2);
+  INSERT INTO foo VALUES (1, 'ABC');
+
+  --
+  -- Setup to test concurrent handling of GetTupleForTrigger().
+  --
+  CREATE TABLE footrg (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE triglog as select * from footrg;
+  CREATE TABLE footrg1 PARTITION OF footrg FOR VALUES IN (1);
+  CREATE TABLE footrg2 PARTITION OF footrg FOR VALUES IN (2);
+  INSERT INTO footrg VALUES (1, 'ABC');
+  CREATE FUNCTION func_footrg() RETURNS TRIGGER AS $$
+  BEGIN
+	 OLD.b = OLD.b || ' trigger';
+
+	 -- This will verify that the trigger is not run *before* the row is
+	 -- refetched by EvalPlanQual. The OLD row should contain the changes made
+	 -- by the concurrent session.
+     INSERT INTO triglog select OLD.*;
+
+     RETURN OLD;
+  END $$ LANGUAGE PLPGSQL;
+  CREATE TRIGGER footrg_ondel BEFORE DELETE ON footrg1
+   FOR EACH ROW EXECUTE PROCEDURE func_footrg();
+
+
+=ok
+~by pg
+~stmts CREATE TABLE|69|122;CREATE TABLE|126|178;CREATE TABLE|182|234;INSERT|238|271;CREATE TABLE|350|406;CREATE TABLE AS|410|454;CREATE TABLE|458|516;CREATE TABLE|520|578;INSERT|582|618;CREATE FUNCTION|622|974;CREATE TRIGGER|978|1078
+~lex c1dea91c38a38755
+@31867dce5a94d8ff assign2 27 control connection nested:3
+OLD.b = OLD.b || ' trigger'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 7a5ac840438caab6
+@44935760b1dd345c sql 32 control connection nested:4
+INSERT INTO triglog select OLD.*
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 8e5ddbb060d656a4
+@a7197c4c56fc27d8 sql 133 control connection top:5
+
+  DROP TABLE foo;
+  DROP TRIGGER footrg_ondel ON footrg1;
+  DROP FUNCTION func_footrg();
+  DROP TABLE footrg;
+  DROP TABLE triglog;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|17;DROP TRIGGER|21|57;DROP FUNCTION|61|88;DROP TABLE|92|109;DROP TABLE|113|131
+~lex b58fcfec996f593a
+@51ffcd1fbf3c4b14 sql 67 s1 top:2
+UPDATE foo SET a = a + 1, b = b || ' update1' WHERE b like '%ABC%';
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 038c83504b3bf1d5
+@777c5d63831f44d0 sql 49 s1 top:4
+SELECT tableoid::regclass, * FROM foo ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 5a81b053fe5b74e3
+@8f0fc0c6199ec4e9 sql 70 s1 top:6
+UPDATE footrg SET a = a + 1, b = b || ' update1' WHERE b like '%ABC%';
+=ok
+~by pg
+~stmts UPDATE|0|69
+~lex 3a3a1fa8553cb880
+@4b7c96c1fa3dfcb2 sql 52 s1 top:10
+SELECT tableoid::regclass, * FROM footrg ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3c23e37a8ba2b82f
+@371c0e3d54c80ea9 sql 33 s1 top:11
+SELECT * FROM triglog ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex bb5192147c25e4f7
+@bf418199c2debfa9 sql 47 s2 top:2
+UPDATE foo SET b = b || ' update2' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex 50e76d6451e5b1cc
+@ee3a345b237d2ec5 sql 50 s2 top:5
+UPDATE footrg SET b = b || ' update2' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|49
+~lex 6358c7d2af6ef049
+@f9917de630e4b2db sql 37 s2 top:8
+UPDATE foo SET b = 'EFG' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|36
+~lex baea5c9cab239876
+@64720ff6f69a6129 sql 40 s2 top:11
+UPDATE footrg SET b = 'EFG' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex 26ce3bba82058d14

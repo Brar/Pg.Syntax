@@ -1,0 +1,166 @@
+#pgo v1 source=capture:pg_regress/semijoin
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e1b4092c40c10377 sql 127 top:3
+CREATE TABLE sj_wide (
+	id integer primary key,
+	val1 integer,
+	padding text storage plain
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|126
+~lex a1263bd995a4d364
+@95444ebc53c59fdf sql 88 top:4
+INSERT INTO sj_wide
+	SELECT g, g%10+1, repeat(' ', 300) FROM generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex 60ba3ec09530f5bf
+@e25f9ce75dc22d04 sql 31 top:5
+CREATE INDEX ON sj_wide (val1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|30
+~lex 045f5313ebd2cc89
+@7000bbc7c8237184 sql 23 top:6
+VACUUM ANALYZE sj_wide;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 7323b328c30cf872
+@0710d779e24af25e sql 100 top:7
+CREATE TABLE sj_narrow (
+	id integer primary key,
+	val1 integer
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 81b9864c288ffc98
+@c7013ed88aeefb1c sql 72 top:8
+INSERT INTO sj_narrow
+	SELECT g, g%10+1 FROM generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex f8085f74922004ac
+@121ef0b9fee82e19 sql 33 top:9
+CREATE INDEX ON sj_narrow (val1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|32
+~lex 2e1fa6885387e899
+@f656e8dd24452689 sql 25 top:10
+VACUUM ANALYZE sj_narrow;
+=ok
+~by pg
+~stmts VACUUM|0|24
+~lex f4dde53a5215a90a
+@a37decfa3857e862 sql 124 top:11
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM sj_wide
+	WHERE (id, val1) IN (VALUES (1, 1), (2, 2), (3, 3), (4, 4), (5, 5));
+=ok
+~by pg
+~stmts EXPLAIN|0|123
+~lex 59b720c7cd3d48ef
+@c664ca0b42f4e323 sql 64 top:13
+SET LOCAL pg_plan_advice.advice = 'semijoin_unique("*VALUES*")';
+=ok
+~by pg
+~stmts SET|0|63
+~lex f2f030d3005d526b
+@36778685a6ecf932 sql 68 top:15
+SET LOCAL pg_plan_advice.advice = 'semijoin_non_unique("*VALUES*")';
+=ok
+~by pg
+~stmts SET|0|67
+~lex 25cef4263b691e56
+@0b38ebcb4dd4416b sql 126 top:18
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM sj_narrow
+	WHERE (id, val1) IN (VALUES (1, 1), (2, 2), (3, 3), (4, 4), (5, 5));
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 20fcde40d0c8a982
+@884bab9e8dc9ca7b sql 117 top:25
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM generate_series(1,1000) g
+    WHERE g in (select val1 from sj_narrow);
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 4f879deb5e6a4828
+@916ad17fe1e5fa23 sql 63 top:27
+SET LOCAL pg_plan_advice.advice = 'semijoin_unique(sj_narrow)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex 1a7446195a2cd418
+@8ddcccf3ca037563 sql 67 top:29
+SET LOCAL pg_plan_advice.advice = 'semijoin_non_unique(sj_narrow)';
+=ok
+~by pg
+~stmts SET|0|66
+~lex 0d6c5283adb3c159
+@b9ecdaa00bc05fe7 sql 85 top:31
+SET LOCAL pg_plan_advice.advice = 'semijoin_unique(sj_narrow) join_order(sj_narrow)';
+=ok
+~by pg
+~stmts SET|0|84
+~lex e99b50adc5e86a8d
+@ef69c1a8bb6415dc sql 89 top:33
+SET LOCAL pg_plan_advice.advice = 'semijoin_non_unique(sj_narrow) join_order(sj_narrow)';
+=ok
+~by pg
+~stmts SET|0|88
+~lex fd2c0dbf135822aa
+@6aa832b31475e1f6 sql 55 top:37
+SET LOCAL pg_plan_advice.advice = 'semijoin_unique(g)';
+=ok
+~by pg
+~stmts SET|0|54
+~lex 61724412f360da9f
+@bd517d45e692bcce sql 59 top:39
+SET LOCAL pg_plan_advice.advice = 'semijoin_non_unique(g)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex 4f14e65fa77d83e1
+@6f1e356501e8f99e sql 94 top:43
+SET LOCAL pg_plan_advice.advice = 'semijoin_unique(sj_narrow) semijoin_non_unique(sj_narrow)';
+=ok
+~by pg
+~stmts SET|0|93
+~lex 1410a4d6879787d6
+@0eebe7d440f35908 sql 103 top:48
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM generate_series(1,1000) g, sj_narrow s WHERE g = s.val1;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 7b54affbb6708d4d
+@f4670fa6544aaeb0 sql 160 top:50
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM
+	(SELECT * FROM sj_narrow WHERE id IN (SELECT val1 FROM sj_wide)
+	 LIMIT 1) x,
+	LATERAL (SELECT 1 WHERE false) y;
+=ok
+~by pg
+~stmts EXPLAIN|0|159
+~lex bf5edf43056ad128
+@c9d794b66b23fa6d sql 195 top:51
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT 1 FROM generate_series(1, 1000) g WHERE EXISTS
+	(SELECT 1 FROM
+		(SELECT 1 FROM (SELECT 1) LEFT JOIN sj_narrow ON true) s,
+		sj_narrow t2 WHERE g = t2.id);
+=ok
+~by pg
+~stmts EXPLAIN|0|194
+~lex 3a15222e859c3423

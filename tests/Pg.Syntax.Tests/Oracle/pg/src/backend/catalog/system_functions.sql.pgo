@@ -1,0 +1,554 @@
+#pgo v1 source=pg:src/backend/catalog/system_functions.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8e7b64afd4c5cea9 sql 1546 system_functions.sql:1
+/*
+ * PostgreSQL System Functions
+ *
+ * Copyright (c) 1996-2026, PostgreSQL Global Development Group
+ *
+ * src/backend/catalog/system_functions.sql
+ *
+ * This file redefines certain built-in functions that are impractical
+ * to fully define in pg_proc.dat.  In most cases that's because they use
+ * SQL-standard function bodies and/or default expressions.  (But defaults
+ * that are just constants can be entered in pg_proc.dat.)  The node
+ * tree representations of those are too unreadable, platform-dependent,
+ * and changeable to want to deal with them manually.  Hence, we put stub
+ * definitions of such functions into pg_proc.dat and then replace them
+ * here.  The stub definitions would be unnecessary were it not that we'd
+ * like these functions to have stable OIDs, the same as other built-in
+ * functions.  (That's important, for example, to their treatment by
+ * postgres_fdw.)
+ *
+ * Note: this file is read in single-user -j mode, which means that the
+ * command terminator is semicolon-newline-newline; whenever the backend
+ * sees that, it stops and executes what it's got.  If you write a lot of
+ * statements without empty lines between, they'll all get quoted to you
+ * in any error message about one of them, so don't do that.  Also, you
+ * cannot write a semicolon immediately followed by an empty line in a
+ * string literal (including a function body!) or a multiline comment.
+ */
+
+
+CREATE OR REPLACE FUNCTION lpad(text, integer)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN lpad($1, $2, ' ');
+=ok
+~by pg
+~stmts CREATE FUNCTION|1407|1545
+~lex 24ec4e613b092597
+@0a24faf2f31e2711 sql 139 system_functions.sql:36
+CREATE OR REPLACE FUNCTION rpad(text, integer)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN rpad($1, $2, ' ');
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex 18f3af4b2edee2e3
+@19bb95a8d78cd954 sql 172 system_functions.sql:42
+CREATE OR REPLACE FUNCTION "substring"(text, text, text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN substring($1, similar_to_escape($2, $3));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|171
+~lex 10aa40dd9430ae7a
+@d142338c7e0346b0 sql 131 system_functions.sql:48
+CREATE OR REPLACE FUNCTION bit_length(bit)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN length($1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex 60167666deb637ec
+@f12cd3439a619d66 sql 143 system_functions.sql:54
+CREATE OR REPLACE FUNCTION bit_length(bytea)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN octet_length($1) * 8;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex b1e80e67ce9de34f
+@0c6c1862889e4dd6 sql 142 system_functions.sql:60
+CREATE OR REPLACE FUNCTION bit_length(text)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN octet_length($1) * 8;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 8f47ad8d17d08377
+@c7f68343da1bed56 sql 129 system_functions.sql:66
+CREATE OR REPLACE FUNCTION log(numeric)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN log(10, $1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex fc6af71b9612f09d
+@03749669a84ee679 sql 131 system_functions.sql:72
+CREATE OR REPLACE FUNCTION log10(numeric)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN log(10, $1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex 49abf6b8338176a9
+@8f15f24422dd3b47 sql 132 system_functions.sql:78
+CREATE OR REPLACE FUNCTION round(numeric)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN round($1, 0);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex 2fd9bc0fb5b4e0aa
+@3f86ef6f2f8ebeb3 sql 132 system_functions.sql:84
+CREATE OR REPLACE FUNCTION trunc(numeric)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN trunc($1, 0);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex 850d289d21bb1395
+@e29d21dfc182cb1f sql 146 system_functions.sql:90
+CREATE OR REPLACE FUNCTION numeric_pl_pg_lsn(numeric, pg_lsn)
+ RETURNS pg_lsn
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 3d6a1548d59e6524
+@ddf71b7be99ab322 sql 150 system_functions.sql:96
+CREATE OR REPLACE FUNCTION path_contain_pt(path, point)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN on_ppath($2, $1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|149
+~lex 5022745e2b035e4e
+@c8b459edd126ec55 sql 162 system_functions.sql:102
+CREATE OR REPLACE FUNCTION age(timestamptz)
+ RETURNS interval
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT COST 1
+RETURN age(cast(current_date as timestamptz), $1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex 40eb5530b40f02d8
+@8baeed008a55502a sql 158 system_functions.sql:108
+CREATE OR REPLACE FUNCTION age(timestamp)
+ RETURNS interval
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT COST 1
+RETURN age(cast(current_date as timestamp), $1);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|157
+~lex 4b4b329cfcebfedd
+@74884c10609aaa59 sql 172 system_functions.sql:114
+CREATE OR REPLACE FUNCTION date_part(text, date)
+ RETURNS double precision
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN date_part($1, cast($2 as timestamp));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|171
+~lex 32cf283d3d5174f0
+@37dcff48b44568f7 sql 160 system_functions.sql:120
+CREATE OR REPLACE FUNCTION timestamptz(date, time)
+ RETURNS timestamptz
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT COST 1
+RETURN cast(($1 + $2) as timestamptz);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex dbfaf11e0125fb97
+@259fe44d30c98c91 sql 138 system_functions.sql:126
+CREATE OR REPLACE FUNCTION timedate_pl(time, date)
+ RETURNS timestamp
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|137
+~lex 8b1b3ba915983074
+@a82f1ad2431158c0 sql 144 system_functions.sql:132
+CREATE OR REPLACE FUNCTION timetzdate_pl(timetz, date)
+ RETURNS timestamptz
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex 353473beaae16705
+@722ef1c4c8b3fe73 sql 142 system_functions.sql:138
+CREATE OR REPLACE FUNCTION interval_pl_time(interval, time)
+ RETURNS time
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex e17f4da3ca08d96c
+@28dfe429c0d2f952 sql 147 system_functions.sql:144
+CREATE OR REPLACE FUNCTION interval_pl_date(interval, date)
+ RETURNS timestamp
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 7e639bdec729ac26
+@0731ba3333060d96 sql 148 system_functions.sql:150
+CREATE OR REPLACE FUNCTION interval_pl_timetz(interval, timetz)
+ RETURNS timetz
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|147
+~lex 056e3c2be9de1b34
+@fcaf4fd3a69703ac sql 157 system_functions.sql:156
+CREATE OR REPLACE FUNCTION interval_pl_timestamp(interval, timestamp)
+ RETURNS timestamp
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|156
+~lex 04c4cc09e771f155
+@8b17b337396af939 sql 160 system_functions.sql:162
+CREATE OR REPLACE FUNCTION interval_pl_timestamptz(interval, timestamptz)
+ RETURNS timestamptz
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex b48fdd184fc9fbf4
+@3a1b435084be185a sql 140 system_functions.sql:168
+CREATE OR REPLACE FUNCTION integer_pl_date(integer, date)
+ RETURNS date
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex e5618f45a38ff146
+@137f64d63f6e9aaf sql 190 system_functions.sql:174
+CREATE OR REPLACE FUNCTION "overlaps"(timestamptz, timestamptz,
+  timestamptz, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE PARALLEL SAFE COST 1
+RETURN ($1, $2) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|189
+~lex 05f28e1b11f1d6a4
+@9501d678727b5581 sql 194 system_functions.sql:181
+CREATE OR REPLACE FUNCTION "overlaps"(timestamptz, interval,
+  timestamptz, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|193
+~lex aad3ff1c72ae9b36
+@6e40502c96bcb5bd sql 190 system_functions.sql:188
+CREATE OR REPLACE FUNCTION "overlaps"(timestamptz, interval,
+  timestamptz, timestamptz)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, $4);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|189
+~lex b33c8825d0f83180
+@9860d30510a0659c sql 187 system_functions.sql:195
+CREATE OR REPLACE FUNCTION "overlaps"(timestamp, timestamp,
+  timestamp, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, $2) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|186
+~lex a9e34f7443f11a2a
+@9bff33ef7432905d sql 187 system_functions.sql:202
+CREATE OR REPLACE FUNCTION "overlaps"(timestamp, interval,
+  timestamp, timestamp)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, $4);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|186
+~lex 9677a1ac47061149
+@2bf706ef3bf59771 sql 193 system_functions.sql:209
+CREATE OR REPLACE FUNCTION "overlaps"(timestamp, interval,
+  timestamp, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|192
+~lex 513804d5f0b2a766
+@d4637644f23e5bdb sql 183 system_functions.sql:216
+CREATE OR REPLACE FUNCTION "overlaps"(time, interval,
+  time, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|182
+~lex d6e8b71cd0791398
+@ab235e2b970a7fd4 sql 172 system_functions.sql:223
+CREATE OR REPLACE FUNCTION "overlaps"(time, time,
+  time, interval)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, $2) overlaps ($3, ($3 + $4));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|171
+~lex 7e63c238daa26d69
+@71811ecf7ca3e57c sql 172 system_functions.sql:230
+CREATE OR REPLACE FUNCTION "overlaps"(time, interval,
+  time, time)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE COST 1
+RETURN ($1, ($1 + $2)) overlaps ($3, $4);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|171
+~lex 6f07ddfb80b22cb1
+@5ce616aae3c7d359 sql 135 system_functions.sql:237
+CREATE OR REPLACE FUNCTION int8pl_inet(bigint, inet)
+ RETURNS inet
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN $2 + $1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex b6acb833fa9af9e1
+@b41885b6e7373776 sql 147 system_functions.sql:243
+CREATE OR REPLACE FUNCTION xpath(text, xml)
+ RETURNS xml[]
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN xpath($1, $2, '{}'::text[]);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 6f8ea3407ad4a2e7
+@041e8a84dd90cfa4 sql 163 system_functions.sql:249
+CREATE OR REPLACE FUNCTION xpath_exists(text, xml)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT COST 1
+RETURN xpath_exists($1, $2, '{}'::text[]);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex 6cb0863f9864b0cf
+@768cc1dd9edceac0 sql 223 system_functions.sql:255
+CREATE OR REPLACE FUNCTION pg_sleep_for(interval)
+ RETURNS void
+ LANGUAGE sql
+ PARALLEL SAFE STRICT COST 1
+RETURN pg_sleep(extract(epoch from clock_timestamp() + $1) -
+                extract(epoch from clock_timestamp()));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|222
+~lex 1418183a909356fc
+@92a166fe1ff8deaa sql 208 system_functions.sql:262
+CREATE OR REPLACE FUNCTION pg_sleep_until(timestamptz)
+ RETURNS void
+ LANGUAGE sql
+ PARALLEL SAFE STRICT COST 1
+RETURN pg_sleep(extract(epoch from $1) -
+                extract(epoch from clock_timestamp()));
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|207
+~lex 8310321f201a5eea
+@8bd02bcc3e020def sql 149 system_functions.sql:269
+CREATE OR REPLACE FUNCTION pg_relation_size(regclass)
+ RETURNS bigint
+ LANGUAGE sql
+ PARALLEL SAFE STRICT COST 1
+RETURN pg_relation_size($1, 'main');
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex c2894fef8c6fd7ef
+@80f84b6465d35be1 sql 336 system_functions.sql:275
+CREATE OR REPLACE FUNCTION obj_description(oid, name)
+ RETURNS text
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+select description from pg_description
+  where objoid = $1 and
+    classoid = (select oid from pg_class where relname = $2 and
+                relnamespace = 'pg_catalog'::regnamespace) and
+    objsubid = 0;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|335
+~lex 5a78dbd6c0be1e87
+@44dcd687ade207f6 sql 319 system_functions.sql:287
+CREATE OR REPLACE FUNCTION shobj_description(oid, name)
+ RETURNS text
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+select description from pg_shdescription
+  where objoid = $1 and
+    classoid = (select oid from pg_class where relname = $2 and
+                relnamespace = 'pg_catalog'::regnamespace);
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|318
+~lex 390b83c483d641a9
+@c6b69ee257bb37c2 sql 197 system_functions.sql:298
+CREATE OR REPLACE FUNCTION obj_description(oid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+select description from pg_description where objoid = $1 and objsubid = 0;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|196
+~lex cc7a2ed781cb4d2c
+@123ad310e626ce25 sql 245 system_functions.sql:306
+CREATE OR REPLACE FUNCTION col_description(oid, integer)
+ RETURNS text
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+select description from pg_description
+  where objoid = $1 and classoid = 'pg_class'::regclass and objsubid = $2;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|244
+~lex 55e0efc277e6effc
+@038b05371b307191 sql 1291 system_functions.sql:315
+CREATE OR REPLACE FUNCTION ts_debug(config regconfig, document text,
+    OUT alias text,
+    OUT description text,
+    OUT token text,
+    OUT dictionaries regdictionary[],
+    OUT dictionary regdictionary,
+    OUT lexemes text[])
+ RETURNS SETOF record
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+select
+    tt.alias AS alias,
+    tt.description AS description,
+    parse.token AS token,
+    ARRAY ( SELECT m.mapdict::regdictionary
+            FROM pg_ts_config_map AS m
+            WHERE m.mapcfg = $1 AND m.maptokentype = parse.tokid
+            ORDER BY m.mapseqno )
+    AS dictionaries,
+    ( SELECT mapdict::regdictionary
+      FROM pg_ts_config_map AS m
+      WHERE m.mapcfg = $1 AND m.maptokentype = parse.tokid
+      ORDER BY ts_lexize(mapdict, parse.token) IS NULL, m.mapseqno
+      LIMIT 1
+    ) AS dictionary,
+    ( SELECT ts_lexize(mapdict, parse.token)
+      FROM pg_ts_config_map AS m
+      WHERE m.mapcfg = $1 AND m.maptokentype = parse.tokid
+      ORDER BY ts_lexize(mapdict, parse.token) IS NULL, m.mapseqno
+      LIMIT 1
+    ) AS lexemes
+FROM ts_parse(
+        (SELECT cfgparser FROM pg_ts_config WHERE oid = $1 ), $2
+    ) AS parse,
+     ts_token_type(
+        (SELECT cfgparser FROM pg_ts_config WHERE oid = $1 )
+    ) AS tt
+WHERE tt.tokid = parse.tokid;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1290
+~lex caabf8b63ee9c0ae
+@862ae258ac6e64fe sql 353 system_functions.sql:356
+CREATE OR REPLACE FUNCTION ts_debug(document text,
+    OUT alias text,
+    OUT description text,
+    OUT token text,
+    OUT dictionaries regdictionary[],
+    OUT dictionary regdictionary,
+    OUT lexemes text[])
+ RETURNS SETOF record
+ LANGUAGE sql
+ STABLE PARALLEL SAFE STRICT
+BEGIN ATOMIC
+    SELECT * FROM ts_debug(get_current_ts_config(), $1);
+END;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|351
+~lex 9e0efc79022bc84c

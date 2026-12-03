@@ -1,0 +1,4219 @@
+#pgo v1 source=capture:pg_regress/brin
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@242b7d91ae5f19ac sql 654 top:1
+CREATE TABLE brintest (byteacol bytea,
+	charcol "char",
+	namecol name,
+	int8col bigint,
+	int2col smallint,
+	int4col integer,
+	textcol text,
+	oidcol oid,
+	tidcol tid,
+	float4col real,
+	float8col double precision,
+	macaddrcol macaddr,
+	inetcol inet,
+	cidrcol cidr,
+	bpcharcol character,
+	datecol date,
+	timecol time without time zone,
+	timestampcol timestamp without time zone,
+	timestamptzcol timestamp with time zone,
+	intervalcol interval,
+	timetzcol time with time zone,
+	bitcol bit(10),
+	varbitcol bit varying(16),
+	numericcol numeric,
+	uuidcol uuid,
+	int4rangecol int4range,
+	lsncol pg_lsn,
+	boxcol box
+) WITH (fillfactor=10, autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|653
+~lex 35748c451b43d050 41f3971e8d97af06
+@be4940e6c45c69b9 sql 1363 top:2
+INSERT INTO brintest SELECT
+	repeat(stringu1, 8)::bytea,
+	substr(stringu1, 1, 1)::"char",
+	stringu1::name, 142857 * tenthous,
+	thousand,
+	twothousand,
+	repeat(stringu1, 8),
+	unique1::oid,
+	format('(%s,%s)', tenthous, twenty)::tid,
+	(four + 1.0)/(hundred+1),
+	odd::float8 / (tenthous + 1),
+	format('%s:00:%s:00:%s:00', to_hex(odd), to_hex(even), to_hex(hundred))::macaddr,
+	inet '10.2.3.4/24' + tenthous,
+	cidr '10.2.3/24' + tenthous,
+	substr(stringu1, 1, 1)::bpchar,
+	date '1995-08-15' + tenthous,
+	time '01:20:30' + thousand * interval '18.5 second',
+	timestamp '1942-07-23 03:05:09' + tenthous * interval '36.38 hours',
+	timestamptz '1972-10-10 03:00' + thousand * interval '1 hour',
+	justify_days(justify_hours(tenthous * interval '12 minutes')),
+	timetz '01:30:20+02' + hundred * interval '15 seconds',
+	thousand::bit(10),
+	tenthous::bit(16)::varbit,
+	tenthous::numeric(36,30) * fivethous * even / (hundred + 1),
+	format('%s%s-%s-%s-%s-%s%s%s', to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'))::uuid,
+	int4range(thousand, twothousand),
+	format('%s/%s%s', odd, even, tenthous)::pg_lsn,
+	box(point(odd, even), point(thousand, twothousand))
+FROM tenk1 ORDER BY unique2 LIMIT 100;
+=ok
+~by pg
+~stmts INSERT|0|1362
+~lex f543d4b317cc4a6a
+@f7367da5ea41ccda sql 219 top:3
+INSERT INTO brintest (inetcol, cidrcol, int4rangecol) SELECT
+	inet 'fe80::6e40:8ff:fea9:8c46' + tenthous,
+	cidr 'fe80::6e40:8ff:fea9:8c46' + tenthous,
+	'empty'::int4range
+FROM tenk1 ORDER BY thousand, tenthous LIMIT 25;
+=ok
+~by pg
+~stmts INSERT|0|218
+~lex 80d6bfe772ed8263
+@ed6a42afa0c36d7a sql 477 top:4
+CREATE INDEX brinidx ON brintest USING brin (
+	byteacol,
+	charcol,
+	namecol,
+	int8col,
+	int2col,
+	int4col,
+	textcol,
+	oidcol,
+	tidcol,
+	float4col,
+	float8col,
+	macaddrcol,
+	inetcol inet_inclusion_ops,
+	inetcol inet_minmax_ops,
+	cidrcol inet_inclusion_ops,
+	cidrcol inet_minmax_ops,
+	bpcharcol,
+	datecol,
+	timecol,
+	timestampcol,
+	timestamptzcol,
+	intervalcol,
+	timetzcol,
+	bitcol,
+	varbitcol,
+	numericcol,
+	uuidcol,
+	int4rangecol,
+	lsncol,
+	boxcol
+) with (pages_per_range = 1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|476
+~lex 3bdca8270d383682
+@fd3df1ae52828e06 sql 185 top:5
+CREATE TABLE brinopers (colname name, typ text,
+	op text[], value text[], matches int[],
+	check (cardinality(op) = cardinality(value)),
+	check (cardinality(op) = cardinality(matches)));
+=ok
+~by pg
+~stmts CREATE TABLE|0|184
+~lex fda7ecd60020ecf9
+@93c4f6a3cd9b507b sql 7018 top:6
+INSERT INTO brinopers VALUES
+	('byteacol', 'bytea',
+	 '{>, >=, =, <=, <}',
+	 '{AAAAAA, AAAAAA, BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA, ZZZZZZ, ZZZZZZ}',
+	 '{100, 100, 1, 100, 100}'),
+	('charcol', '"char"',
+	 '{>, >=, =, <=, <}',
+	 '{A, A, M, Z, Z}',
+	 '{97, 100, 6, 100, 98}'),
+	('namecol', 'name',
+	 '{>, >=, =, <=, <}',
+	 '{AAAAAA, AAAAAA, MAAAAA, ZZAAAA, ZZAAAA}',
+	 '{100, 100, 2, 100, 100}'),
+	('int2col', 'int2',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 999, 999}',
+	 '{100, 100, 1, 100, 100}'),
+	('int2col', 'int4',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 999, 1999}',
+	 '{100, 100, 1, 100, 100}'),
+	('int2col', 'int8',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 999, 1428427143}',
+	 '{100, 100, 1, 100, 100}'),
+	('int4col', 'int2',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 1999, 1999}',
+	 '{100, 100, 1, 100, 100}'),
+	('int4col', 'int4',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 1999, 1999}',
+	 '{100, 100, 1, 100, 100}'),
+	('int4col', 'int8',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 800, 1999, 1428427143}',
+	 '{100, 100, 1, 100, 100}'),
+	('int8col', 'int2',
+	 '{>, >=}',
+	 '{0, 0}',
+	 '{100, 100}'),
+	('int8col', 'int4',
+	 '{>, >=}',
+	 '{0, 0}',
+	 '{100, 100}'),
+	('int8col', 'int8',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 1257141600, 1428427143, 1428427143}',
+	 '{100, 100, 1, 100, 100}'),
+	('textcol', 'text',
+	 '{>, >=, =, <=, <}',
+	 '{ABABAB, ABABAB, BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA, ZZAAAA, ZZAAAA}',
+	 '{100, 100, 1, 100, 100}'),
+	('oidcol', 'oid',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 8800, 9999, 9999}',
+	 '{100, 100, 1, 100, 100}'),
+	('tidcol', 'tid',
+	 '{>, >=, =, <=, <}',
+	 '{"(0,0)", "(0,0)", "(8800,0)", "(9999,19)", "(9999,19)"}',
+	 '{100, 100, 1, 100, 100}'),
+	('float4col', 'float4',
+	 '{>, >=, =, <=, <}',
+	 '{0.0103093, 0.0103093, 1, 1, 1}',
+	 '{100, 100, 4, 100, 96}'),
+	('float4col', 'float8',
+	 '{>, >=, =, <=, <}',
+	 '{0.0103093, 0.0103093, 1, 1, 1}',
+	 '{100, 100, 4, 100, 96}'),
+	('float8col', 'float4',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 0, 1.98, 1.98}',
+	 '{99, 100, 1, 100, 100}'),
+	('float8col', 'float8',
+	 '{>, >=, =, <=, <}',
+	 '{0, 0, 0, 1.98, 1.98}',
+	 '{99, 100, 1, 100, 100}'),
+	('macaddrcol', 'macaddr',
+	 '{>, >=, =, <=, <}',
+	 '{00:00:01:00:00:00, 00:00:01:00:00:00, 2c:00:2d:00:16:00, ff:fe:00:00:00:00, ff:fe:00:00:00:00}',
+	 '{99, 100, 2, 100, 100}'),
+	('inetcol', 'inet',
+	 '{&&, =, <, <=, >, >=, >>=, >>, <<=, <<}',
+	 '{10/8, 10.2.14.231/24, 255.255.255.255, 255.255.255.255, 0.0.0.0, 0.0.0.0, 10.2.14.231/24, 10.2.14.231/25, 10.2.14.231/8, 0/0}',
+	 '{100, 1, 100, 100, 125, 125, 2, 2, 100, 100}'),
+	('inetcol', 'inet',
+	 '{&&, >>=, <<=, =}',
+	 '{fe80::6e40:8ff:fea9:a673/32, fe80::6e40:8ff:fea9:8c46, fe80::6e40:8ff:fea9:a673/32, fe80::6e40:8ff:fea9:8c46}',
+	 '{25, 1, 25, 1}'),
+	('inetcol', 'cidr',
+	 '{&&, <, <=, >, >=, >>=, >>, <<=, <<}',
+	 '{10/8, 255.255.255.255, 255.255.255.255, 0.0.0.0, 0.0.0.0, 10.2.14/24, 10.2.14/25, 10/8, 0/0}',
+	 '{100, 100, 100, 125, 125, 2, 2, 100, 100}'),
+	('inetcol', 'cidr',
+	 '{&&, >>=, <<=, =}',
+	 '{fe80::/32, fe80::6e40:8ff:fea9:8c46, fe80::/32, fe80::6e40:8ff:fea9:8c46}',
+	 '{25, 1, 25, 1}'),
+	('cidrcol', 'inet',
+	 '{&&, =, <, <=, >, >=, >>=, >>, <<=, <<}',
+	 '{10/8, 10.2.14/24, 255.255.255.255, 255.255.255.255, 0.0.0.0, 0.0.0.0, 10.2.14.231/24, 10.2.14.231/25, 10.2.14.231/8, 0/0}',
+	 '{100, 2, 100, 100, 125, 125, 2, 2, 100, 100}'),
+	('cidrcol', 'inet',
+	 '{&&, >>=, <<=, =}',
+	 '{fe80::6e40:8ff:fea9:a673/32, fe80::6e40:8ff:fea9:8c46, fe80::6e40:8ff:fea9:a673/32, fe80::6e40:8ff:fea9:8c46}',
+	 '{25, 1, 25, 1}'),
+	('cidrcol', 'cidr',
+	 '{&&, =, <, <=, >, >=, >>=, >>, <<=, <<}',
+	 '{10/8, 10.2.14/24, 255.255.255.255, 255.255.255.255, 0.0.0.0, 0.0.0.0, 10.2.14/24, 10.2.14/25, 10/8, 0/0}',
+	 '{100, 2, 100, 100, 125, 125, 2, 2, 100, 100}'),
+	('cidrcol', 'cidr',
+	 '{&&, >>=, <<=, =}',
+	 '{fe80::/32, fe80::6e40:8ff:fea9:8c46, fe80::/32, fe80::6e40:8ff:fea9:8c46}',
+	 '{25, 1, 25, 1}'),
+	('bpcharcol', 'bpchar',
+	 '{>, >=, =, <=, <}',
+	 '{A, A, W, Z, Z}',
+	 '{97, 100, 6, 100, 98}'),
+	('datecol', 'date',
+	 '{>, >=, =, <=, <}',
+	 '{1995-08-15, 1995-08-15, 2009-12-01, 2022-12-30, 2022-12-30}',
+	 '{100, 100, 1, 100, 100}'),
+	('timecol', 'time',
+	 '{>, >=, =, <=, <}',
+	 '{01:20:30, 01:20:30, 02:28:57, 06:28:31.5, 06:28:31.5}',
+	 '{100, 100, 1, 100, 100}'),
+	('timestampcol', 'timestamp',
+	 '{>, >=, =, <=, <}',
+	 '{1942-07-23 03:05:09, 1942-07-23 03:05:09, 1964-03-24 19:26:45, 1984-01-20 22:42:21, 1984-01-20 22:42:21}',
+	 '{100, 100, 1, 100, 100}'),
+	('timestampcol', 'timestamptz',
+	 '{>, >=, =, <=, <}',
+	 '{1942-07-23 03:05:09, 1942-07-23 03:05:09, 1964-03-24 19:26:45, 1984-01-20 22:42:21, 1984-01-20 22:42:21}',
+	 '{100, 100, 1, 100, 100}'),
+	('timestamptzcol', 'timestamptz',
+	 '{>, >=, =, <=, <}',
+	 '{1972-10-10 03:00:00-04, 1972-10-10 03:00:00-04, 1972-10-19 09:00:00-07, 1972-11-20 19:00:00-03, 1972-11-20 19:00:00-03}',
+	 '{100, 100, 1, 100, 100}'),
+	('intervalcol', 'interval',
+	 '{>, >=, =, <=, <}',
+	 '{00:00:00, 00:00:00, 1 mons 13 days 12:24, 2 mons 23 days 07:48:00, 1 year}',
+	 '{100, 100, 1, 100, 100}'),
+	('timetzcol', 'timetz',
+	 '{>, >=, =, <=, <}',
+	 '{01:30:20+02, 01:30:20+02, 01:35:50+02, 23:55:05+02, 23:55:05+02}',
+	 '{99, 100, 2, 100, 100}'),
+	('bitcol', 'bit(10)',
+	 '{>, >=, =, <=, <}',
+	 '{0000000010, 0000000010, 0011011110, 1111111000, 1111111000}',
+	 '{100, 100, 1, 100, 100}'),
+	('varbitcol', 'varbit(16)',
+	 '{>, >=, =, <=, <}',
+	 '{0000000000000100, 0000000000000100, 0001010001100110, 1111111111111000, 1111111111111000}',
+	 '{100, 100, 1, 100, 100}'),
+	('numericcol', 'numeric',
+	 '{>, >=, =, <=, <}',
+	 '{0.00, 0.01, 2268164.347826086956521739130434782609, 99470151.9, 99470151.9}',
+	 '{100, 100, 1, 100, 100}'),
+	('uuidcol', 'uuid',
+	 '{>, >=, =, <=, <}',
+	 '{00040004-0004-0004-0004-000400040004, 00040004-0004-0004-0004-000400040004, 52225222-5222-5222-5222-522252225222, 99989998-9998-9998-9998-999899989998, 99989998-9998-9998-9998-999899989998}',
+	 '{100, 100, 1, 100, 100}'),
+	('int4rangecol', 'int4range',
+	 '{<<, &<, &&, &>, >>, @>, <@, =, <, <=, >, >=}',
+	 '{"[10000,)","[10000,)","(,]","[3,4)","[36,44)","(1500,1501]","[3,4)","[222,1222)","[36,44)","[43,1043)","[367,4466)","[519,)"}',
+	 '{53, 53, 53, 53, 50, 22, 72, 1, 74, 75, 34, 21}'),
+	('int4rangecol', 'int4range',
+	 '{@>, <@, =, <=, >, >=}',
+	 '{empty, empty, empty, empty, empty, empty}',
+	 '{125, 72, 72, 72, 53, 125}'),
+	('int4rangecol', 'int4',
+	 '{@>}',
+	 '{1500}',
+	 '{22}'),
+	('lsncol', 'pg_lsn',
+	 '{>, >=, =, <=, <, IS, IS NOT}',
+	 '{0/1200, 0/1200, 44/455222, 198/1999799, 198/1999799, NULL, NULL}',
+	 '{100, 100, 1, 100, 100, 25, 100}'),
+	('boxcol', 'point',
+	 '{@>}',
+	 '{"(500,43)"}',
+	 '{11}'),
+	('boxcol', 'box',
+	 '{<<, &<, &&, &>, >>, <<|, &<|, |&>, |>>, @>, <@, ~=}',
+	 '{"((1000,2000),(3000,4000))","((1,2),(3000,4000))","((1,2),(3000,4000))","((1,2),(3000,4000))","((1,2),(3,4))","((1000,2000),(3000,4000))","((1,2000),(3,4000))","((1000,2),(3000,4))","((1,2),(3,4))","((1,2),(300,400))","((1,2),(3000,4000))","((222,1222),(44,45))"}',
+	 '{100, 100, 100, 99, 96, 100, 100, 99, 96, 1, 99, 1}');
+=ok
+~by pg
+~stmts INSERT|0|7017
+~lex c405fc5e76e446ec
+@91ae4ca8f481e594 sql 2376 top:7
+DO $x$
+DECLARE
+	r record;
+	r2 record;
+	cond text;
+	idx_ctids tid[];
+	ss_ctids tid[];
+	count int;
+	plan_ok bool;
+	plan_line text;
+BEGIN
+	FOR r IN SELECT colname, oper, typ, value[ordinality], matches[ordinality] FROM brinopers, unnest(op) WITH ORDINALITY AS oper LOOP
+
+		-- prepare the condition
+		IF r.value IS NULL THEN
+			cond := format('%I %s %L', r.colname, r.oper, r.value);
+		ELSE
+			cond := format('%I %s %L::%s', r.colname, r.oper, r.value, r.typ);
+		END IF;
+
+		-- run the query using the brin index
+		SET enable_seqscan = 0;
+		SET enable_bitmapscan = 1;
+
+		plan_ok := false;
+		FOR plan_line IN EXECUTE format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond) LOOP
+			IF plan_line LIKE '%Bitmap Heap Scan on brintest%' THEN
+				plan_ok := true;
+			END IF;
+		END LOOP;
+		IF NOT plan_ok THEN
+			RAISE WARNING 'did not get bitmap indexscan plan for %', r;
+		END IF;
+
+		EXECUTE format($y$SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond)
+			INTO idx_ctids;
+
+		-- run the query using a seqscan
+		SET enable_seqscan = 1;
+		SET enable_bitmapscan = 0;
+
+		plan_ok := false;
+		FOR plan_line IN EXECUTE format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond) LOOP
+			IF plan_line LIKE '%Seq Scan on brintest%' THEN
+				plan_ok := true;
+			END IF;
+		END LOOP;
+		IF NOT plan_ok THEN
+			RAISE WARNING 'did not get seqscan plan for %', r;
+		END IF;
+
+		EXECUTE format($y$SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond)
+			INTO ss_ctids;
+
+		-- make sure both return the same results
+		count := array_length(idx_ctids, 1);
+
+		IF NOT (count = array_length(ss_ctids, 1) AND
+				idx_ctids @> ss_ctids AND
+				idx_ctids <@ ss_ctids) THEN
+			-- report the results of each scan to make the differences obvious
+			RAISE WARNING 'something not right in %: count %', r, count;
+			SET enable_seqscan = 1;
+			SET enable_bitmapscan = 0;
+			FOR r2 IN EXECUTE 'SELECT ' || r.colname || ' FROM brintest WHERE ' || cond LOOP
+				RAISE NOTICE 'seqscan: %', r2;
+			END LOOP;
+
+			SET enable_seqscan = 0;
+			SET enable_bitmapscan = 1;
+			FOR r2 IN EXECUTE 'SELECT ' || r.colname || ' FROM brintest WHERE ' || cond LOOP
+				RAISE NOTICE 'bitmapscan: %', r2;
+			END LOOP;
+		END IF;
+
+		-- make sure we found expected number of matches
+		IF count != r.matches THEN RAISE WARNING 'unexpected number of results % for %', count, r; END IF;
+	END LOOP;
+END;
+$x$;
+=ok
+~by pg
+~stmts DO|0|2375
+~lex 00cd4362021d676f
+@cc681a89b1e44c6d type 5 nested:11
+tid[]
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 41c2ca484417b651
+@15a0ca56e87482ee sql 116 nested:16
+SELECT colname, oper, typ, value[ordinality], matches[ordinality] FROM brinopers, unnest(op) WITH ORDINALITY AS oper
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex b1e8a514556cf3cd fc2cef8558101cf8
+@4288742dc2027f47 expr 15 nested:17
+r.value IS NULL
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex c5548b9c9579d62a
+@c7146bd0ffd8dea2 assign1 54 nested:18
+cond := format('%I %s %L', r.colname, r.oper, r.value)
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex c0ddbc01332b2e91
+@7b2f2a8ae3b965dc assign1 65 nested:19
+cond := format('%I %s %L::%s', r.colname, r.oper, r.value, r.typ)
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 458e48e4500bdd52
+@fab16c90b0a1c2b1 sql 22 nested:20
+SET enable_seqscan = 0
+=ok
+~by pg
+~stmts SET|0|22
+~lex b732275d367fa83f
+@d995da41fb0c9730 sql 25 nested:21
+SET enable_bitmapscan = 1
+=ok
+~by pg
+~stmts SET|0|25
+~lex 29aaf9fe9d7cb9a2
+@8a0a3c372c36a790 assign1 16 nested:22
+plan_ok := false
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 51479ee69f0eca24
+@43b0e83649de4501 expr 74 nested:23
+format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond)
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 9e688b6bf18185df
+@9f131c03538a4bf2 expr 47 nested:24
+plan_line LIKE '%Bitmap Heap Scan on brintest%'
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 528fa86a2d42eb8b
+@391537c88159a4ce assign1 15 nested:25
+plan_ok := true
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 0420b1f24f01db54
+@bb26ee30027b0ed4 expr 11 nested:26
+NOT plan_ok
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 04340664c502b1e5
+@bb7f23f25a1a4a9c expr 66 nested:28
+format($y$SELECT array_agg(ctid) FROM brintest WHERE %s $y$, cond)
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 7460dada19e29e56
+@c0d669c9983eb20f sql 22 nested:29
+SET enable_seqscan = 1
+=ok
+~by pg
+~stmts SET|0|22
+~lex 5ed9c5fa01611d48
+@cfe169b1bd21a1c7 sql 25 nested:30
+SET enable_bitmapscan = 0
+=ok
+~by pg
+~stmts SET|0|25
+~lex 0a5b14efb2cabb73
+@cc3326ca28a4b2fa expr 39 nested:33
+plan_line LIKE '%Seq Scan on brintest%'
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 5e886ac358135346
+@8b550da3b2d02d3d assign1 35 nested:38
+count := array_length(idx_ctids, 1)
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 68d91f83e842adaf
+@041598f2ff4c5466 expr 99 nested:39
+NOT (count = array_length(ss_ctids, 1) AND
+				idx_ctids @> ss_ctids AND
+				idx_ctids <@ ss_ctids)
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 8057e55e6bc255aa
+@959b93f527d260dd expr 5 nested:41
+count
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 07cf88703bb9fc5b
+@13c33f28b9e186f2 expr 57 nested:44
+'SELECT ' || r.colname || ' FROM brintest WHERE ' || cond
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a14c58e1e8ade486
+@e21b7bf5a48ba4e2 expr 18 nested:50
+count != r.matches
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex e1b0ac7cb44e3c14
+@432e05ee5666818a sql 78 nested:60
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE byteacol > 'AAAAAA'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 50722b8069d6ea3b
+@a2244e482ed8f08b sql 70 nested:65
+SELECT array_agg(ctid) FROM brintest WHERE byteacol > 'AAAAAA'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 72441de62416bd4d
+@f53ab0dc37f9593b sql 79 nested:79
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE byteacol >= 'AAAAAA'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 320277d035aff28f
+@496a1ecf9d06ffa4 sql 71 nested:80
+SELECT array_agg(ctid) FROM brintest WHERE byteacol >= 'AAAAAA'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex afc49b88d4a54190
+@1a9f56a035b8cc33 sql 120 nested:83
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE byteacol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 2ed0e67676100109
+@9acc7a66ec8133f4 sql 112 nested:84
+SELECT array_agg(ctid) FROM brintest WHERE byteacol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 115d9c6e03add621
+@887bf9fe5ad05607 sql 79 nested:87
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE byteacol <= 'ZZZZZZ'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex e7e2cd190a324519
+@7d14da60d167ce6d sql 71 nested:88
+SELECT array_agg(ctid) FROM brintest WHERE byteacol <= 'ZZZZZZ'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fc8f3ad73ef8a4c5
+@659ec0793c8a688b sql 78 nested:91
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE byteacol < 'ZZZZZZ'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex eb0ddbd5435b19b5
+@43e87682dc38d399 sql 70 nested:92
+SELECT array_agg(ctid) FROM brintest WHERE byteacol < 'ZZZZZZ'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 041af1d09056c2b4
+@56a00d75d4ea3a58 sql 73 nested:95
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE charcol > 'A'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 00a22f1afc3e2332
+@df84cf47be860c78 sql 65 nested:96
+SELECT array_agg(ctid) FROM brintest WHERE charcol > 'A'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 561ab39b8ce510c4
+@8f93161a0dc077d7 sql 74 nested:99
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE charcol >= 'A'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 7f67520b1aa31d45
+@06f68e532e46b310 sql 66 nested:100
+SELECT array_agg(ctid) FROM brintest WHERE charcol >= 'A'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex d08334d8d39275f6
+@f26e37fd1d3ad25c sql 73 nested:103
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE charcol = 'M'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 851a10e1a3e9bbc9
+@58dec0119d080688 sql 65 nested:104
+SELECT array_agg(ctid) FROM brintest WHERE charcol = 'M'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 2f55e910a774cb2d
+@e3d8debb48f04647 sql 74 nested:107
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE charcol <= 'Z'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex e69d0b1b450f08cd
+@3cfb25684b2d75ee sql 66 nested:108
+SELECT array_agg(ctid) FROM brintest WHERE charcol <= 'Z'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex c5b59ad74df8e53c
+@0fdaa0cabe9dd392 sql 73 nested:111
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE charcol < 'Z'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex bbbcdccebe5f5772
+@5c73ef53973d50ee sql 65 nested:112
+SELECT array_agg(ctid) FROM brintest WHERE charcol < 'Z'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex c76844c6d61055e4
+@83e40b146900563c sql 76 nested:115
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE namecol > 'AAAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex fb77b86253fdc7f6
+@f17ace0e97e318e3 sql 68 nested:116
+SELECT array_agg(ctid) FROM brintest WHERE namecol > 'AAAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f470b26cb6f197db
+@e838cb6fa05e02e5 sql 77 nested:119
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE namecol >= 'AAAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 039d6c475fbe994b
+@b728804c8a871f96 sql 69 nested:120
+SELECT array_agg(ctid) FROM brintest WHERE namecol >= 'AAAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 96d033bc6161ee4e
+@4303e3b6ebb98f2f sql 76 nested:123
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE namecol = 'MAAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 727fe4166350b9ef
+@113fc28ac8c139c4 sql 68 nested:124
+SELECT array_agg(ctid) FROM brintest WHERE namecol = 'MAAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex ce22620707517177
+@d6b056e23272473f sql 77 nested:127
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE namecol <= 'ZZAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex aa5afd04018684f4
+@82f3c8752008df58 sql 69 nested:128
+SELECT array_agg(ctid) FROM brintest WHERE namecol <= 'ZZAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e141d2fe52a89aec
+@49216ac1bb8ab5fd sql 76 nested:131
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE namecol < 'ZZAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 6dae781ac91f1191
+@b68609b9e8c33e2f sql 68 nested:132
+SELECT array_agg(ctid) FROM brintest WHERE namecol < 'ZZAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 84296eadeb2c6819
+@de95737a524b8495 sql 71 nested:135
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 57ac7078dfeb7286
+@62f34121a2a95e42 sql 63 nested:136
+SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex b8396b5092e1dad4
+@496a5fe130a5e0e5 sql 72 nested:139
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex e96b0990a31212f7
+@eb895b6d0e1db2e3 sql 64 nested:140
+SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ab1b6382107a832c
+@0effb6527a98b456 sql 73 nested:143
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex fefef08b7b957a08
+@b5769a01e21a0a80 sql 65 nested:144
+SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int2 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex ce35bb20fd205f26
+@7de9970bb213ef37 sql 74 nested:147
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 0906a127e4fc0062
+@2b0088f2b89f9397 sql 66 nested:148
+SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int2 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex dd13f55dd99cb283
+@f65c98acdf2c8a7d sql 73 nested:151
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col < '999'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex b67790d08852ec6a
+@08c0d45d7d8589db sql 65 nested:152
+SELECT array_agg(ctid) FROM brintest WHERE int2col < '999'::int2 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 7e96f74a82690aa8
+@943410ac87950207 sql 71 nested:155
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 78ecf89e97901542
+@8b3b5a38ebb86113 sql 63 nested:156
+SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8694ba3542f3ac8e
+@95bd7f5e56951416 sql 72 nested:159
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex cdd49b9db0507da6
+@30dc6f359573d115 sql 64 nested:160
+SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex c198fed7ceb36020
+@c4c2c514b8b93abe sql 73 nested:163
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 87b703e7e054ca2d
+@78803c5844099fb2 sql 65 nested:164
+SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int4 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d0c7e420275d5098
+@6699fbc65ed2e6a7 sql 74 nested:167
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 71be13353f94534d
+@ef7e446da08556f0 sql 66 nested:168
+SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int4 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 01256c8acd78dcb5
+@b6c512e47149d894 sql 74 nested:171
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col < '1999'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 9b83b3387a004b7f
+@d7910f38aacd8553 sql 66 nested:172
+SELECT array_agg(ctid) FROM brintest WHERE int2col < '1999'::int4 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex f0efc436d242f279
+@d19d4ee06955cdc6 sql 71 nested:175
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 5b23e10db6504fdb
+@861856c43d7b8239 sql 63 nested:176
+SELECT array_agg(ctid) FROM brintest WHERE int2col > '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex b2215560bb163d70
+@bd3f63b710dbf4e8 sql 72 nested:179
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 0a573e8e7d949bec
+@45e6fa96f09c15f3 sql 64 nested:180
+SELECT array_agg(ctid) FROM brintest WHERE int2col >= '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a524ae00c63f3a3c
+@3b9bbb751fd5450a sql 73 nested:183
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 2150fe7137204d43
+@7699fabd4f920ab4 sql 65 nested:184
+SELECT array_agg(ctid) FROM brintest WHERE int2col = '800'::int8 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 7afee681c24ca28b
+@ff22cba9e818c599 sql 74 nested:187
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 1dea73e535af40b2
+@6a46c6bd22f08d5d sql 66 nested:188
+SELECT array_agg(ctid) FROM brintest WHERE int2col <= '999'::int8 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 63ace31dbedd0fab
+@495dad0cb435ead7 sql 80 nested:191
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int2col < '1428427143'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex c209907235e8e89a
+@5edffd1213b1d590 sql 72 nested:192
+SELECT array_agg(ctid) FROM brintest WHERE int2col < '1428427143'::int8 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 4c7c2250725a8cf6
+@5649a695da83b6e8 sql 71 nested:195
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex e6566f9f4123b088
+@2976cb5e95f9f350 sql 63 nested:196
+SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f01b62408986b518
+@6d810a315a6b778f sql 72 nested:199
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 29f8acfe73783626
+@952160c06b0a4265 sql 64 nested:200
+SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 93ab090d5ff6f872
+@94aee70654093b7d sql 73 nested:203
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 91c678ff78c1385c
+@d07083863b15150a sql 65 nested:204
+SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int2 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 796eb46314fd2391
+@eeb3cfdcda910cac sql 75 nested:207
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 9745ca7bb9d7a850
+@336e6a1ebf65578e sql 67 nested:208
+SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int2 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 682c01b6a0e5288d
+@89eb77b9f622a845 sql 74 nested:211
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col < '1999'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 59f550239a230a76
+@60ac5b30e3d330c4 sql 66 nested:212
+SELECT array_agg(ctid) FROM brintest WHERE int4col < '1999'::int2 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex d8897612f9c56f01
+@1286b8de6bd663c3 sql 71 nested:215
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex b64b9b2e5b1f7f78
+@113d2f25f87e2ca8 sql 63 nested:216
+SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex fc7c56aa9b519c68
+@47287fae0f6d6c22 sql 72 nested:219
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex ca4b606f178489d4
+@e343b2f9c8d522b7 sql 64 nested:220
+SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 522f502085b0098a
+@63a81797bb205e85 sql 73 nested:223
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 88536c4905d51aac
+@456bc2c8b1a9586f sql 65 nested:224
+SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int4 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 3b84cd0675aa3977
+@2e36a99b4fbf7ce1 sql 75 nested:227
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex c8ff68ff73d7654b
+@65e864608ab03c2a sql 67 nested:228
+SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int4 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 07b76625f2e48c32
+@752b6e68d3aac86c sql 74 nested:231
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col < '1999'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 756cfc6c340b2875
+@efc7ae7dff7b5a43 sql 66 nested:232
+SELECT array_agg(ctid) FROM brintest WHERE int4col < '1999'::int4 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 1875d3f297bca8e5
+@60da58f3c4baaa24 sql 71 nested:235
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 74e01c39a2802290
+@d5b1220d447e91a7 sql 63 nested:236
+SELECT array_agg(ctid) FROM brintest WHERE int4col > '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex d0620313c9f92d25
+@5050c0ac0248b264 sql 72 nested:239
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex eb3b451f32281dfd
+@a0c0dd66b7285e3d sql 64 nested:240
+SELECT array_agg(ctid) FROM brintest WHERE int4col >= '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b44ef5487b2cf34d
+@abf361bf2a2aec2b sql 73 nested:243
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 763f84745b87c699
+@4ef121fda2f8ff88 sql 65 nested:244
+SELECT array_agg(ctid) FROM brintest WHERE int4col = '800'::int8 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex bb25b846b532b4f4
+@d10c7ceaa0287625 sql 75 nested:247
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 09c9c2da68ef1b5b
+@80c0004cd130e8b9 sql 67 nested:248
+SELECT array_agg(ctid) FROM brintest WHERE int4col <= '1999'::int8 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 042848bbc0b52320
+@38d7356afbbf3e52 sql 80 nested:251
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4col < '1428427143'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 1424840738b51bc9
+@7dcfb9b016a55882 sql 72 nested:252
+SELECT array_agg(ctid) FROM brintest WHERE int4col < '1428427143'::int8 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 50a1d856d88c9e73
+@c9cbb9b4bc5dca21 sql 71 nested:255
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 3bf50a7d82845c7e
+@299074d022103e8f sql 63 nested:256
+SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 007ab9e12a589bb9
+@e168a2d04d160bc7 sql 72 nested:259
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex bc8ea1f43e610039
+@c091ce8d3608db59 sql 64 nested:260
+SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int2 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex af77c2ca97859f2f
+@b226cbcddebea549 sql 71 nested:263
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 136b582226874e40
+@a7fc8507a9163424 sql 63 nested:264
+SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f290fad1564e0c00
+@6d347e354f6388a5 sql 72 nested:267
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 29486b7f0d334807
+@7cc4eb63184aac20 sql 64 nested:268
+SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int4 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 421d906a5748d2a5
+@8cbb591a08f96ea4 sql 71 nested:271
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 1d219e148377910f
+@0695224ff44c246f sql 63 nested:272
+SELECT array_agg(ctid) FROM brintest WHERE int8col > '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f9984172641083ae
+@772e012afb48699b sql 72 nested:275
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 39ad08aa0ac79dd5
+@86792f36b4076cc5 sql 64 nested:276
+SELECT array_agg(ctid) FROM brintest WHERE int8col >= '0'::int8 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a0b00a47339ae107
+@47052173e21b9cbc sql 80 nested:279
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col = '1257141600'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 701870744156a329
+@2f84e191f8e044ad sql 72 nested:280
+SELECT array_agg(ctid) FROM brintest WHERE int8col = '1257141600'::int8 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 04b917ddd91bd5fe
+@6411e22381cfcd55 sql 81 nested:283
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col <= '1428427143'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex e58ae706fdc4c212
+@a62557eeb00b7bd1 sql 73 nested:284
+SELECT array_agg(ctid) FROM brintest WHERE int8col <= '1428427143'::int8 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex aeb05fef7c4498c8
+@4338887b85caf13c sql 80 nested:287
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int8col < '1428427143'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 5977b2998c5aa5c9
+@85d1c4dbe5e4dab4 sql 72 nested:288
+SELECT array_agg(ctid) FROM brintest WHERE int8col < '1428427143'::int8 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 54d3000f2705c00b
+@c0fb135d7acd7907 sql 76 nested:291
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE textcol > 'ABABAB'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 8da766b8b55d2a04
+@3d185b81195a7c88 sql 68 nested:292
+SELECT array_agg(ctid) FROM brintest WHERE textcol > 'ABABAB'::text 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex b82fd6987497dd2a
+@e92b316fe896294b sql 77 nested:295
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE textcol >= 'ABABAB'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 0364894ccf3b738d
+@24a178dd207f1db3 sql 69 nested:296
+SELECT array_agg(ctid) FROM brintest WHERE textcol >= 'ABABAB'::text 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8a0fb656c9e27748
+@afc82f151229985e sql 118 nested:299
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE textcol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 498c30813344d03b
+@f6d13b027a89d6b4 sql 110 nested:300
+SELECT array_agg(ctid) FROM brintest WHERE textcol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::text 
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 601ad63fdfa420f1
+@f6ebfdff5417d5cb sql 77 nested:303
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE textcol <= 'ZZAAAA'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 0526bcebf3c500a5
+@8c9d1f17d337e8d5 sql 69 nested:304
+SELECT array_agg(ctid) FROM brintest WHERE textcol <= 'ZZAAAA'::text 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex cc5530d16d256419
+@2c8bd47a6d7d0e28 sql 76 nested:307
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE textcol < 'ZZAAAA'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex a2c575dc611c3cef
+@764f3889a40eb967 sql 68 nested:308
+SELECT array_agg(ctid) FROM brintest WHERE textcol < 'ZZAAAA'::text 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 9c502bf01ae1793d
+@c2eee244dc6c4b4d sql 69 nested:311
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE oidcol > '0'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 81a2f756edb2104a
+@8b6738d4b2cec582 sql 61 nested:312
+SELECT array_agg(ctid) FROM brintest WHERE oidcol > '0'::oid 
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 60a49fc885e7959b
+@07b99ec759820fae sql 70 nested:315
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE oidcol >= '0'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex ce94238055194b8f
+@8f61008abc922d7e sql 62 nested:316
+SELECT array_agg(ctid) FROM brintest WHERE oidcol >= '0'::oid 
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex f7428f23fc270b39
+@103555e7c3cb8622 sql 72 nested:319
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE oidcol = '8800'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 733a7bc938b12208
+@c09f1f609efdcec2 sql 64 nested:320
+SELECT array_agg(ctid) FROM brintest WHERE oidcol = '8800'::oid 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a83660cbd502ac5e
+@d12a8d7eebd82742 sql 73 nested:323
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE oidcol <= '9999'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex bdc635ed6cb92aad
+@4f8d065d20fd52e6 sql 65 nested:324
+SELECT array_agg(ctid) FROM brintest WHERE oidcol <= '9999'::oid 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 0a142470fb45c049
+@8f0203c93d8d0332 sql 72 nested:327
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE oidcol < '9999'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 407d441396837225
+@aa357dda145aea1b sql 64 nested:328
+SELECT array_agg(ctid) FROM brintest WHERE oidcol < '9999'::oid 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 9238b7751c6b2dbc
+@bb99de22d2833fa4 sql 73 nested:331
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE tidcol > '(0,0)'::tid 
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 9eec30138317ef54
+@055f3b12b4ec8c94 sql 65 nested:332
+SELECT array_agg(ctid) FROM brintest WHERE tidcol > '(0,0)'::tid 
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 84d6433f6b3a9f74
+@8562b5677ab879bf sql 74 nested:335
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE tidcol >= '(0,0)'::tid 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 162cc55a28b1f303
+@7c6980ab09f45bf1 sql 66 nested:336
+SELECT array_agg(ctid) FROM brintest WHERE tidcol >= '(0,0)'::tid 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex df0444c23d60f47f
+@5ba08e8f09eb8eec sql 76 nested:339
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE tidcol = '(8800,0)'::tid 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex d7022c0d2b2cfec8
+@49e9c45847ab316e sql 68 nested:340
+SELECT array_agg(ctid) FROM brintest WHERE tidcol = '(8800,0)'::tid 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex c89471469d783ec7
+@fc395a1d4d104e44 sql 78 nested:343
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE tidcol <= '(9999,19)'::tid 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 79b7347a77c33fad
+@18f2a427364b3a58 sql 70 nested:344
+SELECT array_agg(ctid) FROM brintest WHERE tidcol <= '(9999,19)'::tid 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 1817e08451ad2a88
+@665fbb5dc923016f sql 77 nested:347
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE tidcol < '(9999,19)'::tid 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex d89f0de6d59d1bb6
+@7a9d61ef7a744984 sql 69 nested:348
+SELECT array_agg(ctid) FROM brintest WHERE tidcol < '(9999,19)'::tid 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e13938ea48ecb8e7
+@3cfcbc4d60355881 sql 83 nested:351
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col > '0.0103093'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex b6d0fb3a876be67e
+@c52198e8a57c0044 sql 75 nested:352
+SELECT array_agg(ctid) FROM brintest WHERE float4col > '0.0103093'::float4 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex abd77ed20918ff7a
+@4db027e5df36f780 sql 84 nested:355
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col >= '0.0103093'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex bc976be036ca22ec
+@20be71ddef88316f sql 76 nested:356
+SELECT array_agg(ctid) FROM brintest WHERE float4col >= '0.0103093'::float4 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 5906731a4a6929bc
+@40956c36037afa03 sql 75 nested:359
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col = '1'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 9196d1605487ef93
+@66e39618124e2597 sql 67 nested:360
+SELECT array_agg(ctid) FROM brintest WHERE float4col = '1'::float4 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ccb64b3b3684522e
+@5929a622deda03f7 sql 76 nested:363
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col <= '1'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex cce6cdb2be7755eb
+@82af458cdcac576f sql 68 nested:364
+SELECT array_agg(ctid) FROM brintest WHERE float4col <= '1'::float4 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex bce6e150f49b39ba
+@db9db910746afa96 sql 75 nested:367
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col < '1'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex b90e4f1164f4115f
+@54c25d7158e25508 sql 67 nested:368
+SELECT array_agg(ctid) FROM brintest WHERE float4col < '1'::float4 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex b307ce04b80fd972
+@7666a846d6d3a7f7 sql 83 nested:371
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col > '0.0103093'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 37648647c924b792
+@a50743a00972173b sql 75 nested:372
+SELECT array_agg(ctid) FROM brintest WHERE float4col > '0.0103093'::float8 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex f5602da13762b85f
+@dcbc7771ca3e2fd7 sql 84 nested:375
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col >= '0.0103093'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex a768d214a5ec5a7e
+@4da919ef25f0ea1d sql 76 nested:376
+SELECT array_agg(ctid) FROM brintest WHERE float4col >= '0.0103093'::float8 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex bc3aeccab7fcdfc6
+@3cc9a76234567ddf sql 75 nested:379
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col = '1'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 476edc2a60807eea
+@22e31a5db1c2d84f sql 67 nested:380
+SELECT array_agg(ctid) FROM brintest WHERE float4col = '1'::float8 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex f483a8f1c2d8da5b
+@3baa63f5b67593ea sql 76 nested:383
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col <= '1'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex dcaa731fccc9fc7d
+@3571b8994e8fda9c sql 68 nested:384
+SELECT array_agg(ctid) FROM brintest WHERE float4col <= '1'::float8 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 8838c9adb0586863
+@32d48abe39d2c237 sql 75 nested:387
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float4col < '1'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 286d6307544190df
+@4a71c34a79995f48 sql 67 nested:388
+SELECT array_agg(ctid) FROM brintest WHERE float4col < '1'::float8 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1e9aa09612afefa7
+@b21926beb074066e sql 75 nested:391
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col > '0'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 67e5846550923102
+@105657743e5ae2ba sql 67 nested:392
+SELECT array_agg(ctid) FROM brintest WHERE float8col > '0'::float4 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex e3786a09bd80c5dd
+@38881f181adfe274 sql 76 nested:395
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col >= '0'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 07a9aa3daabe87ff
+@1dae9677c148a731 sql 68 nested:396
+SELECT array_agg(ctid) FROM brintest WHERE float8col >= '0'::float4 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 4419bca402573fb7
+@c822b35e5291dc12 sql 75 nested:399
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col = '0'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex b0878b1ad5fbc763
+@1995cfab8f84a657 sql 67 nested:400
+SELECT array_agg(ctid) FROM brintest WHERE float8col = '0'::float4 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 5ec4a69c2ee0beb9
+@8172f471329fce9a sql 79 nested:403
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col <= '1.98'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 3285894e2f5390cb
+@4aeea02eeee9445d sql 71 nested:404
+SELECT array_agg(ctid) FROM brintest WHERE float8col <= '1.98'::float4 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 4539a990092d0882
+@82ad9f635990f060 sql 78 nested:407
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col < '1.98'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 14522ede97f6fcae
+@976471101c4daf42 sql 70 nested:408
+SELECT array_agg(ctid) FROM brintest WHERE float8col < '1.98'::float4 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 90027b459d5a792b
+@38adb77fb85671f6 sql 75 nested:411
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col > '0'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 626f4af9e8e072f5
+@674a96752c785a46 sql 67 nested:412
+SELECT array_agg(ctid) FROM brintest WHERE float8col > '0'::float8 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 610f5d323281ddb7
+@a25a7ca6125b5a25 sql 76 nested:415
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col >= '0'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 5fe28a9020ebcd90
+@56c181869d3e17b4 sql 68 nested:416
+SELECT array_agg(ctid) FROM brintest WHERE float8col >= '0'::float8 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex acf5c09146306f32
+@f6eafbb48059cd9e sql 75 nested:419
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col = '0'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 44b50d55c15e7d55
+@028d0b081e2c8cf8 sql 67 nested:420
+SELECT array_agg(ctid) FROM brintest WHERE float8col = '0'::float8 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a5ba88e9145d79d3
+@8efae08b2e606129 sql 79 nested:423
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col <= '1.98'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex a221d9d0af865833
+@6c7c36cab12b7bb5 sql 71 nested:424
+SELECT array_agg(ctid) FROM brintest WHERE float8col <= '1.98'::float8 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 483de20d72ea3edd
+@75313b61cc645d54 sql 78 nested:427
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE float8col < '1.98'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 03d28f602a7203f0
+@de41f2cffc30ed80 sql 70 nested:428
+SELECT array_agg(ctid) FROM brintest WHERE float8col < '1.98'::float8 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d968c34d5b30a79a
+@21dcd6920f5d51fa sql 93 nested:431
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE macaddrcol > '00:00:01:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 7a25b3a4ea08e0a7
+@39ac247c8464a4a4 sql 85 nested:432
+SELECT array_agg(ctid) FROM brintest WHERE macaddrcol > '00:00:01:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 664e3bf084b1030b
+@d5b5b885b69ba3f0 sql 94 nested:435
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE macaddrcol >= '00:00:01:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex dfbfd03be6a60223
+@35d96b318c50ce1e sql 86 nested:436
+SELECT array_agg(ctid) FROM brintest WHERE macaddrcol >= '00:00:01:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 4e9a6518f519b6ea
+@e8b5e0f86af25651 sql 93 nested:439
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE macaddrcol = '2c:00:2d:00:16:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex a1abb3d58c65310e
+@4e2b06d63dbc3439 sql 85 nested:440
+SELECT array_agg(ctid) FROM brintest WHERE macaddrcol = '2c:00:2d:00:16:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex e19c3077c3c12d6f
+@89b43d80acb0fed8 sql 94 nested:443
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE macaddrcol <= 'ff:fe:00:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex a55673e66f564d8a
+@253b4d44df3281c0 sql 86 nested:444
+SELECT array_agg(ctid) FROM brintest WHERE macaddrcol <= 'ff:fe:00:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex feeafd06e7613b7c
+@a9644f3f11a2deea sql 93 nested:447
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE macaddrcol < 'ff:fe:00:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex a6986693b61b40ff
+@3134030368cb7ab6 sql 85 nested:448
+SELECT array_agg(ctid) FROM brintest WHERE macaddrcol < 'ff:fe:00:00:00:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex f1d702313d4dabf2
+@f6d918be414f45c4 sql 75 nested:451
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol && '10/8'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex a1f2d3d5e734b6c3
+@378f502ed5359065 sql 67 nested:452
+SELECT array_agg(ctid) FROM brintest WHERE inetcol && '10/8'::inet 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 215ba6b27f2409b8
+@56d55b0d249d0d27 sql 84 nested:455
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol = '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 028043044ff4dc00
+@9a5d938e6b919272 sql 76 nested:456
+SELECT array_agg(ctid) FROM brintest WHERE inetcol = '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 3afe07dec9b9f3ae
+@0d75743d7529eab4 sql 85 nested:459
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol < '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex e7bbc95175f33bcd
+@61015094be02f2b1 sql 77 nested:460
+SELECT array_agg(ctid) FROM brintest WHERE inetcol < '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e3de44930ec94893
+@06f31c59064582bc sql 86 nested:463
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <= '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 3b597c65befae078
+@32bd4a377011e70a sql 78 nested:464
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <= '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 62967cba39fcd8a1
+@55d75f49f2db8969 sql 77 nested:467
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol > '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex cf451b777b8e98f0
+@bda06c54f6e51f3a sql 69 nested:468
+SELECT array_agg(ctid) FROM brintest WHERE inetcol > '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 648b4df7fb0cb46c
+@cc44c41216b9692b sql 78 nested:471
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >= '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 8d66510901b9bdf7
+@5447c3c2b93a88a6 sql 70 nested:472
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >= '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5ad8da5adcbd1a92
+@338c7cf2a5cdb82c sql 86 nested:475
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 00d8a74571b47092
+@1fbd28f3b0d1038f sql 78 nested:476
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 5e818179ca25fccf
+@b67092eced0a30ac sql 85 nested:479
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >> '10.2.14.231/25'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 7f6879dcae7148f7
+@f7b1d06b91254184 sql 77 nested:480
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >> '10.2.14.231/25'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 850747a70303fcca
+@6c9bb941cfc35b46 sql 85 nested:483
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= '10.2.14.231/8'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 1ab8e99e56193e32
+@a8ac15486680a8aa sql 77 nested:484
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= '10.2.14.231/8'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex b30c83ad0e6e1d7f
+@8add8c3ac0ea3a23 sql 74 nested:487
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol << '0/0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 61830c81ccfc4ec8
+@0e4c44845e90f7eb sql 66 nested:488
+SELECT array_agg(ctid) FROM brintest WHERE inetcol << '0/0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex f9f87423b361e1fb
+@2885b371476d030f sql 98 nested:491
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol && 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 5c836ea2b868faba
+@a8b6f76ff1314153 sql 90 nested:492
+SELECT array_agg(ctid) FROM brintest WHERE inetcol && 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 929b08eeedcf8e8b
+@f1be08046bc492ce sql 96 nested:495
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex a44850931759a3da
+@389aa509cd76c297 sql 88 nested:496
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex d1d034ffd2a8cc37
+@f6474ef482c892b0 sql 99 nested:499
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex a2e6ab218ddbd96d
+@edc69f7efdcd933a sql 91 nested:500
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 8aeff72b28c71fec
+@514a1eed707c6653 sql 94 nested:503
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 49589899fe690e41
+@ba92e75eab0d69bc sql 86 nested:504
+SELECT array_agg(ctid) FROM brintest WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 085cdafced97ec74
+@068b61cd69bf88ed sql 75 nested:507
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol && '10/8'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex a8cb9245f7a28de7
+@e68dd1574715b2e6 sql 67 nested:508
+SELECT array_agg(ctid) FROM brintest WHERE inetcol && '10/8'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ccf2e388b54da6cf
+@748ca1794efb4592 sql 85 nested:511
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol < '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex d11cdeb5d2581625
+@3aac8a7cd036c322 sql 77 nested:512
+SELECT array_agg(ctid) FROM brintest WHERE inetcol < '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 9e911eec53bbbabf
+@71839827c03deb4c sql 86 nested:515
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <= '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 902b8bb2492b4f70
+@4508a4a4d06cb891 sql 78 nested:516
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <= '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 83cf98b61083f60d
+@11604426c2c35bc0 sql 77 nested:519
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol > '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 9d1d428f4fe62251
+@261fb87cdc1b735f sql 69 nested:520
+SELECT array_agg(ctid) FROM brintest WHERE inetcol > '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 5aca2615e5c530bd
+@94772466354803f3 sql 78 nested:523
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >= '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex b75f3e3784803675
+@835e239ce012c655 sql 70 nested:524
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >= '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 49ce10f26d7499ae
+@277eda8392945d26 sql 82 nested:527
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 2ec127045f86be5e
+@28aaa6339f7983bc sql 74 nested:528
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 4db1a35700ea2f7a
+@b01f55d130841ae2 sql 81 nested:531
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >> '10.2.14/25'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 24b7ec6a5879874f
+@c7f12a8fbbe6a1ec sql 73 nested:532
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >> '10.2.14/25'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 127b97f6c26ef589
+@f49ba67bf2e10fee sql 76 nested:535
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= '10/8'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 311e66a9c210936d
+@644887c0273b7e39 sql 68 nested:536
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= '10/8'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 5fd190b72e9dc9e6
+@3bccfe1432fb9504 sql 74 nested:539
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol << '0/0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 9390cd8de9c9d5d9
+@991112f735df07fc sql 66 nested:540
+SELECT array_agg(ctid) FROM brintest WHERE inetcol << '0/0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 3d129e9edd6926b9
+@c379c0d8b18adf01 sql 80 nested:543
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol && 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 07087b408d402504
+@47b8474901463c26 sql 72 nested:544
+SELECT array_agg(ctid) FROM brintest WHERE inetcol && 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 46ec2750276b3912
+@5a5b2dd4589233ce sql 96 nested:547
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex 86edf581ac411d3f
+@2395c04b03bf824b sql 88 nested:548
+SELECT array_agg(ctid) FROM brintest WHERE inetcol >>= 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 51410bf02542f0e6
+@6d6c0c999657c662 sql 81 nested:551
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex b43d50dc4edf023c
+@9a471b3ec2df67ba sql 73 nested:552
+SELECT array_agg(ctid) FROM brintest WHERE inetcol <<= 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 46b509ff3c3efb2f
+@c71a488cceca357c sql 94 nested:555
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 8636a13bbeba3b36
+@4157a931c7222cc2 sql 86 nested:556
+SELECT array_agg(ctid) FROM brintest WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex f2e48458572bf24a
+@fc156e6203e1ab62 sql 75 nested:559
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol && '10/8'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 261b360a30345342
+@9a798d60c4b53fd2 sql 67 nested:560
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol && '10/8'::inet 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex cef673940657b9b8
+@4cc562730327d039 sql 80 nested:563
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol = '10.2.14/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 5cab3f98736387df
+@3d1c469184e6c4f0 sql 72 nested:564
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol = '10.2.14/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 4e21cf38e3fa54ed
+@b68919276b240bff sql 85 nested:567
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol < '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex cd40d9daca996655
+@9e2caa68a9b992ed sql 77 nested:568
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol < '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 079a27a886dd1b4c
+@62502610c021876f sql 86 nested:571
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <= '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex f495e56e7c02e849
+@96fdf2b45c35ad7b sql 78 nested:572
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <= '255.255.255.255'::inet 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 0b96c48cf61f7369
+@f4f6d991355590b9 sql 77 nested:575
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol > '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 09a65abc34fb8027
+@2715b9607b555f3c sql 69 nested:576
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol > '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 1977c1758dec597d
+@05d69485549df97f sql 78 nested:579
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >= '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 43f09506949363d8
+@1840cd7f4578b0cd sql 70 nested:580
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >= '0.0.0.0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 6699d54600045d01
+@81bf4eda0599b4ce sql 86 nested:583
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 457ff7dbc86aa8a8
+@e53fc0df95931db2 sql 78 nested:584
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex ca8a0124b9f9c740
+@97d52fff88e5adb8 sql 85 nested:587
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >> '10.2.14.231/25'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex d7a1c0ec891ff496
+@d898f9482d5eb7cf sql 77 nested:588
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >> '10.2.14.231/25'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 6cf4c6a32ea46d22
+@37c814f9b9559cdc sql 85 nested:591
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= '10.2.14.231/8'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 56763a649b135c9e
+@cc9788aa65c629b3 sql 77 nested:592
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= '10.2.14.231/8'::inet 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex b749459483ce0676
+@d5cd75376d4e993e sql 74 nested:595
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol << '0/0'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 908bf8765f171e15
+@5ed51b52959511a4 sql 66 nested:596
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol << '0/0'::inet 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 0cd0091cd7a9f576
+@c3be8cbb0865a52c sql 98 nested:599
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol && 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 03c86f08937031eb
+@78bd56e8b7e65988 sql 90 nested:600
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol && 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex be7a7a49fe418388
+@57d7829bb73f3750 sql 96 nested:603
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex fe1838b79ada66c2
+@2e48502988d7143d sql 88 nested:604
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 6c3aab24c2cb7678
+@1db547e5e58e8ce8 sql 99 nested:607
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex a026f6f89a939595
+@682fe17a4e73731e sql 91 nested:608
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= 'fe80::6e40:8ff:fea9:a673/32'::inet 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 1205cc38ed3949f4
+@74292de6c14f1666 sql 94 nested:611
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 2e5cfdaf4dd95106
+@c98c9ac10675490a sql 86 nested:612
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 6673e08c8ad61172
+@db296567f6af3700 sql 75 nested:615
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol && '10/8'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 22a327f3951f7d0e
+@66c9d6fd83f2a5d6 sql 67 nested:616
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol && '10/8'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 8d07938ba54282f9
+@31bdfeab2c99308b sql 80 nested:619
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol = '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex f946086c967bf39e
+@fb5e5e836e6eec6f sql 72 nested:620
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol = '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 70f321080d4e4a04
+@fede8ed7b23d037a sql 85 nested:623
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol < '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 76ff3f8a25f5fc97
+@92dd3c56788e9f93 sql 77 nested:624
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol < '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 2b114b5c68aeb089
+@d3561594bb7003e9 sql 86 nested:627
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <= '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 3990289a5d2075a5
+@92b7372c43eb8a5d sql 78 nested:628
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <= '255.255.255.255'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 83a94e97b49e16f5
+@492440896e49dbe2 sql 77 nested:631
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol > '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex d50d071d9209da67
+@4aa43286f1d365ca sql 69 nested:632
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol > '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8a96fa251ca5cab9
+@16004a7b7ebadb71 sql 78 nested:635
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >= '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex a342df4c15066aec
+@0def030ff743f9ed sql 70 nested:636
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >= '0.0.0.0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex a42a25c28c1ab71a
+@b93836cc968f52bf sql 82 nested:639
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex a8d0da953ca9670b
+@f0dbd45ee5667087 sql 74 nested:640
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 2bbeb4571bcbcd66
+@687d37ac0f6450a0 sql 81 nested:643
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >> '10.2.14/25'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 1dabb66a229c8213
+@5cbf429b8039baf0 sql 73 nested:644
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >> '10.2.14/25'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 9299b757abfd9dd8
+@e0630b0d67a22c35 sql 76 nested:647
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= '10/8'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex cab3dd573ce63cf2
+@7bbe25c1f3a114d3 sql 68 nested:648
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= '10/8'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex c6f05771c6b2e329
+@a1e866dc8c8019db sql 74 nested:651
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol << '0/0'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 3cccbc1ab4d26f3a
+@93c920635df54bac sql 66 nested:652
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol << '0/0'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 7dfe3a529b1b46e9
+@70d0ba4ff5639bc1 sql 80 nested:655
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol && 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 3fbb2da513c10a28
+@cb8f19c33d610ea3 sql 72 nested:656
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol && 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 3bad841bd014b33e
+@d5f58bd9211a48f8 sql 96 nested:659
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex 906266b3809a7263
+@ed8db12e1ed1a539 sql 88 nested:660
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol >>= 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex abab60204a91ae6f
+@22206ff2d40a0f4c sql 81 nested:663
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 74d2f1b0d2b98722
+@63bfeeab82dfeeb3 sql 73 nested:664
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol <<= 'fe80::/32'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 36f3bb1b82ec0c5e
+@7862336a4820923e sql 94 nested:667
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 159516cfc9230f77
+@5462965d12dbfed7 sql 86 nested:668
+SELECT array_agg(ctid) FROM brintest WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 86807e1ba85cb9b0
+@aeb646c4cfb7bf4c sql 75 nested:671
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bpcharcol > 'A'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex e080edb9a24bbb3a
+@b7d10b3739f31726 sql 67 nested:672
+SELECT array_agg(ctid) FROM brintest WHERE bpcharcol > 'A'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1c9bb77ede1c9224
+@d50912ca2f7c9c6e sql 76 nested:675
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bpcharcol >= 'A'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 26958ab6028b9172
+@a79fc216d95cac1d sql 68 nested:676
+SELECT array_agg(ctid) FROM brintest WHERE bpcharcol >= 'A'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 349fa8ede4e3006d
+@63b20a5d72aca186 sql 75 nested:679
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bpcharcol = 'W'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex b25b66c7ecc86db4
+@4ce04defc11069da sql 67 nested:680
+SELECT array_agg(ctid) FROM brintest WHERE bpcharcol = 'W'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 3136af246a007510
+@6905769703ed95d9 sql 76 nested:683
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bpcharcol <= 'Z'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex e2640d9d5622f6d8
+@caf7fa0ddb4ad09d sql 68 nested:684
+SELECT array_agg(ctid) FROM brintest WHERE bpcharcol <= 'Z'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 661d32ffef218ee8
+@39a428edfeeaf876 sql 75 nested:687
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bpcharcol < 'Z'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 71c94dd2e44a2b6a
+@5d063206de03debe sql 67 nested:688
+SELECT array_agg(ctid) FROM brintest WHERE bpcharcol < 'Z'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a5bf1aaa2e2067ef
+@e04f01de65543340 sql 80 nested:691
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE datecol > '1995-08-15'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 059ae4b1cb8342d5
+@2af3cf25f4ecb94f sql 72 nested:692
+SELECT array_agg(ctid) FROM brintest WHERE datecol > '1995-08-15'::date 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 9ae87fc65102e0ac
+@e1c88b8061916072 sql 81 nested:695
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE datecol >= '1995-08-15'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 2a27ed608fdffdff
+@6381c7d38c061570 sql 73 nested:696
+SELECT array_agg(ctid) FROM brintest WHERE datecol >= '1995-08-15'::date 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 1b0aae892c91d9c8
+@040805731bedf3ae sql 80 nested:699
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE datecol = '2009-12-01'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 08cc067b1b6cc7b3
+@1012aff279189092 sql 72 nested:700
+SELECT array_agg(ctid) FROM brintest WHERE datecol = '2009-12-01'::date 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 99b05c74d90966ff
+@b97a0761043014cf sql 81 nested:703
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE datecol <= '2022-12-30'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex df7c5d06faa5bc93
+@c7bdb35077c2a769 sql 73 nested:704
+SELECT array_agg(ctid) FROM brintest WHERE datecol <= '2022-12-30'::date 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0414b865c6b9c07d
+@de499d2106bc8e56 sql 80 nested:707
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE datecol < '2022-12-30'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 7fdf17e0b9f9451c
+@4c64fdabd9e2d9a2 sql 72 nested:708
+SELECT array_agg(ctid) FROM brintest WHERE datecol < '2022-12-30'::date 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex e7571dd032eb023d
+@c56666f311e7bdc4 sql 78 nested:711
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timecol > '01:20:30'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 7c0c293f53946844
+@27996c5d4efd524c sql 70 nested:712
+SELECT array_agg(ctid) FROM brintest WHERE timecol > '01:20:30'::time 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 8cdaf38ca39d6c56
+@d0b0b8912f9663c6 sql 79 nested:715
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timecol >= '01:20:30'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex ec1de94d65b6ac39
+@3f009a463f185d2e sql 71 nested:716
+SELECT array_agg(ctid) FROM brintest WHERE timecol >= '01:20:30'::time 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 0e9d092f5408ba38
+@906f682a317d4042 sql 78 nested:719
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timecol = '02:28:57'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex c3971eea77155926
+@5aa720be6ea07870 sql 70 nested:720
+SELECT array_agg(ctid) FROM brintest WHERE timecol = '02:28:57'::time 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 0a789e486ba64b0d
+@cf72928745036efd sql 81 nested:723
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timecol <= '06:28:31.5'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 99ab19ad0827a4bf
+@d02423456654a7ef sql 73 nested:724
+SELECT array_agg(ctid) FROM brintest WHERE timecol <= '06:28:31.5'::time 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 2d5273a11d628bf6
+@d3bfb759cd856507 sql 80 nested:727
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timecol < '06:28:31.5'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 6305345129fbe580
+@b636e247a499aadd sql 72 nested:728
+SELECT array_agg(ctid) FROM brintest WHERE timecol < '06:28:31.5'::time 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 7e6d67407a10b6ee
+@9b8a9b46d0286384 sql 99 nested:731
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol > '1942-07-23 03:05:09'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 677bd04a0eb068a2
+@6c91e61b22cf1d35 sql 91 nested:732
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol > '1942-07-23 03:05:09'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b409366d119911d6
+@6880fac8e6a16eae sql 100 nested:735
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol >= '1942-07-23 03:05:09'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 51cb9a360deefcdc
+@3ac1283fb00ac7cd sql 92 nested:736
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol >= '1942-07-23 03:05:09'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex f50d984fe1234020
+@8af14876528b9be1 sql 99 nested:739
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol = '1964-03-24 19:26:45'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex b97ad2f60640c1d2
+@61374a6983a7748c sql 91 nested:740
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol = '1964-03-24 19:26:45'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 912b718324232784
+@6339b9644efb4d7c sql 100 nested:743
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol <= '1984-01-20 22:42:21'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex da50802c77b63552
+@a43d857f5f29371b sql 92 nested:744
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol <= '1984-01-20 22:42:21'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex c7b3a9ef58b05c42
+@553c774a21d5cea9 sql 99 nested:747
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol < '1984-01-20 22:42:21'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex dd9d49f4a19766db
+@084d121ad31bcf4b sql 91 nested:748
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol < '1984-01-20 22:42:21'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 8132c222d6af8af7
+@ecc184365c47d269 sql 101 nested:751
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol > '1942-07-23 03:05:09'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex e5fa4146e9547fd4
+@1efafac2dfadee97 sql 93 nested:752
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol > '1942-07-23 03:05:09'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 79b082e87ca286a8
+@21a9998f81925a60 sql 102 nested:755
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol >= '1942-07-23 03:05:09'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 328ba02cee2f812b
+@c1ed49cdd5222818 sql 94 nested:756
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol >= '1942-07-23 03:05:09'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 293668ef6745b892
+@92ce85c1ec2e7423 sql 101 nested:759
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol = '1964-03-24 19:26:45'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex 60bb426a9c283b47
+@3b9b2deb8a1464a6 sql 93 nested:760
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol = '1964-03-24 19:26:45'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 88efad58be154b64
+@0e658e736578a0ee sql 102 nested:763
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol <= '1984-01-20 22:42:21'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex d6a9bb584c1924c2
+@30b8ceebc006a2ed sql 94 nested:764
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol <= '1984-01-20 22:42:21'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 22caa8aefce21b62
+@bdf136130fa78ee6 sql 101 nested:767
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestampcol < '1984-01-20 22:42:21'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex ab9e8959aecc69dd
+@1c7bc156ced8d37c sql 93 nested:768
+SELECT array_agg(ctid) FROM brintest WHERE timestampcol < '1984-01-20 22:42:21'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex e29da50fab11a67e
+@786928b36b407ced sql 106 nested:771
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol > '1972-10-10 03:00:00-04'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 529a3022863dfb29
+@d5430f6c66ae48de sql 98 nested:772
+SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol > '1972-10-10 03:00:00-04'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex be3445f58a38c1cd
+@535c5a864fff7294 sql 107 nested:775
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol >= '1972-10-10 03:00:00-04'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex 47081de1d917a268
+@7766056353f4351b sql 99 nested:776
+SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol >= '1972-10-10 03:00:00-04'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 7d3f5b2f26f44944
+@4a16b220e7e564f3 sql 106 nested:779
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol = '1972-10-19 09:00:00-07'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 1723b2595e496608
+@6ca06d52c41337bb sql 98 nested:780
+SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol = '1972-10-19 09:00:00-07'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 52fb59291e737002
+@602121db20db94cd sql 107 nested:783
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol <= '1972-11-20 19:00:00-03'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex e3d920f1d02e01e8
+@e9f774cba07ae19f sql 99 nested:784
+SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol <= '1972-11-20 19:00:00-03'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 2fad3393b29b80a7
+@76fa4ade70094d22 sql 106 nested:787
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol < '1972-11-20 19:00:00-03'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex fd4c70c3f1859f92
+@57aa5483c750db52 sql 98 nested:788
+SELECT array_agg(ctid) FROM brintest WHERE timestamptzcol < '1972-11-20 19:00:00-03'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex ff5cc5388293ee4b
+@ad0d74654b2c07ae sql 86 nested:791
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE intervalcol > '00:00:00'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex b38124062279316f
+@e21f2d8475ed91c5 sql 78 nested:792
+SELECT array_agg(ctid) FROM brintest WHERE intervalcol > '00:00:00'::interval 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex f2ba283787c55c70
+@856ee4e5abafd753 sql 87 nested:795
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE intervalcol >= '00:00:00'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex a137c5334497c813
+@1e3dbd4c6c8d6a3d sql 79 nested:796
+SELECT array_agg(ctid) FROM brintest WHERE intervalcol >= '00:00:00'::interval 
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 30dd6496e06a22a5
+@33df01486b7e49c8 sql 98 nested:799
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE intervalcol = '1 mons 13 days 12:24'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 9a8d24c2036f5553
+@853edae427f01927 sql 90 nested:800
+SELECT array_agg(ctid) FROM brintest WHERE intervalcol = '1 mons 13 days 12:24'::interval 
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 51960bc7f5de8ddd
+@748bb08fb86b4af4 sql 102 nested:803
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE intervalcol <= '2 mons 23 days 07:48:00'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex d9a2c0436eb488f7
+@c56703d09604e182 sql 94 nested:804
+SELECT array_agg(ctid) FROM brintest WHERE intervalcol <= '2 mons 23 days 07:48:00'::interval 
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 034d393c82753e81
+@81b5d53e64326b0f sql 84 nested:807
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE intervalcol < '1 year'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex b83420f4d90311ec
+@f39539f7733835d4 sql 76 nested:808
+SELECT array_agg(ctid) FROM brintest WHERE intervalcol < '1 year'::interval 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex e35f8dba179d3623
+@e44e1d17bbff20d5 sql 85 nested:811
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timetzcol > '01:30:20+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 319bf1655af254a0
+@9ad070bb8b131120 sql 77 nested:812
+SELECT array_agg(ctid) FROM brintest WHERE timetzcol > '01:30:20+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 4046d767bb304dbb
+@09ab9724c58021d2 sql 86 nested:815
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timetzcol >= '01:30:20+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 4cff27e789bd3cfa
+@13849eb62ccbf04c sql 78 nested:816
+SELECT array_agg(ctid) FROM brintest WHERE timetzcol >= '01:30:20+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 223d53e1b2f1f76c
+@7c4e8338c0673c08 sql 85 nested:819
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timetzcol = '01:35:50+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 7572ec371f3ca899
+@591c0d0fb901cb9f sql 77 nested:820
+SELECT array_agg(ctid) FROM brintest WHERE timetzcol = '01:35:50+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex d8ae83570bd4e128
+@e676d0027006578a sql 86 nested:823
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timetzcol <= '23:55:05+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 08c9ac0397feb86e
+@12b585213a3836b3 sql 78 nested:824
+SELECT array_agg(ctid) FROM brintest WHERE timetzcol <= '23:55:05+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex ec92ede811cb569d
+@742e5b8ccd9f6c68 sql 85 nested:827
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE timetzcol < '23:55:05+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 5f897c2a15724d8e
+@32b3081f083468b2 sql 77 nested:828
+SELECT array_agg(ctid) FROM brintest WHERE timetzcol < '23:55:05+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 9f73a1e5b1da0579
+@6b980cd2d9f82847 sql 82 nested:831
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bitcol > '0000000010'::bit(10) 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 029d3da7e148b7b1
+@42e4cf6f30598b20 sql 74 nested:832
+SELECT array_agg(ctid) FROM brintest WHERE bitcol > '0000000010'::bit(10) 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex fa6e938a52b951b9
+@6b9ea8fae7bf3575 sql 83 nested:835
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bitcol >= '0000000010'::bit(10) 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 2b0432aaa8943f15
+@35df572e41ffec29 sql 75 nested:836
+SELECT array_agg(ctid) FROM brintest WHERE bitcol >= '0000000010'::bit(10) 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex e86b57be74536c8f
+@f1bc89c8f6f8155a sql 82 nested:839
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bitcol = '0011011110'::bit(10) 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex dc1efea3de25f1f6
+@290d76853655321e sql 74 nested:840
+SELECT array_agg(ctid) FROM brintest WHERE bitcol = '0011011110'::bit(10) 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex a01d64db8616a63d
+@00e38ed5ca1fa6a8 sql 83 nested:843
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bitcol <= '1111111000'::bit(10) 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 984b05226be6d6c5
+@8832aebcc9487aee sql 75 nested:844
+SELECT array_agg(ctid) FROM brintest WHERE bitcol <= '1111111000'::bit(10) 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 0b7cf65b6e08a4f0
+@b977542fc87f3f77 sql 82 nested:847
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE bitcol < '1111111000'::bit(10) 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex ae46e22b02480f9d
+@9ec4597dcbe03b7f sql 74 nested:848
+SELECT array_agg(ctid) FROM brintest WHERE bitcol < '1111111000'::bit(10) 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 7b98db55389f2158
+@8962e3861cb31bcf sql 94 nested:851
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE varbitcol > '0000000000000100'::varbit(16) 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex c8bf4d9cbcdfe298
+@2bc51365c35b3ffa sql 86 nested:852
+SELECT array_agg(ctid) FROM brintest WHERE varbitcol > '0000000000000100'::varbit(16) 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 21aaca15d70c3b06
+@35ab0653582ac691 sql 95 nested:855
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE varbitcol >= '0000000000000100'::varbit(16) 
+=ok
+~by pg
+~stmts EXPLAIN|0|95
+~lex 2b0df16d2e819898
+@227e7a5a00ca102e sql 87 nested:856
+SELECT array_agg(ctid) FROM brintest WHERE varbitcol >= '0000000000000100'::varbit(16) 
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex dda1d6f92d8e1b55
+@c0ff80c02ef27bc9 sql 94 nested:859
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE varbitcol = '0001010001100110'::varbit(16) 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 134ea5326cca74c7
+@3cd91f83ee5e56b7 sql 86 nested:860
+SELECT array_agg(ctid) FROM brintest WHERE varbitcol = '0001010001100110'::varbit(16) 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 292f4c1f90ea113b
+@99fb059c60b0b3de sql 95 nested:863
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE varbitcol <= '1111111111111000'::varbit(16) 
+=ok
+~by pg
+~stmts EXPLAIN|0|95
+~lex b0c079bca7b454a3
+@c4035e4ac465bfc1 sql 87 nested:864
+SELECT array_agg(ctid) FROM brintest WHERE varbitcol <= '1111111111111000'::varbit(16) 
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex fb187cbf8849a979
+@28ee7bee871fa977 sql 94 nested:867
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE varbitcol < '1111111111111000'::varbit(16) 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 0420e8ea5173f2b4
+@1e62f7def59c9a08 sql 86 nested:868
+SELECT array_agg(ctid) FROM brintest WHERE varbitcol < '1111111111111000'::varbit(16) 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 4cbdb556dd578097
+@6fa62750da0b478b sql 80 nested:871
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE numericcol > '0.00'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex c52f12fbd232c45a
+@68ac08364cc070e2 sql 72 nested:872
+SELECT array_agg(ctid) FROM brintest WHERE numericcol > '0.00'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 3c2e0fc91a2bcb65
+@3b8b37de74322e85 sql 81 nested:875
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE numericcol >= '0.01'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex f2c228dceea131d5
+@1614886f45c5c8c1 sql 73 nested:876
+SELECT array_agg(ctid) FROM brintest WHERE numericcol >= '0.01'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex a122d154f48c1d4c
+@d21733c200cd51a9 sql 114 nested:879
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE numericcol = '2268164.347826086956521739130434782609'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex c39e1774055d6f7c
+@c78bf5b736da5ce9 sql 106 nested:880
+SELECT array_agg(ctid) FROM brintest WHERE numericcol = '2268164.347826086956521739130434782609'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 316b1748cf4981a3
+@53195c1b9c4e49e1 sql 87 nested:883
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE numericcol <= '99470151.9'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex aef29afbdcbcc8d0
+@405e8774705816bd sql 79 nested:884
+SELECT array_agg(ctid) FROM brintest WHERE numericcol <= '99470151.9'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 557965b2cf6d3624
+@2771e4f75a842bbe sql 86 nested:887
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE numericcol < '99470151.9'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 7342b75e008810d4
+@66cc656c575cf19a sql 78 nested:888
+SELECT array_agg(ctid) FROM brintest WHERE numericcol < '99470151.9'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 1e29fe13cd760e40
+@2d206e902a267ee9 sql 106 nested:891
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE uuidcol > '00040004-0004-0004-0004-000400040004'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 9228f7584de1f52c
+@1c9857874fe6269e sql 98 nested:892
+SELECT array_agg(ctid) FROM brintest WHERE uuidcol > '00040004-0004-0004-0004-000400040004'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 72c018f5923335be
+@bbeee98fd26e0cde sql 107 nested:895
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE uuidcol >= '00040004-0004-0004-0004-000400040004'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex c1dcf06761660787
+@d8a5d37324378647 sql 99 nested:896
+SELECT array_agg(ctid) FROM brintest WHERE uuidcol >= '00040004-0004-0004-0004-000400040004'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex a0af0c1766888ffa
+@e6d54cfd9ad15c99 sql 106 nested:899
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE uuidcol = '52225222-5222-5222-5222-522252225222'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 7bd9e0ef7f4501c0
+@e8f09a4869b796c1 sql 98 nested:900
+SELECT array_agg(ctid) FROM brintest WHERE uuidcol = '52225222-5222-5222-5222-522252225222'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 1e4c54c0508f80fd
+@4dcab0868f621fac sql 107 nested:903
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE uuidcol <= '99989998-9998-9998-9998-999899989998'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex 3230b2522ea04b2c
+@f56925683700b89f sql 99 nested:904
+SELECT array_agg(ctid) FROM brintest WHERE uuidcol <= '99989998-9998-9998-9998-999899989998'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 2953a49a416458e6
+@f06cf229983eecd8 sql 106 nested:907
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE uuidcol < '99989998-9998-9998-9998-999899989998'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 2af35fe478548137
+@11bd1c2b52e55653 sql 98 nested:908
+SELECT array_agg(ctid) FROM brintest WHERE uuidcol < '99989998-9998-9998-9998-999899989998'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex c0e592cf1b3e1b65
+@bce81a5b860d4015 sql 89 nested:911
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol << '[10000,)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex fd3ea67a4d416504
+@cff2bfaeea5cb977 sql 81 nested:912
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol << '[10000,)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex a823b2cb3778b26b
+@55367281f851e419 sql 89 nested:915
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol &< '[10000,)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex 73e39a412c33cb7d
+@f06055bb92be1a32 sql 81 nested:916
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol &< '[10000,)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 886fbd74bc1494ab
+@38467a20f43ce18c sql 84 nested:919
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol && '(,]'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 5b928a10570e30a8
+@f8675fad9d68e616 sql 76 nested:920
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol && '(,]'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex c36d0ba239e02a26
+@120b6441e4659d5b sql 86 nested:923
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol &> '[3,4)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 73bc2db05688853e
+@edf15f14e34f6366 sql 78 nested:924
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol &> '[3,4)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex de9ecbfd44d38bab
+@645028eea592d050 sql 88 nested:927
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >> '[36,44)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex fe55df78ec0dce39
+@f25f6a880ad77d29 sql 80 nested:928
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >> '[36,44)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 4c989197398f4432
+@d609b35701a8b61a sql 92 nested:931
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> '(1500,1501]'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex a483a8fc4ff76f59
+@8906f0d7e4db2a28 sql 84 nested:932
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> '(1500,1501]'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 0339a1e27866bab0
+@ee33956ea6de44fb sql 86 nested:935
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <@ '[3,4)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 6ee814b248a2e44f
+@0e0066ce84eaf646 sql 78 nested:936
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <@ '[3,4)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 69a56d94b2215fcf
+@f9b0973b9809aa37 sql 90 nested:939
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol = '[222,1222)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 8aa3d49f8cac3b02
+@99dcc7d7343e20be sql 82 nested:940
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol = '[222,1222)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex eb56085d17026e44
+@e9d0e087b1659ca2 sql 87 nested:943
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol < '[36,44)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 8dd20747d4996459
+@8c36b502ef247aa0 sql 79 nested:944
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol < '[36,44)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 12e598fc7a8b208e
+@69679c5c9fc8affe sql 90 nested:947
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <= '[43,1043)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex cf5b15f1b6791542
+@9275b9175b96b55e sql 82 nested:948
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <= '[43,1043)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex f53d979ad0d7637c
+@774a2e96aa3237d5 sql 90 nested:951
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol > '[367,4466)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 57df2a04855228bf
+@442f51869cb5f1de sql 82 nested:952
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol > '[367,4466)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex bc75d0948b3c91b2
+@0cb2adb6d3d82975 sql 87 nested:955
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >= '[519,)'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 432907fe587303ae
+@376c16e597a1ea8f sql 79 nested:956
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >= '[519,)'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 0dd2af933f1efaa8
+@e711fbecae633ce8 sql 86 nested:959
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex b601b344b802a87a
+@a3fe8b2e3899caf2 sql 78 nested:960
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 7c4a633167b38d20
+@1c47d5d8a7d91c6f sql 86 nested:963
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <@ 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 264e966744e65e26
+@d97be69a7a913f98 sql 78 nested:964
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <@ 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 26a90877aab2b643
+@558dae11de6dd6d7 sql 85 nested:967
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol = 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 6f3fc34f46775015
+@73cbd7da3fd0f813 sql 77 nested:968
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol = 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 59a07a81dc691ea5
+@18c42df599631426 sql 86 nested:971
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <= 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 246cc9269c025596
+@abefe59c22ab1abb sql 78 nested:972
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol <= 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex aad75acd4ede7abf
+@dd50e2d40ba810b5 sql 85 nested:975
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol > 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 567d9b4af354fcf5
+@41201a37daf65746 sql 77 nested:976
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol > 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3a410275fe172dd7
+@45ea22c0d2e53c61 sql 86 nested:979
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >= 'empty'::int4range 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 17bc34122db62f64
+@933bffbd3436b076 sql 78 nested:980
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol >= 'empty'::int4range 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 4b58d16366edcb5d
+@21a8a00e22efe931 sql 80 nested:983
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> '1500'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex f91c529c915079bd
+@36638bdd2d7ec1f8 sql 72 nested:984
+SELECT array_agg(ctid) FROM brintest WHERE int4rangecol @> '1500'::int4 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 709e0b1c3d4191a5
+@e711fa9db3cfb88a sql 77 nested:987
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol > '0/1200'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex bcd7d549170e29c0
+@d446884acdb8ec22 sql 69 nested:988
+SELECT array_agg(ctid) FROM brintest WHERE lsncol > '0/1200'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex a590e97f319a6bb9
+@6bcfbff7ff83ee7e sql 78 nested:991
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol >= '0/1200'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 9bad83c1ef432021
+@f0cf25a58a117c9b sql 70 nested:992
+SELECT array_agg(ctid) FROM brintest WHERE lsncol >= '0/1200'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ecdfecf445117be2
+@deb29874f5c8be32 sql 80 nested:995
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol = '44/455222'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 7c5952e7ff0de25e
+@4447b738cb7df490 sql 72 nested:996
+SELECT array_agg(ctid) FROM brintest WHERE lsncol = '44/455222'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 0d0a67dc9598dacc
+@5d4314b90c266977 sql 83 nested:999
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol <= '198/1999799'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 4b90eb36086e42ae
+@82ee54f5ed790d33 sql 75 nested:1000
+SELECT array_agg(ctid) FROM brintest WHERE lsncol <= '198/1999799'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 2f97ab0def2478a7
+@1a311e63a545b772 sql 82 nested:1003
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol < '198/1999799'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 20a57980c176deda
+@71d559c4393284d4 sql 74 nested:1004
+SELECT array_agg(ctid) FROM brintest WHERE lsncol < '198/1999799'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 2c0e72066bf1ecd7
+@28dab51c15543ad6 sql 66 nested:1008
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol IS NULL 
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 7db09ad3107c6231
+@18c702f6963c5f5a sql 58 nested:1009
+SELECT array_agg(ctid) FROM brintest WHERE lsncol IS NULL 
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 07431dc5849932fe
+@369d8953af4b6f90 sql 70 nested:1012
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE lsncol IS NOT NULL 
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 0e70783657bcc498
+@31835badecb07fc2 sql 62 nested:1013
+SELECT array_agg(ctid) FROM brintest WHERE lsncol IS NOT NULL 
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex d1910f7794e049cb
+@1d62770cc4fa62e6 sql 79 nested:1016
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol @> '(500,43)'::point 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex c00e503ebeb22cbe
+@b6ef993243cc2759 sql 71 nested:1017
+SELECT array_agg(ctid) FROM brintest WHERE boxcol @> '(500,43)'::point 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 07b7b1cb892338fc
+@8b83d4958e1ffdd5 sql 94 nested:1020
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol << '((1000,2000),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 0b40201f220972c8
+@e49070a79894918d sql 86 nested:1021
+SELECT array_agg(ctid) FROM brintest WHERE boxcol << '((1000,2000),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex db3bef2173ac4ec4
+@7d583ad7c71938fd sql 88 nested:1024
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol &< '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex 075a7b97b66cdec5
+@8f2963ddcc539a6c sql 80 nested:1025
+SELECT array_agg(ctid) FROM brintest WHERE boxcol &< '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 5c595eba030cb387
+@08cf7481aa5b1f41 sql 88 nested:1028
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol && '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex d844ecaf47bbace7
+@056f1abfc91c2cb2 sql 80 nested:1029
+SELECT array_agg(ctid) FROM brintest WHERE boxcol && '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 048e54746f0fdfa3
+@eb9a073af764c84b sql 88 nested:1032
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol &> '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex c6b7fb4bacd38772
+@b4c58cbfffb5657a sql 80 nested:1033
+SELECT array_agg(ctid) FROM brintest WHERE boxcol &> '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 0a96a225f2ae0119
+@bc61dc632badc7bf sql 82 nested:1036
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol >> '((1,2),(3,4))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex a8fdd98084fcd3cd
+@545dd8a1f01cdb5e sql 74 nested:1037
+SELECT array_agg(ctid) FROM brintest WHERE boxcol >> '((1,2),(3,4))'::box 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 08e3813caf9f2392
+@2a85099b39964831 sql 95 nested:1040
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol <<| '((1000,2000),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|95
+~lex b31f6e5f78b3ae95
+@2770a02db0b99421 sql 87 nested:1041
+SELECT array_agg(ctid) FROM brintest WHERE boxcol <<| '((1000,2000),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex fb98cb0ad1489400
+@911f64026e5873ab sql 89 nested:1044
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol &<| '((1,2000),(3,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex 3d98f559f41ef493
+@cc4bd8771d40cf76 sql 81 nested:1045
+SELECT array_agg(ctid) FROM brintest WHERE boxcol &<| '((1,2000),(3,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 4368dd6cf420373a
+@33f5580e5ddae178 sql 89 nested:1048
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol |&> '((1000,2),(3000,4))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex 67841791da2d3c24
+@c3be87d768f4a79a sql 81 nested:1049
+SELECT array_agg(ctid) FROM brintest WHERE boxcol |&> '((1000,2),(3000,4))'::box 
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 9d2a2486cc679cbc
+@189c3de14d02aefc sql 83 nested:1052
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol |>> '((1,2),(3,4))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 5cb71ef85fd5244c
+@e267e10e114113d0 sql 75 nested:1053
+SELECT array_agg(ctid) FROM brintest WHERE boxcol |>> '((1,2),(3,4))'::box 
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex fa9ac00594ad1c62
+@1e1dee08d8a2146e sql 86 nested:1056
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol @> '((1,2),(300,400))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex bc2769af609e18be
+@6d3d801d27cc585e sql 78 nested:1057
+SELECT array_agg(ctid) FROM brintest WHERE boxcol @> '((1,2),(300,400))'::box 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex f5601ad4efeae63a
+@5ce9e753df205e4f sql 88 nested:1060
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol <@ '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex bccff67b9ec164d6
+@999a8d151157abd9 sql 80 nested:1061
+SELECT array_agg(ctid) FROM brintest WHERE boxcol <@ '((1,2),(3000,4000))'::box 
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex b9c89f2e62f586c4
+@da4b86735e392ec1 sql 89 nested:1064
+EXPLAIN SELECT array_agg(ctid) FROM brintest WHERE boxcol ~= '((222,1222),(44,45))'::box 
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex c8d350aff4d0afde
+@7724ad4862714a2c sql 81 nested:1065
+SELECT array_agg(ctid) FROM brintest WHERE boxcol ~= '((222,1222),(44,45))'::box 
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex eaa5a6c140bedc14
+@1bef7b9b2467b51f sql 1366 top:1070
+INSERT INTO brintest SELECT
+	repeat(stringu1, 42)::bytea,
+	substr(stringu1, 1, 1)::"char",
+	stringu1::name, 142857 * tenthous,
+	thousand,
+	twothousand,
+	repeat(stringu1, 42),
+	unique1::oid,
+	format('(%s,%s)', tenthous, twenty)::tid,
+	(four + 1.0)/(hundred+1),
+	odd::float8 / (tenthous + 1),
+	format('%s:00:%s:00:%s:00', to_hex(odd), to_hex(even), to_hex(hundred))::macaddr,
+	inet '10.2.3.4' + tenthous,
+	cidr '10.2.3/24' + tenthous,
+	substr(stringu1, 1, 1)::bpchar,
+	date '1995-08-15' + tenthous,
+	time '01:20:30' + thousand * interval '18.5 second',
+	timestamp '1942-07-23 03:05:09' + tenthous * interval '36.38 hours',
+	timestamptz '1972-10-10 03:00' + thousand * interval '1 hour',
+	justify_days(justify_hours(tenthous * interval '12 minutes')),
+	timetz '01:30:20' + hundred * interval '15 seconds',
+	thousand::bit(10),
+	tenthous::bit(16)::varbit,
+	tenthous::numeric(36,30) * fivethous * even / (hundred + 1),
+	format('%s%s-%s-%s-%s-%s%s%s', to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'))::uuid,
+	int4range(thousand, twothousand),
+	format('%s/%s%s', odd, even, tenthous)::pg_lsn,
+	box(point(odd, even), point(thousand, twothousand))
+FROM tenk1 ORDER BY unique2 LIMIT 5 OFFSET 5;
+=ok
+~by pg
+~stmts INSERT|0|1365
+~lex f1fe873671a9955a
+@9ec3ed737dbd69ca sql 44 top:1071
+SELECT brin_desummarize_range('brinidx', 0);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex db549bffd16de33b
+@a6cdf5aaf8f01e10 sql 16 top:1072
+VACUUM brintest;
+=ok
+~by pg
+~stmts VACUUM|0|15
+~lex 15c5e215ecf722d9
+@0852c08d8bd8745b sql 48 top:1073
+UPDATE brintest SET int8col = int8col * int4col;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 20dc9f9dafde3742
+@904fa7cdc95bd0fd sql 59 top:1074
+UPDATE brintest SET textcol = '' WHERE textcol IS NOT NULL;
+=ok
+~by pg
+~stmts UPDATE|0|58
+~lex 7de544b0f40f12df
+@744b0180f739c82a sql 45 top:1075
+SELECT brin_summarize_new_values('brintest');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 8e845a7383d1e662
+@b293f284e0a7bf86 sql 50 top:1076
+SELECT brin_summarize_new_values('tenk1_unique1');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex ffb2b433d9c6713f
+@f73640c9141d5a0f sql 44 top:1077
+SELECT brin_summarize_new_values('brinidx');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex fe015c6c1cafcadb
+@12fbc2371033e7b5 sql 45 top:1078
+SELECT brin_desummarize_range('brinidx', -1);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 14c360c71e7514e6
+@ff7d301cf9138ee3 sql 52 top:1081
+SELECT brin_desummarize_range('brinidx', 100000000);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0c4f6dd01c96c0db
+@61e657af6b69ef04 sql 93 top:1082
+CREATE TABLE brin_summarize (
+    value int
+) WITH (fillfactor=10, autovacuum_enabled=false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 627d61f6e42cc56f
+@2d9f8581e3813076 sql 94 top:1083
+CREATE INDEX brin_summarize_idx ON brin_summarize USING brin (value) WITH (pages_per_range=2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|93
+~lex 72072cf199e0304d
+@522c3ff34eb8e4a8 sql 166 top:1084
+DO $$
+DECLARE curtid tid;
+BEGIN
+  LOOP
+    INSERT INTO brin_summarize VALUES (1) RETURNING ctid INTO curtid;
+    EXIT WHEN curtid > tid '(2, 0)';
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|165
+~lex a6fa05d78a9abc8a
+@2080831de31c46ed sql 52 nested:1086
+INSERT INTO brin_summarize VALUES (1) RETURNING ctid
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex bdfba16719a907b7
+@e04213a53ff06988 expr 21 nested:1087
+curtid > tid '(2, 0)'
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex c9885bbd3d4aa9be
+@b8e89cdba2c12bd3 sql 53 top:1090
+SELECT brin_summarize_range('brin_summarize_idx', 0);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex fb8cdf2534048c0a
+@613ce219444b4a87 sql 53 top:1091
+SELECT brin_summarize_range('brin_summarize_idx', 1);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c0562e649f799004
+@c2a4aa3acdbdfe4a sql 53 top:1092
+SELECT brin_summarize_range('brin_summarize_idx', 2);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 0cced2982394ee78
+@e130c54c74db5d07 sql 62 top:1093
+SELECT brin_summarize_range('brin_summarize_idx', 4294967295);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex a8b0dbc3773464eb
+@df97df4052618f93 sql 54 top:1094
+SELECT brin_summarize_range('brin_summarize_idx', -1);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 475ad99123a79047
+@51a12f7437ab98e9 sql 62 top:1095
+SELECT brin_summarize_range('brin_summarize_idx', 4294967296);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c551fa7b416e9e21
+@6e4d6818bd5f0d99 sql 37 top:1096
+CREATE TABLE brintest_2 (n numrange);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex b28552c2fa152f64
+@7983a860ccede7d2 sql 52 top:1097
+CREATE INDEX brinidx_2 ON brintest_2 USING brin (n);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex d177e65f80dd94ba
+@9fb0ced3aca2f413 sql 40 top:1098
+INSERT INTO brintest_2 VALUES ('empty');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 824f15babc941896
+@9678ef96dc42a139 sql 61 top:1099
+INSERT INTO brintest_2 VALUES (numrange(0, 2^1000::numeric));
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 9323e77b0bac66ae
+@df8185cd7957eb52 sql 42 top:1100
+INSERT INTO brintest_2 VALUES ('(-1, 0)');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 45d47754c241a292
+@00410295737c96b6 sql 42 top:1102
+SELECT brin_summarize_range('brinidx', 0);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 88e908ad1cd215e0
+@e8ed8587588a9e16 sql 22 top:1103
+DROP TABLE brintest_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 5a857e4ebf306ccf
+@661d7452c58a9b0a sql 38 top:1104
+CREATE TABLE brin_test (a INT, b INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 6481de59caf41afd
+@355c6149264baaca sql 76 top:1105
+INSERT INTO brin_test SELECT x/100,x%100 FROM generate_series(1,10000) x(x);
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 3cbd953d7a2053de
+@f5b6819e3beef8be sql 84 top:1106
+CREATE INDEX brin_test_a_idx ON brin_test USING brin (a) WITH (pages_per_range = 2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex 0d91972b7f67309c
+@5ffeab491d284f66 sql 84 top:1107
+CREATE INDEX brin_test_b_idx ON brin_test USING brin (b) WITH (pages_per_range = 2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex e9cbfa3cd3df9cf9
+@05dd4e72e2e40a1a sql 25 top:1108
+VACUUM ANALYZE brin_test;
+=ok
+~by pg
+~stmts VACUUM|0|24
+~lex cd6f647222fec745
+@cfbf256bd5dd1091 sql 56 top:1109
+EXPLAIN (COSTS OFF) SELECT * FROM brin_test WHERE a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 26bc9132400c107a
+@544efe0ce5b3622a sql 56 top:1110
+EXPLAIN (COSTS OFF) SELECT * FROM brin_test WHERE b = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 95950c41c13b216f
+@6e3963d729c12017 sql 57 top:1111
+CREATE TABLE brintest_3 (a text, b text, c text, d text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 5254af625693048f
+@49559927d5195830 sql 165 top:1112
+WITH rand_value AS (SELECT string_agg(fipshash(i::text),'') AS val FROM generate_series(1,60) s(i))
+INSERT INTO brintest_3
+SELECT val, val, val, val FROM rand_value;
+=ok
+~by pg
+~stmts INSERT|0|164
+~lex 1331a68181c4d8b1
+@9f749eb14b7cc7aa sql 65 top:1113
+CREATE INDEX brin_test_toast_idx ON brintest_3 USING brin (b, c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex f791f1d8122423d9
+@67b6c00d5d77672c sql 23 top:1114
+DELETE FROM brintest_3;
+=ok
+~by pg
+~stmts DELETE|0|22
+~lex bced777ea7cd9ac3
+@6904f66916990448 sql 62 top:1115
+CREATE INDEX CONCURRENTLY brin_test_temp_idx ON brintest_3(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex 043567c724462e8f
+@798792414f03363e sql 30 top:1116
+DROP INDEX brin_test_temp_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|29
+~lex c1e959073055a2a0
+@cae93040b37ab0a4 sql 18 top:1117
+VACUUM brintest_3;
+=ok
+~by pg
+~stmts VACUUM|0|17
+~lex 72c4778a79923f6c
+@9fb9888cc1874f81 sql 168 top:1118
+WITH rand_value AS (SELECT string_agg(fipshash((-i)::text),'') AS val FROM generate_series(1,60) s(i))
+INSERT INTO brintest_3
+SELECT val, val, val, val FROM rand_value;
+=ok
+~by pg
+~stmts INSERT|0|167
+~lex 4b7161433d73934b
+@8e5ab25a9381580b sql 59 top:1120
+EXPLAIN (COSTS OFF)
+SELECT * FROM brintest_3 WHERE b < '0';
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 1de8ec4be252f0b0
+@205d1017fb3e615c sql 39 top:1121
+SELECT * FROM brintest_3 WHERE b < '0';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d1d2c82cfa70b617
+@b7902d63a74f4258 sql 22 top:1122
+DROP TABLE brintest_3;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex a6b9762bdcf149ae
+@5521f070009357b1 sql 35 top:1124
+CREATE TABLE brintest_expr (n int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 62de288290809192
+@cb2b057456e2e4ee sql 76 top:1125
+CREATE FUNCTION brintest_func() RETURNS int LANGUAGE sql IMMUTABLE RETURN 0;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|75
+~lex 8d73ddd12ee56a20
+@df6f6325ad964528 sql 43 top:1127
+SET LOCAL min_parallel_table_scan_size = 0;
+=ok
+~by pg
+~stmts SET|0|42
+~lex 84e119ca600b1655
+@5a4cb58e15a04333 sql 47 top:1128
+SET LOCAL max_parallel_maintenance_workers = 4;
+=ok
+~by pg
+~stmts SET|0|46
+~lex 501fb54b485e5682
+@ea1d838cc702e4b6 sql 77 top:1129
+CREATE INDEX brintest_expr_idx ON brintest_expr USING brin (brintest_func());
+=ok
+~by pg
+~stmts CREATE INDEX|0|76
+~lex 03a7384c86ded846
+@26155766066b4397 sql 25 top:1131
+DROP TABLE brintest_expr;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex c36b0219cceac91c
+@32c577ed82e7ce01 sql 30 top:1132
+DROP FUNCTION brintest_func();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex ab270251cc40c542
+@e8313df381441be1 sql 53 top:1133
+CREATE UNLOGGED TABLE brintest_unlogged (n numrange);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex de45561a2a3161c9
+@3dcf48b66998b348 sql 66 top:1134
+CREATE INDEX brinidx_unlogged ON brintest_unlogged USING brin (n);
+=ok
+~by pg
+~stmts CREATE INDEX|0|65
+~lex 263d2b41abc9027d
+@b39f83e062b46a28 sql 68 top:1135
+INSERT INTO brintest_unlogged VALUES (numrange(0, 2^1000::numeric));
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex eb0ca8bc99f4808b
+@f7edb08fac5761d2 sql 29 top:1136
+DROP TABLE brintest_unlogged;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 4fe1b61c6a14822e
+@d58c8dc1f06f5029 sql 46 top:1137
+CREATE TABLE brin_insert_optimization (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex c1af223bba19e331
+@4aa59562d3916f91 sql 48 top:1138
+INSERT INTO brin_insert_optimization VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 512c2d361880dcd7
+@5806abdefcdb97c3 sql 85 top:1139
+CREATE INDEX brin_insert_optimization_idx ON brin_insert_optimization USING brin (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex 5c95e3c2ec14eb2d
+@6df60f411bbb2ab9 sql 42 top:1140
+UPDATE brin_insert_optimization SET a = a;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex ff9cdc8fc790d87f
+@186a28318146a141 sql 56 top:1141
+REINDEX INDEX CONCURRENTLY brin_insert_optimization_idx;
+=ok
+~by pg
+~stmts REINDEX|0|55
+~lex 820d7830b039d325
+@33fee1b30451906d sql 36 top:1142
+DROP TABLE brin_insert_optimization;
+=ok
+~by pg
+~stmts DROP TABLE|0|35
+~lex 30f2d9d0b2893d83
+@739db8f14dae8347 sql 35 top:1143
+CREATE TABLE test1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 3abf4676b2da56e8
+@4db87be32fdfd7e2 sql 36 top:1144
+INSERT INTO test1 VALUES (1, 'one');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 9cd2241364970c12
+@f0773625ee95547f sql 49 top:1145
+CREATE INDEX test1_a_idx ON test1 USING brin (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex 9cb19baec78ba5b3
+@42955e6ffd980dbb sql 54 top:1146
+SELECT brin_page_type(get_raw_page('test1_a_idx', 0));
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 8979962cd4656b11
+@090202996ba9c9a8 sql 54 top:1147
+SELECT brin_page_type(get_raw_page('test1_a_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1dee58cf5d5ac1f1
+@e9db89bbe0e70931 sql 54 top:1148
+SELECT brin_page_type(get_raw_page('test1_a_idx', 2));
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f8cd864dc3899e34
+@1ce385634f666786 sql 65 top:1149
+SELECT * FROM brin_metapage_info(get_raw_page('test1_a_idx', 0));
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 95a95229b1ab27ed
+@6ec61b4076f86387 sql 65 top:1150
+SELECT * FROM brin_metapage_info(get_raw_page('test1_a_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e951baef98473cfd
+@bf67ac8f6e081c8d sql 71 top:1151
+SELECT * FROM brin_revmap_data(get_raw_page('test1_a_idx', 0)) LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex db83ad8c48654f6d
+@b907a4202cf526ae sql 71 top:1152
+SELECT * FROM brin_revmap_data(get_raw_page('test1_a_idx', 1)) LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ef1a28196447d221
+@9f649dc9e80a03b7 sql 113 top:1153
+SELECT * FROM brin_page_items(get_raw_page('test1_a_idx', 2), 'test1_a_idx')
+    ORDER BY blknum, attnum LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 462ad9ca12e5560b
+@77b177f60d55db93 sql 40 top:1154
+CREATE INDEX test1_a_btree ON test1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 25de95da5f2e1dca
+@06f698adb1b408ef sql 74 top:1155
+SELECT brin_page_items(get_raw_page('test1_a_btree', 0), 'test1_a_btree');
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex e259c6283f8e2e8a
+@db7170a9fd4fe46d sql 72 top:1156
+SELECT brin_page_items(get_raw_page('test1_a_btree', 0), 'test1_a_idx');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex e8020ed0900e859c
+@f5ab074ec29b1fab sql 48 top:1157
+SELECT brin_page_type(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4671a5db565d61b7
+@07e19ed2407b2012 sql 59 top:1158
+SELECT * FROM brin_metapage_info(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 7754ac62a2e0115f
+@040236b52594f087 sql 57 top:1159
+SELECT * FROM brin_revmap_data(get_raw_page('test1', 0));
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 04115b8ffbbcc615
+@bdd4b0fc8a9f0fbc sql 16 top:1160
+SHOW block_size 
+=ok
+~by pg
+~stmts SHOW|0|16
+~lex 4f84aefb92a08657
+@98edf065dafdd81a sql 57 top:1161
+SELECT brin_page_type(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex a948a76ee6accef0
+@92127529bf895f61 sql 73 top:1162
+SELECT brin_page_items(decode(repeat('00', 8192), 'hex'), 'test1_a_idx');
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 4688e1104da8cd51
+@281124604b0dae83 sql 61 top:1163
+SELECT brin_metapage_info(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex a8d01e26dea855e1
+@138fe4ba84329019 sql 59 top:1164
+SELECT brin_revmap_data(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex f394dea254edb620
+@ad8bf1e0a293af59 sql 27 top:1165
+CREATE TABLE test2 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 1a568afbf24594e7
+@e1fb55afd4d73ed4 sql 61 top:1166
+INSERT INTO test2 SELECT i FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 5f55c50e627c2bf8
+@5ee0b4e2ed1e29c9 sql 80 top:1167
+CREATE INDEX ON test2 USING brin (a) WITH (pages_per_range=1) WHERE (a IS NULL);
+=ok
+~by pg
+~stmts CREATE INDEX|0|79
+~lex c88773aa1f168b45
+@19d0b140fa2d8f0c sql 14 top:1168
+ANALYZE test2;
+=ok
+~by pg
+~stmts ANALYZE|0|13
+~lex 50c36e10cb65293c
+@f3224b08332d06f5 sql 394 top:1169
+SELECT (COUNT(*) = (SELECT relpages FROM pg_class WHERE relname = 'test2')) AS ranges_do_match
+ FROM generate_series((SELECT (lastrevmappage + 1) FROM brin_metapage_info(get_raw_page('test2_a_idx', 0))),
+                      (SELECT (relpages - 1) FROM pg_class WHERE relname = 'test2_a_idx')) AS pages(p),
+      LATERAL brin_page_items(get_raw_page('test2_a_idx', p), 'test2_a_idx') AS items;
+=ok
+~by pg
+~stmts SELECT|0|393
+~lex 221d4a502d04bdf1
+@6a71bd4c5d75a324 sql 17 top:1170
+DROP TABLE test1;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 358263f47f1f30a7
+@c4d9218361451e0d sql 17 top:1171
+DROP TABLE test2;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 1502ef3a82a769b3
+@ee91b62236b94dc9 sql 79 top:1172
+CREATE TABLE brin_parallel_test (a int, b text, c bigint) WITH (fillfactor=40);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 335e767233c8aac2
+@3c0de17fcae7df9b sql 380 top:1173
+INSERT INTO brin_parallel_test
+SELECT (CASE WHEN (mod(i,231) = 0) OR (i BETWEEN 3500 AND 4000) THEN NULL ELSE i END),
+       (CASE WHEN (mod(i,233) = 0) OR (i BETWEEN 3750 AND 4250) THEN NULL ELSE encode(sha256(i::text::bytea), 'hex') END),
+       (CASE WHEN (mod(i,233) = 0) OR (i BETWEEN 3850 AND 4500) THEN NULL ELSE (i/100) + mod(i,8) END)
+  FROM generate_series(1,5000) S(i);
+=ok
+~by pg
+~stmts INSERT|0|379
+~lex 05c3ad2116a4be6a
+@c2c1850eab7a9885 sql 41 top:1174
+SET max_parallel_maintenance_workers = 0;
+=ok
+~by pg
+~stmts SET|0|40
+~lex e48068aab39a1550
+@3b16b3d3ed07599b sql 198 top:1175
+CREATE INDEX brin_test_serial_idx ON brin_parallel_test
+ USING brin (a int4_minmax_ops, a int4_bloom_ops, b, c int8_minmax_multi_ops)
+  WITH (pages_per_range=7)
+ WHERE NOT (a BETWEEN 1000 and 1500);
+=ok
+~by pg
+~stmts CREATE INDEX|0|197
+~lex df823b5356d4aaa1
+@5bef279419a6a36f sql 41 top:1177
+SET max_parallel_maintenance_workers = 4;
+=ok
+~by pg
+~stmts SET|0|40
+~lex 0ace8666103e3f83
+@985df3d24d0296eb sql 35 top:1178
+SET maintenance_work_mem = '128MB';
+=ok
+~by pg
+~stmts SET|0|34
+~lex e5e73cecb2d917f0
+@24ce91b1b2444942 sql 200 top:1179
+CREATE INDEX brin_test_parallel_idx ON brin_parallel_test
+ USING brin (a int4_minmax_ops, a int4_bloom_ops, b, c int8_minmax_multi_ops)
+  WITH (pages_per_range=7)
+ WHERE NOT (a BETWEEN 1000 and 1500);
+=ok
+~by pg
+~stmts CREATE INDEX|0|199
+~lex d4b39db1a8455658
+@40bfbf1fe30ff893 sql 128 top:1180
+SELECT relname, relpages
+  FROM pg_class
+ WHERE relname IN ('brin_test_serial_idx', 'brin_test_parallel_idx')
+ ORDER BY relname;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex ffa2d5a147afe8a3
+@97d75235f1def63f sql 201 top:1181
+SELECT * FROM brin_page_items(get_raw_page('brin_test_parallel_idx', 2), 'brin_test_parallel_idx')
+EXCEPT
+SELECT * FROM brin_page_items(get_raw_page('brin_test_serial_idx', 2), 'brin_test_serial_idx');
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex ba341f46ccabb27b
+@98956cef14bda950 sql 201 top:1182
+SELECT * FROM brin_page_items(get_raw_page('brin_test_serial_idx', 2), 'brin_test_serial_idx')
+EXCEPT
+SELECT * FROM brin_page_items(get_raw_page('brin_test_parallel_idx', 2), 'brin_test_parallel_idx');
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 2a51b49cf620804d
+@d52845202144f364 sql 34 top:1183
+DROP INDEX brin_test_parallel_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|33
+~lex 87fadbb4a0e1900d
+@7bde1b9142cdbc96 sql 29 top:1184
+SET max_parallel_workers = 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex bd2ba87ae9154221
+@430f0078a553f746 sql 30 top:1189
+DROP TABLE brin_parallel_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 9d20a4719089f9bf
+@5868d9a8105ac153 sql 35 top:1190
+RESET min_parallel_table_scan_size;
+=ok
+~by pg
+~stmts RESET|0|34
+~lex b9289ba063ca43b7
+@ad98935a476840ea sql 39 top:1191
+RESET max_parallel_maintenance_workers;
+=ok
+~by pg
+~stmts RESET|0|38
+~lex 544ff1df6279194b
+@ed57a49ac5c18a2b sql 27 top:1192
+RESET maintenance_work_mem;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 42c64dc6f1a7b507

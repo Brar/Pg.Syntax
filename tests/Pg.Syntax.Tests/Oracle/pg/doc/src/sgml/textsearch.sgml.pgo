@@ -1,0 +1,363 @@
+#pgo v1 source=pg:doc/src/sgml/textsearch.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8cc1f4b54a10aaf6 sql 107 textsearch.sgml:197
+SELECT title || ' ' ||  author || ' ' ||  abstract || ' ' || body AS document
+FROM messages
+WHERE mid = 12;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex d3f3114c4b97764f
+@d07ab4c623cf1ac6 sql 143 textsearch.sgml:201
+SELECT m.title || ' ' || m.author || ' ' || m.abstract || ' ' || d.body AS document
+FROM messages m, docs d
+WHERE m.mid = d.did AND m.mid = 12;
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex a4aa5a4cf74397d8
+@481d8c20237d3bc9 sql 84 textsearch.sgml:250
+SELECT 'a fat cat sat on a mat and ate a fat rat'::tsvector @@ 'cat & rat'::tsquery;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex e767cbe93822eaca
+@b152adcae6b8446e sql 107 textsearch.sgml:251
+?column?
+----------
+ t
+SELECT 'fat & cow'::tsquery @@ 'a fat cat sat on a mat and ate a fat rat'::tsvector;
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 658fc4354d0c27a7
+~src scanner_yyerror
+@8a7a7a2a8e66def5 sql 22 textsearch.sgml:256
+?column?
+----------
+ f
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex bc2d6a6d1f56a0be
+~src scanner_yyerror
+@2f6f18b813802046 sql 71 textsearch.sgml:277
+SELECT to_tsvector('fat cats ate fat rats') @@ to_tsquery('fat & rat');
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 908b9d77af569952
+@46cb16a4c1d2f57a sql 68 textsearch.sgml:286
+SELECT 'fat cats ate fat rats'::tsvector @@ to_tsquery('fat & rat');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex d63e6b3dbb336b7e
+@213567909fa58e31 sql 67 textsearch.sgml:337
+SELECT to_tsvector('fatal error') @@ to_tsquery('fatal <-> error');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex a42afee551092265
+@5930838aa7245873 sql 97 textsearch.sgml:338
+?column?
+----------
+ t
+SELECT to_tsvector('error is not fatal') @@ to_tsquery('fatal <-> error');
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 7f9212e4ebb272e2
+~src scanner_yyerror
+@12beb31a94c20d29 sql 41 textsearch.sgml:359
+SELECT phraseto_tsquery('cats ate rats');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex b9d4b946e30fff12
+@468a251aad5abc5f sql 125 textsearch.sgml:360
+phraseto_tsquery
+-------------------------------
+ 'cat' <-> 'ate' <-> 'rat'
+SELECT phraseto_tsquery('the cats ate the rats');
+=err 42601 1 syntax error at or near "phraseto_tsquery"
+~by pg
+~lex b717e8c842e872c9
+~src scanner_yyerror
+@f3ba59037b706a0e sql 75 textsearch.sgml:365
+phraseto_tsquery
+-------------------------------
+ 'cat' <-> 'ate' <2> 'rat'
+=err 42601 1 syntax error at or near "phraseto_tsquery"
+~by pg
+~lex 1db9b6a5ec6742c3
+~src scanner_yyerror
+@f587008343819305 sql 94 textsearch.sgml:511
+SELECT title
+FROM pgweb
+WHERE to_tsvector('english', body) @@ to_tsquery('english', 'friend');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex c70f9fcc5f2d2abc
+@06ed9ae5e6f2881e sql 72 textsearch.sgml:527
+SELECT title
+FROM pgweb
+WHERE to_tsvector(body) @@ to_tsquery('friend');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 7f0a776a918aedb4
+@286d834dba41f4ca sql 133 textsearch.sgml:542
+SELECT title
+FROM pgweb
+WHERE to_tsvector(title || ' ' || body) @@ to_tsquery('create & table')
+ORDER BY last_mod_date DESC
+LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex a4996f61183fa2fa
+@67126fe1be53a3e5 sql 73 textsearch.sgml:571
+CREATE INDEX pgweb_idx ON pgweb USING GIN (to_tsvector('english', body));
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex c83b5c5b6e53525c
+@8cb56bf2361343cb sql 75 textsearch.sgml:601
+CREATE INDEX pgweb_idx ON pgweb USING GIN (to_tsvector(config_name, body));
+=ok
+~by pg
+~stmts CREATE INDEX|0|74
+~lex d61c574eb459bf82
+@a5021ddbe1080ccc sql 89 textsearch.sgml:617
+CREATE INDEX pgweb_idx ON pgweb USING GIN (to_tsvector('english', title || ' ' || body));
+=ok
+~by pg
+~stmts CREATE INDEX|0|88
+~lex d7b863df170c7c9a
+@ed020ca7acc657d6 sql 184 textsearch.sgml:631
+ALTER TABLE pgweb
+    ADD COLUMN textsearchable_index_col tsvector
+               GENERATED ALWAYS AS (to_tsvector('english', coalesce(title, '') || ' ' || coalesce(body, ''))) STORED;
+=ok
+~by pg
+~stmts ALTER TABLE|0|183
+~lex ce612b6a7d44a310
+@3b6ec8b7e378485a sql 74 textsearch.sgml:639
+CREATE INDEX textsearch_idx ON pgweb USING GIN (textsearchable_index_col);
+=ok
+~by pg
+~stmts CREATE INDEX|0|73
+~lex ee9836ad17a7dec8
+@0348438bf91327e2 sql 124 textsearch.sgml:645
+SELECT title
+FROM pgweb
+WHERE textsearchable_index_col @@ to_tsquery('create & table')
+ORDER BY last_mod_date DESC
+LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 141b43c930daaa87
+@0dbe582502698582 sql 244 textsearch.sgml:771
+UPDATE tt SET ti =
+    setweight(to_tsvector(coalesce(title,'')), 'A')    ||
+    setweight(to_tsvector(coalesce(keyword,'')), 'B')  ||
+    setweight(to_tsvector(coalesce(abstract,'')), 'C') ||
+    setweight(to_tsvector(coalesce(body,'')), 'D');
+=ok
+~by pg
+~stmts UPDATE|0|243
+~lex d13203fd22215cff
+@e012eb8011bc0307 sql 275 textsearch.sgml:1976
+CREATE FUNCTION messages_trigger() RETURNS trigger AS $$
+BEGIN
+  new.tsv :=
+     setweight(to_tsvector('pg_catalog.english', coalesce(new.title,'')), 'A') ||
+     setweight(to_tsvector('pg_catalog.english', coalesce(new.body,'')), 'D');
+  RETURN new;
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|274
+~lex 42f93a51e29105af
+@65f4720bbb5371ce sql 119 textsearch.sgml:1985
+CREATE TRIGGER tsvectorupdate BEFORE INSERT OR UPDATE
+    ON messages FOR EACH ROW EXECUTE FUNCTION messages_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|118
+~lex 798aeac1745737ee
+@c332eb2631f4ec09 sql 96 textsearch.sgml:2053
+SELECT * FROM ts_stat('SELECT vector FROM apod')
+ORDER BY nentry DESC, ndoc DESC, word
+LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 114440938a07aba2
+@cea350af7d5056d4 sql 102 textsearch.sgml:2062
+SELECT * FROM ts_stat('SELECT vector FROM apod', 'ab')
+ORDER BY nentry DESC, ndoc DESC, word
+LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex fb06114370d7d5e0
+@a1a85bfac5008f37 sql 115 textsearch.sgml:2427
+ALTER TEXT SEARCH CONFIGURATION astro_en
+    ADD MAPPING FOR asciiword WITH astrosyn, english_ispell, english_stem;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|114
+~lex 6bcc4560ee69b7ff
+@8841bb5b0b3eae18 sql 111 textsearch.sgml:2503
+CREATE TEXT SEARCH DICTIONARY public.simple_dict (
+    TEMPLATE = pg_catalog.simple,
+    STOPWORDS = english
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|110
+~lex ba59fbaa11c3d989
+@22374e51453de48e sql 146 textsearch.sgml:2791
+CREATE TEXT SEARCH DICTIONARY thesaurus_simple (
+    TEMPLATE = thesaurus,
+    DictFile = mythesaurus,
+    Dictionary = pg_catalog.english_stem
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|145
+~lex ff41b931f83bffe5
+@e68058ac6d853002 sql 127 textsearch.sgml:2828
+ALTER TEXT SEARCH CONFIGURATION russian
+    ALTER MAPPING FOR asciiword, asciihword, hword_asciipart
+    WITH thesaurus_simple;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|126
+~lex c95ff5ea41e22c2c
+@b31644618bdc7ba7 sql 138 textsearch.sgml:2852
+CREATE TEXT SEARCH DICTIONARY thesaurus_astro (
+    TEMPLATE = thesaurus,
+    DictFile = thesaurus_astro,
+    Dictionary = english_stem
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|137
+~lex f02b13547eb668e3
+@528b4ff2409c4ec0 sql 140 textsearch.sgml:2858
+ALTER TEXT SEARCH CONFIGURATION russian
+    ALTER MAPPING FOR asciiword, asciihword, hword_asciipart
+    WITH thesaurus_astro, english_stem;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|139
+~lex 24542d6a083a0946
+@6f24eb2d2e1c5800 sql 140 textsearch.sgml:2968
+CREATE TEXT SEARCH DICTIONARY english_hunspell (
+    TEMPLATE = ispell,
+    DictFile = en_us,
+    AffFile = en_us,
+    Stopwords = english);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|139
+~lex 216a875b7645acd7
+@5fa03640f865347e sql 78 textsearch.sgml:3056
+SELECT ts_lexize('norwegian_ispell', 'overbuljongterningpakkmesterassistent');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex b6fbe45a0d5a11f8
+@7b94e7463a538784 sql 102 textsearch.sgml:3057
+{over,buljong,terning,pakk,mester,assistent}
+SELECT ts_lexize('norwegian_ispell', 'sjokoladefabrikk');
+=err 42601 1 syntax error at or near "{"
+~by pg
+~lex 500b33f098967b32
+~src scanner_yyerror
+@fdda9e35377a99b5 sql 36 textsearch.sgml:3059
+{sjokoladefabrikk,sjokolade,fabrikk}
+=err 42601 1 syntax error at or near "{"
+~by pg
+~lex 9d56d5738c981de8
+~src scanner_yyerror
+@296448d1fc45545a sql 120 textsearch.sgml:3201
+CREATE TEXT SEARCH DICTIONARY english_stem (
+    TEMPLATE = snowball,
+    Language = english,
+    StopWords = english
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|119
+~lex 23bb8c654a246a82
+@54c9e4821a2f8d60 sql 73 textsearch.sgml:3256
+CREATE TEXT SEARCH CONFIGURATION public.pg ( COPY = pg_catalog.english );
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH CONFIGURATION|0|72
+~lex 5494f99a26b6223b
+@899d1c4a94a9df4a sql 89 textsearch.sgml:3274
+CREATE TEXT SEARCH DICTIONARY pg_dict (
+    TEMPLATE = synonym,
+    SYNONYMS = pg_dict
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|88
+~lex 622896c49f5ce2fe
+@c0e17b01c72019f8 sql 143 textsearch.sgml:3284
+CREATE TEXT SEARCH DICTIONARY english_ispell (
+    TEMPLATE = ispell,
+    DictFile = english,
+    AffFile = english,
+    StopWords = english
+);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH DICTIONARY|0|142
+~lex 5fbd268521d13849
+@e37f1d75e17f6fd1 sql 190 textsearch.sgml:3296
+ALTER TEXT SEARCH CONFIGURATION pg
+    ALTER MAPPING FOR asciiword, asciihword, hword_asciipart,
+                      word, hword, hword_part
+    WITH pg_dict, english_ispell, english_stem;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|189
+~lex d65146c589156f52
+@20b8fb7022633b80 sql 92 textsearch.sgml:3306
+ALTER TEXT SEARCH CONFIGURATION pg
+    DROP MAPPING FOR email, url, url_path, sfloat, float;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|91
+~lex 60d39ebbe647e715
+@3ee24d5a81f3c1af sql 215 textsearch.sgml:3315
+SELECT * FROM ts_debug('public.pg', '
+PostgreSQL, the highly scalable, SQL compliant, open source object-relational
+database management system, is now undergoing beta testing of the next
+version of our software.
+');
+=ok
+~by pg
+~stmts SELECT|0|214
+~lex ac75781e89277e0b
+@324457fea757fda9 sql 78 textsearch.sgml:3474
+CREATE TEXT SEARCH CONFIGURATION public.english ( COPY = pg_catalog.english );
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH CONFIGURATION|0|77
+~lex 27078d721f1d7115
+@5bf28c18da62732b sql 112 textsearch.sgml:3483
+ALTER TEXT SEARCH CONFIGURATION public.english
+   ALTER MAPPING FOR asciiword WITH english_ispell, english_stem;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|111
+~lex d950743e9cbaa466

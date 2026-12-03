@@ -1,0 +1,115 @@
+#pgo v1 source=capture:isolation/multixact-stats
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@48a5d0488a06a959 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176460,176461}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 93a71fcb592f406f
+@a8a149e18502edb4 sql 86 control connection top:2
+
+    CREATE TABLE mxq(id int PRIMARY KEY, v int);
+    INSERT INTO mxq VALUES (1, 42);
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|48;INSERT|54|84
+~lex c68dc7cc18dd394e
+@a8a36d7671465ccd sql 21 control connection top:3
+
+    DROP TABLE mxq;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|19
+~lex 9e23163ebbc079ec
+@4360a1a4aa1f598e sql 59 s1 top:1
+SET client_min_messages = warning; SET lock_timeout = '5s';
+=ok
+~by pg
+~stmts SET|0|33;SET|35|58
+~lex fcc8378c8f9e9dcb
+@9e67a547ede91b9b sql 43 s1 top:3
+SELECT 1 FROM mxq WHERE id=1 FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 94862fcbd39edb3d
+@7fb8926dc1d1809b sql 127 s2 top:2
+
+  CREATE TEMP TABLE snap0 AS
+  SELECT num_mxids, num_members, members_size, oldest_multixact
+  FROM pg_get_multixact_stats();
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|3|125
+~lex 343cf0cd94e2e02c
+@7f3faa784b4c89f5 sql 127 s2 top:3
+
+  CREATE TEMP TABLE snap1 AS
+  SELECT num_mxids, num_members, members_size, oldest_multixact
+  FROM pg_get_multixact_stats();
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|3|125
+~lex b6e6e42b28f4085f
+@f24bae2aef629116 sql 127 s2 top:6
+
+  CREATE TEMP TABLE snap2 AS
+  SELECT num_mxids, num_members, members_size, oldest_multixact
+  FROM pg_get_multixact_stats();
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|3|125
+~lex 21e5bf6f890df072
+@ecbd5a1b3cd69853 sql 1296 s2 top:7
+
+  SELECT r.assertion, r.ok
+  FROM snap0 s0
+  JOIN snap1 s1 ON TRUE
+  JOIN snap2 s2 ON TRUE,
+  LATERAL unnest(
+    ARRAY[
+      'is_init_mxids',
+      'is_init_members',
+      'is_init_members_size',
+      'is_init_oldest_mxid',
+      'is_oldest_mxid_nondec_01',
+      'is_oldest_mxid_nondec_12',
+      'is_members_increased_ge1',
+      'is_mxids_nondec_01',
+      'is_mxids_nondec_12',
+      'is_members_nondec_01',
+      'is_members_nondec_12',
+      'is_msize_nondec_01',
+      'is_msize_nondec_12'
+    ],
+    ARRAY[
+      (s2.num_mxids        IS NOT NULL),
+      (s2.num_members      IS NOT NULL),
+      (s2.members_size     IS NOT NULL),
+      (s2.oldest_multixact IS NOT NULL),
+
+      (s1.oldest_multixact::text::bigint >= COALESCE(s0.oldest_multixact::text::bigint, 0)),
+      (s2.oldest_multixact::text::bigint >= COALESCE(s1.oldest_multixact::text::bigint, 0)),
+
+      (s2.num_members >= COALESCE(s1.num_members, 0) + 1),
+
+      (s1.num_mxids   >= COALESCE(s0.num_mxids,   0)),
+      (s2.num_mxids   >= COALESCE(s1.num_mxids,   0)),
+      (s1.num_members >= COALESCE(s0.num_members, 0)),
+      (s2.num_members >= COALESCE(s1.num_members, 0)),
+      (s1.members_size >= COALESCE(s0.members_size, 0)),
+      (s2.members_size >= COALESCE(s1.members_size, 0))
+    ]
+  ) AS r(assertion, ok);
+
+=ok
+~by pg
+~stmts SELECT|3|1294
+~lex 20bea16f99a9ce64

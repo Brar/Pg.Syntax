@@ -1,0 +1,72 @@
+#pgo v1 source=pg:doc/src/sgml/event-trigger.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c3b448997c205843 sql 71 event-trigger.sgml:240
+((fcinfo)->context != NULL && IsA((fcinfo)->context, EventTriggerData))
+=err 42601 3 syntax error at or near "fcinfo"
+~by pg
+~lex 031d73941abf50a5
+~src scanner_yyerror
+@a9b3ded9073bf3f1 sql 72 event-trigger.sgml:373
+CREATE FUNCTION noddl() RETURNS event_trigger
+    AS 'noddl' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|71
+~lex 0f737a6624a8e60c
+@edb49ca264e9b529 sql 77 event-trigger.sgml:376
+CREATE EVENT TRIGGER noddl ON ddl_command_start
+    EXECUTE FUNCTION noddl();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|76
+~lex a86b484bc82c6fdd
+@af6813be01b6fafc sql 1030 event-trigger.sgml:424
+CREATE OR REPLACE FUNCTION no_rewrite()
+ RETURNS event_trigger
+ LANGUAGE plpgsql AS
+$$
+---
+--- Implement local Table Rewriting policy:
+---   public.foo is not allowed rewriting, ever
+---   other tables are only allowed rewriting between 1am and 6am
+---   unless they have more than 100 blocks
+---
+DECLARE
+  table_oid oid := pg_event_trigger_table_rewrite_oid();
+  current_hour integer := extract('hour' FROM current_time);
+  pages integer;
+  max_pages integer := 100;
+BEGIN
+  IF pg_event_trigger_table_rewrite_oid() = 'public.foo'::regclass
+  THEN
+        RAISE EXCEPTION 'you''re not allowed to rewrite the table %',
+                        table_oid::regclass;
+  END IF;
+
+  SELECT INTO pages relpages FROM pg_class WHERE oid = table_oid;
+  IF pages > max_pages
+  THEN
+        RAISE EXCEPTION 'rewrites only allowed for table with less than % pages',
+                        max_pages;
+  END IF;
+
+  IF current_hour NOT BETWEEN 1 AND 6
+  THEN
+        RAISE EXCEPTION 'rewrites only allowed between 1am and 6am';
+  END IF;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1029
+~lex b9b06b0496a59b5a
+@d4779274286ebb6a sql 108 event-trigger.sgml:460
+CREATE EVENT TRIGGER no_rewrite_allowed
+                  ON table_rewrite
+   EXECUTE FUNCTION no_rewrite();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|107
+~lex ade1653543917c39

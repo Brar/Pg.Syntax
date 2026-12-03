@@ -1,0 +1,467 @@
+#pgo v1 source=capture:pg_regress/select_distinct
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@439ec15272e263a7 sql 41 top:1
+SELECT DISTINCT two FROM onek ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ed8b50cbfdb79dae
+@f24564ec0bac014d sql 41 top:2
+SELECT DISTINCT ten FROM onek ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex b69081d191dae2c4
+@d19c1c33e327a95a sql 45 top:3
+SELECT DISTINCT string4 FROM onek ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 9fa38a0286d6c0fb
+@408d8fe4209232ec sql 101 top:4
+SELECT DISTINCT two, string4, ten
+   FROM onek
+   ORDER BY two using <, string4 using <, ten using <;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 0505b4c6cf12620d
+@c93ac90c5f4a9e74 sql 58 top:5
+SELECT DISTINCT p.age FROM person* p ORDER BY age using >;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 754ebf3a6fafffd3
+@2121580c69b641ac sql 99 top:6
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT count(*) FROM
+  (SELECT DISTINCT two, four, two FROM tenk1) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 418f0ef0812ef8ea
+@f1261c706d06b0d8 sql 70 top:7
+SELECT count(*) FROM
+  (SELECT DISTINCT two, four, two FROM tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 218b32c1698d91ca
+@c5d2e721ce46997b sql 20 top:8
+SET work_mem='64kB';
+=ok
+~by pg
+~stmts SET|0|19
+~lex 3447ad0170685c4a
+@5b51cc2c3960ed48 sql 25 top:9
+SET enable_hashagg=FALSE;
+=ok
+~by pg
+~stmts SET|0|24
+~lex e49e6c4f8b88f0ac
+@6c1cd93da899eb8b sql 21 top:10
+SET jit_above_cost=0;
+=ok
+~by pg
+~stmts SET|0|20
+~lex 48100bab2acf8f3d
+@1f7cf7a6229524c5 sql 74 top:11
+EXPLAIN (costs off)
+SELECT DISTINCT g%1000 FROM generate_series(0,9999) g;
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 21b3262c1945080c
+@d3e299776724b380 sql 87 top:12
+CREATE TABLE distinct_group_1 AS
+SELECT DISTINCT g%1000 FROM generate_series(0,9999) g;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|86
+~lex 9fe818c84c82e99e
+@bf860e350f516e74 sql 30 top:13
+SET jit_above_cost TO DEFAULT;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 23b15f315c7bd709
+@584def9c27628b9c sql 95 top:14
+CREATE TABLE distinct_group_2 AS
+SELECT DISTINCT (g%1000)::text FROM generate_series(0,9999) g;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|94
+~lex 23b2f3cb71613a9e
+@b11727e5a8794f95 sql 60 top:16
+EXPLAIN (costs off)
+SELECT DISTINCT hundred, two FROM tenk1;
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex ca5fc8844790ab52
+@adcabcfb6b32ad44 sql 24 top:18
+SET enable_hashagg=TRUE;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 57a595bad31c797c
+@2bc1f7fe4a162d4a sql 22 top:19
+SET enable_sort=FALSE;
+=ok
+~by pg
+~stmts SET|0|21
+~lex 8f0bcc2ab3d49df6
+@1970eba889c92f2d sql 86 top:22
+CREATE TABLE distinct_hash_1 AS
+SELECT DISTINCT g%1000 FROM generate_series(0,9999) g;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|85
+~lex 283b76bc4296b86f
+@3970f5777f1512ed sql 94 top:24
+CREATE TABLE distinct_hash_2 AS
+SELECT DISTINCT (g%1000)::text FROM generate_series(0,9999) g;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|93
+~lex 1a53e70b7a63240d
+@f17c57d0fe9a4b55 sql 21 top:25
+SET enable_sort=TRUE;
+=ok
+~by pg
+~stmts SET|0|20
+~lex 646815c8bb601bf9
+@d2e9e4bd14168b8b sql 24 top:26
+SET work_mem TO DEFAULT;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 1f32e027a68b3f8f
+@53057c962751e707 sql 152 top:27
+(SELECT * FROM distinct_hash_1 EXCEPT SELECT * FROM distinct_group_1)
+  UNION ALL
+(SELECT * FROM distinct_group_1 EXCEPT SELECT * FROM distinct_hash_1);
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 88aab62fdc8d27d3
+@36162dc982d78b50 sql 27 top:29
+DROP TABLE distinct_hash_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 65359f470001f607
+@b684404b67d3ab17 sql 27 top:30
+DROP TABLE distinct_hash_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex d2906e9153907404
+@a9aaa3f504856b39 sql 28 top:31
+DROP TABLE distinct_group_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex e4188c9042e9efe0
+@3e22557f783e28fb sql 28 top:32
+DROP TABLE distinct_group_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex e15f7de0f921ba19
+@4f6cc08c067cbb3b sql 38 top:36
+SET max_parallel_workers_per_gather=2;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 9a287fce7f63f372
+@3bd6ed6b7780cac6 sql 52 top:37
+EXPLAIN (costs off)
+SELECT DISTINCT four FROM tenk1;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex d67cbe30ddadb0e5
+@ba2b6281ce990d7e sql 32 top:38
+SELECT DISTINCT four FROM tenk1;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex a643e1cfa29e29d0
+@ff964e49e7a6d411 sql 131 top:39
+CREATE OR REPLACE FUNCTION distinct_func(a INT) RETURNS INT AS $$
+  BEGIN
+    RETURN a;
+  END;
+$$ LANGUAGE plpgsql PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex 4190d0915c40e0af
+@c4b16ad145777d4f sql 64 top:40
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT distinct_func(1) FROM tenk1;
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 23b2b772ef278b63
+@b74142b16a27370c sql 129 top:41
+CREATE OR REPLACE FUNCTION distinct_func(a INT) RETURNS INT AS $$
+  BEGIN
+    RETURN a;
+  END;
+$$ LANGUAGE plpgsql PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex b319c751e73f18e6
+@64d8f56d64df469f sql 67 top:47
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT four FROM tenk1 WHERE four = 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 7901ac004b889978
+@370283d873d67259 sql 47 top:48
+SELECT DISTINCT four FROM tenk1 WHERE four = 0;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex cfce6de76af5e5cf
+@2ec58df2606897a0 sql 80 top:49
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT four FROM tenk1 WHERE four = 0 AND two <> 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 2272ddaf2f492803
+@ced64f1353ef5713 sql 60 top:50
+SELECT DISTINCT four FROM tenk1 WHERE four = 0 AND two <> 0;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 74403ce2c0594bb7
+@c31a3b4272c8bfd1 sql 73 top:51
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT four,1,2,3 FROM tenk1 WHERE four = 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 4d3630d6e77db0a6
+@d613750ba5dc4d8d sql 53 top:52
+SELECT DISTINCT four,1,2,3 FROM tenk1 WHERE four = 0;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex e408d59e345e4b0e
+@92615ae474a99fd9 sql 68 top:56
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT four FROM tenk1 WHERE four = 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex ab7d365985f6e74e
+@5810c2499cff2d76 sql 41 top:60
+CREATE TEMP TABLE disttable (f1 integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 748767e6b05eb589
+@d7a396c0a1757de6 sql 32 top:61
+INSERT INTO DISTTABLE VALUES(1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex e53bee1a44324d7d
+@b85433d6e7bde69b sql 32 top:62
+INSERT INTO DISTTABLE VALUES(2);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 4a42a3208767a0b6
+@d90ddbddaec073dc sql 32 top:63
+INSERT INTO DISTTABLE VALUES(3);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 045ea28ce99be5a1
+@a943fc60e7363f08 sql 35 top:64
+INSERT INTO DISTTABLE VALUES(NULL);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 79a2f91756375dc5
+@eda96f2df41c2018 sql 59 top:65
+SELECT f1, f1 IS DISTINCT FROM 2 as "not 2" FROM disttable;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 4ec3e1ee67272f4a
+@200a0f34f4b48b9d sql 65 top:66
+SELECT f1, f1 IS DISTINCT FROM NULL as "not null" FROM disttable;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 470ca0f93734f95d
+@9bc2b85f40bb9cee sql 60 top:67
+SELECT f1, f1 IS DISTINCT FROM f1 as "false" FROM disttable;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 616f7edef84d4841
+@c78694f967a46fa0 sql 65 top:68
+SELECT f1, f1 IS DISTINCT FROM f1+1 as "not null" FROM disttable;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex d809d465d3d35dcb
+@6cf6462c04ffd9b3 sql 37 top:69
+SELECT 1 IS DISTINCT FROM 2 as "yes";
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 526ebe82dd6e5387
+@4be4196e5b574976 sql 36 top:70
+SELECT 2 IS DISTINCT FROM 2 as "no";
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b8a1c9467ecb4c6b
+@f5ebbf7fea60e855 sql 40 top:71
+SELECT 2 IS DISTINCT FROM null as "yes";
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 691a273926fa2035
+@c627a05e7b23d54d sql 42 top:72
+SELECT null IS DISTINCT FROM null as "no";
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex a05120ddb262db1b
+@67a2faeefbfd0625 sql 40 top:73
+SELECT 1 IS NOT DISTINCT FROM 2 as "no";
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f5d870b970e7176d
+@15fa0c357f93516c sql 41 top:74
+SELECT 2 IS NOT DISTINCT FROM 2 as "yes";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ab27500635a5c7b9
+@b35e93a8694ad701 sql 43 top:75
+SELECT 2 IS NOT DISTINCT FROM null as "no";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 0283d265d378791d
+@cbfc0151d964179d sql 47 top:76
+SELECT null IS NOT DISTINCT FROM null as "yes";
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex ad7ef185a6a22c7f
+@fd08422aa08e89d7 sql 41 top:77
+CREATE TABLE distinct_tbl (x int, y int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex bdfa64d30ee81791
+@8806e55adafc7511 sql 78 top:78
+INSERT INTO distinct_tbl SELECT i%10, i%10 FROM generate_series(1, 1000) AS i;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex e08f5f1525b4556d
+@6d1a3583420b0ac0 sql 57 top:79
+CREATE INDEX distinct_tbl_x_y_idx ON distinct_tbl (x, y);
+=ok
+~by pg
+~stmts CREATE INDEX|0|56
+~lex 4fca78aaa91879f7
+@fba771997015c83b sql 21 top:80
+ANALYZE distinct_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex e5774dd912f46507
+@359f7732bdfbe5ac sql 26 top:81
+SET enable_hashagg TO OFF;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 05837fce7f5cb39f
+@0faddca66907c628 sql 59 top:82
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT y, x FROM distinct_tbl;
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex f99d28da3d07b94f
+@3d8c149df18735b4 sql 39 top:83
+SELECT DISTINCT y, x FROM distinct_tbl;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 18c2191935b6438c
+@223934008aee2401 sql 88 top:84
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT y, x FROM (SELECT * FROM distinct_tbl ORDER BY x) s;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 521792fbc9d32334
+@b491475764ff1cfb sql 68 top:85
+SELECT DISTINCT y, x FROM (SELECT * FROM distinct_tbl ORDER BY x) s;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 72f1efd098a763bf
+@8fe8d2138f0ba4bc sql 35 top:89
+SET min_parallel_index_scan_size=0;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 825b39dd7407a52b
+@31cf84d6a09d65c6 sql 68 top:91
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT y, x FROM distinct_tbl limit 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 1ea43f1d849e9453
+@8f01d6f2c62fa11c sql 48 top:92
+SELECT DISTINCT y, x FROM distinct_tbl limit 10;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex a93c6d6cd70f5c49
+@e7d14c02b38c0733 sql 35 top:94
+RESET min_parallel_index_scan_size;
+=ok
+~by pg
+~stmts RESET|0|34
+~lex 418c29352b435251
+@ce3030224ed58436 sql 70 top:98
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT y, x FROM distinct_tbl ORDER BY y;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 999955e6c385a517
+@6dde5800bae8db47 sql 50 top:99
+SELECT DISTINCT y, x FROM distinct_tbl ORDER BY y;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex a6dffd9aefff5f8e
+@970375e447f4d552 sql 24 top:101
+DROP TABLE distinct_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 820db8f7e763c7ed

@@ -1,0 +1,694 @@
+#pgo v1 source=capture:pg_regress/eager_aggregate
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@76a30a4fadd10e32 sql 61 top:1
+CREATE TABLE eager_agg_t1 (a int, b int, c double precision);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex d15ce5c63faeb266
+@1ebf0798b7561651 sql 61 top:2
+CREATE TABLE eager_agg_t2 (a int, b int, c double precision);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 4fdc9903588cfe88
+@637ae280a4ec3804 sql 61 top:3
+CREATE TABLE eager_agg_t3 (a int, b int, c double precision);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 4947000480d6d1ef
+@4018a5756577e62f sql 72 top:4
+INSERT INTO eager_agg_t1 SELECT i, i, i FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 1086fa8a68f72172
+@bcef29d82d2a7a1b sql 75 top:5
+INSERT INTO eager_agg_t2 SELECT i, i%10, i FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex b52da19575931f57
+@f8cada7631fa1229 sql 78 top:6
+INSERT INTO eager_agg_t3 SELECT i%10, i%10, i FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex a7f5c0479fa05d34
+@8a849c4ccb12a3e9 sql 21 top:9
+ANALYZE eager_agg_t3;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex 7e56796fbccbc657
+@7ae0cce8ce916d08 sql 141 top:10
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.a, avg(t2.c)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex acbdb503022070a1
+@707e289a20e65adb sql 112 top:11
+SELECT t1.a, avg(t2.c)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 2a80733499cb4119
+@cd46483cb0f57b91 sql 186 top:16
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.a, avg(t2.c + t3.c)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+  JOIN eager_agg_t3 t3 ON t2.a = t3.a
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|185
+~lex dca4ff35a4ba1be0
+@55b0bac58baa82d6 sql 157 top:17
+SELECT t1.a, avg(t2.c + t3.c)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+  JOIN eager_agg_t3 t3 ON t2.a = t3.a
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 1ed318cf49218f8c
+@270c7b34b3cf03e6 sql 147 top:22
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.a, avg(t2.c)
+  FROM eager_agg_t1 t1
+  RIGHT JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|146
+~lex 27c934051eb10317
+@3d5f2238ee6a7dce sql 118 top:23
+SELECT t1.a, avg(t2.c)
+  FROM eager_agg_t1 t1
+  RIGHT JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex faebcf18bad3ecfe
+@b19172cb39c8c00b sql 146 top:24
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t2.b, avg(t2.c)
+  FROM eager_agg_t1 t1
+  LEFT JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|145
+~lex 4a9395a06dea8c20
+@97c4da65c47d1460 sql 117 top:25
+SELECT t2.b, avg(t2.c)
+  FROM eager_agg_t1 t1
+  LEFT JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 8687f2c05888486b
+@ab5f3b0c1110d019 sql 26 top:26
+SET parallel_setup_cost=0;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 841c7615d3194757
+@21b5119b429357d6 sql 26 top:27
+SET parallel_tuple_cost=0;
+=ok
+~by pg
+~stmts SET|0|25
+~lex f949d5c48732021d
+@1f5910c9361c5632 sql 35 top:28
+SET min_parallel_table_scan_size=0;
+=ok
+~by pg
+~stmts SET|0|34
+~lex c902c411bb9072e5
+@f714fdf3d900297c sql 38 top:29
+SET max_parallel_workers_per_gather=4;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 4e920829effedf10
+@ba2fbfafe542f1b4 sql 26 top:32
+RESET parallel_setup_cost;
+=ok
+~by pg
+~stmts RESET|0|25
+~lex ad5a59c30c501981
+@4f82737cbca62d7e sql 26 top:33
+RESET parallel_tuple_cost;
+=ok
+~by pg
+~stmts RESET|0|25
+~lex 5a412345daf9aba8
+@8061f504c8efdc52 sql 14 top:36
+SET geqo = on;
+=ok
+~by pg
+~stmts SET|0|13
+~lex 1c21e2341e4d85a7
+@b37e3fbe2821c782 sql 23 top:37
+SET geqo_threshold = 2;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 284f4b7546a387af
+@31ab5b4909c932d6 sql 11 top:40
+RESET geqo;
+=ok
+~by pg
+~stmts RESET|0|10
+~lex 069aa4d43ae87364
+@e31fb302838ef8cd sql 21 top:41
+RESET geqo_threshold;
+=ok
+~by pg
+~stmts RESET|0|20
+~lex 8831bcd0318d6e7e
+@f6f16d1d638c1df5 sql 143 top:42
+EXPLAIN (COSTS OFF)
+SELECT t1.a, avg(t2.c + random())
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex 2908a9a4219b3d8c
+@125bdc6bb3ebd8eb sql 162 top:43
+EXPLAIN (COSTS OFF)
+SELECT t1.a, avg(t2.c) FILTER (WHERE random() > 0.5)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|161
+~lex 8bb6440b6cbc4827
+@638d405a39fc4e25 sql 159 top:44
+EXPLAIN (COSTS OFF)
+SELECT t1.a, avg(t2.c)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.b = t2.b AND t1.c > t2.b * random()
+GROUP BY t1.a ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 31bce44e52072f1c
+@39840705bcaef3a3 sql 171 top:45
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t2.b, count(*)
+  FROM eager_agg_t2 t2
+  WHERE NOT EXISTS (SELECT 1 FROM eager_agg_t3 t3 WHERE t3.a = t2.a)
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|170
+~lex 4107bed2d1e4cec2
+@c39bda8d00cc181a sql 142 top:46
+SELECT t2.b, count(*)
+  FROM eager_agg_t2 t2
+  WHERE NOT EXISTS (SELECT 1 FROM eager_agg_t3 t3 WHERE t3.a = t2.a)
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 3d22564187ba7942
+@8087dc8e5f75b8a6 sql 167 top:47
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t2.b, count(*)
+  FROM eager_agg_t2 t2
+  WHERE EXISTS (SELECT 1 FROM eager_agg_t1 t1 WHERE t1.b = t2.b)
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 4cdb08827da8ca40
+@3d6368865373b9f4 sql 138 top:48
+SELECT t2.b, count(*)
+  FROM eager_agg_t2 t2
+  WHERE EXISTS (SELECT 1 FROM eager_agg_t1 t1 WHERE t1.b = t2.b)
+GROUP BY t2.b ORDER BY t2.b;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 7a71f3b5fbe6f5d9
+@a3d90566b24bb5f4 sql 35 top:49
+CREATE TABLE eager_agg_s1 (a int2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex ea00268787cd3c40
+@fe513f174a6ea77c sql 55 top:50
+CREATE TABLE eager_agg_s2 (b int4, c double precision);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex bed4cb91c155b7eb
+@83a07ccaf0c66121 sql 36 top:51
+INSERT INTO eager_agg_s1 VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 4ca4c8921f26ac0f
+@e35616f161c3f571 sql 66 top:52
+INSERT INTO eager_agg_s2 SELECT 5, 1 FROM generate_series(1, 100);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 92bea5cea0555efc
+@4f7ae67e80b8d1d0 sql 70 top:53
+INSERT INTO eager_agg_s2 SELECT 65541, 1 FROM generate_series(1, 100);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex dbc8f42d6a43a1b2
+@151a78518b429b7a sql 35 top:54
+ANALYZE eager_agg_s1, eager_agg_s2;
+=ok
+~by pg
+~stmts ANALYZE|0|34
+~lex 129a46ff148cb5b4
+@ca75b6fdc8078037 sql 127 top:55
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT s1.a, sum(s2.c)
+  FROM eager_agg_s1 s1
+  JOIN eager_agg_s2 s2 ON s1.a = s2.b
+GROUP BY s1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 39f919be98f9fb52
+@43bd487ccd583d27 sql 98 top:56
+SELECT s1.a, sum(s2.c)
+  FROM eager_agg_s1 s1
+  JOIN eager_agg_s2 s2 ON s1.a = s2.b
+GROUP BY s1.a;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 117912bd2dc3b196
+@cd397251180e66a7 sql 24 top:57
+DROP TABLE eager_agg_s1;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 51eda0ca756ad638
+@be0feed16869f613 sql 24 top:58
+DROP TABLE eager_agg_s2;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 50a1e504924adcfd
+@bf2d633eed6dda37 sql 24 top:61
+DROP TABLE eager_agg_t3;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 8e7f88b890be0a8c
+@eaad8bdc48470403 sql 64 top:64
+CREATE TABLE eager_agg_tab1(x int, y int) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 370d788b1f715ab1
+@61021069d420ecf1 sql 86 top:65
+CREATE TABLE eager_agg_tab1_p1 PARTITION OF eager_agg_tab1 FOR VALUES FROM (0) TO (5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex e90a97912b737a29
+@daff2499c2e18846 sql 87 top:66
+CREATE TABLE eager_agg_tab1_p2 PARTITION OF eager_agg_tab1 FOR VALUES FROM (5) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex cd851d1d85ee98f6
+@0d8e50808c8524c9 sql 88 top:67
+CREATE TABLE eager_agg_tab1_p3 PARTITION OF eager_agg_tab1 FOR VALUES FROM (10) TO (15);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex f7640f44213aeb8d
+@5745a1259e5306c6 sql 64 top:68
+CREATE TABLE eager_agg_tab2(x int, y int) PARTITION BY RANGE(y);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 71cca8369179a48a
+@59d5c4a0d70dfcac sql 86 top:69
+CREATE TABLE eager_agg_tab2_p1 PARTITION OF eager_agg_tab2 FOR VALUES FROM (0) TO (5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 601c65d9123a4f8d
+@3d2ccd14e1bf8565 sql 87 top:70
+CREATE TABLE eager_agg_tab2_p2 PARTITION OF eager_agg_tab2 FOR VALUES FROM (5) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 509b826777546dfc
+@c845c48c90e17021 sql 88 top:71
+CREATE TABLE eager_agg_tab2_p3 PARTITION OF eager_agg_tab2 FOR VALUES FROM (10) TO (15);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 77ca149182c583d3
+@02f432ce61d92ffa sql 81 top:72
+INSERT INTO eager_agg_tab1 SELECT i % 15, i % 10 FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 748fb2ab49477eb7
+@1532391accd059fd sql 81 top:73
+INSERT INTO eager_agg_tab2 SELECT i % 10, i % 15 FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex cfffa29e9873fe3d
+@f43094c0c5b593d7 sql 23 top:74
+ANALYZE eager_agg_tab1;
+=ok
+~by pg
+~stmts ANALYZE|0|22
+~lex 7d2d8c36f087cf14
+@de94528fab8c14d9 sql 23 top:75
+ANALYZE eager_agg_tab2;
+=ok
+~by pg
+~stmts ANALYZE|0|22
+~lex af48b75bd172a281
+@5cdd387f3efc284f sql 155 top:76
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t1.y), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex 79725e27a99e61ad
+@435463972f68203d sql 126 top:77
+SELECT t1.x, sum(t1.y), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex f4a91ea5ad7c75fb
+@8646bd1fd1a2ad48 sql 155 top:78
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t2.y, sum(t1.y), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t2.y ORDER BY t2.y;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex 91f5fe78e7dcfb5a
+@57216e21c9b5403b sql 126 top:79
+SELECT t2.y, sum(t1.y), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t2.y ORDER BY t2.y;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 404cd4ae05a58f46
+@e093acca5325bf3f sql 176 top:80
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t2.x, sum(t1.x), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t2.x HAVING avg(t1.x) > 5 ORDER BY t2.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|175
+~lex b538e556a7d340b0
+@f8723461ae7236d8 sql 147 top:81
+SELECT t2.x, sum(t1.x), count(*)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab2 t2 ON t1.x = t2.y
+GROUP BY t2.x HAVING avg(t1.x) > 5 ORDER BY t2.x;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex b370374b380a96b3
+@d1800e0cf92f142f sql 192 top:82
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t2.y + t3.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x
+  JOIN eager_agg_tab1 t3 ON t2.x = t3.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|191
+~lex 849de64529101e3a
+@f8ca523986e668e7 sql 163 top:83
+SELECT t1.x, sum(t2.y + t3.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x
+  JOIN eager_agg_tab1 t3 ON t2.x = t3.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 9181baa01f4e3c02
+@627481769fb86fee sql 192 top:86
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t3.y, sum(t2.y + t3.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x
+  JOIN eager_agg_tab1 t3 ON t2.x = t3.x
+GROUP BY t3.y ORDER BY t3.y;
+=ok
+~by pg
+~stmts EXPLAIN|0|191
+~lex d937ae6c82c1e997
+@d0d0020597488896 sql 163 top:87
+SELECT t3.y, sum(t2.y + t3.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x
+  JOIN eager_agg_tab1 t3 ON t2.x = t3.x
+GROUP BY t3.y ORDER BY t3.y;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 238e0c0291e49866
+@48b9eb5f183e4832 sql 161 top:88
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t1.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x AND t1.y < t2.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 226058a8f3e7751e
+@3d945c49f7821e5a sql 132 top:89
+SELECT t1.x, sum(t1.y)
+  FROM eager_agg_tab1 t1
+  JOIN eager_agg_tab1 t2 ON t1.x = t2.x AND t1.y < t2.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex a044de15b5b2466b
+@4c35a1bc674b8ba7 sql 235 top:90
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t2.y)
+  FROM eager_agg_tab1 t1
+  LEFT JOIN eager_agg_tab1 t2 ON t1.x = t2.x AND t1.y = t2.y
+  JOIN eager_agg_tab1 t3 ON t1.x = t3.x AND COALESCE(t2.y, 0) < t3.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|234
+~lex 290266cc4552b168
+@7072c86cee6be66d sql 206 top:91
+SELECT t1.x, sum(t2.y)
+  FROM eager_agg_tab1 t1
+  LEFT JOIN eager_agg_tab1 t2 ON t1.x = t2.x AND t1.y = t2.y
+  JOIN eager_agg_tab1 t3 ON t1.x = t3.x AND COALESCE(t2.y, 0) < t3.y
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|205
+~lex 70ba006fbae6632f
+@3279c2021628d77c sql 26 top:100
+DROP TABLE eager_agg_tab1;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 52a7685badf4eb35
+@33039332d345d7f4 sql 26 top:101
+DROP TABLE eager_agg_tab2;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 8d2905a1b6c09198
+@d522478b97e84b8d sql 66 top:102
+CREATE TABLE eager_agg_tab_ml(x int, y int) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex a2498079ebc15b1c
+@02f343feeda68e6b sql 91 top:103
+CREATE TABLE eager_agg_tab_ml_p1 PARTITION OF eager_agg_tab_ml FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 6f7417bfd42b1a66
+@9ede103248af58bf sql 114 top:104
+CREATE TABLE eager_agg_tab_ml_p2 PARTITION OF eager_agg_tab_ml FOR VALUES FROM (10) TO (20) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|113
+~lex b3e42caceaaff3cd
+@b966b6925aadd43b sql 98 top:105
+CREATE TABLE eager_agg_tab_ml_p2_s1 PARTITION OF eager_agg_tab_ml_p2 FOR VALUES FROM (10) TO (15);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 962de12a433d63e4
+@427c68649c4dabad sql 98 top:106
+CREATE TABLE eager_agg_tab_ml_p2_s2 PARTITION OF eager_agg_tab_ml_p2 FOR VALUES FROM (15) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex b66f7d0f9c4f16dd
+@b7cc70abb1df519a sql 114 top:107
+CREATE TABLE eager_agg_tab_ml_p3 PARTITION OF eager_agg_tab_ml FOR VALUES FROM (20) TO (30) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|113
+~lex ab3f19ea6f41c138
+@7d6f285652d474d3 sql 98 top:108
+CREATE TABLE eager_agg_tab_ml_p3_s1 PARTITION OF eager_agg_tab_ml_p3 FOR VALUES FROM (20) TO (25);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex a783ed89ef2b6201
+@9cb0d011174c39d3 sql 98 top:109
+CREATE TABLE eager_agg_tab_ml_p3_s2 PARTITION OF eager_agg_tab_ml_p3 FOR VALUES FROM (25) TO (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex f405adabef6b01fc
+@0daa14c50f7cbf26 sql 83 top:110
+INSERT INTO eager_agg_tab_ml SELECT i % 30, i % 30 FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex df9d01a89ba197a1
+@c98d9726d0ee3a3d sql 25 top:111
+ANALYZE eager_agg_tab_ml;
+=ok
+~by pg
+~stmts ANALYZE|0|24
+~lex bafaae7a5a115025
+@f911b096d889188e sql 159 top:112
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t2.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 0e2df4c3421b1d40
+@506f04f353d70ec4 sql 130 top:113
+SELECT t1.x, sum(t2.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 66e496d8204620ea
+@bdcbb94ed6f3f442 sql 159 top:114
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.y, sum(t2.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+GROUP BY t1.y ORDER BY t1.y;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex d24f65795e6a6953
+@169bcdbcdec4e42a sql 130 top:115
+SELECT t1.y, sum(t2.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+GROUP BY t1.y ORDER BY t1.y;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 2bc3f4fd45345a34
+@5b2b3ecfe5cb895b sql 208 top:116
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t1.x, sum(t2.y + t3.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+  JOIN eager_agg_tab_ml t3 ON t2.x = t3.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|207
+~lex 5868d962105857c8
+@a378d12af1a5682b sql 179 top:117
+SELECT t1.x, sum(t2.y + t3.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+  JOIN eager_agg_tab_ml t3 ON t2.x = t3.x
+GROUP BY t1.x ORDER BY t1.x;
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 4e4054a3de5d363b
+@2d0ddb0e21ac013d sql 208 top:118
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT t3.y, sum(t2.y + t3.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+  JOIN eager_agg_tab_ml t3 ON t2.x = t3.x
+GROUP BY t3.y ORDER BY t3.y;
+=ok
+~by pg
+~stmts EXPLAIN|0|207
+~lex eee34bec5953d659
+@06a98aa31a106dc8 sql 179 top:119
+SELECT t3.y, sum(t2.y + t3.y), count(*)
+  FROM eager_agg_tab_ml t1
+  JOIN eager_agg_tab_ml t2 ON t1.x = t2.x
+  JOIN eager_agg_tab_ml t3 ON t2.x = t3.x
+GROUP BY t3.y ORDER BY t3.y;
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 26030f2c73a00f6b
+@80a2c1bdec7d341a sql 28 top:126
+DROP TABLE eager_agg_tab_ml;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 2733593385ba24a9

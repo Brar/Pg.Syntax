@@ -1,0 +1,585 @@
+#pgo v1 source=pg:contrib/ltree/ltree--1.0--1.1.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6d9f908ccbdd7506 sql 6262 ltree--1.0--1.1.sql:1 script
+/* contrib/ltree/ltree--1.0--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('ltree_consistent(internal,internal,int2,oid,internal)', '{internal,SCH.ltree,int2,oid,internal}'),
+('ltree_same(internal,internal,internal)', '{SCH.ltree_gist,SCH.ltree_gist,internal}'),
+('_ltree_consistent(internal,internal,int2,oid,internal)', '{internal,SCH._ltree,int2,oid,internal}'),
+('_ltree_same(internal,internal,internal)', '{SCH.ltree_gist,SCH.ltree_gist,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ltree_gist')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.ltree_union(internal,internal)');
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ltree_gist')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '._ltree_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION ltree_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION ltree_out(ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_cmp(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_lt(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_le(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_eq(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_ge(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_gt(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_ne(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION subltree(ltree, int4, int4) PARALLEL SAFE;
+ALTER FUNCTION subpath(ltree, int4, int4) PARALLEL SAFE;
+ALTER FUNCTION subpath(ltree, int4) PARALLEL SAFE;
+ALTER FUNCTION index(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION index(ltree, ltree, int4) PARALLEL SAFE;
+ALTER FUNCTION nlevel(ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree2text(ltree) PARALLEL SAFE;
+ALTER FUNCTION text2ltree(text) PARALLEL SAFE;
+ALTER FUNCTION lca(_ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_isparent(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_risparent(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_addltree(ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_addtext(ltree, text) PARALLEL SAFE;
+ALTER FUNCTION ltree_textadd(text, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltreeparentsel(internal, oid, internal, integer) PARALLEL SAFE;
+ALTER FUNCTION lquery_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION lquery_out(lquery) PARALLEL SAFE;
+ALTER FUNCTION ltq_regex(ltree, lquery) PARALLEL SAFE;
+ALTER FUNCTION ltq_rregex(lquery, ltree) PARALLEL SAFE;
+ALTER FUNCTION lt_q_regex(ltree, _lquery) PARALLEL SAFE;
+ALTER FUNCTION lt_q_rregex(_lquery, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltxtq_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION ltxtq_out(ltxtquery) PARALLEL SAFE;
+ALTER FUNCTION ltxtq_exec(ltree, ltxtquery) PARALLEL SAFE;
+ALTER FUNCTION ltxtq_rexec(ltxtquery, ltree) PARALLEL SAFE;
+ALTER FUNCTION ltree_gist_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION ltree_gist_out(ltree_gist) PARALLEL SAFE;
+ALTER FUNCTION ltree_consistent(internal, ltree, int2, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ltree_same(ltree_gist, ltree_gist, internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_isparent(_ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltree_r_isparent(ltree, _ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltree_risparent(_ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltree_r_risparent(ltree, _ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltq_regex(_ltree, lquery) PARALLEL SAFE;
+ALTER FUNCTION _ltq_rregex(lquery, _ltree) PARALLEL SAFE;
+ALTER FUNCTION _lt_q_regex(_ltree, _lquery) PARALLEL SAFE;
+ALTER FUNCTION _lt_q_rregex(_lquery, _ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltxtq_exec(_ltree, ltxtquery) PARALLEL SAFE;
+ALTER FUNCTION _ltxtq_rexec(ltxtquery, _ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltree_extract_isparent(_ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltree_extract_risparent(_ltree, ltree) PARALLEL SAFE;
+ALTER FUNCTION _ltq_extract_regex(_ltree, lquery) PARALLEL SAFE;
+ALTER FUNCTION _ltxtq_extract_exec(_ltree, ltxtquery) PARALLEL SAFE;
+ALTER FUNCTION _ltree_consistent(internal, _ltree, int2, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION _ltree_same(ltree_gist, ltree_gist, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|387|2055;ALTER FUNCTION|2058|2104;ALTER FUNCTION|2106|2151;ALTER FUNCTION|2153|2205;ALTER FUNCTION|2207|2258;ALTER FUNCTION|2260|2311;ALTER FUNCTION|2313|2364;ALTER FUNCTION|2366|2417;ALTER FUNCTION|2419|2470;ALTER FUNCTION|2472|2523;ALTER FUNCTION|2525|2581;ALTER FUNCTION|2583|2638;ALTER FUNCTION|2640|2689;ALTER FUNCTION|2691|2739;ALTER FUNCTION|2741|2795;ALTER FUNCTION|2797|2839;ALTER FUNCTION|2841|2887;ALTER FUNCTION|2889|2934;ALTER FUNCTION|2936|2976;ALTER FUNCTION|2978|3024;ALTER FUNCTION|3026|3079;ALTER FUNCTION|3081|3141;ALTER FUNCTION|3143|3210;ALTER FUNCTION|3212|3286;ALTER FUNCTION|3288|3369;ALTER FUNCTION|3371|3459;ALTER FUNCTION|3461|3518;ALTER FUNCTION|3520|3578;ALTER FUNCTION|3580|3637;ALTER FUNCTION|3639|3694;ALTER FUNCTION|3696|3751;ALTER FUNCTION|3753|3830;ALTER FUNCTION|3832|3879;ALTER FUNCTION|3881|3928;ALTER FUNCTION|3930|3983;ALTER FUNCTION|3985|4039;ALTER FUNCTION|4041|4096;ALTER FUNCTION|4098|4154;ALTER FUNCTION|4156|4202;ALTER FUNCTION|4204|4253;ALTER FUNCTION|4255|4312;ALTER FUNCTION|4314|4372;ALTER FUNCTION|4374|4425;ALTER FUNCTION|4427|4482;ALTER FUNCTION|4484|4567;ALTER FUNCTION|4569|4622;ALTER FUNCTION|4624|4679;ALTER FUNCTION|4681|4753;ALTER FUNCTION|4755|4819;ALTER FUNCTION|4821|4881;ALTER FUNCTION|4883|4956;ALTER FUNCTION|4958|5017;ALTER FUNCTION|5019|5080;ALTER FUNCTION|5082|5142;ALTER FUNCTION|5144|5206;ALTER FUNCTION|5208|5263;ALTER FUNCTION|5265|5321;ALTER FUNCTION|5323|5380;ALTER FUNCTION|5382|5440;ALTER FUNCTION|5442|5501;ALTER FUNCTION|5503|5563;ALTER FUNCTION|5565|5632;ALTER FUNCTION|5634|5702;ALTER FUNCTION|5704|5767;ALTER FUNCTION|5769|5836;ALTER FUNCTION|5838|5923;ALTER FUNCTION|5925|5979;ALTER FUNCTION|5981|6054;ALTER FUNCTION|6056|6121;ALTER FUNCTION|6123|6184;ALTER FUNCTION|6186|6260
+~lex d788cbc24b618ee6
+@fbe4d182d3128f44 sql 1669 ltree--1.0--1.1.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('ltree_consistent(internal,internal,int2,oid,internal)', '{internal,SCH.ltree,int2,oid,internal}'),
+('ltree_same(internal,internal,internal)', '{SCH.ltree_gist,SCH.ltree_gist,internal}'),
+('_ltree_consistent(internal,internal,int2,oid,internal)', '{internal,SCH._ltree,int2,oid,internal}'),
+('_ltree_same(internal,internal,internal)', '{SCH.ltree_gist,SCH.ltree_gist,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ltree_gist')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.ltree_union(internal,internal)');
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ltree_gist')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '._ltree_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1668
+~lex 263b48c4adf53977
+@a3a3133c926871de sql 47 ltree--1.0--1.1.sql:46
+ALTER FUNCTION ltree_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex a7b9d00e760bbcb7
+@766bee61ae459a28 sql 46 ltree--1.0--1.1.sql:47
+ALTER FUNCTION ltree_out(ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex c6c3c03eddc37851
+@4f3a521635a02393 sql 53 ltree--1.0--1.1.sql:48
+ALTER FUNCTION ltree_cmp(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 826fda24c71df1dc
+@37f7b43943ae86e5 sql 52 ltree--1.0--1.1.sql:49
+ALTER FUNCTION ltree_lt(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex a77d59de32467aeb
+@3d991bff7a9c79f8 sql 52 ltree--1.0--1.1.sql:50
+ALTER FUNCTION ltree_le(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 543bf74182b5e791
+@37117e9afbf4f9b5 sql 52 ltree--1.0--1.1.sql:51
+ALTER FUNCTION ltree_eq(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex bd32fc5f7805128c
+@0138d529a5785c5a sql 52 ltree--1.0--1.1.sql:52
+ALTER FUNCTION ltree_ge(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex a5041dccfbc0bbd6
+@b10928eae06c5ca6 sql 52 ltree--1.0--1.1.sql:53
+ALTER FUNCTION ltree_gt(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex c3d3c74775262ac3
+@c503fba195fa3aa0 sql 52 ltree--1.0--1.1.sql:54
+ALTER FUNCTION ltree_ne(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 0124f9d1f4a06545
+@fd386cc0bed39f4f sql 57 ltree--1.0--1.1.sql:55
+ALTER FUNCTION subltree(ltree, int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 3184d587a75966ce
+@d0522619b750364a sql 56 ltree--1.0--1.1.sql:56
+ALTER FUNCTION subpath(ltree, int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex fd8c1690961921a0
+@8fe7cf0cefcb468b sql 50 ltree--1.0--1.1.sql:57
+ALTER FUNCTION subpath(ltree, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 8b0816fcebd49fc9
+@a55adbbbd11a753f sql 49 ltree--1.0--1.1.sql:58
+ALTER FUNCTION index(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 337b7b418d842aa8
+@991525e3b13dfd53 sql 55 ltree--1.0--1.1.sql:59
+ALTER FUNCTION index(ltree, ltree, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 5dccd557b8c34e51
+@02148338d145d959 sql 43 ltree--1.0--1.1.sql:60
+ALTER FUNCTION nlevel(ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 022fce083ae68c4f
+@22d1bbae910a3a5d sql 47 ltree--1.0--1.1.sql:61
+ALTER FUNCTION ltree2text(ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 38d49bf0755c914a
+@5881044626dffb0f sql 46 ltree--1.0--1.1.sql:62
+ALTER FUNCTION text2ltree(text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 9d5f6af2db8f8f38
+@b18ce0e225a5fc66 sql 41 ltree--1.0--1.1.sql:63
+ALTER FUNCTION lca(_ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|40
+~lex d70b2db0e25f907c
+@c4ce0996e30ba2bb sql 47 ltree--1.0--1.1.sql:64
+ALTER FUNCTION lca(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 0c02a375bf82f800
+@6310d29633504553 sql 54 ltree--1.0--1.1.sql:65
+ALTER FUNCTION lca(ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 347d3420e7e0c571
+@ee172dc4bde48461 sql 61 ltree--1.0--1.1.sql:66
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex 78d76a5b6a6d5d18
+@5f5676732bd459fc sql 68 ltree--1.0--1.1.sql:67
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 78ce519b272f171a
+@5030e9f511d5faaf sql 75 ltree--1.0--1.1.sql:68
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|74
+~lex 24161d3ab34d0356
+@e7eab8174a8da3ee sql 82 ltree--1.0--1.1.sql:69
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|81
+~lex 2581c79d632ce34b
+@f624110b9c1566d3 sql 89 ltree--1.0--1.1.sql:70
+ALTER FUNCTION lca(ltree, ltree, ltree, ltree, ltree, ltree, ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|88
+~lex ba5c1e8160ab365c
+@bd8bf93eae58bdde sql 58 ltree--1.0--1.1.sql:71
+ALTER FUNCTION ltree_isparent(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 3bbf1a9b18046138
+@1b63960ebc657489 sql 59 ltree--1.0--1.1.sql:72
+ALTER FUNCTION ltree_risparent(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex ecd1aecc6c6f4e7e
+@fdc4c05f370ba90e sql 58 ltree--1.0--1.1.sql:73
+ALTER FUNCTION ltree_addltree(ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex e7cd5838feb81a3f
+@a77d0a6db387b2ce sql 56 ltree--1.0--1.1.sql:74
+ALTER FUNCTION ltree_addtext(ltree, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex e18609b6ee65cc4c
+@f1c05938e159f864 sql 56 ltree--1.0--1.1.sql:75
+ALTER FUNCTION ltree_textadd(text, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex c8bc16234b1c8e81
+@0732dbb88890a788 sql 78 ltree--1.0--1.1.sql:76
+ALTER FUNCTION ltreeparentsel(internal, oid, internal, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|77
+~lex 4095b9eb901fd9d5
+@843021664d678eb4 sql 48 ltree--1.0--1.1.sql:77
+ALTER FUNCTION lquery_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 700f71d8573e6663
+@c77c1b887fb4dd5c sql 48 ltree--1.0--1.1.sql:78
+ALTER FUNCTION lquery_out(lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex d49024657299992c
+@ad249286bd0060d4 sql 54 ltree--1.0--1.1.sql:79
+ALTER FUNCTION ltq_regex(ltree, lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 799549e0abadf955
+@3e5c9c9508d63edf sql 55 ltree--1.0--1.1.sql:80
+ALTER FUNCTION ltq_rregex(lquery, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex bc0fa562e2fd3c24
+@1e15200873102c5a sql 56 ltree--1.0--1.1.sql:81
+ALTER FUNCTION lt_q_regex(ltree, _lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 7b5b8ba69d3fcdbe
+@d71a1a120610898b sql 57 ltree--1.0--1.1.sql:82
+ALTER FUNCTION lt_q_rregex(_lquery, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex a538016909691249
+@75bf4b618d370124 sql 47 ltree--1.0--1.1.sql:83
+ALTER FUNCTION ltxtq_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 7e2077f83d142033
+@2b0c384fa629c308 sql 50 ltree--1.0--1.1.sql:84
+ALTER FUNCTION ltxtq_out(ltxtquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 0ab1cb2b8345d6d5
+@f6e0f041806c4773 sql 58 ltree--1.0--1.1.sql:85
+ALTER FUNCTION ltxtq_exec(ltree, ltxtquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 6fa49cb91368f918
+@15c3e02d16acc32a sql 59 ltree--1.0--1.1.sql:86
+ALTER FUNCTION ltxtq_rexec(ltxtquery, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex b762bc88f2071a54
+@7bea66031518de17 sql 52 ltree--1.0--1.1.sql:87
+ALTER FUNCTION ltree_gist_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 34d5316abfdeed0c
+@b2d49b5eb94e80a3 sql 56 ltree--1.0--1.1.sql:88
+ALTER FUNCTION ltree_gist_out(ltree_gist) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 31ad0edbb0868f4c
+@9a61a2628af928ed sql 84 ltree--1.0--1.1.sql:89
+ALTER FUNCTION ltree_consistent(internal, ltree, int2, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|83
+~lex ae9e993cde68bac3
+@8a2f8acff36827d1 sql 54 ltree--1.0--1.1.sql:90
+ALTER FUNCTION ltree_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 2a14c6fe366cb624
+@206c3145223717ac sql 56 ltree--1.0--1.1.sql:91
+ALTER FUNCTION ltree_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 591509e5ece47a71
+@a93f83c3e567b36e sql 73 ltree--1.0--1.1.sql:92
+ALTER FUNCTION ltree_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|72
+~lex d5b2101188110906
+@b4fee1f533933cc6 sql 65 ltree--1.0--1.1.sql:93
+ALTER FUNCTION ltree_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex 8213f3c54c79e42d
+@b121391ba16dc6d2 sql 61 ltree--1.0--1.1.sql:94
+ALTER FUNCTION ltree_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex e264f00ad85c1f26
+@c62fa134e5f28c31 sql 74 ltree--1.0--1.1.sql:95
+ALTER FUNCTION ltree_same(ltree_gist, ltree_gist, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|73
+~lex 17368bbefba73418
+@60f76a2af53e7339 sql 60 ltree--1.0--1.1.sql:96
+ALTER FUNCTION _ltree_isparent(_ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex 6996df6e74d0c38b
+@d5f502abcc6848e3 sql 62 ltree--1.0--1.1.sql:97
+ALTER FUNCTION _ltree_r_isparent(ltree, _ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex 2f6d45444b399068
+@16edccf08d2658fb sql 61 ltree--1.0--1.1.sql:98
+ALTER FUNCTION _ltree_risparent(_ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex 1a53e1576ae824aa
+@29ed5f5ca9b957b4 sql 63 ltree--1.0--1.1.sql:99
+ALTER FUNCTION _ltree_r_risparent(ltree, _ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex 18127faad0ad885a
+@e5ca57d220971be5 sql 56 ltree--1.0--1.1.sql:100
+ALTER FUNCTION _ltq_regex(_ltree, lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex a875191aa4038307
+@7aef5d1cca6c0de6 sql 57 ltree--1.0--1.1.sql:101
+ALTER FUNCTION _ltq_rregex(lquery, _ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex dd906083c4fd335c
+@e11d6e0ef0f4d9fc sql 58 ltree--1.0--1.1.sql:102
+ALTER FUNCTION _lt_q_regex(_ltree, _lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex d53c53ab76be86fb
+@21c861d3a98cfd1a sql 59 ltree--1.0--1.1.sql:103
+ALTER FUNCTION _lt_q_rregex(_lquery, _ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 9acd6e127cf2b78d
+@61dc82d11f60eb30 sql 60 ltree--1.0--1.1.sql:104
+ALTER FUNCTION _ltxtq_exec(_ltree, ltxtquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex b63b5593e58c628b
+@7a7ef151bfed1bf8 sql 61 ltree--1.0--1.1.sql:105
+ALTER FUNCTION _ltxtq_rexec(ltxtquery, _ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex af1e5ea426e68558
+@c8da054e0a4c796c sql 68 ltree--1.0--1.1.sql:106
+ALTER FUNCTION _ltree_extract_isparent(_ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 45984eedefa719bb
+@0d1a0b2b002e867c sql 69 ltree--1.0--1.1.sql:107
+ALTER FUNCTION _ltree_extract_risparent(_ltree, ltree) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|68
+~lex 077f00d7ae0b5c49
+@001429577c56626e sql 64 ltree--1.0--1.1.sql:108
+ALTER FUNCTION _ltq_extract_regex(_ltree, lquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex a386ef2d2aecf314
+@b13961e54f8ce3d7 sql 68 ltree--1.0--1.1.sql:109
+ALTER FUNCTION _ltxtq_extract_exec(_ltree, ltxtquery) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex fa2d22c8ba5f5d9b
+@92356bbd29a71c70 sql 86 ltree--1.0--1.1.sql:110
+ALTER FUNCTION _ltree_consistent(internal, _ltree, int2, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|85
+~lex 02c2efe7696a2c09
+@79d66a408f339416 sql 55 ltree--1.0--1.1.sql:111
+ALTER FUNCTION _ltree_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 087b939ad6cfd821
+@75ea74d6744749ab sql 74 ltree--1.0--1.1.sql:112
+ALTER FUNCTION _ltree_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|73
+~lex c1848ac0481e83de
+@a91640c82128bcf0 sql 66 ltree--1.0--1.1.sql:113
+ALTER FUNCTION _ltree_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex 0c3ddad17e5733d2
+@7d2d0b2b399104e3 sql 62 ltree--1.0--1.1.sql:114
+ALTER FUNCTION _ltree_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex 0bd1d80ded25fe13
+@817c5a6343b98a7a sql 75 ltree--1.0--1.1.sql:115
+ALTER FUNCTION _ltree_same(ltree_gist, ltree_gist, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|74
+~lex 8d49a391ad2e6545

@@ -1,0 +1,279 @@
+#pgo v1 source=capture:pg_regress/gather
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d0aa4b4cbbc43a3b sql 40 top:2
+SET max_parallel_workers_per_gather = 1;
+=ok
+~by pg
+~stmts SET|0|39
+~lex 7c5fcacfa9d9adfc
+@4043892d6f3bf56b sql 31 top:6
+SET debug_parallel_query = off;
+=ok
+~by pg
+~stmts SET|0|30
+~lex f908acb0cfdeddd2
+@7af2b0d63e017172 sql 89 top:7
+CREATE TABLE gt_dim (id serial primary key, dim text)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex af8029a9c5dd99b5
+@afadf85a707c8178 sql 77 top:8
+INSERT INTO gt_dim (dim) SELECT random()::text FROM generate_series(1,100) g;
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 29248fe450d53235
+@46c70f0d63ba537c sql 22 top:9
+VACUUM ANALYZE gt_dim;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex 08c20209b3e895ce
+@26d81f573501b15e sql 125 top:10
+CREATE TABLE gt_fact (
+	id int not null,
+	dim_id integer not null references gt_dim (id)
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|124
+~lex f80c700c2e429f9a
+@467cdde6f177dbf6 sql 72 top:11
+INSERT INTO gt_fact
+	SELECT g, (g%3)+1 FROM generate_series(1,100000) g;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 8344999ded48e5ce
+@a487336c8b3c5e40 sql 23 top:12
+VACUUM ANALYZE gt_fact;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex b004c0cb127c25c2
+@b3f48da41b4c57f7 sql 82 top:13
+CREATE TABLE gt_part (id int not null, val int not null)
+	PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 17dc4079cb394b77
+@0f13403d7f436a4b sql 108 top:14
+CREATE TABLE gt_part1 PARTITION OF gt_part FOR VALUES FROM (0) TO (1000)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex a0308b8bbfb169ac
+@caf63ca5f07ceb3b sql 111 top:15
+CREATE TABLE gt_part2 PARTITION OF gt_part FOR VALUES FROM (1000) TO (2000)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|110
+~lex b83c18851119408e
+@5a666ba9b4cd61dc sql 64 top:16
+INSERT INTO gt_part SELECT g, g FROM generate_series(0, 1999) g;
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 22a7684011afb931
+@3f6c754a2f08fcef sql 23 top:17
+VACUUM ANALYZE gt_part;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 2a110aa056de8b3f
+@e560d79fa4a70b32 sql 105 top:18
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT * FROM gt_fact f JOIN gt_dim d ON f.dim_id = d.id ORDER BY d.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex 791ba0246a4d9369
+@a89c717cb311a7b2 sql 56 top:20
+SET LOCAL pg_plan_advice.advice = 'gather_merge((f d))';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 3c31bacdd4c3f2cd
+@410183de2f963414 sql 50 top:22
+SET LOCAL pg_plan_advice.advice = 'gather((f d))';
+=ok
+~by pg
+~stmts SET|0|49
+~lex 0fb2b1c4c3c293b8
+@1647f33a4a631613 sql 54 top:26
+SET LOCAL pg_plan_advice.advice = 'gather_merge(f d)';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 414eb67b7bf26973
+@18cc7b14dc72a136 sql 48 top:28
+SET LOCAL pg_plan_advice.advice = 'gather(f d)';
+=ok
+~by pg
+~stmts SET|0|47
+~lex 5c5391cea9649701
+@91793cf6c0d0ba61 sql 54 top:30
+SET LOCAL pg_plan_advice.advice = 'gather((d d/d.d))';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 928a5a3d1adb7e25
+@19755bd86e971a50 sql 65 top:34
+SET LOCAL pg_plan_advice.advice = 'gather_merge(f) no_gather(d)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex 6b3f078fe18288be
+@75f4da43f27c764f sql 65 top:36
+SET LOCAL pg_plan_advice.advice = 'gather_merge(d) no_gather(f)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex 8851b61f3391d6b7
+@34ca3c7a2a8da75e sql 59 top:38
+SET LOCAL pg_plan_advice.advice = 'gather(f) no_gather(d)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex a19b701382cbc211
+@9f30a3117a1f8cbc sql 59 top:40
+SET LOCAL pg_plan_advice.advice = 'gather(d) no_gather(f)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex afa2bd26a25a240d
+@297b03575e59b5d3 sql 51 top:44
+SET LOCAL pg_plan_advice.advice = 'no_gather(f d)';
+=ok
+~by pg
+~stmts SET|0|50
+~lex 8cf82d0ff5776d87
+@7eabe73ab7d0ded8 sql 91 top:49
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT * FROM gt_fact f JOIN gt_dim d ON f.dim_id = d.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 1c4ef79616f4d730
+@f51eb77fc3f6f6fe sql 63 top:54
+SET LOCAL pg_plan_advice.advice = 'gather((f d)) no_gather(f)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex b25edb50c052c848
+@4ef0d3124d06ac77 sql 71 top:58
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT * FROM gt_part WHERE val = 42;
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 86529a80014de384
+@69a958ec73113d0e sql 55 top:59
+SET LOCAL pg_plan_advice.advice = 'no_gather(gt_part)';
+=ok
+~by pg
+~stmts SET|0|54
+~lex 0e98c40a3f202ea0
+@31145f0389b51295 sql 84 top:61
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT * FROM gt_part WHERE id < 500 AND val = 42;
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 42e85f714280b2b9
+@e70090974706934e sql 94 top:64
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT dim_id FROM gt_fact UNION SELECT dim_id FROM gt_fact;
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex c91efb095a66b729
+@0210a0141732c18b sql 79 top:65
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(gt_fact@setop_1 gt_fact@setop_2)';
+=ok
+~by pg
+~stmts SET|0|78
+~lex 11a9d31b8d0b2b8f
+@b0dac4d81810f855 sql 106 top:69
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT dim_id FROM gt_fact UNION SELECT dim_id FROM gt_fact WHERE false;
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex a709c748b1c8d407
+@b28cc82867367260 sql 63 top:70
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(gt_fact@setop_1)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex 7db7aa943f34bb4a
+@7bb67f9ffd4f46aa sql 119 top:73
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT dim_id FROM gt_fact WHERE false UNION
+	SELECT dim_id FROM gt_fact WHERE false;
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex a70206ed76f21e85
+@0fb203a2aa80e016 sql 98 top:75
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT dim_id FROM gt_fact INTERSECT SELECT dim_id FROM gt_fact;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 74e1d1065442a0c6
+@18d9f76bbeb6384b sql 98 top:80
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT dim_id FROM gt_fact UNION ALL SELECT dim_id FROM gt_fact;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 0a6034abedf7fc79
+@e1eac3db1a249fdb sql 90 top:81
+SET LOCAL pg_plan_advice.advice = 'GATHER(unnamed_subquery) NO_GATHER(gt_fact gt_fact#2)';
+=ok
+~by pg
+~stmts SET|0|89
+~lex 2633b9777f6770fa
+@b6e5fa1db7104c7e sql 64 top:83
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(unnamed_subquery)';
+=ok
+~by pg
+~stmts SET|0|63
+~lex ebe876b56335ba4a
+@63e914d65fa1e08b sql 178 top:87
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM (
+	SELECT * FROM (SELECT dim_id FROM gt_fact OFFSET '0') x
+	UNION ALL
+	SELECT * FROM (SELECT dim_id FROM gt_fact OFFSET '0') y
+) s;
+=ok
+~by pg
+~stmts EXPLAIN|0|177
+~lex 98bfc7d019560697
+@6e20a740495a2440 sql 49 top:88
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(s)';
+=ok
+~by pg
+~stmts SET|0|48
+~lex 9fe9b79b9d82332f
+@bf6d69951f18aaa9 sql 57 top:90
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(gt_fact@x)';
+=ok
+~by pg
+~stmts SET|0|56
+~lex 451fe4ecf5d7d048
+@97a150244755a868 sql 69 top:92
+SET LOCAL pg_plan_advice.advice = 'NO_GATHER(s gt_fact@x gt_fact@y)';
+=ok
+~by pg
+~stmts SET|0|68
+~lex dda5b406fd299aa2

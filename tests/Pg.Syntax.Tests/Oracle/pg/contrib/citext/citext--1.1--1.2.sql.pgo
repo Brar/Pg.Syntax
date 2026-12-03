@@ -1,0 +1,329 @@
+#pgo v1 source=pg:contrib/citext/citext--1.1--1.2.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7b44e27c7b71a9f3 sql 3349 citext--1.1--1.2.sql:1 script
+/* contrib/citext/citext--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+ALTER FUNCTION citextin(cstring) PARALLEL SAFE;
+ALTER FUNCTION citextout(citext) PARALLEL SAFE;
+ALTER FUNCTION citextrecv(internal) PARALLEL SAFE;
+ALTER FUNCTION citextsend(citext) PARALLEL SAFE;
+ALTER FUNCTION citext(bpchar) PARALLEL SAFE;
+ALTER FUNCTION citext(boolean) PARALLEL SAFE;
+ALTER FUNCTION citext(inet) PARALLEL SAFE;
+ALTER FUNCTION citext_eq(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_ne(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_lt(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_le(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_gt(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_ge(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_cmp(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_hash(citext) PARALLEL SAFE;
+ALTER FUNCTION citext_smaller(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION citext_larger(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION texticlike(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION texticnlike(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION texticregexeq(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION texticregexne(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION texticlike(citext, text) PARALLEL SAFE;
+ALTER FUNCTION texticnlike(citext, text) PARALLEL SAFE;
+ALTER FUNCTION texticregexeq(citext, text) PARALLEL SAFE;
+ALTER FUNCTION texticregexne(citext, text) PARALLEL SAFE;
+ALTER FUNCTION regexp_matches(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION regexp_matches(citext, citext, text) PARALLEL SAFE;
+ALTER FUNCTION regexp_replace(citext, citext, text) PARALLEL SAFE;
+ALTER FUNCTION regexp_replace(citext, citext, text, text) PARALLEL SAFE;
+ALTER FUNCTION regexp_split_to_array(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION regexp_split_to_array(citext, citext, text) PARALLEL SAFE;
+ALTER FUNCTION regexp_split_to_table(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION regexp_split_to_table(citext, citext, text) PARALLEL SAFE;
+ALTER FUNCTION strpos(citext, citext) PARALLEL SAFE;
+ALTER FUNCTION replace(citext, citext, citext) PARALLEL SAFE;
+ALTER FUNCTION split_part(citext, citext, int) PARALLEL SAFE;
+ALTER FUNCTION translate(citext, citext, text) PARALLEL SAFE;
+
+-- We have to update aggregates the hard way for lack of ALTER support
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_proc SET proparallel = 's'
+WHERE oid = (my_schema || '.min(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_proc SET proparallel = 's'
+WHERE oid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_aggregate SET aggcombinefn = (my_schema || '.citext_smaller')::regproc
+WHERE aggfnoid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_aggregate SET aggcombinefn = (my_schema || '.citext_larger')::regproc
+WHERE aggfnoid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+=ok
+~by pg
+~stmts ALTER FUNCTION|119|165;ALTER FUNCTION|167|213;ALTER FUNCTION|215|264;ALTER FUNCTION|266|313;ALTER FUNCTION|315|358;ALTER FUNCTION|360|404;ALTER FUNCTION|406|447;ALTER FUNCTION|449|503;ALTER FUNCTION|505|559;ALTER FUNCTION|561|615;ALTER FUNCTION|617|671;ALTER FUNCTION|673|727;ALTER FUNCTION|729|783;ALTER FUNCTION|785|840;ALTER FUNCTION|842|890;ALTER FUNCTION|892|951;ALTER FUNCTION|953|1011;ALTER FUNCTION|1013|1068;ALTER FUNCTION|1070|1126;ALTER FUNCTION|1128|1186;ALTER FUNCTION|1188|1246;ALTER FUNCTION|1248|1301;ALTER FUNCTION|1303|1357;ALTER FUNCTION|1359|1415;ALTER FUNCTION|1417|1473;ALTER FUNCTION|1475|1534;ALTER FUNCTION|1536|1601;ALTER FUNCTION|1603|1668;ALTER FUNCTION|1670|1741;ALTER FUNCTION|1743|1809;ALTER FUNCTION|1811|1883;ALTER FUNCTION|1885|1951;ALTER FUNCTION|1953|2025;ALTER FUNCTION|2027|2078;ALTER FUNCTION|2080|2140;ALTER FUNCTION|2142|2202;ALTER FUNCTION|2204|2264;DO|2338|3347
+~lex 5f75b389ea421d13
+@929211d7596e33df sql 47 citext--1.1--1.2.sql:6
+ALTER FUNCTION citextin(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 3dc49a665bd92432
+@3403c0f8863b5bbd sql 47 citext--1.1--1.2.sql:7
+ALTER FUNCTION citextout(citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex eb3b74b8465e3458
+@76a6e6c9fe32f04c sql 50 citext--1.1--1.2.sql:8
+ALTER FUNCTION citextrecv(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 28f3cbb575939ed5
+@55b600ca13e77d1d sql 48 citext--1.1--1.2.sql:9
+ALTER FUNCTION citextsend(citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 28dfbccf6f16406c
+@8556f915cfee2f57 sql 44 citext--1.1--1.2.sql:10
+ALTER FUNCTION citext(bpchar) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex c71c53674e10a20d
+@c28ce0810d20b90e sql 45 citext--1.1--1.2.sql:11
+ALTER FUNCTION citext(boolean) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex 4f017eb9dd83e909
+@83e513c71f5cb7cc sql 42 citext--1.1--1.2.sql:12
+ALTER FUNCTION citext(inet) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex 90c37f3ae92f3397
+@9f74bfea2c62bd05 sql 55 citext--1.1--1.2.sql:13
+ALTER FUNCTION citext_eq(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex e8c859ff2e68b1e1
+@ca4bcfd8631e6075 sql 55 citext--1.1--1.2.sql:14
+ALTER FUNCTION citext_ne(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 804fbdeda5e7df44
+@185d6221b9a614d4 sql 55 citext--1.1--1.2.sql:15
+ALTER FUNCTION citext_lt(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 27d7e3e1fd0e2f57
+@a791d808d4c9b8bf sql 55 citext--1.1--1.2.sql:16
+ALTER FUNCTION citext_le(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 2125a214cb64b775
+@df5bbb31bce7ecfa sql 55 citext--1.1--1.2.sql:17
+ALTER FUNCTION citext_gt(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex ec2a4e7f3aec8ec3
+@f309bd9d5ca726d9 sql 55 citext--1.1--1.2.sql:18
+ALTER FUNCTION citext_ge(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex bcfab9618e20aea8
+@9141db7fc9569eb7 sql 56 citext--1.1--1.2.sql:19
+ALTER FUNCTION citext_cmp(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 62f548fcec65ff96
+@c2e3c57ba3e3db30 sql 49 citext--1.1--1.2.sql:20
+ALTER FUNCTION citext_hash(citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 902826745e1cc7eb
+@ab028bf4b9b17334 sql 60 citext--1.1--1.2.sql:21
+ALTER FUNCTION citext_smaller(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex 8c30f56a68cc684c
+@c14521fdf54a3a98 sql 59 citext--1.1--1.2.sql:22
+ALTER FUNCTION citext_larger(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex ac0d03b1d4143028
+@4f69f3725c304760 sql 56 citext--1.1--1.2.sql:23
+ALTER FUNCTION texticlike(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 3d1325813c8d46b5
+@f9d1d28f813d4bef sql 57 citext--1.1--1.2.sql:24
+ALTER FUNCTION texticnlike(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex c6b94330d337c028
+@0b23fec4b640b5dd sql 59 citext--1.1--1.2.sql:25
+ALTER FUNCTION texticregexeq(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 5d4e90b6325485c0
+@2dc10d4e9d312989 sql 59 citext--1.1--1.2.sql:26
+ALTER FUNCTION texticregexne(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 52dd213b1ba61c8b
+@9d40f021787b810d sql 54 citext--1.1--1.2.sql:27
+ALTER FUNCTION texticlike(citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex a619a6d4e9cf7e61
+@fa5f1a7da9271d83 sql 55 citext--1.1--1.2.sql:28
+ALTER FUNCTION texticnlike(citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex ce6021f6c73c248f
+@b9fd25d5cc34204d sql 57 citext--1.1--1.2.sql:29
+ALTER FUNCTION texticregexeq(citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex fc2ff65f40333efc
+@468c54f514c27391 sql 57 citext--1.1--1.2.sql:30
+ALTER FUNCTION texticregexne(citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex bff89dacecc0de62
+@abfce3ea0ffa7593 sql 60 citext--1.1--1.2.sql:31
+ALTER FUNCTION regexp_matches(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex 48045e616c960db6
+@f99cf07ba7f3d96b sql 66 citext--1.1--1.2.sql:32
+ALTER FUNCTION regexp_matches(citext, citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex d5be4ac5603908f3
+@1f868da230fc1551 sql 66 citext--1.1--1.2.sql:33
+ALTER FUNCTION regexp_replace(citext, citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex fd7f6b2595e6722d
+@036caf758f07e4e6 sql 72 citext--1.1--1.2.sql:34
+ALTER FUNCTION regexp_replace(citext, citext, text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|71
+~lex 6357521f96f9c2cc
+@332287ea28172fcc sql 67 citext--1.1--1.2.sql:35
+ALTER FUNCTION regexp_split_to_array(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex 960daef593aeb01a
+@e97918f7edc169b6 sql 73 citext--1.1--1.2.sql:36
+ALTER FUNCTION regexp_split_to_array(citext, citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|72
+~lex bb7e7db5ebc2726d
+@1a9091dfbb21059c sql 67 citext--1.1--1.2.sql:37
+ALTER FUNCTION regexp_split_to_table(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex 31659ff0b7d7faeb
+@bc49c3f67a5c9cc5 sql 73 citext--1.1--1.2.sql:38
+ALTER FUNCTION regexp_split_to_table(citext, citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|72
+~lex b7bdd0d145c27878
+@bd9d5681ee886c0d sql 52 citext--1.1--1.2.sql:39
+ALTER FUNCTION strpos(citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 8fa2a201203f9e54
+@26875481fd4f6bc8 sql 61 citext--1.1--1.2.sql:40
+ALTER FUNCTION replace(citext, citext, citext) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex eb1d30c861272fd2
+@40671236c4568865 sql 61 citext--1.1--1.2.sql:41
+ALTER FUNCTION split_part(citext, citext, int) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex 399114d7b4084665
+@1b5b4ceedaa604db sql 61 citext--1.1--1.2.sql:42
+ALTER FUNCTION translate(citext, citext, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex 03c244b5948f6ffc
+@8593ed3a77ca1c1d sql 1010 citext--1.1--1.2.sql:45
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_proc SET proparallel = 's'
+WHERE oid = (my_schema || '.min(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_proc SET proparallel = 's'
+WHERE oid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_aggregate SET aggcombinefn = (my_schema || '.citext_smaller')::regproc
+WHERE aggfnoid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+UPDATE pg_aggregate SET aggcombinefn = (my_schema || '.citext_larger')::regproc
+WHERE aggfnoid = (my_schema || '.max(' || my_schema || '.citext)')::pg_catalog.regprocedure;
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1009
+~lex e7ef37e7f12e97c9

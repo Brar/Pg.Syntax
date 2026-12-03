@@ -1,0 +1,343 @@
+#pgo v1 source=pg:src/test/modules/test_aio/test_aio--1.0.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a9b77c3799c799d4 sql 3685 test_aio--1.0.sql:1 script
+/* src/test/modules/test_aio/test_aio--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+
+CREATE FUNCTION errno_from_string(sym text)
+RETURNS pg_catalog.int4 STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+
+CREATE FUNCTION grow_rel(rel regclass, nblocks int)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+
+CREATE FUNCTION modify_rel_block(rel regclass, blockno int,
+  zero bool DEFAULT false,
+  corrupt_header bool DEFAULT false,
+  corrupt_checksum bool DEFAULT false)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION read_rel_block_ll(
+    rel regclass,
+    blockno int,
+    nblocks int DEFAULT 1,
+    wait_complete bool DEFAULT true,
+    batchmode_enter bool DEFAULT false,
+    smgrreleaseall bool DEFAULT false,
+    batchmode_exit bool DEFAULT false,
+    zero_on_error bool DEFAULT false)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION evict_rel(rel regclass)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION invalidate_rel_block(rel regclass, blockno int)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION buffer_create_toy(rel regclass, blockno int4)
+RETURNS pg_catalog.int4 STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION buffer_call_start_io(buffer int, for_input bool, wait bool)
+RETURNS pg_catalog.bool STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION buffer_call_terminate_io(buffer int, for_input bool, succeed bool, io_error bool, release_aio bool)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION read_buffers(rel regclass, startblock int4, nblocks int4, OUT blockoff int4, OUT blocknum int4, OUT io_reqd bool, OUT foreign_io bool, OUT nblocks int4, OUT buf int4[])
+RETURNS SETOF record STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+/*
+ * Read stream related functions
+ */
+CREATE FUNCTION read_stream_for_blocks(rel regclass, blocks int4[], OUT blockoff int4, OUT blocknum int4, OUT buf int4)
+RETURNS SETOF record STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+
+/*
+ * Handle related functions
+ */
+CREATE FUNCTION handle_get_and_error()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION handle_get_twice()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION handle_get()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION handle_get_release()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION handle_release_last()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+
+/*
+ * Batchmode related functions
+ */
+CREATE FUNCTION batch_start()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION batch_end()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+
+
+/*
+ * Injection point related functions
+ */
+CREATE FUNCTION inj_io_completion_wait(pid int DEFAULT NULL, relfilenode oid DEFAULT NULL, blockno int4 DEFAULT NULL)
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION inj_io_completion_continue()
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION inj_io_short_read_attach(result int, pid int DEFAULT NULL, relfilenode oid DEFAULT NULL)
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION inj_io_short_read_detach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION inj_io_reopen_attach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+CREATE FUNCTION inj_io_reopen_detach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|129|236;CREATE FUNCTION|240|355;CREATE FUNCTION|359|585;CREATE FUNCTION|588|941;CREATE FUNCTION|944|1047;CREATE FUNCTION|1050|1177;CREATE FUNCTION|1180|1305;CREATE FUNCTION|1308|1447;CREATE FUNCTION|1450|1629;CREATE FUNCTION|1632|1877;CREATE FUNCTION|1920|2100;CREATE FUNCTION|2139|2241;CREATE FUNCTION|2244|2342;CREATE FUNCTION|2345|2437;CREATE FUNCTION|2440|2540;CREATE FUNCTION|2543|2644;CREATE FUNCTION|2686|2779;CREATE FUNCTION|2782|2873;CREATE FUNCTION|2922|3096;CREATE FUNCTION|3099|3200;CREATE FUNCTION|3203|3364;CREATE FUNCTION|3367|3473;CREATE FUNCTION|3476|3578;CREATE FUNCTION|3581|3683
+~lex d8398c516b544d24
+@951bdea293f7179b sql 108 test_aio--1.0.sql:7
+CREATE FUNCTION errno_from_string(sym text)
+RETURNS pg_catalog.int4 STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 567737d1b583a531
+@26828a61f72edf93 sql 116 test_aio--1.0.sql:12
+CREATE FUNCTION grow_rel(rel regclass, nblocks int)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 56ec9ab08bb2669e
+@5260fc36f5eb4384 sql 227 test_aio--1.0.sql:17
+CREATE FUNCTION modify_rel_block(rel regclass, blockno int,
+  zero bool DEFAULT false,
+  corrupt_header bool DEFAULT false,
+  corrupt_checksum bool DEFAULT false)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|226
+~lex c97e56d5f211beaa
+@a5349eda4fc71d7f sql 354 test_aio--1.0.sql:24
+CREATE FUNCTION read_rel_block_ll(
+    rel regclass,
+    blockno int,
+    nblocks int DEFAULT 1,
+    wait_complete bool DEFAULT true,
+    batchmode_enter bool DEFAULT false,
+    smgrreleaseall bool DEFAULT false,
+    batchmode_exit bool DEFAULT false,
+    zero_on_error bool DEFAULT false)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|353
+~lex db32b6ae0a678cbd
+@ee989605def654e3 sql 104 test_aio--1.0.sql:36
+CREATE FUNCTION evict_rel(rel regclass)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|103
+~lex 30e574b0663c0b9b
+@82c5aa4186f3a8ed sql 128 test_aio--1.0.sql:40
+CREATE FUNCTION invalidate_rel_block(rel regclass, blockno int)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 1df5f07bb1a83825
+@95cecb72eeab58bf sql 126 test_aio--1.0.sql:44
+CREATE FUNCTION buffer_create_toy(rel regclass, blockno int4)
+RETURNS pg_catalog.int4 STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex d2296b51868b70f9
+@a20f6fc6462df762 sql 140 test_aio--1.0.sql:48
+CREATE FUNCTION buffer_call_start_io(buffer int, for_input bool, wait bool)
+RETURNS pg_catalog.bool STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex b6dc3f378953b61b
+@3fd1587cb9e29ddd sql 180 test_aio--1.0.sql:52
+CREATE FUNCTION buffer_call_terminate_io(buffer int, for_input bool, succeed bool, io_error bool, release_aio bool)
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|179
+~lex 6d41d4434cfce8b3
+@42d085beef94186b sql 246 test_aio--1.0.sql:56
+CREATE FUNCTION read_buffers(rel regclass, startblock int4, nblocks int4, OUT blockoff int4, OUT blocknum int4, OUT io_reqd bool, OUT foreign_io bool, OUT nblocks int4, OUT buf int4[])
+RETURNS SETOF record STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|245
+~lex 6fc6b06263d3b920
+@4aeb07b0305af803 sql 181 test_aio--1.0.sql:63
+CREATE FUNCTION read_stream_for_blocks(rel regclass, blocks int4[], OUT blockoff int4, OUT blocknum int4, OUT buf int4)
+RETURNS SETOF record STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex 34b6390baf724d97
+@4a1e9b1876e0e73e sql 103 test_aio--1.0.sql:71
+CREATE FUNCTION handle_get_and_error()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex 3d0c66393ef14ad2
+@1ec0fda669ad7920 sql 99 test_aio--1.0.sql:75
+CREATE FUNCTION handle_get_twice()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|98
+~lex f9f23948f733c835
+@0831c12b6ecfde09 sql 93 test_aio--1.0.sql:79
+CREATE FUNCTION handle_get()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|92
+~lex 9508e63c94471c41
+@41367c54e32cd4cf sql 101 test_aio--1.0.sql:83
+CREATE FUNCTION handle_get_release()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex fad3b3378877e0d3
+@beff55e9d45b1f05 sql 102 test_aio--1.0.sql:87
+CREATE FUNCTION handle_release_last()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex c2af65d54139b546
+@fa774395488968b7 sql 94 test_aio--1.0.sql:95
+CREATE FUNCTION batch_start()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex 148aeee29bcb0f28
+@d2845a2fa7cf3161 sql 92 test_aio--1.0.sql:99
+CREATE FUNCTION batch_end()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|91
+~lex 61a02148d7d71736
+@bdcb8d2e0f958779 sql 175 test_aio--1.0.sql:108
+CREATE FUNCTION inj_io_completion_wait(pid int DEFAULT NULL, relfilenode oid DEFAULT NULL, blockno int4 DEFAULT NULL)
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|174
+~lex 9ffe90d19e796307
+@45705af5df2b36a5 sql 102 test_aio--1.0.sql:112
+CREATE FUNCTION inj_io_completion_continue()
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 980087268e71573e
+@d82d9f68c09763c9 sql 162 test_aio--1.0.sql:116
+CREATE FUNCTION inj_io_short_read_attach(result int, pid int DEFAULT NULL, relfilenode oid DEFAULT NULL)
+RETURNS pg_catalog.void
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex b7f52a4225342b98
+@5823559807964732 sql 107 test_aio--1.0.sql:120
+CREATE FUNCTION inj_io_short_read_detach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 5e60d7f672830cfc
+@0510caf969580981 sql 103 test_aio--1.0.sql:124
+CREATE FUNCTION inj_io_reopen_attach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex ad82cf43d92f5b4a
+@8a57e80ccbaaa7a5 sql 103 test_aio--1.0.sql:128
+CREATE FUNCTION inj_io_reopen_detach()
+RETURNS pg_catalog.void STRICT
+AS '$libdir/test_aio' LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex f2346af232d53706

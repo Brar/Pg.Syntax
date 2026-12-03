@@ -1,0 +1,115 @@
+#pgo v1 source=pg:contrib/btree_gist/btree_gist--1.8--1.9.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@99be76a7223a7417 sql 1577 btree_gist--1.8--1.9.sql:1 script
+/* contrib/btree_gist/btree_gist--1.8--1.9.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- Mark gist_inet_ops and gist_cidr_ops opclasses as non-default.
+-- This is the first step on the way to eventually removing them.
+--
+-- There's no SQL command for this, so fake it with a manual update on
+-- pg_opclass.
+--
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_opclass
+SET opcdefault = false
+WHERE opcmethod = (SELECT oid FROM pg_catalog.pg_am WHERE amname = 'gist') AND
+      opcname IN ('gist_inet_ops', 'gist_cidr_ops') AND
+      opcnamespace = my_schema::pg_catalog.regnamespace;
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+
+-- Fix parallel-safety markings overlooked in btree_gist--1.6--1.7.sql.
+ALTER FUNCTION gbt_bool_consistent(internal, bool, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_fetch(internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gbt_bool_same(gbtreekey2, gbtreekey2, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|355|1008;ALTER FUNCTION|1084|1173;ALTER FUNCTION|1175|1231;ALTER FUNCTION|1233|1286;ALTER FUNCTION|1288|1363;ALTER FUNCTION|1365|1432;ALTER FUNCTION|1434|1497;ALTER FUNCTION|1499|1575
+~lex 64290155f66603b4
+@a5a423cd607b52f8 sql 654 btree_gist--1.8--1.9.sql:13
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_opclass
+SET opcdefault = false
+WHERE opcmethod = (SELECT oid FROM pg_catalog.pg_am WHERE amname = 'gist') AND
+      opcname IN ('gist_inet_ops', 'gist_cidr_ops') AND
+      opcnamespace = my_schema::pg_catalog.regnamespace;
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|653
+~lex b6655008fa691bab
+@45d5c4eb10e8a111 sql 90 btree_gist--1.8--1.9.sql:34
+ALTER FUNCTION gbt_bool_consistent(internal, bool, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|89
+~lex 2732b16aca6b5f2b
+@d557aa0e0511b933 sql 57 btree_gist--1.8--1.9.sql:35
+ALTER FUNCTION gbt_bool_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 4c582da02233109e
+@da72ada5371e714d sql 54 btree_gist--1.8--1.9.sql:36
+ALTER FUNCTION gbt_bool_fetch(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 97156b8ad758a4ff
+@e203c5c1413f5ed7 sql 76 btree_gist--1.8--1.9.sql:37
+ALTER FUNCTION gbt_bool_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 53996f1242283e66
+@4a08efd12249f6d9 sql 68 btree_gist--1.8--1.9.sql:38
+ALTER FUNCTION gbt_bool_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 3616c652567747ac
+@8578a4a5a640704e sql 64 btree_gist--1.8--1.9.sql:39
+ALTER FUNCTION gbt_bool_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex d0e4a8410df70dbd
+@40c81ae1b8d3a705 sql 77 btree_gist--1.8--1.9.sql:40
+ALTER FUNCTION gbt_bool_same(gbtreekey2, gbtreekey2, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 89aa507f8e0bbe1c

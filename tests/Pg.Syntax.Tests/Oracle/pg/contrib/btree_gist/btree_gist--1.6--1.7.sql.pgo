@@ -1,0 +1,201 @@
+#pgo v1 source=pg:contrib/btree_gist/btree_gist--1.6--1.7.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a955d29cb8d22bf6 sql 2118 btree_gist--1.6--1.7.sql:1 script
+/* contrib/btree_gist/btree_gist--1.6--1.7.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- This upgrade scripts add support for bool.
+CREATE FUNCTION gbtreekey2_in(cstring)
+RETURNS gbtreekey2
+AS '$libdir/btree_gist', 'gbtreekey_in'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gbtreekey2_out(gbtreekey2)
+RETURNS cstring
+AS '$libdir/btree_gist', 'gbtreekey_out'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE TYPE gbtreekey2 (
+	INTERNALLENGTH = 2,
+	INPUT  = gbtreekey2_in,
+	OUTPUT = gbtreekey2_out
+);
+
+-- Define the GiST support methods
+CREATE FUNCTION gbt_bool_consistent(internal,bool,int2,oid,internal)
+RETURNS bool
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_compress(internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_fetch(internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_union(internal, internal)
+RETURNS gbtreekey2
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION gbt_bool_same(gbtreekey2, gbtreekey2, internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+
+-- Create the operator class
+CREATE OPERATOR CLASS gist_bool_ops
+DEFAULT FOR TYPE bool USING gist
+AS
+	OPERATOR	1	<  ,
+	OPERATOR	2	<= ,
+	OPERATOR	3	=  ,
+	OPERATOR	4	>= ,
+	OPERATOR	5	>  ,
+	OPERATOR	6	<> ,
+	FUNCTION	1	gbt_bool_consistent (internal, bool, int2, oid, internal),
+	FUNCTION	2	gbt_bool_union (internal, internal),
+	FUNCTION	3	gbt_bool_compress (internal),
+	FUNCTION	4	gbt_decompress (internal),
+	FUNCTION	5	gbt_bool_penalty (internal, internal, internal),
+	FUNCTION	6	gbt_bool_picksplit (internal, internal),
+	FUNCTION	7	gbt_bool_same (gbtreekey2, gbtreekey2, internal),
+	FUNCTION	9   gbt_bool_fetch (internal),
+	STORAGE		gbtreekey2;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|174|313;CREATE FUNCTION|316|457;CREATE TYPE|460|557;CREATE FUNCTION|595|728;CREATE FUNCTION|731|843;CREATE FUNCTION|846|955;CREATE FUNCTION|958|1087;CREATE FUNCTION|1090|1213;CREATE FUNCTION|1216|1337;CREATE FUNCTION|1340|1472;CREATE OPERATOR CLASS|1504|2116
+~lex b223fb690532069d
+@8bd8458e847b1c7c sql 140 btree_gist--1.6--1.7.sql:7
+CREATE FUNCTION gbtreekey2_in(cstring)
+RETURNS gbtreekey2
+AS '$libdir/btree_gist', 'gbtreekey_in'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex 4ab4f8279284f370
+@02f17fc36c1ff73a sql 142 btree_gist--1.6--1.7.sql:12
+CREATE FUNCTION gbtreekey2_out(gbtreekey2)
+RETURNS cstring
+AS '$libdir/btree_gist', 'gbtreekey_out'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 65905fc9c98cde88
+@463ae953c0f5f075 sql 98 btree_gist--1.6--1.7.sql:17
+CREATE TYPE gbtreekey2 (
+	INTERNALLENGTH = 2,
+	INPUT  = gbtreekey2_in,
+	OUTPUT = gbtreekey2_out
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|97
+~lex f434018c2becdfd6
+@ab8393bdabc10476 sql 134 btree_gist--1.6--1.7.sql:24
+CREATE FUNCTION gbt_bool_consistent(internal,bool,int2,oid,internal)
+RETURNS bool
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|133
+~lex 9004471c0ff55ca2
+@8a362da9f4b9d1a8 sql 113 btree_gist--1.6--1.7.sql:29
+CREATE FUNCTION gbt_bool_compress(internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 27155a8b699146aa
+@5a070cddcd8b0ae0 sql 110 btree_gist--1.6--1.7.sql:34
+CREATE FUNCTION gbt_bool_fetch(internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex ab214c8e50077921
+@ce066963508bd2c4 sql 130 btree_gist--1.6--1.7.sql:39
+CREATE FUNCTION gbt_bool_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|129
+~lex 3c86f20873265305
+@1adf9751e0ddc1e6 sql 124 btree_gist--1.6--1.7.sql:44
+CREATE FUNCTION gbt_bool_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 14f8e536f695b0b7
+@010f16298105e2d6 sql 122 btree_gist--1.6--1.7.sql:49
+CREATE FUNCTION gbt_bool_union(internal, internal)
+RETURNS gbtreekey2
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex c9cc1b24e717c4fa
+@855dd8ddde84970b sql 133 btree_gist--1.6--1.7.sql:54
+CREATE FUNCTION gbt_bool_same(gbtreekey2, gbtreekey2, internal)
+RETURNS internal
+AS '$libdir/btree_gist'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex 15c7677554c30bbc
+@ae878ac980dce98a sql 613 btree_gist--1.6--1.7.sql:60
+CREATE OPERATOR CLASS gist_bool_ops
+DEFAULT FOR TYPE bool USING gist
+AS
+	OPERATOR	1	<  ,
+	OPERATOR	2	<= ,
+	OPERATOR	3	=  ,
+	OPERATOR	4	>= ,
+	OPERATOR	5	>  ,
+	OPERATOR	6	<> ,
+	FUNCTION	1	gbt_bool_consistent (internal, bool, int2, oid, internal),
+	FUNCTION	2	gbt_bool_union (internal, internal),
+	FUNCTION	3	gbt_bool_compress (internal),
+	FUNCTION	4	gbt_decompress (internal),
+	FUNCTION	5	gbt_bool_penalty (internal, internal, internal),
+	FUNCTION	6	gbt_bool_picksplit (internal, internal),
+	FUNCTION	7	gbt_bool_same (gbtreekey2, gbtreekey2, internal),
+	FUNCTION	9   gbt_bool_fetch (internal),
+	STORAGE		gbtreekey2;
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|612
+~lex ceda726609e0aef9

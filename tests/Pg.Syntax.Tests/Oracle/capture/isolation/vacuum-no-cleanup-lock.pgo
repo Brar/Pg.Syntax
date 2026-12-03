@@ -1,0 +1,107 @@
+#pgo v1 source=capture:isolation/vacuum-no-cleanup-lock
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d0b740a78990d1a7 sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176679,176680,176681,176682}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 6ce87d5430627f48
+@36dfa556607b8581 sql 189 control connection top:2
+
+  CREATE TABLE smalltbl AS SELECT i AS id, 't'::name AS t FROM generate_series(1,20) i;
+  ALTER TABLE smalltbl SET (autovacuum_enabled = off);
+  ALTER TABLE smalltbl ADD PRIMARY KEY (id);
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|3|87;ALTER TABLE|91|142;ALTER TABLE|146|187
+~lex 4503e9b855e8b90d
+@d932226acea48727 sql 28 control connection top:3
+
+  VACUUM ANALYZE smalltbl;
+
+=ok
+~by pg
+~stmts VACUUM|3|26
+~lex f767c404f90e7d1e
+@e28f2b32afc00dd7 sql 24 control connection top:4
+
+  DROP TABLE smalltbl;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|22
+~lex 11457dac531b1a15
+@ecf30ea4e9091b9f sql 89 pinholder top:1
+
+  BEGIN;
+  DECLARE c1 CURSOR FOR SELECT 1 AS dummy FROM smalltbl;
+  FETCH NEXT FROM c1;
+
+=ok
+~by pg
+~stmts BEGIN|3|8;DECLARE CURSOR|12|65;FETCH|69|87
+~lex 3636c5f72f0fb81e
+@b7f6c8649bb6bcad sql 11 pinholder top:2
+
+  COMMIT;
+
+=ok
+~by pg
+~stmts COMMIT|3|9
+~lex 6d8d88efdee82b6a
+@917ff242f3207c25 sql 58 dml top:1
+
+  INSERT INTO smalltbl SELECT max(id) + 1 FROM smalltbl;
+
+=ok
+~by pg
+~stmts INSERT|3|56
+~lex bab429911409ae88
+@0ca1debe44e9303c sql 67 dml top:4
+
+  DELETE FROM smalltbl WHERE id = (SELECT min(id) FROM smalltbl);
+
+=ok
+~by pg
+~stmts DELETE|3|65
+~lex 3b3ac7c61277e42e
+@f0546a82b3958108 sql 51 dml top:10
+SELECT id FROM smalltbl WHERE id = 3 FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 3e257aa3ca499cc9
+@ed7e168bf875dc24 sql 41 dml_other top:3
+UPDATE smalltbl SET t = 'u' WHERE id = 3;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 27e5d93e73b7a8bb
+@28efe535c256dc48 sql 77 vacuumer top:1
+
+  SET vacuum_freeze_min_age = 0;
+  SET vacuum_multixact_freeze_min_age = 0;
+
+=ok
+~by pg
+~stmts SET|3|32;SET|36|75
+~lex ff8414379d9a4099
+@ac2cf2ada610f73f sql 78 vacuumer top:2
+
+  SELECT relpages, reltuples FROM pg_class WHERE oid = 'smalltbl'::regclass;
+
+=ok
+~by pg
+~stmts SELECT|3|76
+~lex 669d16dc9ddc5dc4
+@3a2829ca9a088980 sql 20 vacuumer top:3
+
+  VACUUM smalltbl;
+
+=ok
+~by pg
+~stmts VACUUM|3|18
+~lex 0c9151903679c634

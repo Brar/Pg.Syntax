@@ -1,0 +1,58 @@
+#pgo v1 source=capture:isolation/fk-fastpath-null-key
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ef04ddaba19dcdf8 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176239,176240}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 72d995d28de6011c
+@ac2ca25e5fc0c16c sql 147 control connection top:2
+
+  CREATE TABLE pktable (u int UNIQUE, c int);
+  CREATE TABLE fktable (a int REFERENCES pktable (u));
+  INSERT INTO pktable VALUES (5, 1), (6, 2);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|45;CREATE TABLE|49|100;INSERT|104|145
+~lex 17e791abb37a5008
+@1b4633b4371e3d35 sql 32 control connection top:3
+
+  DROP TABLE fktable, pktable;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|30
+~lex 3348342440749f22
+@bf265dbea1b8e505 sql 40 s1 top:2
+UPDATE pktable SET u = NULL WHERE u = 5;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex 5d0caf09ad4de26e
+@6a199ae1be69ddb8 sql 94 s1 nested:3
+SELECT 1 FROM ONLY "public"."pktable" x WHERE "u" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 2bbdf6bc11c8d3a1
+@67fb01c36cb1e9ed sql 94 s1 nested:4
+SELECT 1 FROM ONLY "public"."fktable" x WHERE $1 OPERATOR(pg_catalog.=) "a" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex c343ea15acec2309
+@b630b4878d59a5ac sql 31 s2 top:1
+INSERT INTO fktable VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 52509e31e3bb9cf7
+@0b50462e593d9a80 sql 36 s2 top:2
+INSERT INTO fktable VALUES (5), (6);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex f73a355cd8b537ca

@@ -1,0 +1,3282 @@
+#pgo v1 source=capture:pg_regress/strings
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cad136da8072ab5d sql 77 top:1
+SELECT 'first line'
+' - next line'
+	' - third line'
+	AS "Three lines to one";
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 838663c0a7bac25c
+@8505ace71070a467 sql 132 top:2
+SELECT 'first line'
+' - next line' /* this comment is not allowed here */
+' - third line'
+	AS "Illegal comment within continuation";
+=err 42601 75 syntax error at or near "' - third line'"
+~by pg
+~lex 8e89a4b19d88d2ec
+~src scanner_yyerror
+@d8ed3210e0dabdc7 sql 50 top:3
+SELECT U&'d\0061t\+000061' AS U&"d\0061t\+000061";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 2b93448a511a1d25 aa925bb3db452a24
+@8baf080ea7b22d28 sql 74 top:4
+SELECT U&'d!0061t\+000061' UESCAPE '!' AS U&"d*0061t\+000061" UESCAPE '*';
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0a4c138b168e881b ca9621f124a38072
+@8eac8c8785dde175 sql 25 top:5
+SELECT U&'a\\b' AS "a\b";
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c9569d8878bc82d2 1e4146bb9af41ee8
+@2e9d04d34d09d369 sql 38 top:6
+SELECT U&' \' UESCAPE '!' AS "tricky";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex c2365643a02ae0c6 e4a1db76c7b536bd
+@6f958a27d1c4445d sql 37 top:7
+SELECT 'tricky' AS U&"\" UESCAPE '!';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e8e9ce7f431baf65 a3d8e0db9500e545
+@29b13522bc51ae82 sql 23 top:8
+SELECT U&'wrong: \061';
+=err 42601 18 invalid Unicode escape
+=hint Unicode escapes must be \\XXXX or \\+XXXXXX.
+~by pg
+~lex 378be4020a6825c0 bdec8c2d4fab3526
+~src str_udeescape
+@dcde002e6808d1ee sql 25 top:9
+SELECT U&'wrong: \+0061';
+=err 42601 18 invalid Unicode escape
+=hint Unicode escapes must be \\XXXX or \\+XXXXXX.
+~by pg
+~lex 0d06cd9a6d1b5c7f bdec8c2d4fab3526
+~src str_udeescape
+@e5c1013840aebd5b sql 34 top:10
+SELECT U&'wrong: +0061' UESCAPE +;
+=err 42601 33 UESCAPE must be followed by a simple string literal at or near "+"
+~by pg
+~lex dcbc4866546db7d0 7edb81620fa8ad27
+~src scanner_yyerror
+@3cdf4f215fccfffa sql 36 top:11
+SELECT U&'wrong: +0061' UESCAPE '+';
+=err 42601 33 invalid Unicode escape character at or near "'+'"
+~by pg
+~lex debbf66c6fb1c539 2a152487f6dde89a
+~src scanner_yyerror
+@a29014add7e872ea sql 24 top:12
+SELECT U&'wrong: \db99';
+=err 42601 23 invalid Unicode surrogate pair
+~by pg
+~lex de1c3f2838345666 2c05eb881122ff42
+~src str_udeescape
+@b259597fb838e230 sql 26 top:13
+SELECT U&'wrong: \db99xy';
+=err 42601 23 invalid Unicode surrogate pair
+~by pg
+~lex 0a97206a97f72cfb 2c05eb881122ff42
+~src str_udeescape
+@2e1443e7eac20218 sql 26 top:14
+SELECT U&'wrong: \db99\\';
+=err 42601 23 invalid Unicode surrogate pair
+~by pg
+~lex 520ca2f9286a9feb 2c05eb881122ff42
+~src str_udeescape
+@f0c443340c6beac3 sql 29 top:15
+SELECT U&'wrong: \db99\0061';
+=err 42601 23 invalid Unicode surrogate pair
+~by pg
+~lex f32432e12f2f8128 2c05eb881122ff42
+~src str_udeescape
+@c04ed0cf3e0a8bfb sql 35 top:16
+SELECT U&'wrong: \+00db99\+000061';
+=err 42601 26 invalid Unicode surrogate pair
+~by pg
+~lex a8f42c14ba6c535b cbec98a0eb0cf986
+~src str_udeescape
+@1ffb5919e0d24f86 sql 27 top:17
+SELECT U&'wrong: \+2FFFFF';
+=err 42601 18 invalid Unicode escape value
+~by pg
+~lex 8cdb68f73fa4fa51 0c12dfb6ad2ad653
+~src check_unicode_value
+@29babed89e44f35f sql 39 top:18
+SELECT E'd\u0061t\U00000061' AS "data";
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6303cf24edaa9719
+@32fffa194e2f4b91 sql 24 top:19
+SELECT E'a\\b' AS "a\b";
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 6b3bb4ce04a7d577
+@d1ff692585cf6881 sql 23 top:20
+SELECT E'wrong: \u061';
+=err 22025 17 invalid Unicode escape
+=hint Unicode escapes must be \\uXXXX or \\UXXXXXXXX.
+~by pg
+~lex c76dfd8cc41f20bc
+~src core_yylex
+@63042815d9fd0e62 sql 24 top:21
+SELECT E'wrong: \U0061';
+=err 22025 17 invalid Unicode escape
+=hint Unicode escapes must be \\uXXXX or \\UXXXXXXXX.
+~by pg
+~lex c76dfd8cc41f20bc
+~src core_yylex
+@d4691496c14468f7 sql 24 top:22
+SELECT E'wrong: \udb99';
+=err 42601 23 invalid Unicode surrogate pair at or near "'"
+~by pg
+~lex 16ef5d5d9fc5b87e
+~src scanner_yyerror
+@f4ebe5f57fcf6651 sql 26 top:23
+SELECT E'wrong: \udb99xy';
+=err 42601 23 invalid Unicode surrogate pair at or near "x"
+~by pg
+~lex 8d2329ab21634eff
+~src scanner_yyerror
+@65ed2cedda881258 sql 26 top:24
+SELECT E'wrong: \udb99\\';
+=err 42601 23 invalid Unicode surrogate pair at or near "\\"
+~by pg
+~lex 3e61dc214091901c
+~src scanner_yyerror
+@b9b75e396b7f8d59 sql 30 top:25
+SELECT E'wrong: \udb99\u0061';
+=err 42601 23 invalid Unicode surrogate pair at or near "\\u0061"
+~by pg
+~lex 271f033db706bef0
+~src scanner_yyerror
+@10a1f71c42d65f86 sql 38 top:26
+SELECT E'wrong: \U0000db99\U00000061';
+=err 42601 27 invalid Unicode surrogate pair at or near "\\U00000061"
+~by pg
+~lex 5e4c2c3272e80755
+~src scanner_yyerror
+@909a12412a697144 sql 28 top:27
+SELECT E'wrong: \U002FFFFF';
+=err 42601 17 invalid Unicode escape value at or near "\\U002FFFFF"
+~by pg
+~lex 47e64f74e5a0c807
+~src scanner_yyerror
+@e28ae7ee0d45cd70 sql 39 top:28
+SET standard_conforming_strings TO off;
+=ok
+~by pg
+~stmts SET|0|38
+~lex c14117f6f46b0a16
+@dcc3aa0e7252b958 sql 38 top:29
+SET standard_conforming_strings TO on;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 5625e9e592d455dc
+@a324fb1915566d54 sql 34 top:30
+RESET standard_conforming_strings;
+=ok
+~by pg
+~stmts RESET|0|33
+~lex 771a89e4c121ebd2
+@77e8c5a56594a51a sql 29 top:32
+SELECT E'\\xDeAdBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 52411294f59c96aa
+@22690e4a6dd0fe43 sql 34 top:33
+SELECT E'\\x De Ad Be Ef '::bytea;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 5a7ce5376c5b1682
+@63afdd79347c52e1 sql 28 top:34
+SELECT E'\\xDeAdBeE'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 8b1a92798ab07cd4
+@c90337a8e4891fc1 sql 29 top:35
+SELECT E'\\xDeAdBeEx'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 5b868ede843c164c
+@87e7fbf5adcaedab sql 29 top:36
+SELECT E'\\xDe00BeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex e9e92a8c75a5c631
+@63f5eb8d4cf88099 sql 26 top:37
+SELECT E'DeAdBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 31bbf923fa5ee836
+@fe92e5f9cd657b9c sql 30 top:38
+SELECT E'De\\000dBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex a024787a386bdd80
+@c772a684488b552a sql 29 top:39
+SELECT E'De\123dBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex d0d174bdbb3577e9
+@17bce9f817607c86 sql 30 top:40
+SELECT E'De\\123dBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 365cbdeca623a3b9
+@342507bd1d546d5d sql 30 top:41
+SELECT E'De\\678dBeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 93d7133acccb4c0b
+@dc229e01b8eb1c93 sql 30 top:42
+SELECT E'DeAd\\\\BeEf'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex e70301d2269c720d
+@884c417802981fd0 sql 26 top:43
+SELECT reverse(''::bytea);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex ced0d74ddd427e22
+@f3553b0b26a153af sql 30 top:44
+SELECT reverse('\xaa'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 3bb1b62d5803d126
+@d1e1d5ef344084e3 sql 32 top:45
+SELECT reverse('\xabcd'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex b449b182399074e3
+@c6abd03a7e809250 sql 40 top:46
+SELECT ('\x' || repeat(' ', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex ab79ecd0edc46edc
+@27568caf91d66551 sql 40 top:47
+SELECT ('\x' || repeat('!', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 1e9348bb0f7596c5
+@f8954b712dccc626 sql 40 top:48
+SELECT ('\x' || repeat('/', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8d88ff0c8d269dfc
+@bace6c32b7fd8372 sql 40 top:49
+SELECT ('\x' || repeat('0', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex ec81610cb2df777d
+@1f9f0f53062f4ff2 sql 40 top:50
+SELECT ('\x' || repeat('9', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 19aa40553a229f78
+@f72dd3ac6e37ec35 sql 40 top:51
+SELECT ('\x' || repeat(':', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f893fbd3f9e1b1f1
+@d25cfd382facbd42 sql 40 top:52
+SELECT ('\x' || repeat('@', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex b80658cc1d5d89ec
+@6c64895114e0cea9 sql 40 top:53
+SELECT ('\x' || repeat('A', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex e0abb956f25d0359
+@b933c4686c613706 sql 40 top:54
+SELECT ('\x' || repeat('F', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 204285eac517d7fc
+@43a0dca36459363f sql 40 top:55
+SELECT ('\x' || repeat('G', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 40f5a31d19161a64
+@50cfb20c4924e9ed sql 40 top:56
+SELECT ('\x' || repeat('`', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d8dd339110a56db8
+@6f1a942b5b440f50 sql 40 top:57
+SELECT ('\x' || repeat('a', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex e7d34b6efd18fc3e
+@e5d24d7807c6a854 sql 40 top:58
+SELECT ('\x' || repeat('f', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex b3a37c520e5392af
+@1f58261a619b4204 sql 40 top:59
+SELECT ('\x' || repeat('g', 32))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 0bda1e90d40d6ec5
+@07e0b3017cd0a1e1 sql 40 top:60
+SELECT ('\x' || repeat('~', 34))::bytea;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex bb59beb1c402d72d
+@b48ce4564a0f810d sql 49 top:69
+SELECT pg_input_is_valid(E'\\xDeAdBeE', 'bytea');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 4dcb73e7ab5d4c7a
+@63a91b94c9269523 sql 58 top:71
+SELECT * FROM pg_input_error_info(E'\\xDeAdBeE', 'bytea');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex e2d13c92f8306016
+@93a26093ea4cb39f sql 59 top:73
+SELECT * FROM pg_input_error_info(E'\\xDeAdBeEx', 'bytea');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 4608a147230e87b3
+@27ce9388bf485198 sql 58 top:75
+SELECT * FROM pg_input_error_info(E'foo\\99bar', 'bytea');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 869e12f2d0350cb7
+@14551a5a8eae8ebc sql 54 top:77
+SELECT CAST(f1 AS text) AS "text(char)" FROM CHAR_TBL;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b53fdf221582345e
+@676a962b57fa343e sql 60 top:78
+SELECT CAST(f1 AS text) AS "text(varchar)" FROM VARCHAR_TBL;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 1447e5595a89593f
+@8b2005fd9021b9cb sql 54 top:79
+SELECT CAST(name 'namefield' AS text) AS "text(name)";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1f44ad1c0c82ae0c
+@806f8c1eaf48dad9 sql 58 top:80
+SELECT CAST(f1 AS char(10)) AS "char(text)" FROM TEXT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex c1d5e78c164196f1
+@2aea37668d1a7fe2 sql 58 top:81
+SELECT CAST(f1 AS char(20)) AS "char(text)" FROM TEXT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 8644704590e4a5f7
+@6adc93dfa4f3e134 sql 64 top:82
+SELECT CAST(f1 AS char(10)) AS "char(varchar)" FROM VARCHAR_TBL;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ae97bcffeccc9824
+@dde6b483d1c6400e sql 58 top:83
+SELECT CAST(name 'namefield' AS char(10)) AS "char(name)";
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex d8ed1ff880d2ae8b
+@4c8cfe95f128bd66 sql 60 top:84
+SELECT CAST(f1 AS varchar) AS "varchar(text)" FROM TEXT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 1022325a5843c5d0
+@066c9db6fef948cf sql 60 top:85
+SELECT CAST(f1 AS varchar) AS "varchar(char)" FROM CHAR_TBL;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 23a1f9718e9d5ded
+@1a0b0f1804e35407 sql 60 top:86
+SELECT CAST(name 'namefield' AS varchar) AS "varchar(name)";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex f4eba9eed77b77bd
+@d40e3fa99ceb7e47 sql 83 top:87
+SELECT TRIM(BOTH FROM '  bunch o blanks  ') = 'bunch o blanks' AS "bunch o blanks";
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex c0295e1b66629ab5
+@4a3af6b7cc421fe5 sql 90 top:88
+SELECT TRIM(LEADING FROM '  bunch o blanks  ') = 'bunch o blanks  ' AS "bunch o blanks  ";
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 67caf3d473e193e9
+@34b763884d05cb7a sql 91 top:89
+SELECT TRIM(TRAILING FROM '  bunch o blanks  ') = '  bunch o blanks' AS "  bunch o blanks";
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 582d7bad5fbd511c
+@c80f28ce4ae4f96b sql 72 top:90
+SELECT TRIM(BOTH 'x' FROM 'xxxxxsome Xsxxxxx') = 'some Xs' AS "some Xs";
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex c88a343a971b0e7f
+@633d98e62d65b5e7 sql 65 top:91
+SELECT SUBSTRING('1234567890' FROM 3) = '34567890' AS "34567890";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex cc8bace68a1a6fcb
+@d6daca7f94e5a275 sql 61 top:92
+SELECT SUBSTRING('1234567890' FROM 4 FOR 3) = '456' AS "456";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 685da387ca442279
+@33274373d396288e sql 60 top:93
+SELECT SUBSTRING('string' FROM 2 FOR 2147483646) AS "tring";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 6d21c7681743682a
+@81aa67867c7b6399 sql 63 top:94
+SELECT SUBSTRING('string' FROM -10 FOR 2147483646) AS "string";
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 3bbf20882279711f
+@7ff18acea859b88b sql 63 top:95
+SELECT SUBSTRING('string' FROM -10 FOR -2147483646) AS "error";
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 98b633c64542af11
+@fee7535ac421e63a sql 70 top:96
+SELECT SUBSTRING('abcdefg' SIMILAR 'a#"(b_d)#"%' ESCAPE '#') AS "bcd";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 47854db781786979
+@2f80c5aa2290133b sql 64 top:97
+SELECT SUBSTRING('abcdefg' FROM 'a#"(b_d)#"%' FOR '#') AS "bcd";
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 9607871b2b021b1e
+@b1fb3be5b334ffd7 sql 78 top:98
+SELECT SUBSTRING('abcdefg' SIMILAR '#"(b_d)#"%' ESCAPE '#') IS NULL AS "True";
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e17d0f82e504b900
+@a5327ec68b565b3f sql 70 top:99
+SELECT SUBSTRING('abcdefg' SIMILAR '%' ESCAPE NULL) IS NULL AS "True";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 0c63f7b0e0bb1a0a
+@d568a69fa93e46c9 sql 64 top:100
+SELECT SUBSTRING(NULL SIMILAR '%' ESCAPE '#') IS NULL AS "True";
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 863c9e1cfa1ffa59
+@8ea3a417864a02c9 sql 70 top:101
+SELECT SUBSTRING('abcdefg' SIMILAR NULL ESCAPE '#') IS NULL AS "True";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f344a096aee9f43f
+@c7b940b4abec2faa sql 68 top:102
+SELECT SUBSTRING('abcdefg' SIMILAR 'a#"%#"g' ESCAPE '#') AS "bcdef";
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 571c86fba073090f
+@da9df71e91e77e49 sql 72 top:103
+SELECT SUBSTRING('abcdefg' SIMILAR 'a*#"%#"g*' ESCAPE '#') AS "abcdefg";
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex dc3084b3271a8515
+@61f6a11196e3d2fc sql 70 top:104
+SELECT SUBSTRING('abcdefg' SIMILAR 'a|b#"%#"g' ESCAPE '#') AS "bcdef";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex abf11aa79a73ef36
+@d3fc03dec24480ac sql 70 top:105
+SELECT SUBSTRING('abcdefg' SIMILAR 'a#"%#"x|g' ESCAPE '#') AS "bcdef";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9d5b236f237b76c0
+@fa8fb9acf7d08748 sql 71 top:106
+SELECT SUBSTRING('abcdefg' SIMILAR 'a#"%|ab#"g' ESCAPE '#') AS "bcdef";
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 737a816c0600d011
+@4bea1ccf8c8201a5 sql 73 top:107
+SELECT SUBSTRING('abcdefg' SIMILAR 'a*#"%#"g*#"x' ESCAPE '#') AS "error";
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 2606cbae2dcf4ef1
+@e3d995374cc5acd0 sql 67 top:108
+SELECT SUBSTRING('abcdefg' SIMILAR 'a#"%g' ESCAPE '#') AS "bcdefg";
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 6e692117d415bf99
+@997e5134dfefa94f sql 66 top:109
+SELECT SUBSTRING('abcdefg' SIMILAR 'a%g' ESCAPE '#') AS "abcdefg";
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 4ddc1e67fbd91b6c
+@fdbf8643f8220ed4 sql 48 top:110
+SELECT SUBSTRING('abcdefg' FROM 'c.e') AS "cde";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 6ef90c854b62ae83
+@a944e3ea13449e5b sql 51 top:111
+SELECT SUBSTRING('abcdefg' FROM 'b(.*)f') AS "cde";
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 2140fe44a2d171eb
+@4736ed53fbc39c2d sql 54 top:112
+SELECT SUBSTRING('foo' FROM 'foo(bar)?') IS NULL AS t;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 323b79e9d745f46e
+@dc522ae12a3c0151 sql 44 top:113
+SELECT 'abcdefg' SIMILAR TO '_bcd%' AS true;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 949cf346835136f3
+@c665ccb31e032522 sql 44 top:114
+SELECT 'abcdefg' SIMILAR TO 'bcd%' AS false;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 70c659129b1bec0a
+@60c6551f63d126ef sql 57 top:115
+SELECT 'abcdefg' SIMILAR TO '_bcd#%' ESCAPE '#' AS false;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex dbb56810237de708
+@f54936306ca38a77 sql 54 top:116
+SELECT 'abcd%' SIMILAR TO '_bcd#%' ESCAPE '#' AS true;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1bf4da2b66dcc18c
+@240e135ea8de4396 sql 46 top:117
+SELECT 'abcdefg' SIMILAR TO '_bcd\%' AS false;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 54012a8957a6045d
+@a2d6ccd67cfe32a4 sql 56 top:118
+SELECT 'abcd\efg' SIMILAR TO '_bcd\%' ESCAPE '' AS true;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7f27b10e1bc9090d
+@aac2d55f3d48ff99 sql 56 top:119
+SELECT 'abcdefg' SIMILAR TO '_bcd%' ESCAPE NULL AS null;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex c5371a45796ada6d
+@53c411d06ea0bd21 sql 58 top:120
+SELECT 'abcdefg' SIMILAR TO '_bcd#%' ESCAPE '##' AS error;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex bf46efc577427d5f
+@51eeeaf6fd823f93 sql 81 top:121
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '_[_[:alpha:]_]_';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 33807ab384b091b0
+@3884c0bb3abb50ae sql 81 top:122
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '%[%[:alnum:]%]%';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 8c303072f8408b64
+@9cf8de5bf5f97e1b sql 81 top:123
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '.[.[:alnum:].].';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 5f463a84571e4d91
+@159d6fe487e6d4fa sql 81 top:124
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '$[$[:alnum:]$]$';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex a57a334fde5c778c
+@f49f55f1ffc44d20 sql 83 top:125
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '()[([:alnum:](]()';
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex bdec661d2482a066
+@d75a75d9c7267a4a sql 103 top:126
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '^[^[:alnum:]^[^^][[^^]][\^][[\^]]\^]^';
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 671944d9dbc2fb35
+@36bce3236f86d0d7 sql 80 top:127
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '[]%][^]%][^%]%';
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 9a6990ca43c02a9f
+@5f429251d5995bb1 sql 71 top:128
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '[^^]^';
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 71c67bc013b4c394
+@0e88ac30d2f0d6aa sql 82 top:129
+EXPLAIN (COSTS OFF) SELECT * FROM TEXT_TBL WHERE f1 SIMILAR TO '[|a]%' ESCAPE '|';
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 048116108b7af703
+@d82fc68cc5ff6320 sql 83 top:130
+SELECT regexp_replace('1112223333', E'(\\d{3})(\\d{3})(\\d{4})', E'(\\1) \\2-\\3');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex d7305558deccd556
+@7ffb5dec3832015d sql 63 top:131
+SELECT regexp_replace('foobarrbazz', E'(.)\\1', E'X\\&Y', 'g');
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 2a750e715f5d023b
+@e507ec4298284ff2 sql 64 top:132
+SELECT regexp_replace('foobarrbazz', E'(.)\\1', E'X\\\\Y', 'g');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex d050d31093899121
+@e9af17c65c9c034b sql 63 top:133
+SELECT regexp_replace('foobarrbazz', E'(.)\\1', E'X\\Y\\1Z\\');
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex adb6e7cf7e4385c8
+@e1f7a653c7c07b8e sql 63 top:134
+SELECT regexp_replace('AAA   BBB   CCC   ', E'\\s+', ' ', 'g');
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 62318b16d4a152f2
+@07a69a93176328cf sql 46 top:135
+SELECT regexp_replace('AAA', '^|$', 'Z', 'g');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3f980b0a39c02615
+@91d80c7d95d05bf4 sql 50 top:136
+SELECT regexp_replace('AAA aaa', 'A+', 'Z', 'gi');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex c0d741d1d7f7e0b0
+@7721b116f7c2d58c sql 49 top:137
+SELECT regexp_replace('AAA aaa', 'A+', 'Z', 'z');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b89d3ff2957b7861
+@ec121b100db0dbb9 sql 68 top:138
+SELECT regexp_replace('A PostgreSQL function', 'A|e|i|o|u', 'X', 1);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 31495420b1bcacce
+@e7aefada59ab30bb sql 71 top:139
+SELECT regexp_replace('A PostgreSQL function', 'A|e|i|o|u', 'X', 1, 2);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex da0eb72c2d41b7a2
+@a29e6a11f40f20d9 sql 76 top:140
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 0, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex f1d1ad117f586515
+@f676b72ea9b2be73 sql 76 top:141
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 1, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 03b2aa49980eb28b
+@0e054c1666175bde sql 76 top:142
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 2, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 58f2aa0530d110ce
+@973b27cb6eeebbc4 sql 76 top:143
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 3, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 0250513b2689fb0a
+@f60dc5c75f96affa sql 76 top:144
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 9, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 56f58aa603a3a724
+@c800f75fae56be48 sql 76 top:145
+SELECT regexp_replace('A PostgreSQL function', 'A|e|i|o|u', 'X', 7, 0, 'i');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 042b072841d52e02
+@83d7092a7f7f7a67 sql 76 top:146
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, 1, 'g');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 0309cb97926a1790
+@724bdd2b03b3682c sql 77 top:147
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', -1, 0, 'i');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex f67d699e0641b048
+@07f261d5ee160f91 sql 77 top:148
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', 1, -1, 'i');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex ec58fc33f5c50b82
+@03fe40aec8b50e16 sql 70 top:149
+SELECT regexp_replace('A PostgreSQL function', 'a|e|i|o|u', 'X', '1');
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f557835be94fa5e3
+@267055c097f5ab9a sql 48 top:150
+SELECT regexp_count('123123123123123', '(12)3');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex c91f2796b8d37eee
+@740435175d8f4df0 sql 46 top:151
+SELECT regexp_count('123123123123', '123', 1);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3e3762b51be143ff
+@840741814f51ac40 sql 46 top:152
+SELECT regexp_count('123123123123', '123', 3);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex d3da671671e996fa
+@02a9ce9286260d3c sql 47 top:153
+SELECT regexp_count('123123123123', '123', 33);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex e6abff5204b93597
+@accaee343b885c7e sql 50 top:154
+SELECT regexp_count('ABCABCABCABC', 'Abc', 1, '');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex e8bfe948222e43d6
+@c79668c0aecc0791 sql 51 top:155
+SELECT regexp_count('ABCABCABCABC', 'Abc', 1, 'i');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 8bea66ec97061737
+@c03832df5b53cd43 sql 46 top:156
+SELECT regexp_count('123123123123', '123', 0);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex a751f4aec4ebc936
+@153e469fddf0d93e sql 47 top:157
+SELECT regexp_count('123123123123', '123', -3);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 273405fb0db27822
+@e791201941b68d2d sql 46 top:158
+SELECT regexp_like('Steven', '^Ste(v|ph)en$');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 01695b367b8e148b
+@e50c05a8cb07770f sql 50 top:159
+SELECT regexp_like('a'||CHR(10)||'d', 'a.d', 'n');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex c752c70ba2be71d9
+@84459e97a481ca3d sql 50 top:160
+SELECT regexp_like('a'||CHR(10)||'d', 'a.d', 's');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 43b96bdf8affc245
+@f0887d50a55bff31 sql 42 top:161
+SELECT regexp_like('abc', ' a . c ', 'x');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex a665a7a8e9514b0e
+@b1f69bff8c04fdff sql 38 top:162
+SELECT regexp_like('abc', 'a.c', 'g');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 2a97fbda274ecad4
+@873fa75512f5b989 sql 40 top:163
+SELECT regexp_instr('abcdefghi', 'd.f');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 6b42cd3ba5296416
+@5ef9c8a5ba1f7367 sql 40 top:164
+SELECT regexp_instr('abcdefghi', 'd.q');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex ffbb38a2ada5c7ba
+@4723c2cf3c635232 sql 40 top:165
+SELECT regexp_instr('abcabcabc', 'a.c');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex a58004d56c59af50
+@80c26b2437a30d48 sql 43 top:166
+SELECT regexp_instr('abcabcabc', 'a.c', 2);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 898a89fdc5f72351
+@15ba39e3540338b5 sql 46 top:167
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 3);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3dac4482fa76bc0e
+@7487a7fad08a01e0 sql 46 top:168
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 4);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex fecbc1cdfe1ac492
+@e8a2f40096c5a93b sql 54 top:169
+SELECT regexp_instr('abcabcabc', 'A.C', 1, 2, 0, 'i');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex a3e6658b9daf081d
+@d7af35d17602c745 sql 71 top:170
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 0);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 523dfcf8caf374a6
+@6398a2752cdd3588 sql 71 top:171
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 1);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 57c5b29b323df4d3
+@f4920f77aea5c4ca sql 71 top:172
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 2);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 2864c498f726cce3
+@331c07b0650fb3e7 sql 71 top:173
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 3);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex c51157a0e343a39e
+@3e7931ce60d8abbb sql 71 top:174
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 4);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ccdce00e44a846bf
+@4023c36be261b90f sql 71 top:175
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 0, 'i', 5);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex f14e9f7010407e18
+@fc999169135ebf15 sql 71 top:176
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 0);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 7cf064d353ead6f5
+@628efe5d4f03a9c7 sql 71 top:177
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 1);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d976968bc797cc84
+@0b60b927677210b1 sql 71 top:178
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 2);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d13818dc58ed4975
+@ec19240d1b67321c sql 71 top:179
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 3);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 8898e606c1ce43aa
+@92b6277df33874c2 sql 71 top:180
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 4);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 7f0f0caf4ba73391
+@4d94be7b2cd1782e sql 71 top:181
+SELECT regexp_instr('1234567890', '(123)(4(56)(78))', 1, 1, 1, 'i', 5);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex e6f6ca7610fe4cdc
+@180a7293701f4d9c sql 56 top:182
+SELECT regexp_instr('foo', 'foo(bar)?', 1, 1, 0, '', 1);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex b14cb4498e5bda6d
+@9a8350dec5231498 sql 46 top:183
+SELECT regexp_instr('abcabcabc', 'a.c', 0, 1);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex c1c95d83b0f543ea
+@8364f1f1db8d1269 sql 46 top:184
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 0);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 8999a7472e3cf1a0
+@f99f867d42b638f2 sql 50 top:185
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 1, -1);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex e4bba7bf86f6c7ea
+@7efc45fb186e2797 sql 49 top:186
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 1, 2);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 267ff3e5c6fa2875
+@f189b58d13cf04a1 sql 54 top:187
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 1, 0, 'g');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 6413f1365ac62e73
+@a2c6c566aecc3844 sql 57 top:188
+SELECT regexp_instr('abcabcabc', 'a.c', 1, 1, 0, '', -1);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex db2251fcd206f926
+@148cfcb2d9e686ea sql 41 top:189
+SELECT regexp_substr('abcdefghi', 'd.f');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 1f131effe5ac0e60
+@35e7c2eccbadda14 sql 54 top:190
+SELECT regexp_substr('abcdefghi', 'd.q') IS NULL AS t;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 75258d7e7f9422e4
+@058e5c816aa7ebbe sql 41 top:191
+SELECT regexp_substr('abcabcabc', 'a.c');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 8d76d2040e713869
+@7944c75b135d8359 sql 44 top:192
+SELECT regexp_substr('abcabcabc', 'a.c', 2);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 5274ffd578f59882
+@6cf79eb54b90d626 sql 47 top:193
+SELECT regexp_substr('abcabcabc', 'a.c', 1, 3);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 8d4555819973542e
+@312097637f42904c sql 60 top:194
+SELECT regexp_substr('abcabcabc', 'a.c', 1, 4) IS NULL AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex d733098ba8eb81f4
+@09fcadcce6c09f32 sql 52 top:195
+SELECT regexp_substr('abcabcabc', 'A.C', 1, 2, 'i');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3ae029498d3b80d0
+@f26ed8bc127879d4 sql 69 top:196
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 0);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex cd35775ddf6f0d86
+@655ababe466561a7 sql 69 top:197
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 1);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 9da6b597cae884b1
+@fd34481311c52fbd sql 69 top:198
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 2);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex d6edcf940c5864d8
+@6415a7b182a5d8df sql 69 top:199
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 3);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 0f1d080d2d4b40cd
+@6ab76d8f33fa1e03 sql 69 top:200
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 4);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 5010bd94f8c04b5e
+@a198146c8c4f2391 sql 82 top:201
+SELECT regexp_substr('1234567890', '(123)(4(56)(78))', 1, 1, 'i', 5) IS NULL AS t;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex faf670f3e41c6d6c
+@f234b714a0713f70 sql 67 top:202
+SELECT regexp_substr('foo', 'foo(bar)?', 1, 1, '', 1) IS NULL AS t;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 0ee5f0301c8bd910
+@28ef1b6d09515ac5 sql 47 top:203
+SELECT regexp_substr('abcabcabc', 'a.c', 0, 1);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 76111c1386a384ab
+@381efec9c7a87ec0 sql 47 top:204
+SELECT regexp_substr('abcabcabc', 'a.c', 1, 0);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 22fefe0b384e53ef
+@91654b6b22bfdb7e sql 52 top:205
+SELECT regexp_substr('abcabcabc', 'a.c', 1, 1, 'g');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 20afc61d35e4c349
+@b671d7cdad48875e sql 55 top:206
+SELECT regexp_substr('abcabcabc', 'a.c', 1, 1, '', -1);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex f709e637f1b43032
+@da9f43fb77060442 sql 62 top:207
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(beque)$re$);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 849a0627f2f0185a
+@3daad673ed28f15f sql 67 top:208
+SELECT regexp_matches('foObARbEqUEbAz', $re$(bar)(beque)$re$, 'i');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 6bf93a17bdbedd54
+@f36fc0c185f38c9b sql 81 top:209
+SELECT regexp_matches('foobarbequebazilbarfbonk', $re$(b[^b]+)(b[^b]+)$re$, 'g');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a77fd4ea0e21d5d5
+@d8068089f75c68af sql 66 top:210
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(.*)(beque)$re$);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d4b23c28eee88ebd
+@86fdae3294531551 sql 66 top:211
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(.+)(beque)$re$);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex f3b3b27bde00dd19
+@fab2e59d798cf5f9 sql 67 top:212
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(.+)?(beque)$re$);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 2e07f04c5a349454
+@f39c9268400ad3c2 sql 58 top:213
+SELECT regexp_matches('foobarbequebaz', $re$barbeque$re$);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 2c57a697369f39bb
+@a5cdffc3f52dac10 sql 102 top:214
+SELECT regexp_matches('foo' || chr(10) || 'bar' || chr(10) || 'bequq' || chr(10) || 'baz', '^', 'mg');
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 1681a74ecbacf517
+@3f6762a8ebf7bec2 sql 102 top:215
+SELECT regexp_matches('foo' || chr(10) || 'bar' || chr(10) || 'bequq' || chr(10) || 'baz', '$', 'mg');
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 025b24196d9f787a
+@dc96e7d386cfd762 sql 105 top:216
+SELECT regexp_matches('1' || chr(10) || '2' || chr(10) || '3' || chr(10) || '4' || chr(10), '^.?', 'mg');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 0a95bda38306ea6d
+@e197e838df350297 sql 116 top:217
+SELECT regexp_matches(chr(10) || '1' || chr(10) || '2' || chr(10) || '3' || chr(10) || '4' || chr(10), '.?$', 'mg');
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 0ecbaf4a112bc24b
+@ba864fd03dcc7bb6 sql 105 top:218
+SELECT regexp_matches(chr(10) || '1' || chr(10) || '2' || chr(10) || '3' || chr(10) || '4', '.?$', 'mg');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex ae603cebc43b47f7
+@fab12125b1bb71c2 sql 68 top:219
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(beque)$re$, 'gz');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1ed587b0584c4a85
+@0633655ac36074a9 sql 59 top:220
+SELECT regexp_matches('foobarbequebaz', $re$(barbeque$re$);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 084ea34fb5727618
+@2686fbb637b98ff1 sql 67 top:221
+SELECT regexp_matches('foobarbequebaz', $re$(bar)(beque){2,1}$re$);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 195341739f16bc48
+@4f81e0c2e03e1e08 sql 118 top:222
+SELECT foo, length(foo) FROM regexp_split_to_table('the quick brown fox jumps over the lazy dog', $re$\s+$re$) AS foo;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex e7bd287a95695f07
+@d5248261eb380ce9 sql 89 top:223
+SELECT regexp_split_to_array('the quick brown fox jumps over the lazy dog', $re$\s+$re$);
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 1a76933fb872daae
+@2a7704849cdc5e7f sql 118 top:224
+SELECT foo, length(foo) FROM regexp_split_to_table('the quick brown fox jumps over the lazy dog', $re$\s*$re$) AS foo;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 923d7441c1312dea
+@2ac44b7de33bb494 sql 89 top:225
+SELECT regexp_split_to_array('the quick brown fox jumps over the lazy dog', $re$\s*$re$);
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 0d6118de3b0ba3c2
+@f98d1df3a9ed62aa sql 109 top:226
+SELECT foo, length(foo) FROM regexp_split_to_table('the quick brown fox jumps over the lazy dog', '') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 29898210904d9ec2
+@984031ba68579308 sql 80 top:227
+SELECT regexp_split_to_array('the quick brown fox jumps over the lazy dog', '');
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 455e807799c4290a
+@d1c9e99d2a9f0c12 sql 115 top:228
+SELECT foo, length(foo) FROM regexp_split_to_table('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'i') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex a6cfc6494fa52206
+@39473325e114c35f sql 86 top:229
+SELECT regexp_split_to_array('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'i');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 88b0f2fdfeea601b
+@50a3b4f9a841545e sql 116 top:230
+SELECT foo, length(foo) FROM regexp_split_to_table('the quick brown fox jumps over the lazy dog', 'nomatch') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 12ce4a3f4b243317
+@f9c024373e44b87f sql 87 top:231
+SELECT regexp_split_to_array('the quick brown fox jumps over the lazy dog', 'nomatch');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 30b8b80967e42b7e
+@6c47948ec8a4fce7 sql 43 top:232
+SELECT regexp_split_to_array('123456','1');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a5c4f8086112bcb8
+@e130776812da1591 sql 43 top:233
+SELECT regexp_split_to_array('123456','6');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 17571ac8cce605ae
+@a8a9489219d4dc88 sql 43 top:234
+SELECT regexp_split_to_array('123456','.');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex d32b81b5652fbdf9
+@9e98df55076e5cbb sql 42 top:235
+SELECT regexp_split_to_array('123456','');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f6f15ce5d2841d96
+@d7bc8603e209766c sql 46 top:236
+SELECT regexp_split_to_array('123456','(?:)');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 74a331972b87cf8b
+@711cca20c46953ba sql 37 top:237
+SELECT regexp_split_to_array('1','');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 92ac3bc9c75e4230
+@46393c2686b46fb0 sql 119 top:238
+SELECT foo, length(foo) FROM regexp_split_to_table('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'zippy') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 608d43a3f1b31e76
+@a3f64164fd3be791 sql 87 top:239
+SELECT regexp_split_to_array('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'iz');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 7d0bed53eebff61e
+@f3c49c0518c7ebd8 sql 115 top:240
+SELECT foo, length(foo) FROM regexp_split_to_table('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'g') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex fb1d19e7e0da4cee
+@1965f21d61cb3291 sql 86 top:241
+SELECT regexp_split_to_array('thE QUick bROWn FOx jUMPs ovEr The lazy dOG', 'e', 'g');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex dcad3a56cc8f31e2
+@51174a2090f831b7 sql 50 top:242
+SELECT POSITION('4' IN '1234567890') = '4' AS "4";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 7cbff65c800b190f
+@c6d44ccefd9fae3c sql 50 top:243
+SELECT POSITION('5' IN '1234567890') = '5' AS "5";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5d6109c5ea8136ba
+@5642a6ee7dd27ddc sql 55 top:244
+SELECT POSITION('\x11'::bytea IN ''::bytea) = 0 AS "0";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex c68cc61474d2cbc4
+@228c218d134f6298 sql 61 top:245
+SELECT POSITION('\x33'::bytea IN '\x1122'::bytea) = 0 AS "0";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex cc9f31182434dba2
+@99dead68a7be7874 sql 57 top:246
+SELECT POSITION(''::bytea IN '\x1122'::bytea) = 1 AS "1";
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 98142bf8ed94070d
+@dfb4b88a31710ffa sql 61 top:247
+SELECT POSITION('\x22'::bytea IN '\x1122'::bytea) = 2 AS "2";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 98ae14ea2fe5ecb2
+@98fda87d5d645d4c sql 69 top:248
+SELECT POSITION('\x5678'::bytea IN '\x1234567890'::bytea) = 3 AS "3";
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 6201e81c809bd983
+@4ada3954c59dd905 sql 57 top:249
+SELECT OVERLAY('abcdef' PLACING '45' FROM 4) AS "abc45f";
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 8bf82224ea10ca7b
+@33acef91143a824c sql 62 top:250
+SELECT OVERLAY('yabadoo' PLACING 'daba' FROM 5) AS "yabadaba";
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex de8b205b4d6ac32b
+@37a9b00538bb0896 sql 71 top:251
+SELECT OVERLAY('yabadoo' PLACING 'daba' FROM 5 FOR 0) AS "yabadabadoo";
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 37ce5bc010d99ec8
+@732bde164c9879c0 sql 63 top:252
+SELECT OVERLAY('babosa' PLACING 'ubb' FROM 2 FOR 4) AS "bubba";
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex a01e8cf85774ff12
+@7c4c79588b4648c3 sql 37 top:253
+SELECT 'hawkeye' LIKE 'h%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 32de61512e6efb83
+@93cef52e69c42854 sql 42 top:254
+SELECT 'hawkeye' NOT LIKE 'h%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f6fb22c07507594c 656ae40e53dd559f
+@5062eef8f85a111b sql 38 top:255
+SELECT 'hawkeye' LIKE 'H%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 59ce6fafdcffa68f
+@bc46d4d4e2ecb848 sql 41 top:256
+SELECT 'hawkeye' NOT LIKE 'H%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ee39631c632b27d0 1b46283db9c00470
+@0c92c42c325e2d0b sql 42 top:257
+SELECT 'hawkeye' LIKE 'indio%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 876e86032aaa07b3
+@0aa6793acfd010a0 sql 45 top:258
+SELECT 'hawkeye' NOT LIKE 'indio%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 213ed56f611e4ad5 64681537733ea165
+@99d4f0d750535844 sql 40 top:259
+SELECT 'hawkeye' LIKE 'h%eye' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 6e05fe6e9eb41c88
+@a8a6d98ad21f6d06 sql 45 top:260
+SELECT 'hawkeye' NOT LIKE 'h%eye' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex c56b3032d9a7a5b8 65500bc36087bd04
+@adc8c2c94201b81b sql 38 top:261
+SELECT 'indio' LIKE '_ndio' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 75f9d0beb0e62caa
+@960405505a3b90c1 sql 43 top:262
+SELECT 'indio' NOT LIKE '_ndio' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 07a0fbf21ea10188 7f1698a7346b364d
+@026145a60c440987 sql 38 top:263
+SELECT 'indio' LIKE 'in__o' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 181fa6a89021265e
+@7a3751d7af5939fb sql 43 top:264
+SELECT 'indio' NOT LIKE 'in__o' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex ed385d9725ec4abc 2a70b400f69b8ca7
+@bcccba568b19ae64 sql 38 top:265
+SELECT 'indio' LIKE 'in_o' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 2e690c37b246e781
+@31c7af6e2fc451ba sql 41 top:266
+SELECT 'indio' NOT LIKE 'in_o' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 1e86c8900b981615 46d62833a8ee6fb1
+@108e72b725dd4615 sql 40 top:267
+SELECT 'abc'::name LIKE '_b_' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 89e41f14b1706615
+@baf97b8451511f33 sql 45 top:268
+SELECT 'abc'::name NOT LIKE '_b_' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex d57b8cc856fd96de 711506dfa344e0fe
+@34cd28dc331574d5 sql 48 top:269
+SELECT 'abc'::bytea LIKE '_b_'::bytea AS "true";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4ee08671e6ef5fff
+@b4b0a07dbe2f4c75 sql 53 top:270
+SELECT 'abc'::bytea NOT LIKE '_b_'::bytea AS "false";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 040319b637300fbc 535c3ef8cdb3317e
+@a69c82b779a90b8b sql 48 top:271
+SELECT 'hawkeye' LIKE 'h%' ESCAPE '#' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex fe9627f7f8907e2c
+@78d772893784c222 sql 53 top:272
+SELECT 'hawkeye' NOT LIKE 'h%' ESCAPE '#' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 81f3daf3c695be16 87d974b9c0a65f3c
+@f6c0fcc38683aecc sql 49 top:273
+SELECT 'indio' LIKE 'ind_o' ESCAPE '$' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex a0a108b38d1ed83d
+@272c19fc7d93f90b sql 54 top:274
+SELECT 'indio' NOT LIKE 'ind_o' ESCAPE '$' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex bcbfd06ab0a844b6 b15f73a584bebaa5
+@80a1bf1077133ad3 sql 44 top:275
+SELECT 'h%' LIKE 'h#%' ESCAPE '#' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 3a88102ae2785c55
+@63fdc2e2b780364c sql 49 top:276
+SELECT 'h%' NOT LIKE 'h#%' ESCAPE '#' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 5d63c50b5e200e84 7346264b2f30c0c2
+@498c65a57cfed9d9 sql 50 top:277
+SELECT 'h%wkeye' LIKE 'h#%' ESCAPE '#' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 6f65c2e65cb17e1b
+@a0bbf3942b0dc4b3 sql 53 top:278
+SELECT 'h%wkeye' NOT LIKE 'h#%' ESCAPE '#' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d9e3a4204f95f61e 0e393fe80577b388
+@d2bb58d4a058d4ae sql 50 top:279
+SELECT 'h%wkeye' LIKE 'h#%%' ESCAPE '#' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex c2f95c01e574945c
+@ee61dc25df70a516 sql 55 top:280
+SELECT 'h%wkeye' NOT LIKE 'h#%%' ESCAPE '#' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 267f9f10ebc52dcc 684dd0e1487fdc91
+@693a17949da366f7 sql 55 top:281
+SELECT 'h%awkeye' LIKE 'h#%a%k%e' ESCAPE '#' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 94a05c3dbb11d757
+@b253849cb199d7a2 sql 60 top:282
+SELECT 'h%awkeye' NOT LIKE 'h#%a%k%e' ESCAPE '#' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9b4daa0000de9eeb f4b354e3da7dbb32
+@c8faf2489b317e76 sql 49 top:283
+SELECT 'indio' LIKE '_ndio' ESCAPE '$' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 33682f2587998316
+@587650ce0464a9de sql 54 top:284
+SELECT 'indio' NOT LIKE '_ndio' ESCAPE '$' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 5308b9544f285d8c a78c7bd66654b7d4
+@7ede31fddb3cd9f9 sql 50 top:285
+SELECT 'i_dio' LIKE 'i$_d_o' ESCAPE '$' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b4bf489c320504e3
+@31444d7eedb5a9b2 sql 55 top:286
+SELECT 'i_dio' NOT LIKE 'i$_d_o' ESCAPE '$' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex c9d6017d0fcfb30c b0ffbca63f526d8d
+@861876424c0fdeef sql 52 top:287
+SELECT 'i_dio' LIKE 'i$_nd_o' ESCAPE '$' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 6b6f0cd6b8741aca
+@64621cfd9b5de68c sql 55 top:288
+SELECT 'i_dio' NOT LIKE 'i$_nd_o' ESCAPE '$' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 15be2af1d2d5e96f b353f63601539f1c
+@1769db4fdda1e327 sql 50 top:289
+SELECT 'i_dio' LIKE 'i$_d%o' ESCAPE '$' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 113e46ed52215267
+@fefcd51c935b4326 sql 55 top:290
+SELECT 'i_dio' NOT LIKE 'i$_d%o' ESCAPE '$' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 16e0dc2cd8972e02 0b1323e5cffc11f2
+@612e9d00679b57f8 sql 67 top:291
+SELECT 'a_c'::bytea LIKE 'a$__'::bytea ESCAPE '$'::bytea AS "true";
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b2a19db918f323f0
+@786efff498272d17 sql 72 top:292
+SELECT 'a_c'::bytea NOT LIKE 'a$__'::bytea ESCAPE '$'::bytea AS "false";
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 5306adb125da70a2 d56f5a9dd1388b3c
+@357379cdcbe73718 sql 48 top:293
+SELECT 'maca' LIKE 'm%aca' ESCAPE '%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 32870a349e5f9b3d
+@2872e378a892c79d sql 53 top:294
+SELECT 'maca' NOT LIKE 'm%aca' ESCAPE '%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d3604e930a7c3c10 fac9f6afa3912cca
+@89a30112b4e9adb1 sql 49 top:295
+SELECT 'ma%a' LIKE 'm%a%%a' ESCAPE '%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 5d99caa4fc7fb580
+@0dc5edb90f45d591 sql 54 top:296
+SELECT 'ma%a' NOT LIKE 'm%a%%a' ESCAPE '%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 67a1d036823caf14 85a4232652a03dca
+@5d79d2852f10aa91 sql 48 top:297
+SELECT 'bear' LIKE 'b_ear' ESCAPE '_' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex ef737147e278772a
+@8dbbaef6d1f3d78a sql 53 top:298
+SELECT 'bear' NOT LIKE 'b_ear' ESCAPE '_' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 5db648c5c6bfb54c 1dde0f872d00b3ab
+@cbb4dd2908fa8bb3 sql 49 top:299
+SELECT 'be_r' LIKE 'b_e__r' ESCAPE '_' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b19304373b5c484f
+@007e4115a4c77b47 sql 54 top:300
+SELECT 'be_r' NOT LIKE 'b_e__r' ESCAPE '_' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f30ec8414c386a18 17574f597afcafe6
+@9e75e0a012008d4a sql 50 top:301
+SELECT 'be_r' LIKE '__e__r' ESCAPE '_' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 954f6225bc631cc6
+@62f4d7d56923a726 sql 53 top:302
+SELECT 'be_r' NOT LIKE '__e__r' ESCAPE '_' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 462ca60852423d18 af15ab4e4af9170f
+@2ea7d18168c9487d sql 38 top:303
+SELECT 'hawkeye' ILIKE 'h%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 26adf934ae62bb58
+@5d786bb80213fdc6 sql 43 top:304
+SELECT 'hawkeye' NOT ILIKE 'h%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1067f91e82e104e3 906fb1976edbb3c8
+@c52c22ed2bd3ca8e sql 38 top:305
+SELECT 'hawkeye' ILIKE 'H%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 1694db3f1b144eba
+@cb507388d1850471 sql 43 top:306
+SELECT 'hawkeye' NOT ILIKE 'H%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9950790237d50e78 af27643cce3d2c0d
+@944e83e3b8ab8a46 sql 41 top:307
+SELECT 'hawkeye' ILIKE 'H%Eye' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex e9d8af4fd4bd8415
+@1d990af77d94f703 sql 46 top:308
+SELECT 'hawkeye' NOT ILIKE 'H%Eye' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f4f9981430fe322f 07ebb44a2807aeea
+@b25aee5ea9bd8994 sql 38 top:309
+SELECT 'Hawkeye' ILIKE 'h%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 47630e6b6a9bc227
+@4413930917aef996 sql 43 top:310
+SELECT 'Hawkeye' NOT ILIKE 'h%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 8ee6b3bfb1bbfd7d 166974e8b9133fde
+@70dbdf1bd0d07704 sql 41 top:311
+SELECT 'ABC'::name ILIKE '_b_' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex cd3a6feb3cb7ffef
+@b407e018e52d5caf sql 46 top:312
+SELECT 'ABC'::name NOT ILIKE '_b_' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex aeaf43a2ae77b0eb 0d0c627b8b450671
+@3bc26ba32866b779 sql 67 top:313
+SELECT 'foo' LIKE '_%' as t, 'f' LIKE '_%' as t, '' LIKE '_%' as f;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 87b9a7355d2df7b9
+@c740e6c8fc1a72a5 sql 67 top:314
+SELECT 'foo' LIKE '%_' as t, 'f' LIKE '%_' as t, '' LIKE '%_' as f;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 6fa2a3168105badc
+@e68a795c3b1c921a sql 78 top:315
+SELECT 'foo' LIKE '__%' as t, 'foo' LIKE '___%' as t, 'foo' LIKE '____%' as f;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex fc1902533f9b3b76
+@6132477ea9b72ec2 sql 78 top:316
+SELECT 'foo' LIKE '%__' as t, 'foo' LIKE '%___' as t, 'foo' LIKE '%____' as f;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 1f47c0d2378d7629
+@95eadc469f100b56 sql 33 top:317
+SELECT 'jack' LIKE '%____%' AS t;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b691baa155ca57f2
+@7487d0bc7e97f9e1 sql 50 top:318
+CREATE TABLE texttest (a text PRIMARY KEY, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex bbbdf98b743e7e2b
+@6a68888f5bb939b8 sql 42 top:319
+SELECT * FROM texttest WHERE a LIKE '%1%';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex fe9ddaa364ebace5
+@28166782914afe4d sql 52 top:320
+CREATE TABLE byteatest (a bytea PRIMARY KEY, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 194db1a33bfb86b0
+@d8a793adada82541 sql 43 top:321
+SELECT * FROM byteatest WHERE a LIKE '%1%';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 6705bcd90c109838
+@74e0e6b0104f674f sql 31 top:322
+DROP TABLE texttest, byteatest;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 9b4a0c76809ced80
+@d8842b6ce767968d sql 61 top:323
+SELECT 'unknown' || ' and unknown' AS "Concat unknown types";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 1992cdca848c37e2
+@f98a70666522044f sql 70 top:324
+SELECT text 'text' || ' and unknown' AS "Concat text to unknown type";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9a39beca518d8d4c
+@8de5472ffb0d5987 sql 77 top:325
+SELECT char(20) 'characters' || ' and text' AS "Concat char to unknown type";
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 73adf5a03db89a40
+@6403d0e5519a2027 sql 74 top:326
+SELECT text 'text' || char(20) ' and characters' AS "Concat text to char";
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex e7636e9f88f79f6f
+@546361359a46ae2b sql 73 top:327
+SELECT text 'text' || varchar ' and varchar' AS "Concat text to varchar";
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex e37b389f76b76af7
+@7aeacd14123b7e3c sql 32 top:328
+CREATE TABLE toasttest(f1 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 27e5db863e79d856
+@773ecd0213dd48c9 sql 57 top:329
+insert into toasttest values(repeat('1234567890',10000));
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex fcff4eb593772fa4
+@cb9a0b478d971d66 sql 59 top:331
+alter table toasttest alter column f1 set storage external;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex d86983e8d850f421
+@1c44ea5df1b845f0 sql 40 top:334
+SELECT substr(f1, -1, 5) from toasttest;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex cec1ea74aa818aea
+@ea069cce855b650b sql 40 top:335
+SELECT substr(f1, 5, -1) from toasttest;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 0d00b611e2ad0acd
+@f5d0742ee30eb53c sql 40 top:336
+SELECT substr(f1, 99995) from toasttest;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex afe95a92e0d18dbb
+@d88c603775ac70af sql 44 top:337
+SELECT substr(f1, 99995, 10) from toasttest;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 971b7df430d88553
+@3a540245f65114a0 sql 25 top:338
+TRUNCATE TABLE toasttest;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|24
+~lex 7ae3c8aa9461bea6
+@1da6203674f38063 sql 56 top:339
+INSERT INTO toasttest values (repeat('1234567890',300));
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 180c761a89fc8705
+@6bfb9d71878bc20b sql 99 top:343
+SELECT pg_relation_size(reltoastrelid) = 0 AS is_empty
+  FROM pg_class where relname = 'toasttest';
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 154d018179b61a2d
+@8f9b003abd8f0c70 sql 54 top:345
+ALTER TABLE toasttest set (toast_tuple_target = 4080);
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 16f3e103dc339b84
+@aed513fc72da4ab0 sql 21 top:351
+DROP TABLE toasttest;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 14c3098e63f59d57
+@ecc55c3574fe0777 sql 33 top:352
+CREATE TABLE toasttest(f1 bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 0a69b8dc6c2efc0a
+@d4f983e79e9e5e98 sql 74 top:353
+insert into toasttest values(decode(repeat('1234567890',10000),'escape'));
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex fac48c6e77b36765
+@7a9002777583c613 sql 38 top:363
+CREATE TABLE toasttest (c char(4096));
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex ea0950188d9dc64a
+@bfea61d1e115ed83 sql 34 top:364
+INSERT INTO toasttest VALUES('x');
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex d36c4f890dd01fcf
+@da844821285f05f9 sql 41 top:365
+SELECT length(c), c::text FROM toasttest;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 89804e29ed5b942b
+@14d4a92a24bce791 sql 24 top:366
+SELECT c FROM toasttest;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 7877cc6da310c4b4
+@badb9af2fd56596f sql 42 top:368
+CREATE TABLE toasttest (f1 text, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex c44d6bf75869b09c
+@50cd0fca22badc52 sql 53 top:369
+ALTER TABLE toasttest SET (toast_tuple_target = 128);
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 3402495b2f3b9cc4
+@c5e614288d1863a2 sql 59 top:370
+ALTER TABLE toasttest ALTER COLUMN f1 SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex d86983e8d850f421
+@fbe2091b0b5d3d12 sql 59 top:371
+ALTER TABLE toasttest ALTER COLUMN f2 SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex 9aef33d5cdb37a63
+@886ba1ff485930f3 sql 71 top:372
+INSERT INTO toasttest values(repeat('1234', 1000), repeat('5678', 30));
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex 8158167b80b4074b
+@eebb5986e1409c3e sql 97 top:373
+SELECT reltoastrelid::regclass AS reltoastname FROM pg_class
+  WHERE oid = 'toasttest'::regclass 
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 9f5c2f04fcf028b3
+@dcd854bccc45fd33 sql 66 top:374
+SELECT count(*) FROM pg_toast.pg_toast_174648 WHERE chunk_seq = 0;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 96b5a542c354dd43
+@967a70e0770567ef sql 83 top:375
+SELECT substr(f1, 5, 10) AS f1_data, substr(f2, 5, 10) AS f2_data
+  FROM toasttest;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex c51a3552155d42fb
+@b0b0d0416c7370be sql 99 top:376
+SELECT pg_column_compression(f1) AS f1_comp, pg_column_compression(f2) AS f2_comp
+  FROM toasttest;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 74636c775e3ddb1d
+@12cc7c752de47854 sql 19 top:377
+TRUNCATE toasttest;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex d775fb6f933e36b6
+@e78046834f4cb12b sql 55 top:379
+ALTER TABLE toasttest ALTER COLUMN f1 SET STORAGE MAIN;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 92427c3fe79b9e68
+@0f6f06eaf9b23c92 sql 55 top:380
+ALTER TABLE toasttest ALTER COLUMN f2 SET STORAGE MAIN;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex f483286b9bd1db23
+@339d9a6fa0fbfb4a sql 73 top:381
+INSERT INTO toasttest values(repeat('1234', 1024), repeat('5678', 1024));
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex f8d55ab4f5fa7df4
+@b2bcf71eb78c9a7c sql 46 top:384
+SELECT count(*) FROM pg_toast.pg_toast_174648;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 93c234b2fc8f51a6
+@77cd8d1129942534 sql 59 top:386
+ALTER TABLE toasttest ALTER COLUMN f1 SET STORAGE EXTENDED;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex f560af4fc969b883
+@20c2ef9e444fb81a sql 59 top:387
+ALTER TABLE toasttest ALTER COLUMN f2 SET STORAGE EXTENDED;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex 54f807ccc8ed2462
+@3703de8b6371aba2 sql 58 top:388
+INSERT INTO toasttest values(repeat('1234', 10240), NULL);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 179c4405c7d49d99
+@46b113fb86874015 sql 38 top:394
+SELECT length('abcdef') AS "length_6";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 14273f202b123291
+@4b80695d6ca9c598 sql 41 top:395
+SELECT strpos('abcdef', 'cd') AS "pos_3";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 2444d1fe4f691431
+@ec2e251d918647c6 sql 41 top:396
+SELECT strpos('abcdef', 'xy') AS "pos_0";
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 018d890a5c2bea34
+@10aa8d04b31f830d sql 39 top:397
+SELECT strpos('abcdef', '') AS "pos_1";
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex a6b8ad9778aed24e
+@04a1bf0c4a613729 sql 35 top:398
+SELECT strpos('', 'xy') AS "pos_0";
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 79540da60e80c97e
+@c5f52c819e76a856 sql 33 top:399
+SELECT strpos('', '') AS "pos_1";
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 99f84f6793879c2f
+@a6cfd34398303acd sql 49 top:400
+SELECT replace('abcdef', 'de', '45') AS "abc45f";
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 05ebf16e1b5be4dd
+@18c8f82bbe6c4f8d sql 62 top:401
+SELECT replace('yabadabadoo', 'ba', '123') AS "ya123da123doo";
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 1285a3cba7a57b97
+@9009f3bcca24fbc4 sql 47 top:402
+SELECT replace('yabadoo', 'bad', '') AS "yaoo";
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex e72d6631df455eb0
+@a64c9db97e249dbf sql 46 top:403
+select split_part('','@',1) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 758cf3bcbbee6e19
+@bb4679a35f0923da sql 47 top:404
+select split_part('','@',-1) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex c3bd1aada84eb795
+@4a3244e41cd872eb sql 69 top:405
+select split_part('joeuser@mydatabase','',1) AS "joeuser@mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex fc1fe281ffddf4de
+@8cb050b6d2083b87 sql 63 top:406
+select split_part('joeuser@mydatabase','',2) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 40fd424e80a68716
+@724aee7c73cc6271 sql 70 top:407
+select split_part('joeuser@mydatabase','',-1) AS "joeuser@mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 1657b09502d8ddb9
+@cfbf30986e2f56a3 sql 64 top:408
+select split_part('joeuser@mydatabase','',-2) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 11f481751b07a32e
+@1c559cf41305059f sql 60 top:409
+select split_part('joeuser@mydatabase','@',0) AS "an error";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex dc0d353dbb42d0e2
+@73bc0ae831e0db51 sql 71 top:410
+select split_part('joeuser@mydatabase','@@',1) AS "joeuser@mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d5f938d1c95d2cae
+@084db1f857493650 sql 65 top:411
+select split_part('joeuser@mydatabase','@@',2) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 1c613e95df32d48b
+@4d9dfbcf83d82183 sql 59 top:412
+select split_part('joeuser@mydatabase','@',1) AS "joeuser";
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9ab61c8bea5254c8
+@26a7b451e91c55b4 sql 62 top:413
+select split_part('joeuser@mydatabase','@',2) AS "mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex d855cdb606963544
+@8e65fc05f2f0fc76 sql 64 top:414
+select split_part('joeuser@mydatabase','@',3) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex cbdb34277e874ced
+@28c24bc53df402be sql 61 top:415
+select split_part('@joeuser@mydatabase@','@',2) AS "joeuser";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 64878d11f2ac6cab
+@e23af024b1459a8e sql 63 top:416
+select split_part('joeuser@mydatabase','@',-1) AS "mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 8024c0b0a671322d
+@c6e3643d8721bfd5 sql 60 top:417
+select split_part('joeuser@mydatabase','@',-2) AS "joeuser";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex fd60072a4e609d43
+@52ff2ec105d9cd01 sql 65 top:418
+select split_part('joeuser@mydatabase','@',-3) AS "empty string";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 766bd8c059026577
+@e354113eae111e9b sql 65 top:419
+select split_part('@joeuser@mydatabase@','@',-2) AS "mydatabase";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex dbe79be7dd2666f4
+@07e896cbc3c44fb3 sql 59 top:420
+select to_bin(-1234) AS "11111111111111111111101100101110";
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 2f77f78540e74602
+@0e5a16f5e7494dcd sql 29 top:421
+select to_bin(-1234::bigint);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 97a2f795699ef237
+@9ad602469a73bb93 sql 61 top:422
+select to_bin(256*256*256 - 1) AS "111111111111111111111111";
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex dc8b2c8ebd429933
+@5e7ade3d1325e844 sql 105 top:423
+select to_bin(256::bigint*256::bigint*256::bigint*256::bigint - 1) AS "11111111111111111111111111111111";
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 55e1659be1364924
+@1244c478405ba687 sql 38 top:424
+select to_oct(-1234) AS "37777775456";
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex d4c8e5436c7cefdc
+@e61d4a0acd8642d8 sql 57 top:425
+select to_oct(-1234::bigint) AS "1777777777777777775456";
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 685a2f460c2574c0
+@8a1be0c18040b4f3 sql 45 top:426
+select to_oct(256*256*256 - 1) AS "77777777";
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 826fe86c8a54455d
+@cf16b4533240e325 sql 84 top:427
+select to_oct(256::bigint*256::bigint*256::bigint*256::bigint - 1) AS "37777777777";
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 33fc816f6b65a6ed
+@2921481876869da3 sql 35 top:428
+select to_hex(-1234) AS "fffffb2e";
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 99710f425f8db5bc
+@8bca74623fde3d23 sql 51 top:429
+select to_hex(-1234::bigint) AS "fffffffffffffb2e";
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 0d3a777cc8ef4647
+@ff3cd6b9cef0a6cb sql 43 top:430
+select to_hex(256*256*256 - 1) AS "ffffff";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f42db5d8b4dafd6a
+@dcc513f67d47142e sql 81 top:431
+select to_hex(256::bigint*256::bigint*256::bigint*256::bigint - 1) AS "ffffffff";
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 59ec6dde5fc806b2
+@3e2adba9b0a1d0c9 sql 18 top:433
+SELECT sha224('');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex cbde13f786be0d24
+@f619b88ecd523d58 sql 62 top:434
+SELECT sha224('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 89142606d04f2e21
+@68aa065d9ef05030 sql 18 top:435
+SELECT sha256('');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex ffceb91e37dd79da
+@425310386298b28e sql 62 top:436
+SELECT sha256('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 9e31f7f799e54719
+@a8d156e23f18934f sql 18 top:437
+SELECT sha384('');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 561a48fc0186990b
+@8f32140e62acd975 sql 62 top:438
+SELECT sha384('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 90f526031f6af2e5
+@6606b1a9992afaba sql 18 top:439
+SELECT sha512('');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex d09756110556bf85
+@877bffd6a2d8272c sql 62 top:440
+SELECT sha512('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c777ea41bf4a7481
+@ecc3e858441c6dbb sql 17 top:441
+SELECT crc32('');
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 0f52bf7e8c61b733
+@a641209fc0f86337 sql 61 top:442
+SELECT crc32('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 3779aeb2b8e89887
+@a3cb0136aee6676f sql 18 top:443
+SELECT crc32c('');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex d679aed66f56f4bb
+@7ab98e7c578688cb sql 62 top:444
+SELECT crc32c('The quick brown fox jumps over the lazy dog.');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 005e92f15354dc41
+@760b8bb054fdb19b sql 39 top:445
+SELECT crc32c(repeat('A', 127)::bytea);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 369846f8ea0c3441
+@c60985c117bf3e54 sql 39 top:446
+SELECT crc32c(repeat('A', 128)::bytea);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 0859542153d3a9f1
+@0a95f738027e8ab8 sql 39 top:447
+SELECT crc32c(repeat('A', 129)::bytea);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 97b748d42cfe6d62
+@bcd07f76ebe52723 sql 39 top:448
+SELECT crc32c(repeat('A', 800)::bytea);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex aeed15d7ce30da76
+@28b855f88e29df84 sql 45 top:449
+SELECT encode('\x1234567890abcdef00', 'hex');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 1aa92b04ee32e2eb
+@d74f6ecc4af292d6 sql 43 top:450
+SELECT decode('1234567890abcdef00', 'hex');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 3a053c80ae41234c
+@682b74518b693304 sql 76 top:451
+SELECT encode(('\x' || repeat('1234567890abcdef0001', 7))::bytea, 'base64');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex e69f95cc94c93fc0
+@c5fc1522aba56ff0 sql 115 top:452
+SELECT decode(encode(('\x' || repeat('1234567890abcdef0001', 7))::bytea,
+                     'base64'), 'base64');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 754139cd7e8476a8
+@5a7b055f99e056ba sql 48 top:453
+SELECT encode('\x1234567890abcdef00', 'escape');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1dacbf37d9fc764b
+@10122b47ac3d236b sql 66 top:454
+SELECT decode(encode('\x1234567890abcdef00', 'escape'), 'escape');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex b7202ee12f5cd8ce
+@9c2635f5e4a20e89 sql 40 top:455
+SELECT encode('\x01'::bytea, 'invalid');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 16b57a001ab2b835
+@7c76f7f140f9d1ff sql 31 top:456
+SELECT decode('00', 'invalid');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 3d55f7647b0740ab
+@1468326c1e7bf845 sql 31 top:458
+SELECT encode('', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 0e403f8a1eb82370
+@f73e176da33b5f13 sql 35 top:459
+SELECT encode('\x11', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 7733a7971cde5d34
+@29ac3d1acf097100 sql 37 top:460
+SELECT encode('\x1122', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 9d225bab3355cdd4
+@9eba8eb2abdc52b0 sql 39 top:461
+SELECT encode('\x112233', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 7b905e2e99d48db3
+@b31ef1f8e4b8e565 sql 41 top:462
+SELECT encode('\x11223344', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 69272317630fea46
+@4d1d5db1cbf0d15b sql 43 top:463
+SELECT encode('\x1122334455', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex eafc35bcdc4be5aa
+@cfd3aeaf0a9ddab6 sql 45 top:464
+SELECT encode('\x112233445566', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e5b36ea3fc5cc789
+@f679b6541cd95fd1 sql 31 top:465
+SELECT decode('', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex fc52471843ac34e2
+@9eeb37070e898696 sql 39 top:466
+SELECT decode('24======', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 052d9b4f4944644e
+@25cdce2a594c666e sql 39 top:467
+SELECT decode('24H0====', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex fe0250c0d7e8a074
+@57d64ec569ac2a5c sql 39 top:468
+SELECT decode('24H36===', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex fb1d55f29bff3fef
+@235d19dfaf35f08f sql 39 top:469
+SELECT decode('24H36H0=', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 9d96571e55120d25
+@28153e3c0f3b7f6b sql 39 top:470
+SELECT decode('24H36H2L', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 068692743bbda7c4
+@059140d80b95e5e3 sql 47 top:471
+SELECT decode('24H36H2LCO======', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7989b6cb7ba81e30
+@17ee9104dff980ac sql 41 top:472
+SELECT decode('24h36h2lco', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 64212ff3a8f7848e
+@d86509cf10c6acd6 sql 33 top:473
+SELECT decode('24', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8429ed37c35201f7
+@d1e8631c38f16691 sql 34 top:474
+SELECT decode('24H', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 874affde100ad8d5
+@9003d7e977914d6a sql 36 top:475
+SELECT decode('24H36', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex be7e700da7f3fb23
+@23a1521b68b415c0 sql 38 top:476
+SELECT decode('24H36H0', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e9dfe6ca59a43676
+@078a9d8d91f3adc1 sql 32 top:477
+SELECT decode('2', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2440051bac38b6a9
+@a0a06862e5e4f7e5 sql 34 top:478
+SELECT decode('11=', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 8f0966cc2da68651
+@859e50a54cfc4330 sql 33 top:479
+SELECT decode('2=', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 9e1936583eafd1e9
+@d6a6e60e563183d0 sql 32 top:480
+SELECT decode('=', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 80b8170e2a504622
+@35381cb102b45d9f sql 32 top:481
+SELECT decode('W', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex ec6ba37fc72b0474
+@3e1237c6815f310d sql 41 top:482
+SELECT decode('24H36H0=24', 'base32hex');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3599690a0f492752
+@f81f6b46ada3da66 sql 325 top:483
+DO $$
+DECLARE
+  v1 uuid;
+  v2 uuid;
+BEGIN
+  FOR i IN 1..10 LOOP
+    v1 := gen_random_uuid();
+    v2 := decode(encode(v1::bytea, 'base32hex'), 'base32hex')::uuid;
+
+    IF v1 != v2 THEN
+      RAISE EXCEPTION 'base32hex encoding round-trip failed, expected % got %', v1, v2;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'OK';
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|324
+~lex 80dee0d5638acc82
+@0d82f6162135fc55 type 4 nested:484
+uuid
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex d7ed367cc19eebb6
+@af78458bd8b8e17d assign1 23 nested:488
+v1 := gen_random_uuid()
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex dc54a97efa405116
+@94e12e28529dafe8 assign1 63 nested:489
+v2 := decode(encode(v1::bytea, 'base32hex'), 'base32hex')::uuid
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ae8393be03a5fee5
+@724f24602b0b530a expr 8 nested:490
+v1 != v2
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex e1774bf55f9f695e
+@64a18dd0e0608073 expr 2 nested:491
+v1
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex c4598f9abc65e7d7
+@a02b8bc459ca2548 expr 2 nested:492
+v2
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 416fee5b823e3674
+@f2c4bc438f4b7008 sql 41 top:498
+SELECT encode('\x69b73eff', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex e138b8f238d4395c
+@89e341e44cfa22f0 sql 37 top:499
+SELECT decode('abc-_w', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 28a1a9ad773d0aa2
+@a62cbf59540222a3 sql 72 top:500
+SELECT decode(encode('\x1234567890abcdef00', 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 01048e8b7413803a
+@f632463a6f0a8481 sql 31 top:501
+SELECT encode('', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex fc61e52a35623646
+@67e016c725a2c6c4 sql 31 top:502
+SELECT decode('', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex ade1f34d4c3da58f
+@9ac9987bb31f17ad sql 35 top:503
+SELECT encode('\x01', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 644e121584ca0568
+@0cfcd857002cadf4 sql 33 top:504
+SELECT decode('AQ', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8a2199f8eea71359
+@8fef990a13c95694 sql 30 top:505
+SELECT decode('AQ', 'base64');
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 6564ec35744bda93
+@4df34aa44235a6fe sql 44 top:506
+SELECT encode('\x0102'::bytea, 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a9b911b5df622527
+@320c94868ad7cc8e sql 34 top:507
+SELECT decode('AQI', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ef7c33bc0cc0f46d
+@b607135310a65387 sql 46 top:508
+SELECT encode('\x010203'::bytea, 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex df89924623ec6f8f
+@6d767c5d7dbdf5f6 sql 35 top:509
+SELECT decode('AQID', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex daabab4fcdcfa7a9
+@11b55c03bd93f375 sql 48 top:510
+SELECT encode('\xdeadbeef'::bytea, 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bb8ea4a1c0a92886
+@2ebbc3ca17c66d14 sql 37 top:511
+SELECT decode('3q2-7w', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 25cc9b673ea954ca
+@118f00f421a16198 sql 77 top:512
+SELECT encode(decode(encode(E'\\x', 'base64url'), 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 97804bb879f47e60
+@2cdb62ed48306647 sql 79 top:513
+SELECT encode(decode(encode(E'\\x00', 'base64url'), 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex aa42235dd4c76a99
+@afab9e724afd5c23 sql 81 top:514
+SELECT encode(decode(encode(E'\\x0001', 'base64url'), 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex b0c5f013c89a228f
+@0f73c89fd87a0346 sql 83 top:515
+SELECT encode(decode(encode(E'\\x000102', 'base64url'), 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 81e2f7ec038721df
+@425761b6fe32f74e sql 85 top:516
+SELECT encode(decode(encode(E'\\x00010203', 'base64url'), 'base64url'), 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex b5d0c8ec8a19cc27
+@c0e3042f2456e0a1 sql 35 top:517
+SELECT decode('QQ@=', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex a1a5e31f0ed1f294
+@59e3fa97eca7f00e sql 33 top:518
+SELECT decode('QQ', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 2fcbeeb5da73ca94
+@42ddf82edb0d9ee9 sql 34 top:519
+SELECT decode('QQI', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ea4f978b6b68a5cc
+@fd3b497160cf8cb0 sql 36 top:520
+SELECT decode('QQIDQ', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6d38fe5103705c34
+@82ffe9295cbe3343 sql 35 top:521
+SELECT decode('=QQQ', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex aa493f40d01f55e0
+@dcab07adf743ab59 sql 39 top:522
+SELECT decode('abc-_w==', 'base64url');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex e3d7d00fa79665b4
+@90a739f05ce4b69f sql 50 top:523
+SELECT get_bit('\x1234567890abcdef00'::bytea, 43);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex e2841e8095f9d798
+@a40c000e4e6d6f9e sql 50 top:524
+SELECT get_bit('\x1234567890abcdef00'::bytea, 99);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 7c8a091a03289244
+@8e8726f8febda376 sql 53 top:525
+SELECT set_bit('\x1234567890abcdef00'::bytea, 43, 0);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex ee3a9e1a1fa25874
+@8be947696aa9808a sql 53 top:526
+SELECT set_bit('\x1234567890abcdef00'::bytea, 99, 0);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 86b8f153c1a0f075
+@21bb3865446e8be4 sql 50 top:527
+SELECT get_byte('\x1234567890abcdef00'::bytea, 3);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 05e8829f3c70d19c
+@fd7e42b752975a04 sql 51 top:528
+SELECT get_byte('\x1234567890abcdef00'::bytea, 99);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 68243f8f50ca35a5
+@4ff6ff3e699ca556 sql 54 top:529
+SELECT set_byte('\x1234567890abcdef00'::bytea, 7, 11);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f8ec5010a0e1696d
+@639f7bd49e5cbabd sql 55 top:530
+SELECT set_byte('\x1234567890abcdef00'::bytea, 99, 11);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 60c759088898d586
+@8e7c5894d6401c8a sql 75 top:531
+SELECT 0x1234::int2::bytea AS "\x1234", (-0x1234)::int2::bytea AS "\xedcc";
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex eef2ab33811c5f7b
+@cb9264f03576c94e sql 91 top:532
+SELECT 0x12345678::int4::bytea AS "\x12345678", (-0x12345678)::int4::bytea AS "\xedcba988";
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 5794e8e0c49e8478
+@273a680b360777a6 sql 130 top:533
+SELECT 0x1122334455667788::int8::bytea AS "\x1122334455667788",
+       (-0x1122334455667788)::int8::bytea AS "\xeeddccbbaa998878";
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 5507535ca8039db5
+@9fe2622d334f130b sql 30 top:534
+SELECT ''::bytea::int2 AS "0";
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex d10613a1499e6dce
+@4e0b3d0b78e1544c sql 35 top:535
+SELECT '\x12'::bytea::int2 AS "18";
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 87327fb1f4e6689d
+@6f1d1f5b45a7a3dc sql 39 top:536
+SELECT '\x1234'::bytea::int2 AS "4460";
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 76ac38f0f66d9932
+@52d127f93dcfc2f5 sql 31 top:537
+SELECT '\x123456'::bytea::int2;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex c7fb1f4bde32b12f
+@6cb847dad6f1e563 sql 30 top:538
+SELECT ''::bytea::int4 AS "0";
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 51917f5b4d9f9dbe
+@218e42412e159217 sql 35 top:539
+SELECT '\x12'::bytea::int4 AS "18";
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 239581a65b4c16b7
+@9145c63ee8aac91c sql 48 top:540
+SELECT '\x12345678'::bytea::int4 AS "305419896";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 8054da09e5126997
+@64624f5294054c7f sql 35 top:541
+SELECT '\x123456789A'::bytea::int4;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 474acfbc1a60737e
+@612502c77c0228c7 sql 30 top:542
+SELECT ''::bytea::int8 AS "0";
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 20d90d4fbba475a6
+@f481ac02fd94fc3a sql 35 top:543
+SELECT '\x12'::bytea::int8 AS "18";
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 587f75eb0a00c304
+@c877252e8392e0cb sql 66 top:544
+SELECT '\x1122334455667788'::bytea::int8 AS "1234605616436508552";
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex cb974fb5bd4409cb
+@94a4e687d0c18b3f sql 43 top:545
+SELECT '\x112233445566778899'::bytea::int8;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 7101dcaa17dc4c33
+@b19bbd5b590fada7 sql 75 top:546
+SELECT '\x8000'::bytea::int2 AS "-32768", '\x7FFF'::bytea::int2 AS "32767";
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 27c90f4f2fbd8264
+@41d66c4d2ad1e784 sql 93 top:547
+SELECT '\x80000000'::bytea::int4 AS "-2147483648", '\x7FFFFFFF'::bytea::int4 AS "2147483647";
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 8317432b80b664e2
+@bd3bb25110d90cc3 sql 134 top:548
+SELECT '\x8000000000000000'::bytea::int8 AS "-9223372036854775808",
+       '\x7FFFFFFFFFFFFFFF'::bytea::int8 AS "9223372036854775807";
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 09d6e9059d3da283
+@0518d3958941d0a9 sql 28 top:550
+SELECT initcap('hi THOMAS');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex be2949c27fa7bcee
+@c2a5530bdd5053b6 sql 27 top:551
+SELECT lpad('hi', 5, 'xy');
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 52b959b7f6aac130
+@860f36da491bd6ec sql 21 top:552
+SELECT lpad('hi', 5);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 8b3dfb81c5319766
+@b4df6c5f42383079 sql 28 top:553
+SELECT lpad('hi', -5, 'xy');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 4d74e793ab923e69
+@176f870dffa59607 sql 24 top:554
+SELECT lpad('hello', 2);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex eb4279d60eb50495
+@f665ce24afca99df sql 25 top:555
+SELECT lpad('hi', 5, '');
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 639d896180084f5c
+@7cc2890ab85b84b8 sql 27 top:556
+SELECT rpad('hi', 5, 'xy');
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex eb60892acb240646
+@67cd431c7fb43cc4 sql 21 top:557
+SELECT rpad('hi', 5);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex fc955f47edc88d1f
+@b9264a8007297132 sql 28 top:558
+SELECT rpad('hi', -5, 'xy');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 5c187d521e449bac
+@a5af732259d56b1b sql 24 top:559
+SELECT rpad('hello', 2);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 134e74d807efbd24
+@06491908c5abb99f sql 25 top:560
+SELECT rpad('hi', 5, '');
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 2aa101188932c6d9
+@33a0bb33655088ef sql 32 top:561
+SELECT ltrim('zzzytrim', 'xyz');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 738307d9c7f2917b
+@b1d3f7f05e4984b8 sql 33 top:562
+SELECT translate('', '14', 'ax');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 165fcb988e0c1c87
+@3a84295f20526914 sql 38 top:563
+SELECT translate('12345', '14', 'ax');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex fb501572cddaf01d
+@68b95b7d2b8be720 sql 38 top:564
+SELECT translate('12345', '134', 'a');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 2bbb72ada28806a9
+@9e1d7faa909da829 sql 18 top:565
+SELECT ascii('x');
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex dd7637dd210238fc
+@c2e862501b6ea70f sql 17 top:566
+SELECT ascii('');
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 5b139b22512b0c93
+@9729e55fbb06548b sql 15 top:567
+SELECT chr(65);
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 396f26e60bcd6eed
+@b9f199492eb692b7 sql 14 top:568
+SELECT chr(0);
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 8e90074f4b4c667f
+@89b9306043a0afa7 sql 23 top:569
+SELECT repeat('Pg', 4);
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex fe487872aa6af7c5
+@904dfa20dc20db0e sql 24 top:570
+SELECT repeat('Pg', -4);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex cadcd8cb1b716f98
+@c98b26f63667a4ca sql 56 top:571
+SELECT SUBSTRING('1234567890'::bytea FROM 3) "34567890";
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5f08c1c1ec694bc4
+@3692eae7a2b8f26b sql 60 top:572
+SELECT SUBSTRING('1234567890'::bytea FROM 4 FOR 3) AS "456";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 4450340d572b28c1
+@6956d89a3a5f985a sql 67 top:573
+SELECT SUBSTRING('string'::bytea FROM 2 FOR 2147483646) AS "tring";
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex accc37c5e9ddcf41
+@2b17382527158fa9 sql 70 top:574
+SELECT SUBSTRING('string'::bytea FROM -10 FOR 2147483646) AS "string";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 03dced75188d410e
+@15ee8e27784db5ae sql 70 top:575
+SELECT SUBSTRING('string'::bytea FROM -10 FOR -2147483646) AS "error";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 69318a21a21a04cc
+@81a14016d14bfafc sql 58 top:576
+SELECT trim(E'\\000'::bytea from E'\\000Tom\\000'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 6cd84766a82b852d
+@e43d9feadb40429f sql 66 top:577
+SELECT trim(leading E'\\000'::bytea from E'\\000Tom\\000'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a225e6a0ba202941
+@61a2aa260202acb8 sql 67 top:578
+SELECT trim(trailing E'\\000'::bytea from E'\\000Tom\\000'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 674679a8b7ca0d53
+@ea8eda72b4545341 sql 56 top:579
+SELECT btrim(E'\\000trim\\000'::bytea, E'\\000'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ffc691b4b281c50c
+@20eab1f337aa1208 sql 41 top:580
+SELECT btrim(''::bytea, E'\\000'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 62c447e342153754
+@4f4daa6ce3596680 sql 50 top:581
+SELECT btrim(E'\\000trim\\000'::bytea, ''::bytea);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 10b045302d20e707
+@f68b44dfb0a75528 sql 92 top:582
+SELECT encode(overlay(E'Th\\000omas'::bytea placing E'Th\\001omas'::bytea from 2),'escape');
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex f8de179b6b397fd5
+@7bfa6e5f45f10dba sql 91 top:583
+SELECT encode(overlay(E'Th\\000omas'::bytea placing E'\\002\\003'::bytea from 8),'escape');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 8be352fd3f81fa7f
+@fbd62d9a3c74ef87 sql 97 top:584
+SELECT encode(overlay(E'Th\\000omas'::bytea placing E'\\002\\003'::bytea from 5 for 3),'escape');
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 89e9b8ef56b69e93
+@b3f1fbcc5fad601b sql 40 top:585
+SELECT bit_count('\x1234567890'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 300abce8c489e6aa
+@deec8b111c6d3c8e sql 34 top:586
+SELECT unistr('\0064at\+0000610');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 5859ff53ff2da2c6
+@3c680fbeffcc4169 sql 37 top:587
+SELECT unistr('d\u0061t\U000000610');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex d57bafe3102e602b
+@54755444039f870f sql 22 top:588
+SELECT unistr('a\\b');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex afbb7cde63328dc5
+@07ce79a074f0a9b8 sql 30 top:589
+SELECT unistr('wrong: \db99');
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex adbbc5a3aab2488a
+@480dc5df73dc39f2 sql 35 top:590
+SELECT unistr('wrong: \db99\0061');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex b639f5bbc9e501b7
+@170798fda8a5e78e sql 41 top:591
+SELECT unistr('wrong: \+00db99\+000061');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex b3ae7b1c3f1017b9
+@99be1d125a78e261 sql 33 top:592
+SELECT unistr('wrong: \+2FFFFF');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b8ad6793226190c7
+@d28849b95d7357ca sql 37 top:593
+SELECT unistr('wrong: \udb99\u0061');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex dc4f9e43e5da86c7
+@343d7ee4860be106 sql 45 top:594
+SELECT unistr('wrong: \U0000db99\U00000061');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 1caca030f2d7590a
+@242bb64a5ad3cd3b sql 35 top:595
+SELECT unistr('wrong: \U002FFFFF');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 030cb5ab5e2eff25
+@b6f1f82324a0c18b sql 29 top:596
+SELECT unistr('wrong: \xyz');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 99110353f0e28989

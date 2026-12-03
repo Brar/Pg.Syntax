@@ -1,0 +1,104 @@
+#pgo v1 source=pg:doc/src/sgml/pgtrgm.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@4c734b8df8395cba sql 32 pgtrgm.sgml:431
+CREATE TABLE test_trgm (t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex bfed4ca40b36c2ea
+@5cceb400df28a41e sql 64 pgtrgm.sgml:432
+CREATE INDEX trgm_idx ON test_trgm USING GIST (t gist_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex eede079017337262
+@5833c08966c992b3 sql 62 pgtrgm.sgml:436
+CREATE INDEX trgm_idx ON test_trgm USING GIN (t gin_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex 102a0c8620cd143a
+@56f61cb2ca228c93 sql 75 pgtrgm.sgml:454
+CREATE INDEX trgm_idx ON test_trgm USING GIST (t gist_trgm_ops(siglen=32));
+=ok
+~by pg
+~stmts CREATE INDEX|0|74
+~lex c24894f85918ac6b
+@748bfffc50d8acd2 sql 98 pgtrgm.sgml:461
+SELECT t, similarity(t, 'word') AS sml
+  FROM test_trgm
+  WHERE t % 'word'
+  ORDER BY sml DESC, t;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 73f86a0eafbf3f7f
+@b389063d7a74634f sql 73 pgtrgm.sgml:475
+SELECT t, t <-> 'word' AS dist
+  FROM test_trgm
+  ORDER BY dist LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 4674f3c14000711a
+@252f14dabf53113b sql 104 pgtrgm.sgml:488
+SELECT t, word_similarity('word', t) AS sml
+  FROM test_trgm
+  WHERE 'word' <% t
+  ORDER BY sml DESC, t;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 43f638fd5e9c44bc
+@cf9d21a0bec995bb sql 112 pgtrgm.sgml:495
+SELECT t, strict_word_similarity('word', t) AS sml
+  FROM test_trgm
+  WHERE 'word' <<% t
+  ORDER BY sml DESC, t;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 3aaa6dfe64ab3e2b
+@72db8db2430e2ad6 sql 74 pgtrgm.sgml:510
+SELECT t, 'word' <<-> t AS dist
+  FROM test_trgm
+  ORDER BY dist LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 322ee788b81182d9
+@298a167210855ce6 sql 75 pgtrgm.sgml:516
+SELECT t, 'word' <<<-> t AS dist
+  FROM test_trgm
+  ORDER BY dist LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 457d62ca0606bc00
+@0ace36fb1bb2f339 sql 48 pgtrgm.sgml:529
+SELECT * FROM test_trgm WHERE t LIKE '%foo%bar';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex e7cece44162d499d
+@01c2859fceb41e39 sql 46 pgtrgm.sgml:542
+SELECT * FROM test_trgm WHERE t ~ '(foo|bar)';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 9d9f4dc2f58d8c79
+@e031007954ef8704 sql 114 pgtrgm.sgml:578
+CREATE TABLE words AS SELECT word FROM
+        ts_stat('SELECT to_tsvector(''simple'', bodytext) FROM documents');
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|113
+~lex 0d4c9585b44c4419
+@81044a4943d806cd sql 62 pgtrgm.sgml:593
+CREATE INDEX words_idx ON words USING GIN (word gin_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex fc372540038fcbba

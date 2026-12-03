@@ -1,0 +1,260 @@
+#pgo v1 source=pg:contrib/pg_trgm/pg_trgm--1.2--1.3.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@16e4137674fccf55 sql 3422 pg_trgm--1.2--1.3.sql:1 script
+/* contrib/pg_trgm/pg_trgm--1.2--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('gtrgm_consistent(internal,text,int4,oid,internal)', '{internal,text,int2,oid,internal}'),
+('gtrgm_distance(internal,text,int4,oid)', '{internal,text,int2,oid,internal}'),
+('gtrgm_union(bytea,internal)', '{internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.gtrgm')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.gtrgm_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION set_limit(float4) PARALLEL UNSAFE;
+ALTER FUNCTION show_limit() PARALLEL SAFE;
+ALTER FUNCTION show_trgm(text) PARALLEL SAFE;
+ALTER FUNCTION similarity(text, text) PARALLEL SAFE;
+ALTER FUNCTION similarity_op(text, text) PARALLEL SAFE;
+ALTER FUNCTION word_similarity(text, text) PARALLEL SAFE;
+ALTER FUNCTION word_similarity_op(text, text) PARALLEL SAFE;
+ALTER FUNCTION word_similarity_commutator_op(text, text) PARALLEL SAFE;
+ALTER FUNCTION similarity_dist(text, text) PARALLEL SAFE;
+ALTER FUNCTION word_similarity_dist_op(text, text) PARALLEL SAFE;
+ALTER FUNCTION word_similarity_dist_commutator_op(text, text) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_out(gtrgm) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_consistent(internal, text, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_distance(internal, text, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gtrgm_same(gtrgm, gtrgm, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_extract_value_trgm(text, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_extract_query_trgm(text, internal, int2, internal, internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_trgm_consistent(internal, int2, text, int4, internal, internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_trgm_triconsistent(internal, int2, text, int4, internal, internal, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|391|1718;ALTER FUNCTION|1721|1769;ALTER FUNCTION|1771|1812;ALTER FUNCTION|1814|1858;ALTER FUNCTION|1860|1911;ALTER FUNCTION|1913|1967;ALTER FUNCTION|1969|2025;ALTER FUNCTION|2027|2086;ALTER FUNCTION|2088|2158;ALTER FUNCTION|2160|2216;ALTER FUNCTION|2218|2282;ALTER FUNCTION|2284|2359;ALTER FUNCTION|2361|2407;ALTER FUNCTION|2409|2454;ALTER FUNCTION|2456|2542;ALTER FUNCTION|2544|2628;ALTER FUNCTION|2630|2683;ALTER FUNCTION|2685|2740;ALTER FUNCTION|2742|2814;ALTER FUNCTION|2816|2880;ALTER FUNCTION|2882|2942;ALTER FUNCTION|2944|3007;ALTER FUNCTION|3009|3076;ALTER FUNCTION|3078|3191;ALTER FUNCTION|3193|3309;ALTER FUNCTION|3311|3420
+~lex 784960dd200994c2
+@d55d509015433250 sql 1328 pg_trgm--1.2--1.3.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('gtrgm_consistent(internal,text,int4,oid,internal)', '{internal,text,int2,oid,internal}'),
+('gtrgm_distance(internal,text,int4,oid)', '{internal,text,int2,oid,internal}'),
+('gtrgm_union(bytea,internal)', '{internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.gtrgm')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.gtrgm_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1327
+~lex eff836cd3bd60ad9
+@e529ff3fdf7d1527 sql 49 pg_trgm--1.2--1.3.sql:41
+ALTER FUNCTION set_limit(float4) PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex c59096c91f361648
+@7eab4f5d7711ac21 sql 42 pg_trgm--1.2--1.3.sql:42
+ALTER FUNCTION show_limit() PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex e7828c4f3c86706d
+@9063b3c83b00d989 sql 45 pg_trgm--1.2--1.3.sql:43
+ALTER FUNCTION show_trgm(text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex c11ba09e7aceede3
+@c7eec7cdf6029070 sql 52 pg_trgm--1.2--1.3.sql:44
+ALTER FUNCTION similarity(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 602a85b846180a9a
+@028440aec7d77670 sql 55 pg_trgm--1.2--1.3.sql:45
+ALTER FUNCTION similarity_op(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex ea09ca7553d0dc60
+@287c28a882be1d14 sql 57 pg_trgm--1.2--1.3.sql:46
+ALTER FUNCTION word_similarity(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 02d0a4271a758306
+@138643d8c1fca94e sql 60 pg_trgm--1.2--1.3.sql:47
+ALTER FUNCTION word_similarity_op(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex d77a8f281ed26083
+@ce9c7b18b56b52a4 sql 71 pg_trgm--1.2--1.3.sql:48
+ALTER FUNCTION word_similarity_commutator_op(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|70
+~lex 2f965d78820996c8
+@314bd47fc0fa0c0d sql 57 pg_trgm--1.2--1.3.sql:49
+ALTER FUNCTION similarity_dist(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 98fcb828fe601021
+@beb3739811b34a12 sql 65 pg_trgm--1.2--1.3.sql:50
+ALTER FUNCTION word_similarity_dist_op(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex bb3ffa2902301d6e
+@c8586ad1bb27f2c8 sql 76 pg_trgm--1.2--1.3.sql:51
+ALTER FUNCTION word_similarity_dist_commutator_op(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex 806cbef6a46bfe79
+@852ddaefedeb1d3b sql 47 pg_trgm--1.2--1.3.sql:52
+ALTER FUNCTION gtrgm_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 6b2f4c2751fd89b1
+@34ad0377b1a505fa sql 46 pg_trgm--1.2--1.3.sql:53
+ALTER FUNCTION gtrgm_out(gtrgm) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 1fd61d6e8584ab8b
+@95eb144627ddd161 sql 87 pg_trgm--1.2--1.3.sql:54
+ALTER FUNCTION gtrgm_consistent(internal, text, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|86
+~lex 61d3b33ce2700812
+@c2476a54d7fb6357 sql 85 pg_trgm--1.2--1.3.sql:55
+ALTER FUNCTION gtrgm_distance(internal, text, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|84
+~lex a3088a1ae9a2e98e
+@2f856bd9cb8ee95a sql 54 pg_trgm--1.2--1.3.sql:56
+ALTER FUNCTION gtrgm_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 60425e6f1a5a5cf0
+@0d6d99469d341369 sql 56 pg_trgm--1.2--1.3.sql:57
+ALTER FUNCTION gtrgm_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex f50de75d64ea0571
+@e17c66a4898801dd sql 73 pg_trgm--1.2--1.3.sql:58
+ALTER FUNCTION gtrgm_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|72
+~lex 01a90dc1ebd5db16
+@7d58a24a9b3de8cf sql 65 pg_trgm--1.2--1.3.sql:59
+ALTER FUNCTION gtrgm_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex ba02a00c29c8b0ed
+@537fc395c1a1feb9 sql 61 pg_trgm--1.2--1.3.sql:60
+ALTER FUNCTION gtrgm_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex 411c290b18f7f568
+@4fa3d7aac171d939 sql 64 pg_trgm--1.2--1.3.sql:61
+ALTER FUNCTION gtrgm_same(gtrgm, gtrgm, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 1c72b9a3dac06869
+@78141397d8060eba sql 68 pg_trgm--1.2--1.3.sql:62
+ALTER FUNCTION gin_extract_value_trgm(text, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 87aa7fab978ec87f
+@5dcdb682d312b335 sql 114 pg_trgm--1.2--1.3.sql:63
+ALTER FUNCTION gin_extract_query_trgm(text, internal, int2, internal, internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|113
+~lex 3c944c0bcbd89bb3
+@20bfc80d54f26d45 sql 117 pg_trgm--1.2--1.3.sql:64
+ALTER FUNCTION gin_trgm_consistent(internal, int2, text, int4, internal, internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|116
+~lex 6b7e4bce22a7648c
+@b6a946c7f70390d5 sql 110 pg_trgm--1.2--1.3.sql:65
+ALTER FUNCTION gin_trgm_triconsistent(internal, int2, text, int4, internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|109
+~lex 13a92404b8bad8a5

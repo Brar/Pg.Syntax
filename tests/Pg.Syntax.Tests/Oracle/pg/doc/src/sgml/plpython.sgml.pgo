@@ -1,0 +1,475 @@
+#pgo v1 source=pg:doc/src/sgml/plpython.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@4071b8e4a0d063fa sql 120 plpython.sgml:57
+CREATE FUNCTION funcname (argument-list)
+  RETURNS return-type
+AS $$
+  # PL/Python function body
+$$ LANGUAGE plpython3u;
+=err 42601 35 syntax error at or near "-"
+~by pg
+~lex 59cdb6f668591922
+~src scanner_yyerror
+@347e6c16574ef93c sql 128 plpython.sgml:87
+CREATE FUNCTION pymax (a integer, b integer)
+  RETURNS integer
+AS $$
+  if a > b:
+    return a
+  return b
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 60650f64d667aff9
+@26f059f530532c7f sql 112 plpython.sgml:118
+CREATE FUNCTION pystrip(x text)
+  RETURNS text
+AS $$
+  x = x.strip()  # error
+  return x
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 394032d50d5dfd5f
+@6e57fbbd3c734c16 sql 124 plpython.sgml:133
+CREATE FUNCTION pystrip(x text)
+  RETURNS text
+AS $$
+  global x
+  x = x.strip()  # ok now
+  return x
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 6976eadea84e3430
+@9ca45959fcc613c2 sql 177 plpython.sgml:287
+CREATE FUNCTION pymax (a integer, b integer)
+  RETURNS integer
+AS $$
+  if (a is None) or (b is None):
+    return None
+  if a > b:
+    return a
+  return b
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|176
+~lex e4d8f84991e6c3e5
+@a5fdd263242bda02 sql 97 plpython.sgml:312
+CREATE FUNCTION return_arr()
+  RETURNS int[]
+AS $$
+return [1, 2, 3, 4, 5]
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex f4471ae0f276e009
+@dc6bb832411734d7 sql 20 plpython.sgml:318
+SELECT return_arr();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 92048c0602ea8ff5
+@a7ac70a76c4d449e sql 45 plpython.sgml:319
+return_arr
+-------------
+ {1,2,3,4,5}
+(1 row)
+=err 42601 1 syntax error at or near "return_arr"
+~by pg
+~lex 011f0e730b197451
+~src scanner_yyerror
+@53360a34760332a4 sql 133 plpython.sgml:331
+CREATE FUNCTION test_type_conversion_array_int4(x int4[]) RETURNS int4[] AS $$
+plpy.info(x, type(x))
+return x
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex 22964e53207c3761
+@009463cd929665a2 sql 70 plpython.sgml:336
+SELECT * FROM test_type_conversion_array_int4(ARRAY[[1,2,3],[4,5,6]]);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 6bbf7e416588ef11
+@839c77c8e897e6a9 sql 140 plpython.sgml:337
+INFO:  ([[1, 2, 3], [4, 5, 6]], <type 'list'>)
+ test_type_conversion_array_int4
+---------------------------------
+ {{1,2,3},{4,5,6}}
+(1 row)
+=err 42601 1 syntax error at or near "INFO"
+~by pg
+~lex 8cebeffab1669261
+~src scanner_yyerror
+@0a09013f9a8ffbdd sql 97 plpython.sgml:357
+CREATE FUNCTION return_str_arr()
+  RETURNS varchar[]
+AS $$
+return "hello"
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex b38c1f775eebb635
+@b29913647744bef7 sql 24 plpython.sgml:363
+SELECT return_str_arr();
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 0c303df45ec06e8a
+@0eb171954df994ff sql 52 plpython.sgml:364
+return_str_arr
+----------------
+ {h,e,l,l,o}
+(1 row)
+=err 42601 1 syntax error at or near "return_str_arr"
+~by pg
+~lex 1a45081b1878c2dd
+~src scanner_yyerror
+@a03612400deb3937 sql 71 plpython.sgml:381
+CREATE TABLE employee (
+  name text,
+  salary integer,
+  age integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 673c17855c71698a
+@cead6dfef0cc8f7e sql 208 plpython.sgml:387
+CREATE FUNCTION overpaid (e employee)
+  RETURNS boolean
+AS $$
+  if e["salary"] > 200000:
+    return True
+  if (e["age"] < 30) and (e["salary"] > 100000):
+    return True
+  return False
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|207
+~lex 32cf034af9ed2cdd
+@a3a41ca4168c5e2d sql 63 plpython.sgml:404
+CREATE TYPE named_value AS (
+  name   text,
+  value  integer
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|62
+~lex 51b76339a44d664f
+@699de11ad07990da sql 183 plpython.sgml:424
+CREATE FUNCTION make_pair (name text, value integer)
+  RETURNS named_value
+AS $$
+  return ( name, value )
+  # or alternatively, as list: return [ name, value ]
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|182
+~lex 268a2851ba236210
+@cf4997ffcf644842 sql 146 plpython.sgml:451
+CREATE FUNCTION make_pair (name text, value integer)
+  RETURNS named_value
+AS $$
+  return { "name": name, "value": value }
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 18243b4a5f26c637
+@3eb29598c8491537 sql 311 plpython.sgml:474
+CREATE FUNCTION make_pair (name text, value integer)
+  RETURNS named_value
+AS $$
+  class named_value:
+    def __init__ (self, n, v):
+      self.name = n
+      self.value = v
+  return named_value(name, value)
+
+  # or simply
+  class nv: pass
+  nv.name = name
+  nv.value = value
+  return nv
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|310
+~lex 9f48d7c4a450b9e3
+@276b07b07889db04 sql 105 plpython.sgml:499
+CREATE FUNCTION multiout_simple(OUT i integer, OUT j integer) AS $$
+return (1, 2)
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex d55789f6ec990905
+@3dc074cb9a3d951f sql 32 plpython.sgml:503
+SELECT * FROM multiout_simple();
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex a8c163e3e847bbad
+@72300c72e7018de0 sql 116 plpython.sgml:510
+CREATE PROCEDURE python_triple(INOUT a integer, INOUT b integer) AS $$
+return (a * 3, b * 3)
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|115
+~lex 8e87c5bdc913ebd5
+@2a3ad922948a9d2b sql 26 plpython.sgml:514
+CALL python_triple(5, 10);
+=ok
+~by pg
+~stmts CALL|0|25
+~lex f2130a80c7c28e41
+@163b9001b4f62859 sql 51 plpython.sgml:528
+CREATE TYPE greeting AS (
+  how text,
+  who text
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|50
+~lex d2fdab3832b0d6f3
+@9d3412b7315cf6fe sql 252 plpython.sgml:542
+CREATE FUNCTION greet (how text)
+  RETURNS SETOF greeting
+AS $$
+  # return tuple containing lists as composite types
+  # all other combinations work also
+  return ( [ how, "World" ], [ how, "PostgreSQL" ], [ how, "PL/Python" ] )
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|251
+~lex 2c8dd6ba94270498
+@094114ebdf0b3476 sql 465 plpython.sgml:560
+CREATE FUNCTION greet (how text)
+  RETURNS SETOF greeting
+AS $$
+  class producer:
+    def __init__ (self, how, who):
+      self.how = how
+      self.who = who
+      self.ndx = -1
+
+    def __iter__ (self):
+      return self
+
+    def __next__(self):
+      self.ndx += 1
+      if self.ndx == len(self.who):
+        raise StopIteration
+      return ( self.how, self.who[self.ndx] )
+
+  return producer(how, [ "World", "PostgreSQL", "PL/Python" ])
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|464
+~lex 8ecb688d40d9c848
+@94bcd1c83b9896c0 sql 163 plpython.sgml:590
+CREATE FUNCTION greet (how text)
+  RETURNS SETOF greeting
+AS $$
+  for who in [ "World", "PostgreSQL", "PL/Python" ]:
+    yield ( how, who )
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex f132ed240e929fab
+@c623adcfc4456699 sql 145 plpython.sgml:609
+CREATE FUNCTION multiout_simple_setof(n integer, OUT integer, OUT integer) RETURNS SETOF record AS $$
+return [(1, 2)] * n
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex db69729faf3b42c0
+@c748ef75eff6311b sql 39 plpython.sgml:613
+SELECT * FROM multiout_simple_setof(3);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 57ad7aa42a8a839b
+@5852431cff9599cb sql 50 plpython.sgml:654
+DO $$
+    # PL/Python code
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts DO|0|49
+~lex 08a611006615131f
+@3a3888ff2bab2221 sql 166 plpython.sgml:844
+CREATE OR REPLACE FUNCTION pysnitch() RETURNS event_trigger
+LANGUAGE plpython3u
+AS $$
+  plpy.notice("TD[event] => " + TD["event"] + " ; TD[tag] => " + TD["tag"]);
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|165
+~lex cd3334217b0730c8
+@490dc65f9e5441ef sql 79 plpython.sgml:850
+CREATE EVENT TRIGGER pysnitch ON ddl_command_start EXECUTE FUNCTION pysnitch();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|78
+~lex f7b211c64ec8ccbc
+@a8310a8882250dc0 sql 222 plpython.sgml:1029
+CREATE FUNCTION usesavedplan() RETURNS trigger AS $$
+    if "plan" in SD:
+        plan = SD["plan"]
+    else:
+        plan = plpy.prepare("SELECT 1")
+        SD["plan"] = plan
+    # rest of function
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|221
+~lex bcab2b7d963bf1ce
+@6b02a4af56855f35 sql 196 plpython.sgml:1073
+CREATE FUNCTION count_odd_iterator() RETURNS integer AS $$
+odd = 0
+for row in plpy.cursor("SELECT num FROM largetable"):
+    if row['num'] % 2:
+         odd += 1
+return odd
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|195
+~lex efe0054f2ad1334c
+@c3645924e594f933 sql 315 plpython.sgml:1081
+CREATE FUNCTION count_odd_fetch(batch_size integer) RETURNS integer AS $$
+odd = 0
+cursor = plpy.cursor("SELECT num FROM largetable")
+while True:
+    rows = cursor.fetch(batch_size)
+    if not rows:
+        break
+    for row in rows:
+        if row['num'] % 2:
+            odd += 1
+return odd
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|314
+~lex f1b452be3ca0c679
+@de462c804997b8b0 sql 259 plpython.sgml:1094
+CREATE FUNCTION count_odd_prepared() RETURNS integer AS $$
+odd = 0
+plan = plpy.prepare("SELECT num FROM largetable WHERE num % $1 <> 0", ["integer"])
+rows = list(plpy.cursor(plan, [2]))  # or: = list(plan.cursor([2]))
+
+return len(rows)
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|258
+~lex 9f26e50832c47639
+@6ab2bbb1c27cba86 sql 252 plpython.sgml:1138
+CREATE FUNCTION try_adding_joe() RETURNS text AS $$
+    try:
+        plpy.execute("INSERT INTO users(username) VALUES ('joe')")
+    except plpy.SPIError:
+        return "something went wrong"
+    else:
+        return "Joe added"
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|251
+~lex 48cd3ac5778570db
+@906f8eb868bf1f26 sql 553 plpython.sgml:1165
+CREATE FUNCTION insert_fraction(numerator int, denominator int) RETURNS text AS $$
+from plpy import spiexceptions
+try:
+    plan = plpy.prepare("INSERT INTO fractions (frac) VALUES ($1 / $2)", ["int", "int"])
+    plpy.execute(plan, [numerator, denominator])
+except spiexceptions.DivisionByZero:
+    return "denominator cannot equal zero"
+except spiexceptions.UniqueViolation:
+    return "already have that fraction"
+except plpy.SPIError as e:
+    return "other error, SQLSTATE %s" % e.sqlstate
+else:
+    return "fraction inserted"
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|552
+~lex aaab3507dad62d0f
+@f5ce0edbd487b4a1 sql 498 plpython.sgml:1217
+CREATE FUNCTION transfer_funds() RETURNS void AS $$
+try:
+    plpy.execute("UPDATE accounts SET balance = balance - 100 WHERE account_name = 'joe'")
+    plpy.execute("UPDATE accounts SET balance = balance + 100 WHERE account_name = 'mary'")
+except plpy.SPIError as e:
+    result = "error transferring funds: %s" % e.args
+else:
+    result = "funds transferred correctly"
+plan = plpy.prepare("INSERT INTO operations (result) VALUES ($1)", ["text"])
+plpy.execute(plan, [result])
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|497
+~lex e5b2f3c5f94ddfa9
+@ede7f98f9b4e57b0 sql 539 plpython.sgml:1248
+CREATE FUNCTION transfer_funds2() RETURNS void AS $$
+try:
+    with plpy.subtransaction():
+        plpy.execute("UPDATE accounts SET balance = balance - 100 WHERE account_name = 'joe'")
+        plpy.execute("UPDATE accounts SET balance = balance + 100 WHERE account_name = 'mary'")
+except plpy.SPIError as e:
+    result = "error transferring funds: %s" % e.args
+else:
+    result = "funds transferred correctly"
+plan = plpy.prepare("INSERT INTO operations (result) VALUES ($1)", ["text"])
+plpy.execute(plan, [result])
+$$ LANGUAGE plpython3u;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|538
+~lex bb4438d0010a4f6d
+@9519c60176697105 sql 222 plpython.sgml:1297
+CREATE PROCEDURE transaction_test1()
+LANGUAGE plpython3u
+AS $$
+for i in range(0, 10):
+    plpy.execute("INSERT INTO test1 (a) VALUES (%d)" % i)
+    if i % 2 == 0:
+        plpy.commit()
+    else:
+        plpy.rollback()
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|221
+~lex 1c41b90e001913e0
+@450f9968c10cbfed sql 32 plpython.sgml:1369
+SELECT raise_custom_exception();
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 6a8ab62186c62780

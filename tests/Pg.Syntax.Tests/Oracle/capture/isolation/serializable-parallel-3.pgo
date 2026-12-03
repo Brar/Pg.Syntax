@@ -1,0 +1,29 @@
+#pgo v1 source=capture:isolation/serializable-parallel-3
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ceb3fe40f2e36ee5 sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176831,176832,176833,176834}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 506d121861baeab1
+@b9bcd9fc6a76f2fd sql 105 control connection top:2
+
+	CREATE TABLE foo AS SELECT generate_series(1, 10)::int a;
+	ALTER TABLE foo SET (parallel_workers = 2);
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|2|58;ALTER TABLE|61|103
+~lex 30f6687553533e8a
+@3cf85bb854b3d03b sql 132 s2 top:1
+
+			  BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE READ ONLY;
+			  SET parallel_setup_cost = 0;
+			  SET parallel_tuple_cost = 0;
+
+=ok
+~by pg
+~stmts BEGIN|6|62;SET|69|96;SET|103|130
+~lex 74710307da921543

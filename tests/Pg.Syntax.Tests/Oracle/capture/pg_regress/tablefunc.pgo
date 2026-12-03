@@ -1,0 +1,949 @@
+#pgo v1 source=capture:pg_regress/tablefunc
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5c4c181ea836a307 sql 27 top:1
+CREATE EXTENSION tablefunc;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|26
+~lex d97b556eb53afdf7
+@8812a6152922b2eb sql 2112 nested:2
+/* contrib/tablefunc/tablefunc--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION normal_rand(int4, float8, float8)
+RETURNS setof float8
+AS '$libdir/tablefunc','normal_rand'
+LANGUAGE C VOLATILE STRICT;
+
+-- the generic crosstab function:
+CREATE FUNCTION crosstab(text)
+RETURNS setof record
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+
+-- examples of building custom type-specific crosstab functions:
+CREATE TYPE tablefunc_crosstab_2 AS
+(
+	row_name TEXT,
+	category_1 TEXT,
+	category_2 TEXT
+);
+
+CREATE TYPE tablefunc_crosstab_3 AS
+(
+	row_name TEXT,
+	category_1 TEXT,
+	category_2 TEXT,
+	category_3 TEXT
+);
+
+CREATE TYPE tablefunc_crosstab_4 AS
+(
+	row_name TEXT,
+	category_1 TEXT,
+	category_2 TEXT,
+	category_3 TEXT,
+	category_4 TEXT
+);
+
+CREATE FUNCTION crosstab2(text)
+RETURNS setof tablefunc_crosstab_2
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION crosstab3(text)
+RETURNS setof tablefunc_crosstab_3
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION crosstab4(text)
+RETURNS setof tablefunc_crosstab_4
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+
+-- obsolete:
+CREATE FUNCTION crosstab(text,int)
+RETURNS setof record
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION crosstab(text,text)
+RETURNS setof record
+AS '$libdir/tablefunc','crosstab_hash'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION connectby(text,text,text,text,int,text)
+RETURNS setof record
+AS '$libdir/tablefunc','connectby_text'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION connectby(text,text,text,text,int)
+RETURNS setof record
+AS '$libdir/tablefunc','connectby_text'
+LANGUAGE C STABLE STRICT;
+
+-- These 2 take the name of a field to ORDER BY as 4th arg (for sorting siblings)
+
+CREATE FUNCTION connectby(text,text,text,text,text,int,text)
+RETURNS setof record
+AS '$libdir/tablefunc','connectby_text_serial'
+LANGUAGE C STABLE STRICT;
+
+CREATE FUNCTION connectby(text,text,text,text,text,int)
+RETURNS setof record
+AS '$libdir/tablefunc','connectby_text_serial'
+LANGUAGE C STABLE STRICT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|121|255;CREATE FUNCTION|292|402;CREATE TYPE|470|560;CREATE TYPE|563|671;CREATE TYPE|674|800;CREATE FUNCTION|803|928;CREATE FUNCTION|931|1056;CREATE FUNCTION|1059|1184;CREATE FUNCTION|1200|1314;CREATE FUNCTION|1317|1437;CREATE FUNCTION|1440|1581;CREATE FUNCTION|1584|1720;CREATE FUNCTION|1806|1959;CREATE FUNCTION|1962|2110
+~lex 61378d037657e831
+@124e90730e5b02b2 sql 71 top:3
+SELECT avg(normal_rand)::int, count(*) FROM normal_rand(100, 250, 0.2);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex b9069407bff25bbe
+@e27880bc295d9e04 sql 70 top:4
+SELECT avg(normal_rand)::int, count(*) FROM normal_rand(-1, 250, 0.2);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 45b75832101e2ca1
+@4986f5762fea639c sql 77 top:5
+CREATE TABLE ct(id int, rowclass text, rowid text, attribute text, val text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 125c3137b391627e
+@ce7ace28b8c4b854 sql 20 top:6
+COPY  ct FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|20
+~lex ae0d25030410b92d
+@4c89c72c825b5071 sql 157 top:7
+SELECT * FROM crosstab2('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 3a97f54df258d5b4
+@66ed72b05c38f68a sql 123 nested:8
+SELECT rowid, attribute, val FROM ct where rowclass = 'group1' and (attribute = 'att2' or attribute = 'att3') ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 9da53e87b3b8d43b
+@540e866f5779ac0d sql 157 top:9
+SELECT * FROM crosstab3('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 617563ea2b0c9b32
+@cd362b13e5afe4e1 sql 157 top:11
+SELECT * FROM crosstab4('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 84d717166a2687a6
+@290e95e160ff82d4 sql 106 top:13
+SELECT * FROM crosstab2('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex d6eaa8f2669437db
+@921da9e50841ed76 sql 76 nested:14
+SELECT rowid, attribute, val FROM ct where rowclass = 'group1' ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 2c9da4e9c1f3de97
+@bc1f7e3c7e6f564f sql 106 top:15
+SELECT * FROM crosstab3('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 13bf56b471b77985
+@0da5a16aca1310b3 sql 106 top:17
+SELECT * FROM crosstab4('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 929fbd83924634b0
+@916fa103675c4452 sql 157 top:19
+SELECT * FROM crosstab2('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' and (attribute = ''att1'' or attribute = ''att2'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 3d8616ad4839b318
+@bdcd189622eaf4fb sql 123 nested:20
+SELECT rowid, attribute, val FROM ct where rowclass = 'group2' and (attribute = 'att1' or attribute = 'att2') ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex f7d7efd5ef4edd8c
+@48445736f4980e36 sql 157 top:21
+SELECT * FROM crosstab3('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' and (attribute = ''att1'' or attribute = ''att2'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 64eaecb59495ca7c
+@a0946e86eef64ce4 sql 157 top:23
+SELECT * FROM crosstab4('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' and (attribute = ''att1'' or attribute = ''att2'') ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 4165966376eeb248
+@16f3eb1116f5cd58 sql 106 top:25
+SELECT * FROM crosstab2('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 1d75263efb3b61fb
+@73d1941ab2620c6b sql 76 nested:26
+SELECT rowid, attribute, val FROM ct where rowclass = 'group2' ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 1d63ca6d571784dd
+@c05213ed03e4f786 sql 106 top:27
+SELECT * FROM crosstab3('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex cfa92aff94ccb187
+@82249b40a6968ce6 sql 106 top:29
+SELECT * FROM crosstab4('SELECT rowid, attribute, val FROM ct where rowclass = ''group2'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 503cfe8678ad8b9e
+@3c04139c8d40e057 sql 144 top:31
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;') AS c(rowid text, att1 text, att2 text);
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 0b57a9ed4aef933e
+@69f262ae54614678 sql 155 top:33
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;') AS c(rowid text, att1 text, att2 text, att3 text);
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 7fcd82f4843e0192
+@bc4ae8a82ad3cdf1 sql 166 top:35
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;') AS c(rowid text, att1 text, att2 text, att3 text, att4 text);
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex c71a17396b0eff92
+@0b8c0ba2f54d8223 sql 177 top:37
+CREATE FUNCTION crosstab_out(text,
+	OUT rowid text, OUT att1 text, OUT att2 text, OUT att3 text)
+RETURNS setof record
+AS '$libdir/tablefunc','crosstab'
+LANGUAGE C STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|176
+~lex fa18fbeb037243b0
+@2467453b381bc102 sql 109 top:38
+SELECT * FROM crosstab_out('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' ORDER BY 1,2;');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 986db523144f7ae2
+@5bc208d98c0fb2a2 sql 202 top:40
+SELECT * FROM crosstab('SELECT rowid, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;')
+  AS ct(row_name text, category_1 text, category_2 text);
+=ok
+~by pg
+~stmts SELECT|0|201
+~lex a0ca97048c4cf294
+@240afd3c52aabf52 sql 112 nested:41
+SELECT rowid, val FROM ct where rowclass = 'group1' and (attribute = 'att2' or attribute = 'att3') ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 39f5b393e72afbe5
+@43f87c83c8bc7247 sql 179 top:42
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;')
+  AS ct(row_name text);
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex c2c0bb3fc509f7e0
+@5a915ee194b43438 sql 212 top:44
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;')
+  AS ct(row_name int, category_1 text, category_2 text);
+=ok
+~by pg
+~stmts SELECT|0|211
+~lex 830b2b2ba83a71d9
+@5f59e3bd406c9368 sql 212 top:46
+SELECT * FROM crosstab('SELECT rowid, attribute, val FROM ct where rowclass = ''group1'' and (attribute = ''att2'' or attribute = ''att3'') ORDER BY 1,2;')
+  AS ct(row_name text, category_1 text, category_2 int);
+=ok
+~by pg
+~stmts SELECT|0|211
+~lex ca299e18e1e6ce00
+@4a803d1ad3879445 sql 83 top:48
+create table cth(id serial, rowid text, rowdt timestamp, attribute text, val text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 2a0b12ea7adf11c0
+@5edfa82ee9d96c6a sql 75 top:49
+insert into cth values(DEFAULT,'test1','01 March 2003','temperature','42');
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex 57b781da6d757f24
+@e3aa227d4e809937 sql 77 top:50
+insert into cth values(DEFAULT,'test1','01 March 2003','test_result','PASS');
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 06f7416bc7a1dee5
+@7ed5ea722fe01a7f sql 73 top:51
+insert into cth values(DEFAULT,'test1','01 March 2003','volts','2.6987');
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex d732ea9b5e1da79e
+@ee1575be2070e4e1 sql 75 top:52
+insert into cth values(DEFAULT,'test2','02 March 2003','temperature','53');
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex 770c6b809430a782
+@6f424647dabca327 sql 77 top:53
+insert into cth values(DEFAULT,'test2','02 March 2003','test_result','FAIL');
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex a895eb95737ab0ec
+@e0ea274f5e3b3621 sql 89 top:54
+insert into cth values(DEFAULT,'test2','02 March 2003','test_startdate','01 March 2003');
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 87365d98cef418a9
+@0a6c163a73ab6a74 sql 73 top:55
+insert into cth values(DEFAULT,'test2','02 March 2003','volts','3.1234');
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 300302ca9c0570a2
+@c28cbb7c67d1e5a7 sql 74 top:56
+insert into cth values(DEFAULT,NULL,'25 October 2007','temperature','57');
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex f2d8bc1a1ce79229
+@39bcc4c62b511c0a sql 76 top:57
+insert into cth values(DEFAULT,NULL,'25 October 2007','test_result','PASS');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 46c094b32b9ac8fb
+@b46d1bd9d7fb269b sql 90 top:58
+insert into cth values(DEFAULT,NULL,'25 October 2007','test_startdate','24 October 2007');
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex 71e01c2fdbae01e2
+@c8406a783f88ebc2 sql 73 top:59
+insert into cth values(DEFAULT,NULL,'25 October 2007','volts','1.41234');
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 6dc2903e267078de
+@42a89bf26898672e sql 239 top:60
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature text, test_result text, test_startdate text, volts text);
+=ok
+~by pg
+~stmts SELECT|0|238
+~lex 1acf820d01a7dedc
+@acdee188e7dd74eb sql 45 nested:61
+SELECT DISTINCT attribute FROM cth ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex bc20ab7c6f1ca68e
+@480ad58f9acc0333 sql 55 nested:62
+SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f05c443fa135a36c
+@20fa5bfb9260039c sql 215 top:63
+SELECT * FROM crosstab(
+  'SELECT rowid, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, temperature text, test_result text, test_startdate text, volts text);
+=ok
+~by pg
+~stmts SELECT|0|214
+~lex 02f0a10d136df7a1
+@3c20ced8d6fc5bd9 sql 48 nested:65
+SELECT rowid, attribute, val FROM cth ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 14794afb5f3d976e
+@e30b08645f351bc8 sql 246 top:66
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts SELECT|0|245
+~lex 8a76437b723ce528
+@961bf4c5175b69f9 sql 304 top:69
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth WHERE attribute IN (''temperature'',''test_result'',''test_startdate'') ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp);
+=ok
+~by pg
+~stmts SELECT|0|303
+~lex 562cfe64741d15ab
+@eb0354b61851d297 sql 111 nested:70
+SELECT DISTINCT attribute FROM cth WHERE attribute IN ('temperature','test_result','test_startdate') ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 9b8b5eaef761974b
+@41dca3c0570c8c7b sql 270 top:72
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth WHERE attribute = ''a'' ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts SELECT|0|269
+~lex de2268821d444e5e
+@3f46f4e413d60108 sql 67 nested:73
+SELECT DISTINCT attribute FROM cth WHERE attribute = 'a' ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1024a4def252f8bf
+@6a13abeecb95eccd sql 253 top:75
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT rowdt, attribute FROM cth ORDER BY 2')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 3e7c111ad66f537d
+@27ae42312efd1cbd sql 52 nested:76
+SELECT DISTINCT rowdt, attribute FROM cth ORDER BY 2
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex afc522a362df8543
+@c5e398f9d158f0f9 sql 218 top:77
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT NULL::text')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts SELECT|0|217
+~lex e7dd6d15cf187aec
+@3308ca8ef980e1bd sql 17 nested:78
+SELECT NULL::text
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 7915f9e413aad7da
+@3db86f0d1e95a4d6 sql 251 top:79
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth WHERE false ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature text, test_result text, test_startdate text, volts text);
+=ok
+~by pg
+~stmts SELECT|0|250
+~lex adb845b78c386d5b
+@db4cb592bd49cb8f sql 67 nested:81
+SELECT rowid, rowdt, attribute, val FROM cth WHERE false ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 578fed37bb4b0cd2
+@ece57444e8b37ed0 sql 263 top:82
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, attribute, val FROM cth WHERE false ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth WHERE false ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature text, test_result text, test_startdate text, volts text);
+=ok
+~by pg
+~stmts SELECT|0|262
+~lex 0f93ac6121a4867f
+@a82b4a2809a2dda8 sql 57 nested:83
+SELECT DISTINCT attribute FROM cth WHERE false ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 5943747fdd2ae08a
+@d4cb5da3e4eeceb3 sql 210 top:85
+SELECT * FROM crosstab(
+  'SELECT rowid, attribute FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, temperature text, test_result text, test_startdate text, volts text);
+=ok
+~by pg
+~stmts SELECT|0|209
+~lex 472c4a18ad94590c
+@15fd6d5e470698b5 sql 43 nested:87
+SELECT rowid, attribute FROM cth ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a989b0b3cd6a17d9
+@ad973d2af6a418b4 sql 253 top:88
+SELECT * FROM crosstab(
+  'SELECT rowid, rowdt, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text, rowdt timestamp, temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 3798f1db9ab4192c
+@dd918cb32efaf2eb sql 62 nested:90
+SELECT rowid, rowdt, rowdt, attribute, val FROM cth ORDER BY 1
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 6bcbd32c8bc1fec7
+@b10ae69b0e48c788 sql 146 top:91
+SELECT * FROM crosstab(
+  'SELECT rowid, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1')
+AS c(rowid text);
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 343b1b96e07096db
+@23cca19913ba760e sql 145 top:92
+create type my_crosstab_result as (
+  rowid text, rowdt timestamp,
+  temperature int4, test_result text, test_startdate timestamp, volts float8);
+=ok
+~by pg
+~stmts CREATE TYPE|0|144
+~lex aaaa9deb136998f5
+@66179de83786c64d sql 140 top:93
+CREATE FUNCTION crosstab_named(text, text)
+RETURNS setof my_crosstab_result
+AS '$libdir/tablefunc','crosstab_hash'
+LANGUAGE C STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex 63f6f0d4af55e92b
+@81731e5a2356a92f sql 142 top:94
+SELECT * FROM crosstab_named(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1');
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex c6402b3560077b7c
+@fd966d9e54920eb5 sql 261 top:97
+CREATE FUNCTION crosstab_out(text, text,
+  OUT rowid text, OUT rowdt timestamp,
+  OUT temperature int4, OUT test_result text,
+  OUT test_startdate timestamp, OUT volts float8)
+RETURNS setof record
+AS '$libdir/tablefunc','crosstab_hash'
+LANGUAGE C STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|260
+~lex 79b34820a625c0a8
+@6c3450397aebc54c sql 140 top:98
+SELECT * FROM crosstab_out(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1');
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex b2dba534ddff7a7c
+@00185d0c796ee3ea sql 68 top:101
+CREATE TABLE connectby_text(keyid text, parent_keyid text, pos int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 58eba75c34e49cff
+@5fbac6c80da297c8 sql 32 top:102
+COPY  connectby_text FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|32
+~lex 5b1b68526c89badf
+@b1b078b044daf356 sql 143 top:103
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'row2', 0, '~') AS t(keyid text, parent_keyid text, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 47e3d0efd1025e66
+@0cd7106b92cc2a19 sql 122 nested:104
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row2' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 26d56429c73cce67
+@53c73380b8057253 sql 122 nested:105
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row4' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex b14c109cce5afada
+@e483754bd856f89b sql 122 nested:106
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row6' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex d78f6b7fca103afe
+@c90bac5d867bba9b sql 122 nested:107
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row8' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 62211d4695e7d35c
+@4ea32c0f5630d705 sql 122 nested:108
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row5' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex e42ee4206c00efd2
+@5545d580cefd442b sql 122 nested:109
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row9' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 0ea7c858170dd04b
+@b15a1b8556ff5d3c sql 125 top:110
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'row2', 0) AS t(keyid text, parent_keyid text, level int);
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 5de71f7a89966146
+@0a9447f9c7f03dbb sql 174 top:117
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'pos', 'row2', 0, '~') AS t(keyid text, parent_keyid text, level int, branch text, pos int) ORDER BY t.pos;
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex e338fb6c1d1a94c9
+@79dfa30725ac8ebb sql 135 nested:118
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row2' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 22139375a9812c09
+@899278fdc10a879f sql 135 nested:119
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row5' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 276b71c83845e72c
+@990984bd11e46b87 sql 135 nested:120
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row9' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 841f4fe51ec826da
+@6911cd2a8a0005c9 sql 135 nested:121
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row4' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 7719aeb3d53a8570
+@d5473d3d5fff982b sql 135 nested:122
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row6' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 9ca2fde03a72fd2f
+@67a4e17ea684b107 sql 135 nested:123
+SELECT keyid, parent_keyid FROM connectby_text WHERE parent_keyid = 'row8' AND keyid IS NOT NULL AND keyid <> parent_keyid ORDER BY pos
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 6ac080f2f2256daf
+@9babee2b34cb3817 sql 156 top:124
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'pos', 'row2', 0) AS t(keyid text, parent_keyid text, level int, pos int) ORDER BY t.pos;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 1659a55ecfa1f3b7
+@6c9dd6d6159d46fb sql 56 top:131
+CREATE TABLE connectby_int(keyid int, parent_keyid int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex b29664722913c7b5
+@995eba6184e1649e sql 31 top:132
+COPY  connectby_int FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|31
+~lex 5ac95a37161b3e2f
+@30da7d1419c6d5ea sql 137 top:133
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid int, parent_keyid int, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 5c6363429d3d07e2
+@a63759e2b74520fb sql 118 nested:134
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '2' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 515913267e37ac47
+@71b5ce3d6d673f61 sql 118 nested:135
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '4' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 1e380fcdfc8dc04d
+@89ce1a139c609965 sql 118 nested:136
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '6' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex dd40bfdc7f04a539
+@a8bab5a67d354157 sql 118 nested:137
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '8' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex b8724b501e1c73f2
+@9296175a532149d8 sql 118 nested:138
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '5' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 7c091f13e542aa54
+@318beb07be277665 sql 118 nested:139
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '9' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 970d258ffd0b2066
+@60e1f11c277b0ddf sql 119 top:140
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex bdaeeb3fe4d0a224
+@4a4d181c053b588c sql 39 top:147
+INSERT INTO connectby_int VALUES(10,9);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex ef0092094902e589
+@b09699546036eded sql 40 top:148
+INSERT INTO connectby_int VALUES(11,10);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 696f5ded1c1cb6d2
+@04ccce1119bc42ea sql 39 top:149
+INSERT INTO connectby_int VALUES(9,11);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 88bf971c3883b09f
+@f5527a3474b5e692 sql 119 nested:157
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '10' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex bdde674d721b02e1
+@95d63b123dfe6027 sql 119 nested:158
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '11' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex dab4262234e2daba
+@b6f4b6d228fa7306 sql 137 top:159
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 4, '~') AS t(keyid int, parent_keyid int, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 2eda36dee5c78293
+@46613f67e21fb0c0 sql 138 top:167
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid text, parent_keyid int, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 15291a358962edd7
+@839d14e9d6ee5e61 sql 143 top:169
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid float8, parent_keyid float8, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 56cfd2df86af3e17
+@2e4a83bfb3e3bc19 sql 140 top:171
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid int, parent_keyid float8, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 3afd868c4c0b9ef0
+@1dd30598eb46a35d sql 132 top:173
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 36d02d0c42e1c030
+@d46336474551a327 sql 124 top:174
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 8339575df5b5dd0f
+@f216ffd91acbedbc sql 120 top:175
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid text, level int);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 0e179aed37c636c8
+@87c17d0edfa40a3a sql 140 top:177
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid int, parent_keyid int, level float, branch float);
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 1e8a35f4aebbedab
+@e1eca1829ee3ba2f sql 138 top:178
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '2', 0, '~') AS t(keyid int, parent_keyid int, level int, branch float);
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 14d7e92079f2a1c0
+@c18e30bb85b35bd8 sql 160 top:179
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'pos', 'row2', 0, '~') AS t(keyid text, parent_keyid text, level int, branch text, pos text);
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 8eff58ad334deb23
+@0a1f3cb2372b4685 sql 142 top:180
+SELECT * FROM connectby('connectby_text', 'keyid', 'parent_keyid', 'pos', 'row2', 0) AS t(keyid text, parent_keyid text, level int, pos text);
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 1a3058abeab3f60e
+@632883bfe23724dd sql 119 top:181
+SELECT * FROM connectby('connectby_int', '1; --', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 83ddb87133144c1d
+@58b124acc95e6263 sql 118 nested:182
+SELECT 1; --, parent_keyid FROM connectby_int WHERE parent_keyid = '2' AND 1; -- IS NOT NULL AND 1; -- <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 5a3583c4e4c1a079
+@b50db3d3b50d528f sql 135 top:183
+SELECT * FROM connectby('connectby_int', 'NULL::int, 1::int; --', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 1dff34164ea42699
+@2fe1754efcc47121 sql 166 nested:184
+SELECT NULL::int, 1::int; --, parent_keyid FROM connectby_int WHERE parent_keyid = '2' AND NULL::int, 1::int; -- IS NOT NULL AND NULL::int, 1::int; -- <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 480b646cc0b39b1a
+@33f6094c3c400dee sql 135 top:185
+SELECT * FROM connectby('connectby_int', '1::int, NULL::int; --', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 29b307c87ba2f797
+@1770ec185761b583 sql 166 nested:186
+SELECT 1::int, NULL::int; --, parent_keyid FROM connectby_int WHERE parent_keyid = '2' AND 1::int, NULL::int; -- IS NOT NULL AND 1::int, NULL::int; -- <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 32afe2cb98ecbf15
+@ebd8c4614f71508c sql 166 nested:187
+SELECT 1::int, NULL::int; --, parent_keyid FROM connectby_int WHERE parent_keyid = '1' AND 1::int, NULL::int; -- IS NOT NULL AND 1::int, NULL::int; -- <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 32afe2cb98ecbf15
+@424f3228275880a6 sql 138 top:188
+SELECT * FROM connectby('connectby_int', 'NULL::int, NULL::int; --', 'parent_keyid', '2', 0) AS t(keyid int, parent_keyid int, level int);
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 3503a0c885be7607
+@c27c5e02603ad587 sql 175 nested:189
+SELECT NULL::int, NULL::int; --, parent_keyid FROM connectby_int WHERE parent_keyid = '2' AND NULL::int, NULL::int; -- IS NOT NULL AND NULL::int, NULL::int; -- <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 6d7942962f45bc31
+@0866efae60a1703b sql 25 top:190
+DROP TABLE connectby_int;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex ff2c1531ec89ecfd
+@612825aee133c536 sql 42 top:192
+INSERT INTO connectby_int VALUES(11,NULL);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 0f6083bbc4aae2ba
+@8d37e145643dcfe2 sql 40 top:193
+INSERT INTO connectby_int VALUES(10,11);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 1a90a465d88b28df
+@68004b2225c74a86 sql 41 top:194
+INSERT INTO connectby_int VALUES(111,11);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 61eb6d76584310dd
+@4c06b03c0b96ef6d sql 40 top:195
+INSERT INTO connectby_int VALUES(1,111);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 14a945d3488c245d
+@4ffea13885168ad6 sql 138 top:196
+SELECT * FROM connectby('connectby_int', 'keyid', 'parent_keyid', '11', 0, '-') AS t(keyid int, parent_keyid int, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 045d9fe158f149be
+@19db8b4f2f7fa5fc sql 120 nested:199
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '111' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 64c3c4db30b07451
+@e9378198f74a5536 sql 118 nested:200
+SELECT keyid, parent_keyid FROM connectby_int WHERE parent_keyid = '1' AND keyid IS NOT NULL AND keyid <> parent_keyid
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex cffaaae3ff2f77e2

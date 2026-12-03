@@ -16,6 +16,15 @@ Which source wins:
 simplified lexer and approximate positions. **M0 step 6 re-records every test on the real oracle before the docs are
 used** (plan, M0).
 
+**Done on 2026-12-03** against PostgreSQL 19.0 (`REL_19_0`): `OracleRunner vectors` recorded all 600 tests into
+`tests/Pg.Syntax.Tests/Oracle/vectors.pgo` and compared each expectation with PostgreSQL's answer.
+- All 600 outcomes (162 accept, 438 reject) are PostgreSQL's.
+- Where a test's reason names the message, the SQLSTATE or the position, they are PostgreSQL's too. The tool reads
+  them out of the sentence; in 597 tests it found the message or the position, and the other three were checked by
+  hand (two now state their position).
+- No test had to be corrected. From now on the recorded answer in `vectors.pgo` is the expectation that tests use;
+  the reason text explains it. Run `OracleRunner vectors` again after editing a test.
+
 ## Files
 
 | File | Content |
@@ -220,14 +229,26 @@ plan's rule stands: no decision may depend on a token Bison has not read, while 
 Places where two sources disagreed, or where an expectation was written in M0 step 2 rather than by a review. The
 oracle decides; the affected entries say so.
 
+**Decided by the oracle on 2026-12-03** (PostgreSQL 19.0, `REL_19_0`). The first three points were asked directly;
+in each the chunks are right as they stand:
+
 - **`SET SESSION CHARACTERISTICS`**: R-15-REF-2 says CHARACTERISTICS after SET SESSION commits to
   SESSION CHARACTERISTICS AS TRANSACTION, while DP-01-11 and T-01-018 accept `SET SESSION CHARACTERISTICS TO 'x'`
   (state 1418). DP-15-04 applies the review only when AS follows.
+  - Oracle: `SET SESSION CHARACTERISTICS TO 'x'` and `SET SESSION CHARACTERISTICS = 1` are accepted;
+    `SET SESSION CHARACTERISTICS AS x` is a syntax error at `x` (position 32). DP-01-11, T-01-018 and DP-15-04 hold.
 - **CTAS after `(`**: R-10-REF-1's parenthetical "')' … means CTAS" contradicts DP-03-03 and DP-04-01, where `'(' ')'`
   is the empty element list and `CREATE TABLE t () AS SELECT 1` errors at AS. DP-10-16 applies the review without
   the `')'` part.
+  - Oracle: `CREATE TABLE t () AS SELECT 1` is a syntax error at `AS` (position 19); `CREATE TABLE t (a) AS SELECT 1`
+    is CREATE TABLE AS; `CREATE TABLE t () WITH (fillfactor=10)` is accepted. DP-03-03, DP-04-01 and DP-10-16 hold.
 - **DOUBLE PRECISION in `func_arg`**: DP-07-13's step 2 handles `DOUBLE_P PRECISION`, which R-07-REF-1's fixed
   procedure missed (it contradicted the review's own example).
+  - Oracle: `f(double precision)`, `f(IN double precision)`, `f(double double precision)` (a parameter named
+    `double`) and `f(double int)` are all accepted in CREATE FUNCTION. DP-07-13 holds.
+
+The two remaining points are about wording, not about behaviour:
+
 - **State-rationale wording** in DP-04-01, DP-04-02, DP-04-04, DP-04-06 and DP-06-24 ("reduce … on X") is of the
   kind R-05-OC-9 corrects but was not flagged by a review; the procedures give the same results either way (rule 9).
 - **Lazy-lexing wording**: some entries (for example DP-12-06, DP-12-19, N-10-02, N-12-04, N-15-06, DP-15-07) say

@@ -1,0 +1,168 @@
+#pgo v1 source=pg:contrib/cube/cube--1.0--1.1.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@15f47eb45ad76dfe sql 1506 cube--1.0--1.1.sql:1 script
+/* contrib/cube/cube--1.0--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION distance_chebyshev(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION distance_taxicab(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION cube_coord(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION cube_coord_llur(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE OPERATOR -> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord
+);
+
+CREATE OPERATOR ~> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord_llur
+);
+
+CREATE OPERATOR <#> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_taxicab,
+	COMMUTATOR = '<#>'
+);
+
+CREATE OPERATOR <-> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_distance,
+	COMMUTATOR = '<->'
+);
+
+CREATE OPERATOR <=> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_chebyshev,
+	COMMUTATOR = '<=>'
+);
+
+CREATE FUNCTION g_cube_distance (internal, cube, smallint, oid)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+
+ALTER OPERATOR FAMILY gist_cube_ops USING gist ADD
+	OPERATOR	15	~> (cube, int) FOR ORDER BY float_ops,
+	OPERATOR	16	<#> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	17	<-> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	18	<=> (cube, cube) FOR ORDER BY float_ops,
+	FUNCTION	8	(cube, cube)	g_cube_distance (internal, cube, smallint, oid);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|115|222;CREATE FUNCTION|225|330;CREATE FUNCTION|333|432;CREATE FUNCTION|435|539;CREATE OPERATOR|542|620;CREATE OPERATOR|623|706;CREATE OPERATOR|709|816;CREATE OPERATOR|819|923;CREATE OPERATOR|926|1035;CREATE FUNCTION|1038|1164;ALTER OPERATOR FAMILY|1167|1504
+~lex e542fbf4d01cb2f9
+@4611717b1727d834 sql 108 cube--1.0--1.1.sql:6
+CREATE FUNCTION distance_chebyshev(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 35f7d78ad41627e8
+@d1eca2cd35ad388d sql 106 cube--1.0--1.1.sql:11
+CREATE FUNCTION distance_taxicab(cube, cube)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex db845d24f1b726b5
+@72a31edf3d2a8686 sql 100 cube--1.0--1.1.sql:16
+CREATE FUNCTION cube_coord(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 5e575a0e32330877
+@836d11a66e0dec2c sql 105 cube--1.0--1.1.sql:21
+CREATE FUNCTION cube_coord_llur(cube, int4)
+RETURNS float8
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex d0ae11858ae75f6d
+@5cfe185faa170882 sql 79 cube--1.0--1.1.sql:26
+CREATE OPERATOR -> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|78
+~lex 3c027076cafa7095
+@8bd56ef5d8b7169c sql 84 cube--1.0--1.1.sql:30
+CREATE OPERATOR ~> (
+	LEFTARG = cube, RIGHTARG = int, PROCEDURE = cube_coord_llur
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|83
+~lex 5bb53fc72a2dafe1
+@87ef7068e95f7725 sql 108 cube--1.0--1.1.sql:34
+CREATE OPERATOR <#> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_taxicab,
+	COMMUTATOR = '<#>'
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|107
+~lex 20f677480ea2ad28
+@4800100433623558 sql 105 cube--1.0--1.1.sql:39
+CREATE OPERATOR <-> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = cube_distance,
+	COMMUTATOR = '<->'
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|104
+~lex c91de8ae6767d45f
+@ff62e955bebec768 sql 110 cube--1.0--1.1.sql:44
+CREATE OPERATOR <=> (
+	LEFTARG = cube, RIGHTARG = cube, PROCEDURE = distance_chebyshev,
+	COMMUTATOR = '<=>'
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|109
+~lex ddb0fb8ad62dde36
+@3fdbbf46a2e2938f sql 127 cube--1.0--1.1.sql:49
+CREATE FUNCTION g_cube_distance (internal, cube, smallint, oid)
+RETURNS internal
+AS '$libdir/cube'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex f7f91e7fc4550b38
+@0746d3a47c06f8dd sql 338 cube--1.0--1.1.sql:54
+ALTER OPERATOR FAMILY gist_cube_ops USING gist ADD
+	OPERATOR	15	~> (cube, int) FOR ORDER BY float_ops,
+	OPERATOR	16	<#> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	17	<-> (cube, cube) FOR ORDER BY float_ops,
+	OPERATOR	18	<=> (cube, cube) FOR ORDER BY float_ops,
+	FUNCTION	8	(cube, cube)	g_cube_distance (internal, cube, smallint, oid);
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|0|337
+~lex 8afa88f315f0a911

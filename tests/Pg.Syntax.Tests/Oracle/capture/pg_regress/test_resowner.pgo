@@ -1,0 +1,94 @@
+#pgo v1 source=capture:pg_regress/test_resowner
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@dba650ccbc21e446 sql 31 top:1
+CREATE EXTENSION test_resowner;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex cb29ff2159b23de6
+@194023c360c2d05c sql 909 nested:2
+/* src/test/modules/test_resowner/test_resowner--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION test_resowner_priorities(nkinds pg_catalog.int4, nresources pg_catalog.int4)
+	RETURNS pg_catalog.void
+	AS '$libdir/test_resowner' LANGUAGE C;
+
+CREATE FUNCTION test_resowner_leak()
+	RETURNS pg_catalog.void
+	AS '$libdir/test_resowner' LANGUAGE C;
+
+CREATE FUNCTION test_resowner_remember_between_phases()
+	RETURNS pg_catalog.void
+	AS '$libdir/test_resowner' LANGUAGE C;
+
+CREATE FUNCTION test_resowner_forget_between_phases()
+	RETURNS pg_catalog.void
+	AS '$libdir/test_resowner' LANGUAGE C;
+
+CREATE FUNCTION test_resowner_many(
+   nkinds       pg_catalog.int4,
+   nremember_bl pg_catalog.int4,
+   nforget_bl   pg_catalog.int4,
+   nremember_al pg_catalog.int4,
+   nforget_al   pg_catalog.int4
+)
+	RETURNS pg_catalog.void
+	AS '$libdir/test_resowner' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|138|294;CREATE FUNCTION|297|397;CREATE FUNCTION|400|519;CREATE FUNCTION|522|639;CREATE FUNCTION|642|907
+~lex 0a0b43b38b875cc0
+@0649342204519c5d sql 38 top:3
+SELECT test_resowner_priorities(2, 3);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex bc99f0a9d3f5a0ce
+@53ca6770fd85c1c5 sql 39 top:4
+SELECT test_resowner_priorities(2, 32);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 2647c362ade2cfb7
+@747fbf6337ec3b07 sql 258 top:5
+SELECT test_resowner_many(
+  3,      -- # of different resource kinds
+  100000, -- before-locks resources to remember
+  500,    -- before-locks resources to forget
+  100000, -- after-locks resources to remember
+  500     -- after-locks resources to forget
+);
+=ok
+~by pg
+~stmts SELECT|0|257
+~lex d25ae4d1d22058f5
+@5a1f410b735fdbdd sql 28 top:6
+SELECT test_resowner_leak();
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 536b7a2165fcd5dc
+@60b2f44cfa221881 sql 34 top:7
+set client_min_messages='warning';
+=ok
+~by pg
+~stmts SET|0|33
+~lex 24bb84fd901e0a6f
+@07c9f5f20072014c sql 47 top:8
+SELECT test_resowner_remember_between_phases();
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2e4831823639efce
+@756824a7a3612ed0 sql 45 top:9
+SELECT test_resowner_forget_between_phases();
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 2febb61cc27e562a

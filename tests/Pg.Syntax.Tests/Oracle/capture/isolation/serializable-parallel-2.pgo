@@ -1,0 +1,47 @@
+#pgo v1 source=capture:isolation/serializable-parallel-2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5756f483edde3b6c sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176821,176822}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c67bb356c4435abf
+@009729a140a15c23 sql 131 control connection top:2
+
+	CREATE TABLE foo AS SELECT generate_series(1, 100)::int a;
+	CREATE INDEX ON foo(a);
+	ALTER TABLE foo SET (parallel_workers = 2);
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|2|59;CREATE INDEX|62|84;ALTER TABLE|87|129
+~lex e3429f1d87e77dd4
+@31902c4d1f36d337 sql 18 control connection top:3
+
+	DROP TABLE foo;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|16
+~lex d4e79a1f77153f29
+@62e2a9f30bc361a2 sql 25 s1 top:2
+SELECT COUNT(*) FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d964f94772623ea3
+@ef2bd0392d38c70b sql 252 s2 top:1
+
+			  BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE READ ONLY;
+			  SET parallel_setup_cost = 0;
+			  SET parallel_tuple_cost = 0;
+			  SET min_parallel_index_scan_size = 0;
+			  SET parallel_leader_participation = off;
+			  SET enable_seqscan = off;
+
+=ok
+~by pg
+~stmts BEGIN|6|62;SET|69|96;SET|103|130;SET|137|173;SET|180|219;SET|226|250
+~lex f35b77802243491c

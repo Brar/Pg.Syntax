@@ -1,0 +1,58 @@
+#pgo v1 source=capture:isolation/vacuum-conflict
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b4dc023c88858218 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176699,176700}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex dd6dcb02c27ca5d4
+@14c4db5791b6a6bf sql 73 control connection top:2
+
+	CREATE ROLE regress_vacuum_conflict;
+	CREATE TABLE vacuum_tab (a int);
+
+=ok
+~by pg
+~stmts CREATE ROLE|2|37;CREATE TABLE|40|71
+~lex ed7607115b523586
+@9e919928bc8540e5 sql 61 control connection top:3
+
+	DROP TABLE vacuum_tab;
+	DROP ROLE regress_vacuum_conflict;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|23;DROP ROLE|26|59
+~lex efd0bac174754d81
+@c3fcb6ce3b0a479c sql 47 s1 top:2
+LOCK vacuum_tab IN SHARE UPDATE EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|46
+~lex 907571c086dfa13e
+@8a265017b5c5b82f sql 33 s2 top:1
+SET ROLE regress_vacuum_conflict;
+=ok
+~by pg
+~stmts SET|0|32
+~lex edded0ed36efcaa1
+@bda9d31f08ce25a2 sql 18 s2 top:2
+VACUUM vacuum_tab;
+=ok
+~by pg
+~stmts VACUUM|0|17
+~lex 14b7395b14b042c6
+@0bda6637eb7fb62d sql 19 s2 top:14
+ANALYZE vacuum_tab;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex 1bee9d165728f26b
+@07921e28b8dc9143 sql 56 s2 top:25
+ALTER TABLE vacuum_tab OWNER TO regress_vacuum_conflict;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex b25d356e2840f435

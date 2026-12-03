@@ -1,0 +1,287 @@
+#pgo v1 source=capture:isolation/plpgsql-toast
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f98075e3ad55efe8 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176783,176784}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 962f3690e1dd8b1d
+@3a8989299c9445d9 sql 200 control connection top:2
+
+    CREATE TABLE test1 (a int, b text);
+    ALTER TABLE test1 ALTER COLUMN b SET STORAGE EXTERNAL;
+    INSERT INTO test1 VALUES (1, repeat('foo', 2000));
+    CREATE TYPE test2 AS (a bigint, b text);
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|39;ALTER TABLE|45|98;INSERT|104|153;CREATE TYPE|159|198
+~lex 39c1b54418dcadc9
+@bd49540927cd4c29 sql 44 control connection top:3
+
+    DROP TABLE test1;
+    DROP TYPE test2;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|21;DROP TYPE|27|42
+~lex fae8a41cda172e02
+@d3729ad4b76c5ed6 sql 38 s1 top:1
+
+    SELECT pg_advisory_unlock_all();
+
+=ok
+~by pg
+~stmts SELECT|5|36
+~lex edc06e2e7b3d87f9
+@51c08c192bb62723 sql 199 s1 top:2
+
+do $$
+  declare
+    x text;
+  begin
+    select test1.b into x from test1;
+    delete from test1;
+    commit;
+    perform pg_advisory_lock(1);
+    raise notice 'length(x) = %', length(x);
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|197
+~lex 3eb1c467d5f42aa8
+@77f3254d032a6a2b sql 32 s1 nested:4
+select test1.b        from test1
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 494a71594089c547
+@9e59dcd4358aa2d9 sql 17 s1 nested:5
+delete from test1
+=ok
+~by pg
+~stmts DELETE|0|17
+~lex 6dc3e4fbb2f7ca61
+@af9b28719fbc2d26 sql 26 s1 nested:6
+SELECT pg_advisory_lock(1)
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 00e35319cedcf08c
+@e45c7b024e86b26a expr 9 s1 nested:7
+length(x)
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 5f0f08dc619565db
+@adca70985e5f5586 sql 199 s1 top:13
+
+do $$
+  declare
+    x text;
+  begin
+    x := (select test1.b from test1);
+    delete from test1;
+    commit;
+    perform pg_advisory_lock(1);
+    raise notice 'length(x) = %', length(x);
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|197
+~lex 1e793619d0ff07da
+@e2f2d895f66bd79b assign1 32 s1 nested:15
+x := (select test1.b from test1)
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e264533ca6e36e30
+@e834472092663ad1 sql 241 s1 top:24
+
+do $$
+  declare
+    r record;
+  begin
+    select * into r from test1;
+    r.b := (select test1.b from test1);
+    delete from test1;
+    commit;
+    perform pg_advisory_lock(1);
+    raise notice 'length(r) = %', length(r::text);
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|239
+~lex 03dafade0a304fae
+@e613122e82c62cfa sql 26 s1 nested:26
+select *        from test1
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 02d030f8611d4947
+@e464174d567d9c34 assign2 34 s1 nested:27
+r.b := (select test1.b from test1)
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 82c6a6362d48c50d
+@f431610e18359c56 expr 15 s1 nested:30
+length(r::text)
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 5fccc3f26c86c1e9
+@f09e5521646d8a78 sql 200 s1 top:37
+
+do $$
+  declare
+    r test2;
+  begin
+    select * into r from test1;
+    delete from test1;
+    commit;
+    perform pg_advisory_lock(1);
+    raise notice 'length(r) = %', length(r::text);
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|198
+~lex 873afb40c074ac1a
+@d0b6311aba0f4d03 type 5 s1 nested:38
+test2
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex fc0f49ccb7d06634
+@c06d99f8ac0bb871 sql 239 s1 top:48
+
+do $$
+  declare
+    r record;
+  begin
+    for r in select test1.b from test1 loop
+      null;
+    end loop;
+    delete from test1;
+    commit;
+    perform pg_advisory_lock(1);
+    raise notice 'length(r) = %', length(r::text);
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|237
+~lex 17e92ac8df723d78
+@0dd192d848570414 sql 25 s1 nested:50
+select test1.b from test1
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 3310e34c28d479b9
+@3ccabf44fc2564e9 sql 345 s1 top:59
+
+do $$
+  declare
+    r record;
+  begin
+    insert into test1 values (2, repeat('bar', 3000));
+    insert into test1 values (3, repeat('baz', 4000));
+    for r in select test1.b from test1 loop
+      delete from test1;
+      commit;
+      perform pg_advisory_lock(1);
+      raise notice 'length(r) = %', length(r::text);
+    end loop;
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|343
+~lex 9a659dc86f9d573e
+@62395043c7491165 sql 49 s1 nested:61
+insert into test1 values (2, repeat('bar', 3000))
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex b74bce8834b4a3b8
+@586532831762b435 sql 49 s1 nested:62
+insert into test1 values (3, repeat('baz', 4000))
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex d776583113dca61e
+@17faa20ae1393a05 sql 339 s1 top:74
+
+do $$
+  declare
+    r record;
+    t text;
+  begin
+    insert into test1 values (2, repeat('bar', 3000));
+    insert into test1 values (3, repeat('baz', 4000));
+    for r in select test1.a from test1 loop
+      commit;
+      select b into t from test1 where a = r.a;
+      raise notice 'length(t) = %', length(t);
+    end loop;
+  end;
+$$;
+
+=ok
+~by pg
+~stmts DO|1|337
+~lex d4cb1c4877d00480
+@9449509f96a87dbf sql 25 s1 nested:79
+select test1.a from test1
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 81a5a2d37775a07d
+@1227e3d29ec051cd sql 40 s1 nested:80
+select b        from test1 where a = r.a
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 5f5a4abf90321686
+@739758e20881ec2e expr 9 s1 nested:81
+length(t)
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 5436c96f53741c4c
+@c016f205716869fe sql 33 s2 top:2
+
+    SELECT pg_advisory_lock(1);
+
+=ok
+~by pg
+~stmts SELECT|5|31
+~lex 84338b2115f6aab6
+@a4c27804c71c7f54 sql 19 s2 top:3
+
+    VACUUM test1;
+
+=ok
+~by pg
+~stmts VACUUM|5|17
+~lex ceb7b720a0aa3d13
+@eedd67b31ebee4a4 sql 35 s2 top:4
+
+    SELECT pg_advisory_unlock(1);
+
+=ok
+~by pg
+~stmts SELECT|5|33
+~lex 1d8d16b5c9f27d96

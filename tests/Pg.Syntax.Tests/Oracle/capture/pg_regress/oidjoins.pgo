@@ -1,0 +1,1561 @@
+#pgo v1 source=capture:pg_regress/oidjoins
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@00a5c9e584ae0230 sql 1501 top:1
+DO $doblock$
+declare
+  fk record;
+  nkeys integer;
+  cmd text;
+  err record;
+begin
+  for fk in select * from pg_get_catalog_foreign_keys()
+  loop
+    raise notice 'checking % % => % %',
+      fk.fktable, fk.fkcols, fk.pktable, fk.pkcols;
+    nkeys := array_length(fk.fkcols, 1);
+    cmd := 'SELECT ctid';
+    for i in 1 .. nkeys loop
+      cmd := cmd || ', ' || quote_ident(fk.fkcols[i]);
+    end loop;
+    if fk.is_array then
+      cmd := cmd || ' FROM (SELECT ctid';
+      for i in 1 .. nkeys-1 loop
+        cmd := cmd || ', ' || quote_ident(fk.fkcols[i]);
+      end loop;
+      cmd := cmd || ', unnest(' || quote_ident(fk.fkcols[nkeys]);
+      cmd := cmd || ') as ' || quote_ident(fk.fkcols[nkeys]);
+      cmd := cmd || ' FROM ' || fk.fktable::text || ') fk WHERE ';
+    else
+      cmd := cmd || ' FROM ' || fk.fktable::text || ' fk WHERE ';
+    end if;
+    if fk.is_opt then
+      for i in 1 .. nkeys loop
+        cmd := cmd || quote_ident(fk.fkcols[i]) || ' != 0 AND ';
+      end loop;
+    end if;
+    cmd := cmd || 'NOT EXISTS(SELECT 1 FROM ' || fk.pktable::text || ' pk WHERE ';
+    for i in 1 .. nkeys loop
+      if i > 1 then cmd := cmd || ' AND '; end if;
+      cmd := cmd || 'pk.' || quote_ident(fk.pkcols[i]);
+      cmd := cmd || ' = fk.' || quote_ident(fk.fkcols[i]);
+    end loop;
+    cmd := cmd || ')';
+    -- raise notice 'cmd = %', cmd;
+    for err in execute cmd loop
+      raise warning 'FK VIOLATION IN %(%): %', fk.fktable, fk.fkcols, err;
+    end loop;
+  end loop;
+end
+$doblock$;
+=ok
+~by pg
+~stmts DO|0|1500
+~lex 8c1f052b635163bd
+@4fc3453b51b9758a sql 43 nested:6
+select * from pg_get_catalog_foreign_keys()
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a5bf1d59897b5f4c
+@d2a7587da92165d7 expr 10 nested:7
+fk.fktable
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex caa5dcf5c32f2013
+@b94c23c876213c09 expr 9 nested:8
+fk.fkcols
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex ee8fa0085603b0ff
+@ec3cbf6896d2512e expr 10 nested:9
+fk.pktable
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex f3889c38da99ab24
+@f36a8952a106b790 expr 9 nested:10
+fk.pkcols
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 062881903b436fc1
+@5b3ce537daa70aec assign1 35 nested:11
+nkeys := array_length(fk.fkcols, 1)
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 4acc66e8294fa1e0
+@4b9d4f66802ef8e8 assign1 20 nested:12
+cmd := 'SELECT ctid'
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 06f71879a8f6ca3f
+@50cabde02687fd3c expr 5 nested:14
+nkeys
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 40a2e5adfc5f623b
+@10c5f7d096ad5b81 assign1 47 nested:15
+cmd := cmd || ', ' || quote_ident(fk.fkcols[i])
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 73d20e6a232c06ff
+@aa9d7783442aba21 expr 11 nested:16
+fk.is_array
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 642415d97233152e
+@ef06a39750e0d757 assign1 34 nested:17
+cmd := cmd || ' FROM (SELECT ctid'
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 621cb3a57140009f
+@cbe1f9c4f9e315f6 expr 7 nested:19
+nkeys-1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 595122f9c4a5ee10
+@c3a434d5d547a5ab assign1 58 nested:21
+cmd := cmd || ', unnest(' || quote_ident(fk.fkcols[nkeys])
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 7db0a4161b43c943
+@a5dd9ebb2bd74f58 assign1 54 nested:22
+cmd := cmd || ') as ' || quote_ident(fk.fkcols[nkeys])
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 27394d6867bb5ae3
+@11cd2f61d2872ac4 assign1 59 nested:23
+cmd := cmd || ' FROM ' || fk.fktable::text || ') fk WHERE '
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a122b40628155ba8
+@6b0294e673029b69 assign1 58 nested:24
+cmd := cmd || ' FROM ' || fk.fktable::text || ' fk WHERE '
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 90108de1e7fcbf28
+@8d2bb08f1e5debc2 expr 9 nested:25
+fk.is_opt
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 1a5fbaed407d0d60
+@951d5104a7409b13 assign1 55 nested:28
+cmd := cmd || quote_ident(fk.fkcols[i]) || ' != 0 AND '
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 4a26d4b46cc3f57d
+@2146f381702a48ae assign1 77 nested:29
+cmd := cmd || 'NOT EXISTS(SELECT 1 FROM ' || fk.pktable::text || ' pk WHERE '
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 73f47fb8d18c5c2b
+@509b27d0c29c28fb expr 5 nested:32
+i > 1
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 18c8d17725767bc1
+@65122fba4c86d303 assign1 21 nested:33
+cmd := cmd || ' AND '
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex befe5982612d08ad
+@84add540d3a1b847 assign1 48 nested:34
+cmd := cmd || 'pk.' || quote_ident(fk.pkcols[i])
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex c15aa11c6c3682a8
+@1fa80f6d8b333ace assign1 51 nested:35
+cmd := cmd || ' = fk.' || quote_ident(fk.fkcols[i])
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex ae1f219ea9541e1d
+@e5aa4e09f98bce01 assign1 17 nested:36
+cmd := cmd || ')'
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 20c4973048adc16a
+@6e088bcfa99b3c61 expr 3 nested:40
+err
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 642ddcaab461e006
+@5a3eb49cb194cc91 sql 120 nested:62
+SELECT ctid, pronamespace FROM pg_proc fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.pronamespace)
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 57e19562dba3301c
+@f6fb2674f26b63f0 sql 109 nested:63
+SELECT ctid, proowner FROM pg_proc fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.proowner)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 86d122d59155bc7d
+@15cb2d87917b7317 sql 109 nested:64
+SELECT ctid, prolang FROM pg_proc fk WHERE NOT EXISTS(SELECT 1 FROM pg_language pk WHERE pk.oid = fk.prolang)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 2d6ad307b1f36bd7
+@db0080958243efb5 sql 134 nested:68
+SELECT ctid, provariadic FROM pg_proc fk WHERE provariadic != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.provariadic)
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 58434774218b585d
+@7d6490fe1feb3fc9 sql 131 nested:69
+SELECT ctid, prosupport FROM pg_proc fk WHERE prosupport != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prosupport)
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 15fbb4e6c9739777
+@70fe66c657e3dbaf sql 111 nested:70
+SELECT ctid, prorettype FROM pg_proc fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.prorettype)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 9adbdfe4099efb38
+@8d6fed0cd929f954 sql 168 nested:77
+SELECT ctid, proargtypes FROM (SELECT ctid, unnest(proargtypes) as proargtypes FROM pg_proc) fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.proargtypes)
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 580efa526f0ec27d
+@655dce55f31376e0 sql 180 nested:78
+SELECT ctid, proallargtypes FROM (SELECT ctid, unnest(proallargtypes) as proallargtypes FROM pg_proc) fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.proallargtypes)
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex cfe483960c9f848b
+@e286b30c2fcd89c2 sql 168 nested:79
+SELECT ctid, protrftypes FROM (SELECT ctid, unnest(protrftypes) as protrftypes FROM pg_proc) fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.protrftypes)
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 793d76c723808e47
+@02a1a42d803ffd71 sql 120 nested:80
+SELECT ctid, typnamespace FROM pg_type fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.typnamespace)
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex ba254554f5be85d7
+@e5b1391cd47b37c5 sql 109 nested:81
+SELECT ctid, typowner FROM pg_type fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.typowner)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 74d051834e4dbd42
+@67e53e1d3e02f966 sql 126 nested:82
+SELECT ctid, typrelid FROM pg_type fk WHERE typrelid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.typrelid)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 7abc62f6ef0f44d2
+@89fcc8b4c6220c46 sql 137 nested:83
+SELECT ctid, typsubscript FROM pg_type fk WHERE typsubscript != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typsubscript)
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex a249fcd24210bee8
+@739c3fe4bbf36b18 sql 122 nested:84
+SELECT ctid, typelem FROM pg_type fk WHERE typelem != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.typelem)
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 18c106cf96c6a620
+@fed4fc75052c45fc sql 125 nested:85
+SELECT ctid, typarray FROM pg_type fk WHERE typarray != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.typarray)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 20731dca7fdbd3bd
+@3a2e19006b36fa68 sql 107 nested:86
+SELECT ctid, typinput FROM pg_type fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typinput)
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 4922fdb8c629dd5f
+@5fe36e42d7145c09 sql 109 nested:87
+SELECT ctid, typoutput FROM pg_type fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typoutput)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 8a3b5e39966bc0fa
+@c55c025b3c197a87 sql 131 nested:88
+SELECT ctid, typreceive FROM pg_type fk WHERE typreceive != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typreceive)
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 11bb5d46a9b231fc
+@fd63ac583aa4fa92 sql 122 nested:89
+SELECT ctid, typsend FROM pg_type fk WHERE typsend != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typsend)
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex cc75de00143b85b9
+@8494f4faeb49dfdb sql 125 nested:90
+SELECT ctid, typmodin FROM pg_type fk WHERE typmodin != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typmodin)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex d20c4c1727ae225d
+@aff935ada1bf21e2 sql 128 nested:91
+SELECT ctid, typmodout FROM pg_type fk WHERE typmodout != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typmodout)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 4804383ea2f9c57b
+@e52aa7a23280ed48 sql 131 nested:92
+SELECT ctid, typanalyze FROM pg_type fk WHERE typanalyze != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.typanalyze)
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 827513cb666d1b3e
+@1bf32b8637bf6919 sql 134 nested:93
+SELECT ctid, typbasetype FROM pg_type fk WHERE typbasetype != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.typbasetype)
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 8edc876ae6bc2b1b
+@1a115661447cd32a sql 142 nested:94
+SELECT ctid, typcollation FROM pg_type fk WHERE typcollation != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.typcollation)
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 9296cf4b43612a78
+@5b0fc80987fb3a44 sql 113 nested:95
+SELECT ctid, attrelid FROM pg_attribute fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.attrelid)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 440540e124ce5858
+@c8565ebfb1a4910c sql 130 nested:96
+SELECT ctid, atttypid FROM pg_attribute fk WHERE atttypid != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.atttypid)
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 4789599d43492cb9
+@2ca206bd2ff0cdb5 sql 147 nested:97
+SELECT ctid, attcollation FROM pg_attribute fk WHERE attcollation != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.attcollation)
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 8811ece75088692b
+@9a7f3ea983644d96 sql 121 nested:98
+SELECT ctid, relnamespace FROM pg_class fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.relnamespace)
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 0bcf6ddb285adc94
+@18874f22a1d75d30 sql 123 nested:99
+SELECT ctid, reltype FROM pg_class fk WHERE reltype != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.reltype)
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 836ec83a237966b9
+@1f9c36fcb9c722ee sql 129 nested:100
+SELECT ctid, reloftype FROM pg_class fk WHERE reloftype != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.reloftype)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 66c20193e7f9c509
+@11f2322ce7cb0417 sql 110 nested:101
+SELECT ctid, relowner FROM pg_class fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.relowner)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex d2f0de20a50f8af4
+@d5ddc8630baba8c0 sql 115 nested:102
+SELECT ctid, relam FROM pg_class fk WHERE relam != 0 AND NOT EXISTS(SELECT 1 FROM pg_am pk WHERE pk.oid = fk.relam)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex c0b7ec1790beffeb
+@6659f7d62391456e sql 147 nested:103
+SELECT ctid, reltablespace FROM pg_class fk WHERE reltablespace != 0 AND NOT EXISTS(SELECT 1 FROM pg_tablespace pk WHERE pk.oid = fk.reltablespace)
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 8115c0c43cbc08b3
+@9fdd43166f2eb32a sql 142 nested:104
+SELECT ctid, reltoastrelid FROM pg_class fk WHERE reltoastrelid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.reltoastrelid)
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex d04f603dffdf0924
+@0da4faff57f5bff3 sql 133 nested:105
+SELECT ctid, relrewrite FROM pg_class fk WHERE relrewrite != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.relrewrite)
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 6e71804cbbcac72f
+@b42130ff7e4790b6 sql 109 nested:106
+SELECT ctid, adrelid FROM pg_attrdef fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.adrelid)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex a098b122bfa4903f
+@e940c3b670f1ec35 sql 150 nested:108
+SELECT ctid, adrelid, adnum FROM pg_attrdef fk WHERE NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.adrelid AND pk.attnum = fk.adnum)
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex f4d5e4172243918e
+@8adf9275d8b81bba sql 126 nested:109
+SELECT ctid, connamespace FROM pg_constraint fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.connamespace)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex d7562d2628c5a90c
+@496cf2138cb9f7a7 sql 132 nested:110
+SELECT ctid, conrelid FROM pg_constraint fk WHERE conrelid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.conrelid)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 2e683e25b1a5af7f
+@26b25c897406eb3d sql 131 nested:111
+SELECT ctid, contypid FROM pg_constraint fk WHERE contypid != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.contypid)
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex c2e078753ce664d0
+@995364fa629dd8f0 sql 132 nested:112
+SELECT ctid, conindid FROM pg_constraint fk WHERE conindid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.conindid)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex c77c9fa9c82f32e5
+@8bad049bc38d6f09 sql 146 nested:113
+SELECT ctid, conparentid FROM pg_constraint fk WHERE conparentid != 0 AND NOT EXISTS(SELECT 1 FROM pg_constraint pk WHERE pk.oid = fk.conparentid)
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 1b9ee78bbf2cdbdd
+@f65988794a88a286 sql 135 nested:114
+SELECT ctid, confrelid FROM pg_constraint fk WHERE confrelid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.confrelid)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex f310fa2794f2d802
+@cf907c8f5bcf2d9f sql 170 nested:115
+SELECT ctid, conpfeqop FROM (SELECT ctid, unnest(conpfeqop) as conpfeqop FROM pg_constraint) fk WHERE NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.conpfeqop)
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 77074442cb00e69c
+@fd9273e1ede3b9eb sql 170 nested:116
+SELECT ctid, conppeqop FROM (SELECT ctid, unnest(conppeqop) as conppeqop FROM pg_constraint) fk WHERE NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.conppeqop)
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 9628bd5520bcaa26
+@41ef8618c3168e33 sql 170 nested:117
+SELECT ctid, conffeqop FROM (SELECT ctid, unnest(conffeqop) as conffeqop FROM pg_constraint) fk WHERE NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.conffeqop)
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex b3e2a59440c2d4f4
+@1a9b0653cd6102ae sql 170 nested:118
+SELECT ctid, conexclop FROM (SELECT ctid, unnest(conexclop) as conexclop FROM pg_constraint) fk WHERE NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.conexclop)
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex d70bbed579d0d035
+@705bb9029fbf3a6c sql 246 nested:120
+SELECT ctid, conrelid, conkey FROM (SELECT ctid, conrelid, unnest(conkey) as conkey FROM pg_constraint) fk WHERE conrelid != 0 AND conkey != 0 AND NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.conrelid AND pk.attnum = fk.conkey)
+=ok
+~by pg
+~stmts SELECT|0|246
+~lex 541d01f537f1bd71
+@4c279c012dc08c81 sql 219 nested:121
+SELECT ctid, confrelid, confkey FROM (SELECT ctid, confrelid, unnest(confkey) as confkey FROM pg_constraint) fk WHERE NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.confrelid AND pk.attnum = fk.confkey)
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex d49567789414d739
+@20aa3b3952019e3f sql 112 nested:122
+SELECT ctid, inhrelid FROM pg_inherits fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.inhrelid)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 65d0415124a116bf
+@57689941bfe2657c sql 114 nested:123
+SELECT ctid, inhparent FROM pg_inherits fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.inhparent)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex b9c3871096c46cd9
+@fd0ed546a241214a sql 113 nested:124
+SELECT ctid, indexrelid FROM pg_index fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.indexrelid)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 33c0c5ad3d68b473
+@811a147b7ad9a2b3 sql 109 nested:125
+SELECT ctid, indrelid FROM pg_index fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.indrelid)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex baef78b13a9c5910
+@77b4019e285ed7b6 sql 200 nested:126
+SELECT ctid, indcollation FROM (SELECT ctid, unnest(indcollation) as indcollation FROM pg_index) fk WHERE indcollation != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.indcollation)
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 9314b7b3380890fb
+@de3e22716b7cec8b sql 160 nested:127
+SELECT ctid, indclass FROM (SELECT ctid, unnest(indclass) as indclass FROM pg_index) fk WHERE NOT EXISTS(SELECT 1 FROM pg_opclass pk WHERE pk.oid = fk.indclass)
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex 9e9bef456aefe80d
+@d2ad25ff0d6c7fe0 sql 241 nested:128
+SELECT ctid, indrelid, indkey FROM (SELECT ctid, indrelid, unnest(indkey) as indkey FROM pg_index) fk WHERE indrelid != 0 AND indkey != 0 AND NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.indrelid AND pk.attnum = fk.indkey)
+=ok
+~by pg
+~stmts SELECT|0|241
+~lex 9eedbe22cfaf9bac
+@d9b98bfdbbbb6de0 sql 124 nested:129
+SELECT ctid, oprnamespace FROM pg_operator fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.oprnamespace)
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex bfbd1d3ed736c0a6
+@bbfc1a9dd8300e74 sql 113 nested:130
+SELECT ctid, oprowner FROM pg_operator fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.oprowner)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 56149a8d8f9ff447
+@32f2619c1eb7aab6 sql 126 nested:131
+SELECT ctid, oprleft FROM pg_operator fk WHERE oprleft != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.oprleft)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex efed1d78074ff1b8
+@43c47289ea9128da sql 111 nested:132
+SELECT ctid, oprright FROM pg_operator fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.oprright)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 903e7ded4f7fdef0
+@a129d3dd9a79331b sql 132 nested:133
+SELECT ctid, oprresult FROM pg_operator fk WHERE oprresult != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.oprresult)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 472ce0e8b8405f61
+@51474497416dfcdd sql 127 nested:134
+SELECT ctid, oprcom FROM pg_operator fk WHERE oprcom != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.oprcom)
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 17595a10968ea4bf
+@2b4438cea86f1ec3 sql 136 nested:135
+SELECT ctid, oprnegate FROM pg_operator fk WHERE oprnegate != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.oprnegate)
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex d2a6c413fe3f5fb2
+@44d8a05f356f7c30 sql 126 nested:136
+SELECT ctid, oprcode FROM pg_operator fk WHERE oprcode != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.oprcode)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 1aaa885b292f7d52
+@2835f884cb11ccf3 sql 126 nested:137
+SELECT ctid, oprrest FROM pg_operator fk WHERE oprrest != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.oprrest)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 2ca32be152e1d54f
+@671dcf9b61d0d6b8 sql 126 nested:138
+SELECT ctid, oprjoin FROM pg_operator fk WHERE oprjoin != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.oprjoin)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 18af97e0867d2721
+@6024fe0f12e184dc sql 111 nested:139
+SELECT ctid, opfmethod FROM pg_opfamily fk WHERE NOT EXISTS(SELECT 1 FROM pg_am pk WHERE pk.oid = fk.opfmethod)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex e2e314bd85a26157
+@4c31ac814addc8f7 sql 124 nested:140
+SELECT ctid, opfnamespace FROM pg_opfamily fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.opfnamespace)
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex fab53e078c836d22
+@377898536b5a2a8b sql 113 nested:141
+SELECT ctid, opfowner FROM pg_opfamily fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.opfowner)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex c750a46c8f2448f4
+@1f5daf108535bd28 sql 110 nested:142
+SELECT ctid, opcmethod FROM pg_opclass fk WHERE NOT EXISTS(SELECT 1 FROM pg_am pk WHERE pk.oid = fk.opcmethod)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 24dee7c6046ebacc
+@d66176e912a753bb sql 123 nested:143
+SELECT ctid, opcnamespace FROM pg_opclass fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.opcnamespace)
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 4fd4119b2121a59c
+@1671896a62833bd5 sql 112 nested:144
+SELECT ctid, opcowner FROM pg_opclass fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.opcowner)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 6b258bc3b7c849e1
+@9e10faa02504261e sql 116 nested:145
+SELECT ctid, opcfamily FROM pg_opclass fk WHERE NOT EXISTS(SELECT 1 FROM pg_opfamily pk WHERE pk.oid = fk.opcfamily)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex da98c7e363fa5d98
+@f6534165ff68fb8b sql 112 nested:146
+SELECT ctid, opcintype FROM pg_opclass fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.opcintype)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 03aceaeec28ffcef
+@528c2dc60b8e4fbf sql 134 nested:147
+SELECT ctid, opckeytype FROM pg_opclass fk WHERE opckeytype != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.opckeytype)
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 9af5a953aba9d46c
+@ce048f90e48694fe sql 107 nested:148
+SELECT ctid, amhandler FROM pg_am fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.amhandler)
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 677011ba2883fd92
+@a047024318d2b5b7 sql 115 nested:149
+SELECT ctid, amopfamily FROM pg_amop fk WHERE NOT EXISTS(SELECT 1 FROM pg_opfamily pk WHERE pk.oid = fk.amopfamily)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 1a1e6efbb5d2b541
+@ca99fbeb6c4334d1 sql 115 nested:150
+SELECT ctid, amoplefttype FROM pg_amop fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.amoplefttype)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 73c27d8d628973a2
+@bf7ab3afdf13c273 sql 117 nested:151
+SELECT ctid, amoprighttype FROM pg_amop fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.amoprighttype)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 5a876ccb1bf9657c
+@8d6ded397b77faf5 sql 109 nested:152
+SELECT ctid, amopopr FROM pg_amop fk WHERE NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.amopopr)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex ede09c27040ba99c
+@516a9aef8b26711f sql 109 nested:153
+SELECT ctid, amopmethod FROM pg_amop fk WHERE NOT EXISTS(SELECT 1 FROM pg_am pk WHERE pk.oid = fk.amopmethod)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 45aac51a433cef79
+@bc3f5da8039179c4 sql 147 nested:154
+SELECT ctid, amopsortfamily FROM pg_amop fk WHERE amopsortfamily != 0 AND NOT EXISTS(SELECT 1 FROM pg_opfamily pk WHERE pk.oid = fk.amopsortfamily)
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex f9ebef00b25860bd
+@9cf9444a247f63d2 sql 121 nested:155
+SELECT ctid, amprocfamily FROM pg_amproc fk WHERE NOT EXISTS(SELECT 1 FROM pg_opfamily pk WHERE pk.oid = fk.amprocfamily)
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex b4aef67361c79d41
+@dc76cc1485387686 sql 121 nested:156
+SELECT ctid, amproclefttype FROM pg_amproc fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.amproclefttype)
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 8558cf86e247b814
+@052d270818665c31 sql 123 nested:157
+SELECT ctid, amprocrighttype FROM pg_amproc fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.amprocrighttype)
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 45e166c504a56593
+@6ee8a3cb273ed415 sql 105 nested:158
+SELECT ctid, amproc FROM pg_amproc fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.amproc)
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 2d0eac78ab9df7ac
+@ce65914ee228ad51 sql 113 nested:159
+SELECT ctid, lanowner FROM pg_language fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.lanowner)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 56e32fe4ff38084a
+@0e5197787565e9d7 sql 144 nested:160
+SELECT ctid, lanplcallfoid FROM pg_language fk WHERE lanplcallfoid != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.lanplcallfoid)
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 3c48bb03c8075c8a
+@34db1b1afc61db9a sql 132 nested:161
+SELECT ctid, laninline FROM pg_language fk WHERE laninline != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.laninline)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 5a14d8fcf2215b41
+@6ddb16a6f4a4429b sql 141 nested:162
+SELECT ctid, lanvalidator FROM pg_language fk WHERE lanvalidator != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.lanvalidator)
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex a3bc71f79943bcb8
+@9dbc2d38f76e70c9 sql 125 nested:163
+SELECT ctid, lomowner FROM pg_largeobject_metadata fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.lomowner)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 1e543c484f59938a
+@de40682628e36151 sql 122 nested:164
+SELECT ctid, loid FROM pg_largeobject fk WHERE NOT EXISTS(SELECT 1 FROM pg_largeobject_metadata pk WHERE pk.oid = fk.loid)
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 4b520dd2d2a0a431
+@6a64f54132d7b1ae sql 112 nested:165
+SELECT ctid, aggfnoid FROM pg_aggregate fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggfnoid)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 320c8c20666cbfb7
+@3116be6415739ed8 sql 116 nested:166
+SELECT ctid, aggtransfn FROM pg_aggregate fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggtransfn)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex a5092e7b6ae53ac4
+@68c9ddfe82612c18 sql 136 nested:167
+SELECT ctid, aggfinalfn FROM pg_aggregate fk WHERE aggfinalfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggfinalfn)
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 3f201bd62a3cb871
+@f7fff3e0338a8860 sql 142 nested:168
+SELECT ctid, aggcombinefn FROM pg_aggregate fk WHERE aggcombinefn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggcombinefn)
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 24b00c3a069a56fa
+@1707bfc54f7e068e sql 139 nested:169
+SELECT ctid, aggserialfn FROM pg_aggregate fk WHERE aggserialfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggserialfn)
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 00d1f9c1975217d0
+@dd2bfd2420d23ba5 sql 145 nested:170
+SELECT ctid, aggdeserialfn FROM pg_aggregate fk WHERE aggdeserialfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggdeserialfn)
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 5eebad4cfa765da0
+@31162bc3703745df sql 139 nested:171
+SELECT ctid, aggmtransfn FROM pg_aggregate fk WHERE aggmtransfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggmtransfn)
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex e73a6737e80319c5
+@28500a07451a4626 sql 148 nested:172
+SELECT ctid, aggminvtransfn FROM pg_aggregate fk WHERE aggminvtransfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggminvtransfn)
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 18a5745b69dc1fb7
+@774fe5a117f0ee37 sql 139 nested:173
+SELECT ctid, aggmfinalfn FROM pg_aggregate fk WHERE aggmfinalfn != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.aggmfinalfn)
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex a3ac1b60a36b9aa8
+@bcfe477c3c4f7694 sql 137 nested:174
+SELECT ctid, aggsortop FROM pg_aggregate fk WHERE aggsortop != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.aggsortop)
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 9defef7026fc1da3
+@465d8bfb510ba36e sql 120 nested:175
+SELECT ctid, aggtranstype FROM pg_aggregate fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.aggtranstype)
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 851ff3f6f861726d
+@efd5b200987a6a81 sql 145 nested:176
+SELECT ctid, aggmtranstype FROM pg_aggregate fk WHERE aggmtranstype != 0 AND NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.aggmtranstype)
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 8ab4e66a05b8a0b8
+@7c91a14dc0200011 sql 113 nested:177
+SELECT ctid, starelid FROM pg_statistic fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.starelid)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 418697167ab112fd
+@1dfa56e8d7c441dc sql 128 nested:178
+SELECT ctid, staop1 FROM pg_statistic fk WHERE staop1 != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.staop1)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 0e902825bd041e56
+@0135a4a30e47fb5a sql 128 nested:179
+SELECT ctid, staop2 FROM pg_statistic fk WHERE staop2 != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.staop2)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 2dc047e8abb2f058
+@e1f38bd81413b135 sql 128 nested:180
+SELECT ctid, staop3 FROM pg_statistic fk WHERE staop3 != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.staop3)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 9479f1b17a61ca38
+@0c6cd80a7142f460 sql 128 nested:181
+SELECT ctid, staop4 FROM pg_statistic fk WHERE staop4 != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.staop4)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 98583eb4a82e6257
+@9afe053baa940994 sql 128 nested:182
+SELECT ctid, staop5 FROM pg_statistic fk WHERE staop5 != 0 AND NOT EXISTS(SELECT 1 FROM pg_operator pk WHERE pk.oid = fk.staop5)
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 45ee749f6dca93b7
+@300f4b981da6d31e sql 135 nested:183
+SELECT ctid, stacoll1 FROM pg_statistic fk WHERE stacoll1 != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.stacoll1)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex f6500809b7c4ab65
+@08400a012396873d sql 135 nested:184
+SELECT ctid, stacoll2 FROM pg_statistic fk WHERE stacoll2 != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.stacoll2)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex c594018d8e2f5cdf
+@c79509833640169d sql 135 nested:185
+SELECT ctid, stacoll3 FROM pg_statistic fk WHERE stacoll3 != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.stacoll3)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex c10329c7ccab3a44
+@0fcc8d3f446109dc sql 135 nested:186
+SELECT ctid, stacoll4 FROM pg_statistic fk WHERE stacoll4 != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.stacoll4)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 4a9dc50d9f2ea739
+@444946b12ea03370 sql 135 nested:187
+SELECT ctid, stacoll5 FROM pg_statistic fk WHERE stacoll5 != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.stacoll5)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex ba2e28872c982faa
+@e00117f64ea7f6f7 sql 162 nested:188
+SELECT ctid, starelid, staattnum FROM pg_statistic fk WHERE NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.starelid AND pk.attnum = fk.staattnum)
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 0cf2951146662602
+@d485098647497c85 sql 117 nested:189
+SELECT ctid, stxrelid FROM pg_statistic_ext fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.stxrelid)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 951980dc1308a0de
+@a575d1e49b2690a2 sql 129 nested:190
+SELECT ctid, stxnamespace FROM pg_statistic_ext fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.stxnamespace)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 4bb0203945c6ee2e
+@7ba7d6789a8a0bbe sql 118 nested:191
+SELECT ctid, stxowner FROM pg_statistic_ext fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.stxowner)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex e0fa23da3e8765df
+@f3a1ee46414afedc sql 219 nested:192
+SELECT ctid, stxrelid, stxkeys FROM (SELECT ctid, stxrelid, unnest(stxkeys) as stxkeys FROM pg_statistic_ext) fk WHERE NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.stxrelid AND pk.attnum = fk.stxkeys)
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex fd33af8ef13d14f0
+@55a67b5506250910 sql 126 nested:193
+SELECT ctid, stxoid FROM pg_statistic_ext_data fk WHERE NOT EXISTS(SELECT 1 FROM pg_statistic_ext pk WHERE pk.oid = fk.stxoid)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 8bb0806dba296ea1
+@036586e4ab2bd368 sql 111 nested:194
+SELECT ctid, ev_class FROM pg_rewrite fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.ev_class)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 52a203daff4a62ae
+@f98e5e0c136a7477 sql 109 nested:195
+SELECT ctid, tgrelid FROM pg_trigger fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.tgrelid)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 6a54c2b61dc219d4
+@96de1fdca8cd0825 sql 137 nested:196
+SELECT ctid, tgparentid FROM pg_trigger fk WHERE tgparentid != 0 AND NOT EXISTS(SELECT 1 FROM pg_trigger pk WHERE pk.oid = fk.tgparentid)
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 718892b28c797881
+@1229ec4c007f2b78 sql 106 nested:197
+SELECT ctid, tgfoid FROM pg_trigger fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.tgfoid)
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex cfe5f89072c940f7
+@7fc7cb71561c604d sql 144 nested:198
+SELECT ctid, tgconstrrelid FROM pg_trigger fk WHERE tgconstrrelid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.tgconstrrelid)
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 384f500937dd89ec
+@d5ac4613cc4ebdff sql 144 nested:199
+SELECT ctid, tgconstrindid FROM pg_trigger fk WHERE tgconstrindid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.tgconstrindid)
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 78f882cbdf11a737
+@89cd047f4f1d7c6e sql 146 nested:200
+SELECT ctid, tgconstraint FROM pg_trigger fk WHERE tgconstraint != 0 AND NOT EXISTS(SELECT 1 FROM pg_constraint pk WHERE pk.oid = fk.tgconstraint)
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 288a834156af06fb
+@cd35fdf85e6067f3 sql 206 nested:201
+SELECT ctid, tgrelid, tgattr FROM (SELECT ctid, tgrelid, unnest(tgattr) as tgattr FROM pg_trigger) fk WHERE NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.tgrelid AND pk.attnum = fk.tgattr)
+=ok
+~by pg
+~stmts SELECT|0|206
+~lex 134c4f3e1a363cab
+@6f4aa1bad1641953 sql 118 nested:202
+SELECT ctid, evtowner FROM pg_event_trigger fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.evtowner)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex d2aea68d16135df1
+@c88c38e68bc97e73 sql 114 nested:203
+SELECT ctid, evtfoid FROM pg_event_trigger fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.evtfoid)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex c05168c0f08770f7
+@733e3de41cdc9f20 sql 115 nested:204
+SELECT ctid, classoid FROM pg_description fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classoid)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 7e9a8c884c8f1d40
+@96e4883101b0497e sql 111 nested:205
+SELECT ctid, castsource FROM pg_cast fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.castsource)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex a37e488041751e99
+@04c21bd04eafe332 sql 111 nested:206
+SELECT ctid, casttarget FROM pg_cast fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.casttarget)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 102bf9f0ff2c3a12
+@4140f630fdd03b45 sql 125 nested:207
+SELECT ctid, castfunc FROM pg_cast fk WHERE castfunc != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.castfunc)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex a6d3a53916b9b740
+@0d27ab17c1a18582 sql 109 nested:208
+SELECT ctid, enumtypid FROM pg_enum fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.enumtypid)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 6a3131ae9c84f92b
+@17c71365efe21625 sql 114 nested:209
+SELECT ctid, nspowner FROM pg_namespace fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.nspowner)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 28a2d7ecc98bfbc9
+@318ddc236472cb2c sql 126 nested:210
+SELECT ctid, connamespace FROM pg_conversion fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.connamespace)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 0682438b5cb64159
+@f0b29b7c6ea0fd49 sql 115 nested:211
+SELECT ctid, conowner FROM pg_conversion fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.conowner)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 9ab4f05e709f45fd
+@0bdce7e29a011279 sql 111 nested:212
+SELECT ctid, conproc FROM pg_conversion fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.conproc)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex b7f00ba338ef6547
+@2d0cd3e75e1e1523 sql 108 nested:213
+SELECT ctid, classid FROM pg_depend fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classid)
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 229d46e6e32006d6
+@933793be1271518b sql 114 nested:214
+SELECT ctid, refclassid FROM pg_depend fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.refclassid)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex bfe524ed662c0ed0
+@77cf306365cb9cc5 sql 109 nested:215
+SELECT ctid, datdba FROM pg_database fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.datdba)
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex e8e615ec6cc43fb8
+@8abd177a8406d077 sql 127 nested:216
+SELECT ctid, dattablespace FROM pg_database fk WHERE NOT EXISTS(SELECT 1 FROM pg_tablespace pk WHERE pk.oid = fk.dattablespace)
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 00819102c9cd47a3
+@9a89d28e5e2349d5 sql 149 nested:217
+SELECT ctid, setdatabase FROM pg_db_role_setting fk WHERE setdatabase != 0 AND NOT EXISTS(SELECT 1 FROM pg_database pk WHERE pk.oid = fk.setdatabase)
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 35a36e0f161902d2
+@265def91c01abf7a sql 135 nested:218
+SELECT ctid, setrole FROM pg_db_role_setting fk WHERE setrole != 0 AND NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.setrole)
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex b4dce8f03492ea7a
+@402eacbbc9aaeb1d sql 115 nested:219
+SELECT ctid, spcowner FROM pg_tablespace fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.spcowner)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex f7bfd7f0b52a004f
+@3a9baba6a0d60318 sql 113 nested:220
+SELECT ctid, roleid FROM pg_auth_members fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.roleid)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex ae5c459fb5e1a834
+@212964c7c205ffb4 sql 113 nested:221
+SELECT ctid, member FROM pg_auth_members fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.member)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex b4dbccb7baffefe5
+@75a7385c166343d2 sql 115 nested:222
+SELECT ctid, grantor FROM pg_auth_members fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.grantor)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 63e257446559fae1
+@8384eb8391dcc2c2 sql 121 nested:223
+SELECT ctid, dbid FROM pg_shdepend fk WHERE dbid != 0 AND NOT EXISTS(SELECT 1 FROM pg_database pk WHERE pk.oid = fk.dbid)
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex bbebad6a5adff67d
+@1e34bdfe5c512918 sql 110 nested:224
+SELECT ctid, classid FROM pg_shdepend fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classid)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex a3779c8c15a95af8
+@b3426b2c9dd9a7cf sql 116 nested:225
+SELECT ctid, refclassid FROM pg_shdepend fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.refclassid)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex ea88a233dbc47d46
+@f249a3ec9c5e5dc5 sql 117 nested:226
+SELECT ctid, classoid FROM pg_shdescription fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classoid)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 30b52d275254fd76
+@db85d571d7dd4893 sql 125 nested:227
+SELECT ctid, cfgnamespace FROM pg_ts_config fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.cfgnamespace)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 194a56a19ba0b515
+@82ca1ff9c1473757 sql 114 nested:228
+SELECT ctid, cfgowner FROM pg_ts_config fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.cfgowner)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex d6bcf9b58c6261f6
+@7d4a8c41001d2cb2 sql 119 nested:229
+SELECT ctid, cfgparser FROM pg_ts_config fk WHERE NOT EXISTS(SELECT 1 FROM pg_ts_parser pk WHERE pk.oid = fk.cfgparser)
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 5b7a1e99414e2379
+@f43275fa3d1eb1c4 sql 117 nested:230
+SELECT ctid, mapcfg FROM pg_ts_config_map fk WHERE NOT EXISTS(SELECT 1 FROM pg_ts_config pk WHERE pk.oid = fk.mapcfg)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 014a1a153055ad0f
+@0e0a7a4234b94855 sql 117 nested:231
+SELECT ctid, mapdict FROM pg_ts_config_map fk WHERE NOT EXISTS(SELECT 1 FROM pg_ts_dict pk WHERE pk.oid = fk.mapdict)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 3b33b5ee37f60c6a
+@54f6afae347a698f sql 125 nested:232
+SELECT ctid, dictnamespace FROM pg_ts_dict fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.dictnamespace)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 114272a116026692
+@d2874b17f1077aa0 sql 114 nested:233
+SELECT ctid, dictowner FROM pg_ts_dict fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.dictowner)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 7031bc4aa71f96e0
+@d99f89fbdad3388a sql 125 nested:234
+SELECT ctid, dicttemplate FROM pg_ts_dict fk WHERE NOT EXISTS(SELECT 1 FROM pg_ts_template pk WHERE pk.oid = fk.dicttemplate)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex d65567934d144c61
+@a40441cdcf85bf25 sql 125 nested:235
+SELECT ctid, prsnamespace FROM pg_ts_parser fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.prsnamespace)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex b749573913b59174
+@7b03f356f8174ec2 sql 112 nested:236
+SELECT ctid, prsstart FROM pg_ts_parser fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prsstart)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex ad4894ff4d887929
+@8121e0c594202e42 sql 112 nested:237
+SELECT ctid, prstoken FROM pg_ts_parser fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prstoken)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 618f1043314d9252
+@1916e67203f270b7 sql 108 nested:238
+SELECT ctid, prsend FROM pg_ts_parser fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prsend)
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex d1eb448ca41232c7
+@286b27e0731564c4 sql 139 nested:239
+SELECT ctid, prsheadline FROM pg_ts_parser fk WHERE prsheadline != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prsheadline)
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 856f68c18c6a746d
+@5f0fe01bc6e026d0 sql 116 nested:240
+SELECT ctid, prslextype FROM pg_ts_parser fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.prslextype)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 04a2064699417960
+@4450ef081f450788 sql 129 nested:241
+SELECT ctid, tmplnamespace FROM pg_ts_template fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.tmplnamespace)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex be3b1cdc05678c30
+@febb3126f0fe8f41 sql 132 nested:242
+SELECT ctid, tmplinit FROM pg_ts_template fk WHERE tmplinit != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.tmplinit)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex d4eb3310705b0375
+@09d1e0b04f233d2a sql 118 nested:243
+SELECT ctid, tmpllexize FROM pg_ts_template fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.tmpllexize)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex c1982cd128275738
+@018ee8fe0c4de81a sql 114 nested:244
+SELECT ctid, extowner FROM pg_extension fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.extowner)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 31f0e897ade2a49b
+@1f0d77609ffedc1c sql 125 nested:245
+SELECT ctid, extnamespace FROM pg_extension fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.extnamespace)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 33e0ba4044fff74f
+@774293896a8fb076 sql 166 nested:246
+SELECT ctid, extconfig FROM (SELECT ctid, unnest(extconfig) as extconfig FROM pg_extension) fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.extconfig)
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex d142863b0429991b
+@7789cf38c31a4728 sql 125 nested:247
+SELECT ctid, fdwowner FROM pg_foreign_data_wrapper fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.fdwowner)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 29b2a011533a43bb
+@882f8a423b5cdf5c sql 147 nested:248
+SELECT ctid, fdwhandler FROM pg_foreign_data_wrapper fk WHERE fdwhandler != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.fdwhandler)
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex dd2defaa83599cb3
+@1ec66e1c909a39c4 sql 153 nested:249
+SELECT ctid, fdwvalidator FROM pg_foreign_data_wrapper fk WHERE fdwvalidator != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.fdwvalidator)
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 839bd5c546d9e6a6
+@d6f768228aa214fa sql 156 nested:250
+SELECT ctid, fdwconnection FROM pg_foreign_data_wrapper fk WHERE fdwconnection != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.fdwconnection)
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 48409b7b2d5bf88b
+@8a51260cb40cedee sql 119 nested:251
+SELECT ctid, srvowner FROM pg_foreign_server fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.srvowner)
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 885f810b2eddf9d6
+@66f68c9b230cd556 sql 129 nested:252
+SELECT ctid, srvfdw FROM pg_foreign_server fk WHERE NOT EXISTS(SELECT 1 FROM pg_foreign_data_wrapper pk WHERE pk.oid = fk.srvfdw)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex d6e5b7cd0411a67f
+@61e64d21b1e9ef17 sql 129 nested:253
+SELECT ctid, umuser FROM pg_user_mapping fk WHERE umuser != 0 AND NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.umuser)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex a686161a8828aa40
+@0724ea07331c3179 sql 125 nested:254
+SELECT ctid, umserver FROM pg_user_mapping fk WHERE NOT EXISTS(SELECT 1 FROM pg_foreign_server pk WHERE pk.oid = fk.umserver)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 66ccb0463f841dc0
+@1eca8e560b6584ba sql 115 nested:255
+SELECT ctid, ftrelid FROM pg_foreign_table fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.ftrelid)
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 155f9b3a4e253da9
+@6652c299a1e99737 sql 126 nested:256
+SELECT ctid, ftserver FROM pg_foreign_table fk WHERE NOT EXISTS(SELECT 1 FROM pg_foreign_server pk WHERE pk.oid = fk.ftserver)
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 0e97b6b19c67741a
+@068cb8954d056823 sql 110 nested:257
+SELECT ctid, polrelid FROM pg_policy fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.polrelid)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex d16afbc6f2a440dc
+@08bb74e0ff6063bc sql 178 nested:258
+SELECT ctid, polroles FROM (SELECT ctid, unnest(polroles) as polroles FROM pg_policy) fk WHERE polroles != 0 AND NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.polroles)
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 4eb7ed6471436e35
+@a0ff26f5fc1406d0 sql 120 nested:259
+SELECT ctid, defaclrole FROM pg_default_acl fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.defaclrole)
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 6aea86427f81ee68
+@a55ba960700be33f sql 158 nested:260
+SELECT ctid, defaclnamespace FROM pg_default_acl fk WHERE defaclnamespace != 0 AND NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.defaclnamespace)
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 2c238be0477753da
+@735fcf860efb3547 sql 114 nested:261
+SELECT ctid, classoid FROM pg_init_privs fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classoid)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 3603431dd4cda9b0
+@457183f6a1022726 sql 112 nested:262
+SELECT ctid, classoid FROM pg_seclabel fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classoid)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex b1524ebc8d8a0092
+@32260f150e175edc sql 114 nested:263
+SELECT ctid, classoid FROM pg_shseclabel fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.classoid)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 31482e98e56cb82c
+@45a950d3dc40564f sql 127 nested:264
+SELECT ctid, collnamespace FROM pg_collation fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.collnamespace)
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 5f49b6b81d27ed23
+@e801ff244dd698a5 sql 116 nested:265
+SELECT ctid, collowner FROM pg_collation fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.collowner)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 7e7c2ad82932c814
+@cf38ad30b89f6bdf sql 123 nested:266
+SELECT ctid, partrelid FROM pg_partitioned_table fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.partrelid)
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 39ad3f81fce473c0
+@8d2c3228699eca90 sql 142 nested:267
+SELECT ctid, partdefid FROM pg_partitioned_table fk WHERE partdefid != 0 AND NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.partdefid)
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 588a8cb3767aa636
+@74f9bceaa32b8b0d sql 176 nested:268
+SELECT ctid, partclass FROM (SELECT ctid, unnest(partclass) as partclass FROM pg_partitioned_table) fk WHERE NOT EXISTS(SELECT 1 FROM pg_opclass pk WHERE pk.oid = fk.partclass)
+=ok
+~by pg
+~stmts SELECT|0|176
+~lex 9a47182e637439f8
+@d2d3bd74df7dfce3 sql 217 nested:269
+SELECT ctid, partcollation FROM (SELECT ctid, unnest(partcollation) as partcollation FROM pg_partitioned_table) fk WHERE partcollation != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.partcollation)
+=ok
+~by pg
+~stmts SELECT|0|217
+~lex ceb40e5b68b71bb8
+@5ef3e9a7a3ab8c0e sql 272 nested:270
+SELECT ctid, partrelid, partattrs FROM (SELECT ctid, partrelid, unnest(partattrs) as partattrs FROM pg_partitioned_table) fk WHERE partrelid != 0 AND partattrs != 0 AND NOT EXISTS(SELECT 1 FROM pg_attribute pk WHERE pk.attrelid = fk.partrelid AND pk.attnum = fk.partattrs)
+=ok
+~by pg
+~stmts SELECT|0|272
+~lex 90b3bc3c15cb0cfc
+@ff23543152ca8b86 sql 108 nested:271
+SELECT ctid, rngtypid FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.rngtypid)
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 3d821e54fa63f8d3
+@b516c56b2fb34e92 sql 112 nested:272
+SELECT ctid, rngsubtype FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.rngsubtype)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex f61c10d5a9d06a5b
+@c633bdd9a9790930 sql 118 nested:273
+SELECT ctid, rngmultitypid FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.rngmultitypid)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 2c0faafe1be3f871
+@262b9104be0e6850 sql 143 nested:274
+SELECT ctid, rngcollation FROM pg_range fk WHERE rngcollation != 0 AND NOT EXISTS(SELECT 1 FROM pg_collation pk WHERE pk.oid = fk.rngcollation)
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 77cc1db5421109a7
+@90342f53ce40f391 sql 113 nested:275
+SELECT ctid, rngsubopc FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_opclass pk WHERE pk.oid = fk.rngsubopc)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex f51efd9b6a67bda5
+@a7d6a1c2d7e57f65 sql 118 nested:276
+SELECT ctid, rngconstruct2 FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngconstruct2)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 54e32424b32d70a2
+@3d101aa049e52711 sql 118 nested:277
+SELECT ctid, rngconstruct3 FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngconstruct3)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 720265bf5fd5f95b
+@9bb536b7fee7c5d7 sql 124 nested:278
+SELECT ctid, rngmltconstruct0 FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngmltconstruct0)
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 5ae77d428da44581
+@8c65dc85dd24050c sql 124 nested:279
+SELECT ctid, rngmltconstruct1 FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngmltconstruct1)
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 1ad22746348d9ac6
+@8baa7d77b98fc96c sql 124 nested:280
+SELECT ctid, rngmltconstruct2 FROM pg_range fk WHERE NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngmltconstruct2)
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex c03eb10cb2d6a669
+@483000235d23ee9a sql 138 nested:281
+SELECT ctid, rngcanonical FROM pg_range fk WHERE rngcanonical != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngcanonical)
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 8f1e3a190ca8eca5
+@a21f64200856e7fc sql 132 nested:282
+SELECT ctid, rngsubdiff FROM pg_range fk WHERE rngsubdiff != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.rngsubdiff)
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 05be2f7a962b5e45
+@4654cc9ab6b657d4 sql 110 nested:283
+SELECT ctid, trftype FROM pg_transform fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.trftype)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 5a558329133d9454
+@f85b032b7b3c20bd sql 114 nested:284
+SELECT ctid, trflang FROM pg_transform fk WHERE NOT EXISTS(SELECT 1 FROM pg_language pk WHERE pk.oid = fk.trflang)
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 0e295087aacdbca3
+@68d44911ef79957d sql 136 nested:285
+SELECT ctid, trffromsql FROM pg_transform fk WHERE trffromsql != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.trffromsql)
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 24191c1291f0b779
+@3a376e8af20cfc82 sql 130 nested:286
+SELECT ctid, trftosql FROM pg_transform fk WHERE trftosql != 0 AND NOT EXISTS(SELECT 1 FROM pg_proc pk WHERE pk.oid = fk.trftosql)
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 216214559f32b968
+@73bebbf73d05289b sql 112 nested:287
+SELECT ctid, seqrelid FROM pg_sequence fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.seqrelid)
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 5970b2316cef57f6
+@a760f84a57703936 sql 111 nested:288
+SELECT ctid, seqtypid FROM pg_sequence fk WHERE NOT EXISTS(SELECT 1 FROM pg_type pk WHERE pk.oid = fk.seqtypid)
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 1018b39165f486ed
+@831850d9b6462a70 sql 116 nested:289
+SELECT ctid, pubowner FROM pg_publication fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.pubowner)
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex c37e06c997181672
+@1762f5f42621fdd1 sql 129 nested:290
+SELECT ctid, pnpubid FROM pg_publication_namespace fk WHERE NOT EXISTS(SELECT 1 FROM pg_publication pk WHERE pk.oid = fk.pnpubid)
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 39d95439830befcf
+@6cdaa95d8636aefd sql 127 nested:291
+SELECT ctid, pnnspid FROM pg_publication_namespace fk WHERE NOT EXISTS(SELECT 1 FROM pg_namespace pk WHERE pk.oid = fk.pnnspid)
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex e56597c38f32f05c
+@04fba04953eaed98 sql 123 nested:292
+SELECT ctid, prpubid FROM pg_publication_rel fk WHERE NOT EXISTS(SELECT 1 FROM pg_publication pk WHERE pk.oid = fk.prpubid)
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 2da41fb8953b3cf4
+@61a7de168c00feb1 sql 117 nested:293
+SELECT ctid, prrelid FROM pg_publication_rel fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.prrelid)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex ee26905bbe43771b
+@7373eae38cc4df4b sql 117 nested:294
+SELECT ctid, subdbid FROM pg_subscription fk WHERE NOT EXISTS(SELECT 1 FROM pg_database pk WHERE pk.oid = fk.subdbid)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 6fe9277096b93327
+@397540e7504eb723 sql 117 nested:295
+SELECT ctid, subowner FROM pg_subscription fk WHERE NOT EXISTS(SELECT 1 FROM pg_authid pk WHERE pk.oid = fk.subowner)
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 4e463f5d6d6cb762
+@1e84284cafef1a57 sql 146 nested:296
+SELECT ctid, subserver FROM pg_subscription fk WHERE subserver != 0 AND NOT EXISTS(SELECT 1 FROM pg_foreign_server pk WHERE pk.oid = fk.subserver)
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 102f8c642bdb06a5
+@fe527483d0d5d954 sql 125 nested:297
+SELECT ctid, srsubid FROM pg_subscription_rel fk WHERE NOT EXISTS(SELECT 1 FROM pg_subscription pk WHERE pk.oid = fk.srsubid)
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex ddccdf89159f98f8
+@bf7650aa65b58480 sql 118 nested:298
+SELECT ctid, srrelid FROM pg_subscription_rel fk WHERE NOT EXISTS(SELECT 1 FROM pg_class pk WHERE pk.oid = fk.srrelid)
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 58207d5ab8504c79

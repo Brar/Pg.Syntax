@@ -1,0 +1,94 @@
+#pgo v1 source=pg:doc/src/sgml/xml2.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6db002e4ae24bedb sql 268 xml2.sgml:275
+SELECT * FROM
+xpath_table('article_id',
+            'article_xml',
+            'articles',
+            '/article/author|/article/pages|/article/title',
+            'date_entered > ''2003-01-01'' ')
+AS t(article_id integer, author text, page_count integer, title text);
+=ok
+~by pg
+~stmts SELECT|0|267
+~lex bc285b765188ccf5
+@54a90d517ff37e09 sql 352 xml2.sgml:309
+SELECT t.title, p.fullname, p.email
+FROM xpath_table('article_id', 'article_xml', 'articles',
+                 '/article/title|/article/author/@id',
+                 'xpath_string(article_xml,''/article/@date'') > ''2003-03-20'' ')
+       AS t(article_id integer, title text, author_id integer),
+     tblPeopleInfo AS p
+WHERE t.author_id = p.person_id;
+=ok
+~by pg
+~stmts SELECT|0|351
+~lex 3dbe2d1a87d27fdb
+@575d2357ac9d98e2 sql 59 xml2.sgml:342
+CREATE TABLE test (
+    id int PRIMARY KEY,
+    xml text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 60a0c35d9deebbc1
+@6b83489bca2deac6 sql 150 xml2.sgml:347
+INSERT INTO test VALUES (1, '<doc num="C1">
+<line num="L1"><a>1</a><b>2</b><c>3</c></line>
+<line num="L2"><a>11</a><b>22</b><c>33</c></line>
+</doc>');
+=ok
+~by pg
+~stmts INSERT|0|149
+~lex 4cd5733b7d40ff93
+@f81f9b2567b9ffe8 sql 159 xml2.sgml:352
+INSERT INTO test VALUES (2, '<doc num="C2">
+<line num="L1"><a>111</a><b>222</b><c>333</c></line>
+<line num="L2"><a>111</a><b>222</b><c>333</c></line>
+</doc>');
+=ok
+~by pg
+~stmts INSERT|0|158
+~lex 119d44fce81a54c6
+@c05903a794046ac8 sql 459 xml2.sgml:357
+SELECT * FROM
+  xpath_table('id','xml','test',
+              '/doc/@num|/doc/line/@num|/doc/line/a|/doc/line/b|/doc/line/c',
+              'true')
+  AS t(id int, doc_num varchar(10), line_num varchar(10), val1 int, val2 int, val3 int)
+WHERE id = 1 ORDER BY doc_num, line_num
+ id | doc_num | line_num | val1 | val2 | val3
+----+---------+----------+------+------+------
+  1 | C1      | L1       |    1 |    2 |    3
+  1 |         | L2       |   11 |   22 |   33
+=err 42601 277 syntax error at or near "id"
+~by pg
+~lex 371a47b0ff496370
+~src scanner_yyerror
+@0b7100d4ae36eb11 sql 369 xml2.sgml:376
+SELECT t.*,i.doc_num FROM
+  xpath_table('id', 'xml', 'test',
+              '/doc/line/@num|/doc/line/a|/doc/line/b|/doc/line/c',
+              'true')
+    AS t(id int, line_num varchar(10), val1 int, val2 int, val3 int),
+  xpath_table('id', 'xml', 'test', '/doc/@num', 'true')
+    AS i(id int, doc_num varchar(10))
+WHERE i.id=t.id AND i.id=1
+ORDER BY doc_num, line_num;
+=ok
+~by pg
+~stmts SELECT|0|368
+~lex f36261e22efb8a90
+@a2d875f121b61a93 sql 182 xml2.sgml:386
+id | line_num | val1 | val2 | val3 | doc_num
+----+----------+------+------+------+---------
+  1 | L1       |    1 |    2 |    3 | C1
+  1 | L2       |   11 |   22 |   33 | C1
+(2 rows)
+=err 42601 1 syntax error at or near "id"
+~by pg
+~lex d684e4344e0ceeeb
+~src scanner_yyerror

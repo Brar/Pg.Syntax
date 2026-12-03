@@ -1,0 +1,199 @@
+#pgo v1 source=pg:doc/src/sgml/rangetypes.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@994c1a8c5f5ae146 sql 52 rangetypes.sgml:94
+CREATE TABLE reservation (room int, during tsrange);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 9240df14fa939cc2
+@53ddbe759e0846c9 sql 82 rangetypes.sgml:95
+INSERT INTO reservation VALUES
+    (1108, '[2010-01-01 14:30, 2010-01-01 15:30)');
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex cef45bbabe84ad5a
+@3a2bfca15ec04252 sql 30 rangetypes.sgml:99
+SELECT int4range(10, 20) @> 3;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex e248171436333270
+@1373c30e82343b6b sql 52 rangetypes.sgml:102
+SELECT numrange(11.1, 22.2) && numrange(20.0, 30.0);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 7b0669455af3ca8d
+@4c11519f369a8d4f sql 32 rangetypes.sgml:105
+SELECT upper(int8range(15, 25));
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex cc6b9da4e1d1bfb5
+@9f040709226340d3 sql 45 rangetypes.sgml:108
+SELECT int4range(10, 20) * int4range(15, 25);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 16ba3dc0feb7dc6a
+@876fc57b3bd8f489 sql 31 rangetypes.sgml:111
+SELECT isempty(numrange(1, 5));
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex a521941a7b040a67
+@277b2e7ba8309a9f sql 28 rangetypes.sgml:266
+SELECT '{}'::int4multirange;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex d9d5730f91565207
+@30539aaa8508adf5 sql 33 rangetypes.sgml:267
+SELECT '{[3,7)}'::int4multirange;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex a4f83a1b32c19840
+@4c38533265a6d007 sql 40 rangetypes.sgml:268
+SELECT '{[3,7), [8,9)}'::int4multirange;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex fe63e9a95eec76d7
+@c827d0166a9a91bf sql 23 rangetypes.sgml:317
+SELECT nummultirange();
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex a270f588c484e652
+@1098076e83aec7c0 sql 42 rangetypes.sgml:318
+SELECT nummultirange(numrange(1.0, 14.0));
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 0b48077cd19781f2
+@d26bef492c237134 sql 64 rangetypes.sgml:319
+SELECT nummultirange(numrange(1.0, 14.0), numrange(20.0, 25.0));
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 2f0ec481d05b650a
+@5b12ccd619df94b1 sql 86 rangetypes.sgml:381
+CREATE TYPE floatrange AS RANGE (
+    subtype = float8,
+    subtype_diff = float8mi
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|85
+~lex f83a4b79c712742f
+@d34b3edf31934763 sql 36 rangetypes.sgml:386
+SELECT '[1.234, 5.678]'::floatrange;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 7a6c131a1f5661af
+@fc0e24cfaaa8bcd8 sql 135 rangetypes.sgml:449
+CREATE FUNCTION time_subtype_diff(x time, y time) RETURNS float8 AS
+'SELECT EXTRACT(EPOCH FROM (x - y))' LANGUAGE sql STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex e0f6c8de63b69ed6
+@7b76796384604be1 sql 92 rangetypes.sgml:452
+CREATE TYPE timerange AS RANGE (
+    subtype = time,
+    subtype_diff = time_subtype_diff
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|91
+~lex aa3ce81de5d409f2
+@f4d5418dbf325e22 sql 35 rangetypes.sgml:457
+SELECT '[11:10, 23:00]'::timerange;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d0a939814d1a006e
+@0c24bd07db18eacd sql 64 rangetypes.sgml:479
+CREATE INDEX reservation_idx ON reservation USING GIST (during);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 7c3d12467d4d1109
+@8c04fa7fe9a2d0ef sql 89 rangetypes.sgml:538
+CREATE TABLE reservation (
+    during tsrange,
+    EXCLUDE USING GIST (during WITH &&)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex cdea9c3aa744ea39
+@496af52f072bbeff sql 76 rangetypes.sgml:548
+INSERT INTO reservation VALUES
+    ('[2010-01-01 11:30, 2010-01-01 15:00)');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 0adf99c07a953e34
+@82745b8c3d727bff sql 87 rangetypes.sgml:550
+INSERT 0 1
+INSERT INTO reservation VALUES
+    ('[2010-01-01 14:45, 2010-01-01 15:45)');
+=err 42601 8 syntax error at or near "0"
+~by pg
+~lex f6502a9a6063eaf0
+~src scanner_yyerror
+@39f5f293ebbb8730 sql 241 rangetypes.sgml:554
+ERROR:  conflicting key value violates exclusion constraint "reservation_during_excl"
+DETAIL:  Key (during)=(["2010-01-01 14:45:00","2010-01-01 15:45:00")) conflicts
+with existing key (during)=(["2010-01-01 11:30:00","2010-01-01 15:00:00")).
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex ebc95ef791a05052
+~src scanner_yyerror
+@9719b9f5bd889caa sql 122 rangetypes.sgml:570
+CREATE TABLE room_reservation (
+    room text,
+    during tsrange,
+    EXCLUDE USING GIST (room WITH =, during WITH &&)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|121
+~lex a2a74ee38475b26b
+@9e32b97db9197147 sql 89 rangetypes.sgml:576
+INSERT INTO room_reservation VALUES
+    ('123A', '[2010-01-01 14:00, 2010-01-01 15:00)');
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 7b222dea0165304d
+@2bacd19bb7d12133 sql 100 rangetypes.sgml:578
+INSERT 0 1
+INSERT INTO room_reservation VALUES
+    ('123A', '[2010-01-01 14:30, 2010-01-01 15:30)');
+=err 42601 8 syntax error at or near "0"
+~by pg
+~lex 25fbe26c92cce44f
+~src scanner_yyerror
+@d805f799a8735e7f sql 365 rangetypes.sgml:582
+ERROR:  conflicting key value violates exclusion constraint "room_reservation_room_during_excl"
+DETAIL:  Key (room, during)=(123A, ["2010-01-01 14:30:00","2010-01-01 15:30:00")) conflicts
+with existing key (room, during)=(123A, ["2010-01-01 14:00:00","2010-01-01 15:00:00")).
+INSERT INTO room_reservation VALUES
+    ('123B', '[2010-01-01 14:30, 2010-01-01 15:30)');
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex 63ac8416b8352d8d
+~src scanner_yyerror
+@d3a1193606e99134 sql 10 rangetypes.sgml:588
+INSERT 0 1
+=err 42601 8 syntax error at or near "0"
+~by pg
+~lex 7a3ad66db78d53f0
+~src scanner_yyerror

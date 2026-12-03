@@ -1,0 +1,461 @@
+#pgo v1 source=capture:pg_regress/tsrf
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f17e0ae85d45e78f sql 29 top:1
+SELECT generate_series(1, 3);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 4c2580b54b2833f9
+@6d7320aed08184bf sql 51 top:2
+SELECT generate_series(1, 3), generate_series(3,5);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex b3e552c0410f8a9a
+@e04b9461d9586cd3 sql 51 top:3
+SELECT generate_series(1, 2), generate_series(1,4);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex c8a5051eb9a0a2e6
+@5b83ae860cc471d7 sql 49 top:4
+SELECT generate_series(1, generate_series(1, 3));
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 207d4698467981fb
+@285a540269288fe9 sql 56 top:5
+SELECT * FROM generate_series(1, generate_series(1, 3));
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 36dd9b52f97e30b6
+@82c4d30b21256d31 sql 68 top:6
+SELECT generate_series(generate_series(1,3), generate_series(2, 4));
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex db4f99b6fe9c8d75
+@c0c3a61114c9b3e8 sql 101 top:7
+explain (verbose, costs off)
+SELECT generate_series(1, generate_series(1, 3)), generate_series(2, 4);
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 12087ea57cdb1ac5
+@e57d8b82e1577ae2 sql 72 top:8
+SELECT generate_series(1, generate_series(1, 3)), generate_series(2, 4);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 3e51e0e681ec17f2
+@c11da1444f573e1e sql 49 top:9
+CREATE TABLE few(id int, dataa text, datab text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 53180246a89b6dd9
+@eb989b67307ef9a9 sql 70 top:10
+INSERT INTO few VALUES(1, 'a', 'foo'),(2, 'a', 'bar'),(3, 'b', 'bar');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 62e73356a39505a9
+@ec10d214286854f2 sql 77 top:11
+explain (verbose, costs off)
+SELECT unnest(ARRAY[1, 2]) FROM few WHERE false;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 6584987d8e477cf2
+@c6a20d009b2e1468 sql 48 top:12
+SELECT unnest(ARRAY[1, 2]) FROM few WHERE false;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 63815ba4007112ca
+@fdc24bc348824da1 sql 117 top:13
+explain (verbose, costs off)
+SELECT * FROM few f1,
+  (SELECT unnest(ARRAY[1,2]) FROM few f2 WHERE false OFFSET 0) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 34d09946ad9da2fe
+@80c1f5a3e7d12c12 sql 88 top:14
+SELECT * FROM few f1,
+  (SELECT unnest(ARRAY[1,2]) FROM few f2 WHERE false OFFSET 0) ss;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 698d1c7b0954c912
+@1a371de4ebd4ae9b sql 64 top:15
+SELECT few.id, generate_series(1,3) g FROM few ORDER BY id DESC;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex edf10833b8404845
+@62ab48426e35ffff sql 67 top:16
+SELECT few.id, generate_series(1,3) g FROM few ORDER BY id, g DESC;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 69cc64e174d90b9c
+@eb31f086d172b00f sql 86 top:17
+SELECT few.id, generate_series(1,3) g FROM few ORDER BY id, generate_series(1,3) DESC;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 3e8878ac30f99824
+@6472420cfee81d1b sql 62 top:18
+SELECT few.id FROM few ORDER BY id, generate_series(1,3) DESC;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 85b0a86410eef575
+@a64d486527db264c sql 24 top:19
+SET enable_hashagg TO 0;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 5676250d4036f17c
+@9d83ea09b4c72078 sql 116 top:20
+SELECT few.dataa, count(*), min(id), max(id), unnest('{1,1,3}'::int[]) FROM few WHERE few.id = 1 GROUP BY few.dataa;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 0294f7a5742ecf64
+@56cf65d07bf10214 sql 142 top:21
+SELECT few.dataa, count(*), min(id), max(id), unnest('{1,1,3}'::int[]) FROM few WHERE few.id = 1 GROUP BY few.dataa, unnest('{1,1,3}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex d364ede2efb95263
+@f3279a3746683b91 sql 119 top:22
+SELECT few.dataa, count(*), min(id), max(id), unnest('{1,1,3}'::int[]) FROM few WHERE few.id = 1 GROUP BY few.dataa, 5;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 8a884338ea6d3417
+@86647962bee99e61 sql 85 top:24
+SELECT dataa, generate_series(1,1), count(*) FROM few GROUP BY 1 HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 0dfdc9e34f2b8c70
+@bd5b5c58c8587da8 sql 88 top:25
+SELECT dataa, generate_series(1,1), count(*) FROM few GROUP BY 1, 2 HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 7b9e0ccd5e301aa3
+@97e2fc8cc00cbbe4 sql 84 top:26
+SELECT few.dataa, count(*) FROM few WHERE dataa = 'a' GROUP BY few.dataa ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 2fe5091087a53754
+@324d4af12d182c03 sql 110 top:27
+SELECT few.dataa, count(*) FROM few WHERE dataa = 'a' GROUP BY few.dataa, unnest('{1,1,3}'::int[]) ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex ffa492e8441e04e3
+@72ff265ff075805e sql 79 top:28
+SELECT q1, case when q1 > 0 then generate_series(1,3) else 0 end FROM int8_tbl;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 218a109bc86160d7
+@e3db3ca93874e1ec sql 59 top:29
+SELECT q1, coalesce(generate_series(1,3), 0) FROM int8_tbl;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 57ab59d1200a8d5c
+@d97bba1f34d3158e sql 43 top:30
+SELECT min(generate_series(1, 3)) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 89b9b0a3f7d8a837
+@086e8657575ce46f sql 56 top:31
+SELECT sum((3 = ANY(SELECT generate_series(1,4)))::int);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex e301d09db0b2b920
+@4ac08d6cd76ed272 sql 107 top:32
+SELECT sum((3 = ANY(SELECT lag(x) over(order by x)
+                    FROM generate_series(1,4) x))::int);
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 7dd09452455c048b
+@db2c5a4cdcfbf214 sql 50 top:33
+SELECT min(generate_series(1, 3)) OVER() FROM few;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex fa8bfd499a46b63d
+@58848ac05afcb212 sql 66 top:34
+SELECT sum(id) OVER (PARTITION BY generate_series(1, 3)) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d29a2811461da1d8
+@b1066c0cd5cd514f sql 62 top:35
+SELECT sum(id) OVER (ORDER BY generate_series(1, 3)) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c2f78f21b995dc1e
+@1343b6ec1fd119ce sql 121 top:36
+SELECT sum(id) OVER (ROWS BETWEEN UNBOUNDED PRECEDING
+                     AND generate_series(1, 3) FOLLOWING) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 8b21931c22f769be
+@c498c6cb4b500d85 sql 73 top:37
+SELECT id,lag(id) OVER(), count(*) OVER(), generate_series(1,3) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 54618f64e2065ca0
+@e693e6fc7da2a7a9 sql 109 top:38
+SELECT few.dataa, count(*), min(id), max(id), generate_series(1,3) FROM few GROUP BY few.dataa ORDER BY 5, 1;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex d64ac0af18a53a3e
+@71ceb11a27f92e9b sql 93 top:40
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab);
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 61ece0d1e4ca36ca
+@b7eca1cf12165598 sql 108 top:41
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab) ORDER BY dataa;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 15ab9a2678328edf
+@cffa0a735971a164 sql 104 top:42
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab) ORDER BY g;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 30adc4750a83e5b1
+@1146114ad13e2207 sql 96 top:43
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab, g);
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 8d61937ccdc75c27
+@6d174206bd1ebed3 sql 111 top:44
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab, g) ORDER BY dataa;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex e8cf319c23bfdabe
+@9709b3cad3f4413d sql 107 top:45
+SELECT dataa, datab b, generate_series(1,2) g, count(*) FROM few GROUP BY CUBE(dataa, datab, g) ORDER BY g;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 196381f6ecbda33e
+@99d2ccbb7ef38666 sql 94 top:47
+explain (verbose, costs off)
+select 'foo' as f, generate_series(1,2) as g from few order by 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 7be1b63dddcc694f
+@7f026aba437b7cf1 sql 65 top:48
+select 'foo' as f, generate_series(1,2) as g from few order by 1;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 93f75d24dcf03113
+@783e18b72e919b26 sql 60 top:49
+CREATE TABLE fewmore AS SELECT generate_series(1,3) AS data;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|59
+~lex 2972be3f31043e85
+@556fe458a1e42c66 sql 49 top:50
+INSERT INTO fewmore VALUES(generate_series(4,5));
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex ef16883f0342b5f8
+@8d302df2499c75bd sql 22 top:51
+SELECT * FROM fewmore;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex f89656956b16a475
+@aafc09aec3a7ee6e sql 47 top:52
+UPDATE fewmore SET data = generate_series(4,9);
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex a1e406e9a0d263f2
+@bf04e94c645d56c5 sql 61 top:53
+INSERT INTO fewmore VALUES(1) RETURNING generate_series(1,3);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 35d4d7b4c641c417
+@3282f7a86acbbd36 sql 32 top:54
+VALUES(1, generate_series(1,2));
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex bfe59db585a0f27d
+@adaa680c9e4e7ab1 sql 41 top:55
+SELECT int4mul(generate_series(1,2), 10);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 2d405b5db3b8d2f8
+@3dd3560eb6fd563a sql 47 top:56
+SELECT generate_series(1,3) IS DISTINCT FROM 2;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex a2ff9dc46da30e65
+@e3e3d587a8ec27e2 sql 48 top:57
+SELECT * FROM int4mul(generate_series(1,2), 10);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1c5ac9174c29bc95
+@d4c24e86f92bcf50 sql 119 top:58
+SELECT DISTINCT ON (a) a, b, generate_series(1,3) g
+FROM (VALUES (3, 2), (3,1), (1,1), (1,4), (5,3), (5,1)) AS t(a, b);
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 8f2a28a0c69f7da7
+@4bcbd180b2082d07 sql 138 top:59
+SELECT DISTINCT ON (a) a, b, generate_series(1,3) g
+FROM (VALUES (3, 2), (3,1), (1,1), (1,4), (5,3), (5,1)) AS t(a, b)
+ORDER BY a, b DESC;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex e28098fa039e4bdf
+@92a59f5f1d9229a1 sql 146 top:60
+SELECT DISTINCT ON (a) a, b, generate_series(1,3) g
+FROM (VALUES (3, 2), (3,1), (1,1), (1,4), (5,3), (5,1)) AS t(a, b)
+ORDER BY a, b DESC, g DESC;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 24277c588503d9c7
+@a1d6260abcff0887 sql 152 top:61
+SELECT DISTINCT ON (a, b, g) a, b, generate_series(1,3) g
+FROM (VALUES (3, 2), (3,1), (1,1), (1,4), (5,3), (5,1)) AS t(a, b)
+ORDER BY a, b DESC, g DESC;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex b01bf7add2766469
+@8c9d2c57470f6439 sql 119 top:62
+SELECT DISTINCT ON (g) a, b, generate_series(1,3) g
+FROM (VALUES (3, 2), (3,1), (1,1), (1,4), (5,3), (5,1)) AS t(a, b);
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex cdfac445188665eb
+@d690a6df4f4be925 sql 78 top:63
+SELECT a, generate_series(1,2) FROM (VALUES(1),(2),(3)) r(a) LIMIT 2 OFFSET 2;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 6655bda0cd262f72
+@45555f7d6a1e6fcc sql 36 top:64
+SELECT 1 LIMIT generate_series(1,3);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6dc28ed732f2eeca
+@404c5365d55a1319 sql 68 top:65
+SELECT (SELECT generate_series(1,3) LIMIT 1 OFFSET few.id) FROM few;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a892f778e2253e00
+@e8f818034f94b2fb sql 87 top:66
+SELECT (SELECT generate_series(1,3) LIMIT 1 OFFSET g.i) FROM generate_series(0,3) g(i);
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 371231a7541c4fe4
+@e70460e16a4ab945 sql 62 top:67
+CREATE OPERATOR |@| (PROCEDURE = unnest, RIGHTARG = ANYARRAY);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|61
+~lex caf8f23e04a7380b
+@161ea1558efe5fc2 sql 23 top:68
+SELECT |@|ARRAY[1,2,3];
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0ecfdc7c7ebcae2d
+@c23c367b09d0bf6e sql 95 top:69
+explain (verbose, costs off)
+select generate_series(1,3) as x, generate_series(1,3) + 1 as xp1;
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex a7f32b85a21b603f
+@3ab6db369635f50b sql 66 top:70
+select generate_series(1,3) as x, generate_series(1,3) + 1 as xp1;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 3ea16a33fcc52e64
+@61215a86f4bbe47a sql 89 top:71
+explain (verbose, costs off)
+select generate_series(1,3)+1 order by generate_series(1,3);
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex af536fe9e08d5f52
+@3f8a937ee82b73fa sql 60 top:72
+select generate_series(1,3)+1 order by generate_series(1,3);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9c38312a0281ada7
+@196e16b506d004c1 sql 93 top:73
+explain (verbose, costs off)
+select generate_series(1,3) as x, generate_series(3,6) + 1 as y;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 2e08acfa06c007c0
+@349fd3c8cc759924 sql 64 top:74
+select generate_series(1,3) as x, generate_series(3,6) + 1 as y;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 5c3309175efbe82d
+@561371b4cc061f1c sql 15 top:75
+DROP TABLE few;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex c0b1ba54c437b31d
+@190c1ece61ea9341 sql 19 top:76
+DROP TABLE fewmore;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex ca9129b1dfe93686

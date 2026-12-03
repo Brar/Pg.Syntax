@@ -1,0 +1,3803 @@
+#pgo v1 source=capture:pg_regress/citext
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@16e348faa4fdd583 sql 24 top:1
+CREATE EXTENSION citext;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|23
+~lex c40bfec7bc934088
+@7b01c721b608f3ea sql 13396 nested:2
+/* contrib/citext/citext--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+--  PostgreSQL code for CITEXT.
+--
+-- Most I/O functions, and a few others, piggyback on the "text" type
+-- functions via the implicit cast to text.
+--
+
+--
+-- Shell type to keep things a bit quieter.
+--
+
+CREATE TYPE citext;
+
+--
+--  Input and output functions.
+--
+CREATE FUNCTION citextin(cstring)
+RETURNS citext
+AS 'textin'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citextout(citext)
+RETURNS cstring
+AS 'textout'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citextrecv(internal)
+RETURNS citext
+AS 'textrecv'
+LANGUAGE internal STABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citextsend(citext)
+RETURNS bytea
+AS 'textsend'
+LANGUAGE internal STABLE STRICT PARALLEL SAFE;
+
+--
+--  The type itself.
+--
+
+CREATE TYPE citext (
+    INPUT          = citextin,
+    OUTPUT         = citextout,
+    RECEIVE        = citextrecv,
+    SEND           = citextsend,
+    INTERNALLENGTH = VARIABLE,
+    STORAGE        = extended,
+    -- make it a non-preferred member of string type category
+    CATEGORY       = 'S',
+    PREFERRED      = false,
+    COLLATABLE     = true
+);
+
+--
+-- Type casting functions for those situations where the I/O casts don't
+-- automatically kick in.
+--
+
+CREATE FUNCTION citext(bpchar)
+RETURNS citext
+AS 'rtrim1'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext(boolean)
+RETURNS citext
+AS 'booltext'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext(inet)
+RETURNS citext
+AS 'network_show'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+--  Implicit and assignment type casts.
+--
+
+CREATE CAST (citext AS text)    WITHOUT FUNCTION AS IMPLICIT;
+CREATE CAST (citext AS varchar) WITHOUT FUNCTION AS IMPLICIT;
+CREATE CAST (citext AS bpchar)  WITHOUT FUNCTION AS ASSIGNMENT;
+CREATE CAST (text AS citext)    WITHOUT FUNCTION AS ASSIGNMENT;
+CREATE CAST (varchar AS citext) WITHOUT FUNCTION AS ASSIGNMENT;
+CREATE CAST (bpchar AS citext)  WITH FUNCTION citext(bpchar)  AS ASSIGNMENT;
+CREATE CAST (boolean AS citext) WITH FUNCTION citext(boolean) AS ASSIGNMENT;
+CREATE CAST (inet AS citext)    WITH FUNCTION citext(inet)    AS ASSIGNMENT;
+
+--
+-- Operator Functions.
+--
+
+CREATE FUNCTION citext_eq( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_ne( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_lt( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_le( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_gt( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_ge( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+--
+-- Operators.
+--
+
+CREATE OPERATOR = (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    COMMUTATOR = =,
+    NEGATOR    = <>,
+    PROCEDURE  = citext_eq,
+    RESTRICT   = eqsel,
+    JOIN       = eqjoinsel,
+    HASHES,
+    MERGES
+);
+
+CREATE OPERATOR <> (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = =,
+    COMMUTATOR = <>,
+    PROCEDURE  = citext_ne,
+    RESTRICT   = neqsel,
+    JOIN       = neqjoinsel
+);
+
+CREATE OPERATOR < (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = >=,
+    COMMUTATOR = >,
+    PROCEDURE  = citext_lt,
+    RESTRICT   = scalarltsel,
+    JOIN       = scalarltjoinsel
+);
+
+CREATE OPERATOR <= (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = >,
+    COMMUTATOR = >=,
+    PROCEDURE  = citext_le,
+    RESTRICT   = scalarltsel,
+    JOIN       = scalarltjoinsel
+);
+
+CREATE OPERATOR >= (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = <,
+    COMMUTATOR = <=,
+    PROCEDURE  = citext_ge,
+    RESTRICT   = scalargtsel,
+    JOIN       = scalargtjoinsel
+);
+
+CREATE OPERATOR > (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = <=,
+    COMMUTATOR = <,
+    PROCEDURE  = citext_gt,
+    RESTRICT   = scalargtsel,
+    JOIN       = scalargtjoinsel
+);
+
+--
+-- Support functions for indexing.
+--
+
+CREATE FUNCTION citext_cmp(citext, citext)
+RETURNS int4
+AS '$libdir/citext'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION citext_hash(citext)
+RETURNS int4
+AS '$libdir/citext'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+--
+-- The btree indexing operator class.
+--
+
+CREATE OPERATOR CLASS citext_ops
+DEFAULT FOR TYPE CITEXT USING btree AS
+    OPERATOR    1   <  (citext, citext),
+    OPERATOR    2   <= (citext, citext),
+    OPERATOR    3   =  (citext, citext),
+    OPERATOR    4   >= (citext, citext),
+    OPERATOR    5   >  (citext, citext),
+    FUNCTION    1   citext_cmp(citext, citext);
+
+--
+-- The hash indexing operator class.
+--
+
+CREATE OPERATOR CLASS citext_ops
+DEFAULT FOR TYPE citext USING hash AS
+    OPERATOR    1   =  (citext, citext),
+    FUNCTION    1   citext_hash(citext);
+
+--
+-- Aggregates.
+--
+
+CREATE FUNCTION citext_smaller(citext, citext)
+RETURNS citext
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_larger(citext, citext)
+RETURNS citext
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE AGGREGATE min(citext)  (
+    SFUNC = citext_smaller,
+    STYPE = citext,
+    SORTOP = <,
+    PARALLEL = SAFE,
+    COMBINEFUNC = citext_smaller
+);
+
+CREATE AGGREGATE max(citext)  (
+    SFUNC = citext_larger,
+    STYPE = citext,
+    SORTOP = >,
+    PARALLEL = SAFE,
+    COMBINEFUNC = citext_larger
+);
+
+--
+-- CITEXT pattern matching.
+--
+
+CREATE FUNCTION texticlike(citext, citext)
+RETURNS bool AS 'texticlike'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticnlike(citext, citext)
+RETURNS bool AS 'texticnlike'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticregexeq(citext, citext)
+RETURNS bool AS 'texticregexeq'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticregexne(citext, citext)
+RETURNS bool AS 'texticregexne'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR ~ (
+    PROCEDURE = texticregexeq,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = !~,
+    RESTRICT  = icregexeqsel,
+    JOIN      = icregexeqjoinsel
+);
+
+CREATE OPERATOR ~* (
+    PROCEDURE = texticregexeq,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = !~*,
+    RESTRICT  = icregexeqsel,
+    JOIN      = icregexeqjoinsel
+);
+
+CREATE OPERATOR !~ (
+    PROCEDURE = texticregexne,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = ~,
+    RESTRICT  = icregexnesel,
+    JOIN      = icregexnejoinsel
+);
+
+CREATE OPERATOR !~* (
+    PROCEDURE = texticregexne,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = ~*,
+    RESTRICT  = icregexnesel,
+    JOIN      = icregexnejoinsel
+);
+
+CREATE OPERATOR ~~ (
+    PROCEDURE = texticlike,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = !~~,
+    RESTRICT  = iclikesel,
+    JOIN      = iclikejoinsel
+);
+
+CREATE OPERATOR ~~* (
+    PROCEDURE = texticlike,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = !~~*,
+    RESTRICT  = iclikesel,
+    JOIN      = iclikejoinsel
+);
+
+CREATE OPERATOR !~~ (
+    PROCEDURE = texticnlike,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = ~~,
+    RESTRICT  = icnlikesel,
+    JOIN      = icnlikejoinsel
+);
+
+CREATE OPERATOR !~~* (
+    PROCEDURE = texticnlike,
+    LEFTARG   = citext,
+    RIGHTARG  = citext,
+    NEGATOR   = ~~*,
+    RESTRICT  = icnlikesel,
+    JOIN      = icnlikejoinsel
+);
+
+--
+-- Matching citext to text.
+--
+
+CREATE FUNCTION texticlike(citext, text)
+RETURNS bool AS 'texticlike'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticnlike(citext, text)
+RETURNS bool AS 'texticnlike'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticregexeq(citext, text)
+RETURNS bool AS 'texticregexeq'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION texticregexne(citext, text)
+RETURNS bool AS 'texticregexne'
+LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR ~ (
+    PROCEDURE = texticregexeq,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = !~,
+    RESTRICT  = icregexeqsel,
+    JOIN      = icregexeqjoinsel
+);
+
+CREATE OPERATOR ~* (
+    PROCEDURE = texticregexeq,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = !~*,
+    RESTRICT  = icregexeqsel,
+    JOIN      = icregexeqjoinsel
+);
+
+CREATE OPERATOR !~ (
+    PROCEDURE = texticregexne,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = ~,
+    RESTRICT  = icregexnesel,
+    JOIN      = icregexnejoinsel
+);
+
+CREATE OPERATOR !~* (
+    PROCEDURE = texticregexne,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = ~*,
+    RESTRICT  = icregexnesel,
+    JOIN      = icregexnejoinsel
+);
+
+CREATE OPERATOR ~~ (
+    PROCEDURE = texticlike,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = !~~,
+    RESTRICT  = iclikesel,
+    JOIN      = iclikejoinsel
+);
+
+CREATE OPERATOR ~~* (
+    PROCEDURE = texticlike,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = !~~*,
+    RESTRICT  = iclikesel,
+    JOIN      = iclikejoinsel
+);
+
+CREATE OPERATOR !~~ (
+    PROCEDURE = texticnlike,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = ~~,
+    RESTRICT  = icnlikesel,
+    JOIN      = icnlikejoinsel
+);
+
+CREATE OPERATOR !~~* (
+    PROCEDURE = texticnlike,
+    LEFTARG   = citext,
+    RIGHTARG  = text,
+    NEGATOR   = ~~*,
+    RESTRICT  = icnlikesel,
+    JOIN      = icnlikejoinsel
+);
+
+--
+-- Matching citext in string comparison functions.
+-- XXX TODO Ideally these would be implemented in C.
+--
+
+CREATE FUNCTION regexp_match( citext, citext ) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_match( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_match( citext, citext, text ) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_match( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_matches( citext, citext ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 1;
+
+CREATE FUNCTION regexp_matches( citext, citext, text ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 10;
+
+CREATE FUNCTION regexp_replace( citext, citext, text ) returns TEXT AS $$
+    SELECT pg_catalog.regexp_replace( $1::pg_catalog.text, $2::pg_catalog.text, $3, 'i');
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_replace( citext, citext, text, text ) returns TEXT AS $$
+    SELECT pg_catalog.regexp_replace( $1::pg_catalog.text, $2::pg_catalog.text, $3, CASE WHEN pg_catalog.strpos($4, 'c') = 0 THEN  $4 || 'i' ELSE $4 END);
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_split_to_array( citext, citext ) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_split_to_array( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_split_to_array( citext, citext, text ) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_split_to_array( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_split_to_table( citext, citext ) RETURNS SETOF TEXT AS $$
+    SELECT pg_catalog.regexp_split_to_table( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION regexp_split_to_table( citext, citext, text ) RETURNS SETOF TEXT AS $$
+    SELECT pg_catalog.regexp_split_to_table( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION strpos( citext, citext ) RETURNS INT AS $$
+    SELECT pg_catalog.strpos( pg_catalog.lower( $1::pg_catalog.text ), pg_catalog.lower( $2::pg_catalog.text ) );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION replace( citext, citext, citext ) RETURNS TEXT AS $$
+    SELECT pg_catalog.regexp_replace( $1::pg_catalog.text, pg_catalog.regexp_replace($2::pg_catalog.text, '([^a-zA-Z_0-9])', E'\\\\\\1', 'g'), $3::pg_catalog.text, 'gi' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION split_part( citext, citext, int ) RETURNS TEXT AS $$
+    SELECT (pg_catalog.regexp_split_to_array( $1::pg_catalog.text, pg_catalog.regexp_replace($2::pg_catalog.text, '([^a-zA-Z_0-9])', E'\\\\\\1', 'g'), 'i'))[$3];
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION translate( citext, citext, text ) RETURNS TEXT AS $$
+    SELECT pg_catalog.translate( pg_catalog.translate( $1::pg_catalog.text, pg_catalog.lower($2::pg_catalog.text), $3), pg_catalog.upper($2::pg_catalog.text), $3);
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE TYPE|322|340;CREATE FUNCTION|381|490;CREATE FUNCTION|493|604;CREATE FUNCTION|607|718;CREATE FUNCTION|721|829;CREATE TYPE|860|1215;CREATE FUNCTION|1324|1430;CREATE FUNCTION|1433|1542;CREATE FUNCTION|1545|1655;CREATE CAST|1705|1765;CREATE CAST|1767|1827;CREATE CAST|1829|1891;CREATE CAST|1893|1955;CREATE CAST|1957|2019;CREATE CAST|2021|2096;CREATE CAST|2098|2173;CREATE CAST|2175|2250;CREATE FUNCTION|2283|2401;CREATE FUNCTION|2404|2522;CREATE FUNCTION|2525|2643;CREATE FUNCTION|2646|2764;CREATE FUNCTION|2767|2885;CREATE FUNCTION|2888|3006;CREATE OPERATOR|3030|3245;CREATE OPERATOR|3248|3442;CREATE OPERATOR|3445|3648;CREATE OPERATOR|3651|3855;CREATE OPERATOR|3858|4062;CREATE OPERATOR|4065|4268;CREATE FUNCTION|4313|4430;CREATE FUNCTION|4433|4543;CREATE OPERATOR CLASS|4591|4914;CREATE OPERATOR CLASS|4961|5112;CREATE FUNCTION|5137|5260;CREATE FUNCTION|5263|5385;CREATE AGGREGATE|5388|5539;CREATE AGGREGATE|5542|5691;CREATE FUNCTION|5729|5849;CREATE FUNCTION|5852|5974;CREATE FUNCTION|5977|6103;CREATE FUNCTION|6106|6232;CREATE OPERATOR|6235|6418;CREATE OPERATOR|6421|6606;CREATE OPERATOR|6609|6792;CREATE OPERATOR|6795|6980;CREATE OPERATOR|6983|7159;CREATE OPERATOR|7162|7340;CREATE OPERATOR|7343|7522;CREATE OPERATOR|7525|7706;CREATE FUNCTION|7744|7862;CREATE FUNCTION|7865|7985;CREATE FUNCTION|7988|8112;CREATE FUNCTION|8115|8239;CREATE OPERATOR|8242|8423;CREATE OPERATOR|8426|8609;CREATE OPERATOR|8612|8793;CREATE OPERATOR|8796|8979;CREATE OPERATOR|8982|9156;CREATE OPERATOR|9159|9335;CREATE OPERATOR|9338|9515;CREATE OPERATOR|9518|9697;CREATE FUNCTION|9811|10010;CREATE FUNCTION|10013|10283;CREATE FUNCTION|10286|10502;CREATE FUNCTION|10505|10793;CREATE FUNCTION|10796|11006;CREATE FUNCTION|11009|11290;CREATE FUNCTION|11293|11510;CREATE FUNCTION|11513|11801;CREATE FUNCTION|11804|12025;CREATE FUNCTION|12028|12320;CREATE FUNCTION|12323|12542;CREATE FUNCTION|12545|12832;CREATE FUNCTION|12835|13112;CREATE FUNCTION|13115|13394
+~lex e06defecfac1caf3
+@c10e55d77ea0e538 sql 2204 nested:3
+/* contrib/citext/citext--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+ALTER OPERATOR <= (citext, citext) SET (
+    RESTRICT   = scalarlesel,
+    JOIN       = scalarlejoinsel
+);
+
+ALTER OPERATOR >= (citext, citext) SET (
+    RESTRICT   = scalargesel,
+    JOIN       = scalargejoinsel
+);
+
+CREATE FUNCTION citext_pattern_lt( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_pattern_le( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_pattern_gt( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION citext_pattern_ge( citext, citext )
+RETURNS bool
+AS '$libdir/citext'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR ~<~ (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = ~>=~,
+    COMMUTATOR = ~>~,
+    PROCEDURE  = citext_pattern_lt,
+    RESTRICT   = scalarltsel,
+    JOIN       = scalarltjoinsel
+);
+
+CREATE OPERATOR ~<=~ (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = ~>~,
+    COMMUTATOR = ~>=~,
+    PROCEDURE  = citext_pattern_le,
+    RESTRICT   = scalarltsel,
+    JOIN       = scalarltjoinsel
+);
+
+CREATE OPERATOR ~>=~ (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = ~<~,
+    COMMUTATOR = ~<=~,
+    PROCEDURE  = citext_pattern_ge,
+    RESTRICT   = scalargtsel,
+    JOIN       = scalargtjoinsel
+);
+
+CREATE OPERATOR ~>~ (
+    LEFTARG    = CITEXT,
+    RIGHTARG   = CITEXT,
+    NEGATOR    = ~<=~,
+    COMMUTATOR = ~<~,
+    PROCEDURE  = citext_pattern_gt,
+    RESTRICT   = scalargtsel,
+    JOIN       = scalargtjoinsel
+);
+
+CREATE FUNCTION citext_pattern_cmp(citext, citext)
+RETURNS int4
+AS '$libdir/citext'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR CLASS citext_pattern_ops
+FOR TYPE CITEXT USING btree AS
+    OPERATOR    1   ~<~  (citext, citext),
+    OPERATOR    2   ~<=~ (citext, citext),
+    OPERATOR    3   =    (citext, citext),
+    OPERATOR    4   ~>=~ (citext, citext),
+    OPERATOR    5   ~>~  (citext, citext),
+    FUNCTION    1   citext_pattern_cmp(citext, citext);
+
+=ok
+~by pg
+~stmts ALTER OPERATOR|119|224;ALTER OPERATOR|227|332;CREATE FUNCTION|335|461;CREATE FUNCTION|464|590;CREATE FUNCTION|593|719;CREATE FUNCTION|722|848;CREATE OPERATOR|851|1068;CREATE OPERATOR|1071|1289;CREATE OPERATOR|1292|1510;CREATE OPERATOR|1513|1730;CREATE FUNCTION|1733|1858;CREATE OPERATOR CLASS|1861|2202
+~lex 451916ab776153f8
+@8b0560b2b7a31113 sql 351 nested:4
+/* contrib/citext/citext--1.5--1.6.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION citext_hash_extended(citext, int8)
+RETURNS int8
+AS '$libdir/citext'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY citext_ops USING hash ADD
+    FUNCTION    2   citext_hash_extended(citext, int8);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|244;ALTER OPERATOR FAMILY|247|349
+~lex 2028253aa05a0624
+@b3ad080335ffa647 sql 2955 nested:5
+/* contrib/citext/citext--1.6--1.7.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- add function argument names
+CREATE OR REPLACE FUNCTION regexp_match(string citext, pattern citext) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_match( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_match(string citext, pattern citext, flags text) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_match( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_matches(string citext, pattern citext) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 1;
+
+CREATE OR REPLACE FUNCTION regexp_matches(string citext, pattern citext, flags text) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 10;
+
+CREATE OR REPLACE FUNCTION regexp_replace(string citext, pattern citext, replacement text) returns TEXT AS $$
+    SELECT pg_catalog.regexp_replace( $1::pg_catalog.text, $2::pg_catalog.text, $3, 'i');
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_replace(string citext, pattern citext, replacement text, flags text) returns TEXT AS $$
+    SELECT pg_catalog.regexp_replace( $1::pg_catalog.text, $2::pg_catalog.text, $3, CASE WHEN pg_catalog.strpos($4, 'c') = 0 THEN  $4 || 'i' ELSE $4 END);
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_split_to_array(string citext, pattern citext) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_split_to_array( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_split_to_array(string citext, pattern citext, flags text) RETURNS TEXT[] AS $$
+    SELECT pg_catalog.regexp_split_to_array( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_split_to_table(string citext, pattern citext) RETURNS SETOF TEXT AS $$
+    SELECT pg_catalog.regexp_split_to_table( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION regexp_split_to_table(string citext, pattern citext, flags text) RETURNS SETOF TEXT AS $$
+    SELECT pg_catalog.regexp_split_to_table( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|150|373;CREATE FUNCTION|376|676;CREATE FUNCTION|679|919;CREATE FUNCTION|922|1240;CREATE FUNCTION|1243|1489;CREATE FUNCTION|1492|1815;CREATE FUNCTION|1818|2059;CREATE FUNCTION|2062|2380;CREATE FUNCTION|2383|2628;CREATE FUNCTION|2631|2953
+~lex 36526000b966f7bc
+@ef556b0fec487e8f sql 3516 nested:6
+/* contrib/citext/citext--1.7--1.8.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE OR REPLACE FUNCTION regexp_match(string citext, pattern citext) RETURNS TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_match( $1::text, $2::text, 'i' );
+
+CREATE OR REPLACE FUNCTION regexp_match(string citext, pattern citext, flags text) RETURNS TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_match( $1::text, $2::text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+
+CREATE OR REPLACE FUNCTION regexp_matches(string citext, pattern citext) RETURNS SETOF TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 1
+RETURN pg_catalog.regexp_matches( $1::text, $2::text, 'i' );
+
+CREATE OR REPLACE FUNCTION regexp_matches(string citext, pattern citext, flags text) RETURNS SETOF TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE ROWS 10
+RETURN pg_catalog.regexp_matches( $1::text, $2::text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+
+CREATE OR REPLACE FUNCTION regexp_replace(string citext, pattern citext, replacement text) returns TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_replace( $1::text, $2::text, $3, 'i');
+
+CREATE OR REPLACE FUNCTION regexp_replace(string citext, pattern citext, replacement text, flags text) returns TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_replace( $1::text, $2::text, $3, CASE WHEN pg_catalog.strpos($4, 'c') = 0 THEN  $4 || 'i' ELSE $4 END);
+
+CREATE OR REPLACE FUNCTION regexp_split_to_array(string citext, pattern citext) RETURNS TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_split_to_array( $1::text, $2::text, 'i' );
+
+CREATE OR REPLACE FUNCTION regexp_split_to_array(string citext, pattern citext, flags text) RETURNS TEXT[]
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_split_to_array( $1::text, $2::text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+
+CREATE OR REPLACE FUNCTION regexp_split_to_table(string citext, pattern citext) RETURNS SETOF TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_split_to_table( $1::text, $2::text, 'i' );
+
+CREATE OR REPLACE FUNCTION regexp_split_to_table(string citext, pattern citext, flags text) RETURNS SETOF TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_split_to_table( $1::text, $2::text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+
+CREATE OR REPLACE FUNCTION strpos( citext, citext ) RETURNS INT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.strpos( pg_catalog.lower( $1::text ), pg_catalog.lower( $2::text ) );
+
+CREATE OR REPLACE FUNCTION replace( citext, citext, citext ) RETURNS TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.regexp_replace( $1::text, pg_catalog.regexp_replace($2::text, '([^a-zA-Z_0-9])', E'\\\\\\1', 'g'), $3::text, 'gi' );
+
+CREATE OR REPLACE FUNCTION split_part( citext, citext, int ) RETURNS TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN (pg_catalog.regexp_split_to_array( $1::text, pg_catalog.regexp_replace($2::text, '([^a-zA-Z_0-9])', E'\\\\\\1', 'g'), 'i'))[$3];
+
+CREATE OR REPLACE FUNCTION translate( citext, citext, text ) RETURNS TEXT
+LANGUAGE SQL IMMUTABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.translate( pg_catalog.translate( $1::text, pg_catalog.lower($2::text), $3), pg_catalog.upper($2::text), $3);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|306;CREATE FUNCTION|309|573;CREATE FUNCTION|576|780;CREATE FUNCTION|783|1065;CREATE FUNCTION|1068|1278;CREATE FUNCTION|1281|1568;CREATE FUNCTION|1571|1776;CREATE FUNCTION|1779|2061;CREATE FUNCTION|2064|2273;CREATE FUNCTION|2276|2562;CREATE FUNCTION|2565|2759;CREATE FUNCTION|2762|3013;CREATE FUNCTION|3016|3268;CREATE FUNCTION|3271|3514
+~lex 525a7f6f1efe8166
+@e2f52b8babdaecde sql 38 top:8
+SELECT 'a'::citext = 'a'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex f732fbbdfe5bf63d
+@ab58646ded9a7032 sql 38 top:9
+SELECT 'a'::citext = 'A'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e14df17c7dcbda51
+@1f756e729350bc3c sql 36 top:10
+SELECT 'a'::citext = 'A'::text AS f;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex c381b10b17fd0e09
+@379daa78cdd4d815 sql 38 top:11
+SELECT 'a'::citext = 'b'::citext AS f;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 7ef8e29d73db0995
+@6299bb98e0b7d6aa sql 39 top:12
+SELECT 'a'::citext = 'ab'::citext AS f;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex adaff7afbac7849c
+@a6e5e4d5558851f2 sql 40 top:13
+SELECT 'a'::citext <> 'ab'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 0266070a6caa3ff7
+@6b6d242cbc13e3b9 sql 38 top:14
+SELECT 'B'::citext > 'a'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e290b8ae9bd8e496
+@5baf619bbe7a5ec1 sql 39 top:15
+SELECT 'b'::citext >  'A'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 03928fde1d82aa4b
+@18f60bddcb207ef3 sql 39 top:16
+SELECT 'B'::citext >  'b'::citext AS f;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3d97777c140ef125
+@2469181f450774e3 sql 39 top:17
+SELECT 'B'::citext >= 'b'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex bfe758563465f487
+@0d80b90c7e11ef42 sql 39 top:18
+SELECT 'a'::citext <  'B'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex ef9c33d312a81f99
+@79371d207b7fff78 sql 39 top:19
+SELECT 'a'::citext <= 'B'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex cc17b90b6096c5af
+@a434a82f023fde93 sql 38 top:20
+SELECT 'a'::citext = 'a'::text   AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e53d9a17433897c0
+@eaad84a057933cc0 sql 38 top:21
+SELECT 'A'::text  <> 'a'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 32ccdceb0883bbb9
+@81a0f459e7daf673 sql 37 top:22
+SELECT 'B'::citext <  'a'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex a7a493522bd50cc6
+@c4bf34632433fed9 sql 37 top:23
+SELECT 'B'::citext <= 'a'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 6798fae5dbcae03b
+@add95fa2904e6ec5 sql 37 top:24
+SELECT 'a'::citext >  'B'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 70861678c5507e22
+@37c001ecc1ed82bc sql 37 top:25
+SELECT 'a'::citext >= 'B'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 1406ccf781c9dce3
+@5b42171ea3700146 sql 41 top:26
+SELECT 'a'::citext = 'a'::varchar   AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex b2436b1086a30abb
+@1282e77604b69b9c sql 41 top:27
+SELECT 'A'::varchar  <> 'a'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex fbf7dbbb812480e3
+@8ab470bc55102a10 sql 40 top:28
+SELECT 'B'::citext <  'a'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 5fdd3d99a4f5c94c
+@b46c72bb1d03fbf3 sql 40 top:29
+SELECT 'B'::citext <= 'a'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c6abdd0f5501ddde
+@b82983f7f5a62a7b sql 40 top:30
+SELECT 'a'::citext >  'B'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f7c234e3599e707c
+@9be53ff5ae66bee6 sql 40 top:31
+SELECT 'a'::citext >= 'B'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 19ce97d0ac400ac9
+@1aec0ace678aaa0d sql 52 top:32
+SELECT 'aardvark'::citext = 'aardvark'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9d56f256a1bfbc4e
+@b7eedb5bb215c442 sql 52 top:33
+SELECT 'aardvark'::citext = 'aardVark'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex ff95acdc021b2b3a
+@9d3a3510c53742b6 sql 66 top:34
+SELECT citext_cmp('aardvark'::citext, 'aardvark'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 038169fea471b3bb
+@25a8347384e0f46a sql 66 top:35
+SELECT citext_cmp('aardvark'::citext, 'aardVark'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 25723d4c91e37fd8
+@6ecdbfcf9643da37 sql 66 top:36
+SELECT citext_cmp('AARDVARK'::citext, 'AARDVARK'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex adf12fe9c947a712
+@4837cb16619faaff sql 56 top:37
+SELECT citext_cmp('B'::citext, 'a'::citext) > 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 815ed32cb4faa78c
+@f3e0a6be4abe3468 sql 431 top:38
+SELECT v as value, citext_hash(v)::bit(32) as standard,
+       citext_hash_extended(v, 0)::bit(32) as extended0,
+       citext_hash_extended(v, 1)::bit(32) as extended1
+FROM   (VALUES (NULL::citext), ('PostgreSQL'), ('eIpUEtqmY89'), ('AXKEJBTK'),
+       ('muop28x03'), ('yi3nm0d73')) x(v)
+WHERE  citext_hash(v)::bit(32) != citext_hash_extended(v, 0)::bit(32)
+       OR citext_hash(v)::bit(32) = citext_hash_extended(v, 1)::bit(32);
+=ok
+~by pg
+~stmts SELECT|0|430
+~lex d7e93d5bbb210691
+@31a79d4363baa12f sql 53 top:39
+CREATE TEMP TABLE try (
+   name citext PRIMARY KEY
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex bec46d25ddb41c40
+@9be60e7030cf0e67 sql 93 top:40
+INSERT INTO try (name)
+VALUES ('a'), ('ab'), ('â'), ('aba'), ('b'), ('ba'), ('bab'), ('AZ');
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 5e496d4ff36e3848
+@48a273ddf9af3d84 sql 62 top:41
+SELECT name, 'a' = name AS eq_a   FROM try WHERE name <> 'â';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex ff336349155fb865
+@9b9af6dfac816313 sql 60 top:42
+SELECT name, 'a' = name AS t      FROM try where name = 'a';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 7c06d0fafaf32b00
+@d7dd131f0e80adb0 sql 62 top:43
+SELECT name, 'A' = name AS "eq_A" FROM try WHERE name <> 'â';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 8bd67793a1508950
+@4977d2871ec82cef sql 60 top:44
+SELECT name, 'A' = name AS t      FROM try where name = 'A';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 22bf9755890aa459
+@d23826bfd833874a sql 36 top:46
+INSERT INTO try (name) VALUES ('a');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex b8f90ed438946c0c
+@8bfafd212cdc4840 sql 36 top:47
+INSERT INTO try (name) VALUES ('A');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 3789e28d85839e03
+@c0bcf14ea9559368 sql 37 top:48
+INSERT INTO try (name) VALUES ('aB');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 18aece93d0d05b78
+@07d54d6c60b0d055 sql 64 top:49
+SELECT citext_smaller( 'ab'::citext, 'ac'::citext ) = 'ab' AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 27d4ca318e44c9bc
+@90a26759eca6a8d4 sql 68 top:50
+SELECT citext_smaller( 'ABC'::citext, 'bbbb'::citext ) = 'ABC' AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 53c77f0d398255bc
+@afadc864d57aa53e sql 74 top:51
+SELECT citext_smaller( 'aardvark'::citext, 'Aaba'::citext ) = 'Aaba' AS t;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0a3b8c0fefdcb413
+@44d35d910916cc9f sql 82 top:52
+SELECT citext_smaller( 'aardvark'::citext, 'AARDVARK'::citext ) = 'AARDVARK' AS t;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex abd58409de139d11
+@dad80fc43ba8df5d sql 63 top:53
+SELECT citext_larger( 'ab'::citext, 'ac'::citext ) = 'ac' AS t;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 85c7bbf0035ffd7a
+@24ce66c5225d1a94 sql 68 top:54
+SELECT citext_larger( 'ABC'::citext, 'bbbb'::citext ) = 'bbbb' AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 4792bd6c521c9bd7
+@b99f308b467833e8 sql 77 top:55
+SELECT citext_larger( 'aardvark'::citext, 'Aaba'::citext ) = 'aardvark' AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 9c9d2943480b5200
+@9fc0c85ae7799e25 sql 41 top:56
+CREATE TEMP TABLE srt (
+   name CITEXT
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex bef40cc2befc0da6
+@a571819ea8f7acf7 sql 86 top:57
+INSERT INTO srt (name)
+VALUES ('abb'),
+       ('ABA'),
+       ('ABC'),
+       ('abd');
+=ok
+~by pg
+~stmts INSERT|0|85
+~lex 0680be5d233e2076
+@41914d6a0f67ce50 sql 36 top:58
+CREATE INDEX srt_name ON srt (name);
+=ok
+~by pg
+~stmts CREATE INDEX|0|35
+~lex bb0b7b4a32432548
+@0d655e5bdcc90653 sql 25 top:59
+set enable_seqscan = off;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 555acf3f98b2dbc1
+@260a1d189bb89488 sql 35 top:60
+SELECT MIN(name) AS "ABA" FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 7b9d44be78838526
+@1cef3c57b0f38a86 sql 33 top:61
+SELECT MAX(name) AS abd FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e66f4fc9913d032c
+@508468ae671c3ac2 sql 27 top:63
+set enable_indexscan = off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 0923a564b5dc320c
+@9222fcd91595d819 sql 35 top:68
+SELECT name FROM srt ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 838f6489a9cee4c6
+@1c602ae8d33bc472 sql 60 top:73
+SELECT LOWER(name) as aba FROM srt WHERE name = 'ABA'::text;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 07f321149844ffba
+@776ddee033b959a5 sql 63 top:74
+SELECT LOWER(name) as aba FROM srt WHERE name = 'ABA'::varchar;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 64b16e47868b5b4d
+@2939c6e4789ffb84 sql 62 top:75
+SELECT LOWER(name) as aba FROM srt WHERE name = 'ABA'::bpchar;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 05b511429fd87460
+@94a21e83d8e60c5e sql 54 top:76
+SELECT LOWER(name) as aba FROM srt WHERE name = 'ABA';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 446651f6e7af1768
+@fffd28d41593def8 sql 62 top:77
+SELECT LOWER(name) as aba FROM srt WHERE name = 'ABA'::citext;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 5b1334ef7e12af3e
+@2fea49afe853cedd sql 61 top:78
+SELECT name FROM srt WHERE name     LIKE '%a%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex d4feda5206d94392
+@24aced7088f621db sql 61 top:79
+SELECT name FROM srt WHERE name NOT LIKE '%b%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 031a896be6738821 9931e3607a92e544
+@3c121ac218c83d5f sql 61 top:80
+SELECT name FROM srt WHERE name     LIKE '%A%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex cb6ba8f37e0edc4f
+@c5db4ded8c30c1eb sql 61 top:81
+SELECT name FROM srt WHERE name NOT LIKE '%B%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 0a2f29bff32a8fa4 729346d25d3e905a
+@cc1abb1e49141a52 sql 56 top:82
+SELECT name FROM srt WHERE name ~~  '%a%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex e2aeef0fa9c852fe
+@8b327e4b740ff909 sql 56 top:83
+SELECT name FROM srt WHERE name !~~ '%b%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 2d34ef72d5bb6b98
+@7afe3c7126a4137d sql 56 top:84
+SELECT name FROM srt WHERE name ~~  '%A%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex aeab86e9ada11cc1
+@ffe18ab958573ebc sql 56 top:85
+SELECT name FROM srt WHERE name !~~ '%B%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f85cc18e82115cd2
+@b57e66892a805289 sql 54 top:86
+SELECT name FROM srt WHERE name ~  '^a' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 6a132bf054fccf36
+@9a9da1b133678cff sql 54 top:87
+SELECT name FROM srt WHERE name !~ 'a$' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 20b69b211a1313d1
+@eb97255ab412d61b sql 54 top:88
+SELECT name FROM srt WHERE name ~  '^A' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 3f9a62a3bd74bfa5
+@9e0a880deec10e59 sql 54 top:89
+SELECT name FROM srt WHERE name !~ 'A$' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 4be18ab07c5c8378
+@ecadc90c9cd89a0f sql 50 top:90
+SELECT name FROM srt WHERE name SIMILAR TO '%a.*';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 20740c841ff42d5b
+@59139d3271f9b74a sql 50 top:91
+SELECT name FROM srt WHERE name SIMILAR TO '%A.*';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex d5a93155cecab6b8
+@6b55f41f3de8419d sql 34 top:92
+SELECT true::citext = 'true' AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex fbc7524eab8a3b07
+@c0c02f16060f869a sql 43 top:93
+SELECT 'true'::citext::boolean = true AS t;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 37e82c93a2d9f17b
+@54bc4d400241327f sql 28 top:94
+SELECT 4::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 0deec22c955d0907
+@2f7fc82a9f10246e sql 34 top:95
+SELECT 4::int4::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7352cb47b7e80b68
+@42c2612482ffdce9 sql 34 top:96
+SELECT '4'::citext::int4 = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ef6714569673d03f
+@7bfb53446ce6034e sql 37 top:97
+SELECT 4::integer::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e895fc0f70f206cf
+@68a8ef76ec5ce581 sql 37 top:98
+SELECT '4'::citext::integer = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex eabe63cd814902a3
+@7a5bbf536215cf60 sql 34 top:99
+SELECT 4::int8::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 89a89d68319ba4d9
+@ccf38bc5b4ba48fb sql 34 top:100
+SELECT '4'::citext::int8 = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6efc027b7c28e3ed
+@d3e976b61c4eb4db sql 36 top:101
+SELECT 4::bigint::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex a1a8f2d826d68b4a
+@087c6ca40b8d1c6e sql 36 top:102
+SELECT '4'::citext::bigint = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 10de19586a2785c0
+@7a242a7510dad96f sql 34 top:103
+SELECT 4::int2::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex d02f27eee1e1d538
+@e665ada6da81eb79 sql 34 top:104
+SELECT '4'::citext::int2 = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6f697ba71c22edca
+@82f7cf3699f7c668 sql 38 top:105
+SELECT 4::smallint::citext = '4' AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6434017b6a71b65c
+@2de01a8871af6831 sql 38 top:106
+SELECT '4'::citext::smallint = 4 AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex adef492d447a6172
+@dae343fb62a93509 sql 33 top:107
+SELECT 4.0::numeric = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 846cfb4d2179053a
+@4b719ed5120c8110 sql 41 top:108
+SELECT '4.0'::citext::numeric = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 020eb11c5ece5ae7
+@98a794a42100ca02 sql 33 top:109
+SELECT 4.0::decimal = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex c32eb1c56d375483
+@9d9a0a6d234089d5 sql 41 top:110
+SELECT '4.0'::citext::decimal = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex c317d706ede2ab70
+@e5031b341b5b8362 sql 30 top:111
+SELECT 4.0::real = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex dec6c8687b510b8e
+@7e6df900f6e212ad sql 38 top:112
+SELECT '4.0'::citext::real = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 1792ba613b29ecc4
+@f3bd04ca8fde37e2 sql 32 top:113
+SELECT 4.0::float4 = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex ba68bf6e0557833b
+@f4b0e3d1080536fb sql 40 top:114
+SELECT '4.0'::citext::float4 = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 0c4c38ac6bfc93d6
+@b8ecbff5f3e8c125 sql 42 top:115
+SELECT 4.0::double precision = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 1e0abaff759de927
+@b90d0549986c729e sql 50 top:116
+SELECT '4.0'::citext::double precision = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 965664b4b546dc4b
+@9873cd4071b149f9 sql 32 top:117
+SELECT 4.0::float8 = '4.0' AS t;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 5c6035025b6468fe
+@587474fbc96f9870 sql 40 top:118
+SELECT '4.0'::citext::float8 = 4.0 AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex a8324ac3b098ed14
+@35ee4c3b81123cd4 sql 40 top:119
+SELECT 'foo'::name::citext = 'foo' AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 34f21038cf504a65
+@c7bd39e57c2496e4 sql 46 top:120
+SELECT 'foo'::citext::name = 'foo'::name AS t;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 647cc2a5b46bdea5
+@eb65efea42e5bcca sql 36 top:121
+SELECT 'f'::char::citext = 'f' AS t;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 66ca3c670e3ccfda
+@67ee04e31d00f4b6 sql 42 top:122
+SELECT 'f'::citext::char = 'f'::char AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex aac87e24c24c6f94
+@c17a427f32e3626a sql 38 top:123
+SELECT 'f'::"char"::citext = 'f' AS t;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ea371c59ff07518b
+@98a1b98d9e0aca68 sql 46 top:124
+SELECT 'f'::citext::"char" = 'f'::"char" AS t;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 09b61b3e643835da
+@1d89f3219d3f181c sql 45 top:125
+SELECT '100'::money::citext = '$100.00' AS t;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 9be7c42cc6b7729c
+@ec08f8ca209e4da8 sql 48 top:126
+SELECT '100'::citext::money = '100'::money AS t;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 248e7728849dd2d1
+@c7a326cc447a190a sql 36 top:127
+SELECT 'a'::char::citext = 'a' AS t;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 7f1e93a21f99078a
+@d1e80f0b62b29087 sql 42 top:128
+SELECT 'a'::citext::char = 'a'::char AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 02ea630f61afbf23
+@f6760e37c212a91b sql 43 top:129
+SELECT 'foo'::varchar::citext = 'foo' AS t;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 4e43408027764742
+@6f53ce11dce8650c sql 52 top:130
+SELECT 'foo'::citext::varchar = 'foo'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 442d14d4fb9635a0
+@fbaab266ab442d7d sql 40 top:131
+SELECT 'foo'::text::citext = 'foo' AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c8e4f57d81e9c363
+@20377636cf1725ec sql 46 top:132
+SELECT 'foo'::citext::text = 'foo'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex ffef69e5d35b114d
+@6510419168ca9f3d sql 70 top:133
+SELECT '192.168.100.128/25'::cidr::citext = '192.168.100.128/25' AS t;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex c8ceffc6b9e6d426
+@5a348eabad913c4a sql 76 top:134
+SELECT '192.168.100.128/25'::citext::cidr = '192.168.100.128/25'::cidr AS t;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 391f72c3cd9af1c9
+@8e7c75b2978bf91d sql 67 top:135
+SELECT '192.168.100.128'::inet::citext = '192.168.100.128/32' AS t;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex ccc9eeda85a082e7
+@9abea018b40c47b5 sql 70 top:136
+SELECT '192.168.100.128'::citext::inet = '192.168.100.128'::inet AS t;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f08071756e1d6879
+@16677c9acd378f78 sql 71 top:137
+SELECT '08:00:2b:01:02:03'::macaddr::citext = '08:00:2b:01:02:03' AS t;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 1cceb55cbd36bf84
+@3e581d46fb04cff9 sql 80 top:138
+SELECT '08:00:2b:01:02:03'::citext::macaddr = '08:00:2b:01:02:03'::macaddr AS t;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 7e7f79184506f271
+@d70a81d9d42659ef sql 94 top:139
+SELECT '1999-01-08 04:05:06'::timestamp::citext = '1999-01-08 04:05:06'::timestamp::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex abc43b5de178d145
+@ac345d909a86f87c sql 88 top:140
+SELECT '1999-01-08 04:05:06'::citext::timestamp = '1999-01-08 04:05:06'::timestamp AS t;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex b01db0e8e69e5d49
+@0a80dbfb74b96845 sql 98 top:141
+SELECT '1999-01-08 04:05:06'::timestamptz::citext = '1999-01-08 04:05:06'::timestamptz::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 2ad07e2b521dd91b
+@f0995407564be07a sql 92 top:142
+SELECT '1999-01-08 04:05:06'::citext::timestamptz = '1999-01-08 04:05:06'::timestamptz AS t;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 1769b258b064426a
+@e5a74d465106564c sql 66 top:143
+SELECT '1 hour'::interval::citext = '1 hour'::interval::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex aebde28fb706c583
+@cc17a4f797c2d369 sql 60 top:144
+SELECT '1 hour'::citext::interval = '1 hour'::interval AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9c6561508ab3cc5d
+@62335493796a8ae1 sql 66 top:145
+SELECT '1999-01-08'::date::citext = '1999-01-08'::date::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 6db4c878c618ad10
+@db26b1acaedf9794 sql 60 top:146
+SELECT '1999-01-08'::citext::date = '1999-01-08'::date AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 90080610bb16ad15
+@5978d9c2d9b68d3b sql 50 top:147
+SELECT '04:05:06'::time::citext = '04:05:06' AS t;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 438d4d5c6a5f67cd
+@1e6ab7f639450a87 sql 56 top:148
+SELECT '04:05:06'::citext::time = '04:05:06'::time AS t;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex cbd77288d2996a95
+@f8f9472b0cc76419 sql 66 top:149
+SELECT '04:05:06'::timetz::citext = '04:05:06'::timetz::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a40acf703cd2a8f9
+@5485151a9f3ce7d8 sql 60 top:150
+SELECT '04:05:06'::citext::timetz = '04:05:06'::timetz AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 1fe1b8c43f6942d3
+@436a2e2d2e906b27 sql 48 top:151
+SELECT '( 1 , 1)'::point::citext = '(1,1)' AS t;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 786c5d833f2a2909
+@589debecb77c055f sql 56 top:152
+SELECT '( 1 , 1)'::citext::point ~= '(1,1)'::point AS t;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 89b1f93f321a1eba
+@b6de880b54577c8c sql 68 top:153
+SELECT '( 1 , 1 ) , ( 2 , 2 )'::lseg::citext = '[(1,1),(2,2)]' AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 8c4f3c3a4e5adf56
+@f950b95d9ef2a7f5 sql 74 top:154
+SELECT '( 1 , 1 ) , ( 2 , 2 )'::citext::lseg = '[(1,1),(2,2)]'::lseg AS t;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 6d810a5f4e9bbcef
+@63fb9a5d5848bd37 sql 76 top:155
+SELECT '( 0 , 0 ) , ( 1 , 1 )'::box::citext = '(0,0),(1,1)'::box::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 25b34447a22c420e
+@13e486086c86b08a sql 77 top:156
+SELECT '( 0 , 0 ) , ( 1 , 1 )'::citext::box ~= '(0,0),(1,1)'::text::box AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 010dbc77ba2af13c
+@c83d7c7e1e0992a3 sql 72 top:157
+SELECT '((0,0),(1,1),(2,0))'::path::citext = '((0,0),(1,1),(2,0))' AS t;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fcde29bbe16dfff9
+@0abf07e172f999d2 sql 78 top:158
+SELECT '((0,0),(1,1),(2,0))'::citext::path = '((0,0),(1,1),(2,0))'::path AS t;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex d2c5b78d221849f2
+@cb5c5e9f5b892385 sql 63 top:159
+SELECT '((0,0),(1,1))'::polygon::citext = '((0,0),(1,1))' AS t;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex d44fe5ba0473ed54
+@f2471d5eecba668b sql 73 top:160
+SELECT '((0,0),(1,1))'::citext::polygon ~= '((0,0),(1,1))'::polygon AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 33472cbf8858608b
+@eb69030321fa2ff8 sql 68 top:161
+SELECT '((0,0),2)'::circle::citext = '((0,0),2)'::circle::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 02ba352207556672
+@69cef989cbe91145 sql 69 top:162
+SELECT '((0,0),2)'::citext::circle ~= '((0,0),2)'::text::circle AS t;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 0d7fa052c324bd22
+@ae59cc56e47446ce sql 50 top:163
+SELECT '101'::bit::citext = '101'::bit::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 113dcf1e01463d84
+@a3de087088e84cd6 sql 50 top:164
+SELECT '101'::citext::bit = '101'::text::bit AS t;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5f61ef7d7309ad8b
+@0cec1d1ba0885ed4 sql 66 top:165
+SELECT '101'::bit varying::citext = '101'::bit varying::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 1d0cca7ff1611654
+@7684ffa9f0a33c7a sql 66 top:166
+SELECT '101'::citext::bit varying = '101'::text::bit varying AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 53f095c34485d60f
+@1e1cc8f5c18a730a sql 68 top:167
+SELECT 'a fat cat'::tsvector::citext = '''a'' ''cat'' ''fat''' AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex db24074dd6322c9a
+@19a0f495d6205781 sql 66 top:168
+SELECT 'a fat cat'::citext::tsvector = 'a fat cat'::tsvector AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 0ae8ea3802804047
+@c6aa8d8e41873660 sql 63 top:169
+SELECT 'fat & rat'::tsquery::citext = '''fat'' & ''rat''' AS t;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex f05218dcbfd4e9b3
+@2bd2ce21a038d0cc sql 64 top:170
+SELECT 'fat & rat'::citext::tsquery = 'fat & rat'::tsquery AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ab6c4ebf77966d25
+@1e57fafc4a2da437 sql 106 top:171
+SELECT 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid::citext = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' AS t;
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 50d08c5d80c45ce1
+@c34351ff272ef4d3 sql 112 top:172
+SELECT 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::citext::uuid = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid AS t;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 36add88bb9f3b93a
+@fa35ee7eba1ee76f sql 48 top:173
+CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy');
+=ok
+~by pg
+~stmts CREATE TYPE|0|47
+~lex 8279f06d619bf952
+@f33ef0b6010a1031 sql 40 top:174
+SELECT 'sad'::mood::citext = 'sad' AS t;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8712490e1c72450a
+@e91435610886de52 sql 46 top:175
+SELECT 'sad'::citext::mood = 'sad'::mood AS t;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 60343a9954db33a7
+@86307726fd12d143 sql 875 top:176
+CREATE TABLE caster (
+    citext      citext,
+    text        text,
+    varchar     varchar,
+    bpchar      bpchar,
+    char        char,
+    chr         "char",
+    name        name,
+    bytea       bytea,
+    boolean     boolean,
+    float4      float4,
+    float8      float8,
+    numeric     numeric,
+    int8        int8,
+    int4        int4,
+    int2        int2,
+    cidr        cidr,
+    inet        inet,
+    macaddr     macaddr,
+    money       money,
+    timestamp   timestamp,
+    timestamptz timestamptz,
+    interval    interval,
+    date        date,
+    time        time,
+    timetz      timetz,
+    point       point,
+    lseg        lseg,
+    box         box,
+    path        path,
+    polygon     polygon,
+    circle      circle,
+    bit         bit,
+    bitv        bit varying,
+    tsvector    tsvector,
+    tsquery     tsquery,
+    uuid        uuid
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|874
+~lex 2f5eef1878f6a576
+@748a86a44eb69918 sql 58 top:177
+INSERT INTO caster (text)          VALUES ('foo'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 5e78ffe00ccd24ee
+@0e1b2e4f490a588c sql 56 top:178
+INSERT INTO caster (citext)        VALUES ('foo'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex d26e692fa989700a
+@7604f0ba279d3d8c sql 56 top:179
+INSERT INTO caster (varchar)       VALUES ('foo'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex f1bff655d2a52119
+@d3f91045e3b92d34 sql 59 top:180
+INSERT INTO caster (text)          VALUES ('foo'::varchar);
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex 3de906b0936952f1
+@3de9810afc5f3787 sql 58 top:181
+INSERT INTO caster (varchar)       VALUES ('foo'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex c06dd79a91bf38bb
+@c00c94e760b75d73 sql 59 top:182
+INSERT INTO caster (citext)        VALUES ('foo'::varchar);
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex 995c40814a27d7a2
+@9e91da9a7668e8b6 sql 56 top:183
+INSERT INTO caster (bpchar)        VALUES ('foo'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex db042833f9681ea0
+@cd2c987ce96a9af2 sql 58 top:184
+INSERT INTO caster (text)          VALUES ('foo'::bpchar);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex f9b85c6116546ad9
+@468a6371aad939e6 sql 58 top:185
+INSERT INTO caster (bpchar)        VALUES ('foo'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 1ed84de8abfd1921
+@92ef3eab2a7f2754 sql 58 top:186
+INSERT INTO caster (citext)        VALUES ('foo'::bpchar);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex c325c6310e24edd2
+@54acaca73b01aef4 sql 54 top:187
+INSERT INTO caster (char)          VALUES ('f'::text);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex a900ca8f16a512cf
+@440e6d74b89964c4 sql 54 top:188
+INSERT INTO caster (text)          VALUES ('f'::char);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 6065517b45db3921
+@04dce09e16af8fac sql 56 top:189
+INSERT INTO caster (char)          VALUES ('f'::citext);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 93f7b9f09864dc6d
+@260738f9a8d6623a sql 54 top:190
+INSERT INTO caster (citext)        VALUES ('f'::char);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 2b7fc05ab094dada
+@319ede83f6507588 sql 54 top:191
+INSERT INTO caster (chr)           VALUES ('f'::text);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex f4072f4e8ef465d1
+@8c1be8abb38df01e sql 56 top:192
+INSERT INTO caster (text)          VALUES ('f'::"char");
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex dd152ffb448e4704
+@e778dc4594592f58 sql 56 top:193
+INSERT INTO caster (chr)           VALUES ('f'::citext);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 61638ca6101d9c49
+@015a664f9ac442af sql 62 top:194
+INSERT INTO caster (chr)           VALUES ('f'::citext::text);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex e3aa8030f5d8d671
+@046207959989c640 sql 56 top:195
+INSERT INTO caster (citext)        VALUES ('f'::"char");
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 000b87be9d37dca3
+@d6b377b16299e20b sql 56 top:196
+INSERT INTO caster (name)          VALUES ('foo'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 553096ab1b973dc2
+@cc7f9aa83f115efe sql 56 top:197
+INSERT INTO caster (text)          VALUES ('foo'::name);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex be21a20c5c6b1299
+@059a89678dfc24c2 sql 58 top:198
+INSERT INTO caster (name)          VALUES ('foo'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 64a6bf3608986c05
+@6f8abc45db033cef sql 56 top:199
+INSERT INTO caster (citext)        VALUES ('foo'::name);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 6bfe1fe42182b851
+@a91dac2bdd20fcaa sql 56 top:200
+INSERT INTO caster (bytea)         VALUES ('foo'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 9b2ddb6333b54e74
+@87702b888a94f082 sql 57 top:201
+INSERT INTO caster (text)          VALUES ('foo'::bytea);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex a61757633fbf3155
+@168180572cf071c4 sql 58 top:202
+INSERT INTO caster (bytea)         VALUES ('foo'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 9bafc8d022c979b9
+@a5d3e647403d6cd3 sql 57 top:203
+INSERT INTO caster (citext)        VALUES ('foo'::bytea);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 9782083bdcccb12e
+@9e776f74f5aacd19 sql 54 top:204
+INSERT INTO caster (boolean)       VALUES ('t'::text);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 70ed09e888a6b433
+@d98c325b6b3204fe sql 57 top:205
+INSERT INTO caster (text)          VALUES ('t'::boolean);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex fc853400f04d8f5c
+@9968182f20f8b8db sql 56 top:206
+INSERT INTO caster (boolean)       VALUES ('t'::citext);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 7998e668dc023f75
+@d0f2d94bef7f0210 sql 57 top:207
+INSERT INTO caster (citext)        VALUES ('t'::boolean);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 8adf2a7e9908d0a3
+@d2f26c97083b5714 sql 58 top:208
+INSERT INTO caster (float8)        VALUES ('12.42'::text);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 36e43876d8a25e26
+@dff8301bac51a0ab sql 60 top:209
+INSERT INTO caster (text)          VALUES ('12.42'::float8);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex b384dc856502add3
+@739776a37b0eec2f sql 60 top:210
+INSERT INTO caster (float8)        VALUES ('12.42'::citext);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex a56274e625434ef3
+@960f509a7fed298d sql 60 top:211
+INSERT INTO caster (citext)        VALUES ('12.42'::float8);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex c17b5b518f04dca7
+@8d7de256c33d9438 sql 58 top:212
+INSERT INTO caster (float4)        VALUES ('12.42'::text);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 2238df018e9a68c3
+@0f7de836a74e732e sql 60 top:213
+INSERT INTO caster (text)          VALUES ('12.42'::float4);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex d113058fc91a5a93
+@ddd22f1e5763c944 sql 60 top:214
+INSERT INTO caster (float4)        VALUES ('12.42'::citext);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 72864fc643a152f2
+@18367c7e9840f87a sql 60 top:215
+INSERT INTO caster (citext)        VALUES ('12.42'::float4);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 5d530ed7de8c3c04
+@5153f5bc1a71c7b8 sql 58 top:216
+INSERT INTO caster (numeric)       VALUES ('12.42'::text);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 2678c5f72c9da167
+@b5ddd67ab186d1b2 sql 61 top:217
+INSERT INTO caster (text)          VALUES ('12.42'::numeric);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 0832ba6d43bc3f44
+@40759b1b6fd29578 sql 60 top:218
+INSERT INTO caster (numeric)       VALUES ('12.42'::citext);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 0c7279f0e5c9ed15
+@2f47a0bd62cc33aa sql 61 top:219
+INSERT INTO caster (citext)        VALUES ('12.42'::numeric);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex e7be256252c1ccfa
+@c2ac7fc3e0aa76c4 sql 55 top:220
+INSERT INTO caster (int8)          VALUES ('12'::text);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 42016cef1de47d42
+@121c531fe0f5b998 sql 55 top:221
+INSERT INTO caster (text)          VALUES ('12'::int8);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex bf434b5563ecade8
+@11ceb99f03756445 sql 57 top:222
+INSERT INTO caster (int8)          VALUES ('12'::citext);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 8b0fd38e8c2ccaf8
+@0252676879628ffa sql 55 top:223
+INSERT INTO caster (citext)        VALUES ('12'::int8);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 3b6dba846df567c3
+@be39f0def574fcef sql 55 top:224
+INSERT INTO caster (int4)          VALUES ('12'::text);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex f555cbe2f18591a4
+@2bed6270cc0fca18 sql 55 top:225
+INSERT INTO caster (text)          VALUES ('12'::int4);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 6d72ad62c95cc548
+@62362ed5626d2cf2 sql 57 top:226
+INSERT INTO caster (int4)          VALUES ('12'::citext);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex ff436e45fc002704
+@cc82ee34e0f57a84 sql 55 top:227
+INSERT INTO caster (citext)        VALUES ('12'::int4);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex fffea0c6c6ca85cc
+@01483215b0562111 sql 55 top:228
+INSERT INTO caster (int2)          VALUES ('12'::text);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 8a96ef7caff8753a
+@12282d97c9f783ef sql 55 top:229
+INSERT INTO caster (text)          VALUES ('12'::int2);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 9299bc24190f6631
+@2d52a7307656cf85 sql 57 top:230
+INSERT INTO caster (int2)          VALUES ('12'::citext);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 31621b5bfefbb021
+@6c44a502770351ed sql 55 top:231
+INSERT INTO caster (citext)        VALUES ('12'::int2);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 748ac9d10b994af0
+@bf64699b8d758001 sql 71 top:232
+INSERT INTO caster (cidr)          VALUES ('192.168.100.128/25'::text);
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex 30108b872963bdab
+@e57026aa153464f6 sql 71 top:233
+INSERT INTO caster (text)          VALUES ('192.168.100.128/25'::cidr);
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex 6438b441966b2b7e
+@8c526105e10ad470 sql 73 top:234
+INSERT INTO caster (cidr)          VALUES ('192.168.100.128/25'::citext);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 3e2c50fb8592e79d
+@b07fb5a75f8df70d sql 71 top:235
+INSERT INTO caster (citext)        VALUES ('192.168.100.128/25'::cidr);
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex 1c86ec258a10d40f
+@edaa6c537d6623e9 sql 68 top:236
+INSERT INTO caster (inet)          VALUES ('192.168.100.128'::text);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 6c65933f0055c389
+@a22b31b8b5c197d9 sql 68 top:237
+INSERT INTO caster (text)          VALUES ('192.168.100.128'::inet);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 0e4fc630043330fd
+@ecfbd006665d369e sql 70 top:238
+INSERT INTO caster (inet)          VALUES ('192.168.100.128'::citext);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 91a76089d3ae118e
+@ce6f65220c828692 sql 68 top:239
+INSERT INTO caster (citext)        VALUES ('192.168.100.128'::inet);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 6922a3930b21b9f5
+@7075ef72262ef3b9 sql 70 top:240
+INSERT INTO caster (macaddr)       VALUES ('08:00:2b:01:02:03'::text);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex e6764a60b354efc6
+@6d64daaed1ac01aa sql 73 top:241
+INSERT INTO caster (text)          VALUES ('08:00:2b:01:02:03'::macaddr);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 1d3cbfd8d1f7e79b
+@4cd22cc627e59fc3 sql 72 top:242
+INSERT INTO caster (macaddr)       VALUES ('08:00:2b:01:02:03'::citext);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 398b4d5db8124404
+@45722f09d38bc2bb sql 73 top:243
+INSERT INTO caster (citext)        VALUES ('08:00:2b:01:02:03'::macaddr);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 877b31b50ee5bdb0
+@3c2ad3cdb1c0fc99 sql 55 top:244
+INSERT INTO caster (money)         VALUES ('12'::text);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex bbc7481ff7714c06
+@acc6fff6cb48d00c sql 56 top:245
+INSERT INTO caster (text)          VALUES ('12'::money);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 7daafc7832d3f607
+@59b210224271f8b4 sql 57 top:246
+INSERT INTO caster (money)         VALUES ('12'::citext);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex ace345aba2f34e43
+@b201fa478c6ea2c9 sql 56 top:247
+INSERT INTO caster (citext)        VALUES ('12'::money);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 752019862e3f09d2
+@35533c31d645a0e5 sql 72 top:248
+INSERT INTO caster (timestamp)     VALUES ('1999-01-08 04:05:06'::text);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 6842c67eefcc3aaf
+@963e01b42e386586 sql 77 top:249
+INSERT INTO caster (text)          VALUES ('1999-01-08 04:05:06'::timestamp);
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex b5b303b39d083d0b
+@f943aab777726eaf sql 74 top:250
+INSERT INTO caster (timestamp)     VALUES ('1999-01-08 04:05:06'::citext);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 8440a798aa8d07ef
+@3e628e5391c522aa sql 77 top:251
+INSERT INTO caster (citext)        VALUES ('1999-01-08 04:05:06'::timestamp);
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex fa33f9a7bac7f8a9
+@027b5e3b959442e4 sql 72 top:252
+INSERT INTO caster (timestamptz)   VALUES ('1999-01-08 04:05:06'::text);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex ab0ba6b721fdf27f
+@26e6af7102573d0c sql 79 top:253
+INSERT INTO caster (text)          VALUES ('1999-01-08 04:05:06'::timestamptz);
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 8bde20deb793f791
+@08d6557002a3ff61 sql 74 top:254
+INSERT INTO caster (timestamptz)   VALUES ('1999-01-08 04:05:06'::citext);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex a388ca36269adbf2
+@83a918c431983552 sql 79 top:255
+INSERT INTO caster (citext)        VALUES ('1999-01-08 04:05:06'::timestamptz);
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 46f57a52c625328c
+@c4bc8dc76644a602 sql 59 top:256
+INSERT INTO caster (interval)      VALUES ('1 hour'::text);
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex fe4283b6f3e4f28a
+@ee1ec7c8174aa920 sql 63 top:257
+INSERT INTO caster (text)          VALUES ('1 hour'::interval);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 7eda3aad5bd9af01
+@a5dbe173268838ad sql 61 top:258
+INSERT INTO caster (interval)      VALUES ('1 hour'::citext);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 006c33727f30eddb
+@be2393b5de4ed004 sql 63 top:259
+INSERT INTO caster (citext)        VALUES ('1 hour'::interval);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex ac1acc32eb752548
+@3a1713c1de926011 sql 63 top:260
+INSERT INTO caster (date)          VALUES ('1999-01-08'::text);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex e859340a117a9853
+@e3c57a75436a38fd sql 63 top:261
+INSERT INTO caster (text)          VALUES ('1999-01-08'::date);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex caa02087db815be5
+@459225a8cc2a88bc sql 65 top:262
+INSERT INTO caster (date)          VALUES ('1999-01-08'::citext);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex a24ec10d04b2b8d8
+@4e784df3fc3e12af sql 63 top:263
+INSERT INTO caster (citext)        VALUES ('1999-01-08'::date);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 4d7937e8d595ca54
+@fe50ad227580b7a6 sql 61 top:264
+INSERT INTO caster (time)          VALUES ('04:05:06'::text);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 1798929f9a9ccc11
+@b4352b360ea3b3dc sql 61 top:265
+INSERT INTO caster (text)          VALUES ('04:05:06'::time);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex a5dd67b4a0c9242a
+@83767c046555c04c sql 63 top:266
+INSERT INTO caster (time)          VALUES ('04:05:06'::citext);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 0919922081a8ab6d
+@f2a150079a2c461f sql 61 top:267
+INSERT INTO caster (citext)        VALUES ('04:05:06'::time);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex facae9e2489447ce
+@f3487c6f0400b6e8 sql 61 top:268
+INSERT INTO caster (timetz)        VALUES ('04:05:06'::text);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 55bef1f59dbd783c
+@2a178e9dcecb91d3 sql 63 top:269
+INSERT INTO caster (text)          VALUES ('04:05:06'::timetz);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 6c631aced77769c9
+@937749d36d7e1192 sql 63 top:270
+INSERT INTO caster (timetz)        VALUES ('04:05:06'::citext);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 99f42b0314b2b908
+@8306865b29b9742b sql 63 top:271
+INSERT INTO caster (citext)        VALUES ('04:05:06'::timetz);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 935df96dd464268a
+@886c0e94c6803638 sql 61 top:272
+INSERT INTO caster (point)         VALUES ('( 1 , 1)'::text);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 83c6c678af93036c
+@f01000a3b6103efb sql 62 top:273
+INSERT INTO caster (text)          VALUES ('( 1 , 1)'::point);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 805e95d01fb07bf2
+@cccf7acfd1235e90 sql 63 top:274
+INSERT INTO caster (point)         VALUES ('( 1 , 1)'::citext);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 3a4a329e05086517
+@a4b542ecb9285ad5 sql 62 top:275
+INSERT INTO caster (citext)        VALUES ('( 1 , 1)'::point);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex bb889643615cfd59
+@8f876b63ff3dfce3 sql 74 top:276
+INSERT INTO caster (lseg)          VALUES ('( 1 , 1 ) , ( 2 , 2 )'::text);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 65b7bbf7b44c2fa9
+@24076c7bb11bc9ee sql 74 top:277
+INSERT INTO caster (text)          VALUES ('( 1 , 1 ) , ( 2 , 2 )'::lseg);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 99e194853ced1622
+@2b0973964867d38e sql 76 top:278
+INSERT INTO caster (lseg)          VALUES ('( 1 , 1 ) , ( 2 , 2 )'::citext);
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 33923eb40af91365
+@77f5ce1c692b571e sql 74 top:279
+INSERT INTO caster (citext)        VALUES ('( 1 , 1 ) , ( 2 , 2 )'::lseg);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 1f2ce1b48e2d21c8
+@c9ba1d707a70a353 sql 64 top:280
+INSERT INTO caster (box)           VALUES ('(0,0),(1,1)'::text);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 2fd36ba9eccb3158
+@85baad068f6a6af1 sql 63 top:281
+INSERT INTO caster (text)          VALUES ('(0,0),(1,1)'::box);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex f5df8e1f2b747a24
+@7b69fff2a7702764 sql 66 top:282
+INSERT INTO caster (box)           VALUES ('(0,0),(1,1)'::citext);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 383621e3f45d29a9
+@2cdb611e2607e50d sql 63 top:283
+INSERT INTO caster (citext)        VALUES ('(0,0),(1,1)'::box);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 61c3af84834db4a5
+@557f1ac8a357471d sql 72 top:284
+INSERT INTO caster (path)          VALUES ('((0,0),(1,1),(2,0))'::text);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex f218b9e8a0f87903
+@c2d492726ea34077 sql 72 top:285
+INSERT INTO caster (text)          VALUES ('((0,0),(1,1),(2,0))'::path);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 2e1eb2299d763694
+@fad3669dbdbc3fa5 sql 74 top:286
+INSERT INTO caster (path)          VALUES ('((0,0),(1,1),(2,0))'::citext);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 5c8a815bcae490fa
+@1d89a637a696044a sql 72 top:287
+INSERT INTO caster (citext)        VALUES ('((0,0),(1,1),(2,0))'::path);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex ea84360771732384
+@c9b332247bc9c2e9 sql 66 top:288
+INSERT INTO caster (polygon)       VALUES ('((0,0),(1,1))'::text);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 220eea59b4a30511
+@6b3ab8ecda5590c0 sql 69 top:289
+INSERT INTO caster (text)          VALUES ('((0,0),(1,1))'::polygon);
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 7c47e52fe3084fed
+@3ea9b87d2ac8ca12 sql 68 top:290
+INSERT INTO caster (polygon)       VALUES ('((0,0),(1,1))'::citext);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 5c515f811edad080
+@996752699a2ef502 sql 69 top:291
+INSERT INTO caster (citext)        VALUES ('((0,0),(1,1))'::polygon);
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 75983ccb3c9e9712
+@8a77fba0986d05b4 sql 62 top:292
+INSERT INTO caster (circle)        VALUES ('((0,0),2)'::text);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 28dedc41a87a1c0b
+@68a5d60edd1eb8bc sql 64 top:293
+INSERT INTO caster (text)          VALUES ('((0,0),2)'::circle);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 13eb35d588ff3cdb
+@ba7b160532eea445 sql 64 top:294
+INSERT INTO caster (circle)        VALUES ('((0,0),2)'::citext);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 7ae061bdae20b258
+@9ba35601570c5e4f sql 64 top:295
+INSERT INTO caster (citext)        VALUES ('((0,0),2)'::circle);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex ea8f4ba62008ed2b
+@406298a969bd9c42 sql 56 top:296
+INSERT INTO caster (bit)           VALUES ('101'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 87e2ec6e5115803c
+@2c8fd639bb037a04 sql 55 top:297
+INSERT INTO caster (text)          VALUES ('101'::bit);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 5e253ac4764fdbd3
+@cfa85364984f851a sql 58 top:298
+INSERT INTO caster (bit)           VALUES ('101'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex b4d5037f19cdf3c5
+@93733096edb3643e sql 55 top:299
+INSERT INTO caster (citext)        VALUES ('101'::bit);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex d542331f61c789d8
+@15095a123d7177ae sql 56 top:300
+INSERT INTO caster (bitv)          VALUES ('101'::text);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex c964ee86f566f21d
+@6754edfa288b3082 sql 63 top:301
+INSERT INTO caster (text)          VALUES ('101'::bit varying);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 23eb536c284a7765
+@a813e2a39e93c9f3 sql 58 top:302
+INSERT INTO caster (bitv)          VALUES ('101'::citext);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex ded26fe032f0bfdb
+@420684a34ce32bdb sql 63 top:303
+INSERT INTO caster (citext)        VALUES ('101'::bit varying);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 6afbd4e9e0fec92e
+@f8f2b7733a7c9f53 sql 64 top:304
+INSERT INTO caster (tsvector)      VALUES ('the fat cat'::text);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 90023ae56ee0e0ac
+@b6736ae88f5fcc2a sql 68 top:305
+INSERT INTO caster (text)          VALUES ('the fat cat'::tsvector);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 80135ed0980e91ae
+@fd688ea94907a0ad sql 66 top:306
+INSERT INTO caster (tsvector)      VALUES ('the fat cat'::citext);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 7bfdae8dc5079657
+@cd93240c3845a9f4 sql 68 top:307
+INSERT INTO caster (citext)        VALUES ('the fat cat'::tsvector);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 7c6d8f3c634dbe82
+@67839a49fabe7ca6 sql 62 top:308
+INSERT INTO caster (tsquery)       VALUES ('fat & rat'::text);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex e27d9c2bcb341070
+@9d3484ce212ff9cd sql 65 top:309
+INSERT INTO caster (text)          VALUES ('fat & rat'::tsquery);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex ac781cc962a4f747
+@a7414f94d913c6f7 sql 64 top:310
+INSERT INTO caster (tsquery)       VALUES ('fat & rat'::citext);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 9d0db97e7ddac8e1
+@18a5905ecb596f2e sql 65 top:311
+INSERT INTO caster (citext)        VALUES ('fat & rat'::tsquery);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 0265bb1ba80768c7
+@8e4fb442f9978360 sql 89 top:312
+INSERT INTO caster (uuid)          VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::text);
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 4e9bf535e86d69f5
+@ed752f4ec7661566 sql 89 top:313
+INSERT INTO caster (text)          VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid);
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex d7537aeeed840d95
+@9b087a9853ee4b11 sql 91 top:314
+INSERT INTO caster (uuid)          VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::citext);
+=ok
+~by pg
+~stmts INSERT|0|90
+~lex 1f5c7b55813cf8cd
+@71f67e0fc6c91967 sql 89 top:315
+INSERT INTO caster (citext)        VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid);
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex b30c25a235869ea3
+@b2e1fcc294e5018e sql 72 top:316
+SELECT 'D'::citext || 'avid'::citext = 'David'::citext AS citext_concat;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fcf45bbbb6692f66
+@43afc23014e10dbe sql 60 top:317
+SELECT 'Value: '::citext || 42 = 'Value: 42' AS text_concat;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex c505f5f1de050233
+@9f493280862ead43 sql 59 top:319
+SELECT  42 || ': value'::citext ='42: value' AS int_concat;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 900ed37ec64a84e7
+@b146a6481f462dce sql 44 top:321
+SELECT bit_length('jose'::citext) = 32 AS t;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex b109d6d4f48b3fd1
+@d0892ef64520bdd9 sql 67 top:322
+SELECT bit_length( name ) = bit_length( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 048147fbae731136
+@6bd37895a24b3994 sql 61 top:323
+SELECT textlen( name ) = textlen( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 08a72dee6448127a
+@c5ecc3a6fd0471c5 sql 69 top:324
+SELECT char_length( name ) = char_length( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 38f65fadd1f8c0e7
+@039674acbff65581 sql 57 top:325
+SELECT lower( name ) = lower( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex df28e001fef3a04b
+@0dcd649672da6c80 sql 71 top:326
+SELECT octet_length( name ) = octet_length( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5398209548c30491
+@f569c74fd2e2f460 sql 113 top:327
+SELECT overlay( name placing 'hom' from 2 for 4) = overlay( name::text placing 'hom' from 2 for 4) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 2abf82c62fddda96
+@567c0d93e4d2529d sql 77 top:328
+SELECT position( 'a' IN name ) = position( 'a' IN name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 039ebfb5f42d8042
+@857449ce19cce39f sql 59 top:329
+SELECT substr('alphabet'::citext, 3)       = 'phabet' AS t;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex edc11f8c2dea437d
+@fe19aea212bd947d sql 55 top:330
+SELECT substr('alphabet'::citext, 3, 2)    = 'ph' AS t;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex be6e344e421e7623
+@a22b601fb5d15eb2 sql 59 top:331
+SELECT substring('alphabet'::citext, 3)    = 'phabet' AS t;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex b42dfaeac44fadfc
+@12d740f728ccd1d9 sql 55 top:332
+SELECT substring('alphabet'::citext, 3, 2) = 'ph' AS t;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 88c3f38045206921
+@ad3333d4d6a9bdae sql 61 top:333
+SELECT substring('Thomas'::citext from 2 for 3) = 'hom' AS t;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 23003e1a7f207234
+@9063381e83e3397e sql 57 top:334
+SELECT substring('Thomas'::citext from 2) = 'homas' AS t;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex daf632b114540979
+@c88858f8979fdb11 sql 60 top:335
+SELECT substring('Thomas'::citext from '...$') = 'mas' AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex c38be5f4876d11de
+@a77c4cc243340bbb sql 79 top:336
+SELECT substring('Thomas'::citext similar '%#"o_a#"_' escape '#') = 'oma' AS t;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex b9d17811501b174e
+@f2264406adeadd74 sql 64 top:337
+SELECT trim('    trim    '::citext)               = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 79eeb099f8db6978
+@3e2690837a2ee67c sql 64 top:338
+SELECT trim('xxxxxtrimxxxx'::citext, 'x'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex e416507afa6fee37
+@388f4625ee7677c1 sql 64 top:339
+SELECT trim('xxxxxxtrimxxxx'::text,  'x'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 73265eda341d4618
+@a8b276ee23ee49a1 sql 64 top:340
+SELECT trim('xxxxxtrimxxxx'::text,   'x'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 0401ceca91acf9c8
+@605e823d80e9bcfc sql 57 top:341
+SELECT upper( name ) = upper( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex c2a407b0e1ef080a
+@8f959e06b44b8efc sql 57 top:342
+SELECT ascii( name ) = ascii( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex bdd4c154e0b9b2a7
+@db62bef5bd1addc5 sql 66 top:343
+SELECT btrim('    trim'::citext                   ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 259984b853ad81f0
+@7d55eb229ba070f1 sql 66 top:344
+SELECT btrim('xxxxxtrimxxxx'::citext, 'x'::citext ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 368efd72d7e9caa9
+@e0cba6bd99a7458b sql 66 top:345
+SELECT btrim('xyxtrimyyx'::citext,    'xy'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex f56d42ef2d40ae40
+@22050dd6e960a97a sql 66 top:346
+SELECT btrim('xyxtrimyyx'::text,      'xy'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 723b83a17086d8d1
+@e0c9adc2edf89369 sql 66 top:347
+SELECT btrim('xyxtrimyyx'::citext,    'xy'::text  ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex cd9aec39fc970780
+@f8ae6c3fb7c7a6a4 sql 111 top:348
+SELECT convert_from( name::bytea, 'SQL_ASCII' ) = convert_from( name::text::bytea, 'SQL_ASCII' ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex ee17cd8714d3f179
+@8b6b865a5f46270f sql 86 top:349
+SELECT decode('MTIzAAE='::citext, 'base64') = decode('MTIzAAE='::text, 'base64') AS t;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex f9a25b0108c20cf3
+@baaf031bc2e78a89 sql 70 top:350
+SELECT initcap('hi THOMAS'::citext) = initcap('hi THOMAS'::text) AS t;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 286968c71b00befa
+@1a7be6ecf7e74605 sql 59 top:351
+SELECT length( name ) = length( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 0582892b118455e3
+@87ee922c9f7f6684 sql 58 top:352
+SELECT lpad('hi'::citext, 5              ) = '   hi' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex bc04fe0f3ef92b5e
+@5cab013c284a0fd7 sql 58 top:353
+SELECT lpad('hi'::citext, 5, 'xy'::citext) = 'xyxhi' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 5a89284bf9fe44ba
+@3aa828ee181afe05 sql 58 top:354
+SELECT lpad('hi'::text,   5, 'xy'::citext) = 'xyxhi' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 7ae80387097f560c
+@0be55da1a031266b sql 58 top:355
+SELECT lpad('hi'::citext, 5, 'xy'::text  ) = 'xyxhi' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a57d49666ddc0203
+@3971265a7690d82d sql 62 top:356
+SELECT ltrim('    trim'::citext               ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 152e5edb9397b5ea
+@ba8309fe7637d2a5 sql 62 top:357
+SELECT ltrim('zzzytrim'::citext, 'xyz'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 78b63b34d89c0c62
+@894bfdd325ef39b5 sql 62 top:358
+SELECT ltrim('zzzytrim'::text,   'xyz'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 289bc2701849aef1
+@dd8813929225b4c1 sql 62 top:359
+SELECT ltrim('zzzytrim'::citext, 'xyz'::text  ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex f03b6adcdc8c0cb1
+@263ecb245f6ffdb7 sql 69 top:360
+SELECT quote_ident( name ) = quote_ident( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex cc6532a20ba24cd1
+@5daab84022e143bc sql 73 top:361
+SELECT quote_literal( name ) = quote_literal( name::text ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex d0a928ffbb0b87d7
+@7dd97672cd0dc99b sql 93 top:362
+SELECT regexp_match('foobarbequebaz'::citext, '(bar)(beque)') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 523ad5bf8ca9d896
+@849c342f93c9a8b6 sql 93 top:363
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 11546f39cba14820
+@e0c7a4b6073bb7ad sql 101 top:364
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext) = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 5453b39d7b951a80
+@760728b7a39cc001 sql 105 top:365
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 2fc0f0764af83da5
+@d52a3fb67eaaa694 sql 97 top:366
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)', '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 7b17a6d0153e8292
+@394bfa00ff4aecd2 sql 97 top:367
+SELECT regexp_match('foobarbequebaz', '(BAR)(BEQUE)'::citext, '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex b97e36eb1d284eeb
+@5d7f78c47170e183 sql 113 top:368
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, ''::citext) = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 8ece781fa79d65e1
+@76b6454bb9d1f18e sql 124 top:369
+SELECT regexp_match('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, 'c'::citext) = ARRAY[ 'bar', 'beque' ] AS "no result";
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex c0cc715d390c67a4
+@fcafeee76070e6ab sql 101 top:370
+SELECT regexp_match('foobarbequebazmorebarbequetoo'::citext, '(BAR)(BEQUE)'::citext, 'g') AS "error";
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 0de15ee4795fb638
+@c69f9b9b0286fbe6 sql 95 top:371
+SELECT regexp_matches('foobarbequebaz'::citext, '(bar)(beque)') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 8b381f921b23141e
+@56997b2aad03e07a sql 95 top:372
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 78e0fedb6a13d27d
+@4ea790fba46ac5ce sql 103 top:373
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext) = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex c9b7085ad217673c
+@05bc5c6eedd68203 sql 107 top:374
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 2ac90f75b7e75970
+@933688b93d659814 sql 99 top:375
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)', '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 7722efd16875406f
+@373f41528722522d sql 99 top:376
+SELECT regexp_matches('foobarbequebaz', '(BAR)(BEQUE)'::citext, '') = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 31962f7f3585cc2f
+@620accaa91a4a288 sql 115 top:377
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, ''::citext) = ARRAY[ 'bar', 'beque' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 17fd08a3cd17b0bd
+@a67da4fc1cb67b2f sql 124 top:378
+SELECT regexp_matches('foobarbequebaz'::citext, '(BAR)(BEQUE)'::citext, 'c'::citext) = ARRAY[ 'bar', 'beque' ] AS "no rows";
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 8f0d209669deeca3
+@4acca4966e624622 sql 114 top:379
+SELECT regexp_matches('foobarbequebazmorebarbequetoo'::citext, '(BAR)(BEQUE)'::citext, 'g'::citext) AS "two rows";
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex ac5295e1a5a69df3
+@1465f55d16692e21 sql 77 top:380
+SELECT regexp_replace('Thomas'::citext, '.[mN]a.',         'M') = 'ThM' AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 7a164b20caea0ac2
+@94a59e54e835ff02 sql 77 top:381
+SELECT regexp_replace('Thomas'::citext, '.[MN]A.',         'M') = 'ThM' AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 4dba331d603d1fad
+@f6a15485f8e12ae6 sql 77 top:382
+SELECT regexp_replace('Thomas',         '.[MN]A.'::citext, 'M') = 'ThM' AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex feda2dd69164fb87
+@ed8a3d38ea0ae134 sql 77 top:383
+SELECT regexp_replace('Thomas'::citext, '.[MN]A.'::citext, 'M') = 'ThM' AS t;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex a2d321be612f4e25
+@3cb3005189954df5 sql 85 top:384
+SELECT regexp_replace('Thomas'::citext, '.[MN]A.'::citext, 'M', 'c') = 'Thomas' AS t;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex be774120d2381a8f
+@d5c80fe5c1ed35b6 sql 94 top:385
+SELECT regexp_split_to_array('hello world'::citext, E'\\s+') = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 3185bd2fe705dc1a
+@f2941ad0710f114c sql 90 top:386
+SELECT regexp_split_to_array('helloTworld'::citext, 't') = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex b02554c27517281e
+@33d82409876b11e6 sql 90 top:387
+SELECT regexp_split_to_array('helloTworld', 't'::citext) = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 1f826522f8bf2406
+@3430479c20134c69 sql 98 top:388
+SELECT regexp_split_to_array('helloTworld'::citext, 't'::citext) = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 44a067bc88715473
+@80ee20c2a94a63dd sql 95 top:389
+SELECT regexp_split_to_array('helloTworld'::citext, 't', 's') = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex e76f1909ac7b8e57
+@1d483001329363e0 sql 95 top:390
+SELECT regexp_split_to_array('helloTworld', 't'::citext, 's') = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex e93456b7e096ac48
+@5c857b364cdd551c sql 103 top:391
+SELECT regexp_split_to_array('helloTworld'::citext, 't'::citext, 's') = ARRAY[ 'hello', 'world' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 0d8056bcf0da1b54
+@5311a6c85a64ff53 sql 100 top:392
+SELECT regexp_split_to_array('helloTworld'::citext, 't'::citext, 'c') = ARRAY[ 'helloTworld' ] AS t;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex b8d44ac033661efb
+@d7c7671245acdc0a sql 70 top:393
+SELECT regexp_split_to_table('hello world'::citext, E'\\s+') AS words;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 17c7cea6e95ccc58
+@8076cf2d2bf6f9da sql 66 top:394
+SELECT regexp_split_to_table('helloTworld'::citext, 't') AS words;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex c937b1dcf27bf371
+@00050c1ae2be0bf5 sql 74 top:395
+SELECT regexp_split_to_table('helloTworld',         't'::citext) AS words;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 4970705332f5fc1f
+@2ab9f1a60a52e3fc sql 74 top:396
+SELECT regexp_split_to_table('helloTworld'::citext, 't'::citext) AS words;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 9225b080bbdf14bd
+@9880dc3b96aed61f sql 78 top:397
+SELECT regexp_split_to_table('helloTworld'::citext, 't'::citext, 'c') AS word;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 6887cbb5bf1046de
+@c088a4597508976e sql 49 top:398
+SELECT repeat('Pg'::citext, 4) = 'PgPgPgPg' AS t;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 86591a5233427fa9
+@774d25bfc42eba46 sql 73 top:399
+SELECT replace('abcdefabcdef'::citext, 'cd', 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 3791473472a6ff03
+@473cd423c9a33d35 sql 73 top:400
+SELECT replace('abcdefabcdef'::citext, 'CD', 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 5b9d00517dc75163
+@ae4e5436aa0acfdb sql 73 top:401
+SELECT replace('ab^is$abcdef'::citext, '^is$', 'XX') = 'abXXabcdef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 1c8917830c440f1d
+@beceebe6075182fb sql 73 top:402
+SELECT replace('abcdefabcdef', 'cd'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex dcef28addd9b9fae
+@8a10d89db85c1b18 sql 73 top:403
+SELECT replace('abcdefabcdef', 'CD'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 0e7834eb99005af8
+@f512ca76dd60a26f sql 73 top:404
+SELECT replace('ab^is$abcdef', '^is$'::citext, 'XX') = 'abXXabcdef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 285cba43aedc6498
+@001f6ce9bedcbcb3 sql 81 top:405
+SELECT replace('abcdefabcdef'::citext, 'cd'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex c6b9d27eda32b082
+@f9df20e3beac25bd sql 81 top:406
+SELECT replace('abcdefabcdef'::citext, 'CD'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 266b9ba5bae6ae3c
+@f5250e8ad8e524a0 sql 81 top:407
+SELECT replace('ab^is$abcdef'::citext, '^is$'::citext, 'XX') = 'abXXabcdef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex c8c8040a9f82fcb1
+@4064d7ae66b41c9e sql 58 top:408
+SELECT rpad('hi'::citext, 5              ) = 'hi   ' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 543907795754a76c
+@216a072931dba66d sql 58 top:409
+SELECT rpad('hi'::citext, 5, 'xy'::citext) = 'hixyx' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex f477d6ce5bd6ac59
+@c1921c088e8bbfe2 sql 58 top:410
+SELECT rpad('hi'::text,   5, 'xy'::citext) = 'hixyx' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 9252dc80eea48b1f
+@22b516200c8afd6c sql 58 top:411
+SELECT rpad('hi'::citext, 5, 'xy'::text  ) = 'hixyx' AS t;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 5543a2a05049ed13
+@e4e76e9eb908d1a7 sql 60 top:412
+SELECT rtrim('trim    '::citext             ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex b579b4aa78fd7401
+@7e032cebdf30a2ed sql 60 top:413
+SELECT rtrim('trimxxxx'::citext, 'x'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex c04d08f072f80000
+@827ab5bf56bb50ee sql 60 top:414
+SELECT rtrim('trimxxxx'::text,   'x'::citext) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex d4788e34de2bc13d
+@3d250104c92a2ab7 sql 60 top:415
+SELECT rtrim('trimxxxx'::text,   'x'::text  ) = 'trim' AS t;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 2e26afee14f9fda8
+@4e6789f66fae54d6 sql 68 top:416
+SELECT split_part('abc~@~def~@~ghi'::citext, '~@~', 2) = 'def' AS t;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ad3f9635ae7e38e9
+@4b1802fa66c6d3a7 sql 62 top:417
+SELECT split_part('abcTdefTghi'::citext, 't', 2) = 'def' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex a2b058b0fd5b2f33
+@9818cf9185898171 sql 70 top:418
+SELECT split_part('abcTdefTghi'::citext, 't'::citext, 2) = 'def' AS t;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8021797d0a8ffc71
+@23fcd8f604199100 sql 62 top:419
+SELECT split_part('abcTdefTghi', 't'::citext, 2) = 'def' AS t;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 7b21a40eefb04be8
+@c6494d220e8e6bb7 sql 53 top:420
+SELECT strpos('high'::citext, 'gh'        ) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 3af4b272ab6d66cd
+@9bc5c4494680af36 sql 53 top:421
+SELECT strpos('high',         'gh'::citext) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a6d896244497762d
+@19fa0b5b260c9487 sql 53 top:422
+SELECT strpos('high'::citext, 'gh'::citext) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 6e9e748cab7418a5
+@6d3190ce0c9d7b9b sql 53 top:423
+SELECT strpos('high'::citext, 'GH'        ) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 77ddf8738b051615
+@12d55e2c767ab514 sql 53 top:424
+SELECT strpos('high',         'GH'::citext) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 9341aa5dbef25157
+@97fe661a1421cf71 sql 53 top:425
+SELECT strpos('high'::citext, 'GH'::citext) = 3 AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 1407487f2f4620c6
+@fdc5398264752e09 sql 44 top:426
+SELECT substr('alphabet', 3, 2) = 'ph' AS t;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 5f6011f53418de98
+@b04dbd8e815863d9 sql 83 top:427
+SELECT translate('abcdefabcdef'::citext, 'cd',         'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 23025905d86c39fb
+@f7a279c2e800e1de sql 83 top:428
+SELECT translate('abcdefabcdef'::citext, 'CD',         'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 8b0e9a7e80dd5d0f
+@89078ad247a2bc32 sql 83 top:429
+SELECT translate('abcdefabcdef'::citext, 'CD'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex f4149a098a490b37
+@d2bcdd06070763a2 sql 83 top:430
+SELECT translate('abcdefabcdef',         'CD'::citext, 'XX') = 'abXXefabXXef' AS t;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex e45ca368c570954f
+@a7f492ecd2177721 sql 119 top:431
+SELECT to_date('05 Dec 2000'::citext, 'DD Mon YYYY'::citext)
+     = to_date('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 2852158a1f587850
+@bd5ed4368913b30a sql 111 top:432
+SELECT to_date('05 Dec 2000'::citext, 'DD Mon YYYY')
+     = to_date('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex bcfd70fce8bf4226
+@90846ecdb0b8511f sql 119 top:433
+SELECT to_date('05 Dec 2000',         'DD Mon YYYY'::citext)
+     = to_date('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 2207be3d609e03a2
+@741d19b92d183d27 sql 115 top:434
+SELECT to_number('12,454.8-'::citext, '99G999D9S'::citext)
+     = to_number('12,454.8-',         '99G999D9S') AS t;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 9b4b42d3690cbb48
+@61017210298636b3 sql 107 top:435
+SELECT to_number('12,454.8-'::citext, '99G999D9S')
+     = to_number('12,454.8-',         '99G999D9S') AS t;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 2557f242974126d7
+@aa893a6907297563 sql 115 top:436
+SELECT to_number('12,454.8-',         '99G999D9S'::citext)
+     = to_number('12,454.8-',         '99G999D9S') AS t;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex a525a34ecdbb5576
+@24b50b92a5d9b281 sql 129 top:437
+SELECT to_timestamp('05 Dec 2000'::citext, 'DD Mon YYYY'::citext)
+     = to_timestamp('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 5c462f10d878d037
+@461917b88da4f790 sql 121 top:438
+SELECT to_timestamp('05 Dec 2000'::citext, 'DD Mon YYYY')
+     = to_timestamp('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex bff3cd7d99d41295
+@bfe2843dc81148eb sql 129 top:439
+SELECT to_timestamp('05 Dec 2000',         'DD Mon YYYY'::citext)
+     = to_timestamp('05 Dec 2000',         'DD Mon YYYY') AS t;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 204e92720e7212d5
+@f06462c28e29330b sql 42 top:440
+SELECT COUNT(*) = 8::bigint AS t FROM try;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex dbbe7ba9446dc85a
+@f2c6246c7a7ddf89 sql 677 top:441
+INSERT INTO try
+VALUES ( to_char(  now()::timestamp,          'HH12:MI:SS') ),
+       ( to_char(  now() + '1 sec'::interval, 'HH12:MI:SS') ), -- timestamptz
+       ( to_char(  '15h 2m 12s'::interval,    'HH24:MI:SS') ),
+       ( to_char(  current_date,              '999') ),
+       ( to_char(  125::int,                  '999') ),
+       ( to_char(  127::int4,                 '999') ),
+       ( to_char(  126::int8,                 '999') ),
+       ( to_char(  128.8::real,               '999D9') ),
+       ( to_char(  125.7::float4,             '999D9') ),
+       ( to_char(  125.9::float8,             '999D9') ),
+       ( to_char( -125.8::numeric,            '999D99S') );
+=ok
+~by pg
+~stmts INSERT|0|676
+~lex eff384db5f309975
+@e1e58145bd3d2573 sql 43 top:442
+SELECT COUNT(*) = 19::bigint AS t FROM try;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 86909a4969e3f999
+@f3c985b7b1225102 sql 77 top:443
+SELECT like_escape( name, '' ) = like_escape( name::text, '' ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex f60c2edc68e6075f
+@dff65fb5f315d4e7 sql 91 top:444
+SELECT like_escape( name::text, ''::citext ) = like_escape( name::text, '' ) AS t FROM srt;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 494deae8c1ed9e47
+@d03e4f55e2fc79e7 sql 69 top:445
+CREATE TABLE citext_table (
+  id serial primary key,
+  name citext
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 00d63372fdb5b6dc
+@e1705ddf7bed27d3 sql 85 top:446
+INSERT INTO citext_table (name)
+  VALUES ('one'), ('two'), ('three'), (NULL), (NULL);
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 282d590a5c5b3f67
+@403a943bbf36b8c1 sql 72 top:447
+CREATE MATERIALIZED VIEW citext_matview AS
+  SELECT * FROM citext_table;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|71
+~lex c2ff3e03ba429418
+@88049b18c962ae00 sql 63 top:448
+CREATE UNIQUE INDEX citext_matview_id
+  ON citext_matview (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex 8542423c8e37ba75
+@d7250096bba76edf sql 125 top:449
+SELECT *
+  FROM citext_matview m
+  FULL JOIN citext_table t ON (t.id = m.id AND t *= m)
+  WHERE t.id IS NULL OR m.id IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 7effb7a29cc17b63
+@ad9f141d2d7f8d14 sql 56 top:450
+UPDATE citext_table SET name = 'Two' WHERE name = 'TWO';
+=ok
+~by pg
+~stmts UPDATE|0|55
+~lex 2d308bb6c044b98d
+@ef7f4a5bdd8e1e54 sql 54 top:452
+REFRESH MATERIALIZED VIEW CONCURRENTLY citext_matview;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|53
+~lex 5a5681674e04fe44
+@97d2fa0e5f93b87e sql 33 nested:453
+ANALYZE pg_temp_49.pg_temp_239316
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 02084e726e510bdd
+@e7473d5bb66f81af sql 305 nested:454
+SELECT newdata.*::pg_temp_49.pg_temp_239316 FROM pg_temp_49.pg_temp_239316 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_49.pg_temp_239316 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 02dffae0c9988f64
+@6c6f95843d374b09 sql 66 nested:455
+CREATE TEMP TABLE pg_temp_49.pg_temp_239316_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 24882eb17d527530
+@4f8fe825a53c4a1f sql 84 nested:456
+ALTER TABLE pg_temp_49.pg_temp_239316_2 ADD COLUMN newdata pg_temp_49.pg_temp_239316
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex a3912ca5205f9085
+@99d98907ae4e0ee5 sql 325 nested:457
+INSERT INTO pg_temp_49.pg_temp_239316_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_49.pg_temp_239316 AS newdata FROM public.citext_matview mv FULL JOIN pg_temp_49.pg_temp_239316 newdata ON (newdata.id OPERATOR(pg_catalog.=) mv.id AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|325
+~lex 5155680b20c3015d
+@fc788b68fb894cfa sql 35 nested:458
+ANALYZE pg_temp_49.pg_temp_239316_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 89205540c4690b52
+@3ef3cb0836012289 sql 182 nested:459
+DELETE FROM public.citext_matview mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_49.pg_temp_239316_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|182
+~lex 4ba19fdb6e5b384b
+@76844df5a7340e70 sql 113 nested:460
+INSERT INTO public.citext_matview SELECT (diff.newdata).* FROM pg_temp_49.pg_temp_239316_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex c67d5319b6de10ce
+@fed3a81a0ab933d4 sql 65 nested:461
+DROP TABLE pg_temp_49.pg_temp_239316_2, pg_temp_49.pg_temp_239316
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 6a82ddacdbeecdef
+@8f6adba4477880aa sql 41 top:462
+SELECT * FROM citext_matview ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 247cca66078c013f
+@5c3a6f25927cab83 sql 74 top:463
+SELECT citext_pattern_cmp('aardvark'::citext, 'aardvark'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ea1ee7566575e120
+@3d7fbb3239801c17 sql 74 top:464
+SELECT citext_pattern_cmp('aardvark'::citext, 'aardVark'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 7d8c3a859402cb0d
+@22c18e3ca36bce0b sql 74 top:465
+SELECT citext_pattern_cmp('AARDVARK'::citext, 'AARDVARK'::citext) AS zero;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ae3abb6b9cedf90d
+@287c6fd6ff0a436b sql 64 top:466
+SELECT citext_pattern_cmp('B'::citext, 'a'::citext) > 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex c16721800826deb8
+@1518a84bb3507a2a sql 64 top:467
+SELECT citext_pattern_cmp('a'::citext, 'B'::citext) < 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex d1417fd1dc94cece
+@b3ebd5278d5358c6 sql 64 top:468
+SELECT citext_pattern_cmp('A'::citext, 'b'::citext) < 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f16a978e81964afe
+@3c90e67b1a4da6fd sql 69 top:469
+SELECT citext_pattern_cmp('ABCD'::citext, 'abc'::citext) > 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex fb43c9338447a7c9
+@13f367e1a03edd5c sql 69 top:470
+SELECT citext_pattern_cmp('ABC'::citext, 'abcd'::citext) < 0 AS true;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 803c2f30d6bd9dda
+@0b07945256f157ca sql 59 top:471
+SELECT citext_pattern_lt('a'::citext, 'b'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex aec1953bf02e33c4
+@9f61e8807f8a0f8e sql 59 top:472
+SELECT citext_pattern_lt('A'::citext, 'b'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 8d43ef1742182384
+@b75b58925f863ec6 sql 59 top:473
+SELECT citext_pattern_lt('a'::citext, 'B'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 39c827876ab6116a
+@e4da95917442a3ab sql 60 top:474
+SELECT citext_pattern_lt('b'::citext, 'a'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 4362ba2ac2553aa2
+@f9c175d24a080cba sql 60 top:475
+SELECT citext_pattern_lt('B'::citext, 'a'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 464e552d82e36ad1
+@303812edace09fae sql 60 top:476
+SELECT citext_pattern_lt('b'::citext, 'A'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 638a6a26af82653a
+@9df414014c4fb561 sql 59 top:477
+SELECT citext_pattern_le('a'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 52d39c421f7f6095
+@751545a9a514e63e sql 59 top:478
+SELECT citext_pattern_le('a'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex fdc04110137bbd93
+@a7a380352ce85f93 sql 59 top:479
+SELECT citext_pattern_le('A'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex da252c8b9f88b09f
+@7889305ed381aa8e sql 59 top:480
+SELECT citext_pattern_le('A'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex bbdb3bb6ce0faec2
+@c8c8b48491d22632 sql 59 top:481
+SELECT citext_pattern_le('a'::citext, 'B'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 7a59924b185d6283
+@2377858c65faa949 sql 59 top:482
+SELECT citext_pattern_le('A'::citext, 'b'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 2fb21e4ba761e0a7
+@e91723e6a6ff66b8 sql 60 top:484
+SELECT citext_pattern_le('b'::citext, 'a'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 60af77684f745548
+@619440ea6f06dd92 sql 60 top:485
+SELECT citext_pattern_le('B'::citext, 'a'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex ccb71c0ee98a9c5c
+@e5490981d3ea25af sql 60 top:486
+SELECT citext_pattern_le('b'::citext, 'A'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 2216136303104ea7
+@5c49ed06e22d321c sql 60 top:487
+SELECT citext_pattern_gt('a'::citext, 'b'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 55dd0f76ae44e562
+@15ad821c023030c6 sql 60 top:488
+SELECT citext_pattern_gt('A'::citext, 'b'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 60c18ef9879ed929
+@29eb6c304338f7e5 sql 60 top:489
+SELECT citext_pattern_gt('a'::citext, 'B'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e046bf0cd2ad88ed
+@8a274197f5cbb90b sql 59 top:490
+SELECT citext_pattern_gt('b'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 32fcb42175c1b7a2
+@df0f75bbe9b6d1da sql 59 top:491
+SELECT citext_pattern_gt('B'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 49eac3ff40cf9cf8
+@6b27c06bac0617e7 sql 59 top:492
+SELECT citext_pattern_gt('b'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9b7e6e2656abdf51
+@7d009c1116e51cd3 sql 59 top:493
+SELECT citext_pattern_ge('a'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 07a103e0cc29f458
+@7fa060526e073480 sql 59 top:494
+SELECT citext_pattern_ge('a'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 680b15100ca8d409
+@5d58e4d9ac6a9771 sql 59 top:495
+SELECT citext_pattern_ge('A'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a6141d7d95802c5f
+@3667b03e54434a58 sql 59 top:496
+SELECT citext_pattern_ge('A'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a99dd48389523d95
+@9b2963d3e65de20d sql 60 top:497
+SELECT citext_pattern_ge('a'::citext, 'B'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9f54b7c1f3a109a7
+@edc08c69a85e0776 sql 60 top:498
+SELECT citext_pattern_ge('A'::citext, 'b'::citext) AS false;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 98bce4215b637aaf
+@0c2624cf99742e57 sql 59 top:500
+SELECT citext_pattern_ge('b'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a00984827071ee53
+@8e5a468a47d2110d sql 59 top:501
+SELECT citext_pattern_ge('B'::citext, 'a'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex db495878b65aef1a
+@76a736ac12ff1328 sql 59 top:502
+SELECT citext_pattern_ge('b'::citext, 'A'::citext) AS true;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3f9bff6c5146f77d
+@ab1e795054c55bc5 sql 41 top:503
+SELECT 'a'::citext ~<~  'B'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 68b04bd3719c8d95
+@4e629e4f93b6d27f sql 41 top:504
+SELECT 'b'::citext ~<~  'A'::citext AS f;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 148ef11ee355b39d
+@11408fef67a7dedf sql 41 top:505
+SELECT 'a'::citext ~<=~ 'B'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 334eb4466677202f
+@c6dd3c4db9413c9e sql 41 top:506
+SELECT 'a'::citext ~<=~ 'A'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 5a115c6ce589208c
+@07424ef06d2b6ad8 sql 41 top:507
+SELECT 'B'::citext ~>~  'a'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 7c0dc96475c72e9d
+@9b83dccf19a91fce sql 41 top:508
+SELECT 'b'::citext ~>~  'A'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 584edd6e9de652ca
+@3716994ca0f1c528 sql 41 top:509
+SELECT 'B'::citext ~>~  'b'::citext AS f;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex c94b346f91aa0c1f
+@4642cdb603b8a971 sql 41 top:510
+SELECT 'B'::citext ~>=~ 'b'::citext AS t;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 2b183707eacc074a
+@f498815a4cbdcf87 sql 39 top:511
+SELECT 'B'::citext ~<~  'a'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 2dcb59eac7c7b51e
+@c8fc10247f5153b6 sql 39 top:512
+SELECT 'B'::citext ~<=~ 'a'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex f8f3981bab43d177
+@0c0d56e4e6086224 sql 39 top:513
+SELECT 'a'::citext ~>~  'B'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex df0ed17728ce881a
+@85bdd5fa21c9e630 sql 39 top:514
+SELECT 'a'::citext ~>=~ 'B'::text AS t;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 14f655304376d2cb
+@15fef1949a34751d sql 42 top:515
+SELECT 'B'::citext ~<~  'a'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex ed2f97c9b65af071
+@1d967e6b8e095be6 sql 42 top:516
+SELECT 'B'::citext ~<=~ 'a'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 2608d40f06d9c1d3
+@74cd6435b8d51c77 sql 42 top:517
+SELECT 'a'::citext ~>~  'B'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex d4640c90d3a47253
+@4e7f2a2efe5d06b1 sql 42 top:518
+SELECT 'a'::citext ~>=~ 'B'::varchar AS t;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 27c64c0d000425bc

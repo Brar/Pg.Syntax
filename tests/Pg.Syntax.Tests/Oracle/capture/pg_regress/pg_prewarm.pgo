@@ -1,0 +1,74 @@
+#pgo v1 source=capture:pg_regress/pg_prewarm
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e6515f35f8e323ce sql 28 top:1
+CREATE EXTENSION pg_prewarm;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|27
+~lex f3cf12d3fee6f367
+@0776d73a0dbb5950 sql 414 nested:2
+/* contrib/pg_prewarm/pg_prewarm--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Register the function.
+CREATE FUNCTION pg_prewarm(regclass,
+						   mode text default 'buffer',
+						   fork text default 'main',
+						   first_block int8 default null,
+						   last_block int8 default null)
+RETURNS int8
+AS '$libdir/pg_prewarm', 'pg_prewarm'
+LANGUAGE C PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|149|412
+~lex 49b7b42bf4e4a6c1
+@be92e66ae162dc45 sql 385 nested:3
+/* contrib/pg_prewarm/pg_prewarm--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION autoprewarm_start_worker()
+RETURNS VOID STRICT
+AS '$libdir/pg_prewarm', 'autoprewarm_start_worker'
+LANGUAGE C;
+
+CREATE FUNCTION autoprewarm_dump_now()
+RETURNS pg_catalog.int8 STRICT
+AS '$libdir/pg_prewarm', 'autoprewarm_dump_now'
+LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|127|252;CREATE FUNCTION|255|383
+~lex cf286c8b4b091bdf
+@59b4250a35047b15 sql 51 top:4
+CREATE TABLE test (c1 int) PARTITION BY RANGE (c1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 90a83aeda4e81da0
+@ba70bff07c40a6a8 sql 36 top:5
+SELECT pg_prewarm('test', 'buffer');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 0fbc96ce696457f1
+@ef83fce6a59a5ba4 sql 16 top:6
+DROP TABLE test;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex 5a68b8ca27d44192
+@7a0cde9d6853f565 sql 26 top:7
+DROP EXTENSION pg_prewarm;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|25
+~lex 15d9ec58ac0f74cf

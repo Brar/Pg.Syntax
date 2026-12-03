@@ -1,0 +1,183 @@
+#pgo v1 source=capture:pg_regress/unicode
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@359493656f3327f4 sql 67 top:2
+SELECT U&'\0061\0308bc' <> U&'\00E4bc' COLLATE "C" AS sanity_check;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 4f837837a9e49902 adff5e8677dd40a7
+@54730ddfe1163666 sql 37 top:3
+SELECT unicode_version() IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex a625af4ea788105c
+@18df6156b852710a sql 33 top:4
+SELECT unicode_assigned(U&'abc');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b638540243d431ec 64786d2d008bf2d8
+@a445f91f8ce3f057 sql 41 top:5
+SELECT unicode_assigned(U&'abc\+10FFFF');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 0c1eafb6a7af91dd 8b69723f676649d3
+@74c414cd020fecc7 sql 21 top:6
+SELECT normalize('');
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex d13b70bf30ed4c0d
+@e87bcb6016b59159 sql 85 top:7
+SELECT normalize(U&'\0061\0308\24D1c') = U&'\00E4\24D1c' COLLATE "C" AS test_default;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex f7eaa59c024bd964 5fcd391f6af1d88f
+@6e78d3903e8f0fc4 sql 86 top:8
+SELECT normalize(U&'\0061\0308\24D1c', NFC) = U&'\00E4\24D1c' COLLATE "C" AS test_nfc;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 093f78848ec2d1cb 8218cbc3255c936a
+@73fafa7584534040 sql 78 top:9
+SELECT normalize(U&'\00E4bc', NFC) = U&'\00E4bc' COLLATE "C" AS test_nfc_idem;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f16b97508560818f e4ae2502ab7194a6
+@b7d8260a9fc7d3fe sql 86 top:10
+SELECT normalize(U&'\00E4\24D1c', NFD) = U&'\0061\0308\24D1c' COLLATE "C" AS test_nfd;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex ab6c44d8bb883708 ac57097ff891be92
+@8f2d2529c74bb998 sql 84 top:11
+SELECT normalize(U&'\0061\0308\24D1c', NFKC) = U&'\00E4bc' COLLATE "C" AS test_nfkc;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex f9f38b6937b27309 26d471e5db4f615b
+@74418474c47bef23 sql 84 top:12
+SELECT normalize(U&'\00E4\24D1c', NFKD) = U&'\0061\0308bc' COLLATE "C" AS test_nfkd;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 33b8533bcf0dff1c 3468a0a82397fe88
+@3b3c0b52400a197b sql 33 top:13
+SELECT "normalize"('abc', 'def');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex d0997e10dcec2fd4
+@a87fa83902707d3f sql 53 top:14
+SELECT U&'\00E4\24D1c' IS NORMALIZED AS test_default;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a216aadc7faf61d4 3c7aafd97e830709
+@dd01c298898c63ff sql 53 top:15
+SELECT U&'\00E4\24D1c' IS NFC NORMALIZED AS test_nfc;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 4012bd2393c79145 25f1e04b7561ccd7
+@b99ebed7813957a6 sql 339 top:16
+SELECT num, val,
+    val IS NFC NORMALIZED AS NFC,
+    val IS NFD NORMALIZED AS NFD,
+    val IS NFKC NORMALIZED AS NFKC,
+    val IS NFKD NORMALIZED AS NFKD
+FROM
+  (VALUES (1, U&'\00E4bc'),
+          (2, U&'\0061\0308bc'),
+          (3, U&'\00E4\24D1c'),
+          (4, U&'\0061\0308\24D1c'),
+          (5, '')) vals (num, val)
+ORDER BY num;
+=ok
+~by pg
+~stmts SELECT|0|338
+~lex 364e7006f835df5c b80283687674161b
+@2a2ae9a3362e9bde sql 35 top:17
+SELECT is_normalized('abc', 'def');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d25d0fed1a4880f6
+@fab9a08da50d4d66 sql 81 top:18
+SELECT normalize(U&'\1100\1161', NFC) = U&'\AC00' COLLATE "C" AS hangul_lv_first;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 730cd84db901784f b6f8bf94e1639275
+@7c0c9aac09eff97c sql 80 top:19
+SELECT normalize(U&'\1112\1175', NFC) = U&'\D788' COLLATE "C" AS hangul_lv_last;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 37d81bd54de82ec3 d9cf6bd6f19fed49
+@2cd697d1509649b4 sql 84 top:20
+SELECT normalize(U&'\AC00\11A8', NFC) = U&'\AC01' COLLATE "C" AS hangul_lvt_first_t;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 29e9dd6991327ff8 7173a44c624ffb71
+@dd807b216b05603b sql 83 top:21
+SELECT normalize(U&'\AC00\11C2', NFC) = U&'\AC1B' COLLATE "C" AS hangul_lvt_last_t;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 69e36d6cf8c08b12 4a13c481355aa140
+@342f46852a4b2b12 sql 84 top:22
+SELECT normalize(U&'\D788\11A8', NFC) = U&'\D789' COLLATE "C" AS hangul_lvt_last_lv;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 21cfd226adf1eaf6 0053fd43b0f205b8
+@e08c6124c12eea3d sql 86 top:23
+SELECT normalize(U&'\1100\1161\11A8', NFC) = U&'\AC01' COLLATE "C" AS hangul_full_lvt;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex e386118ca1efd5ab 86d10bd45110bd0b
+@9cd5b2f385016b24 sql 86 top:24
+SELECT normalize(U&'\1112\1175\11C2', NFC) = U&'\D7A3' COLLATE "C" AS hangul_full_lvt;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 3e3b3a6bfd513259 d7a22d22130a4dc0
+@8a829495126e680f sql 96 top:25
+SELECT normalize(U&'\AC00\11A7', NFC) = U&'\AC00\11A7' COLLATE "C" AS hangul_tbase_not_combined;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 6ce7a37717d20594 41ee935270c27c0a
+@7baf677f2be51618 sql 100 top:26
+SELECT normalize(U&'\1100\1161\11A7', NFC) = U&'\AC00\11A7' COLLATE "C" AS hangul_lv_tbase_separate;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 0f7c9cc1288cc747 f1aa219fc37bd71f
+@41b0dcc787704fd9 sql 79 top:27
+SELECT normalize(U&'\AC00', NFD) = U&'\1100\1161' COLLATE "C" AS hangul_nfd_lv;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex bc2e1c9d19ab7aaa e0478e15ce05ab19
+@7955b52f772b60ae sql 85 top:28
+SELECT normalize(U&'\AC01', NFD) = U&'\1100\1161\11A8' COLLATE "C" AS hangul_nfd_lvt;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex d9f0af1b85883db7 298a3a232bffbaf2
+@8d571fb8a8056a11 sql 86 top:29
+SELECT normalize(U&'\D7A3', NFD) = U&'\1112\1175\11C2' COLLATE "C" AS hangul_nfd_last;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex ccd2b3b7d9d95189 3daac1bdda1522d1

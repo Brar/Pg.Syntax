@@ -1,0 +1,125 @@
+#pgo v1 source=capture:pg_regress/tsm_system_rows
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a5c66768136a2a59 sql 33 top:1
+CREATE EXTENSION tsm_system_rows;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|32
+~lex c8c04eb05672bb21
+@75f3c1413e42b7a9 sql 266 nested:2
+/* contrib/tsm_system_rows/tsm_system_rows--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION system_rows(internal)
+RETURNS tsm_handler
+AS '$libdir/tsm_system_rows', 'tsm_system_rows_handler'
+LANGUAGE C STRICT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|133|264
+~lex 2a2c84a00b441eda
+@c305df52040d6096 sql 50 top:3
+CREATE TABLE test_tablesample (id int, name text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex ce6df07d5e1bac28
+@99c9044e8e7ee013 sql 96 top:4
+INSERT INTO test_tablesample SELECT i, repeat(i::text, 1000)
+  FROM generate_series(0, 30) s(i);
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 34921653610cf8b5
+@4a86e314f8d4ad90 sql 25 top:5
+ANALYZE test_tablesample;
+=ok
+~by pg
+~stmts ANALYZE|0|24
+~lex c403d97bf8c4cfcb
+@f93ad265f3815463 sql 66 top:6
+SELECT count(*) FROM test_tablesample TABLESAMPLE system_rows (0);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 95a973e49b2add5b
+@25fa1937713f6992 sql 66 top:7
+SELECT count(*) FROM test_tablesample TABLESAMPLE system_rows (1);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 4ce2bb1c938fe661
+@a11317507041a74e sql 67 top:8
+SELECT count(*) FROM test_tablesample TABLESAMPLE system_rows (10);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 02296f45b56cfa14
+@14e6a9e2defed791 sql 68 top:9
+SELECT count(*) FROM test_tablesample TABLESAMPLE system_rows (100);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a16525f4ce216168
+@dffa2ea5dee3e8dd sql 81 top:10
+EXPLAIN (COSTS OFF)
+SELECT id FROM test_tablesample TABLESAMPLE system_rows (-1);
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex caefcaf21fce930e
+@f961f11dca08b95c sql 61 top:11
+SELECT id FROM test_tablesample TABLESAMPLE system_rows (-1);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex f5c1583325739dd8
+@1cc38306dd751607 sql 75 top:12
+SELECT * FROM test_tablesample TABLESAMPLE system_rows (10) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 2c8a9a1a3d0c7503
+@3fb740e0d912503f sql 166 top:13
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (VALUES (0),(10),(100)) v(nrows),
+  LATERAL (SELECT count(*) FROM test_tablesample
+           TABLESAMPLE system_rows (nrows)) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 5a92c0411779b81d
+@5d7c0616462b3458 sql 146 top:14
+SELECT * FROM
+  (VALUES (0),(10),(100)) v(nrows),
+  LATERAL (SELECT count(*) FROM test_tablesample
+           TABLESAMPLE system_rows (nrows)) ss;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 8f07f15a3b7b4732
+@266def69f907a07c sql 87 top:15
+CREATE VIEW vv AS
+  SELECT count(*) FROM test_tablesample TABLESAMPLE system_rows (20);
+=ok
+~by pg
+~stmts CREATE VIEW|0|86
+~lex 7991469f9754d1cc
+@c4333c9ca41c9b1b sql 17 top:16
+SELECT * FROM vv;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 7a92f27a9810a8d1
+@1bdda0c943974cd5 sql 31 top:17
+DROP EXTENSION tsm_system_rows;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|30
+~lex 501726ee87d532ce

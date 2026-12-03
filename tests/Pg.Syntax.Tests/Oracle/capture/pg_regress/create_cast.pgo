@@ -1,0 +1,164 @@
+#pgo v1 source=capture:pg_regress/create_cast
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8674581c970c3fb9 sql 25 top:1
+CREATE TYPE casttesttype;
+=ok
+~by pg
+~stmts CREATE TYPE|0|24
+~lex f8f348bb0392d11e
+@ccfbbc07f3b819e8 sql 118 top:2
+CREATE FUNCTION casttesttype_in(cstring)
+   RETURNS casttesttype
+   AS 'textin'
+   LANGUAGE internal STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex 66b0c441b4118f1c
+@4e356d776f37d23f sql 120 top:3
+CREATE FUNCTION casttesttype_out(casttesttype)
+   RETURNS cstring
+   AS 'textout'
+   LANGUAGE internal STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex 079d865b96928f68
+@356aeb08fb761f63 sql 137 top:4
+CREATE TYPE casttesttype (
+   internallength = variable,
+   input = casttesttype_in,
+   output = casttesttype_out,
+   alignment = int4
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|136
+~lex c0bd1702c13c5b66
+@0f75803032b8b3cd sql 88 top:5
+CREATE FUNCTION casttestfunc(casttesttype) RETURNS int4 LANGUAGE SQL AS
+$$ SELECT 1; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 250e6f34527e7e39
+@bffc501d63ad67d7 sql 11 nested:6
+ SELECT 1; 
+=ok
+~by pg
+~stmts SELECT|1|9
+~lex 5a5b3b3ff74d55b9
+@eb8575dcaf3cf7c0 sql 33 top:7
+SELECT casttestfunc('foo'::text);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 95212e7db3ec620f
+@889f8247412e241f sql 52 top:8
+CREATE CAST (text AS casttesttype) WITHOUT FUNCTION;
+=ok
+~by pg
+~stmts CREATE CAST|0|51
+~lex 8a4aa5eb3b0a984f
+@5a9f55576fb21306 sql 47 top:10
+SELECT casttestfunc('foo'::text::casttesttype);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 9e1acf9e46365e1b
+@58aa26cc5eb40514 sql 33 top:12
+DROP CAST (text AS casttesttype);
+=ok
+~by pg
+~stmts DROP CAST|0|32
+~lex 9baaa9391555e50b
+@3810a3f0b00ceccd sql 64 top:13
+CREATE CAST (text AS casttesttype) WITHOUT FUNCTION AS IMPLICIT;
+=ok
+~by pg
+~stmts CREATE CAST|0|63
+~lex d76019855856234b
+@efb1074f0986e7d1 sql 32 top:16
+SELECT 1234::int4::casttesttype;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 048f40540d421199
+@2ca67b478cabb307 sql 46 top:17
+CREATE CAST (int4 AS casttesttype) WITH INOUT;
+=ok
+~by pg
+~stmts CREATE CAST|0|45
+~lex ec82e71f4ae38f5f
+@540cba9382b51668 sql 33 top:19
+DROP CAST (int4 AS casttesttype);
+=ok
+~by pg
+~stmts DROP CAST|0|32
+~lex a3484ce03be67983
+@a2442114aef0f00f sql 131 top:20
+CREATE FUNCTION int4_casttesttype(int4) RETURNS casttesttype LANGUAGE SQL AS
+$$ SELECT ('foo'::text || $1::text)::casttesttype; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex c750c7c8fb9e259a
+@64af9664671b274c sql 49 nested:21
+ SELECT ('foo'::text || $1::text)::casttesttype; 
+=ok
+~by pg
+~stmts SELECT|1|47
+~lex 174174d78fdb8d93
+@8ee78b4a624610de sql 85 top:22
+CREATE CAST (int4 AS casttesttype) WITH FUNCTION int4_casttesttype(int4) AS IMPLICIT;
+=ok
+~by pg
+~stmts CREATE CAST|0|84
+~lex f62ce7601b8aa7af
+@52816b5a1a604e88 sql 46 top:25
+DROP FUNCTION int4_casttesttype(int4) CASCADE;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|45
+~lex 36743a1b88172770
+@0d0247778d439be4 sql 105 top:26
+CREATE FUNCTION bar_int4_text(int4) RETURNS text LANGUAGE SQL AS
+$$ SELECT ('bar'::text || $1::text); $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 1abec1c6da473a88
+@d96a3a0da2bed55c sql 35 nested:27
+ SELECT ('bar'::text || $1::text); 
+=ok
+~by pg
+~stmts SELECT|1|33
+~lex a012e4c0d7de86aa
+@b4df937665df52dd sql 81 top:28
+CREATE CAST (int4 AS casttesttype) WITH FUNCTION bar_int4_text(int4) AS IMPLICIT;
+=ok
+~by pg
+~stmts CREATE CAST|0|80
+~lex 68d0ccb7aea1397d
+@1d24f6d6d3d95d15 sql 370 top:31
+SELECT pg_describe_object(classid, objid, objsubid) as obj,
+       pg_describe_object(refclassid, refobjid, refobjsubid) as objref,
+       deptype
+FROM pg_depend
+WHERE classid = 'pg_cast'::regclass AND
+      objid = (SELECT oid FROM pg_cast
+               WHERE castsource = 'int4'::regtype
+                 AND casttarget = 'casttesttype'::regtype)
+ORDER BY refclassid;
+=ok
+~by pg
+~stmts SELECT|0|369
+~lex f113b0e2ce1ad6ea
+@6814e1eaff854b92 type 12 nested:33
+casttesttype
+=ok
+~by pg
+~stmts TYPENAME|0|12
+~lex 6fec0503a7986ff3

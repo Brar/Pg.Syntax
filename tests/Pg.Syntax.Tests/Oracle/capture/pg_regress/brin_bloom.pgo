@@ -1,0 +1,906 @@
+#pgo v1 source=capture:pg_regress/brin_bloom
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@63ea7fe33c343fa7 sql 540 top:1
+CREATE TABLE brintest_bloom (byteacol bytea,
+	charcol "char",
+	namecol name,
+	int8col bigint,
+	int2col smallint,
+	int4col integer,
+	textcol text,
+	oidcol oid,
+	float4col real,
+	float8col double precision,
+	macaddrcol macaddr,
+	inetcol inet,
+	cidrcol cidr,
+	bpcharcol character,
+	datecol date,
+	timecol time without time zone,
+	timestampcol timestamp without time zone,
+	timestamptzcol timestamp with time zone,
+	intervalcol interval,
+	timetzcol time with time zone,
+	numericcol numeric,
+	uuidcol uuid,
+	lsncol pg_lsn
+) WITH (fillfactor=10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|539
+~lex 5870d489094eeb09 f23d01cc72fc5331
+@ed9ccc7f715ac58e sql 1189 top:2
+INSERT INTO brintest_bloom SELECT
+	repeat(stringu1, 8)::bytea,
+	substr(stringu1, 1, 1)::"char",
+	stringu1::name, 142857 * tenthous,
+	thousand,
+	twothousand,
+	repeat(stringu1, 8),
+	unique1::oid,
+	(four + 1.0)/(hundred+1),
+	odd::float8 / (tenthous + 1),
+	format('%s:00:%s:00:%s:00', to_hex(odd), to_hex(even), to_hex(hundred))::macaddr,
+	inet '10.2.3.4/24' + tenthous,
+	cidr '10.2.3/24' + tenthous,
+	substr(stringu1, 1, 1)::bpchar,
+	date '1995-08-15' + tenthous,
+	time '01:20:30' + thousand * interval '18.5 second',
+	timestamp '1942-07-23 03:05:09' + tenthous * interval '36.38 hours',
+	timestamptz '1972-10-10 03:00' + thousand * interval '1 hour',
+	justify_days(justify_hours(tenthous * interval '12 minutes')),
+	timetz '01:30:20+02' + hundred * interval '15 seconds',
+	tenthous::numeric(36,30) * fivethous * even / (hundred + 1),
+	format('%s%s-%s-%s-%s-%s%s%s', to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'))::uuid,
+	format('%s/%s%s', odd, even, tenthous)::pg_lsn
+FROM tenk1 ORDER BY unique2 LIMIT 100;
+=ok
+~by pg
+~stmts INSERT|0|1188
+~lex 75a9bc65b8a40059
+@8471298c4bc3fde0 sql 190 top:3
+INSERT INTO brintest_bloom (inetcol, cidrcol) SELECT
+	inet 'fe80::6e40:8ff:fea9:8c46' + tenthous,
+	cidr 'fe80::6e40:8ff:fea9:8c46' + tenthous
+FROM tenk1 ORDER BY thousand, tenthous LIMIT 25;
+=ok
+~by pg
+~stmts INSERT|0|189
+~lex 34cf6de91f5f61f8
+@7e75fb8138774888 sql 115 top:4
+CREATE INDEX brinidx_bloom ON brintest_bloom USING brin (
+	byteacol bytea_bloom_ops(n_distinct_per_range = -1.1)
+);
+=ok
+~by pg
+~stmts CREATE INDEX|0|114
+~lex 094e61fd368303ed
+@f7b3b83563c42704 sql 117 top:5
+CREATE INDEX brinidx_bloom ON brintest_bloom USING brin (
+	byteacol bytea_bloom_ops(false_positive_rate = 0.00009)
+);
+=ok
+~by pg
+~stmts CREATE INDEX|0|116
+~lex e6e84d9473b2dae3
+@c6964dc0f484254f sql 114 top:6
+CREATE INDEX brinidx_bloom ON brintest_bloom USING brin (
+	byteacol bytea_bloom_ops(false_positive_rate = 0.26)
+);
+=ok
+~by pg
+~stmts CREATE INDEX|0|113
+~lex ce232e346f8a9d8b
+@134fc6e5b995012e sql 722 top:7
+CREATE INDEX brinidx_bloom ON brintest_bloom USING brin (
+	byteacol bytea_bloom_ops,
+	charcol char_bloom_ops,
+	namecol name_bloom_ops,
+	int8col int8_bloom_ops,
+	int2col int2_bloom_ops,
+	int4col int4_bloom_ops,
+	textcol text_bloom_ops,
+	oidcol oid_bloom_ops,
+	float4col float4_bloom_ops,
+	float8col float8_bloom_ops,
+	macaddrcol macaddr_bloom_ops,
+	inetcol inet_bloom_ops,
+	cidrcol inet_bloom_ops,
+	bpcharcol bpchar_bloom_ops,
+	datecol date_bloom_ops,
+	timecol time_bloom_ops,
+	timestampcol timestamp_bloom_ops,
+	timestamptzcol timestamptz_bloom_ops,
+	intervalcol interval_bloom_ops,
+	timetzcol timetz_bloom_ops,
+	numericcol numeric_bloom_ops,
+	uuidcol uuid_bloom_ops,
+	lsncol pg_lsn_bloom_ops
+) with (pages_per_range = 1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|721
+~lex 21aa84aef9795335
+@3a218e8fec506871 sql 191 top:8
+CREATE TABLE brinopers_bloom (colname name, typ text,
+	op text[], value text[], matches int[],
+	check (cardinality(op) = cardinality(value)),
+	check (cardinality(op) = cardinality(matches)));
+=ok
+~by pg
+~stmts CREATE TABLE|0|190
+~lex 904b12fd01cf2134
+@42c8719bd9bdcc40 sql 1848 top:9
+INSERT INTO brinopers_bloom VALUES
+	('byteacol', 'bytea',
+	 '{=}',
+	 '{BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA}',
+	 '{1}'),
+	('charcol', '"char"',
+	 '{=}',
+	 '{M}',
+	 '{6}'),
+	('namecol', 'name',
+	 '{=}',
+	 '{MAAAAA}',
+	 '{2}'),
+	('int2col', 'int2',
+	 '{=}',
+	 '{800}',
+	 '{1}'),
+	('int4col', 'int4',
+	 '{=}',
+	 '{800}',
+	 '{1}'),
+	('int8col', 'int8',
+	 '{=}',
+	 '{1257141600}',
+	 '{1}'),
+	('textcol', 'text',
+	 '{=}',
+	 '{BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA}',
+	 '{1}'),
+	('oidcol', 'oid',
+	 '{=}',
+	 '{8800}',
+	 '{1}'),
+	('float4col', 'float4',
+	 '{=}',
+	 '{1}',
+	 '{4}'),
+	('float8col', 'float8',
+	 '{=}',
+	 '{0}',
+	 '{1}'),
+	('macaddrcol', 'macaddr',
+	 '{=}',
+	 '{2c:00:2d:00:16:00}',
+	 '{2}'),
+	('inetcol', 'inet',
+	 '{=}',
+	 '{10.2.14.231/24}',
+	 '{1}'),
+	('inetcol', 'cidr',
+	 '{=}',
+	 '{fe80::6e40:8ff:fea9:8c46}',
+	 '{1}'),
+	('cidrcol', 'inet',
+	 '{=}',
+	 '{10.2.14/24}',
+	 '{2}'),
+	('cidrcol', 'inet',
+	 '{=}',
+	 '{fe80::6e40:8ff:fea9:8c46}',
+	 '{1}'),
+	('cidrcol', 'cidr',
+	 '{=}',
+	 '{10.2.14/24}',
+	 '{2}'),
+	('cidrcol', 'cidr',
+	 '{=}',
+	 '{fe80::6e40:8ff:fea9:8c46}',
+	 '{1}'),
+	('bpcharcol', 'bpchar',
+	 '{=}',
+	 '{W}',
+	 '{6}'),
+	('datecol', 'date',
+	 '{=}',
+	 '{2009-12-01}',
+	 '{1}'),
+	('timecol', 'time',
+	 '{=}',
+	 '{02:28:57}',
+	 '{1}'),
+	('timestampcol', 'timestamp',
+	 '{=}',
+	 '{1964-03-24 19:26:45}',
+	 '{1}'),
+	('timestamptzcol', 'timestamptz',
+	 '{=}',
+	 '{1972-10-19 09:00:00-07}',
+	 '{1}'),
+	('intervalcol', 'interval',
+	 '{=}',
+	 '{1 mons 13 days 12:24}',
+	 '{1}'),
+	('timetzcol', 'timetz',
+	 '{=}',
+	 '{01:35:50+02}',
+	 '{2}'),
+	('numericcol', 'numeric',
+	 '{=}',
+	 '{2268164.347826086956521739130434782609}',
+	 '{1}'),
+	('uuidcol', 'uuid',
+	 '{=}',
+	 '{52225222-5222-5222-5222-522252225222}',
+	 '{1}'),
+	('lsncol', 'pg_lsn',
+	 '{=, IS, IS NOT}',
+	 '{44/455222, NULL, NULL}',
+	 '{1, 25, 100}');
+=ok
+~by pg
+~stmts INSERT|0|1847
+~lex c6907a889c77a24d
+@f423d0585507241f sql 2430 top:10
+DO $x$
+DECLARE
+	r record;
+	r2 record;
+	cond text;
+	idx_ctids tid[];
+	ss_ctids tid[];
+	count int;
+	plan_ok bool;
+	plan_line text;
+BEGIN
+	FOR r IN SELECT colname, oper, typ, value[ordinality], matches[ordinality] FROM brinopers_bloom, unnest(op) WITH ORDINALITY AS oper LOOP
+
+		-- prepare the condition
+		IF r.value IS NULL THEN
+			cond := format('%I %s %L', r.colname, r.oper, r.value);
+		ELSE
+			cond := format('%I %s %L::%s', r.colname, r.oper, r.value, r.typ);
+		END IF;
+
+		-- run the query using the brin index
+		SET enable_seqscan = 0;
+		SET enable_bitmapscan = 1;
+
+		plan_ok := false;
+		FOR plan_line IN EXECUTE format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond) LOOP
+			IF plan_line LIKE '%Bitmap Heap Scan on brintest_bloom%' THEN
+				plan_ok := true;
+			END IF;
+		END LOOP;
+		IF NOT plan_ok THEN
+			RAISE WARNING 'did not get bitmap indexscan plan for %', r;
+		END IF;
+
+		EXECUTE format($y$SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond)
+			INTO idx_ctids;
+
+		-- run the query using a seqscan
+		SET enable_seqscan = 1;
+		SET enable_bitmapscan = 0;
+
+		plan_ok := false;
+		FOR plan_line IN EXECUTE format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond) LOOP
+			IF plan_line LIKE '%Seq Scan on brintest_bloom%' THEN
+				plan_ok := true;
+			END IF;
+		END LOOP;
+		IF NOT plan_ok THEN
+			RAISE WARNING 'did not get seqscan plan for %', r;
+		END IF;
+
+		EXECUTE format($y$SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond)
+			INTO ss_ctids;
+
+		-- make sure both return the same results
+		count := array_length(idx_ctids, 1);
+
+		IF NOT (count = array_length(ss_ctids, 1) AND
+				idx_ctids @> ss_ctids AND
+				idx_ctids <@ ss_ctids) THEN
+			-- report the results of each scan to make the differences obvious
+			RAISE WARNING 'something not right in %: count %', r, count;
+			SET enable_seqscan = 1;
+			SET enable_bitmapscan = 0;
+			FOR r2 IN EXECUTE 'SELECT ' || r.colname || ' FROM brintest_bloom WHERE ' || cond LOOP
+				RAISE NOTICE 'seqscan: %', r2;
+			END LOOP;
+
+			SET enable_seqscan = 0;
+			SET enable_bitmapscan = 1;
+			FOR r2 IN EXECUTE 'SELECT ' || r.colname || ' FROM brintest_bloom WHERE ' || cond LOOP
+				RAISE NOTICE 'bitmapscan: %', r2;
+			END LOOP;
+		END IF;
+
+		-- make sure we found expected number of matches
+		IF count != r.matches THEN RAISE WARNING 'unexpected number of results % for %', count, r; END IF;
+	END LOOP;
+END;
+$x$;
+=ok
+~by pg
+~stmts DO|0|2429
+~lex 495f8f7101dcda43
+@3cc916318f501a78 sql 122 nested:19
+SELECT colname, oper, typ, value[ordinality], matches[ordinality] FROM brinopers_bloom, unnest(op) WITH ORDINALITY AS oper
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 5cfd6bd0586e4e3a 6d3564e63641d4e7
+@e7126e732793b449 expr 80 nested:26
+format($y$EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond)
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a9f0a46aba07ed4e
+@7be84b00b82d432e expr 53 nested:27
+plan_line LIKE '%Bitmap Heap Scan on brintest_bloom%'
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 7776eaec68a1a96c
+@a9dceb84fc91147f expr 72 nested:31
+format($y$SELECT array_agg(ctid) FROM brintest_bloom WHERE %s $y$, cond)
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 2cfdb2062e4778be
+@d94c38c01f8f265b expr 45 nested:36
+plan_line LIKE '%Seq Scan on brintest_bloom%'
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex adb3ba90b9fe53be
+@1f30382240ca2784 expr 63 nested:47
+'SELECT ' || r.colname || ' FROM brintest_bloom WHERE ' || cond
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 71442620d44c28a8
+@b62eb220f7be5fa4 sql 126 nested:63
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE byteacol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::bytea 
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 16619362c8954aa8
+@49816ea8518b3376 sql 118 nested:68
+SELECT array_agg(ctid) FROM brintest_bloom WHERE byteacol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::bytea 
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex c7653e0b8847ddc4
+@20bfa56fe3477e3e sql 79 nested:82
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE charcol = 'M'::"char" 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 663808b271b868b1
+@36edc206aaf27a3c sql 71 nested:83
+SELECT array_agg(ctid) FROM brintest_bloom WHERE charcol = 'M'::"char" 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex c258b5d40d37f6d2
+@3111ebb44e902e9e sql 82 nested:86
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE namecol = 'MAAAAA'::name 
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 1ba31b0984e53d56
+@fa7094c5a10ccbd7 sql 74 nested:87
+SELECT array_agg(ctid) FROM brintest_bloom WHERE namecol = 'MAAAAA'::name 
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 5e9677dcb6c04239
+@8a7c0d3e93713f14 sql 79 nested:90
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE int2col = '800'::int2 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 639f91c981b66e57
+@110075166a9a1df7 sql 71 nested:91
+SELECT array_agg(ctid) FROM brintest_bloom WHERE int2col = '800'::int2 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex d1274a5251b52f4c
+@98f192af59de90b0 sql 79 nested:94
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE int4col = '800'::int4 
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 4cf7844fe0d08c9b
+@5a14499cd60104c6 sql 71 nested:95
+SELECT array_agg(ctid) FROM brintest_bloom WHERE int4col = '800'::int4 
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 125dbc82a9988ad6
+@5f846892d3307de0 sql 86 nested:98
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE int8col = '1257141600'::int8 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 83959250b7287704
+@77d58e206472c69e sql 78 nested:99
+SELECT array_agg(ctid) FROM brintest_bloom WHERE int8col = '1257141600'::int8 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 921890874acd3865
+@40ef4b0077b40635 sql 124 nested:102
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE textcol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::text 
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 9ea7ecc618dab176
+@9d0fdb539ea3d18c sql 116 nested:103
+SELECT array_agg(ctid) FROM brintest_bloom WHERE textcol = 'BNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAABNAAAA'::text 
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 19e41e09bb65e75d
+@2c524991c23946af sql 78 nested:106
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE oidcol = '8800'::oid 
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 052d0c0de69566a3
+@de8e530045ecbaf4 sql 70 nested:107
+SELECT array_agg(ctid) FROM brintest_bloom WHERE oidcol = '8800'::oid 
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex c536b7d25d8209b3
+@3d2c2d5da2862e77 sql 81 nested:110
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE float4col = '1'::float4 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex fc7ca04de349d33d
+@5c12e74cf717d4ab sql 73 nested:111
+SELECT array_agg(ctid) FROM brintest_bloom WHERE float4col = '1'::float4 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 1f35445349b350cc
+@3f93037dc3f0874f sql 81 nested:114
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE float8col = '0'::float8 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 897a01a02c4f639e
+@ccc59ed83e6c53c9 sql 73 nested:115
+SELECT array_agg(ctid) FROM brintest_bloom WHERE float8col = '0'::float8 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex cada00752122ca70
+@3efb15166d4c8d99 sql 99 nested:118
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE macaddrcol = '2c:00:2d:00:16:00'::macaddr 
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex b36b4d9a166f6eaf
+@f967e565c99e2e68 sql 91 nested:119
+SELECT array_agg(ctid) FROM brintest_bloom WHERE macaddrcol = '2c:00:2d:00:16:00'::macaddr 
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex e4fbc5e76f6a2a5b
+@2fd143e9f412c8bc sql 90 nested:122
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE inetcol = '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 28d0e9f3410fa63b
+@1836e0423ed24ef3 sql 82 nested:123
+SELECT array_agg(ctid) FROM brintest_bloom WHERE inetcol = '10.2.14.231/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex fcc7736e0bf58928
+@bd78105f61c577d3 sql 100 nested:126
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 9739c14751a1478d
+@9689bfa34a310270 sql 92 nested:127
+SELECT array_agg(ctid) FROM brintest_bloom WHERE inetcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex a19aeb843ce081d5
+@c067b4f630ed5e1c sql 86 nested:130
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = '10.2.14/24'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex a4503d6c5bb6ea13
+@1ddd00c0463d4a58 sql 78 nested:131
+SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = '10.2.14/24'::inet 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 690c2d55a8e40f00
+@81cc848b3e50a934 sql 100 nested:134
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 3c69ac06883c67de
+@ac557918deaab1f2 sql 92 nested:135
+SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::inet 
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 71be0ea43e2cd87e
+@0e072cb074e7697a sql 86 nested:138
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 25275ba4fbbc4242
+@f25466c62f465a6f sql 78 nested:139
+SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = '10.2.14/24'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex fdab391e123312ce
+@a27cc767728e60ed sql 100 nested:142
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 408ff6e7ae9e19d6
+@667c440fe4f9de1d sql 92 nested:143
+SELECT array_agg(ctid) FROM brintest_bloom WHERE cidrcol = 'fe80::6e40:8ff:fea9:8c46'::cidr 
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex ed006fff1ac8367e
+@8bc5596543455073 sql 81 nested:146
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE bpcharcol = 'W'::bpchar 
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 7d5d06ab8388eee9
+@0a066db5d3f4c1f9 sql 73 nested:147
+SELECT array_agg(ctid) FROM brintest_bloom WHERE bpcharcol = 'W'::bpchar 
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex d66fe640e8f1b9fa
+@f5805c5c72e6418a sql 86 nested:150
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE datecol = '2009-12-01'::date 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 1eb9851fe89b279c
+@6afae87470ae84a2 sql 78 nested:151
+SELECT array_agg(ctid) FROM brintest_bloom WHERE datecol = '2009-12-01'::date 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 3282f6442c4965a7
+@71863b1d175518a9 sql 84 nested:154
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE timecol = '02:28:57'::time 
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 46d9f8b590b64c5f
+@67457684c48e4859 sql 76 nested:155
+SELECT array_agg(ctid) FROM brintest_bloom WHERE timecol = '02:28:57'::time 
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex d449d4d22b84b650
+@105ffa109cc56072 sql 105 nested:158
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE timestampcol = '1964-03-24 19:26:45'::timestamp 
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex f463fc6844d103c7
+@b42872bba9bff686 sql 97 nested:159
+SELECT array_agg(ctid) FROM brintest_bloom WHERE timestampcol = '1964-03-24 19:26:45'::timestamp 
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 9aecd4077607447b
+@e2846443de666d3a sql 112 nested:162
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE timestamptzcol = '1972-10-19 09:00:00-07'::timestamptz 
+=ok
+~by pg
+~stmts EXPLAIN|0|112
+~lex 7fc54fac6680c4c7
+@613faf96676ac1ea sql 104 nested:163
+SELECT array_agg(ctid) FROM brintest_bloom WHERE timestamptzcol = '1972-10-19 09:00:00-07'::timestamptz 
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex f5303074124d1af2
+@eca5bb0ff2409c81 sql 104 nested:166
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE intervalcol = '1 mons 13 days 12:24'::interval 
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex d2d9bde009d3cb9c
+@810658af83d4debe sql 96 nested:167
+SELECT array_agg(ctid) FROM brintest_bloom WHERE intervalcol = '1 mons 13 days 12:24'::interval 
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 0648e1db3d859798
+@e7dc10d34b29e0f7 sql 91 nested:170
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE timetzcol = '01:35:50+02'::timetz 
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 6ebf50a0945b239b
+@785961297e3065dc sql 83 nested:171
+SELECT array_agg(ctid) FROM brintest_bloom WHERE timetzcol = '01:35:50+02'::timetz 
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 61050011e8318dad
+@551f9e0b63b65e43 sql 120 nested:174
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE numericcol = '2268164.347826086956521739130434782609'::numeric 
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 3e2b98c71b7ce545
+@fd6ae44eba801d6b sql 112 nested:175
+SELECT array_agg(ctid) FROM brintest_bloom WHERE numericcol = '2268164.347826086956521739130434782609'::numeric 
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex afd20021a0172b39
+@854a0ff88e823b70 sql 112 nested:178
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE uuidcol = '52225222-5222-5222-5222-522252225222'::uuid 
+=ok
+~by pg
+~stmts EXPLAIN|0|112
+~lex 8fd15f0378ea62f4
+@c41a0818f3c5c9c9 sql 104 nested:179
+SELECT array_agg(ctid) FROM brintest_bloom WHERE uuidcol = '52225222-5222-5222-5222-522252225222'::uuid 
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 96025f9dd520b12d
+@90fccc2babd59ea7 sql 86 nested:182
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol = '44/455222'::pg_lsn 
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex b908309718a4023c
+@c4f744afb6a5b461 sql 78 nested:183
+SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol = '44/455222'::pg_lsn 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex c97420898e7240ab
+@55f19f7e1b6dc3ef sql 72 nested:187
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol IS NULL 
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 1b61fe05a399ee32
+@8db28484695198ee sql 64 nested:188
+SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol IS NULL 
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ffb595d67def29be
+@b298030e4e0ea368 sql 76 nested:191
+EXPLAIN SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol IS NOT NULL 
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex e9e6c498eda6f54f
+@d9bef8165190c031 sql 68 nested:192
+SELECT array_agg(ctid) FROM brintest_bloom WHERE lsncol IS NOT NULL 
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 227b80d261f7e1a8
+@d12fc422b2b9b3bf sql 1192 top:197
+INSERT INTO brintest_bloom SELECT
+	repeat(stringu1, 42)::bytea,
+	substr(stringu1, 1, 1)::"char",
+	stringu1::name, 142857 * tenthous,
+	thousand,
+	twothousand,
+	repeat(stringu1, 42),
+	unique1::oid,
+	(four + 1.0)/(hundred+1),
+	odd::float8 / (tenthous + 1),
+	format('%s:00:%s:00:%s:00', to_hex(odd), to_hex(even), to_hex(hundred))::macaddr,
+	inet '10.2.3.4' + tenthous,
+	cidr '10.2.3/24' + tenthous,
+	substr(stringu1, 1, 1)::bpchar,
+	date '1995-08-15' + tenthous,
+	time '01:20:30' + thousand * interval '18.5 second',
+	timestamp '1942-07-23 03:05:09' + tenthous * interval '36.38 hours',
+	timestamptz '1972-10-10 03:00' + thousand * interval '1 hour',
+	justify_days(justify_hours(tenthous * interval '12 minutes')),
+	timetz '01:30:20' + hundred * interval '15 seconds',
+	tenthous::numeric(36,30) * fivethous * even / (hundred + 1),
+	format('%s%s-%s-%s-%s-%s%s%s', to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'), to_char(tenthous, 'FM0000'))::uuid,
+	format('%s/%s%s', odd, even, tenthous)::pg_lsn
+FROM tenk1 ORDER BY unique2 LIMIT 5 OFFSET 5;
+=ok
+~by pg
+~stmts INSERT|0|1191
+~lex d2a7eb2852a76f91
+@d04cc61b2aba3c2f sql 50 top:198
+SELECT brin_desummarize_range('brinidx_bloom', 0);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 48808a281c6b6da0
+@79ad0ac0ca068fe9 sql 22 top:199
+VACUUM brintest_bloom;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex 14aaf255be82fefa
+@36ef990b7dd91055 sql 54 top:200
+UPDATE brintest_bloom SET int8col = int8col * int4col;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 9cda334986a8a453
+@600f2a52f1464e33 sql 65 top:201
+UPDATE brintest_bloom SET textcol = '' WHERE textcol IS NOT NULL;
+=ok
+~by pg
+~stmts UPDATE|0|64
+~lex 0c8759053d70b69d
+@08485fbeb8a4a73d sql 51 top:202
+SELECT brin_summarize_new_values('brintest_bloom');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 87f8c9ff990533f9
+@b51dba04f79610cc sql 50 top:204
+SELECT brin_summarize_new_values('brinidx_bloom');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5c7ba88d3639f79b
+@357152c9641b5072 sql 51 top:205
+SELECT brin_desummarize_range('brinidx_bloom', -1);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 1d47ba7d5015e0fc
+@e2c0c5d538889544 sql 58 top:208
+SELECT brin_desummarize_range('brinidx_bloom', 100000000);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 939289deb0a3141e
+@6a75feb30fcac58f sql 99 top:209
+CREATE TABLE brin_summarize_bloom (
+    value int
+) WITH (fillfactor=10, autovacuum_enabled=false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex c120b8046b8f4c34
+@c1980bf0e8841ac5 sql 106 top:210
+CREATE INDEX brin_summarize_bloom_idx ON brin_summarize_bloom USING brin (value) WITH (pages_per_range=2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|105
+~lex 1e83d6229593fdd6
+@6de8742d2dbeeaf5 sql 172 top:211
+DO $$
+DECLARE curtid tid;
+BEGIN
+  LOOP
+    INSERT INTO brin_summarize_bloom VALUES (1) RETURNING ctid INTO curtid;
+    EXIT WHEN curtid > tid '(2, 0)';
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|171
+~lex a728a3fe33d20394
+@75562c0d2ceac26c sql 58 nested:213
+INSERT INTO brin_summarize_bloom VALUES (1) RETURNING ctid
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex 6fa45e4e1a0c5e8e
+@89385cb3e8fce1d1 sql 59 top:217
+SELECT brin_summarize_range('brin_summarize_bloom_idx', 0);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 0f7587cbcc006ff5
+@d41107331cd23637 sql 59 top:218
+SELECT brin_summarize_range('brin_summarize_bloom_idx', 1);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 80e43ec9e1c75999
+@8aa4179e1daf41ef sql 59 top:219
+SELECT brin_summarize_range('brin_summarize_bloom_idx', 2);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 92f96f9b2878bb2e
+@f50a301e2a39928a sql 68 top:220
+SELECT brin_summarize_range('brin_summarize_bloom_idx', 4294967295);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 02c033723972ad5e
+@e09bfd1b67772e41 sql 60 top:221
+SELECT brin_summarize_range('brin_summarize_bloom_idx', -1);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 7d9ba644d88c6535
+@9f0179c388eccb12 sql 68 top:222
+SELECT brin_summarize_range('brin_summarize_bloom_idx', 4294967296);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ea6cd2c2955239bd
+@7f623319b67ee115 sql 44 top:223
+CREATE TABLE brin_test_bloom (a INT, b INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex f55b93a421423845
+@6f80a84080c504cc sql 82 top:224
+INSERT INTO brin_test_bloom SELECT x/100,x%100 FROM generate_series(1,10000) x(x);
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 5edeba3b5a8d0ccc
+@92dd93036f65a70b sql 96 top:225
+CREATE INDEX brin_test_bloom_a_idx ON brin_test_bloom USING brin (a) WITH (pages_per_range = 2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|95
+~lex 6d169e20efa4b965
+@0cb48ef37ffefb51 sql 96 top:226
+CREATE INDEX brin_test_bloom_b_idx ON brin_test_bloom USING brin (b) WITH (pages_per_range = 2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|95
+~lex 677ab644a96b2df0
+@30b950948543f566 sql 31 top:227
+VACUUM ANALYZE brin_test_bloom;
+=ok
+~by pg
+~stmts VACUUM|0|30
+~lex 04b701a6e1142911
+@3f0eef0d0dfe2660 sql 62 top:228
+EXPLAIN (COSTS OFF) SELECT * FROM brin_test_bloom WHERE a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex e608cfe69a81010a
+@78ffb12ed7d688e0 sql 62 top:229
+EXPLAIN (COSTS OFF) SELECT * FROM brin_test_bloom WHERE b = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex 0785e23ed0ed750d

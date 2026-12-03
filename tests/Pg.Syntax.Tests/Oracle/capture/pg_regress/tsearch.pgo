@@ -1,0 +1,2225 @@
+#pgo v1 source=capture:pg_regress/tsearch
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@9acfa30cae412383 sql 164 top:1
+SELECT oid, prsname
+FROM pg_ts_parser
+WHERE prsnamespace = 0 OR prsstart = 0 OR prstoken = 0 OR prsend = 0 OR
+      -- prsheadline is optional
+      prslextype = 0;
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 10212d9e12260335
+@2c696aab15ad0167 sql 98 top:2
+SELECT oid, dictname
+FROM pg_ts_dict
+WHERE dictnamespace = 0 OR dictowner = 0 OR dicttemplate = 0;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex ce4216b17f7045e2
+@d4e84d8fa47583de sql 83 top:3
+SELECT oid, tmplname
+FROM pg_ts_template
+WHERE tmplnamespace = 0 OR tmpllexize = 0;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 5d2592303335d2b8
+@635d14386357b335 sql 94 top:4
+SELECT oid, cfgname
+FROM pg_ts_config
+WHERE cfgnamespace = 0 OR cfgowner = 0 OR cfgparser = 0;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 4a91da380900e51e
+@a5c1af233f0b40de sql 92 top:5
+SELECT mapcfg, maptokentype, mapseqno
+FROM pg_ts_config_map
+WHERE mapcfg = 0 OR mapdict = 0;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 64637196bba5c6ba
+@3f7c930832ca966f sql 246 top:6
+SELECT * FROM
+  ( SELECT oid AS cfgid, (ts_token_type(cfgparser)).tokid AS tokid
+    FROM pg_ts_config ) AS tt
+RIGHT JOIN pg_ts_config_map AS m
+    ON (tt.cfgid=m.mapcfg AND tt.tokid=m.maptokentype)
+WHERE
+    tt.cfgid IS NULL OR tt.tokid IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|245
+~lex 58cce2ad68fd79f0
+@cfd7002d203c5176 sql 51 top:7
+CREATE TABLE test_tsvector(
+	t text,
+	a tsvector
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 0e86106fdc5e619e
+@1f2d482e4d0dbe5d sql 65 top:8
+COPY test_tsvector FROM '/pg/src/test/regress/data/tsearch.data';
+=ok
+~by pg
+~stmts COPY|0|64
+~lex 61369c755b0f5589
+@790b1427e54656fd sql 22 top:9
+ANALYZE test_tsvector;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex 15164ec016f123d5
+@34d2404e2043983d sql 54 top:10
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wr|qh';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 31b6b23ea94dad2d
+@59f65dcaae235d71 sql 54 top:11
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wr&qh';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ca4686afb4350ff8
+@20bde3b012bb0fcd sql 54 top:12
+SELECT count(*) FROM test_tsvector WHERE a @@ 'eq&yt';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ba9c7689bd635574
+@8685b1c57a79bbaf sql 54 top:13
+SELECT count(*) FROM test_tsvector WHERE a @@ 'eq|yt';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex efc859067d411934
+@67d8b56e30cb0d79 sql 64 top:14
+SELECT count(*) FROM test_tsvector WHERE a @@ '(eq&yt)|(wr&qh)';
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 345cefdd75277485
+@209629f892977891 sql 64 top:15
+SELECT count(*) FROM test_tsvector WHERE a @@ '(eq|yt)&(wr|qh)';
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 0f49e728f6667b9a
+@3014fe44c648eb4f sql 56 top:16
+SELECT count(*) FROM test_tsvector WHERE a @@ 'w:*|q:*';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 83cbae90ba141ac4
+@f8bb0b4cec1d4358 sql 62 top:17
+SELECT count(*) FROM test_tsvector WHERE a @@ any ('{wr,qh}');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 54db7280ec42cbf7
+@67c0ec154e2ea5cd sql 63 top:18
+SELECT count(*) FROM test_tsvector WHERE a @@ 'no_such_lexeme';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 9f5471a5496246ab
+@ec2980f61082e8e8 sql 64 top:19
+SELECT count(*) FROM test_tsvector WHERE a @@ '!no_such_lexeme';
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 457dc43d8694eabb
+@aa7c3012f4ee4795 sql 58 top:20
+SELECT count(*) FROM test_tsvector WHERE a @@ 'pl <-> yh';
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex d763d3e207f78a1e
+@44bda47a21cb534b sql 58 top:21
+SELECT count(*) FROM test_tsvector WHERE a @@ 'yh <-> pl';
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 4397ddfacec9fa3a
+@9b86c026757db6f6 sql 58 top:22
+SELECT count(*) FROM test_tsvector WHERE a @@ 'qe <2> qt';
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex fd9106446eae0902
+@d529db678d3d0009 sql 59 top:23
+SELECT count(*) FROM test_tsvector WHERE a @@ '!pl <-> yh';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 5dd3d627478c384b
+@4ad37db1810a9334 sql 60 top:24
+SELECT count(*) FROM test_tsvector WHERE a @@ '!pl <-> !yh';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex f60210e263aecc92
+@7267c83656c7a1cb sql 59 top:25
+SELECT count(*) FROM test_tsvector WHERE a @@ '!yh <-> pl';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 574f42c5a825bca1
+@b798599259fdc07d sql 59 top:26
+SELECT count(*) FROM test_tsvector WHERE a @@ '!qe <2> qt';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9c007ac2594b63cc
+@314ae68640fed5cc sql 61 top:27
+SELECT count(*) FROM test_tsvector WHERE a @@ '!(pl <-> yh)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex c91e114042cc4cb0
+@2d6706eff15bb112 sql 61 top:28
+SELECT count(*) FROM test_tsvector WHERE a @@ '!(yh <-> pl)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 18538e1d75a76af5
+@55e6b63eaa624212 sql 61 top:29
+SELECT count(*) FROM test_tsvector WHERE a @@ '!(qe <2> qt)';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 4d09b8a6ab97f8ab
+@e25b164624eaee77 sql 53 top:30
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wd:A';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex ebcb3f9b83e5a9e0
+@80770d778f7bc3d8 sql 53 top:31
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wd:D';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c28b5c202d285edb
+@a4629ac6a83dc692 sql 54 top:32
+SELECT count(*) FROM test_tsvector WHERE a @@ '!wd:A';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 9e3cce9821710323
+@eea02d00f9776151 sql 54 top:33
+SELECT count(*) FROM test_tsvector WHERE a @@ '!wd:D';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ffec9d381f551f04
+@06cad8259e1b4e77 sql 52 top:34
+create index wowidx on test_tsvector using gist (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex 9569981ee566543a
+@09b320635612e19f sql 23 top:35
+SET enable_seqscan=OFF;
+=ok
+~by pg
+~stmts SET|0|22
+~lex f0a7956cf167eefd
+@844420f23990c8b3 sql 24 top:36
+SET enable_indexscan=ON;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 9609ac4c2334e737
+@bc6a61230320da3a sql 26 top:37
+SET enable_bitmapscan=OFF;
+=ok
+~by pg
+~stmts SET|0|25
+~lex d846e3216b0930bb
+@6a723f7400b40666 sql 74 top:38
+explain (costs off) SELECT count(*) FROM test_tsvector WHERE a @@ 'wr|qh';
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex d0393b6cb1ef40d5
+@6b220b16414e906f sql 25 top:63
+SET enable_indexscan=OFF;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 7b324c1855de7791
+@bcb2aada882ccf81 sql 25 top:64
+SET enable_bitmapscan=ON;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 9fd32ed4370a25cb
+@a93fe880f9cc81f5 sql 73 top:90
+CREATE INDEX wowidx1 ON test_tsvector USING gist (a tsvector_ops(foo=1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex de81c725bf1ce34d
+@cc024c555aec5b3b sql 76 top:91
+CREATE INDEX wowidx1 ON test_tsvector USING gist (a tsvector_ops(siglen=0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 2ba4e9d1cfadc063
+@65aacc4b1de3a858 sql 79 top:92
+CREATE INDEX wowidx1 ON test_tsvector USING gist (a tsvector_ops(siglen=2048));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 5205dbe3b63d94ab
+@4936d0e1e710f7ea sql 88 top:93
+CREATE INDEX wowidx1 ON test_tsvector USING gist (a tsvector_ops(siglen=100,foo='bar'));
+=ok
+~by pg
+~stmts CREATE INDEX|0|87
+~lex f2253e0c31b0b5f2
+@d375c9320af2b0ec sql 92 top:94
+CREATE INDEX wowidx1 ON test_tsvector USING gist (a tsvector_ops(siglen=100, siglen = 200));
+=ok
+~by pg
+~stmts CREATE INDEX|0|91
+~lex a9e81f773e3894a6
+@999da45853bc62d5 sql 76 top:95
+CREATE INDEX wowidx2 ON test_tsvector USING gist (a tsvector_ops(siglen=1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 740e8b50361f9078
+@c8f59414f83fb255 sql 318 top:96
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(test_tsvector)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|317
+~lex 79232de48f6f54e4
+@f13168d41c5273df sql 532 top:97
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '194063';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex dac54c83a054494e
+@1c51a18e4b6b7855 sql 634 top:98
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '194063' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 4f31addce6ebdcf0
+@5d2c2471a62410e1 sql 615 top:99
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '194063' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex 06ca52fde3f4cf33
+@37e9593189981d96 sql 306 top:100
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '194063' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex b5ab0d4beaa0641c
+@77bca679f9fb1158 sql 403 top:101
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('194063')
+                     UNION ALL VALUES ('194063'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex e3a60444a199d630
+@46f227192e32918d sql 580 top:102
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '194063' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 12701619cb3390fc
+@3ddea4630de85a24 sql 429 top:103
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '194063'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 930a36a34ccbd865
+@1716f23ba7213e73 sql 1293 top:104
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='194063' and pg_catalog.pg_relation_is_publishable('194063')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '194063'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('194063')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '194063' OR pr.prrelid = pg_catalog.pg_partition_root('194063')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 9152d68df98b7ef1
+@97a4dd825602c01c sql 267 top:105
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '194063' OR pr.prrelid = pg_catalog.pg_partition_root('194063'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex a4affcf98b653456
+@4beb492bbc9847f6 sql 237 top:106
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '194063'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 7cf0f9ad4f560966
+@caabfc195fd78ff9 sql 350 top:107
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '194063'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex b5feb676154143f8
+@2b320b57676a8dd4 sql 18 top:108
+DROP INDEX wowidx;
+=ok
+~by pg
+~stmts DROP INDEX|0|17
+~lex 6167c32d3b59b6ca
+@d227cd5b231216b7 sql 74 top:109
+EXPLAIN (costs off) SELECT count(*) FROM test_tsvector WHERE a @@ 'wr|qh';
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex d0393b6cb1ef40d5
+@a4f45b6cc88bea8a sql 19 top:134
+DROP INDEX wowidx2;
+=ok
+~by pg
+~stmts DROP INDEX|0|18
+~lex 2fda2288c1b8ed7a
+@83bbf41b1e54f2a9 sql 77 top:135
+CREATE INDEX wowidx ON test_tsvector USING gist (a tsvector_ops(siglen=484));
+=ok
+~by pg
+~stmts CREATE INDEX|0|76
+~lex 7147550b6fd86eb5
+@b85b7b567921ed3c sql 53 top:177
+CREATE TABLE test_tsvector_wide (a tsvector, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex ffb20a73f81d7cb8
+@1e117bbcc5a44e5e sql 67 top:178
+ALTER TABLE test_tsvector_wide ALTER COLUMN b SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex dda0563ea7efc139
+@5f46b022e87822cf sql 62 top:179
+CREATE INDEX ON test_tsvector_wide USING gist (a) INCLUDE (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex 5cbdf5fee4930afb
+@7d9aa3837ce52bde sql 65 top:180
+INSERT INTO test_tsvector_wide VALUES ('foo', repeat('x', 5000));
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 8ebf77817080f5d4
+@2674f1a3f266450d sql 71 top:181
+INSERT INTO test_tsvector_wide SELECT 'bar', b FROM test_tsvector_wide;
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex 2fb728915b636947
+@96ebad9096e89cc0 sql 57 top:183
+SELECT count(*) FROM test_tsvector_wide WHERE a @@ 'bar';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex e333ae52c4bc148c
+@aa09aa69efa90c9c sql 30 top:185
+DROP TABLE test_tsvector_wide;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 77dac73f929db49e
+@c718aaa19d4ace0e sql 53 top:186
+ALTER TABLE test_tsvector SET (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex d29a0e16b04dfbcb
+@c9be44421bc0cd87 sql 51 top:187
+CREATE INDEX wowidx ON test_tsvector USING gin (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|50
+~lex bb4b0b6e1070c5ba
+@171cd7e9d8607a8f sql 72 top:214
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM test_tsvector WHERE a @@ '!qh';
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex f4b618949b86b863
+@07a8c2d615d1b7a7 sql 52 top:215
+SELECT count(*) FROM test_tsvector WHERE a @@ '!qh';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 5672a0b50dc56c96
+@9d7083b507f1e620 sql 86 top:216
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wr' AND a @@ '!qh';
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex b44987ba2ebff503
+@71b936906303b7f0 sql 66 top:217
+SELECT count(*) FROM test_tsvector WHERE a @@ 'wr' AND a @@ '!qh';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 413c216a55a4b8a8
+@9ba1e1c255668517 sql 64 top:219
+INSERT INTO test_tsvector VALUES ('???', 'DFG:1A,2B,6C,10 FGH');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex ff00a04782734e79
+@66b30b3055dd14f8 sql 100 top:220
+SELECT * FROM ts_stat('SELECT a FROM test_tsvector') ORDER BY ndoc DESC, nentry DESC, word LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex e01f34de06377ba0
+@bf3c25357dd1d029 sql 27 nested:221
+SELECT a FROM test_tsvector
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 6aa7731965c529ff
+@efcf2d74a4e72a46 sql 97 top:222
+SELECT * FROM ts_stat('SELECT a FROM test_tsvector', 'AB') ORDER BY ndoc DESC, nentry DESC, word;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 475fec5fed643931
+@333300063dd816a4 sql 42 top:224
+SELECT ts_lexize('english_stem', 'skies');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 07ea4d2386335b88
+@c0ae1fd59819d963 sql 45 top:225
+SELECT ts_lexize('english_stem', 'identity');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ffd745db015c148f
+@13b74cbaac5066d0 sql 39 top:226
+SELECT * FROM ts_token_type('default');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex a5841f3658b2bf76
+@63df544a70fe7404 sql 665 top:227
+SELECT * FROM ts_parse('default', '345 qwe@efd.r '' http://www.com/ http://aew.werc.ewr/?ad=qwe&dw 1aew.werc.ewr/?ad=qwe&dw 2aew.werc.ewr http://3aew.werc.ewr/?ad=qwe&dw http://4aew.werc.ewr http://5aew.werc.ewr:8100/?  ad=qwe&dw 6aew.werc.ewr:8100/?ad=qwe&dw 7aew.werc.ewr:8100/?ad=qwe&dw=%20%32 +4.0e-10 qwe qwe qwqwe 234.435 455 5.005 teodor@stack.net teodor@123-stack.net 123_teodor@stack.net 123-teodor@stack.net qwe-wer asdf <fr>qwer jf sdjk<we hjwer <werrwe> ewr1> ewri2 <a href="qwe<qwe>">
+/usr/local/fff /awdf/dwqe/4325 rewt/ewr wefjn /wqe-324/ewr gist.h gist.h.c gist.c. readline 4.2 4.2. 4.2, readline-4.2 readline-4.2. 234
+<i <b> wow  < jqw <> qwerty');
+=ok
+~by pg
+~stmts SELECT|0|664
+~lex 2b9fdeb879d38fd6
+@46a676f1c5322c6b sql 661 top:228
+SELECT to_tsvector('english', '345 qwe@efd.r '' http://www.com/ http://aew.werc.ewr/?ad=qwe&dw 1aew.werc.ewr/?ad=qwe&dw 2aew.werc.ewr http://3aew.werc.ewr/?ad=qwe&dw http://4aew.werc.ewr http://5aew.werc.ewr:8100/?  ad=qwe&dw 6aew.werc.ewr:8100/?ad=qwe&dw 7aew.werc.ewr:8100/?ad=qwe&dw=%20%32 +4.0e-10 qwe qwe qwqwe 234.435 455 5.005 teodor@stack.net teodor@123-stack.net 123_teodor@stack.net 123-teodor@stack.net qwe-wer asdf <fr>qwer jf sdjk<we hjwer <werrwe> ewr1> ewri2 <a href="qwe<qwe>">
+/usr/local/fff /awdf/dwqe/4325 rewt/ewr wefjn /wqe-324/ewr gist.h gist.h.c gist.c. readline 4.2 4.2. 4.2, readline-4.2 readline-4.2. 234
+<i <b> wow  < jqw <> qwerty');
+=ok
+~by pg
+~stmts SELECT|0|660
+~lex c69da1f6446cd1f3
+@9c255d8dca5f5fef sql 669 top:229
+SELECT length(to_tsvector('english', '345 qwe@efd.r '' http://www.com/ http://aew.werc.ewr/?ad=qwe&dw 1aew.werc.ewr/?ad=qwe&dw 2aew.werc.ewr http://3aew.werc.ewr/?ad=qwe&dw http://4aew.werc.ewr http://5aew.werc.ewr:8100/?  ad=qwe&dw 6aew.werc.ewr:8100/?ad=qwe&dw 7aew.werc.ewr:8100/?ad=qwe&dw=%20%32 +4.0e-10 qwe qwe qwqwe 234.435 455 5.005 teodor@stack.net teodor@123-stack.net 123_teodor@stack.net 123-teodor@stack.net qwe-wer asdf <fr>qwer jf sdjk<we hjwer <werrwe> ewr1> ewri2 <a href="qwe<qwe>">
+/usr/local/fff /awdf/dwqe/4325 rewt/ewr wefjn /wqe-324/ewr gist.h gist.h.c gist.c. readline 4.2 4.2. 4.2, readline-4.2 readline-4.2. 234
+<i <b> wow  < jqw <> qwerty'));
+=ok
+~by pg
+~stmts SELECT|0|668
+~lex 12444f56d6a8737d
+@385cfeb0cc9ec53c sql 118 top:230
+SELECT * from ts_debug('english', '<myns:foo-bar_baz.blurfl>abc&nm1;def&#xa9;ghi&#245;jkl</myns:foo-bar_baz.blurfl>');
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 826ca93c3f015714
+@b05ab7ccb171aa2e sql 90 top:231
+SELECT * from ts_debug('english', 'http://www.harewoodsolutions.co.uk/press.aspx</span>');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex f39294a581b44d66
+@9b184ebb2355825a sql 77 top:232
+SELECT * from ts_debug('english', 'http://aew.wer0c.ewr/id?ad=qwe&dw<span>');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex e60f03f5e96a9222
+@5786fa11cd1820ee sql 65 top:233
+SELECT * from ts_debug('english', 'http://5aew.werc.ewr:8100/?');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex c98668261199f360
+@86658c994ba7b266 sql 60 top:234
+SELECT * from ts_debug('english', '5aew.werc.ewr:8100/?xx');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 25358635d74a77a1
+@a6b3c89b35cbbbc5 sql 205 top:235
+SELECT token, alias,
+  dictionaries, dictionaries is null as dnull, array_dims(dictionaries) as ddims,
+  lexemes, lexemes is null as lnull, array_dims(lexemes) as ldims
+from ts_debug('english', 'a title');
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex ef25fd66e32ad4de
+@8d5a52c8e81f4a41 sql 45 top:236
+SELECT to_tsquery('english', 'qwe & sKies ');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex bb63269b0eba6cc4
+@43c1bd513fa44f95 sql 44 top:237
+SELECT to_tsquery('simple', 'qwe & sKies ');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex e57af5a8c831c70b
+@f23a95406a2b2cf9 sql 78 top:238
+SELECT to_tsquery('english', '''the wether'':dc & ''           sKies '':BC ');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 56690161ea9f950e
+@eaedae81c17f38a7 sql 47 top:239
+SELECT to_tsquery('english', 'asd&(and|fghj)');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 6d0a815ef7153811
+@9181ec614c7ba8aa sql 47 top:240
+SELECT to_tsquery('english', '(asd&and)|fghj');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 776f97b87dedae82
+@40775680f29bc761 sql 48 top:241
+SELECT to_tsquery('english', '(asd&!and)|fghj');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 7bd833cdabbeb67c
+@70dd511b3c68c45e sql 53 top:242
+SELECT to_tsquery('english', '(the|and&(i&1))&fghj');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 4decf4295f5cca00
+@75dbb76b6675fcd3 sql 57 top:243
+SELECT plainto_tsquery('english', 'the and z 1))& fghj');
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex cc6ddf947fb48221
+@6bc7f4ee1d520361 sql 82 top:244
+SELECT plainto_tsquery('english', 'foo bar') && plainto_tsquery('english', 'asd');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex cd2d2465637fadad
+@0e40910e7e922399 sql 85 top:245
+SELECT plainto_tsquery('english', 'foo bar') || plainto_tsquery('english', 'asd fg');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex e2d5f48f6ed0cdd7
+@716c0565d0af5739 sql 87 top:246
+SELECT plainto_tsquery('english', 'foo bar') || !!plainto_tsquery('english', 'asd fg');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 40223f1f5c992d59
+@86446d4cef941317 sql 59 top:247
+SELECT plainto_tsquery('english', 'foo bar') && 'asd | fg';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 6d78151eb817ba52
+@cd44a1f97102728c sql 46 top:248
+SELECT to_tsquery('english', '!(a & !b) & c');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex d26ae39e0004f1fd
+@2afa24ad833c228a sql 42 top:249
+SELECT to_tsquery('english', '!(a & !b)');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 76d8ad431c254ab4
+@5ea6cb6dd144c854 sql 48 top:250
+SELECT to_tsquery('english', '(1 <-> 2) <-> a');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex a689e109ac10353e
+@90412ce7cca7a6dc sql 48 top:251
+SELECT to_tsquery('english', '(1 <-> a) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex eeb0fbd7ce6ed7ca
+@48adc1baffd96ee1 sql 48 top:252
+SELECT to_tsquery('english', '(a <-> 1) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex ad74f600c9816e54
+@a8eee206f8dd14d2 sql 48 top:253
+SELECT to_tsquery('english', 'a <-> (1 <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 288164a2464414f1
+@8c8b22dc119c6da2 sql 48 top:254
+SELECT to_tsquery('english', '1 <-> (a <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 12c9c63c7c1994c5
+@baa0cafdd7c4555b sql 48 top:255
+SELECT to_tsquery('english', '1 <-> (2 <-> a)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex aac73bf13ac4c7e1
+@67d419aaa13ee6f4 sql 48 top:256
+SELECT to_tsquery('english', '(1 <-> 2) <3> a');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex c4ed3c8aa678bd5d
+@380a445a6bd821c5 sql 48 top:257
+SELECT to_tsquery('english', '(1 <-> a) <3> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 599066b9ca54b0d1
+@0c840c20c22b48ee sql 48 top:258
+SELECT to_tsquery('english', '(a <-> 1) <3> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 58c5ecf29da0dc33
+@981260822ee385b1 sql 48 top:259
+SELECT to_tsquery('english', 'a <3> (1 <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex cef0b8e7403f4fa8
+@d918979f8accdb31 sql 48 top:260
+SELECT to_tsquery('english', '1 <3> (a <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex ae4b408b66f94fea
+@e7977e23def1e330 sql 48 top:261
+SELECT to_tsquery('english', '1 <3> (2 <-> a)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 85560c8a6638f27a
+@3f3befbac7d96eee sql 48 top:262
+SELECT to_tsquery('english', '(1 <3> 2) <-> a');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 91920868a4ef9859
+@41b8b4d82148e383 sql 48 top:263
+SELECT to_tsquery('english', '(1 <3> a) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex b4930d76c710ffb2
+@f6a918fdf3ad38ab sql 48 top:264
+SELECT to_tsquery('english', '(a <3> 1) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex e68599364b6d0f7f
+@89da4665e1d76d5c sql 48 top:265
+SELECT to_tsquery('english', 'a <-> (1 <3> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex a345ca445780e862
+@f5b81df8087432dd sql 48 top:266
+SELECT to_tsquery('english', '1 <-> (a <3> 2)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2a421092bcf8b1f3
+@56483d1b2de96b2d sql 48 top:267
+SELECT to_tsquery('english', '1 <-> (2 <3> a)');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1f8c56ee1ee91dd4
+@2f530708ddd17084 sql 56 top:268
+SELECT to_tsquery('english', '((a <-> 1) <-> 2) <-> s');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7dccdb61e94b298c
+@5b6191a8dcf66a64 sql 56 top:269
+SELECT to_tsquery('english', '(2 <-> (a <-> 1)) <-> s');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 9b26587845078eed
+@eb152e7b573973f8 sql 56 top:270
+SELECT to_tsquery('english', '((1 <-> a) <-> 2) <-> s');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7b083f9271ca347e
+@f0a0ec969357b629 sql 56 top:271
+SELECT to_tsquery('english', '(2 <-> (1 <-> a)) <-> s');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 87410644565f6dfa
+@6b291f7c4a44ce86 sql 56 top:272
+SELECT to_tsquery('english', 's <-> ((a <-> 1) <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex fdc54cd8c3adb4e7
+@4ce1bebd4bd3f491 sql 56 top:273
+SELECT to_tsquery('english', 's <-> (2 <-> (a <-> 1))');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 94b9320c2488ac66
+@2c51c93fa9f42a24 sql 56 top:274
+SELECT to_tsquery('english', 's <-> ((1 <-> a) <-> 2)');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 22c0605d7627e46c
+@97c0604494f50416 sql 56 top:275
+SELECT to_tsquery('english', 's <-> (2 <-> (1 <-> a))');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 013c74c2680a58a8
+@0d60b74d950358a8 sql 56 top:276
+SELECT to_tsquery('english', '((a <-> 1) <-> s) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f2c6f6a97e7b630d
+@ebab29039fc69f2a sql 56 top:277
+SELECT to_tsquery('english', '(s <-> (a <-> 1)) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex bda43c9b8bd7ba66
+@fb4c1e936798c167 sql 56 top:278
+SELECT to_tsquery('english', '((1 <-> a) <-> s) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 2681759e004ee003
+@9abdd4786249009a sql 56 top:279
+SELECT to_tsquery('english', '(s <-> (1 <-> a)) <-> 2');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex be765e6d0dad7600
+@b727a49595a71f47 sql 56 top:280
+SELECT to_tsquery('english', '2 <-> ((a <-> 1) <-> s)');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex caf3870ff8970e2f
+@cbe2b2617e4f520e sql 56 top:281
+SELECT to_tsquery('english', '2 <-> (s <-> (a <-> 1))');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f507b8b98b12f028
+@8aa229fa9294934b sql 56 top:282
+SELECT to_tsquery('english', '2 <-> ((1 <-> a) <-> s)');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 3effc40d4b06ba3e
+@7793e669818ee8ef sql 56 top:283
+SELECT to_tsquery('english', '2 <-> (s <-> (1 <-> a))');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex be2268082c7d958d
+@1af960c56f5b8473 sql 62 top:284
+SELECT to_tsquery('english', 'foo <-> (a <-> (the <-> bar))');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 5c1847b7f5f683d5
+@76ad61347792d427 sql 62 top:285
+SELECT to_tsquery('english', '((foo <-> a) <-> the) <-> bar');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 1b93d747e97e2c45
+@d442c8e3e2cd92d9 sql 58 top:286
+SELECT to_tsquery('english', 'foo <-> a <-> the <-> bar');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 29c190253076f781
+@cc13b7ecf6d90b50 sql 90 top:287
+SELECT phraseto_tsquery('english', 'PostgreSQL can be extended by the user in many ways');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 405b6d7c9adfd071
+@fa2fd1551ee19e57 sql 339 top:288
+SELECT ts_rank_cd(to_tsvector('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+'), to_tsquery('english', 'paint&water'));
+=ok
+~by pg
+~stmts SELECT|0|338
+~lex b7d9f2b60180b3b3
+@4b60750b378ae1df sql 347 top:289
+SELECT ts_rank_cd(to_tsvector('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+'), to_tsquery('english', 'breath&motion&water'));
+=ok
+~by pg
+~stmts SELECT|0|346
+~lex e8244a3fbd860ad2
+@011bca41dae69b64 sql 333 top:290
+SELECT ts_rank_cd(to_tsvector('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+'), to_tsquery('english', 'ocean'));
+=ok
+~by pg
+~stmts SELECT|0|332
+~lex 77e24ee05a52e632
+@2092ee5aa8c09b8f sql 344 top:291
+SELECT ts_rank_cd(to_tsvector('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+'), to_tsquery('english', 'painted <-> Ship'));
+=ok
+~by pg
+~stmts SELECT|0|343
+~lex 92fcec46ac11fdc2
+@72d61019bf298a08 sql 104 top:292
+SELECT ts_rank_cd(strip(to_tsvector('both stripped')),
+                  to_tsquery('both & stripped'));
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex b697661acc27f790
+@a7b84eeaf5aabfe7 sql 134 top:293
+SELECT ts_rank_cd(to_tsvector('unstripped') || strip(to_tsvector('stripped')),
+                  to_tsquery('unstripped & stripped'));
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 9591186f934b12fe
+@4e53a816de6b2b88 sql 327 top:294
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'paint&water'));
+=ok
+~by pg
+~stmts SELECT|0|326
+~lex 27bb6755edc616d5
+@203a16583e323c0f sql 335 top:295
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'breath&motion&water'));
+=ok
+~by pg
+~stmts SELECT|0|334
+~lex 8502e0fc1fc12bec
+@2268989a480c868d sql 321 top:296
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'ocean'));
+=ok
+~by pg
+~stmts SELECT|0|320
+~lex 8181246711285ea6
+@e79ede4d6cc545a2 sql 327 top:297
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'day & drink'));
+=ok
+~by pg
+~stmts SELECT|0|326
+~lex 826e4f226c5d88f1
+@0acde02564cbf222 sql 327 top:298
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'day | drink'));
+=ok
+~by pg
+~stmts SELECT|0|326
+~lex 9a4bf702c73ef7b5
+@3dafa8cf2ebde459 sql 328 top:299
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'day | !drink'));
+=ok
+~by pg
+~stmts SELECT|0|327
+~lex 4d0d5d75272596b4
+@be2bb489fe6ebece sql 340 top:300
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'painted <-> Ship & drink'));
+=ok
+~by pg
+~stmts SELECT|0|339
+~lex 3d1cdb9e19b7b9b7
+@20c37a3a6aeeee2e sql 340 top:301
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'painted <-> Ship | drink'));
+=ok
+~by pg
+~stmts SELECT|0|339
+~lex 369ee6d712406514
+@50ed24bf5c9bac70 sql 341 top:302
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'painted <-> Ship | !drink'));
+=ok
+~by pg
+~stmts SELECT|0|340
+~lex b89668b8a6e0924d
+@5522f80c9a457a4f sql 335 top:303
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', phraseto_tsquery('english', 'painted Ocean'));
+=ok
+~by pg
+~stmts SELECT|0|334
+~lex 3584882a43103bf5
+@be550a1b35208a4f sql 344 top:304
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', phraseto_tsquery('english', 'idle as a painted Ship'));
+=ok
+~by pg
+~stmts SELECT|0|343
+~lex 6be4bf1fdd725475
+@4448a0dceddc44d1 sql 193 top:305
+SELECT ts_headline('english',
+'Lorem ipsum urna.  Nullam nullam ullamcorper urna.',
+to_tsquery('english','Lorem') && phraseto_tsquery('english','ullamcorper urna'),
+'MaxWords=100, MinWords=1');
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 895ddab5d7199aad
+@d5573f38dd3109d5 sql 160 top:306
+SELECT ts_headline('english',
+'Lorem ipsum urna.  Nullam nullam ullamcorper urna.',
+phraseto_tsquery('english','ullamcorper urna'),
+'MaxWords=100, MinWords=5');
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 140e34cf52c9ef19
+@aa019093217149c3 sql 307 top:307
+SELECT ts_headline('english', '
+<html>
+<!-- some comment -->
+<body>
+Sea view wow <u>foo bar</u> <i>qq</i>
+<a href="http://www.google.com/foo.bar.html" target="_blank">YES &nbsp;</a>
+ff-bg
+<script>
+       document.write(15);
+</script>
+</body>
+</html>',
+to_tsquery('english', 'sea&foo'), 'HighlightAll=true');
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex 97a5c148a91a4db9
+@c16e255afac48bae sql 85 top:308
+SELECT ts_headline('simple', '1 2 3 1 3'::text, '1 <-> 3', 'MaxWords=2, MinWords=1');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 0aeb3c6b6317db58
+@986c4f7146610fb6 sql 83 top:309
+SELECT ts_headline('simple', '1 2 3 1 3'::text, '1 & 3', 'MaxWords=4, MinWords=1');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 9d9ec40eba6b3434
+@d388a88e01fa4428 sql 85 top:310
+SELECT ts_headline('simple', '1 2 3 1 3'::text, '1 <-> 3', 'MaxWords=4, MinWords=1');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex cb32b3cb8f132111
+@5f0a4eaab96977cc sql 339 top:311
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'ocean'), 'MaxFragments=1');
+=ok
+~by pg
+~stmts SELECT|0|338
+~lex ddb48455bf7d6ac4
+@ee29c055ce0753ba sql 351 top:312
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'Coleridge & stuck'), 'MaxFragments=2');
+=ok
+~by pg
+~stmts SELECT|0|350
+~lex 54cc2a5cba41af9a
+@8ea4a5a7eb51e563 sql 350 top:313
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'ocean & seahorse'), 'MaxFragments=1');
+=ok
+~by pg
+~stmts SELECT|0|349
+~lex 01d6e872e5394eeb
+@e19e7867202ca738 sql 373 top:314
+SELECT ts_headline('english', '
+Day after day, day after day,
+  We stuck, nor breath nor motion,
+As idle as a painted Ship
+  Upon a painted Ocean.
+Water, water, every where
+  And all the boards did shrink;
+Water, water, every where,
+  Nor any drop to drink.
+S. T. Coleridge (1772-1834)
+', to_tsquery('english', 'Coleridge & stuck'), 'MaxFragments=2,FragmentDelimiter=***');
+=ok
+~by pg
+~stmts SELECT|0|372
+~lex 6d6ecc613a2b1703
+@08f80e163f2bf603 sql 211 top:315
+SELECT ts_headline('english',
+'Lorem ipsum urna.  Nullam nullam ullamcorper urna.',
+to_tsquery('english','Lorem') && phraseto_tsquery('english','ullamcorper urna'),
+'MaxFragments=100, MaxWords=100, MinWords=1');
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex e9e809bf95a40f41
+@a6e48140d4470b5b sql 61 top:316
+SELECT ts_headline('english',
+'', to_tsquery('english', ''));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 8918ce0b7b087385
+@a5c00d5cce1b71ff sql 68 top:317
+SELECT ts_headline('english',
+'foo bar', to_tsquery('english', ''));
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex c1b04f10466cfc62
+@79e7146f659ca3ff sql 111 top:318
+SELECT ts_headline('english', 'foo barbar', to_tsquery('english', 'foo'),
+  'StartSel=' || repeat('x', 32768));
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 19e48008510458c8
+@678369eb2b93052c sql 110 top:319
+SELECT ts_headline('english', 'foo barbar', to_tsquery('english', 'foo'),
+  'StopSel=' || repeat('x', 32768));
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex abe02e095ca49a62
+@ec44228f21d46d20 sql 120 top:320
+SELECT ts_headline('english', 'foo barbar', to_tsquery('english', 'foo'),
+  'FragmentDelimiter=' || repeat('x', 32768));
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex c1c991114a4921f8
+@a769fdabeaac4003 sql 60 top:321
+CREATE TABLE test_tsquery (txtkeyword TEXT, txtsample TEXT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 428c94d55c0c6132
+@74fc1162321e5573 sql 30 top:322
+COPY  test_tsquery FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|30
+~lex 8e6ea3ff9b6c5f95
+@771a3bc41f143282 sql 52 top:323
+ALTER TABLE test_tsquery ADD COLUMN keyword tsquery;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a920b62f26dd4027
+@4c29e909b086adea sql 68 top:324
+UPDATE test_tsquery SET keyword = to_tsquery('english', txtkeyword);
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 64144684e1824b37
+@645e8927ca76220d sql 51 top:325
+ALTER TABLE test_tsquery ADD COLUMN sample tsquery;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex a8de2cd2224481cd
+@241310e5b279c72b sql 72 top:326
+UPDATE test_tsquery SET sample = to_tsquery('english', txtsample::text);
+=ok
+~by pg
+~stmts UPDATE|0|71
+~lex ee0add2b959a3f82
+@6c856dd101e2a0e4 sql 66 top:327
+SELECT COUNT(*) FROM test_tsquery WHERE keyword <  'new <-> york';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex b6c5f582d6e6d307
+@c9ca72480a143c4d sql 66 top:328
+SELECT COUNT(*) FROM test_tsquery WHERE keyword <= 'new <-> york';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 85176843ee63d042
+@fd41142323f2d31e sql 65 top:329
+SELECT COUNT(*) FROM test_tsquery WHERE keyword = 'new <-> york';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 582bd173d802af17
+@e7bde178ff3434a0 sql 66 top:330
+SELECT COUNT(*) FROM test_tsquery WHERE keyword >= 'new <-> york';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex af7e49fb83c61d17
+@e3ce7d2062e98088 sql 66 top:331
+SELECT COUNT(*) FROM test_tsquery WHERE keyword >  'new <-> york';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 190c6ae4b7789feb
+@bfdbe3268a2f1a73 sql 53 top:332
+CREATE UNIQUE INDEX bt_tsq ON test_tsquery (keyword);
+=ok
+~by pg
+~stmts CREATE INDEX|0|52
+~lex 110fc07ba63dfcc8
+@f23eec297a3beed9 sql 114 top:340
+SELECT ts_rewrite('foo & bar & qq & new & york',  'new & york'::tsquery, 'big & apple | nyc | new & york & city');
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 7c24fb2477f303f8
+@ab91b53925957bc8 sql 103 top:341
+SELECT ts_rewrite(ts_rewrite('new & !york ', 'york', '!jersey'),
+                  'jersey', 'mexico');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 638b169195fc56bb
+@54954bfc3ea516b2 sql 79 top:342
+SELECT ts_rewrite('moscow', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex f043c02ddf4cdc8e
+@41df0ce4bebd25d7 sql 40 nested:343
+SELECT keyword, sample FROM test_tsquery
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 53499fc7f1952478
+@aecfe65bcffad1cb sql 87 top:344
+SELECT ts_rewrite('moscow & hotel', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex ca4b8c26829f76d7
+@42ca0dd9a154a045 sql 104 top:346
+SELECT ts_rewrite('bar & qq & foo & (new <-> york)', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 650ba30ccce14dfc
+@ffd2ed17b49b5c78 sql 73 top:348
+SELECT ts_rewrite( 'moscow', 'SELECT keyword, sample FROM test_tsquery');
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex e3634a8edd84d2d2
+@a4b5403142922ead sql 81 top:350
+SELECT ts_rewrite( 'moscow & hotel', 'SELECT keyword, sample FROM test_tsquery');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex e570d588a7aebb59
+@4c45f914eedc5b15 sql 98 top:352
+SELECT ts_rewrite( 'bar & qq & foo & (new <-> york)', 'SELECT keyword, sample FROM test_tsquery');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex d94c6b4da75c22a3
+@12b5a12095ec325d sql 86 top:354
+SELECT ts_rewrite('1 & (2 <-> 3)', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 6248bab48e8a9276
+@b54d2042fffa80d4 sql 86 top:356
+SELECT ts_rewrite('1 & (2 <2> 3)', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex ef10e0f46a870e7b
+@6790b9229accff73 sql 94 top:358
+SELECT ts_rewrite('5 <-> (1 & (2 <-> 3))', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex f9c2891d38d83083
+@d9b7999a2efd41b5 sql 86 top:360
+SELECT ts_rewrite('5 <-> (6 | 8)', 'SELECT keyword, sample FROM test_tsquery'::text );
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 947d39a9ca9ec337
+@2215ff74917976bf sql 78 top:362
+SELECT ts_rewrite(to_tsquery('5 & (6 | 5)'), to_tsquery('5'), to_tsquery(''));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 396bd6fa65ae9ceb
+@6f230fc6e7f8ceab sql 69 top:363
+SELECT ts_rewrite(to_tsquery('!5'), to_tsquery('5'), to_tsquery(''));
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex ca38781205e98116
+@23eee65e5d36e43d sql 56 top:364
+SELECT keyword FROM test_tsquery WHERE keyword @> 'new';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 95a3970a1962aa5d
+@e03d904d7f7e3ea4 sql 59 top:365
+SELECT keyword FROM test_tsquery WHERE keyword @> 'moscow';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex c07ef99406426de8
+@ddf8c22902ccfbf2 sql 56 top:366
+SELECT keyword FROM test_tsquery WHERE keyword <@ 'new';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 87952869c72c4741
+@72e54fce24a55982 sql 59 top:367
+SELECT keyword FROM test_tsquery WHERE keyword <@ 'moscow';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 1afdef7d62195596
+@44761ba84b2f8ca4 sql 117 top:368
+SELECT ts_rewrite( query, 'SELECT keyword, sample FROM test_tsquery' ) FROM to_tsquery('english', 'moscow') AS query;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex bf106ae2e090ac5f
+@ab30eb9f83a0371e sql 125 top:370
+SELECT ts_rewrite( query, 'SELECT keyword, sample FROM test_tsquery' ) FROM to_tsquery('english', 'moscow & hotel') AS query;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 4bfa5194ccd5479b
+@658ba32bcb89d394 sql 142 top:372
+SELECT ts_rewrite( query, 'SELECT keyword, sample FROM test_tsquery' ) FROM to_tsquery('english', 'bar & qq & foo & (new <-> york)') AS query;
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex cf431fd58c48748e
+@887b47d7a787b600 sql 65 top:380
+CREATE INDEX qq ON test_tsquery USING gist (keyword tsquery_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex ffaa23e15fc53881
+@f1af393ce16f94e0 sql 68 top:398
+SELECT ts_rewrite(tsquery_phrase('foo', 'foo'), 'foo', 'bar | baz');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 961ac72b663f10ab
+@a88fecdb7d3c778c sql 96 top:399
+SELECT to_tsvector('foo bar') @@
+  ts_rewrite(tsquery_phrase('foo', 'foo'), 'foo', 'bar | baz');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex fffde93344293102
+@51be26e69db926bc sql 96 top:400
+SELECT to_tsvector('bar baz') @@
+  ts_rewrite(tsquery_phrase('foo', 'foo'), 'foo', 'bar | baz');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 1c70e067751dff01
+@1b9eae5f753a407e sql 38 top:402
+SET default_text_search_config=simple;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 55866b85cfc2ea4d
+@08d739989b620eda sql 37 top:403
+SELECT to_tsvector('SKIES My booKs');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex ad6f433a6961ed13
+@b2de2a6031dcbd00 sql 41 top:404
+SELECT plainto_tsquery('SKIES My booKs');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 095700ad555c8ccd
+@19e8b1ea900c2edc sql 40 top:405
+SELECT to_tsquery('SKIES & My | booKs');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 13a0756775e43128
+@be4a95b314330044 sql 39 top:406
+SET default_text_search_config=english;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 05525f7de7494949
+@136966fa2b78b0b4 sql 154 top:410
+CREATE TRIGGER tsvectorupdate
+BEFORE UPDATE OR INSERT ON test_tsvector
+FOR EACH ROW EXECUTE PROCEDURE tsvector_update_trigger(a, 'pg_catalog.english', t);
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|153
+~lex 3f9de5bb9bfdc086
+@5bcf0a33f4ce90f7 sql 71 top:411
+SELECT count(*) FROM test_tsvector WHERE a @@ to_tsquery('345&qwerty');
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex f33dec96654289c2
+@47ab6104a2b27641 sql 52 top:412
+INSERT INTO test_tsvector (t) VALUES ('345 qwerty');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex af47a8a23561d424
+@7025ac353696b4e6 sql 57 top:414
+UPDATE test_tsvector SET t = null WHERE t = '345 qwerty';
+=ok
+~by pg
+~stmts UPDATE|0|56
+~lex f902f190ea1bc7fc
+@c06265032eece034 sql 89 top:418
+explain (costs off)
+select * from test_tsquery, to_tsquery('new') q where txtsample @@ q;
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex ba092da0fe01b920
+@ec446186a7626dff sql 100 top:419
+explain (costs off)
+select * from test_tsquery, to_tsquery('english', 'new') q where txtsample @@ q;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 2950959db836693d
+@9340382a8157a0ca sql 41 top:420
+create temp table pendtest (ts tsvector);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex ba7a1534b1ba0aa5
+@989f4c43b7784592 sql 52 top:421
+create index pendtest_idx on pendtest using gin(ts);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex a6a1410cd28ace24
+@0f611f42e86bd065 sql 56 top:422
+insert into pendtest values (to_tsvector('Lore ipsam'));
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 55245dbfdc9da613
+@6e4cb6d1a4025830 sql 56 top:423
+insert into pendtest values (to_tsvector('Lore ipsum'));
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 827928ce48055151
+@432b54bd7070be25 sql 53 top:424
+select * from pendtest where 'ipsu:*'::tsquery @@ ts;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 1a47e7684509a339
+@0473e583b72d169a sql 53 top:425
+select * from pendtest where 'ipsa:*'::tsquery @@ ts;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c51ea3c1a3be3728
+@9b9ff8c005bf296b sql 52 top:426
+select * from pendtest where 'ips:*'::tsquery @@ ts;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 4c226181fffb95a5
+@af61fc2824cbb28f sql 52 top:427
+select * from pendtest where 'ipt:*'::tsquery @@ ts;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0dfc88a6acefdfce
+@23c3f14a9eb81b7a sql 52 top:428
+select * from pendtest where 'ipi:*'::tsquery @@ ts;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex b9ceb0175cb56d22
+@8e89332f0014fb66 sql 50 top:429
+create temp table phrase_index_test(fts tsvector);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 2a6748cb79076136
+@8230baa3065429d0 sql 73 top:430
+insert into phrase_index_test values ('A fat cat has just eaten a rat.');
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex f196e087d3ad3838
+@35eb21f324a64583 sql 97 top:431
+insert into phrase_index_test values (to_tsvector('english', 'A fat cat has just eaten a rat.'));
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex fec31e0784e8f90f
+@3a62240379ec96e4 sql 71 top:432
+create index phrase_index_test_idx on phrase_index_test using gin(fts);
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex f9b0db28de4cce63
+@80a1a45128fdae90 sql 84 top:434
+select * from phrase_index_test where fts @@ phraseto_tsquery('english', 'fat cat');
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 1c21216d0746825b
+@9b2ba0fe518a2d4a sql 64 top:436
+select websearch_to_tsquery('simple', 'I have a fat:*ABCD cat');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 97896c23cfb1d242
+@6f77d4f6a92935aa sql 59 top:437
+select websearch_to_tsquery('simple', 'orange:**AABBCCDD');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9e8cfdc316a6a35c
+@a2a1f3e73640d4b7 sql 60 top:438
+select websearch_to_tsquery('simple', 'fat:A!cat:B|rat:C<');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a22b5937f73d0b82
+@a3007fd126143234 sql 55 top:439
+select websearch_to_tsquery('simple', 'fat:A : cat:B');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 85129ab772155788
+@950e54333b686dc7 sql 49 top:440
+select websearch_to_tsquery('simple', 'fat*rat');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 45744fc4bd90eec4
+@5e8bd398faa6db04 sql 49 top:441
+select websearch_to_tsquery('simple', 'fat-rat');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex bab0573bec9244d9
+@7a5e171b798e5ab2 sql 49 top:442
+select websearch_to_tsquery('simple', 'fat_rat');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 8a2af2e25a994654
+@4ba42e9ea052b88c sql 51 top:443
+select websearch_to_tsquery('simple', 'abc : def');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex ff4c8ea04cc11097
+@4110291e747c5d34 sql 49 top:444
+select websearch_to_tsquery('simple', 'abc:def');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 9ece6bc0723e035c
+@aa01d28cfc209351 sql 47 top:445
+select websearch_to_tsquery('simple', 'a:::b');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex db1f21df127da7eb
+@3da721ac95ac4f7d sql 47 top:446
+select websearch_to_tsquery('simple', 'abc:d');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 366f3f70b1bffdfa
+@f9a0b37992c087ce sql 43 top:447
+select websearch_to_tsquery('simple', ':');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 4bcfd20809553578
+@a07a0b0eabc69676 sql 51 top:448
+select websearch_to_tsquery('simple', 'abc & def');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f58981406f09b28e
+@5607b971e3e7c898 sql 51 top:449
+select websearch_to_tsquery('simple', 'abc | def');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex da3caf82c0113843
+@4d0097681e2e2d2c sql 53 top:450
+select websearch_to_tsquery('simple', 'abc <-> def');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d4eb27769def7ad3
+@6088475bd1519ae7 sql 59 top:451
+select websearch_to_tsquery('simple', 'abc (pg or class)');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 66fbf519ad27f319
+@daa25a5db06691d4 sql 66 top:452
+select websearch_to_tsquery('simple', '(foo bar) or (ding dong)');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 109296b57097b9cc
+@fd5a4edf15213604 sql 66 top:453
+select websearch_to_tsquery('english', 'My brand new smartphone');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex aa499bdfaf93bce2
+@f1e04755663e6689 sql 68 top:454
+select websearch_to_tsquery('english', 'My brand "new smartphone"');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 97f3180e9a465fd3
+@dd1e35a2e9604e18 sql 69 top:455
+select websearch_to_tsquery('english', 'My brand "new -smartphone"');
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 043264dca09fc088
+@b7a1f20c34083fba sql 52 top:456
+select websearch_to_tsquery('simple', 'cat or rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex c9f88ab99456a17c
+@a74c54d8ac48340a sql 52 top:457
+select websearch_to_tsquery('simple', 'cat OR rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9a1a69537db568d9
+@1bc2ddb3789fcbeb sql 54 top:458
+select websearch_to_tsquery('simple', 'cat "OR" rat');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex d6ccd883e9307bf8
+@73b09f5683889a9a sql 48 top:459
+select websearch_to_tsquery('simple', 'cat OR');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 212efb55ceef24f6
+@2a87f0503d6dac58 sql 48 top:460
+select websearch_to_tsquery('simple', 'OR rat');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9bf09da9c7d3ed4c
+@87642f4183084bcc sql 58 top:461
+select websearch_to_tsquery('simple', '"fat cat OR rat"');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 6ce24dc6b1203e3f
+@6ad2c409abf5b521 sql 57 top:462
+select websearch_to_tsquery('simple', 'fat (cat OR rat');
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 88aae75394a555c9
+@5f656bf54847d7e1 sql 50 top:463
+select websearch_to_tsquery('simple', 'or OR or');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex c192ceaddf38d25f
+@4c1c60d2f6580ca0 sql 62 top:464
+select websearch_to_tsquery('simple', '"fat cat"or"fat rat"');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 1b1d1a62af5dfae8
+@615ecfef97981bfd sql 52 top:465
+select websearch_to_tsquery('simple', 'fat or(rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d6619605ac58dac6
+@12e017e9ddb52d54 sql 52 top:466
+select websearch_to_tsquery('simple', 'fat or)rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e8fe04cfc8843444
+@ec83f5546b0d696a sql 52 top:467
+select websearch_to_tsquery('simple', 'fat or&rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex ebcbc57376bea8f8
+@77736054a09370f3 sql 52 top:468
+select websearch_to_tsquery('simple', 'fat or|rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex bb60f285410531f3
+@c797fa9f2ac4dd1e sql 52 top:469
+select websearch_to_tsquery('simple', 'fat or!rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 78fb59f84e9c6409
+@0f3f83471eb38272 sql 52 top:470
+select websearch_to_tsquery('simple', 'fat or<rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9f03717e22df1100
+@d5952d98fcaf0f10 sql 52 top:471
+select websearch_to_tsquery('simple', 'fat or>rat');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 2e15d3e4c6fc8099
+@955d1a24afe44390 sql 49 top:472
+select websearch_to_tsquery('simple', 'fat or ');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 1d2d1cd4d5bc33a2
+@373b04865fa7b6f5 sql 52 top:473
+select websearch_to_tsquery('simple', 'abc orange');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 670d90f3bc2241f1
+@eeb0c91dc0572627 sql 52 top:474
+select websearch_to_tsquery('simple', 'abc OR1234');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 64d43ca5d78066a6
+@f34b56e43052422e sql 52 top:475
+select websearch_to_tsquery('simple', 'abc or-abc');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 403b75f4cbb9cf97
+@13d37a42f6d8ef2a sql 52 top:476
+select websearch_to_tsquery('simple', 'abc OR_abc');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e2d56948a846ec60
+@92d9f6eaac217a93 sql 55 top:477
+select websearch_to_tsquery('english', '"pg_class pg');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex cf259e9511eb2767
+@71b4d2dcd5adb315 sql 55 top:478
+select websearch_to_tsquery('english', 'pg_class pg"');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 2639bc4ad63a3106
+@dd233dab7cb6ece0 sql 56 top:479
+select websearch_to_tsquery('english', '"pg_class pg"');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 594092864139cb48
+@333c17b672f5ac65 sql 58 top:480
+select websearch_to_tsquery('english', '"pg_class : pg"');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 1993b1ad03682252
+@2ca6a1de124f837b sql 60 top:481
+select websearch_to_tsquery('english', 'abc "pg_class pg"');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 7562d7b4bc1053c2
+@ed56873aabccbb9f sql 60 top:482
+select websearch_to_tsquery('english', '"pg_class pg" def');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 08a6c31c7660a214
+@783583f7e80da1e7 sql 67 top:483
+select websearch_to_tsquery('english', 'abc "pg pg_class pg" def');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 418f90f4b62e0fab
+@c43d9a89ab73f885 sql 67 top:484
+select websearch_to_tsquery('english', ' or "pg pg_class pg" or ');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex ef3baf55eb04a7eb
+@aa9c8ed7460fcb99 sql 61 top:485
+select websearch_to_tsquery('english', '""pg pg_class pg""');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e179ed6a9d7b3cb1
+@ecccc2e6ee6fd77f sql 56 top:486
+select websearch_to_tsquery('english', 'abc """"" def');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex bc503ccff70d1499
+@a635d429399afa59 sql 57 top:487
+select websearch_to_tsquery('english', 'cat -"fat rat"');
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 0228aca497edaf7f
+@12cb023072996a17 sql 64 top:488
+select websearch_to_tsquery('english', 'cat -"fat rat" cheese');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 0eec32de06ca30ac
+@aed8fa21c3dcb055 sql 54 top:489
+select websearch_to_tsquery('english', 'abc "def -"');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex d617fd1b51eda874
+@92d6caeac724737a sql 54 top:490
+select websearch_to_tsquery('english', 'abc "def :"');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex fd5a2f5fb7e291fc
+@39ba45dbb54b5d08 sql 77 top:491
+select websearch_to_tsquery('english', '"A fat cat" has just eaten a -rat.');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 9c25c867e88ed571
+@23ebfc26764478ea sql 78 top:492
+select websearch_to_tsquery('english', '"A fat cat" has just eaten OR !rat.');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 7b36ba0d1e3ba6c9
+@ed0d852040f8f941 sql 80 top:493
+select websearch_to_tsquery('english', '"A fat cat" has just (+eaten OR -rat)');
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex cd117c2547e51d97
+@41f1e4fe5be258b5 sql 59 top:494
+select websearch_to_tsquery('english', 'this is ----fine');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex ffab0cd04466b952
+@00f7192056d02dfc sql 96 top:495
+select websearch_to_tsquery('english', '(()) )))) this ||| is && -fine, "dear friend" OR good');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex e2e190f055df93c0
+@5f5fda7f1f968a3f sql 75 top:496
+select websearch_to_tsquery('english', 'an old <-> cat " is fine &&& too');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 9549014bc0586dea
+@c8ed62300f4d848a sql 61 top:497
+select websearch_to_tsquery('english', '"A the" OR just on');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e7f10c8f4db2c299
+@6e7830253f528262 sql 64 top:498
+select websearch_to_tsquery('english', '"a fat cat" ate a rat');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 374ac6aa42c771fa
+@79842cec5bd242a6 sql 114 top:499
+select to_tsvector('english', 'A fat cat ate a rat') @@
+	websearch_to_tsquery('english', '"a fat cat" ate a rat');
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 4bf3098d1466d73d
+@4fef6913341f9a43 sql 119 top:500
+select to_tsvector('english', 'A fat grey cat ate a rat') @@
+	websearch_to_tsquery('english', '"a fat cat" ate a rat');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 15a692f5a3c3b278
+@4a55ff2071c648bb sql 34 top:501
+select websearch_to_tsquery('''');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6bc1d2b41b215579
+@89dad5e3dae7cf2f sql 46 top:502
+select websearch_to_tsquery('''abc''''def''');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f06699d441419ba7
+@298ea4f8cab58edb sql 36 top:503
+select websearch_to_tsquery('\abc');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex ae597c07a6c716be
+@7f720aba5f36cf6d sql 33 top:504
+select websearch_to_tsquery('\');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 4c4c80f8a64d2470

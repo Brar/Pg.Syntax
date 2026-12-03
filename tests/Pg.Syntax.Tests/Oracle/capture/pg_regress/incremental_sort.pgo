@@ -1,0 +1,854 @@
+#pgo v1 source=capture:pg_regress/incremental_sort
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ed9406c0db865390 sql 99 top:1
+explain (costs off)
+select * from (select * from tenk1 order by four) t order by four, ten
+limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 245543e2caa9cfc9
+@69bfe87a7fe177e5 sql 22 top:2
+set work_mem to '2MB';
+=ok
+~by pg
+~stmts SET|0|21
+~lex 34082f7095025095
+@57db8f12ee79edb2 sql 91 top:3
+explain (costs off)
+select * from (select * from tenk1 order by four) t order by four, ten;
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 332e32085ecec5f0
+@ea1710a78b18d5c4 sql 37 top:5
+create table t(a integer, b integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 05da77ecca0ae045
+@dbd93307042e7a28 sql 359 top:6
+create or replace function explain_analyze_without_memory(query text)
+returns table (out_line text) language plpgsql
+as
+$$
+declare
+  line text;
+begin
+  for line in
+    execute 'explain (analyze, costs off, summary off, timing off, buffers off) ' || query
+  loop
+    out_line := regexp_replace(line, '\d+kB', 'NNkB', 'g');
+    return next;
+  end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|358
+~lex f090e75d148d60dc
+@3a273657e8c74363 expr 78 nested:8
+'explain (analyze, costs off, summary off, timing off, buffers off) ' || query
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 4f55c3c999e192a5
+@6e9e36e91c8601d3 assign1 54 nested:9
+out_line := regexp_replace(line, '\d+kB', 'NNkB', 'g')
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a1c058047bf18a1e
+@1cdb1467f6e88eaa sql 1123 top:10
+create or replace function explain_analyze_inc_sort_nodes(query text)
+returns jsonb language plpgsql
+as
+$$
+declare
+  elements jsonb;
+  element jsonb;
+  matching_nodes jsonb := '[]'::jsonb;
+begin
+  execute 'explain (analyze, costs off, summary off, timing off, buffers off, format ''json'') ' || query into strict elements;
+  while jsonb_array_length(elements) > 0 loop
+    element := elements->0;
+    elements := elements - 0;
+    case jsonb_typeof(element)
+    when 'array' then
+      if jsonb_array_length(element) > 0 then
+        elements := elements || element;
+      end if;
+    when 'object' then
+      if element ? 'Plan' then
+        elements := elements || jsonb_build_array(element->'Plan');
+        element := element - 'Plan';
+      else
+        if element ? 'Plans' then
+          elements := elements || jsonb_build_array(element->'Plans');
+          element := element - 'Plans';
+        end if;
+        if (element->>'Node Type')::text = 'Incremental Sort' then
+          matching_nodes := matching_nodes || element;
+        end if;
+      end if;
+    end case;
+  end loop;
+  return matching_nodes;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1122
+~lex 62022c1dbfd6c2b1
+@d3636556b8b532f1 type 5 nested:11
+jsonb
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 7e0d19d232f855ea
+@092fcede23133357 type 6 nested:13
+jsonb 
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex e3a033d20045911e
+@f6da85cb5cbbd6b4 expr 11 nested:14
+'[]'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex d101fa7b8a3f13e2
+@2b167230f16df66a expr 95 nested:15
+'explain (analyze, costs off, summary off, timing off, buffers off, format ''json'') ' || query
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex a7f43da2cbbd9d48
+@6ee89179e7cfbd13 expr 32 nested:16
+jsonb_array_length(elements) > 0
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 22e695bffe95fae7
+@bc631798f0210261 assign1 22 nested:17
+element := elements->0
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 03611a6e3d569ae1
+@a9be704e51a319c4 assign1 24 nested:18
+elements := elements - 0
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 05162dd466031009
+@7c927c42d0112684 expr 21 nested:19
+jsonb_typeof(element)
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex cbd5737c84e93737
+@3a9bde02c04a2033 expr 7 nested:20
+'array'
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex eaee88ec1260859f
+@bb57d472cc035636 expr 31 nested:21
+jsonb_array_length(element) > 0
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 275373975dc5e920
+@a97b9dc41adf46bf assign1 31 nested:22
+elements := elements || element
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 98d64326255adafe
+@832a7ecbcf59beea expr 8 nested:23
+'object'
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 12dc55feeb151463
+@75b4098ba73381c2 expr 16 nested:24
+element ? 'Plan'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex f01d6bde7d88ce6b
+@30a5cdf03562bbf0 assign1 58 nested:25
+elements := elements || jsonb_build_array(element->'Plan')
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex b43fddbabf7dceda
+@1d1b3701be41ac44 assign1 27 nested:26
+element := element - 'Plan'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 3707ac3bcab9c9f6
+@1e35a0b56cfcaaf6 expr 17 nested:27
+element ? 'Plans'
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 10832fed4f02d7fc
+@910bb8af9bf38956 assign1 59 nested:28
+elements := elements || jsonb_build_array(element->'Plans')
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e88c4a950bdbe1ca
+@245fbc4398e29710 assign1 28 nested:29
+element := element - 'Plans'
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 3d39143aafa0909d
+@850a333e2e9e00c4 expr 50 nested:30
+(element->>'Node Type')::text = 'Incremental Sort'
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex cfc57df377c82bcc
+@fef69e64b803aec6 assign1 43 nested:31
+matching_nodes := matching_nodes || element
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex ab077dce9f64b9de
+@7ba7e8ef1db8571a sql 807 top:32
+create or replace function explain_analyze_inc_sort_nodes_without_memory(query text)
+returns jsonb language plpgsql
+as
+$$
+declare
+  nodes jsonb := '[]'::jsonb;
+  node jsonb;
+  group_key text;
+  space_key text;
+begin
+  for node in select * from jsonb_array_elements(explain_analyze_inc_sort_nodes(query)) t loop
+    for group_key in select unnest(array['Full-sort Groups', 'Pre-sorted Groups']::text[]) t loop
+      for space_key in select unnest(array['Sort Space Memory', 'Sort Space Disk']::text[]) t loop
+        node := jsonb_set(node, array[group_key, space_key, 'Average Sort Space Used'], '"NN"', false);
+        node := jsonb_set(node, array[group_key, space_key, 'Peak Sort Space Used'], '"NN"', false);
+      end loop;
+    end loop;
+    nodes := nodes || node;
+  end loop;
+  return nodes;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|806
+~lex c316175506bc69d0
+@edc4228da78ac1b0 sql 75 nested:38
+select * from jsonb_array_elements(explain_analyze_inc_sort_nodes(query)) t
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 5bac5544e8c180ed
+@d878f36064ce3442 sql 71 nested:39
+select unnest(array['Full-sort Groups', 'Pre-sorted Groups']::text[]) t
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 51d96ade3ad7ccb1
+@90d07b720bd7571c sql 70 nested:40
+select unnest(array['Sort Space Memory', 'Sort Space Disk']::text[]) t
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 34dc87afafa21d52
+@96f85167d9aba3d2 assign1 94 nested:41
+node := jsonb_set(node, array[group_key, space_key, 'Average Sort Space Used'], '"NN"', false)
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 90f3896a9b9a2167
+@2ff132a1c770d3c1 assign1 91 nested:42
+node := jsonb_set(node, array[group_key, space_key, 'Peak Sort Space Used'], '"NN"', false)
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b65c33a3bb584598
+@6efb2a300957b034 assign1 22 nested:43
+nodes := nodes || node
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 022debadc2eac605
+@df5f4f6ca7d95fdd sql 832 top:44
+create or replace function explain_analyze_inc_sort_nodes_verify_invariants(query text)
+returns bool language plpgsql
+as
+$$
+declare
+  node jsonb;
+  group_stats jsonb;
+  group_key text;
+  space_key text;
+begin
+  for node in select * from jsonb_array_elements(explain_analyze_inc_sort_nodes(query)) t loop
+    for group_key in select unnest(array['Full-sort Groups', 'Pre-sorted Groups']::text[]) t loop
+      group_stats := node->group_key;
+      for space_key in select unnest(array['Sort Space Memory', 'Sort Space Disk']::text[]) t loop
+        if (group_stats->space_key->'Peak Sort Space Used')::bigint < (group_stats->space_key->'Peak Sort Space Used')::bigint then
+          raise exception '% has invalid max space < average space', group_key;
+        end if;
+      end loop;
+    end loop;
+  end loop;
+  return true;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|831
+~lex 2a5da13e930cf9df
+@3183525c45dc17af assign1 30 nested:51
+group_stats := node->group_key
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 330c71b52ae1b797
+@976d6cf0f3a7d70f expr 115 nested:53
+(group_stats->space_key->'Peak Sort Space Used')::bigint < (group_stats->space_key->'Peak Sort Space Used')::bigint
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex dd6d964cdd0c535a
+@c317df262781087c expr 9 nested:54
+group_key
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex daebb1cd48d23ce8
+@d3059585405c2cf4 sql 78 top:56
+insert into t(a, b) select i/100 + 1, i + 1 from generate_series(0, 999) n(i);
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex a18cad4ee42b7297
+@c1a826204697e7d8 sql 10 top:57
+analyze t;
+=ok
+~by pg
+~stmts ANALYZE|0|9
+~lex eafe3ba562117700
+@6704bcc69e427573 sql 88 top:58
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 31;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex fc0cf3d2a8929ab6
+@c04ed4d8030676cc sql 68 top:59
+select * from (select * from t order by a) s order by a, b limit 31;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex c9a2e535a8e2a410
+@3f09b100c1b105a0 sql 88 top:60
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 32;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 698d69d4ad6d9a36
+@d6c4964d39ae9eb1 sql 68 top:61
+select * from (select * from t order by a) s order by a, b limit 32;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a7e7b1862f19d9a6
+@f62d2c98ef993033 sql 88 top:62
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 33;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 221b4dd071525526
+@987f55cd036bb154 sql 68 top:63
+select * from (select * from t order by a) s order by a, b limit 33;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex de9ac0a3778adf79
+@11e471a92fdd75b6 sql 88 top:64
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 65;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex d97824ed690dca5d
+@d8e22090e31ff640 sql 68 top:65
+select * from (select * from t order by a) s order by a, b limit 65;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ed4e6f0990b2823a
+@d250a2f4ceee90ae sql 88 top:66
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 66;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex c556982e04b0de96
+@9bdd2c5ab1ee7264 sql 68 top:67
+select * from (select * from t order by a) s order by a, b limit 66;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 1248ce1fc19a7f50
+@bd2e48a4783910d4 sql 14 top:68
+delete from t;
+=ok
+~by pg
+~stmts DELETE|0|13
+~lex 219f738bae512653
+@9d5204d1a403459c sql 77 top:69
+insert into t(a, b) select i/50 + 1, i + 1 from generate_series(0, 999) n(i);
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex d7fe2a7ee87955cd
+@2967234b51436014 sql 88 top:71
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 55;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex cfb02692a147ad72
+@528eddecd21b0fff sql 68 top:72
+select * from (select * from t order by a) s order by a, b limit 55;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex f7b6c84fef31a375
+@d22c8c3ffa57deea sql 109 top:73
+select explain_analyze_without_memory('select * from (select * from t order by a) s order by a, b limit 55');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 88756838ea8bd722
+@9536989800b69455 sql 134 nested:76
+explain (analyze, costs off, summary off, timing off, buffers off) select * from (select * from t order by a) s order by a, b limit 55
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 75a7798a5fec2e7d
+@948cd89e8f54adc9 sql 138 top:78
+select jsonb_pretty(explain_analyze_inc_sort_nodes_without_memory('select * from (select * from t order by a) s order by a, b limit 55'));
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex a538c38f3c0c0961
+@3c891f5dd0e403fc sql 149 nested:90
+explain (analyze, costs off, summary off, timing off, buffers off, format 'json') select * from (select * from t order by a) s order by a, b limit 55
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex e9ea7dafcf47c4b6
+@4c0cadc04d0b2dce expr 35 nested:95
+"__Case__Variable_6__" IN ('array')
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex e62b00dcabbb650b
+@a6e777d2a6850562 expr 36 nested:96
+"__Case__Variable_6__" IN ('object')
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 4eb56cb94f0edacb
+@ab7a9c4539d244ec sql 127 top:112
+select explain_analyze_inc_sort_nodes_verify_invariants('select * from (select * from t order by a) s order by a, b limit 55');
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 7862b95eb03958d2
+@fc9b8d6c32b349db sql 101 top:125
+insert into t(a, b) select (case when i < 5 then i else 9 end), i from generate_series(1, 1000) n(i);
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 79ac8a31ff0d884f
+@00dd6807758a2318 sql 88 top:127
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 70;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex b6060ba216161493
+@6b48dab3fe833013 sql 68 top:128
+select * from (select * from t order by a) s order by a, b limit 70;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 36bd0479c2f11d82
+@6976910be40869c9 sql 87 top:129
+explain (costs off) select * from (select * from t order by a) s order by a, b limit 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 2fe7da75321d3ee4
+@d75a7ed1afc9d8ad sql 67 top:130
+select * from (select * from t order by a) s order by a, b limit 5;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex d8019da4263393ac
+@eff8ab07e0d6de75 sql 32 top:132
+set local enable_hashjoin = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 49c4f66f53b0cc24
+@f2656afa810b8398 sql 33 top:133
+set local enable_mergejoin = off;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 6b58acfa69876104
+@7c66c3cb70ad781a sql 32 top:134
+set local enable_material = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 3197258289080e6f
+@76d624ee822bacd2 sql 142 top:136
+explain (costs off) select * from t left join (select * from (select * from t order by a) v order by a, b) s on s.a = t.a where t.a in (1, 2);
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex c298726c7dd1eb60
+@c3c469168c54d9be sql 122 top:137
+select * from t left join (select * from (select * from t order by a) v order by a, b) s on s.a = t.a where t.a in (1, 2);
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex e4e41722e9b1bcb0
+@667ede35441a62fd sql 109 top:139
+select explain_analyze_without_memory('select * from (select * from t order by a) s order by a, b limit 70');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 3e23e27fe428c822
+@e8c00dc6570be176 sql 134 nested:140
+explain (analyze, costs off, summary off, timing off, buffers off) select * from (select * from t order by a) s order by a, b limit 70
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex ba029174ad955598
+@45f3f272f221caa1 sql 138 top:141
+select jsonb_pretty(explain_analyze_inc_sort_nodes_without_memory('select * from (select * from t order by a) s order by a, b limit 70'));
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex d0702cd1d7bc3c27
+@e4f1db4a7fe36115 sql 149 nested:142
+explain (analyze, costs off, summary off, timing off, buffers off, format 'json') select * from (select * from t order by a) s order by a, b limit 70
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex de6835587a9e24ca
+@76b523279d9398d4 sql 127 top:143
+select explain_analyze_inc_sort_nodes_verify_invariants('select * from (select * from t order by a) s order by a, b limit 70');
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 1acfc9d077321334
+@6333db618e3c1f7d sql 72 top:146
+insert into t(a, b) select i / 10, i from generate_series(1, 1000) n(i);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 9fc54d77eb7c6fea
+@4f54f769791125b8 sql 67 top:159
+insert into t(a, b) select i, i from generate_series(1, 1000) n(i);
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex 1a3a017cb06a8bb6
+@aca285fb946c1702 sql 13 top:172
+drop table t;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 2c5a599346974a96
+@b16c60c3e6c3458b sql 41 top:173
+set min_parallel_table_scan_size = '1kB';
+=ok
+~by pg
+~stmts SET|0|40
+~lex 11fbcdc35a1364a0
+@4b0d0d67c845368c sql 41 top:174
+set min_parallel_index_scan_size = '1kB';
+=ok
+~by pg
+~stmts SET|0|40
+~lex 6b32e908ae26500f
+@ed934effa2ccb90f sql 28 top:175
+set parallel_setup_cost = 0;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 276ddf53f827ef44
+@b8b1bec52c4e0602 sql 28 top:176
+set parallel_tuple_cost = 0;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 4dcfb85cac10101c
+@0671f20dd2967ba7 sql 37 top:178
+create table t (a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 32149949adf214d5
+@2749dd8eb4ed4b21 sql 78 top:179
+insert into t select mod(i,10),mod(i,10),i from generate_series(1,10000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 4b5247f0bed8225a
+@0cc92a7e2bcf4f20 sql 22 top:180
+create index on t (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|21
+~lex 2c32a260391d20a6
+@760ab4c312ada469 sql 34 top:182
+set enable_incremental_sort = off;
+=ok
+~by pg
+~stmts SET|0|33
+~lex 36442e725df539ae
+@d8d13aa92bb7b437 sql 81 top:183
+explain (costs off) select a,b,sum(c) from t group by 1,2 order by 1,2,3 limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 6f01488cb1c78c19
+@0404aa525a440848 sql 33 top:184
+set enable_incremental_sort = on;
+=ok
+~by pg
+~stmts SET|0|32
+~lex fa90f95c011c3b17
+@16a6af74e60bf641 sql 26 top:186
+set enable_hashagg to off;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 05837fce7f5cb39f
+@ce8c966b071059ca sql 71 top:187
+explain (costs off) select * from t union select * from t order by 1,3;
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 036a06fac06f1ae9
+@2c5746c8ce9e2bf6 sql 47 top:188
+explain (costs off) select distinct a,b from t;
+=ok
+~by pg
+~stmts EXPLAIN|0|46
+~lex 759d5c3e92dfe3cb
+@2faf285a23509469 sql 23 top:190
+set enable_hashagg=off;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 27306ff0636869a5
+@508fdaa2a6e4de61 sql 37 top:196
+set min_parallel_index_scan_size = 0;
+=ok
+~by pg
+~stmts SET|0|36
+~lex 1f39675211a33c10
+@d6b7d3aff097147d sql 138 top:197
+explain (costs off) select distinct sub.unique1, stringu1
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub;
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex 73f96b23c22d64d8
+@c9ff514413bb0ea9 sql 143 top:198
+explain (costs off) select sub.unique1, stringu1
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub
+order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex e1076938e0b46972
+@6861313169fba6b7 sql 143 top:199
+explain (costs off) select distinct sub.unique1, md5(stringu1)
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex 984a19b50d0d2d3e
+@c2ca83854e8ca78e sql 148 top:200
+explain (costs off) select sub.unique1, md5(stringu1)
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub
+order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 6dcdbdbc2f794c61
+@c1e9974e92313be4 sql 150 top:201
+explain (costs off) select count(*)
+from tenk1 t1
+join tenk1 t2 on t1.unique1 = t2.unique2
+join tenk1 t3 on t2.unique1 = t3.unique1
+order by count(*);
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex 20e6108a7b1ff186
+@e25613e1a0746838 sql 150 top:202
+explain (costs off) select distinct
+  unique1,
+  (select t.unique1 from tenk1 where tenk1.unique1 = t.unique1)
+from tenk1 t, generate_series(1, 1000);
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex e5db3981349cd37f
+@f9127cab13f7ab40 sql 155 top:203
+explain (costs off) select
+  unique1,
+  (select t.unique1 from tenk1 where tenk1.unique1 = t.unique1)
+from tenk1 t, generate_series(1, 1000)
+order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex cf79626a273ce654
+@ee6927c474b5c581 sql 156 top:204
+explain (costs off) select distinct sub.unique1, stringu1 || random()::text
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 8ada2a70d897de5c
+@41154fbee9dc3f7e sql 161 top:205
+explain (costs off) select sub.unique1, stringu1 || random()::text
+from tenk1, lateral (select tenk1.unique1 from generate_series(1, 1000)) as sub
+order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 280ff44b2e42b550
+@9914fec17a708be7 sql 21 top:206
+reset enable_hashagg;
+=ok
+~by pg
+~stmts RESET|0|20
+~lex 4abeb02afa0768d4
+@714c20c8cfc54247 sql 30 top:208
+reset enable_incremental_sort;
+=ok
+~by pg
+~stmts RESET|0|29
+~lex 6f865dd3e0a89ae4
+@40be79b198fc7d74 sql 35 top:212
+reset min_parallel_index_scan_size;
+=ok
+~by pg
+~stmts RESET|0|34
+~lex 418c29352b435251
+@ba5c05fad50e733b sql 42 top:213
+create table point_table (a point, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 1016fa5affc7a504
+@119c3a11ec943633 sql 60 top:214
+create index point_table_a_idx on point_table using gist(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex 7801cb21cec71310
+@acc13a8c7dec1219 sql 98 top:215
+explain (costs off) select a, b, a <-> point(5, 5) dist from point_table order by dist, b limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex e7b6b6ce4530ace6
+@52ed4bec74c1ea0b sql 103 top:216
+explain (costs off) select a, b, a <-> point(5, 5) dist from point_table order by dist, b desc limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 3e8544186ba6b870
+@70dc76c24474cbd0 sql 163 top:217
+explain (costs off)
+select * from
+  (select * from tenk1 order by four) t1 join tenk1 t2 on t1.four = t2.four and t1.two = t2.two
+order by t1.four, t1.two limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|162
+~lex c89ee77ea4c8c3e7
+@ebc16891ed1f028b sql 59 top:218
+create table prt_tbl (a int, b int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 45364f53b69294c4
+@86237e58071ce891 sql 73 top:219
+create table prt_tbl_1 partition of prt_tbl for values from (0) to (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex e99a19b9fde170c7
+@faca33def9fd3730 sql 75 top:220
+create table prt_tbl_2 partition of prt_tbl for values from (100) to (200);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex cd2ce74b4c0ec9fe
+@637891cf30a1d02d sql 66 top:221
+insert into prt_tbl select i%200, i from generate_series(1,1000)i;
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 34a473112da9a797
+@89f112df1a5d7a0c sql 29 top:222
+create index on prt_tbl_1(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|28
+~lex db1c1866cbfa2616
+@4f3112b9d76e8a06 sql 32 top:223
+create index on prt_tbl_2(a, b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|31
+~lex 56f18ce26550f9c3
+@3c5d4ae57d3b51eb sql 16 top:224
+analyze prt_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex def25cf69ffb4d0a
+@0b14c0a4f22ae3f2 sql 56 top:227
+explain (costs off) select * from prt_tbl order by a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 9d9c46ae090b2d58
+@b86ca34b40abf239 sql 92 top:228
+explain (costs off) select * from prt_tbl_1 union all select * from prt_tbl_2 order by a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 63a4cdf19228b4c3
+@2ec2f088a9b1b78f sql 19 top:231
+drop table prt_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex ea3dc8c8388adf2f

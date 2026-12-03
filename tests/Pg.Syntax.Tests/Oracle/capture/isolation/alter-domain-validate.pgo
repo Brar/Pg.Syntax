@@ -1,0 +1,82 @@
+#pgo v1 source=capture:isolation/alter-domain-validate
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@af02ada59844aebe sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176616,176617,176618}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex d41ef655bdea2b38
+@db02e2ecb896d0cd sql 115 control connection top:2
+
+	CREATE DOMAIN alter_domain_validate_d AS int;
+	CREATE TABLE alter_domain_validate_t (a alter_domain_validate_d);
+
+=ok
+~by pg
+~stmts CREATE DOMAIN|2|46;CREATE TABLE|49|113
+~lex e7ca40107d0f77cf
+@fa05166256b01ae0 sql 76 control connection top:3
+
+	DROP TABLE alter_domain_validate_t;
+	DROP DOMAIN alter_domain_validate_d;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|36;DROP DOMAIN|39|74
+~lex d2699306e59f6863
+@02d7ce71660f9f96 sql 51 s1 top:1
+DO $$ BEGIN PERFORM pg_advisory_lock(8888); END $$;
+=ok
+~by pg
+~stmts DO|0|50
+~lex a7715d88de1a5337
+@4fa17e27ed497f4c sql 29 s1 nested:2
+SELECT pg_advisory_lock(8888)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 94c77f796fd9d52f
+@82fec23d1cf1201a sql 53 s1 top:4
+DO $$ BEGIN PERFORM pg_advisory_unlock(8888); END $$;
+=ok
+~by pg
+~stmts DO|0|52
+~lex 2fd03de5f09fab56
+@0192fc01af220f96 sql 31 s1 nested:5
+SELECT pg_advisory_unlock(8888)
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 66e6e3e38985fd2f
+@f1c7c96bf27f3459 sql 141 s2 top:1
+WITH wait AS MATERIALIZED (SELECT pg_advisory_lock(8888)) INSERT INTO alter_domain_validate_t SELECT (-1)::alter_domain_validate_d FROM wait;
+=ok
+~by pg
+~stmts INSERT|0|140
+~lex fa118dce5ac3b013
+@0d9fb4ce8bbc377c sql 108 s3 top:1
+ALTER DOMAIN alter_domain_validate_d ADD CONSTRAINT alter_domain_validate_d_pos CHECK (VALUE > 0) NOT VALID;
+=ok
+~by pg
+~stmts ALTER DOMAIN|0|107
+~lex d8e07b338b5b15fe
+@96a3f55abb018218 sql 85 s3 top:2
+ALTER DOMAIN alter_domain_validate_d VALIDATE CONSTRAINT alter_domain_validate_d_pos;
+=ok
+~by pg
+~stmts ALTER DOMAIN|0|84
+~lex 4a0219af5ff6a710
+@d36c015bb4d43b27 sql 85 s3 top:3
+SELECT convalidated FROM pg_constraint WHERE conname = 'alter_domain_validate_d_pos';
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 303aec717eb9d79b
+@b5a9b627c318f645 sql 45 s3 top:4
+SELECT count(*) FROM alter_domain_validate_t;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex f927e5405a0eafcf

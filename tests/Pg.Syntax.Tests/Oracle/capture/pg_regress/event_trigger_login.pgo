@@ -1,0 +1,75 @@
+#pgo v1 source=capture:pg_regress/event_trigger_login
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b218902a63e5bd21 sql 46 top:1
+CREATE TABLE user_logins(id serial, who text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex e92e81ba585aff15
+@e871846a44a7cf68 sql 38 top:2
+GRANT SELECT ON user_logins TO public;
+=ok
+~by pg
+~stmts GRANT|0|37
+~lex 9ca666cb2621d74b
+@9f1011839fa96d51 sql 181 top:3
+CREATE FUNCTION on_login_proc() RETURNS event_trigger AS $$
+BEGIN
+  INSERT INTO user_logins (who) VALUES (SESSION_USER);
+  RAISE NOTICE 'You are welcome!';
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex 31516b60c2d0ff67
+@9f4b8ed65a1c232c sql 51 nested:4
+INSERT INTO user_logins (who) VALUES (SESSION_USER)
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 68d75ea26348e325
+@61e5fdb458848cf2 sql 81 top:5
+CREATE EVENT TRIGGER on_login_trigger ON login EXECUTE PROCEDURE on_login_proc();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|80
+~lex 85decf5d5f68e72b
+@421366d6c922b5d1 sql 51 top:6
+ALTER EVENT TRIGGER on_login_trigger ENABLE ALWAYS;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|50
+~lex 9eae7b055592dea5
+@e1fed61a3a21749b sql 33 top:8
+SELECT COUNT(*) FROM user_logins;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 2714b680cd93451f
+@f5d3f6ae828e9e38 sql 67 top:11
+SELECT dathasloginevt FROM pg_database WHERE datname= 'regression';
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex dd090a07f801b460
+@9735dec51ed85e38 sql 23 top:12
+DROP TABLE user_logins;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex ce2f63b43de381ab
+@60078eb691589469 sql 36 top:13
+DROP EVENT TRIGGER on_login_trigger;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|35
+~lex d080f76128efa527
+@9c33814400e52308 sql 30 top:14
+DROP FUNCTION on_login_proc();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 423c4948415e4228

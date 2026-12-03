@@ -1,0 +1,689 @@
+#pgo v1 source=capture:pg_regress/pgstattuple
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d69226a69ebc7a09 sql 29 top:1
+CREATE EXTENSION pgstattuple;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|28
+~lex 773960ef89ddd285
+@7844498af402e202 sql 3731 nested:2
+/* contrib/pgstattuple/pgstattuple--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION pgstattuple(IN relname text,
+    OUT table_len BIGINT,		-- physical table length in bytes
+    OUT tuple_count BIGINT,		-- number of live tuples
+    OUT tuple_len BIGINT,		-- total tuples length in bytes
+    OUT tuple_percent FLOAT8,		-- live tuples in %
+    OUT dead_tuple_count BIGINT,	-- number of dead tuples
+    OUT dead_tuple_len BIGINT,		-- total dead tuples length in bytes
+    OUT dead_tuple_percent FLOAT8,	-- dead tuples in %
+    OUT free_space BIGINT,		-- free space in bytes
+    OUT free_percent FLOAT8)		-- free space in %
+AS '$libdir/pgstattuple', 'pgstattuple'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgstatindex(IN relname text,
+    OUT version INT,
+    OUT tree_level INT,
+    OUT index_size BIGINT,
+    OUT root_block_no BIGINT,
+    OUT internal_pages BIGINT,
+    OUT leaf_pages BIGINT,
+    OUT empty_pages BIGINT,
+    OUT deleted_pages BIGINT,
+    OUT avg_leaf_density FLOAT8,
+    OUT leaf_fragmentation FLOAT8)
+AS '$libdir/pgstattuple', 'pgstatindex'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pg_relpages(IN relname text)
+RETURNS BIGINT
+AS '$libdir/pgstattuple', 'pg_relpages'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+/* New stuff in 1.1 begins here */
+
+CREATE FUNCTION pgstatginindex(IN relname regclass,
+    OUT version INT4,
+    OUT pending_pages INT4,
+    OUT pending_tuples BIGINT)
+AS '$libdir/pgstattuple', 'pgstatginindex'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+/* New stuff in 1.2 begins here */
+
+CREATE FUNCTION pgstattuple(IN reloid regclass,
+    OUT table_len BIGINT,		-- physical table length in bytes
+    OUT tuple_count BIGINT,		-- number of live tuples
+    OUT tuple_len BIGINT,		-- total tuples length in bytes
+    OUT tuple_percent FLOAT8,		-- live tuples in %
+    OUT dead_tuple_count BIGINT,	-- number of dead tuples
+    OUT dead_tuple_len BIGINT,		-- total dead tuples length in bytes
+    OUT dead_tuple_percent FLOAT8,	-- dead tuples in %
+    OUT free_space BIGINT,		-- free space in bytes
+    OUT free_percent FLOAT8)		-- free space in %
+AS '$libdir/pgstattuple', 'pgstattuplebyid'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pgstatindex(IN relname regclass,
+    OUT version INT,
+    OUT tree_level INT,
+    OUT index_size BIGINT,
+    OUT root_block_no BIGINT,
+    OUT internal_pages BIGINT,
+    OUT leaf_pages BIGINT,
+    OUT empty_pages BIGINT,
+    OUT deleted_pages BIGINT,
+    OUT avg_leaf_density FLOAT8,
+    OUT leaf_fragmentation FLOAT8)
+AS '$libdir/pgstattuple', 'pgstatindexbyid'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FUNCTION pg_relpages(IN relname regclass)
+RETURNS BIGINT
+AS '$libdir/pgstattuple', 'pg_relpagesbyid'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+/* New stuff in 1.3 begins here */
+
+CREATE FUNCTION pgstattuple_approx(IN reloid regclass,
+    OUT table_len BIGINT,               -- physical table length in bytes
+    OUT scanned_percent FLOAT8,         -- what percentage of the table's pages was scanned
+    OUT approx_tuple_count BIGINT,      -- estimated number of live tuples
+    OUT approx_tuple_len BIGINT,        -- estimated total length in bytes of live tuples
+    OUT approx_tuple_percent FLOAT8,    -- live tuples in % (based on estimate)
+    OUT dead_tuple_count BIGINT,        -- exact number of dead tuples
+    OUT dead_tuple_len BIGINT,          -- exact total length in bytes of dead tuples
+    OUT dead_tuple_percent FLOAT8,      -- dead tuples in % (based on estimate)
+    OUT approx_free_space BIGINT,       -- estimated free space in bytes
+    OUT approx_free_percent FLOAT8)     -- free space in % (based on estimate)
+AS '$libdir/pgstattuple', 'pgstattuple_approx'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|125|748;CREATE FUNCTION|751|1153;CREATE FUNCTION|1156|1287;CREATE FUNCTION|1326|1533;CREATE FUNCTION|1572|2202;CREATE FUNCTION|2205|2615;CREATE FUNCTION|2618|2757;CREATE FUNCTION|2796|3729
+~lex 8d36b470175ee800
+@8940cd997a952be0 sql 5462 nested:3
+/* contrib/pgstattuple/pgstattuple--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE OR REPLACE FUNCTION pgstattuple(IN relname text,
+    OUT table_len BIGINT,		-- physical table length in bytes
+    OUT tuple_count BIGINT,		-- number of live tuples
+    OUT tuple_len BIGINT,		-- total tuples length in bytes
+    OUT tuple_percent FLOAT8,		-- live tuples in %
+    OUT dead_tuple_count BIGINT,	-- number of dead tuples
+    OUT dead_tuple_len BIGINT,		-- total dead tuples length in bytes
+    OUT dead_tuple_percent FLOAT8,	-- dead tuples in %
+    OUT free_space BIGINT,		-- free space in bytes
+    OUT free_percent FLOAT8)		-- free space in %
+AS '$libdir/pgstattuple', 'pgstattuple_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstattuple(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstattuple(text) TO pg_stat_scan_tables;
+
+CREATE OR REPLACE FUNCTION pgstatindex(IN relname text,
+    OUT version INT,
+    OUT tree_level INT,
+    OUT index_size BIGINT,
+    OUT root_block_no BIGINT,
+    OUT internal_pages BIGINT,
+    OUT leaf_pages BIGINT,
+    OUT empty_pages BIGINT,
+    OUT deleted_pages BIGINT,
+    OUT avg_leaf_density FLOAT8,
+    OUT leaf_fragmentation FLOAT8)
+AS '$libdir/pgstattuple', 'pgstatindex_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstatindex(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstatindex(text) TO pg_stat_scan_tables;
+
+CREATE OR REPLACE FUNCTION pg_relpages(IN relname text)
+RETURNS BIGINT
+AS '$libdir/pgstattuple', 'pg_relpages_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pg_relpages(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pg_relpages(text) TO pg_stat_scan_tables;
+
+/* New stuff in 1.1 begins here */
+
+CREATE OR REPLACE FUNCTION pgstatginindex(IN relname regclass,
+    OUT version INT4,
+    OUT pending_pages INT4,
+    OUT pending_tuples BIGINT)
+AS '$libdir/pgstattuple', 'pgstatginindex_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstatginindex(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstatginindex(regclass) TO pg_stat_scan_tables;
+
+/* New stuff in 1.2 begins here */
+
+CREATE OR REPLACE FUNCTION pgstattuple(IN reloid regclass,
+    OUT table_len BIGINT,		-- physical table length in bytes
+    OUT tuple_count BIGINT,		-- number of live tuples
+    OUT tuple_len BIGINT,		-- total tuples length in bytes
+    OUT tuple_percent FLOAT8,		-- live tuples in %
+    OUT dead_tuple_count BIGINT,	-- number of dead tuples
+    OUT dead_tuple_len BIGINT,		-- total dead tuples length in bytes
+    OUT dead_tuple_percent FLOAT8,	-- dead tuples in %
+    OUT free_space BIGINT,		-- free space in bytes
+    OUT free_percent FLOAT8)		-- free space in %
+AS '$libdir/pgstattuple', 'pgstattuplebyid_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstattuple(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstattuple(regclass) TO pg_stat_scan_tables;
+
+CREATE OR REPLACE FUNCTION pgstatindex(IN relname regclass,
+    OUT version INT,
+    OUT tree_level INT,
+    OUT index_size BIGINT,
+    OUT root_block_no BIGINT,
+    OUT internal_pages BIGINT,
+    OUT leaf_pages BIGINT,
+    OUT empty_pages BIGINT,
+    OUT deleted_pages BIGINT,
+    OUT avg_leaf_density FLOAT8,
+    OUT leaf_fragmentation FLOAT8)
+AS '$libdir/pgstattuple', 'pgstatindexbyid_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstatindex(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstatindex(regclass) TO pg_stat_scan_tables;
+
+CREATE OR REPLACE FUNCTION pg_relpages(IN relname regclass)
+RETURNS BIGINT
+AS '$libdir/pgstattuple', 'pg_relpagesbyid_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pg_relpages(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pg_relpages(regclass) TO pg_stat_scan_tables;
+
+/* New stuff in 1.3 begins here */
+
+CREATE OR REPLACE FUNCTION pgstattuple_approx(IN reloid regclass,
+    OUT table_len BIGINT,               -- physical table length in bytes
+    OUT scanned_percent FLOAT8,         -- what percentage of the table's pages was scanned
+    OUT approx_tuple_count BIGINT,      -- estimated number of live tuples
+    OUT approx_tuple_len BIGINT,        -- estimated total length in bytes of live tuples
+    OUT approx_tuple_percent FLOAT8,    -- live tuples in % (based on estimate)
+    OUT dead_tuple_count BIGINT,        -- exact number of dead tuples
+    OUT dead_tuple_len BIGINT,          -- exact total length in bytes of dead tuples
+    OUT dead_tuple_percent FLOAT8,      -- dead tuples in % (based on estimate)
+    OUT approx_free_space BIGINT,       -- estimated free space in bytes
+    OUT approx_free_percent FLOAT8)     -- free space in % (based on estimate)
+AS '$libdir/pgstattuple', 'pgstattuple_approx_v1_5'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstattuple_approx(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstattuple_approx(regclass) TO pg_stat_scan_tables;
+
+/* New stuff in 1.5 begins here */
+
+CREATE OR REPLACE FUNCTION pgstathashindex(IN relname regclass,
+	OUT version INTEGER,
+	OUT bucket_pages BIGINT,
+	OUT overflow_pages BIGINT,
+	OUT bitmap_pages BIGINT,
+	OUT unused_pages BIGINT,
+	OUT live_items BIGINT,
+	OUT dead_items BIGINT,
+	OUT free_percent FLOAT8)
+AS '$libdir/pgstattuple', 'pgstathashindex'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+REVOKE EXECUTE ON FUNCTION pgstathashindex(regclass) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pgstathashindex(regclass) TO pg_stat_scan_tables;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|129|768;REVOKE|771|827;GRANT|829|895;CREATE FUNCTION|898|1316;REVOKE|1319|1375;GRANT|1377|1443;CREATE FUNCTION|1446|1593;REVOKE|1596|1652;GRANT|1654|1720;CREATE FUNCTION|1759|1982;REVOKE|1985|2048;GRANT|2050|2123;CREATE FUNCTION|2162|2808;REVOKE|2811|2871;GRANT|2873|2943;CREATE FUNCTION|2946|3372;REVOKE|3375|3435;GRANT|3437|3507;CREATE FUNCTION|3510|3665;REVOKE|3668|3728;GRANT|3730|3800;CREATE FUNCTION|3839|4788;REVOKE|4791|4858;GRANT|4860|4937;CREATE FUNCTION|4976|5317;REVOKE|5320|5384;GRANT|5386|5460
+~lex 723f7ac6031f0e07
+@9a09777432ca93f1 sql 47 top:4
+create table test (a int primary key, b int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 66ebd9964d19b685
+@c88766f813f9d3fa sql 34 top:5
+select * from pgstattuple('test');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6761a5497c4d0a2f
+@65db05b2f4815618 sql 40 top:6
+select * from pgstattuple('test'::text);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 7a296829e8714f18
+@77edf5d2d405c6a7 sql 40 top:7
+select * from pgstattuple('test'::name);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 90f160575b85a313
+@4238ef76fde56cf1 sql 44 top:8
+select * from pgstattuple('test'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 615c82101aff050a
+@4559ce501cbfc1c0 sql 61 top:9
+select pgstattuple(oid) from pg_class where relname = 'test';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 2cd67e1c24ad7734
+@a98fab1d65d928cb sql 65 top:10
+select pgstattuple(relname) from pg_class where relname = 'test';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex fef22c3e9ba95b48
+@f78182e18415eb86 sql 245 top:11
+select version, tree_level,
+    index_size / current_setting('block_size')::int as index_size,
+    root_block_no, internal_pages, leaf_pages, empty_pages, deleted_pages,
+    avg_leaf_density, leaf_fragmentation
+    from pgstatindex('test_pkey');
+=ok
+~by pg
+~stmts SELECT|0|244
+~lex b05a0d261a595bbe
+@6075468ae768feaf sql 251 top:12
+select version, tree_level,
+    index_size / current_setting('block_size')::int as index_size,
+    root_block_no, internal_pages, leaf_pages, empty_pages, deleted_pages,
+    avg_leaf_density, leaf_fragmentation
+    from pgstatindex('test_pkey'::text);
+=ok
+~by pg
+~stmts SELECT|0|250
+~lex 62f8236a71c858fd
+@0bc677d07c3938e1 sql 251 top:13
+select version, tree_level,
+    index_size / current_setting('block_size')::int as index_size,
+    root_block_no, internal_pages, leaf_pages, empty_pages, deleted_pages,
+    avg_leaf_density, leaf_fragmentation
+    from pgstatindex('test_pkey'::name);
+=ok
+~by pg
+~stmts SELECT|0|250
+~lex 97f06c144c94f568
+@db7fbac59ad970da sql 255 top:14
+select version, tree_level,
+    index_size / current_setting('block_size')::int as index_size,
+    root_block_no, internal_pages, leaf_pages, empty_pages, deleted_pages,
+    avg_leaf_density, leaf_fragmentation
+    from pgstatindex('test_pkey'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|254
+~lex f618748f42c1de4a
+@c9f32368edd8f19f sql 27 top:15
+select pg_relpages('test');
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 2de70f9b97d5ad92
+@d74069430de77834 sql 32 top:16
+select pg_relpages('test_pkey');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 17ff9b4d88624715
+@c56d1a69ef6d7f7a sql 38 top:17
+select pg_relpages('test_pkey'::text);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex eed550e07c7e6561
+@1e07cf1a23d2f299 sql 38 top:18
+select pg_relpages('test_pkey'::name);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 02454961f7dc3ab8
+@adcb5458f71c25e1 sql 42 top:19
+select pg_relpages('test_pkey'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 1b35f4b70f3c7368
+@e60fc32f0192cc3e sql 66 top:20
+select pg_relpages(oid) from pg_class where relname = 'test_pkey';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 4306bb1f4d42dad9
+@136f9d0446a33137 sql 70 top:21
+select pg_relpages(relname) from pg_class where relname = 'test_pkey';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8db1ffecc00967a9
+@1d02ad47d005d12b sql 47 top:22
+create index test_ginidx on test using gin (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex 3d4667fb8582b0bd
+@92ea4f473417b288 sql 44 top:23
+select * from pgstatginindex('test_ginidx');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 6546b84791ea2f65
+@bcb1ad0c314f5939 sql 49 top:24
+create index test_hashidx on test using hash (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex 58077e9e9653dfd4
+@29ba29f076e3ee02 sql 46 top:25
+select * from pgstathashindex('test_hashidx');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 259cd232afeeffcd
+@462e9b6adaf286bd sql 35 top:26
+select pgstatginindex('test_pkey');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 1231547e576873bd
+@210fd557fad9e39f sql 36 top:27
+select pgstathashindex('test_pkey');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 95e672af4b46fcf9
+@6822c339edcff7d7 sql 34 top:28
+select pgstatindex('test_ginidx');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 3b20db61b6edd684
+@5a8a8dfe86cbc23f sql 38 top:29
+select pgstathashindex('test_ginidx');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 8e43977306f722de
+@bbaf574893a35532 sql 35 top:30
+select pgstatindex('test_hashidx');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex c64f97d8739032b0
+@e06f68b4adb3290f sql 38 top:31
+select pgstatginindex('test_hashidx');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e337d956fdeefcf4
+@f0552e73637421da sql 59 top:33
+create index test_partitioned_index on test_partitioned(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex e7b652741102e63b
+@04c5007ddd16b1a3 sql 75 top:34
+create index test_partitioned_hash_index on test_partitioned using hash(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|74
+~lex 2ac5c6da80e44c56
+@62326c45c403d6b1 sql 39 top:35
+select pgstattuple('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8315920c45300830
+@a2f6058470d7feb3 sql 45 top:36
+select pgstattuple('test_partitioned_index');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ac075044056a5bb7
+@2b8fe91fe2b20291 sql 46 top:37
+select pgstattuple_approx('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex df94c8676a7c8abd
+@c5a3f28943ab0d87 sql 39 top:38
+select pg_relpages('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex c20292e0382eca79
+@b80270d529a9d7ab sql 39 top:39
+select pgstatindex('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex b648f29069561d9c
+@8725b1b746fd17e3 sql 42 top:40
+select pgstatginindex('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f75050bdb313b416
+@fbc73f7befc139b4 sql 43 top:41
+select pgstathashindex('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 205cc45d4119bed3
+@ad98657fe30c2fb2 sql 54 top:42
+select pgstathashindex('test_partitioned_hash_index');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex e7fd405c66e33ea3
+@6129fe2f9e9c6905 sql 32 top:44
+select pgstattuple('test_view');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 93ff71e9c73af83b
+@3d13351855348157 sql 39 top:45
+select pgstattuple_approx('test_view');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex b2f38750d23c5cec
+@50c751e94f01b993 sql 32 top:46
+select pg_relpages('test_view');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex f61e274069c3b314
+@c17286afa04927d4 sql 32 top:47
+select pgstatindex('test_view');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 074995969413ae52
+@43af6a2ef596562e sql 35 top:48
+select pgstatginindex('test_view');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0110923945df7d7a
+@659814c3a69141e0 sql 36 top:49
+select pgstathashindex('test_view');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex f62679447a9f94ba
+@5f09eb7d6e6a78cf sql 41 top:53
+select pgstattuple('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 79fab6d2b1a78752
+@a59dc284dd0908f2 sql 48 top:54
+select pgstattuple_approx('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 3b1d6feb990a4d1f
+@6290274817df1cc7 sql 41 top:55
+select pg_relpages('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ceb917c01f031668
+@8bb621c34af4074b sql 41 top:56
+select pgstatindex('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex bb55eaa0009b02b8
+@28aed0eb6858b3f3 sql 44 top:57
+select pgstatginindex('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 494e68d12a434115
+@7a4d83b542213f6b sql 45 top:58
+select pgstathashindex('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4ca53063ac315eb1
+@7a13804c4f680024 sql 87 top:59
+create table test_partition partition of test_partitioned for values from (1) to (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 72347675380e6fef
+@f8f8819e4758fbd5 sql 37 top:60
+select pgstattuple('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex c844703257ee624e
+@8a7f8632b6162d14 sql 44 top:61
+select pgstattuple_approx('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 43cf72d385d89e63
+@036231cd5a9e53e5 sql 37 top:62
+select pg_relpages('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex f98072bfc4917760
+@74db3ff50a4db505 sql 80 top:63
+select pgstattuple((select reltoastrelid from pg_class where relname = 'test'));
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 10c2a0b0334c58b3
+@f8f316fbca6ecb50 sql 87 top:64
+select pgstattuple_approx((select reltoastrelid from pg_class where relname = 'test'));
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex db09058821a6b9d9
+@5f09842da3bcefb2 sql 80 top:65
+select pg_relpages((select reltoastrelid from pg_class where relname = 'test'));
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex bea32631082d43cb
+@bd1b384f8b0fbdad sql 37 top:66
+select pgstatindex('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 8fe35e085206751d
+@ab678cab094acc7e sql 40 top:67
+select pgstatginindex('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 959725ad28a5bb0f
+@98ead392cd30b717 sql 41 top:68
+select pgstathashindex('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex acdfb5f3321de972
+@bb901eb6afc3d774 sql 53 top:69
+create index test_partition_idx on test_partition(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|52
+~lex 059dec06cee7052e
+@8dd62b2ed90ec311 sql 70 top:70
+create index test_partition_hash_idx on test_partition using hash (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|69
+~lex adc6d951ec79b92f
+@90cf25b45545da8c sql 41 top:71
+select pgstatindex('test_partition_idx');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3e0a34062c710ed2
+@0971c7958d8078ed sql 50 top:72
+select pgstathashindex('test_partition_hash_idx');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 0485eac9609f6526
+@695dd82899148a4f sql 50 top:74
+select count(*) from pgstattuple('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 8c0dbd90d543b98a
+@1ba13affc13075f2 sql 36 top:75
+select pg_relpages('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 731c618eb9484a62
+@9e4fa5eaea9a2d8e sql 36 top:76
+select pgstatindex('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b9d28f051bbef4a8
+@55af158703d3cc72 sql 39 top:77
+select pgstatginindex('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex cf6869153d61a349
+@e848752ef362f164 sql 40 top:78
+select pgstathashindex('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex de0c21c7dd80685c
+@192fff42cc9c6890 sql 43 top:79
+select pgstattuple_approx('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 7ddbffa81d751b0b

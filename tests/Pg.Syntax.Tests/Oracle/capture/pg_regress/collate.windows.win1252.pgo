@@ -1,0 +1,20 @@
+#pgo v1 source=capture:pg_regress/collate.windows.win1252
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d693f1c167ebe4db sql 612 top:1
+/*
+ * This test is meant to run on Windows systems that has successfully
+ * run pg_import_system_collations().  Also, the database must have
+ * WIN1252 encoding, because of the locales' own encodings.  Because
+ * of this, some test are lost from UTF-8 version, such as Turkish
+ * dotted and undotted 'i'.
+ */
+SELECT getdatabaseencoding() <> 'WIN1252' OR
+       (SELECT count(*) FROM pg_collation WHERE collname IN ('de_DE', 'en_US', 'sv_SE') AND collencoding = pg_char_to_encoding('WIN1252')) <> 3 OR
+       (version() !~ 'Visual C\+\+' AND version() !~ 'mingw32' AND version() !~ 'windows')
+       AS skip_test 
+=ok
+~by pg
+~stmts SELECT|309|612
+~lex 2c13675dd4c7095b

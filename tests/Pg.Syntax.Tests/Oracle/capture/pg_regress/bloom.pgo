@@ -1,0 +1,260 @@
+#pgo v1 source=capture:pg_regress/bloom
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3954fb0f01ebefb5 sql 23 top:1
+CREATE EXTENSION bloom;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|22
+~lex 8719ebf62f920bbb
+@10e20226eec91155 sql 605 nested:2
+/* contrib/bloom/bloom--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION blhandler(internal)
+RETURNS index_am_handler
+AS '$libdir/bloom'
+LANGUAGE C;
+
+-- Access method
+CREATE ACCESS METHOD bloom TYPE INDEX HANDLER blhandler;
+COMMENT ON ACCESS METHOD bloom IS 'bloom index access method';
+
+-- Opclasses
+
+CREATE OPERATOR CLASS int4_ops
+DEFAULT FOR TYPE int4 USING bloom AS
+	OPERATOR	1	=(int4, int4),
+	FUNCTION	1	hashint4(int4);
+
+CREATE OPERATOR CLASS text_ops
+DEFAULT FOR TYPE text USING bloom AS
+	OPERATOR	1	=(text, text),
+	FUNCTION	1	hashtext(text);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|113|203;CREATE ACCESS METHOD|223|278;COMMENT|280|341;CREATE OPERATOR CLASS|358|479;CREATE OPERATOR CLASS|482|603
+~lex 26a104416ba9bfbf
+@b3e1f5b179bf5643 sql 38 top:3
+CREATE TABLE tst (
+	i	int4,
+	t	text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex d73b453aaab735f1
+@85e2b960c20c937d sql 112 top:4
+INSERT INTO tst SELECT i%10, substr(encode(sha256(i::text::bytea), 'hex'), 1, 1) FROM generate_series(1,2000) i;
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex 98a2c40ec19e0ffd
+@c83761c786e35b81 sql 64 top:5
+CREATE INDEX bloomidx ON tst USING bloom (i, t) WITH (col1 = 3);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 666aaab04de41dd6
+@05aff98e8e27d26f sql 37 top:6
+ALTER INDEX bloomidx SET (length=80);
+=ok
+~by pg
+~stmts ALTER INDEX|0|36
+~lex 333d264876d3dae8
+@ecc476acf1f0f934 sql 25 top:9
+SET enable_indexscan=off;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 7b324c1855de7791
+@7edb84e5ec3d582c sql 37 top:10
+SELECT count(*) FROM tst WHERE i = 7;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 21840f1457f1f8a1
+@77e9861c4e603f68 sql 39 top:11
+SELECT count(*) FROM tst WHERE t = '5';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 5244006cac77f013
+@e69e15db5ee1e866 sql 49 top:12
+SELECT count(*) FROM tst WHERE i = 7 AND t = '5';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 702a45b7573749e5
+@8028e84834419d0d sql 25 top:14
+SET enable_bitmapscan=on;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 9fd32ed4370a25cb
+@898651d4acc9e0dc sql 24 top:15
+SET enable_indexscan=on;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 9609ac4c2334e737
+@085e4900d0467314 sql 57 top:16
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tst WHERE i = 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex 9c682708df122e56
+@333cc795d0208c3f sql 59 top:17
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tst WHERE t = '5';
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 83db87d1da5c6067
+@dc0aafbd78d0e1ce sql 69 top:18
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tst WHERE i = 7 AND t = '5';
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex a2e152491dd298a1
+@c204c36dfe54b4d1 sql 16 top:22
+DELETE FROM tst;
+=ok
+~by pg
+~stmts DELETE|0|15
+~lex 96c21ddf22925ad5
+@8aaa1e7034558da5 sql 19 top:24
+VACUUM ANALYZE tst;
+=ok
+~by pg
+~stmts VACUUM|0|18
+~lex 78208c485bacc3a0
+@59550476beb699b0 sql 39 top:28
+DELETE FROM tst WHERE i > 1 OR t = '5';
+=ok
+~by pg
+~stmts DELETE|0|38
+~lex f5ab65eaf31f4d70
+@d4ed2e896b0669a1 sql 11 top:29
+VACUUM tst;
+=ok
+~by pg
+~stmts VACUUM|0|10
+~lex 136e5af3a2ca9312
+@d525a28299b7d4a6 sql 16 top:34
+VACUUM FULL tst;
+=ok
+~by pg
+~stmts VACUUM|0|15
+~lex 548e04296881c33e
+@d99a7283df396244 sql 48 top:38
+CREATE UNLOGGED TABLE tstu (
+	i	int4,
+	t	text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex f1dcc957a9662458
+@844bf12fecfad507 sql 113 top:39
+INSERT INTO tstu SELECT i%10, substr(encode(sha256(i::text::bytea), 'hex'), 1, 1) FROM generate_series(1,2000) i;
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 7f85030600bdfa99
+@bfb78933b2da35f2 sql 66 top:40
+CREATE INDEX bloomidxu ON tstu USING bloom (i, t) WITH (col2 = 4);
+=ok
+~by pg
+~stmts CREATE INDEX|0|65
+~lex e022cbcb77f5a600
+@13e133e12a50aca3 sql 58 top:44
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tstu WHERE i = 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex 670152705e46c0c2
+@9f58e3ceaa45d513 sql 60 top:45
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tstu WHERE t = '5';
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex ce5c56a4dafbc185
+@b0eac53483fa2519 sql 70 top:46
+EXPLAIN (COSTS OFF) SELECT count(*) FROM tstu WHERE i = 7 AND t = '5';
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 6f3dbc91eb352ff0
+@4ea440a18d35a871 sql 38 top:47
+SELECT count(*) FROM tstu WHERE i = 7;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ce772ec52b31ea73
+@4b091e89d6feeb40 sql 40 top:48
+SELECT count(*) FROM tstu WHERE t = '5';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex cee889a6eeaa911a
+@70756345c35ddce5 sql 50 top:49
+SELECT count(*) FROM tstu WHERE i = 7 AND t = '5';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5309aa8d86f930d9
+@7320eb414099198f sql 24 top:51
+RESET enable_bitmapscan;
+=ok
+~by pg
+~stmts RESET|0|23
+~lex 5d9916895d4c5da9
+@b525efd894c0c9ad sql 23 top:52
+RESET enable_indexscan;
+=ok
+~by pg
+~stmts RESET|0|22
+~lex a81ca4bfdf52e3d3
+@1cae127f8cda8854 sql 126 top:53
+SELECT opcname, amvalidate(opc.oid)
+FROM pg_opclass opc JOIN pg_am am ON am.oid = opcmethod
+WHERE amname = 'bloom'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 10a95a0060589c28
+@1b4a004495e94026 sql 20 top:54
+DROP INDEX bloomidx;
+=ok
+~by pg
+~stmts DROP INDEX|0|19
+~lex 5a3978211f3e48b3
+@cc57ef3ba58d57e1 sql 72 top:55
+CREATE INDEX bloomidx ON tst USING bloom (i, t) WITH (length=7, col1=4);
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex cf316a60d8f462cf
+@e07354da2a2616ab sql 65 top:56
+SELECT reloptions FROM pg_class WHERE oid = 'bloomidx'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a975dc924fb072b9
+@797ad52128bc7b2b sql 65 top:57
+CREATE INDEX bloomidx2 ON tst USING bloom (i, t) WITH (length=0);
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex e0ae1ecd9aba0951
+@5ca4de2df9fc0dc9 sql 63 top:58
+CREATE INDEX bloomidx2 ON tst USING bloom (i, t) WITH (col1=0);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex 7e8a2889e0f20597

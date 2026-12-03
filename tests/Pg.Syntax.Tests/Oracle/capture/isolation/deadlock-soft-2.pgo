@@ -1,0 +1,51 @@
+#pgo v1 source=capture:isolation/deadlock-soft-2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2cf96f3c92ebfcc3 sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176128,176129,176130,176131}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex d1d0c08b08d9d12d
+@5991ae47be138ce7 sql 45 control connection top:2
+
+  CREATE TABLE a1 ();
+  CREATE TABLE a2 ();
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|21;CREATE TABLE|25|43
+~lex dee30cd10444b4cd
+@163b3e1ddbe5e14d sql 22 control connection top:3
+
+  DROP TABLE a1, a2;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20
+~lex b7da10b58eaef0f7
+@5466612d9e0ba813 sql 45 s1 top:2
+LOCK TABLE a1 IN SHARE UPDATE EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|44
+~lex 4f8efd001039bd30
+@7cb55cbd22c93700 sql 45 s1 top:3
+LOCK TABLE a2 IN SHARE UPDATE EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|44
+~lex f5867f70a5d008d1
+@436cbfb6e88e1399 sql 35 s2 top:2
+LOCK TABLE a2 IN ACCESS SHARE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|34
+~lex d27edea267edd0c2
+@178328bc70bf228c sql 39 s3 top:2
+LOCK TABLE a2 IN ACCESS EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|38
+~lex 34de0cbd18a2b64b

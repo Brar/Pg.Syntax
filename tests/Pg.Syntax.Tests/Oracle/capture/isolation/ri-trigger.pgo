@@ -1,0 +1,107 @@
+#pgo v1 source=capture:isolation/ri-trigger
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d107b4e1f3817d76 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176049,176050}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 7ca6d163fc8bce0f
+@f014baefccf95de6 sql 958 control connection top:2
+
+ CREATE TABLE parent (parent_id SERIAL NOT NULL PRIMARY KEY);
+ CREATE TABLE child (child_id SERIAL NOT NULL PRIMARY KEY, parent_id INTEGER NOT NULL);
+ CREATE FUNCTION ri_parent() RETURNS TRIGGER LANGUAGE PLPGSQL AS $body$
+ BEGIN
+  PERFORM TRUE FROM child WHERE parent_id = OLD.parent_id;
+  IF FOUND THEN
+    RAISE SQLSTATE '23503' USING MESSAGE = 'child row exists';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+ END;
+ $body$;
+ CREATE TRIGGER ri_parent BEFORE UPDATE OR DELETE ON parent FOR EACH ROW EXECUTE PROCEDURE ri_parent();
+ CREATE FUNCTION ri_child() RETURNS TRIGGER LANGUAGE PLPGSQL AS $body$
+ BEGIN
+  PERFORM TRUE FROM parent WHERE parent_id = NEW.parent_id;
+  IF NOT FOUND THEN
+    RAISE SQLSTATE '23503' USING MESSAGE = 'parent row missing';
+  END IF;
+  RETURN NEW;
+ END;
+ $body$;
+ CREATE TRIGGER ri_child BEFORE INSERT OR UPDATE ON child FOR EACH ROW EXECUTE PROCEDURE ri_child();
+ INSERT INTO parent VALUES(0);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|61;CREATE TABLE|64|149;CREATE FUNCTION|152|458;CREATE TRIGGER|461|562;CREATE FUNCTION|565|824;CREATE TRIGGER|827|925;INSERT|928|956
+~lex f3bdea83b597ec86
+@967aa799fb721f0d sql 54 control connection nested:3
+SELECT TRUE FROM child WHERE parent_id = OLD.parent_id
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 3048ccb9e8805cb6
+@085e5b281e9143fb expr 5 control connection nested:4
+FOUND
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex b149d4a6914e2600
+@54fb5ace5d3b3928 expr 18 control connection nested:5
+'child row exists'
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 1074a7ad4db27128
+@b2348ba806120bc4 sql 55 control connection nested:7
+SELECT TRUE FROM parent WHERE parent_id = NEW.parent_id
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 8370b40be3bdfcdf
+@43e7eb2f1eb31bac expr 9 control connection nested:8
+NOT FOUND
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 3019fe1a852c0fea
+@834af7a18488a876 expr 20 control connection nested:9
+'parent row missing'
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex e54e20a87997155f
+@15631750053572ca sql 83 control connection top:10
+
+ DROP TABLE parent, child;
+ DROP FUNCTION ri_parent();
+ DROP FUNCTION ri_child();
+
+=ok
+~by pg
+~stmts DROP TABLE|2|26;DROP FUNCTION|29|54;DROP FUNCTION|57|81
+~lex 4bd66a7193335693
+@8d2bc2ddf1b7ea49 sql 41 s1 top:2
+INSERT INTO child (parent_id) VALUES (0);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex cab357841ec2b16f
+@125f9759ace897cb sql 12 s2 top:2
+SELECT TRUE;
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 97410945cc54239b
+@b40a4f8c8cbe00f2 sql 39 s2 top:3
+DELETE FROM parent WHERE parent_id = 0;
+=ok
+~by pg
+~stmts DELETE|0|38
+~lex 42c9b50e95e15447

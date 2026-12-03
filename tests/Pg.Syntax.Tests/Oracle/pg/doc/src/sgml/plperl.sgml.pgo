@@ -1,0 +1,579 @@
+#pgo v1 source=pg:doc/src/sgml/plperl.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@684ae9584aa41827 sql 160 plperl.sgml:58
+CREATE FUNCTION funcname (argument-types)
+RETURNS return-type
+-- function attributes can go here
+AS $$
+    # PL/Perl function body goes here
+$$ LANGUAGE plperl;
+=err 42601 35 syntax error at or near "-"
+~by pg
+~lex 8abf43414dab8f8b
+~src scanner_yyerror
+@26015404ab4f4909 sql 44 plperl.sgml:82
+DO $$
+    # PL/Perl code
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts DO|0|43
+~lex 81d9379de6df467a
+@934e1878b2c4b483 sql 144 plperl.sgml:128
+CREATE FUNCTION perl_max (integer, integer) RETURNS integer AS $$
+    if ($_[0] > $_[1]) { return $_[0]; }
+    return $_[1];
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex c30b405fe7e8f178
+@f16f109067a3aed0 sql 272 plperl.sgml:159
+CREATE FUNCTION perl_max (integer, integer) RETURNS integer AS $$
+    my ($x, $y) = @_;
+    if (not defined $x) {
+        return undef if not defined $y;
+        return $y;
+    }
+    return $x if not defined $y;
+    return $x if $x > $y;
+    return $y;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|271
+~lex 2d0ac1cebfaea04e
+@6522aa04b01e82ac sql 29 plperl.sgml:205
+CREATE EXTENSION bool_plperl;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|28
+~lex b5f48f0ef2198fab
+@2f572b6a89181fc0 sql 138 plperl.sgml:210
+CREATE FUNCTION perl_and(bool, bool) RETURNS bool
+TRANSFORM FOR TYPE bool
+AS $$
+  my ($a, $b) = @_;
+  return $a && $b;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|137
+~lex 45b368f89d59a29d
+@70854aa3ee3ac228 sql 126 plperl.sgml:232
+CREATE OR REPLACE FUNCTION returns_array()
+RETURNS text[][] AS $$
+    return [['a"b','c,d'],['e\\f','g']];
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex 2f86ab46979f6562
+@b638dacf37b18283 sql 23 plperl.sgml:237
+SELECT returns_array();
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 31dbfdf965d67450
+@e13883cdbe339540 sql 322 plperl.sgml:249
+CREATE OR REPLACE FUNCTION concat_array_elements(text[]) RETURNS TEXT AS $$
+    my $arg = shift;
+    my $result = "";
+    return undef if (!defined $arg);
+
+    # as an array reference
+    for (@$arg) {
+        $result .= $_;
+    }
+
+    # also works as a string
+    $result .= $arg;
+
+    return $result;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|321
+~lex 176b594f0897859d
+@d969564b4f8ebdcf sql 53 plperl.sgml:265
+SELECT concat_array_elements(ARRAY['PL','/','Perl']);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 3e930e088cc0d562
+@f655875b325b04b9 sql 83 plperl.sgml:283
+CREATE TABLE employee (
+    name text,
+    basesalary integer,
+    bonus integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex b680288275982b06
+@06bc4929a39a81b3 sql 142 plperl.sgml:289
+CREATE FUNCTION empcomp(employee) RETURNS integer AS $$
+    my ($emp) = @_;
+    return $emp->{basesalary} + $emp->{bonus};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 1f878ca36b3520a5
+@45c9ca544dfaa045 sql 47 plperl.sgml:294
+SELECT name, empcomp(employee.*) FROM employee;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex db9894bfa7a7f375
+@9a744b0615395319 sql 58 plperl.sgml:304
+CREATE TYPE testrowperl AS (f1 integer, f2 text, f3 text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|57
+~lex 8f9e027bde754bf2
+@7b587de459695620 sql 135 plperl.sgml:306
+CREATE OR REPLACE FUNCTION perl_row() RETURNS testrowperl AS $$
+    return {f2 => 'hello', f1 => 1, f3 => 'world'};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex 03bea14c0a2c097e
+@265fc4e25f5d7ab6 sql 25 plperl.sgml:310
+SELECT * FROM perl_row();
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 13e5345243fe7cdf
+@7bdcc4098d1e41fa sql 149 plperl.sgml:322
+CREATE PROCEDURE perl_triple(INOUT a integer, INOUT b integer) AS $$
+    my ($a, $b) = @_;
+    return {a => $a * 3, b => $b * 3};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|148
+~lex 8b5e8456d91583e6
+@df9862cdf2b758f8 sql 24 plperl.sgml:327
+CALL perl_triple(5, 10);
+=ok
+~by pg
+~stmts CALL|0|23
+~lex cd602687e1774d04
+@fc014468f8114c61 sql 166 plperl.sgml:342
+CREATE OR REPLACE FUNCTION perl_set_int(int)
+RETURNS SETOF INTEGER AS $$
+    foreach (0..$_[0]) {
+        return_next($_);
+    }
+    return undef;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|165
+~lex 944c6778936ddee8
+@fdea6fa4c4a65403 sql 30 plperl.sgml:350
+SELECT * FROM perl_set_int(5);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex ea65521a53f23259
+@38ef91206948228e sql 294 plperl.sgml:352
+CREATE OR REPLACE FUNCTION perl_set()
+RETURNS SETOF testrowperl AS $$
+    return_next({ f1 => 1, f2 => 'Hello', f3 => 'World' });
+    return_next({ f1 => 2, f2 => 'Hello', f3 => 'PostgreSQL' });
+    return_next({ f1 => 3, f2 => 'Hello', f3 => 'PL/Perl' });
+    return undef;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|293
+~lex b82234c84f014d63
+@b1aeb517b38b8b83 sql 115 plperl.sgml:368
+CREATE OR REPLACE FUNCTION perl_set_int(int) RETURNS SETOF INTEGER AS $$
+    return [0..$_[0]];
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|114
+~lex 98d727416d621d20
+@bd521a276b04cc59 sql 268 plperl.sgml:374
+CREATE OR REPLACE FUNCTION perl_set() RETURNS SETOF testrowperl AS $$
+    return [
+        { f1 => 1, f2 => 'Hello', f3 => 'World' },
+        { f1 => 2, f2 => 'Hello', f3 => 'PostgreSQL' },
+        { f1 => 3, f2 => 'Hello', f3 => 'PL/Perl' }
+    ];
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|267
+~lex 3162cba5b5402ec8
+@dec1dc871e91290c sql 25 plperl.sgml:382
+SELECT * FROM perl_set();
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 46d97a971bbc2c9e
+@5dfd275d5a0af937 sql 47 plperl.sgml:504
+CREATE TABLE test (
+    i int,
+    v varchar
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex ac8ef0559d95563c
+@f49767a71e368527 sql 49 plperl.sgml:509
+INSERT INTO test (i, v) VALUES (1, 'first line');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 7cab6f5a1eb406f0
+@99eac4fde746ae76 sql 50 plperl.sgml:510
+INSERT INTO test (i, v) VALUES (2, 'second line');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 9bcd78dab7218a44
+@dd95422212834264 sql 49 plperl.sgml:511
+INSERT INTO test (i, v) VALUES (3, 'third line');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 0ed06dc460260755
+@926664a94009fd54 sql 47 plperl.sgml:512
+INSERT INTO test (i, v) VALUES (4, 'immortal');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 30e7bb3d0e7f812f
+@5bd1d4422f728fa8 sql 443 plperl.sgml:514
+CREATE OR REPLACE FUNCTION test_munge() RETURNS SETOF test AS $$
+    my $rv = spi_exec_query('SELECT i, v FROM test;');
+    my $status = $rv->{status};
+    my $nrows = $rv->{processed};
+    foreach my $rn (0 .. $nrows - 1) {
+        my $row = $rv->{rows}[$rn];
+        $row->{i} += 200 if defined($row->{i});
+        $row->{v} =~ tr/A-Za-z/a-zA-Z/ if (defined($row->{v}));
+        return_next($row);
+    }
+    return undef;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|442
+~lex 403071233fb9d518
+@ce9754166337e557 sql 27 plperl.sgml:527
+SELECT * FROM test_munge();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 95c46e03a9937702
+@f945cf34902cbfe2 sql 57 plperl.sgml:566
+CREATE TYPE foo_type AS (the_num INTEGER, the_text TEXT);
+=ok
+~by pg
+~stmts CREATE TYPE|0|56
+~lex 1594218c9af629f5
+@31a27942ea518312 sql 754 plperl.sgml:568
+CREATE OR REPLACE FUNCTION lotsa_md5 (INTEGER) RETURNS SETOF foo_type AS $$
+    use Digest::MD5 qw(md5_hex);
+    my $file = '/usr/share/dict/words';
+    my $t = localtime;
+    elog(NOTICE, "opening file $file at $t" );
+    open my $fh, '<', $file # ooh, it's a file access!
+        or elog(ERROR, "cannot open $file for reading: $!");
+    my @words = <$fh>;
+    close $fh;
+    $t = localtime;
+    elog(NOTICE, "closed file $file at $t");
+    chomp(@words);
+    my $row;
+    my $sth = spi_query("SELECT * FROM generate_series(1,$_[0]) AS b(a)");
+    while (defined ($row = spi_fetchrow($sth))) {
+        return_next({
+            the_num => $row->{a},
+            the_text => md5_hex($words[rand @words])
+        });
+    }
+    return;
+$$ LANGUAGE plperlu;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|753
+~lex c789701c482325df
+@bb9bbd4079a38809 sql 29 plperl.sgml:591
+SELECT * FROM lotsa_md5(500);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex bee4726c6892a923
+@3d1a6741785b505c sql 201 plperl.sgml:665
+CREATE OR REPLACE FUNCTION init() RETURNS VOID AS $$
+        $_SHARED{my_plan} = spi_prepare('SELECT (now() + $1)::date AS now',
+                                        'INTERVAL');
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|200
+~lex c8085b0d4bf5e996
+@b6b560f1b24f9d10 sql 208 plperl.sgml:670
+CREATE OR REPLACE FUNCTION add_time( INTERVAL ) RETURNS TEXT AS $$
+        return spi_exec_prepared(
+                $_SHARED{my_plan},
+                $_[0]
+        )->{rows}->[0]->{now};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|207
+~lex d9b5a19188db50db
+@92465039b904847e sql 147 plperl.sgml:677
+CREATE OR REPLACE FUNCTION done() RETURNS VOID AS $$
+        spi_freeplan( $_SHARED{my_plan});
+        undef $_SHARED{my_plan};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 37a0cb3cd047a998
+@e694cbbda64bbde2 sql 14 plperl.sgml:682
+SELECT init();
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex e17fe4b498ad9973
+@e16b217a67d73cd9 sql 65 plperl.sgml:683
+SELECT add_time('1 day'), add_time('2 days'), add_time('3 days');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 06f38279514664e3
+@bde04938baaea43f sql 14 plperl.sgml:684
+SELECT done();
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 70932823ccdc5c0e
+@f62faf72263cc03a sql 111 plperl.sgml:686
+add_time  |  add_time  |  add_time
+------------+------------+------------
+ 2005-12-10 | 2005-12-11 | 2005-12-12
+=err 42601 1 syntax error at or near "add_time"
+~by pg
+~lex fdc9d2913851fe6c
+~src scanner_yyerror
+@2e7c251104715ab5 sql 123 plperl.sgml:698
+CREATE TABLE hosts AS SELECT id, ('192.168.1.'||id)::inet AS address
+                      FROM generate_series(1,3) AS id;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|122
+~lex bcc591998a24047b
+@b9f3d847b0549f63 sql 211 plperl.sgml:701
+CREATE OR REPLACE FUNCTION init_hosts_query() RETURNS VOID AS $$
+        $_SHARED{plan} = spi_prepare('SELECT * FROM hosts
+                                      WHERE address << $1', 'inet');
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|210
+~lex 2413b8f2b27fc7c8
+@bcd9031e2762b4b3 sql 227 plperl.sgml:706
+CREATE OR REPLACE FUNCTION query_hosts(inet) RETURNS SETOF hosts AS $$
+        return spi_exec_prepared(
+                $_SHARED{plan},
+                {limit => 2},
+                $_[0]
+        )->{rows};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|226
+~lex 5a9c3d1a447c9551
+@be7bc467045d531a sql 155 plperl.sgml:714
+CREATE OR REPLACE FUNCTION release_hosts_query() RETURNS VOID AS $$
+        spi_freeplan($_SHARED{plan});
+        undef $_SHARED{plan};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|154
+~lex d5876419083ece7b
+@b47567a1f1bd37c3 sql 26 plperl.sgml:719
+SELECT init_hosts_query();
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 853ef1abfe36f3f7
+@1c5f9d3515417193 sql 37 plperl.sgml:720
+SELECT query_hosts('192.168.1.0/30');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex eb53a4072aea41d1
+@a8769c7d55b402ee sql 29 plperl.sgml:721
+SELECT release_hosts_query();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex b0e82c025a65a1e2
+@ba12c790a9d736ac sql 72 plperl.sgml:723
+query_hosts
+-----------------
+ (1,192.168.1.1)
+ (2,192.168.1.2)
+(2 rows)
+=err 42601 1 syntax error at or near "query_hosts"
+~by pg
+~lex 298952a071f58661
+~src scanner_yyerror
+@352ea093faa93fc4 sql 232 plperl.sgml:763
+CREATE PROCEDURE transaction_test1()
+LANGUAGE plperl
+AS $$
+foreach my $i (0..9) {
+    spi_exec_query("INSERT INTO test1 (a) VALUES ($i)");
+    if ($i % 2 == 0) {
+        spi_commit();
+    } else {
+        spi_rollback();
+    }
+}
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|231
+~lex ddd35ef38d0453de
+@dc56491fd9e80aea sql 25 plperl.sgml:776
+CALL transaction_test1();
+=ok
+~by pg
+~stmts CALL|0|24
+~lex dd37f3da43332387
+@b7b136a908ab6762 sql 229 plperl.sgml:1011
+CREATE OR REPLACE FUNCTION set_var(name text, val text) RETURNS text AS $$
+    if ($_SHARED{$_[0]} = $_[1]) {
+        return 'ok';
+    } else {
+        return "cannot set shared variable $_[0] to $_[1]";
+    }
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|228
+~lex 39e2efb5670f2658
+@b5ffa873142fb5c9 sql 112 plperl.sgml:1019
+CREATE OR REPLACE FUNCTION get_var(name text) RETURNS text AS $$
+    return $_SHARED{$_[0]};
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 2746c3ef83f9d687
+@9453a062633bfda5 sql 60 plperl.sgml:1023
+SELECT set_var('sample', 'Hello, PL/Perl!  How''s tricks?');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 5cd0bc69d09ff7d8
+@82b5a8c48ebfe6cb sql 25 plperl.sgml:1024
+SELECT get_var('sample');
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex e37abecd2a84d23d
+@574142ec3270d3ff sql 196 plperl.sgml:1032
+CREATE OR REPLACE FUNCTION myfuncs() RETURNS void AS $$
+    $_SHARED{myquote} = sub {
+        my $arg = shift;
+        $arg =~ s/(['\\])/\\$1/g;
+        return "'$arg'";
+    };
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|195
+~lex 4110710d68449723
+@87ac868cb61e682a sql 17 plperl.sgml:1040
+SELECT myfuncs();
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 612f48b60c81efc9
+@2f54fda73b3d9990 sql 267 plperl.sgml:1040
+/* initializes the function */
+/* Set up a function that uses the quote function */
+CREATE OR REPLACE FUNCTION use_quote(TEXT) RETURNS text AS $$
+    my $text_to_quote = shift;
+    my $qfunc = $_SHARED{myquote};
+    return &$qfunc($text_to_quote);
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|84|266
+~lex a320d4f12da98444
+@4397de20676e5f11 sql 334 plperl.sgml:1113
+CREATE FUNCTION badfunc() RETURNS integer AS $$
+    my $tmpfile = "/tmp/badfile";
+    open my $fh, '>', $tmpfile
+        or elog(ERROR, qq{could not open the file "$tmpfile": $!});
+    print $fh "Testing writing to a file\n";
+    close $fh or elog(ERROR, qq{could not close the file "$tmpfile": $!});
+    return 1;
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|333
+~lex 173a59b6a309ee35
+@8ac5cfd80a4429d8 sql 440 plperl.sgml:1357
+CREATE OR REPLACE FUNCTION valid_id() RETURNS trigger AS $$
+    if (($_TD->{new}{i} >= 100) || ($_TD->{new}{i} <= 0)) {
+        return "SKIP";    # skip INSERT/UPDATE command
+    } elsif ($_TD->{new}{v} ne "immortal") {
+        $_TD->{new}{v} .= "(modified by trigger)";
+        return "MODIFY";  # modify row and execute INSERT/UPDATE command
+    } else {
+        return;           # execute INSERT/UPDATE command
+    }
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|439
+~lex 7cb553937973e6cd
+@e970c964f39b976d sql 115 plperl.sgml:1368
+CREATE TRIGGER test_valid_id_trig
+    BEFORE INSERT OR UPDATE ON test
+    FOR EACH ROW EXECUTE FUNCTION valid_id();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex e395f811d0d67f73
+@10ed0a9f1180c8be sql 161 plperl.sgml:1414
+CREATE OR REPLACE FUNCTION perlsnitch() RETURNS event_trigger AS $$
+  elog(NOTICE, "perlsnitch: " . $_TD->{event} . " " . $_TD->{tag} . " ");
+$$ LANGUAGE plperl;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|160
+~lex b44dc4f4b830e2e3
+@a417a49b9977f060 sql 94 plperl.sgml:1418
+CREATE EVENT TRIGGER perl_a_snitch
+    ON ddl_command_start
+    EXECUTE FUNCTION perlsnitch();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|93
+~lex f4ca4c4724bef752
+@6e103c7ad6bfa9ba sql 62 plperl.sgml:1468
+DO 'elog(WARNING, join ", ", sort keys %INC)' LANGUAGE plperl;
+=ok
+~by pg
+~stmts DO|0|61
+~lex f033c68a0e184816

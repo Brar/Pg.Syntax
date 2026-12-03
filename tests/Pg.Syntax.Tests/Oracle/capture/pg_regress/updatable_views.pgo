@@ -1,0 +1,5184 @@
+#pgo v1 source=capture:pg_regress/updatable_views
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d76dc768633a7866 sql 72 top:2
+CREATE TABLE base_tbl (a int PRIMARY KEY, b text DEFAULT 'Unspecified');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex d9f5436f8d760ea6
+@58611b4bf025f5ce sql 76 top:3
+INSERT INTO base_tbl SELECT i, 'Row ' || i FROM generate_series(-2, 2) g(i);
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 2e0169166116743a
+@4fcf4b8ce3c7ce9e sql 59 top:5
+CREATE VIEW ro_view1 AS SELECT DISTINCT a, b FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex e5daecf46d5c1ae4
+@b62a467ee366e114 sql 64 top:6
+CREATE VIEW ro_view2 AS SELECT a, b FROM base_tbl GROUP BY a, b;
+=ok
+~by pg
+~stmts CREATE VIEW|0|63
+~lex 1ff2a9cd02cc8de3
+@6928edf2077c8dda sql 65 top:7
+CREATE VIEW ro_view3 AS SELECT 1 FROM base_tbl HAVING max(a) > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|64
+~lex 3c4a2944ef7de806
+@f6b2f85e4318e6dc sql 54 top:8
+CREATE VIEW ro_view4 AS SELECT count(*) FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|53
+~lex 2fabeedeeb157efb
+@9c2aa98e24bf7cc0 sql 62 top:9
+CREATE VIEW ro_view5 AS SELECT a, rank() OVER() FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|61
+~lex dfb10f30991d90fe
+@89bcb60d3847650a sql 83 top:10
+CREATE VIEW ro_view6 AS SELECT a, b FROM base_tbl UNION SELECT -a, b FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|82
+~lex c0381aa889503f60
+@137055de3e976346 sql 78 top:11
+CREATE VIEW ro_view7 AS WITH t AS (SELECT a, b FROM base_tbl) SELECT * FROM t;
+=ok
+~by pg
+~stmts CREATE VIEW|0|77
+~lex 491d486a00ad3fed
+@2a4376749767a8c5 sql 70 top:12
+CREATE VIEW ro_view8 AS SELECT a, b FROM base_tbl ORDER BY a OFFSET 1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|69
+~lex e460159eefa6dd7a
+@72b5ba6b12474594 sql 69 top:13
+CREATE VIEW ro_view9 AS SELECT a, b FROM base_tbl ORDER BY a LIMIT 1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|68
+~lex 5647a4cdba7fb246
+@2222739f4b4d0032 sql 39 top:14
+CREATE VIEW ro_view10 AS SELECT 1 AS a;
+=ok
+~by pg
+~stmts CREATE VIEW|0|38
+~lex 73a88f08e0b96346
+@2ba825235a175a62 sql 73 top:15
+CREATE VIEW ro_view11 AS SELECT b1.a, b2.b FROM base_tbl b1, base_tbl b2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|72
+~lex d06a86f3e746423e
+@c47d65a99ca58167 sql 70 top:16
+CREATE VIEW ro_view12 AS SELECT * FROM generate_series(1, 10) AS g(a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|69
+~lex 084208e51c47533a
+@a4110e7834fa9fd2 sql 72 top:17
+CREATE VIEW ro_view13 AS SELECT a, b FROM (SELECT * FROM base_tbl) AS t;
+=ok
+~by pg
+~stmts CREATE VIEW|0|71
+~lex 740a8bf329c12d63
+@548c8fc140f378ff sql 57 top:18
+CREATE VIEW rw_view14 AS SELECT ctid, a, b FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|56
+~lex 89c36b5854c94c46
+@d5c8dfedb9b08896 sql 58 top:19
+CREATE VIEW rw_view15 AS SELECT a, upper(b) FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex f273fd2aa6db2da6
+@1f8926a97a881624 sql 60 top:20
+CREATE VIEW rw_view16 AS SELECT a, b, a AS aa FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|59
+~lex 1be4e276c9ffb149
+@74882bfb59f7d2e2 sql 48 top:21
+CREATE VIEW ro_view17 AS SELECT * FROM ro_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|47
+~lex 085dacded08ec22d
+@e4155bf3eda53ad3 sql 61 top:22
+CREATE VIEW ro_view18 AS SELECT * FROM (VALUES(1)) AS tmp(a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|60
+~lex 8f0f4b430c0e75d5
+@73d953d27161d3d8 sql 23 top:23
+CREATE SEQUENCE uv_seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|22
+~lex 7ef8fc9708006a4a
+@62fc4e43750a5672 sql 46 top:24
+CREATE VIEW ro_view19 AS SELECT * FROM uv_seq;
+=ok
+~by pg
+~stmts CREATE VIEW|0|45
+~lex 8ef711e5091115ca
+@ac89d6f14a77751a sql 76 top:25
+CREATE VIEW ro_view20 AS SELECT a, b, generate_series(1, a) g FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|75
+~lex 13bed10a17cb5027
+@00b4d229a6a5eafc sql 129 top:26
+SELECT table_name, is_insertable_into
+  FROM information_schema.tables
+ WHERE table_name LIKE E'r_\\_view%'
+ ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 43eb925b9e520560
+@6f4563ab0c595299 sql 142 top:27
+SELECT table_name, is_updatable, is_insertable_into
+  FROM information_schema.views
+ WHERE table_name LIKE E'r_\\_view%'
+ ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 0d9d32292c3c5e10
+@718e19e4ba4d1728 sql 155 top:28
+SELECT table_name, column_name, is_updatable
+  FROM information_schema.columns
+ WHERE table_name LIKE E'r_\\_view%'
+ ORDER BY table_name, ordinal_position;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex f8906e9400fa34ae
+@db9f65b77ff488e9 sql 21 top:29
+DELETE FROM ro_view1;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex cce1f82b21e2f4ba
+@254f7be22bb41442 sql 21 top:30
+DELETE FROM ro_view2;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 2dde1cf370c91c7c
+@88c4aca821d00465 sql 21 top:31
+DELETE FROM ro_view3;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex ae49d11501aec11f
+@2e9c072e4a8c9cd1 sql 21 top:32
+DELETE FROM ro_view4;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 902997b83933fa82
+@c796742bbeb7d5f4 sql 21 top:33
+DELETE FROM ro_view5;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex f2c60c2b07742437
+@28a099a826dd65c6 sql 21 top:34
+DELETE FROM ro_view6;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 097b53ef21a58dee
+@e9c6c6e452b43ff8 sql 26 top:35
+UPDATE ro_view7 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 159d5b5f6f7eefd3
+@21f0e23704991003 sql 26 top:36
+UPDATE ro_view8 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 17a7a8d877480d14
+@05d3f8f7cfb2520d sql 26 top:37
+UPDATE ro_view9 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 8bd2184ecb83d59e
+@1d7fb6dda3372af5 sql 27 top:38
+UPDATE ro_view10 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|26
+~lex 6eda04a08987809e
+@abac767f34e131cf sql 27 top:39
+UPDATE ro_view11 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|26
+~lex 7895dfd583480f55
+@78fe9434378fcbbe sql 27 top:40
+UPDATE ro_view12 SET a=a+1;
+=ok
+~by pg
+~stmts UPDATE|0|26
+~lex 94e954f33ce48b04
+@c0b5f65444dc5e4b sql 42 top:41
+INSERT INTO ro_view13 VALUES (3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 0fda6dfb76b15dfb
+@f90ddcf20ac22228 sql 104 top:42
+MERGE INTO ro_view13 AS t USING (VALUES (1, 'Row 1')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|103
+~lex 978bf53dd9aeb195
+@bd16b23d562ca569 sql 116 top:43
+MERGE INTO ro_view13 AS t USING (VALUES (2, 'Row 2')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = v.b;
+=ok
+~by pg
+~stmts MERGE|0|115
+~lex 69c5bcb5554dd547
+@499ada086b5b095a sql 126 top:44
+MERGE INTO ro_view13 AS t USING (VALUES (3, 'Row 3')) AS v(a,b) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|125
+~lex 9105a35fc0ec73fd
+@c71625083a65d996 sql 143 top:45
+MERGE INTO ro_view13 AS t USING (VALUES (2, 'Row 2')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN DO NOTHING
+  WHEN NOT MATCHED THEN DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|142
+~lex cd9a766d9c9cba6a
+@68b1a10f1bf7b596 sql 143 top:46
+MERGE INTO ro_view13 AS t USING (VALUES (3, 'Row 3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN DO NOTHING
+  WHEN NOT MATCHED THEN DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|142
+~lex 8cd0c5563d0a91e3
+@d300617b6eb0e94a sql 48 top:47
+INSERT INTO rw_view14 VALUES (null, 3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 2083fc28b1ee31dc
+@f79fa90fab370322 sql 49 top:48
+INSERT INTO rw_view14 (a, b) VALUES (3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex f1a1eeb59dd090bf
+@94b2dd1a101d8877 sql 41 top:49
+UPDATE rw_view14 SET ctid=null WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex dc6b3ca3b039f1dd
+@1a6aa5d8093b405c sql 41 top:50
+UPDATE rw_view14 SET b='ROW 3' WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex c19060c669fe4054
+@1cbacac26baa9d75 sql 23 top:51
+SELECT * FROM base_tbl;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 844a45ff4c8cba6a
+@e7c2d75f7ac75226 sql 32 top:52
+DELETE FROM rw_view14 WHERE a=3;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex f080712d1be4b7e1
+@40ebd2cfff6de2ab sql 230 top:53
+MERGE INTO rw_view14  AS t
+  USING (VALUES (2, 'Merged row 2'), (3, 'Merged row 3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = v.b  -- should be OK, except...
+  WHEN NOT MATCHED THEN INSERT VALUES (null, v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|229
+~lex 9481fa49eebbf1b6
+@d19e9e9b51b7e6fe sql 219 top:54
+MERGE INTO rw_view14  AS t
+  USING (VALUES (2, 'Merged row 2'), (3, 'Merged row 3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = v.b  -- should be OK
+  WHEN NOT MATCHED THEN INSERT (a,b) VALUES (v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|218
+~lex 2143a61761ac21b2
+@7280a1f9e4d64651 sql 34 top:55
+SELECT * FROM base_tbl ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex cfbf3aab38edaa51
+@9824237e6716a3d7 sql 201 top:56
+MERGE INTO rw_view14  AS t
+  USING (VALUES (2, 'Row 2'), (3, 'Row 3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED AND t.a = 2 THEN UPDATE SET b = v.b  -- should be OK
+  WHEN MATCHED AND t.a = 3 THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|200
+~lex e709064c0bba8a23
+@0032ecbb2e2d5348 sql 42 top:58
+INSERT INTO rw_view15 VALUES (3, 'ROW 3');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 876419bc64e5ab4b
+@439398130644c7af sql 37 top:59
+INSERT INTO rw_view15 (a) VALUES (3);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex ca9c455ac66d0dc5
+@6c01e086465f768d sql 60 top:60
+INSERT INTO rw_view15 (a) VALUES (3) ON CONFLICT DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 7dc14a064c09fea0
+@a49f6a6d1d6dff3a sql 24 top:61
+SELECT * FROM rw_view15;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 8e3d88cf4db5085e
+@54fb376c8ec27355 sql 64 top:62
+INSERT INTO rw_view15 (a) VALUES (3) ON CONFLICT (a) DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex b5e1661c936f1133
+@a917ff93774611a5 sql 82 top:64
+INSERT INTO rw_view15 (a) VALUES (3) ON CONFLICT (a) DO UPDATE set a = excluded.a;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 6e2e632faba34e4b
+@acf775b8f49f5b62 sql 83 top:66
+INSERT INTO rw_view15 (a) VALUES (3) ON CONFLICT (a) DO UPDATE set upper = 'blarg';
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex 0e8671a7027859c3
+@ddfca2b4c279cbf2 sql 142 top:68
+INSERT INTO rw_view15 (a) VALUES (3)
+  ON CONFLICT (a) DO UPDATE SET a = excluded.a WHERE excluded.upper = 'UNSPECIFIED'
+  RETURNING old, new;
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 885c30f9f71e32d0
+@a069704f35866c22 sql 121 top:69
+INSERT INTO rw_view15 (a) VALUES (3)
+  ON CONFLICT (a) DO SELECT WHERE excluded.upper = 'UNSPECIFIED' RETURNING old, new;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex 018a34e08a1dd4b3
+@149e578111935a19 sql 62 top:71
+ALTER VIEW rw_view15 ALTER COLUMN upper SET DEFAULT 'NOT SET';
+=ok
+~by pg
+~stmts ALTER VIEW|0|61
+~lex 5b38652f857371ad
+@156d978aa412b6b2 sql 37 top:72
+INSERT INTO rw_view15 (a) VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 62f046c88b873caf
+@3860abff7d180fbc sql 45 top:73
+UPDATE rw_view15 SET upper='ROW 3' WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 11e4cc26f4e4c842
+@f2e70c934d4d4e0d sql 45 top:74
+UPDATE rw_view15 SET upper=DEFAULT WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 5da945630c269cab
+@949ba1ecfa2e0ef8 sql 35 top:75
+UPDATE rw_view15 SET a=4 WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|34
+~lex 8cdca42cd33b21a5
+@7d6854607f831db3 sql 32 top:77
+DELETE FROM rw_view15 WHERE a=4;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex a041795d26a75dad
+@eca6612a879fdf18 sql 45 top:78
+INSERT INTO rw_view16 VALUES (3, 'Row 3', 3);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 4b7ac3464accbd7d
+@2f84249267b9c6ed sql 49 top:79
+INSERT INTO rw_view16 (a, b) VALUES (3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 847c59c948d42e8b
+@3fb8e246a5723e3d sql 42 top:80
+UPDATE rw_view16 SET a=3, aa=-3 WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex f957d0cf5dd836f2
+@16744713b046eaee sql 37 top:81
+UPDATE rw_view16 SET aa=-3 WHERE a=3;
+=ok
+~by pg
+~stmts UPDATE|0|36
+~lex f47056b2aaf5a5f1
+@cb6ddd710d09071b sql 33 top:83
+DELETE FROM rw_view16 WHERE a=-3;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 747495f6f89de167
+@b9f0bec047e79756 sql 42 top:84
+INSERT INTO ro_view17 VALUES (3, 'ROW 3');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex b542b6a880c2c67b
+@6a105411a8a29d92 sql 22 top:85
+DELETE FROM ro_view18;
+=ok
+~by pg
+~stmts DELETE|0|21
+~lex 04ef9d33d61f1f4e
+@c3c6af8bdb72e21b sql 108 top:86
+MERGE INTO ro_view18 AS t USING (VALUES (1, 'Row 1')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|107
+~lex a6d6606ff94b25ba
+@bb5b54600658502c sql 37 top:87
+UPDATE ro_view19 SET last_value=1000;
+=ok
+~by pg
+~stmts UPDATE|0|36
+~lex 7f1c27502ff6fdb2
+@bb7a02a5a4f5d6f8 sql 32 top:88
+UPDATE ro_view20 SET b=upper(b);
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex d759de62064a5532
+@e5b1c2aae2099e3b sql 129 top:89
+CREATE RULE rw_view16_ins_rule AS ON INSERT TO rw_view16
+  WHERE NEW.a > 0 DO INSTEAD INSERT INTO base_tbl VALUES (NEW.a, NEW.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|128
+~lex 92abd77f8f9d2068
+@1d4d7d2c96e5b2c1 sql 128 top:90
+CREATE RULE rw_view16_upd_rule AS ON UPDATE TO rw_view16
+  WHERE OLD.a > 0 DO INSTEAD UPDATE base_tbl SET b=NEW.b WHERE a=OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|127
+~lex fc75d807f6dfe16f
+@b75a42a7704342c6 sql 121 top:91
+CREATE RULE rw_view16_del_rule AS ON DELETE TO rw_view16
+  WHERE OLD.a > 0 DO INSTEAD DELETE FROM base_tbl WHERE a=OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|120
+~lex 648af5d18395a166
+@ec468d89041a128f sql 41 top:93
+UPDATE rw_view16 SET b='ROW 2' WHERE a=2;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 4b8d3ccd4dedd85a
+@4d3711a1c1ffbdce sql 32 top:94
+DELETE FROM rw_view16 WHERE a=2;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex 3acf52057980bb76
+@37ff19c6aba97069 sql 126 top:95
+MERGE INTO rw_view16 AS t USING (VALUES (3, 'Row 3')) AS v(a,b) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|125
+~lex c2cf43bebcf27371
+@1df8b8d7edfa6bbb sql 28 top:96
+DROP TABLE base_tbl CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex a83be4ac0cfbc238
+@69d03c82e75c34ed sql 42 top:97
+DROP VIEW ro_view10, ro_view12, ro_view18;
+=ok
+~by pg
+~stmts DROP VIEW|0|41
+~lex 6c05c12c12187112
+@3f928f77619ec5e6 sql 29 top:98
+DROP SEQUENCE uv_seq CASCADE;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|28
+~lex 42ed2baaff1002bc
+@f7be133159520c9b sql 105 top:102
+CREATE VIEW rw_view1 AS
+  SELECT *, 'Const' AS c, (SELECT concat('b: ', b)) AS d FROM base_tbl WHERE a>0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|104
+~lex 474a4c0a6f69a031
+@d05897765538c22e sql 102 top:103
+SELECT table_name, is_insertable_into
+  FROM information_schema.tables
+ WHERE table_name = 'rw_view1';
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex dc5d989a3f3e955b
+@1943ca6ed1f92e41 sql 115 top:104
+SELECT table_name, is_updatable, is_insertable_into
+  FROM information_schema.views
+ WHERE table_name = 'rw_view1';
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 2a7ef752de654561
+@1332d37d4cee58ef sql 137 top:105
+SELECT table_name, column_name, is_updatable
+  FROM information_schema.columns
+ WHERE table_name = 'rw_view1'
+ ORDER BY ordinal_position;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 0061890c0a3bed3d
+@2bb0bf9aea8478ba sql 41 top:106
+INSERT INTO rw_view1 VALUES (3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 821bcea867d5f19c
+@b11e7743924c1fcd sql 36 top:107
+INSERT INTO rw_view1 (a) VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 09f69152d146d4d4
+@3e408ee44057a310 sql 34 top:108
+UPDATE rw_view1 SET a=5 WHERE a=4;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex bd11d1a68da89820
+@1ca699be0e2b6813 sql 37 top:109
+DELETE FROM rw_view1 WHERE b='Row 2';
+=ok
+~by pg
+~stmts DELETE|0|36
+~lex 5b481aaa1f69116c
+@9ae90508f53a4911 sql 23 top:111
+SET jit_above_cost = 0;
+=ok
+~by pg
+~stmts SET|0|22
+~lex d6eeb80b5511f052
+@731c34caa4dd94e8 sql 331 top:112
+MERGE INTO rw_view1 t
+  USING (VALUES (0, 'ROW 0'), (1, 'ROW 1'),
+                (2, 'ROW 2'), (3, 'ROW 3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED AND t.a <= 1 THEN UPDATE SET b = v.b
+  WHEN MATCHED THEN DELETE
+  WHEN NOT MATCHED AND a > 0 THEN INSERT (a) VALUES (v.a)
+  RETURNING merge_action(), v.*, old, new, old.*, new.*, t.*;
+=ok
+~by pg
+~stmts MERGE|0|330
+~lex 4b608833a6d6c776
+@488583a7b183ba4d sql 360 top:115
+MERGE INTO rw_view1 t
+  USING (VALUES (0, 'R0'), (1, 'R1'),
+                (2, 'R2'), (3, 'R3')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED AND t.a <= 1 THEN UPDATE SET b = v.b
+  WHEN MATCHED THEN DELETE
+  WHEN NOT MATCHED BY SOURCE THEN DELETE
+  WHEN NOT MATCHED AND a > 0 THEN INSERT (a) VALUES (v.a)
+  RETURNING merge_action(), v.*, old, new, old.*, new.*, t.*;
+=ok
+~by pg
+~stmts MERGE|0|359
+~lex 207406db13d735e3
+@2295fa0e9281e1a2 sql 54 top:117
+EXPLAIN (costs off) UPDATE rw_view1 SET a=6 WHERE a=5;
+=ok
+~by pg
+~stmts EXPLAIN|0|53
+~lex 1ef4ee2148e481d1
+@2989e353f6501433 sql 51 top:118
+EXPLAIN (costs off) DELETE FROM rw_view1 WHERE a=5;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 4104e7c3b8049185
+@02115b48bcfd09b1 sql 116 top:119
+EXPLAIN (costs off)
+MERGE INTO rw_view1 t USING (VALUES (5, 'X')) AS v(a,b) ON t.a = v.a
+  WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 631c20383bd14e8e
+@5ac68a1640b3087a sql 153 top:120
+EXPLAIN (costs off)
+MERGE INTO rw_view1 t
+  USING (SELECT * FROM generate_series(1,5)) AS s(a) ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = 'Updated';
+=ok
+~by pg
+~stmts EXPLAIN|0|152
+~lex 6bc19ad8db585a30
+@447cc7e8e69a7b7a sql 149 top:121
+EXPLAIN (costs off)
+MERGE INTO rw_view1 t
+  USING (SELECT * FROM generate_series(1,5)) AS s(a) ON t.a = s.a
+  WHEN NOT MATCHED BY SOURCE THEN DELETE;
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex a7bb899504e925b6
+@d537fedbb18ff0b4 sql 156 top:122
+EXPLAIN (costs off)
+MERGE INTO rw_view1 t
+  USING (SELECT * FROM generate_series(1,5)) AS s(a) ON t.a = s.a
+  WHEN NOT MATCHED THEN INSERT (a) VALUES (s.a);
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 70aa7eba212f0137
+@ed70aed2d727e265 sql 72 top:123
+CREATE TABLE base_tbl_hist(ts timestamptz default now(), a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 21a0ed3c7676938f
+@73164a0d13eeeada sql 112 top:124
+CREATE RULE base_tbl_log AS ON INSERT TO rw_view1 DO ALSO
+  INSERT INTO base_tbl_hist(a,b) VALUES(new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|111
+~lex 70c9ae7d2560fc37
+@169a4dd4cdcb6ef2 sql 56 top:126
+INSERT INTO rw_view1 VALUES (9, DEFAULT), (10, DEFAULT);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex c9fcc922e767a5c7
+@ded718195c04b4bf sql 31 top:127
+SELECT a, b FROM base_tbl_hist;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex cdc4e2cdf1496097
+@ab7c63f54c7a4996 sql 25 top:129
+DROP TABLE base_tbl_hist;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex f6e35e77cf9f647a
+@bcff9b592265d2ae sql 89 top:133
+CREATE VIEW rw_view1 AS
+  SELECT b AS bb, a AS aa, 'Const1' AS c FROM base_tbl WHERE a>0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex 48bdda2eab87045d
+@16619a98e03df3a4 sql 105 top:134
+CREATE VIEW rw_view2 AS
+  SELECT aa AS aaa, bb AS bbb, c AS c1, 'Const2' AS c2 FROM rw_view1 WHERE aa<10;
+=ok
+~by pg
+~stmts CREATE VIEW|0|104
+~lex 3e83d1f8711519af
+@4f2e41fdbe73008d sql 102 top:135
+SELECT table_name, is_insertable_into
+  FROM information_schema.tables
+ WHERE table_name = 'rw_view2';
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 2c9331d809c02784
+@7d0541d6e2c7c345 sql 115 top:136
+SELECT table_name, is_updatable, is_insertable_into
+  FROM information_schema.views
+ WHERE table_name = 'rw_view2';
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex e8d85c1a0e1636b0
+@a85f0b6db94e54bb sql 137 top:137
+SELECT table_name, column_name, is_updatable
+  FROM information_schema.columns
+ WHERE table_name = 'rw_view2'
+ ORDER BY ordinal_position;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 7ab7721a71e03bc4
+@23c215c453f6206e sql 41 top:138
+INSERT INTO rw_view2 VALUES (3, 'Row 3');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 6bf362336b7b0150
+@5bea60f38734d5ce sql 38 top:139
+INSERT INTO rw_view2 (aaa) VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex b5485254a79261b1
+@31a6f096775c9a4e sql 23 top:140
+SELECT * FROM rw_view2;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex bcedb23f2e336f26
+@8f78ac468cd2dffa sql 44 top:141
+UPDATE rw_view2 SET bbb='Row 4' WHERE aaa=4;
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex 8fda314b7660ab3e
+@1e1e67de6820d06c sql 33 top:142
+DELETE FROM rw_view2 WHERE aaa=2;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex ee170c4132ccb4f6
+@351897e9d987040b sql 298 top:144
+MERGE INTO rw_view2 t
+  USING (VALUES (3, 'R3'), (4, 'R4'), (5, 'R5')) AS v(a,b) ON aaa = v.a
+  WHEN MATCHED AND aaa = 3 THEN DELETE
+  WHEN MATCHED THEN UPDATE SET bbb = v.b
+  WHEN NOT MATCHED THEN INSERT (aaa) VALUES (v.a)
+  RETURNING merge_action(), v.*, (SELECT old), (SELECT (SELECT new)), t.*;
+=ok
+~by pg
+~stmts MERGE|0|297
+~lex acc2715b6fa782ab
+@e088a94bca17542d sql 36 top:145
+SELECT * FROM rw_view2 ORDER BY aaa;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex deb69fb166bea3ab
+@6c8b35d6dab0295a sql 384 top:146
+MERGE INTO rw_view2 t
+  USING (VALUES (4, 'r4'), (5, 'r5'), (6, 'r6')) AS v(a,b) ON aaa = v.a
+  WHEN MATCHED AND aaa = 4 THEN DELETE
+  WHEN MATCHED THEN UPDATE SET bbb = v.b
+  WHEN NOT MATCHED THEN INSERT (aaa) VALUES (v.a)
+  WHEN NOT MATCHED BY SOURCE THEN UPDATE SET bbb = 'Not matched by source'
+  RETURNING merge_action(), v.*, old, (SELECT new FROM (VALUES ((SELECT new)))), t.*;
+=ok
+~by pg
+~stmts MERGE|0|383
+~lex 4e5f0543a1fbe00c
+@e95b3ae64af55a35 sql 58 top:148
+EXPLAIN (costs off) UPDATE rw_view2 SET aaa=5 WHERE aaa=4;
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex f59370a2d0405623
+@d2c51dc4c01558a1 sql 53 top:149
+EXPLAIN (costs off) DELETE FROM rw_view2 WHERE aaa=4;
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex f60900e791f6507b
+@00750c52a1c24b50 sql 66 top:154
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WHERE a>0 OFFSET 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|65
+~lex 3348b5d5b8b1e442
+@305bca75da0dafb8 sql 58 top:155
+CREATE VIEW rw_view2 AS SELECT * FROM rw_view1 WHERE a<10;
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex 8141d476ac65af36
+@74c69740228b845c sql 126 top:156
+SELECT table_name, is_insertable_into
+  FROM information_schema.tables
+ WHERE table_name LIKE 'rw_view%'
+ ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 0d562c29fb769588
+@cf345f37e71b3d61 sql 139 top:157
+SELECT table_name, is_updatable, is_insertable_into
+  FROM information_schema.views
+ WHERE table_name LIKE 'rw_view%'
+ ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 0ca34190d283a0bc
+@8981f890ce579dc9 sql 152 top:158
+SELECT table_name, column_name, is_updatable
+  FROM information_schema.columns
+ WHERE table_name LIKE 'rw_view%'
+ ORDER BY table_name, ordinal_position;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex bab45cfeaf7824e6
+@d6f8dd0c50e0b96a sql 123 top:159
+CREATE RULE rw_view1_ins_rule AS ON INSERT TO rw_view1
+  DO INSTEAD INSERT INTO base_tbl VALUES (NEW.a, NEW.b) RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|122
+~lex 4a75cad18e11f829
+@cf9efc1e7a5ed117 sql 126 top:163
+CREATE RULE rw_view1_upd_rule AS ON UPDATE TO rw_view1
+  DO INSTEAD UPDATE base_tbl SET b=NEW.b WHERE a=OLD.a RETURNING NEW.*;
+=ok
+~by pg
+~stmts CREATE RULE|0|125
+~lex b01ba5c32a076f43
+@bb8ab46c6068a46b sql 119 top:167
+CREATE RULE rw_view1_del_rule AS ON DELETE TO rw_view1
+  DO INSTEAD DELETE FROM base_tbl WHERE a=OLD.a RETURNING OLD.*;
+=ok
+~by pg
+~stmts CREATE RULE|0|118
+~lex 884a69b77dc7b332
+@2334843025f43138 sql 64 top:171
+INSERT INTO rw_view2 VALUES (3, 'Row 3') RETURNING old.*, new.*;
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 41bdbeb537cdf1d3
+@668ddc2259b6678e sql 60 top:172
+UPDATE rw_view2 SET b='R3' WHERE a=3 RETURNING old.*, new.*;
+=ok
+~by pg
+~stmts UPDATE|0|59
+~lex 8d54b582b1fbde38
+@a737af79e0924b1c sql 40 top:173
+DROP RULE rw_view1_upd_rule ON rw_view1;
+=ok
+~by pg
+~stmts DROP RULE|0|39
+~lex 4b329483ffd041db
+@425df1fa374c7c38 sql 122 top:174
+CREATE RULE rw_view1_upd_rule AS ON UPDATE TO rw_view1
+  DO INSTEAD UPDATE base_tbl SET b=NEW.b WHERE a=OLD.a RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|121
+~lex c34fe72e3627c62a
+@4b07961f151f4fd2 sql 67 top:175
+UPDATE rw_view2 SET b='Row three' WHERE a=3 RETURNING old.*, new.*;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex b863e37a3802ed05
+@f0d44ab68755e133 sql 54 top:177
+DELETE FROM rw_view2 WHERE a=3 RETURNING old.*, new.*;
+=ok
+~by pg
+~stmts DELETE|0|53
+~lex ecdb4ef627ecf146
+@ea8342454cad4521 sql 122 top:179
+MERGE INTO rw_view2 t USING (VALUES (3, 'Row 3')) AS v(a,b) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|121
+~lex c519437b82c5090c
+@00af56ccc57c25a4 sql 54 top:180
+EXPLAIN (costs off) UPDATE rw_view2 SET a=3 WHERE a=2;
+=ok
+~by pg
+~stmts EXPLAIN|0|53
+~lex 7562b41559f20f5e
+@cc8fea0a7b2c966c sql 51 top:181
+EXPLAIN (costs off) DELETE FROM rw_view2 WHERE a=2;
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 810972b14f8320fa
+@51d8b97368df465b sql 84 top:186
+CREATE VIEW rw_view1 AS
+  SELECT *, 'Const1' AS c1 FROM base_tbl WHERE a>0 OFFSET 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|83
+~lex fbd9bf914cacc460
+@15ce318c3322e8fa sql 76 top:187
+CREATE VIEW rw_view2 AS
+  SELECT *, 'Const2' AS c2 FROM rw_view1 WHERE a<10;
+=ok
+~by pg
+~stmts CREATE VIEW|0|75
+~lex 258abcd8220de5d9
+@a09f3c0a128a7f28 sql 225 top:189
+SELECT table_name, is_updatable, is_insertable_into,
+       is_trigger_updatable, is_trigger_deletable,
+       is_trigger_insertable_into
+  FROM information_schema.views
+ WHERE table_name LIKE 'rw_view%'
+ ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex 1f71e08009e0e890
+@bdc131fa100ddd78 sql 430 top:191
+CREATE FUNCTION rw_view1_trig_fn()
+RETURNS trigger AS
+$$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO base_tbl VALUES (NEW.a, NEW.b);
+    NEW.c1 = 'Trigger Const1';
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    UPDATE base_tbl SET b=NEW.b WHERE a=OLD.a;
+    NEW.c1 = 'Trigger Const1';
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    DELETE FROM base_tbl WHERE a=OLD.a;
+    RETURN OLD;
+  END IF;
+END;
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|429
+~lex ec89889aac03b360
+@381444f667fa02a7 sql 42 nested:193
+INSERT INTO base_tbl VALUES (NEW.a, NEW.b)
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 4f124d0e5dd25035
+@36705a7f8a102479 assign2 25 nested:194
+NEW.c1 = 'Trigger Const1'
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 5ce4d8ebc394960a
+@97e1b35c40e45867 sql 41 nested:196
+UPDATE base_tbl SET b=NEW.b WHERE a=OLD.a
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex a396c6fe8da2de95
+@b6e9e113a39f6500 sql 34 nested:199
+DELETE FROM base_tbl WHERE a=OLD.a
+=ok
+~by pg
+~stmts DELETE|0|34
+~lex 186648633d12e79a
+@d5e9d910464dc3af sql 115 top:200
+CREATE TRIGGER rw_view1_ins_trig INSTEAD OF INSERT ON rw_view1
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex 371c6eb6364e1950
+@943f0c0b556b7701 sql 115 top:204
+CREATE TRIGGER rw_view1_upd_trig INSTEAD OF UPDATE ON rw_view1
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex 4aef81f81b6100a9
+@1618b7b2938dbaf3 sql 115 top:208
+CREATE TRIGGER rw_view1_del_trig INSTEAD OF DELETE ON rw_view1
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex 5d982c62f708f00d
+@9c3142b86dcd9d47 sql 287 top:228
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'R'||x FROM generate_series(0,3) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED AND t.a <= 1 THEN DELETE
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED AND s.a > 0 THEN INSERT VALUES (s.a, s.b)
+  RETURNING merge_action(), s.*, old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|286
+~lex 02efb08d93d8bfd9
+@e1515cdd00a4dab8 sql 320 top:233
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'r'||x FROM generate_series(0,2) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED AND s.a > 0 THEN INSERT VALUES (s.a, s.b)
+  WHEN NOT MATCHED BY SOURCE THEN UPDATE SET b = 'Not matched by source'
+  RETURNING merge_action(), s.*, old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|319
+~lex bdab3b7c192de2fb
+@32f9ff7ae9d22a4d sql 260 top:241
+EXPLAIN (costs off)
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'R'||x FROM generate_series(0,3) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED AND t.a <= 1 THEN DELETE
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED AND s.a > 0 THEN INSERT VALUES (s.a, s.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|259
+~lex 85d7e1a077f89e07
+@b7ba31fd77b09aca sql 43 top:244
+DROP TRIGGER rw_view1_del_trig ON rw_view1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 0b3a82a5dedf22f4
+@b988d1e45bc7f323 sql 240 top:245
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'R'||x FROM generate_series(0,3) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED AND t.a <= 1 THEN DELETE
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED AND s.a > 0 THEN INSERT VALUES (s.a, s.b);
+=ok
+~by pg
+~stmts MERGE|0|239
+~lex 8866502fd569b07a
+@8784f9fcbb1a1e22 sql 200 top:246
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'R'||x FROM generate_series(0,3) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED AND s.a > 0 THEN INSERT VALUES (s.a, s.b);
+=ok
+~by pg
+~stmts MERGE|0|199
+~lex 64f8c80ef26b25f9
+@5b20e32799cd8284 sql 43 top:249
+DROP TRIGGER rw_view1_ins_trig ON rw_view1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 047566854430b77d
+@6a7e3f5397903e62 sql 139 top:251
+MERGE INTO rw_view2 t
+  USING (SELECT x, 'R'||x FROM generate_series(0,3) x) AS s(a,b) ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = s.b;
+=ok
+~by pg
+~stmts MERGE|0|138
+~lex d8f8979abfcdbb9a
+@8cb45829afcb707a sql 115 top:253
+CREATE TRIGGER rw_view2_upd_trig INSTEAD OF UPDATE ON rw_view2
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex 5a62cf3db794b807
+@350572aa19cb836c sql 33 top:263
+DROP FUNCTION rw_view1_trig_fn();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 026365ae68c071f5
+@7e8c875d22a7a77b sql 62 top:267
+CREATE VIEW rw_view1 AS SELECT b AS bb, a AS aa FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|61
+~lex 648ed1c38d887902
+@16a843c4f860ede5 sql 88 top:268
+CREATE FUNCTION rw_view1_aa(x rw_view1)
+  RETURNS int AS $$ SELECT x.aa $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 1ffceea4e5169800
+@6f35b49bfdda4392 sql 13 nested:269
+ SELECT x.aa 
+=ok
+~by pg
+~stmts SELECT|1|13
+~lex 54e168055c719bd4
+@a22f17030940d6a4 sql 97 top:270
+UPDATE rw_view1 v SET bb='Updated row 2' WHERE rw_view1_aa(v)=2
+  RETURNING rw_view1_aa(v), v.bb;
+=ok
+~by pg
+~stmts UPDATE|0|96
+~lex 3b7c17037022f46f
+@4232c30a31303c2f sql 117 top:274
+EXPLAIN (costs off)
+UPDATE rw_view1 v SET bb='Updated row 2' WHERE rw_view1_aa(v)=2
+  RETURNING rw_view1_aa(v), v.bb;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex aa6b32f82f37de45
+@9a94e0a64f74b7fd sql 31 top:278
+CREATE USER regress_view_user1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 6848d3a724076445
+@13ce499da0e8ff9a sql 31 top:279
+CREATE USER regress_view_user2;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 2337aa9d66392875
+@862004016f023d19 sql 31 top:280
+CREATE USER regress_view_user3;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex bf26b57a9fa3fd98
+@4177c01f5ea845d2 sql 45 top:281
+SET SESSION AUTHORIZATION regress_view_user1;
+=ok
+~by pg
+~stmts SET|0|44
+~lex cb7b03af9b22c8a8
+@827fc6a82f40c17f sql 46 top:282
+CREATE TABLE base_tbl(a int, b text, c float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex e1b6ec94a7833634
+@1dca0f8b189f3ad1 sql 46 top:283
+INSERT INTO base_tbl VALUES (1, 'Row 1', 1.0);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 35cf2ffc3ca79382
+@d2c54d73263f374d sql 71 top:284
+CREATE VIEW rw_view1 AS SELECT b AS bb, c AS cc, a AS aa FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|70
+~lex 9187273cfc225d17
+@356dcd69e669e730 sql 46 top:285
+INSERT INTO rw_view1 VALUES ('Row 2', 2.0, 2);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex e8ab517e0958b581
+@8915ead4e2d49d35 sql 47 top:286
+GRANT SELECT ON base_tbl TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex e0c2208fbb17488d
+@d1cf4877ca9259de sql 47 top:287
+GRANT SELECT ON rw_view1 TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 4252c63a9a488e70
+@3aedf2eb1b5c23de sql 53 top:288
+GRANT UPDATE (a,c) ON base_tbl TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|52
+~lex 474a1297f2edc0c9
+@ab97e70c2c8966ed sql 55 top:289
+GRANT UPDATE (bb,cc) ON rw_view1 TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 6795d557908a6adb
+@6cbf0706ef216dc3 sql 45 top:291
+SET SESSION AUTHORIZATION regress_view_user2;
+=ok
+~by pg
+~stmts SET|0|44
+~lex 956bc284703a8a9c
+@ac3418bce9a9dbdc sql 71 top:292
+CREATE VIEW rw_view2 AS SELECT b AS bb, c AS cc, a AS aa FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|70
+~lex 5f5c920d24d66629
+@27bd86a24e7eb40f sql 23 top:294
+SELECT * FROM rw_view1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 4097fc8d509a2dc5
+@47c7cb42b68a8569 sql 46 top:296
+INSERT INTO base_tbl VALUES (3, 'Row 3', 3.0);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex ad3df4d467d2b44d
+@ce2dc9b0b55f3ab5 sql 46 top:297
+INSERT INTO rw_view1 VALUES ('Row 3', 3.0, 3);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 8bde097d42c64b11
+@41cddfb5dd89a514 sql 46 top:298
+INSERT INTO rw_view2 VALUES ('Row 3', 3.0, 3);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 75a9531c34a641c5
+@23b62181b07647b1 sql 137 top:299
+MERGE INTO rw_view1 t
+  USING (VALUES ('Row 3', 3.0, 3)) AS v(b,c,a) ON t.aa = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.b, v.c, v.a);
+=ok
+~by pg
+~stmts MERGE|0|136
+~lex 3b92fa7299218780
+@2266aa7b0df0d148 sql 137 top:300
+MERGE INTO rw_view2 t
+  USING (VALUES ('Row 3', 3.0, 3)) AS v(b,c,a) ON t.aa = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.b, v.c, v.a);
+=ok
+~by pg
+~stmts MERGE|0|136
+~lex 698219860e35efc6
+@599e85e5760c6dd2 sql 29 top:301
+UPDATE base_tbl SET a=a, c=c;
+=ok
+~by pg
+~stmts UPDATE|0|28
+~lex 60e6672730026f01
+@b16756da383174f7 sql 24 top:302
+UPDATE base_tbl SET b=b;
+=ok
+~by pg
+~stmts UPDATE|0|23
+~lex ed395913f06a0e8a
+@32f40d071ae05536 sql 33 top:303
+UPDATE rw_view1 SET bb=bb, cc=cc;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 470873a7bcd245e8
+@a70de2334f65aa36 sql 26 top:304
+UPDATE rw_view1 SET aa=aa;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex b7be33cf7a42a890
+@f43a9c12fb858860 sql 33 top:305
+UPDATE rw_view2 SET aa=aa, cc=cc;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 0ecdb17304d47aa3
+@77ebbc42ec95e0fc sql 26 top:306
+UPDATE rw_view2 SET bb=bb;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 5162c11573a3723a
+@c661a4d5eb12688e sql 111 top:307
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET bb = bb, cc = cc;
+=ok
+~by pg
+~stmts MERGE|0|110
+~lex 80c4d01864371c09
+@c86965d3d33abdb1 sql 102 top:308
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET aa = aa;
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex 65bf46ae9e378a21
+@1e26478ca5825c6e sql 111 top:309
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET aa = aa, cc = cc;
+=ok
+~by pg
+~stmts MERGE|0|110
+~lex 66d5119610511873
+@b188b68814a3b9a9 sql 102 top:310
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET bb = bb;
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex 07f8ae2d3ebd29f6
+@4ebc64d918a610c9 sql 21 top:311
+DELETE FROM base_tbl;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 3b6dac0eace93cde
+@25439487f8f20dec sql 21 top:312
+DELETE FROM rw_view1;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 953aa2b4c314cf85
+@e8958d14b5930ae7 sql 21 top:313
+DELETE FROM rw_view2;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 7262835c1009bd7e
+@c951205ae9b43c73 sql 55 top:316
+GRANT INSERT, DELETE ON base_tbl TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 9865bd14256fe9d1
+@ff8b4c1ba42d937b sql 46 top:320
+INSERT INTO rw_view1 VALUES ('Row 4', 4.0, 4);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 39c1ecf86ad81fdd
+@e3b3b268d2b7aed6 sql 46 top:321
+INSERT INTO rw_view2 VALUES ('Row 4', 4.0, 4);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 2451d8bf9cf0e9ed
+@303122f4ccdc01fb sql 31 top:322
+DELETE FROM base_tbl WHERE a=1;
+=ok
+~by pg
+~stmts DELETE|0|30
+~lex a8205bb4d86aa332
+@5ce3be2546af5c9b sql 32 top:323
+DELETE FROM rw_view1 WHERE aa=2;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex adafc34fda7c8323
+@1a535e62928e837f sql 32 top:324
+DELETE FROM rw_view2 WHERE aa=2;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex 1813de489e987afd
+@0df9ad5e69543dfc sql 105 top:325
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED AND bb = 'xxx' THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex f97f688ce3f57ad5
+@8bb375844ffd4a33 sql 105 top:326
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED AND bb = 'xxx' THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex 2570cdef18a77089
+@22532ebbcb25e4e7 sql 58 top:330
+REVOKE INSERT, DELETE ON base_tbl FROM regress_view_user2;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex ea3587d9c42097df
+@705c70e335671ab6 sql 55 top:331
+GRANT INSERT, DELETE ON rw_view1 TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 1e2438fabadaef21
+@60277431d2175854 sql 46 top:334
+INSERT INTO base_tbl VALUES (5, 'Row 5', 5.0);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex be7053e963d25016
+@2531d97a59495fba sql 46 top:335
+INSERT INTO rw_view1 VALUES ('Row 5', 5.0, 5);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 94adfbcc888c6df4
+@ff5005fabf305d40 sql 46 top:336
+INSERT INTO rw_view2 VALUES ('Row 6', 6.0, 6);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 932cd9e7b7a3cc15
+@eff11c26ec1238c8 sql 31 top:337
+DELETE FROM base_tbl WHERE a=3;
+=ok
+~by pg
+~stmts DELETE|0|30
+~lex 751cd26d806acf75
+@50719641d74a627c sql 32 top:338
+DELETE FROM rw_view1 WHERE aa=3;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex a071b1f1792770d9
+@1f708a112f273941 sql 32 top:339
+DELETE FROM rw_view2 WHERE aa=4;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex 6d90a1d7ab12577b
+@0eda813f520b85a7 sql 47 top:348
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex aa0f0ab946bc4667
+@5ba323cce4603904 sql 34 top:350
+SELECT * FROM rw_view1 FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex bb5999c781e28b77
+@d1b1c66eabc0e1b1 sql 42 top:351
+UPDATE rw_view1 SET b = 'foo' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex e1e9b679aa2814d4
+@80eaf61c4a834d74 sql 103 top:352
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = 'foo';
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex 6423dbe8af358a42
+@f4c2c11a35dc535c sql 47 top:354
+CREATE VIEW rw_view2 AS SELECT * FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex 01ae7f326a2ab39a
+@ac54497d4349ed2c sql 34 top:356
+SELECT * FROM rw_view2 FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex a161c75ff39e1652
+@f2e314c1226d37dd sql 42 top:357
+UPDATE rw_view2 SET b = 'bar' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 6a3ebd7cdf9bcf51
+@cde9bcca1ae3265d sql 103 top:358
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = 'foo';
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex eac613cb338994e6
+@6129a074ff36d0a8 sql 47 top:360
+GRANT SELECT ON base_tbl TO regress_view_user1;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 63dd1d5bc1dc3a18
+@3df366c3aa5ffb6c sql 47 top:379
+GRANT UPDATE ON base_tbl TO regress_view_user1;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex c64ff70845ef03aa
+@1be112f249b17522 sql 103 top:389
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = 'bar';
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex f676dcc3e1111531
+@90bfa38f92c2a2d7 sql 47 top:391
+GRANT UPDATE ON rw_view1 TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 4223a881653f969c
+@c38aa65eeb5518e1 sql 103 top:396
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET b = 'fud';
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex 244eeebf7802af28
+@faf28ff3cb03c1cd sql 50 top:398
+REVOKE UPDATE ON base_tbl FROM regress_view_user1;
+=ok
+~by pg
+~stmts REVOKE|0|49
+~lex 45cdb2d86ecb7c73
+@e4a1b929307b0c8e sql 50 top:415
+ALTER VIEW rw_view1 SET (security_invoker = true);
+=ok
+~by pg
+~stmts ALTER VIEW|0|49
+~lex 1c473a906ca10c08
+@73d26fa2379f19e5 sql 24 top:424
+UPDATE base_tbl SET a=a;
+=ok
+~by pg
+~stmts UPDATE|0|23
+~lex e6d1e1c56b02b740
+@02fc49f1f7341a63 sql 102 top:426
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET bb = bb;
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex b134b3b98299afec
+@e046dcaaca05d0cd sql 90 top:429
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|89
+~lex cee41438c7e5e172
+@4035850e7e030344 sql 26 top:438
+UPDATE rw_view1 SET cc=cc;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 5bdd26e39fb714cb
+@7584f73554b3d52c sql 102 top:439
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET cc = cc;
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex bce766feee43a3d3
+@10185ac2ead2f511 sql 26 top:441
+UPDATE rw_view1 SET bb=bb;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 04ff1dd786fe6236
+@ecb7c2085733bb62 sql 90 top:464
+MERGE INTO rw_view1 t USING (VALUES (3)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|89
+~lex c4ee637bfcc1d271
+@dc70a1a6211be6bc sql 135 top:475
+MERGE INTO rw_view1 t USING (VALUES (2, 'Row 2', 2.0)) AS v(a,b,c) ON t.aa = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.b, v.c, v.a);
+=ok
+~by pg
+~stmts MERGE|0|134
+~lex 8ac28b0f8f375e4f
+@a9edb2ae78c4ffb2 sql 77 top:477
+CREATE VIEW rw_view2 AS SELECT cc AS ccc, aa AS aaa, bb AS bbb FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|76
+~lex 009db06b1754752c
+@3055f02418157dfc sql 55 top:478
+GRANT SELECT, UPDATE ON rw_view2 TO regress_view_user3;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 01942bb77d6b7d6a
+@1121f5766975d579 sql 28 top:480
+UPDATE rw_view2 SET aaa=aaa;
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex aafae44db7aeeb3a
+@12e3091a589ccfc7 sql 136 top:481
+MERGE INTO rw_view2 t USING (VALUES (2, 'Row 2', 2.0)) AS v(a,b,c) ON t.aaa = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.c, v.a, v.b);
+=ok
+~by pg
+~stmts MERGE|0|135
+~lex 74dcbfba1905e67a
+@de2bf1d07efb016f sql 54 top:484
+GRANT UPDATE (a, b) ON base_tbl TO regress_view_user1;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 7c4ba3021801a55d
+@a3ee370a254a1c14 sql 33 top:487
+UPDATE rw_view1 SET aa=aa, bb=bb;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 25d5652922649477
+@2bfbe761f8efca44 sql 111 top:489
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.aa = v.a
+  WHEN MATCHED THEN UPDATE SET aa = aa, bb = bb;
+=ok
+~by pg
+~stmts MERGE|0|110
+~lex 7cf2bf4ae1a553ab
+@c3b01b241d7215aa sql 105 top:494
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aaa = v.a
+  WHEN MATCHED THEN UPDATE SET aaa = aaa;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex f409ae2457533661
+@32050f57bf0f5de2 sql 45 top:495
+SET SESSION AUTHORIZATION regress_view_user3;
+=ok
+~by pg
+~stmts SET|0|44
+~lex 0d6cc5745617ad40
+@127bde946ad04055 sql 56 top:501
+GRANT UPDATE (bb, cc) ON rw_view1 TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|55
+~lex 40423127eb8acea4
+@b2cabb9cb28c791e sql 28 top:504
+UPDATE rw_view2 SET bbb=bbb;
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex 408232c8cd8e53e5
+@bf7ea30600da615f sql 105 top:505
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aaa = v.a
+  WHEN MATCHED THEN UPDATE SET bbb = bbb;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex b7ca866399d48524
+@6762fc10bf24e981 sql 54 top:512
+GRANT UPDATE (a, c) ON base_tbl TO regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex ab29335a95ed5aa6
+@bb3d20b00a20e6be sql 28 top:517
+UPDATE rw_view2 SET ccc=ccc;
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex ad6598cd10b2ba0a
+@7e35fd1c20924e56 sql 105 top:520
+MERGE INTO rw_view2 t USING (VALUES (1)) AS v(a) ON t.aaa = v.a
+  WHEN MATCHED THEN UPDATE SET ccc = ccc;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex 01d81c9b50b0608d
+@c095599681c24d78 sql 47 top:530
+GRANT SELECT ON base_tbl TO regress_view_user3;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 69e6e5734803a18f
+@ed2ae5965465f3bd sql 54 top:531
+GRANT UPDATE (a, c) ON base_tbl TO regress_view_user3;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 1a5f19e46d55e808
+@f68cecd9873db589 sql 58 top:541
+REVOKE SELECT, UPDATE ON base_tbl FROM regress_view_user1;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex 245ebb8e9441222d
+@5ca7e6b3ae8efa4a sql 58 top:563
+REVOKE SELECT, UPDATE ON base_tbl FROM regress_view_user2;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex 7a9e861126d1b0cb
+@a77b280c82179b78 sql 29 top:582
+DROP USER regress_view_user1;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 6fc53a114456740e
+@e4973212f9423f21 sql 29 top:583
+DROP USER regress_view_user2;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 09e325d25984df11
+@69a8a29d739bfa39 sql 29 top:584
+DROP USER regress_view_user3;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex e5c252f01d9467db
+@632bdfbdf408a3d2 sql 82 top:585
+CREATE TABLE base_tbl (a int PRIMARY KEY, b text DEFAULT 'Unspecified', c serial);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex d4dc7f040d89f3c0
+@afcb525928d88d5e sql 41 top:586
+INSERT INTO base_tbl VALUES (1, 'Row 1');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex e9f567f93bb8164e
+@615cde4f678b5996 sql 41 top:587
+INSERT INTO base_tbl VALUES (2, 'Row 2');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex df9c3100ebb19a3f
+@17c0ab3314ac425d sql 32 top:588
+INSERT INTO base_tbl VALUES (3);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex d51ad5a42c823e0c
+@8da61ffddad9531c sql 62 top:589
+CREATE VIEW rw_view1 AS SELECT a AS aa, b AS bb FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|61
+~lex 176826da67950416
+@90b4a4da451761a6 sql 63 top:590
+ALTER VIEW rw_view1 ALTER COLUMN bb SET DEFAULT 'View default';
+=ok
+~by pg
+~stmts ALTER VIEW|0|62
+~lex 517962b60e0f7fa0
+@e61be5dab7f18ee0 sql 41 top:591
+INSERT INTO rw_view1 VALUES (4, 'Row 4');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 79a13dd8eb5a6177
+@eb0b3acb344cd361 sql 37 top:592
+INSERT INTO rw_view1 (aa) VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 0da202c204132f9b
+@30027ba6d04e9510 sql 112 top:593
+MERGE INTO rw_view1 t USING (VALUES (6)) AS v(a) ON t.aa = v.a
+  WHEN NOT MATCHED THEN INSERT (aa) VALUES (v.a);
+=ok
+~by pg
+~stmts MERGE|0|111
+~lex 17e36cc2e1f04b3f
+@f3096f08863032bb sql 200 top:599
+CREATE FUNCTION rw_view1_trig_fn()
+RETURNS trigger AS
+$$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE base_tbl SET b=NEW.b WHERE a=1;
+    RETURN NULL;
+  END IF;
+  RETURN NULL;
+END;
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|199
+~lex 3e675f0624ef8fa8
+@c97ddcd7b7becc12 sql 37 nested:601
+UPDATE base_tbl SET b=NEW.b WHERE a=1
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex 86069aaa4aaeb6b5
+@8980807d9dbc6336 sql 110 top:604
+CREATE TRIGGER rw_view1_ins_trig AFTER INSERT ON base_tbl
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|109
+~lex 70d6caa698ed259f
+@88cd3b4afb3eedc3 sql 23 top:610
+select * from base_tbl;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 844a45ff4c8cba6a
+@2b0364e296eaa7f8 sql 19 top:611
+DROP VIEW rw_view1;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 04de5cbb1137b6a5
+@cc2dc579e42a1be5 sql 43 top:612
+DROP TRIGGER rw_view1_ins_trig on base_tbl;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 3d37e417bc91550d
+@99028f58d04c54b5 sql 49 top:616
+INSERT INTO base_tbl VALUES (1,2), (4,5), (3,-3);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 39fc0f4b04c70a9a
+@a82b8bae31563f14 sql 60 top:617
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl ORDER BY a+b;
+=ok
+~by pg
+~stmts CREATE VIEW|0|59
+~lex 40b44bad54f0d8f1
+@dc3d5d621ba398a3 sql 35 top:619
+INSERT INTO rw_view1 VALUES (7,-8);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex b893537ea763ba6f
+@3163b24d2ede535c sql 71 top:621
+EXPLAIN (verbose, costs off) UPDATE rw_view1 SET b = b + 1 RETURNING *;
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex e4b51e458d04e1ad
+@371f4e695a25d719 sql 42 top:622
+UPDATE rw_view1 SET b = b + 1 RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 5d5a86398a084121
+@286ee4a6e930f9e4 sql 41 top:625
+CREATE TABLE base_tbl (a int, arr int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex f2d08944fcd3e2a9
+@926e0ff37f8f8ab2 sql 55 top:626
+INSERT INTO base_tbl VALUES (1,ARRAY[2]), (3,ARRAY[4]);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 76e2842910f46244
+@a5050af4cd559723 sql 57 top:628
+UPDATE rw_view1 SET arr[1] = 42, arr[2] = 77 WHERE a = 3;
+=ok
+~by pg
+~stmts UPDATE|0|56
+~lex ba61a51c67035603
+@7b8d12d1478a7c45 sql 31 top:631
+CREATE TABLE base_tbl(a float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 3092ed7606a2283c
+@b1061d04b429fb7d sql 67 top:632
+INSERT INTO base_tbl SELECT i/10.0 FROM generate_series(1,10) g(i);
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex e029ba0f9227cae9
+@d1f1efaf0dca07ec sql 110 top:633
+CREATE VIEW rw_view1 AS
+  SELECT ctid, sin(a) s, a, cos(a) c
+  FROM base_tbl
+  WHERE a != 0
+  ORDER BY abs(a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|109
+~lex ac03da7f366e5bd4
+@c3739c8d5d99223d sql 52 top:634
+INSERT INTO rw_view1 VALUES (null, null, 1.1, null);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 6a31fa059c3523bd
+@a8ed8967622dd41d sql 56 top:635
+INSERT INTO rw_view1 (s, c, a) VALUES (null, null, 1.1);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 55e09b654cb0e022
+@3054a3370b1b677b sql 62 top:636
+INSERT INTO rw_view1 (s, c, a) VALUES (default, default, 1.1);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 5224edc6c395986a
+@f7725bfbdfef35c7 sql 56 top:637
+INSERT INTO rw_view1 (a) VALUES (1.1) RETURNING a, s, c;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 211afe92169a99fd
+@66d3a55cd8830c84 sql 40 top:638
+UPDATE rw_view1 SET s = s WHERE a = 1.1;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex b4a7c12c5fd16a6a
+@16e7040046aad00c sql 55 top:639
+UPDATE rw_view1 SET a = 1.05 WHERE a = 1.1 RETURNING s;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex 5c593fcd472b48fc
+@d280f375851ff325 sql 36 top:640
+DELETE FROM rw_view1 WHERE a = 1.05;
+=ok
+~by pg
+~stmts DELETE|0|35
+~lex 3256f4f3a256f17b
+@9158648913061a4e sql 77 top:641
+CREATE VIEW rw_view2 AS
+  SELECT s, c, s/c t, a base_a, ctid
+  FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|76
+~lex 6936312005c543e0
+@16e5330d15ef2a80 sql 58 top:642
+INSERT INTO rw_view2 VALUES (null, null, null, 1.1, null);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex f537f350ff70385e
+@ce3ab82c5954010a sql 60 top:643
+INSERT INTO rw_view2(s, c, base_a) VALUES (null, null, 1.1);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 49f4e8e0fff4f6a2
+@a61ef988e2fb4060 sql 54 top:644
+INSERT INTO rw_view2(base_a) VALUES (1.1) RETURNING t;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 5cd922694506dc05
+@3a9cc9e284754efa sql 45 top:645
+UPDATE rw_view2 SET s = s WHERE base_a = 1.1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 9adaf80bf6ffb6ff
+@cfdb062f90ef28f1 sql 45 top:646
+UPDATE rw_view2 SET t = t WHERE base_a = 1.1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex f276f0ff367263a1
+@2e7badf7412e4adb sql 53 top:647
+UPDATE rw_view2 SET base_a = 1.05 WHERE base_a = 1.1;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 18b851f7598536df
+@c2d52efde6d8e596 sql 67 top:648
+DELETE FROM rw_view2 WHERE base_a = 1.05 RETURNING base_a, s, c, t;
+=ok
+~by pg
+~stmts DELETE|0|66
+~lex 6093d5070b371d4e
+@589b2b05f312f181 sql 67 top:649
+CREATE VIEW rw_view3 AS
+  SELECT s, c, s/c t, ctid
+  FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|66
+~lex bd14f3dd1709df45
+@b12a56151975e420 sql 53 top:650
+INSERT INTO rw_view3 VALUES (null, null, null, null);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex a3096d822333439d
+@13bd6f63b3d09d4b sql 38 top:651
+INSERT INTO rw_view3(s) VALUES (null);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex f248ff4e0b05897f
+@f959e17878ed9c73 sql 26 top:652
+UPDATE rw_view3 SET s = s;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex b37c148203ad4d83
+@00ab2a7a32ca1eb5 sql 40 top:653
+DELETE FROM rw_view3 WHERE s = sin(0.1);
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex 822d01242440a39e
+@86a4e5cf9a8e7b1e sql 175 top:658
+SELECT events & 4 != 0 AS upd,
+       events & 8 != 0 AS ins,
+       events & 16 != 0 AS del
+  FROM pg_catalog.pg_relation_is_updatable('rw_view3'::regclass, false) t(events);
+=ok
+~by pg
+~stmts SELECT|0|174
+~lex 2cc48f8ebadf7002
+@fc15381495d811f2 sql 80 top:660
+CREATE TABLE base_tbl (id int, idplus1 int GENERATED ALWAYS AS (id + 1) STORED);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 0de65135911107c6
+@cc009b3a7f5dc9ad sql 37 top:662
+INSERT INTO base_tbl (id) VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 7ff61679d76669ac
+@8b57af2350359659 sql 37 top:663
+INSERT INTO rw_view1 (id) VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 04b0f275239eec2c
+@a46f2c30382bdc59 sql 55 top:664
+INSERT INTO base_tbl (id, idplus1) VALUES (3, DEFAULT);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 695b1dfa96b1c857
+@23644b33c6ce11a1 sql 55 top:665
+INSERT INTO rw_view1 (id, idplus1) VALUES (4, DEFAULT);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 5c00e3e5df058f57
+@f443701020309518 sql 49 top:666
+INSERT INTO base_tbl (id, idplus1) VALUES (5, 6);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 65882e2a0c6907db
+@d3cd55ca1c582cf2 sql 49 top:667
+INSERT INTO rw_view1 (id, idplus1) VALUES (6, 7);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 53725842dd18f148
+@100341fa039a4d06 sql 43 top:669
+UPDATE base_tbl SET id = 2000 WHERE id = 2;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 2dbd8fc5966347ae
+@a620e32ea8e8ed33 sql 43 top:670
+UPDATE rw_view1 SET id = 3000 WHERE id = 3;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 0ca1b7fa1c419b80
+@50d5a19b4c5f27ff sql 37 top:673
+CREATE TABLE base_tbl_parent (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 8b74f72bca8bd397
+@e360d4de51c340b9 sql 71 top:674
+CREATE TABLE base_tbl_child (CHECK (a > 0)) INHERITS (base_tbl_parent);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex a47a5b187428930b
+@d48cb92fa3a8b860 sql 66 top:675
+INSERT INTO base_tbl_parent SELECT * FROM generate_series(-8, -1);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex b0997630da2f729b
+@da60e806c1461c5a sql 63 top:676
+INSERT INTO base_tbl_child SELECT * FROM generate_series(1, 8);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 2e232fdc92159271
+@80981cbecf6847b1 sql 54 top:677
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl_parent;
+=ok
+~by pg
+~stmts CREATE VIEW|0|53
+~lex d21b67956be84f12
+@40cac53642126140 sql 59 top:678
+CREATE VIEW rw_view2 AS SELECT * FROM ONLY base_tbl_parent;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex 56b77ac0ce528619
+@c38019d14c08d4da sql 34 top:679
+SELECT * FROM rw_view1 ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6688fe2cc6235da3
+@555e7ad2e431d57e sql 39 top:680
+SELECT * FROM ONLY rw_view1 ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d8edd2b58b86a2ec
+@b6d42bc04a0c2aca sql 34 top:681
+SELECT * FROM rw_view2 ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 5c4a6edf2bf18100
+@bc9022aebe5344e5 sql 42 top:682
+INSERT INTO rw_view1 VALUES (-100), (100);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 4c70a60c57e4a7db
+@8393296d5ab0cb61 sql 42 top:683
+INSERT INTO rw_view2 VALUES (-200), (200);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 05c4e18cf5720f6d
+@fadc0bb0090ce954 sql 48 top:684
+UPDATE rw_view1 SET a = a*10 WHERE a IN (-1, 1);
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 1e83d7d27905a696
+@c636f86c8b1a5438 sql 53 top:685
+UPDATE ONLY rw_view1 SET a = a*10 WHERE a IN (-2, 2);
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 5c72129689050dd8
+@534cb7bd8d7ab810 sql 48 top:686
+UPDATE rw_view2 SET a = a*10 WHERE a IN (-3, 3);
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex b5a291a05aa0f916
+@5e35eec8f49f1cdd sql 53 top:687
+UPDATE ONLY rw_view2 SET a = a*10 WHERE a IN (-4, 4);
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 05d6437d6d88b8cc
+@38688e9e2eaab9f9 sql 40 top:688
+DELETE FROM rw_view1 WHERE a IN (-5, 5);
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex 2f21a4f0ab207096
+@ef8453c6d02666d4 sql 45 top:689
+DELETE FROM ONLY rw_view1 WHERE a IN (-6, 6);
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex b0321597faada00f
+@35a4aefda7cce5e3 sql 40 top:690
+DELETE FROM rw_view2 WHERE a IN (-7, 7);
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex 8a5051f33897b606
+@186e4c084b29e96f sql 45 top:691
+DELETE FROM ONLY rw_view2 WHERE a IN (-8, 8);
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 3252d53c53523347
+@836935653f60de83 sql 46 top:692
+SELECT * FROM ONLY base_tbl_parent ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f024cc4b1a1c23ec
+@a29c25a4f8da3931 sql 40 top:693
+SELECT * FROM base_tbl_child ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c350dd293a5ee037
+@d00a9fb58810209e sql 112 top:694
+MERGE INTO rw_view1 t USING (VALUES (-200), (10)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a+1;
+=ok
+~by pg
+~stmts MERGE|0|111
+~lex 8bb56416e79ba93d
+@aa969ee1dbae4111 sql 117 top:695
+MERGE INTO ONLY rw_view1 t USING (VALUES (-100), (20)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a+1;
+=ok
+~by pg
+~stmts MERGE|0|116
+~lex 24e180e73ca7f863
+@d5e707e7b752d2bc sql 110 top:696
+MERGE INTO rw_view2 t USING (VALUES (-40), (3)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a+1;
+=ok
+~by pg
+~stmts MERGE|0|109
+~lex be12c655ec9686f7
+@a541c79839b9beb8 sql 115 top:697
+MERGE INTO ONLY rw_view2 t USING (VALUES (-30), (4)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a+1;
+=ok
+~by pg
+~stmts MERGE|0|114
+~lex a07a629f25624df5
+@857898936e824dea sql 39 top:700
+CREATE TABLE other_tbl_parent (id int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 531b997030974f66
+@a8297e261cde8ef3 sql 60 top:701
+CREATE TABLE other_tbl_child () INHERITS (other_tbl_parent);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 03c87ab22ce88117
+@e77a30477862b1b9 sql 46 top:702
+INSERT INTO other_tbl_parent VALUES (7),(200);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex c48b587443efe393
+@8d2a2c42fefe5a62 sql 45 top:703
+INSERT INTO other_tbl_child VALUES (8),(100);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex cff7253f3b8bafd5
+@73c7f2014f372952 sql 88 top:704
+EXPLAIN (costs off)
+UPDATE rw_view1 SET a = a + 1000 FROM other_tbl_parent WHERE a = id;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 950af98ee8737ac5
+@51b6e8892bc0dde3 sql 68 top:705
+UPDATE rw_view1 SET a = a + 1000 FROM other_tbl_parent WHERE a = id;
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex e0c1b3c1c7f78b82
+@fc09284d35f9de7a sql 51 top:708
+DROP TABLE base_tbl_parent, base_tbl_child CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|50
+~lex 0a83c432c5e9d096
+@1b95750b26de3887 sql 36 top:709
+DROP TABLE other_tbl_parent CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|35
+~lex b17401a058f5a400
+@dc86e82c4292a5c6 sql 48 top:710
+CREATE TABLE base_tbl (a int, b int DEFAULT 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex e1914111a67282b8
+@c5f0a013d2c021b4 sql 49 top:711
+INSERT INTO base_tbl VALUES (1,2), (2,3), (1,-1);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 3ac41b0599a08a1d
+@395ddcc4537732c3 sql 85 top:712
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WHERE a < b
+  WITH LOCAL CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex f83cfb7cd39b083a
+@32df431f7fd8c1a0 sql 313 top:713
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(rw_view1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex 9d6a5f35b22ddb51
+@f1cee621b169a556 sql 648 top:714
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '180735';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 07b8a08d930a6744
+@e323b9a913fc10e9 sql 702 top:715
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '180735' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 4fa659e2bdb72224
+@fc46314a2e2c81c5 sql 93 top:716
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('180735'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex a4882629ac425095
+@61a09793170ea35d sql 208 top:718
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '180735' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex c4a706874d6fc420
+@6b41113dc84603fc sql 69 top:719
+SELECT * FROM information_schema.views WHERE table_name = 'rw_view1';
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 909d1365691dd67f
+@3abc636aa4d0e07a sql 33 top:720
+INSERT INTO rw_view1 VALUES(3,4);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex e276e0cb22c931a2
+@ab9cbb93f9b6894b sql 33 top:721
+INSERT INTO rw_view1 VALUES(4,3);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 82b88aad5b690b26
+@518a2248a64e5858 sql 36 top:722
+INSERT INTO rw_view1 VALUES(5,null);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex aea880b8b4719f89
+@d5c543b56bee40eb sql 38 top:723
+UPDATE rw_view1 SET b = 5 WHERE a = 3;
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex f30afcce49214d94
+@45ca4c7528fd75e9 sql 39 top:724
+UPDATE rw_view1 SET b = -5 WHERE a = 3;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex 50bea3821d28a7c8
+@c904b2a92ba52ee8 sql 35 top:725
+INSERT INTO rw_view1(a) VALUES (9);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 6cdd32fbc4e0e25f
+@91ba01927fa8e917 sql 36 top:726
+INSERT INTO rw_view1(a) VALUES (10);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 7aca3c001cc08e87
+@7a3c1c269861d159 sql 37 top:727
+SELECT * FROM base_tbl ORDER BY a, b;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 789046fa10dcf1aa
+@a9064e8b0438bbcd sql 116 top:728
+MERGE INTO rw_view1 t USING (VALUES (10)) AS v(a) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a, v.a + 1);
+=ok
+~by pg
+~stmts MERGE|0|115
+~lex 108ac1a61ad61538
+@0fa2c407a9454497 sql 116 top:729
+MERGE INTO rw_view1 t USING (VALUES (11)) AS v(a) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a, v.a - 1);
+=ok
+~by pg
+~stmts MERGE|0|115
+~lex a575f8ec0077001a
+@b329b83da0398502 sql 105 top:730
+MERGE INTO rw_view1 t USING (VALUES (1)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a - 1;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex f25e35b087c0c972
+@1872f4a73e4f245f sql 105 top:731
+MERGE INTO rw_view1 t USING (VALUES (2)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a + 1;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex b2bcabe10e36fe0d
+@3c67b071a3aff837 sql 30 top:734
+CREATE TABLE base_tbl (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 5373632556061f34
+@121dd00f7d5b564c sql 59 top:735
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WHERE a > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex 867b33b79ba565f1
+@ef6ea2bbaca5f5a5 sql 80 top:736
+CREATE VIEW rw_view2 AS SELECT * FROM rw_view1 WHERE a < 10
+  WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|79
+~lex 4675c5cbe1e1e2b7
+@65799ef8fa280069 sql 313 top:737
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(rw_view2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex 176cdb4468b2a072
+@feb1700d39ee6e76 sql 648 top:738
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '180807';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex df4c352334e01c07
+@6da2fac5515e16c3 sql 702 top:739
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '180807' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 54ff661421cb2773
+@b5b773007d47b304 sql 93 top:740
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('180807'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 55610f3ed0544f72
+@789bb8b4fca588c8 sql 208 top:741
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '180807' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex eab33f7933064fdc
+@b1334054bdb8088d sql 69 top:742
+SELECT * FROM information_schema.views WHERE table_name = 'rw_view2';
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 0cdc409e5e1f0380
+@577a4f23ec30d825 sql 33 top:743
+INSERT INTO rw_view2 VALUES (-5);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex cf127a2b15a665b7
+@b8b890e46a165a6e sql 32 top:744
+INSERT INTO rw_view2 VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex bdaa64628782afa0
+@469d12e996a372df sql 33 top:745
+INSERT INTO rw_view2 VALUES (15);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex e7dd412a7e8f8962
+@c0b444c5c1005b55 sql 31 top:747
+UPDATE rw_view2 SET a = a - 10;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex 3c3506cbd441d734
+@9073bdedf01d13e1 sql 31 top:748
+UPDATE rw_view2 SET a = a + 10;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex 145476ada3218e2f
+@dd6c6f2d4e28fe0d sql 97 top:749
+CREATE OR REPLACE VIEW rw_view2 AS SELECT * FROM rw_view1 WHERE a < 10
+  WITH LOCAL CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|96
+~lex 87c2fa3dac71a2f7
+@e19bc507319093e3 sql 34 top:756
+INSERT INTO rw_view2 VALUES (-10);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 863cb377a46d68cd
+@552fdd070cc27bd1 sql 33 top:757
+INSERT INTO rw_view2 VALUES (20);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 451e1e8317e30245
+@8f6c2ce7421bffc0 sql 44 top:759
+ALTER VIEW rw_view1 SET (check_option=here);
+=ok
+~by pg
+~stmts ALTER VIEW|0|43
+~lex e6697a163bd26bbd
+@b42e70fe09dfb8e6 sql 45 top:760
+ALTER VIEW rw_view1 SET (check_option=local);
+=ok
+~by pg
+~stmts ALTER VIEW|0|44
+~lex e82bb836768447d0
+@79911da8735e0ff2 sql 34 top:761
+INSERT INTO rw_view2 VALUES (-20);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex acd8269d380d13f0
+@3d209610342707f6 sql 33 top:762
+INSERT INTO rw_view2 VALUES (30);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 9f055ee7fe61f29a
+@4d3f9f4fee6a6d4c sql 41 top:763
+ALTER VIEW rw_view2 RESET (check_option);
+=ok
+~by pg
+~stmts ALTER VIEW|0|40
+~lex 958e5fb068f6b7fd
+@ec5fd25fbacb9a5c sql 65 top:774
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|64
+~lex 9079a7087355cfe2
+@41a93b48158bd377 sql 59 top:775
+CREATE VIEW rw_view2 AS SELECT * FROM rw_view1 WHERE a > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex 46f9a7e02cf475a6
+@93d171043bac56a1 sql 65 top:776
+CREATE VIEW rw_view3 AS SELECT * FROM rw_view2 WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|64
+~lex 44214c8fbe5e0bf1
+@bd26bf4c3e0150d1 sql 95 top:777
+SELECT * FROM information_schema.views WHERE table_name LIKE E'rw\\_view_' ORDER BY table_name;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex bbc363c4b1c7a65a
+@8fd919b49d492b69 sql 33 top:778
+INSERT INTO rw_view1 VALUES (-1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 70d1162c21bf0878
+@1ac02ef211b19a76 sql 32 top:779
+INSERT INTO rw_view1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 5fa25e0ad6f530bf
+@f24f660130c26b23 sql 33 top:780
+INSERT INTO rw_view2 VALUES (-2);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 16ba363f6a1c8118
+@1a818d904269a392 sql 32 top:781
+INSERT INTO rw_view2 VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 806082049f535304
+@5f8bf4d85a374a8b sql 33 top:782
+INSERT INTO rw_view3 VALUES (-3);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex fdd32099d9c77303
+@8334d70b9eae8f75 sql 32 top:783
+INSERT INTO rw_view3 VALUES (3);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0beb41bfe3f5a065
+@d2d937295b490385 sql 39 top:785
+CREATE TABLE base_tbl (a int, b int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex d31433585da296e1
+@9d44bdec34ea11ff sql 85 top:786
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WHERE a = ANY (b)
+  WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 34528863d7f1502b
+@a3b495affd88f05d sql 46 top:787
+INSERT INTO rw_view1 VALUES (1, ARRAY[1,2,3]);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 7b6f401bf343cca1
+@ea9208b5e25684bb sql 45 top:788
+INSERT INTO rw_view1 VALUES (10, ARRAY[4,5]);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 05d552626356efba
+@87d912e489e99ae0 sql 45 top:789
+UPDATE rw_view1 SET b[2] = -b[2] WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex ba38d492e8184124
+@45566de5b1f38bf5 sql 45 top:790
+UPDATE rw_view1 SET b[1] = -b[1] WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex e79640a85dc592d9
+@60c6604719150b2f sql 63 top:791
+PREPARE ins(int, int[]) AS INSERT INTO rw_view1 VALUES($1, $2);
+=ok
+~by pg
+~stmts PREPARE|0|62
+~lex 879145f0773c87ae
+@c5c5c530049c2424 sql 29 top:792
+EXECUTE ins(2, ARRAY[1,2,3]);
+=ok
+~by pg
+~stmts EXECUTE|0|28
+~lex d0b8a346b43da4db
+@8ab05de0ede6646d sql 28 top:793
+EXECUTE ins(10, ARRAY[4,5]);
+=ok
+~by pg
+~stmts EXECUTE|0|27
+~lex a899b77a761cbcef
+@f58edf8361000441 sql 23 top:794
+DEALLOCATE PREPARE ins;
+=ok
+~by pg
+~stmts DEALLOCATE|0|22
+~lex 7f0bb41ed7d9ba37
+@30e894c663194d83 sql 41 top:797
+CREATE TABLE ref_tbl (a int PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 4a124db315fb7ec3
+@64a14f488474119b sql 56 top:798
+INSERT INTO ref_tbl SELECT * FROM generate_series(1,10);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 14e8458031c846d2
+@f4c675eef89c8a4b sql 127 top:799
+CREATE VIEW rw_view1 AS
+  SELECT * FROM base_tbl b
+  WHERE EXISTS(SELECT 1 FROM ref_tbl r WHERE r.a = b.a)
+  WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|126
+~lex 7358e6a6ff1cde36
+@b950b63196f4c4ea sql 32 top:800
+INSERT INTO rw_view1 VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0715b2ba08b6c1c3
+@54f77b09634a3e4a sql 33 top:801
+INSERT INTO rw_view1 VALUES (15);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 9ff296b6f1101f6a
+@7332aef54d8233b6 sql 30 top:802
+UPDATE rw_view1 SET a = a + 5;
+=ok
+~by pg
+~stmts UPDATE|0|29
+~lex 97b1459f9c60bd92
+@fa0c6fa54b8d5d3f sql 52 top:804
+EXPLAIN (costs off) INSERT INTO rw_view1 VALUES (5);
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex fb582ca68b560ab8
+@0b5cf6dcf7a1c68f sql 50 top:805
+EXPLAIN (costs off) UPDATE rw_view1 SET a = a + 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|49
+~lex f4fac37ebd21425c
+@c10b1a57d0876f20 sql 37 top:806
+DROP TABLE base_tbl, ref_tbl CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|36
+~lex f153b5da62f38b2f
+@c60a8cfb8f7db3b0 sql 117 top:808
+CREATE FUNCTION base_tbl_trig_fn()
+RETURNS trigger AS
+$$
+BEGIN
+  NEW.b := 10;
+  RETURN NEW;
+END;
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex 2d5572a45ad3117e
+@b03353a45d806f68 assign2 11 nested:809
+NEW.b := 10
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 738be365a2e778d1
+@9a3860c008800c6e sql 117 top:810
+CREATE TRIGGER base_tbl_trig BEFORE INSERT OR UPDATE ON base_tbl
+  FOR EACH ROW EXECUTE PROCEDURE base_tbl_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|116
+~lex 57ad1230a9ba3fa2
+@b7b35b92d3b50ae4 sql 77 top:811
+CREATE VIEW rw_view1 AS SELECT * FROM base_tbl WHERE a < b WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|76
+~lex d2131c4aa02d3260
+@9c65e1a22b6a8647 sql 34 top:812
+INSERT INTO rw_view1 VALUES (5,0);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex e393f9df5edc5458
+@94b12acdaf2d6ab8 sql 37 top:814
+INSERT INTO rw_view1 VALUES (15, 20);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex f09318caf1d48553
+@87330b541a439d85 sql 35 top:815
+UPDATE rw_view1 SET a = 20, b = 30;
+=ok
+~by pg
+~stmts UPDATE|0|34
+~lex 1210d4fb417dc4bc
+@aa76f8c991dbf1df sql 33 top:817
+DROP FUNCTION base_tbl_trig_fn();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex c713d3e9b9ac29d5
+@8bfa3c66c917ed13 sql 59 top:819
+CREATE VIEW rw_view1 AS SELECT a FROM base_tbl WHERE a < b;
+=ok
+~by pg
+~stmts CREATE VIEW|0|58
+~lex 9bd24e0e702dd234
+@784bd27f484f818f sql 365 top:820
+CREATE FUNCTION rw_view1_trig_fn()
+RETURNS trigger AS
+$$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO base_tbl VALUES (NEW.a, 10);
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    UPDATE base_tbl SET a=NEW.a WHERE a=OLD.a;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    DELETE FROM base_tbl WHERE a=OLD.a;
+    RETURN OLD;
+  END IF;
+END;
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|364
+~lex 1bd96d57f3ebd337
+@832a9896b2c61eed sql 39 nested:822
+INSERT INTO base_tbl VALUES (NEW.a, 10)
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex d532fceec4fd1a53
+@96b8bfebd4e3086a sql 41 nested:824
+UPDATE base_tbl SET a=NEW.a WHERE a=OLD.a
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex d1e9cef88e102d42
+@c9434c1996c84ee0 sql 133 top:827
+CREATE TRIGGER rw_view1_trig
+  INSTEAD OF INSERT OR UPDATE OR DELETE ON rw_view1
+  FOR EACH ROW EXECUTE PROCEDURE rw_view1_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|132
+~lex f0d4d3fe95f6735d
+@138733999dca174c sql 85 top:828
+CREATE VIEW rw_view2 AS
+  SELECT * FROM rw_view1 WHERE a > 0 WITH LOCAL CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 1ae7f046545b241a
+@8b56a7b8b20ba79d sql 107 top:832
+MERGE INTO rw_view2 t USING (VALUES (-5)) AS v(a) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a);
+=ok
+~by pg
+~stmts MERGE|0|106
+~lex 7d8921125f2fb6b8
+@961687b3f205b179 sql 106 top:834
+MERGE INTO rw_view2 t USING (VALUES (6)) AS v(a) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a);
+=ok
+~by pg
+~stmts MERGE|0|105
+~lex b30256ca4d106ce4
+@7353620381df763c sql 33 top:835
+INSERT INTO rw_view2 VALUES (50);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex f30720058591c19f
+@2262d3ca4f8595ba sql 107 top:836
+MERGE INTO rw_view2 t USING (VALUES (60)) AS v(a) ON t.a = v.a
+  WHEN NOT MATCHED THEN INSERT VALUES (v.a);
+=ok
+~by pg
+~stmts MERGE|0|106
+~lex 5e3931798cbcfb59
+@a9fbaa024e63369f sql 106 top:840
+MERGE INTO rw_view2 t USING (VALUES (6)) AS v(a) ON t.a = v.a
+  WHEN MATCHED THEN UPDATE SET a = t.a - 10;
+=ok
+~by pg
+~stmts MERGE|0|105
+~lex 7d964f0a631fbc81
+@f0f790c0318fc534 sql 48 top:842
+ALTER VIEW rw_view2 SET (check_option=cascaded);
+=ok
+~by pg
+~stmts ALTER VIEW|0|47
+~lex da378770d5b6130c
+@50b739a6ce2ebce0 sql 34 top:843
+INSERT INTO rw_view2 VALUES (100);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 7bfa2aad4796d18b
+@e6b1822620e4fc2e sql 40 top:844
+UPDATE rw_view2 SET a = 200 WHERE a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex 891643e7728beeda
+@5a33c62b87000c3f sql 39 top:846
+DROP TRIGGER rw_view1_trig ON rw_view1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|38
+~lex f5b8659fdd289467
+@c8f87aafc05e7fb9 sql 108 top:847
+CREATE RULE rw_view1_ins_rule AS ON INSERT TO rw_view1
+  DO INSTEAD INSERT INTO base_tbl VALUES (NEW.a, 10);
+=ok
+~by pg
+~stmts CREATE RULE|0|107
+~lex 01c84b76db78f39d
+@23f134403ab2d83c sql 110 top:848
+CREATE RULE rw_view1_upd_rule AS ON UPDATE TO rw_view1
+  DO INSTEAD UPDATE base_tbl SET a=NEW.a WHERE a=OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|109
+~lex b6cfa4c2d6738fed
+@b571510ea4808bf4 sql 39 top:852
+UPDATE rw_view2 SET a = 30 WHERE a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex 0c67c64c741822b7
+@eee59776b14b5822 sql 39 top:854
+UPDATE rw_view2 SET a = -5 WHERE a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex db7eeed70ec034fc
+@154408df54fad22b sql 55 top:859
+CREATE VIEW rw_view1 AS SELECT a,10 AS b FROM base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex c8a53aed3c1a2ace
+@c04531a82822078c sql 104 top:860
+CREATE RULE rw_view1_ins_rule AS ON INSERT TO rw_view1
+  DO INSTEAD INSERT INTO base_tbl VALUES (NEW.a);
+=ok
+~by pg
+~stmts CREATE RULE|0|103
+~lex 36b513d27cf17593
+@b6950b4d35ebca23 sql 85 top:861
+CREATE VIEW rw_view2 AS
+  SELECT * FROM rw_view1 WHERE a > b WITH LOCAL CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex aab085a5c8f028b7
+@dd1e02be1ddc3f34 sql 34 top:862
+INSERT INTO rw_view2 VALUES (2,3);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex db936eb6332ec0a7
+@3225b1b656d24539 sql 53 top:864
+CREATE TABLE base_tbl (person text, visibility text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 8818b055f259c795
+@1298b68d6391a558 sql 144 top:865
+INSERT INTO base_tbl VALUES ('Tom', 'public'),
+                            ('Dick', 'private'),
+                            ('Harry', 'public');
+=ok
+~by pg
+~stmts INSERT|0|143
+~lex a753fc43d232591c
+@1745863585842721 sql 82 top:866
+CREATE VIEW rw_view1 AS
+  SELECT person FROM base_tbl WHERE visibility = 'public';
+=ok
+~by pg
+~stmts CREATE VIEW|0|81
+~lex 026ece4432edda61
+@41f115e0a8fd2647 sql 155 top:867
+CREATE FUNCTION snoop(anyelement)
+RETURNS boolean AS
+$$
+BEGIN
+  RAISE NOTICE 'snooped value: %', $1;
+  RETURN true;
+END;
+$$
+LANGUAGE plpgsql COST 0.000001;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|154
+~lex 37242f9657f24e77
+@f32d8b0a1edcede4 sql 144 top:870
+CREATE OR REPLACE FUNCTION leakproof(anyelement)
+RETURNS boolean AS
+$$
+BEGIN
+  RETURN true;
+END;
+$$
+LANGUAGE plpgsql STRICT IMMUTABLE LEAKPROOF;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex 891415881d0211f8
+@8abf7eef6a2eab8f sql 43 top:872
+SELECT * FROM rw_view1 WHERE snoop(person);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a6df98be4f7dedb8
+@91575481bf197c9a sql 54 top:875
+UPDATE rw_view1 SET person=person WHERE snoop(person);
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 98799166cd642335
+@b8043f794ec88d07 sql 45 top:876
+DELETE FROM rw_view1 WHERE NOT snoop(person);
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 92415564121f4097
+@cdb3db9bab50eb88 sql 50 top:877
+ALTER VIEW rw_view1 SET (security_barrier = true);
+=ok
+~by pg
+~stmts ALTER VIEW|0|49
+~lex 78fb994a1666b13b
+@f0ca552bd237fec3 sql 173 top:884
+MERGE INTO rw_view1 t
+  USING (VALUES ('Tom'), ('Dick'), ('Harry')) AS v(person) ON t.person = v.person
+  WHEN MATCHED AND snoop(t.person) THEN UPDATE SET person = v.person;
+=ok
+~by pg
+~stmts MERGE|0|172
+~lex 2c27a54d10be8451
+@6ecfd54825eaeca8 sql 63 top:885
+EXPLAIN (costs off) SELECT * FROM rw_view1 WHERE snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex a04b15e4276500e6
+@41faf838b228cdb0 sql 74 top:886
+EXPLAIN (costs off) UPDATE rw_view1 SET person=person WHERE snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex d93cfd58e1139e7e
+@37b7166b585513cc sql 65 top:887
+EXPLAIN (costs off) DELETE FROM rw_view1 WHERE NOT snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 56c682679f8fdb7d
+@e5ecfc19cbf3aa33 sql 193 top:888
+EXPLAIN (costs off)
+MERGE INTO rw_view1 t
+  USING (VALUES ('Tom'), ('Dick'), ('Harry')) AS v(person) ON t.person = v.person
+  WHEN MATCHED AND snoop(t.person) THEN UPDATE SET person = v.person;
+=ok
+~by pg
+~stmts EXPLAIN|0|192
+~lex e11d0adcaed210ec
+@ee78b67c736bd919 sql 100 top:889
+CREATE VIEW rw_view2 WITH (security_barrier = true) AS
+  SELECT * FROM rw_view1 WHERE snoop(person);
+=ok
+~by pg
+~stmts CREATE VIEW|0|99
+~lex 7e0e008016fcc8aa
+@630a44afd6a52a95 sql 43 top:893
+SELECT * FROM rw_view2 WHERE snoop(person);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 43ea4d479cc15e78
+@68cb7c37cfc4c495 sql 54 top:894
+UPDATE rw_view2 SET person=person WHERE snoop(person);
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 7580bf3b983a738e
+@738a880a726fdc28 sql 45 top:895
+DELETE FROM rw_view2 WHERE NOT snoop(person);
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 17b7716aa2518195
+@25a89de8a6cf99ed sql 173 top:896
+MERGE INTO rw_view2 t
+  USING (VALUES ('Tom'), ('Dick'), ('Harry')) AS v(person) ON t.person = v.person
+  WHEN MATCHED AND snoop(t.person) THEN UPDATE SET person = v.person;
+=ok
+~by pg
+~stmts MERGE|0|172
+~lex 4aafbe23e969873d
+@419c1efa65b128c8 sql 63 top:897
+EXPLAIN (costs off) SELECT * FROM rw_view2 WHERE snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex e79f68d9851f0ca9
+@2a3b23398c4a2431 sql 74 top:898
+EXPLAIN (costs off) UPDATE rw_view2 SET person=person WHERE snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 8aaec8c5213a7b34
+@bd7124ef858eeb0c sql 65 top:899
+EXPLAIN (costs off) DELETE FROM rw_view2 WHERE NOT snoop(person);
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 4835204995985f08
+@62c357e023879d15 sql 193 top:900
+EXPLAIN (costs off)
+MERGE INTO rw_view2 t
+  USING (VALUES ('Tom'), ('Dick'), ('Harry')) AS v(person) ON t.person = v.person
+  WHEN MATCHED AND snoop(t.person) THEN UPDATE SET person = v.person;
+=ok
+~by pg
+~stmts EXPLAIN|0|192
+~lex 1aff1e756f6bbd66
+@f317544f003969c2 sql 78 top:902
+CREATE TABLE uv_upsert_hide_tab (id int PRIMARY KEY, secret int, vis boolean);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 2bc0f4469f0b1d63
+@7c0aabc88ee8f828 sql 70 top:903
+INSERT INTO uv_upsert_hide_tab VALUES (1, 111, false), (2, 333, true);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 56718703dfe49a7d
+@2b50ba329622eca8 sql 128 top:904
+CREATE FUNCTION uv_upsert_hide_leak(x int) RETURNS boolean
+  LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'leaked %', x; END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex f860b5ed13759bc0
+@b2da0f59ee2af435 sql 105 top:906
+CREATE VIEW uv_upsert_leak_inner WITH (security_barrier) AS
+  SELECT * FROM uv_upsert_hide_tab WHERE vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|104
+~lex d9a32f345f43ecd9
+@bd6f3cf1e95b87f6 sql 131 top:907
+CREATE VIEW uv_upsert_leak_outer WITH (security_barrier) AS
+  SELECT * FROM uv_upsert_leak_inner WHERE uv_upsert_hide_leak(secret);
+=ok
+~by pg
+~stmts CREATE VIEW|0|130
+~lex 0d2ff2b10ed857e0
+@1c9db36f2a16abe2 sql 109 top:908
+INSERT INTO uv_upsert_leak_outer VALUES (1, 0, true)
+  ON CONFLICT (id) DO UPDATE SET secret = 0 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 84f5378497b45fe3
+@cdaa8c548fdcac87 sql 109 top:909
+INSERT INTO uv_upsert_leak_outer VALUES (2, 0, true)
+  ON CONFLICT (id) DO UPDATE SET secret = 0 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 9d2370b3cd4fa35d
+@27aeb431e47d6c63 sql 113 top:911
+CREATE VIEW uv_upsert_leak_plain_outer AS
+  SELECT * FROM uv_upsert_leak_inner WHERE uv_upsert_hide_leak(secret);
+=ok
+~by pg
+~stmts CREATE VIEW|0|112
+~lex d1581c088f64c544
+@70489aad63654627 sql 115 top:912
+INSERT INTO uv_upsert_leak_plain_outer VALUES (1, 0, true)
+  ON CONFLICT (id) DO UPDATE SET secret = 0 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 76edcec0967722be
+@fb20f777a7561726 sql 115 top:913
+INSERT INTO uv_upsert_leak_plain_outer VALUES (2, 0, true)
+  ON CONFLICT (id) DO UPDATE SET secret = 0 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 5b60bf96e406aeff
+@1133f4bfcbf8c57d sql 81 top:914
+DROP VIEW uv_upsert_leak_plain_outer, uv_upsert_leak_outer, uv_upsert_leak_inner;
+=ok
+~by pg
+~stmts DROP VIEW|0|80
+~lex 15ab33988290a783
+@828a97ad16f484eb sql 39 top:915
+DROP FUNCTION uv_upsert_hide_leak(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|38
+~lex b859c68253eac4a9
+@0299492e596bf5ea sql 30 top:916
+DROP TABLE uv_upsert_hide_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 852de7afd0b0d695
+@e2aeff5f69c63129 sql 70 top:917
+CREATE TABLE base_tbl(id int PRIMARY KEY, data text, deleted boolean);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex f1e0e817942fcd5a
+@d292799f7b182101 sql 68 top:918
+INSERT INTO base_tbl VALUES (1, 'Row 1', false), (2, 'Row 2', true);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 0b801a346ad28975
+@caa9b496b4131784 sql 205 top:919
+CREATE RULE base_tbl_ins_rule AS ON INSERT TO base_tbl
+  WHERE EXISTS (SELECT 1 FROM base_tbl t WHERE t.id = new.id)
+  DO INSTEAD
+    UPDATE base_tbl SET data = new.data, deleted = false WHERE id = new.id;
+=ok
+~by pg
+~stmts CREATE RULE|0|204
+~lex 56db0ca5bba83ed1
+@04ff1a6f7bf8520e sql 125 top:920
+CREATE RULE base_tbl_del_rule AS ON DELETE TO base_tbl
+  DO INSTEAD
+    UPDATE base_tbl SET deleted = true WHERE id = old.id;
+=ok
+~by pg
+~stmts CREATE RULE|0|124
+~lex 45347a5c712d772a
+@f709682e121855d8 sql 103 top:921
+CREATE VIEW rw_view1 WITH (security_barrier=true) AS
+  SELECT id, data FROM base_tbl WHERE NOT deleted;
+=ok
+~by pg
+~stmts CREATE VIEW|0|102
+~lex d3b4d81344abb253
+@5eeaa414a1739522 sql 70 top:923
+EXPLAIN (costs off) DELETE FROM rw_view1 WHERE id = 1 AND snoop(data);
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 004154bf29e1d9b5
+@388dc045ac996482 sql 50 top:924
+DELETE FROM rw_view1 WHERE id = 1 AND snoop(data);
+=ok
+~by pg
+~stmts DELETE|0|49
+~lex c311a89e0637a233
+@31e122c295db26b6 sql 65 top:925
+EXPLAIN (costs off) INSERT INTO rw_view1 VALUES (2, 'New row 2');
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex a4e21e4bfea97cc3
+@2a02da1523ccb3e0 sql 45 top:926
+INSERT INTO rw_view1 VALUES (2, 'New row 2');
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 1b23c0fd05ed1afe
+@7ca5c4e5c731453f sql 41 top:929
+CREATE TABLE t1 (a int, b float, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 0fab7fcff16268e3
+@f5d335a707c7f133 sql 31 top:930
+CREATE INDEX t1_a_idx ON t1(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|30
+~lex 06c6723f7e98b956
+@52b147f044fb5910 sql 63 top:931
+INSERT INTO t1
+SELECT i,i,'t1' FROM generate_series(1,10) g(i);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 5b1261e42aa1d566
+@0f00177f2d84444b sql 11 top:932
+ANALYZE t1;
+=ok
+~by pg
+~stmts ANALYZE|0|10
+~lex 3fc89a90326cafe1
+@51fc756dd9419bef sql 40 top:933
+CREATE TABLE t11 (d text) INHERITS (t1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 8898183c463f3d5b
+@13e3a466f8d1a653 sql 33 top:934
+CREATE INDEX t11_a_idx ON t11(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|32
+~lex cf71b6baf4e89895
+@ef6f57e56f3fd9e6 sql 72 top:935
+INSERT INTO t11
+SELECT i,i,'t11','t11d' FROM generate_series(1,10) g(i);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex dc17454341ea77be
+@76f0c9123bedee59 sql 12 top:936
+ANALYZE t11;
+=ok
+~by pg
+~stmts ANALYZE|0|11
+~lex 70d68a5a15f165a8
+@51647285fc6cb5df sql 41 top:937
+CREATE TABLE t12 (e int[]) INHERITS (t1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 99c194b769aaddec
+@b3b42cab48fb6a56 sql 33 top:938
+CREATE INDEX t12_a_idx ON t12(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|32
+~lex 8fbb4a6c5ac3e00f
+@68e0d0e102aec089 sql 80 top:939
+INSERT INTO t12
+SELECT i,i,'t12','{1,2}'::int[] FROM generate_series(1,10) g(i);
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 5dbc8b0861ac5f3d
+@9c838515f4a3f5dd sql 12 top:940
+ANALYZE t12;
+=ok
+~by pg
+~stmts ANALYZE|0|11
+~lex d6934d228580ecde
+@4c6ba4602f9a70ae sql 41 top:941
+CREATE TABLE t111 () INHERITS (t11, t12);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 0657fc154a6ac43d
+@839a922198c36fb8 sql 35 top:942
+CREATE INDEX t111_a_idx ON t111(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex bb71baba6dabc615
+@f1f60a8a6d204b8c sql 92 top:943
+INSERT INTO t111
+SELECT i,i,'t111','t111d','{1,1,1}'::int[] FROM generate_series(1,10) g(i);
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 9981ee04434f49b1
+@4aae9c010a0edbd5 sql 13 top:944
+ANALYZE t111;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 187181dce93285f3
+@1fc0342029f3059f sql 178 top:945
+CREATE VIEW v1 WITH (security_barrier=true) AS
+SELECT *, (SELECT d FROM t11 WHERE t11.a = t1.a LIMIT 1) AS d
+FROM t1
+WHERE a > 5 AND EXISTS(SELECT 1 FROM t12 WHERE t12.a = t1.a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|177
+~lex fee1c74a60f40f07
+@90135d4258cd7ebf sql 27 top:946
+SELECT * FROM v1 WHERE a=3;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 400ab0d3b0139679
+@48e2fcace724e7e7 sql 27 top:947
+SELECT * FROM v1 WHERE a=8;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 37fc1333dd1ccb8a
+@7d1f48ac25b9d19b sql 102 top:948
+EXPLAIN (VERBOSE, COSTS OFF)
+UPDATE v1 SET a=100 WHERE snoop(a) AND leakproof(a) AND a < 7 AND a != 6;
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex 575cc5283daac220
+@5c0ae7b54485de3d sql 73 top:949
+UPDATE v1 SET a=100 WHERE snoop(a) AND leakproof(a) AND a < 7 AND a != 6;
+=ok
+~by pg
+~stmts UPDATE|0|72
+~lex 542ee7a66931a9cf
+@48470bd3096529a5 sql 29 top:950
+SELECT * FROM v1 WHERE a=100;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 590b959015a58a3f
+@04b0f0a377cecb94 sql 29 top:951
+SELECT * FROM t1 WHERE a=100;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 55561ac4b8c3aa70
+@6c3f97f56fcd121a sql 91 top:952
+EXPLAIN (VERBOSE, COSTS OFF)
+UPDATE v1 SET a=a+1 WHERE snoop(a) AND leakproof(a) AND a = 8;
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 9a6387634799b036
+@157f565d509ce98b sql 62 top:953
+UPDATE v1 SET a=a+1 WHERE snoop(a) AND leakproof(a) AND a = 8;
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 878f1959d43fa5bf
+@ac8463ea69ed8d5b sql 27 top:957
+SELECT * FROM v1 WHERE b=8;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 0260c6a4b2a95324
+@87f5b08fd829e752 sql 47 top:958
+DELETE FROM v1 WHERE snoop(a) AND leakproof(a);
+=ok
+~by pg
+~stmts DELETE|0|46
+~lex b8bfa8196f1f8edc
+@75f9bf85a62af5f9 sql 9 top:959
+TABLE t1;
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 36bd82740092291f
+@891d6e9e562ee55c sql 38 top:960
+DROP TABLE t1, t11, t12, t111 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|37
+~lex 6014dd17ce05d621
+@b981f60ebfaf7375 sql 32 top:961
+DROP FUNCTION snoop(anyelement);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|31
+~lex 83a0fc0d9cc1cd3c
+@c9139da93e68feef sql 36 top:962
+DROP FUNCTION leakproof(anyelement);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex f74f63d4747feb4e
+@c1ea9314449d0ad6 sql 29 top:963
+CREATE TABLE tx1 (a integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex d0e629de68eb6acc
+@3903ed95f6eeb94d sql 29 top:964
+CREATE TABLE tx2 (b integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex fb3296d34ff0e130
+@378229847f4f1c0a sql 29 top:965
+CREATE TABLE tx3 (c integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 53bd30c271cf876e
+@08f6763e2ffedf04 sql 85 top:966
+CREATE VIEW vx1 AS SELECT a FROM tx1 WHERE EXISTS(SELECT 1 FROM tx2 JOIN tx3 ON b=c);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 4f482dfbf2d2f736
+@ff8b6a3fe2f634fc sql 27 top:967
+INSERT INTO vx1 values (1);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex edee5ec9a59eacff
+@3ce0d94c09a84c92 sql 18 top:968
+SELECT * FROM tx1;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 9033892687893464
+@c1fa116826a04b6c sql 18 top:969
+SELECT * FROM vx1;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 03dfb2bfd37a38bf
+@76843fd34cbc7103 sql 14 top:970
+DROP VIEW vx1;
+=ok
+~by pg
+~stmts DROP VIEW|0|13
+~lex 49e947400e039f02
+@1737f8bd0c5bbcdc sql 15 top:971
+DROP TABLE tx1;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 1fc2faf8f9140feb
+@2a836353f6bad701 sql 15 top:972
+DROP TABLE tx2;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 89202ff9e3072121
+@714f41790e4c0788 sql 15 top:973
+DROP TABLE tx3;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 7acf7f932e7c0143
+@7ae59904a2acfe3a sql 27 top:978
+INSERT INTO vx1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex edee5ec9a59eacff
+@c3da0cf45665f37a sql 40 top:986
+CREATE TABLE tx1 (a integer, b integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 5f9ed237fec31c4e
+@c99c0d0708e8df3e sql 40 top:987
+CREATE TABLE tx2 (b integer, c integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 8cb4db8d277aa6f9
+@7cf3273ce8272e07 sql 40 top:988
+CREATE TABLE tx3 (c integer, d integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 33be996b8539b0f0
+@12f98aae8176abea sql 30 top:989
+ALTER TABLE tx1 DROP COLUMN b;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex dd3fd019df156957
+@ede93a4780e4ef27 sql 30 top:990
+ALTER TABLE tx2 DROP COLUMN c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex 3be18cc45d368fd4
+@409a44e7d758409d sql 30 top:991
+ALTER TABLE tx3 DROP COLUMN d;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex b15c3a35ac9aabf3
+@302f3ae6c77fc0a8 sql 39 top:1001
+CREATE TABLE t1 (a int, b text, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 8a3f6ff017cb4be5
+@62e246d63881d69d sql 37 top:1002
+INSERT INTO t1 VALUES (1, 'one', 10);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex e9b08c80594657a9
+@d48170369b53271c sql 25 top:1003
+CREATE TABLE t2 (cc int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|24
+~lex 5959718bb6f4aeda
+@0bc560f134bf46c6 sql 33 top:1004
+INSERT INTO t2 VALUES (10), (20);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 289b4c29d6cd164c
+@9c734129b24c1f62 sql 102 top:1005
+CREATE VIEW v1 WITH (security_barrier = true) AS
+  SELECT * FROM t1 WHERE (a > 0)
+  WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|101
+~lex f0fa54abbd5af201
+@0cffd18f3fbbbcea sql 139 top:1006
+CREATE VIEW v2 WITH (security_barrier = true) AS
+  SELECT * FROM v1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.cc = v1.c)
+  WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|138
+~lex e9144c861276b012
+@b992d7e42ecbebab sql 37 top:1007
+INSERT INTO v2 VALUES (2, 'two', 20);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex c2dfa538db82d727
+@8b36169652b76c18 sql 44 top:1008
+INSERT INTO v2 VALUES (-2, 'minus two', 20);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 5453f44928b740f4
+@8594e7b80dc1a0b3 sql 39 top:1009
+INSERT INTO v2 VALUES (3, 'three', 30);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 20a99b7e3d3445c4
+@af36a8a5dd129e42 sql 36 top:1010
+UPDATE v2 SET b = 'ONE' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex ea314262a3d0846e
+@f09911a67f7c041a sql 33 top:1011
+UPDATE v2 SET a = -1 WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 6172200ecc5d21ad
+@e53c28bde38fb04b sql 33 top:1012
+UPDATE v2 SET c = 30 WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 98e54dc258f958cb
+@2bc541eda713e4f8 sql 27 top:1013
+DELETE FROM v2 WHERE a = 2;
+=ok
+~by pg
+~stmts DELETE|0|26
+~lex c1cffb0409098572
+@831c19b12bfd4bf4 sql 17 top:1014
+SELECT * FROM v2;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex a1730420cbc07275
+@05751587c5a93db0 sql 13 top:1015
+DROP VIEW v2;
+=ok
+~by pg
+~stmts DROP VIEW|0|12
+~lex 4d8ceb6abae19dbf
+@22713e96f6277275 sql 13 top:1016
+DROP VIEW v1;
+=ok
+~by pg
+~stmts DROP VIEW|0|12
+~lex d6f752bbc1ae4e4b
+@29642b60f8540b37 sql 24 top:1019
+CREATE TABLE t1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|23
+~lex 6a5bc35cd642ca5e
+@b0f8572a87ad6573 sql 68 top:1020
+CREATE VIEW v1 WITH (security_barrier = true) AS
+  SELECT * FROM t1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|67
+~lex 65962e807b19afa3
+@4bd3891c8a6420b3 sql 96 top:1021
+CREATE RULE v1_upd_rule AS ON UPDATE TO v1 DO INSTEAD
+  UPDATE t1 SET a = NEW.a WHERE a = OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|95
+~lex 5b50bd761a0fa6f8
+@7ab386126a34a154 sql 92 top:1022
+CREATE VIEW v2 WITH (security_barrier = true) AS
+  SELECT * FROM v1 WHERE EXISTS (SELECT 1);
+=ok
+~by pg
+~stmts CREATE VIEW|0|91
+~lex 3761d1a2605434b0
+@ace77d676181fb55 sql 40 top:1023
+EXPLAIN (COSTS OFF) UPDATE v2 SET a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|39
+~lex 8b4bd3fab71b5425
+@44713c6bff82bb8e sql 32 top:1027
+CREATE TABLE t1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 4ea0b0246bc6b3a0
+@0b41466ada8e3401 sql 40 top:1028
+CREATE VIEW v1 AS SELECT null::int AS a;
+=ok
+~by pg
+~stmts CREATE VIEW|0|39
+~lex 5eb8f099cc1ad7b4
+@aa058696bf8e69b7 sql 76 top:1029
+CREATE OR REPLACE VIEW v1 AS SELECT * FROM t1 WHERE a > 0 WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|75
+~lex 08629d95a9b9d8c3
+@99d904a14cd81549 sql 32 top:1030
+INSERT INTO v1 VALUES (1, 'ok');
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0df2d1f3cc26cfca
+@77817d751aba6396 sql 38 top:1031
+INSERT INTO v1 VALUES (-1, 'invalid');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 0fcbbff83857eae1
+@6554043f519b73b7 sql 71 top:1034
+create table uv_pt (a int, b int, v varchar) partition by range (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 4a0f8eae6e3b7ed2
+@1e7c0c13c5580238 sql 87 top:1035
+create table uv_pt1 (b int not null, v varchar, a int not null) partition by range (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 13f34c76bff24b29
+@3e6ac78c7a2f7ed5 sql 35 top:1036
+create table uv_pt11 (like uv_pt1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 97350b778d1ef2fd
+@6adde0ce7402df6f sql 27 top:1037
+alter table uv_pt11 drop a;
+=ok
+~by pg
+~stmts ALTER TABLE|0|26
+~lex 44180d76542e10bc
+@bf6d3409e83fa184 sql 30 top:1038
+alter table uv_pt11 add a int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex cd91535aad9b1707
+@4ca70ccd238ced00 sql 39 top:1040
+alter table uv_pt11 add a int not null;
+=ok
+~by pg
+~stmts ALTER TABLE|0|38
+~lex b7aaa9da0c2ce738
+@409d48b3447ce920 sql 71 top:1041
+alter table uv_pt1 attach partition uv_pt11 for values from (2) to (5);
+=ok
+~by pg
+~stmts ALTER TABLE|0|70
+~lex f61bf1f29ac3e7d0
+@83636918d0bcdd11 sql 76 top:1042
+alter table uv_pt attach partition uv_pt1 for values from (1, 2) to (1, 10);
+=ok
+~by pg
+~stmts ALTER TABLE|0|75
+~lex 8b0446d10e13ea05
+@b6d0d28f0904c448 sql 42 top:1043
+create view uv_ptv as select * from uv_pt;
+=ok
+~by pg
+~stmts CREATE VIEW|0|41
+~lex bd663e824099862d
+@fecb0a44e6994e14 sql 172 top:1044
+select events & 4 != 0 AS upd,
+       events & 8 != 0 AS ins,
+       events & 16 != 0 AS del
+  from pg_catalog.pg_relation_is_updatable('uv_pt'::regclass, false) t(events);
+=ok
+~by pg
+~stmts SELECT|0|171
+~lex 0f37b5c3226301de
+@1573bae80adceda8 sql 80 top:1045
+select pg_catalog.pg_column_is_updatable('uv_pt'::regclass, 1::smallint, false);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 8db5d4d6172aef2d
+@8d021fd7bee02a88 sql 80 top:1046
+select pg_catalog.pg_column_is_updatable('uv_pt'::regclass, 2::smallint, false);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex f03ce4f3190f26e2
+@f62e27df9275f52b sql 112 top:1047
+select table_name, is_updatable, is_insertable_into
+  from information_schema.views where table_name = 'uv_ptv';
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex ddc4dc6dec46ceb0
+@70d1b4390aa765d6 sql 128 top:1048
+select table_name, column_name, is_updatable
+  from information_schema.columns where table_name = 'uv_ptv' order by column_name;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 15a977e63302c263
+@43a3c2d608fb8ff2 sql 33 top:1049
+insert into uv_ptv values (1, 2);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex f9b77b8845a85b6f
+@a7456cb9b4976a31 sql 40 top:1050
+select tableoid::regclass, * from uv_pt;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 04f21b1395670f8b
+@a49d7f879672a035 sql 76 top:1051
+create view uv_ptv_wco as select * from uv_pt where a = 0 with check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|75
+~lex ebc2ec9d660b7957
+@622453b4942f1b04 sql 37 top:1052
+insert into uv_ptv_wco values (1, 2);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 06be8be3d85d5f4a
+@186ee03b54377ee4 sql 197 top:1053
+merge into uv_ptv t
+  using (values (1,2), (1,4)) as v(a,b) on t.a = v.a -- fail: matches 2 src rows
+  when matched then update set b = t.b + 1
+  when not matched then insert values (v.a, v.b + 1);
+=ok
+~by pg
+~stmts MERGE|0|196
+~lex 10b90cfd663c2234
+@99578388c113d349 sql 183 top:1054
+merge into uv_ptv t
+  using (values (1,2), (1,4)) as v(a,b) on t.a = v.a and t.b = v.b
+  when matched then update set b = t.b + 1
+  when not matched then insert values (v.a, v.b + 1);
+=ok
+~by pg
+~stmts MERGE|0|182
+~lex 2d2a19fed0c4fddd
+@0b6e9883add8b220 sql 183 top:1055
+merge into uv_ptv t
+  using (values (1,2), (1,3)) as v(a,b) on t.a = v.a and t.b = v.b
+  when matched then update set b = t.b + 1
+  when not matched then insert values (v.a, v.b + 1);
+=ok
+~by pg
+~stmts MERGE|0|182
+~lex be2fe51494aaf4ab
+@98310086fde30733 sql 54 top:1056
+select tableoid::regclass, * from uv_pt order by a, b;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex bff3cab3d2e8b7df
+@2cb067ef57755741 sql 29 top:1057
+drop view uv_ptv, uv_ptv_wco;
+=ok
+~by pg
+~stmts DROP VIEW|0|28
+~lex 286108c7cbb6ca41
+@a08a2f01bb5e9f20 sql 34 top:1058
+drop table uv_pt, uv_pt1, uv_pt11;
+=ok
+~by pg
+~stmts DROP TABLE|0|33
+~lex eefe37fff30ee434
+@b54951d0cefd6b44 sql 53 top:1059
+create table wcowrtest (a int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 22474b1c952c06ad
+@6614480846ad959e sql 65 top:1060
+create table wcowrtest1 partition of wcowrtest for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex faa87d1e85ffe972
+@29a98c374ecc95fc sql 104 top:1061
+create view wcowrtest_v as select * from wcowrtest where wcowrtest = '(2)'::wcowrtest with check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|103
+~lex 1656cb8a727856a8
+@83326622a917131e sql 35 top:1062
+insert into wcowrtest_v values (1);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex c4217ce30d8bc063
+@0f9167fb5c38cf24 sql 33 top:1063
+alter table wcowrtest add b text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|32
+~lex c43332ff3ca1c8bc
+@28dc3da20cc4c200 sql 47 top:1064
+create table wcowrtest2 (b text, c int, a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 7e3aad7bc5fd9936
+@128fd3fa434d1f41 sql 30 top:1065
+alter table wcowrtest2 drop c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex 16b268491d582eaf
+@02eef29db12d2a12 sql 68 top:1066
+alter table wcowrtest attach partition wcowrtest2 for values in (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex 7799fcc0a8cc5be1
+@e0dce4e96b6f7ade sql 39 top:1067
+create table sometable (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex e978e140020e13e3
+@12bc5dde32325dd3 sql 48 top:1068
+insert into sometable values (1, 'a'), (2, 'b');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 398ef0a31b18b77c
+@b82fe281aa5f7126 sql 143 top:1069
+create view wcowrtest_v2 as
+    select *
+      from wcowrtest r
+      where r in (select s from sometable s where r.a = s.a)
+with check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|142
+~lex 8578911797b82dd1
+@292fa0767108651e sql 64 top:1070
+insert into wcowrtest_v2 values (2, 'no such row in sometable');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 25d2d94725d9ee50
+@1d771e105f4f3831 sql 36 top:1071
+drop view wcowrtest_v, wcowrtest_v2;
+=ok
+~by pg
+~stmts DROP VIEW|0|35
+~lex 890b9a716a50dcf1
+@974adfcb9fcfc2c8 sql 32 top:1072
+drop table wcowrtest, sometable;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex 82d659f070fabac2
+@7d04b69ba662ba1f sql 50 top:1073
+create table uv_iocu_tab (a text unique, b float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 4473611dec34124d
+@91723cd88de7a582 sql 45 top:1074
+insert into uv_iocu_tab values ('xyxyxy', 0);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 0f9be497ab20bb80
+@7df8fc815d18b048 sql 90 top:1075
+create view uv_iocu_view as
+   select b, b+1 as c, a, '2.0'::text as two from uv_iocu_tab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex 5b9866e1aea9ec37
+@8f4e97567d9259bc sql 105 top:1076
+insert into uv_iocu_view (a, b) values ('xyxyxy', 1)
+   on conflict (a) do update set b = uv_iocu_view.b;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex dbccdf85b9a22271
+@f86d3f18bc8a28f1 sql 26 top:1077
+select * from uv_iocu_tab;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 8a312e658a5c2e88
+@d91b5c00898bcdcb sql 101 top:1078
+insert into uv_iocu_view (a, b) values ('xyxyxy', 1)
+   on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 86569a535f6ab385
+@4523f7d202b0e27a sql 138 top:1080
+insert into uv_iocu_view (a, b) values ('xyxyxy', 1)
+   on conflict (a) do select where uv_iocu_view.c = 2 and excluded.c = 2 returning *;
+=ok
+~by pg
+~stmts INSERT|0|137
+~lex adb0f9ddbfc80f93
+@3614fd4342bf27f2 sql 118 top:1081
+insert into uv_iocu_view (a, b) values ('xyxyxy', 3)
+   on conflict (a) do update set b = cast(excluded.two as float);
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 5a319770abe91b85
+@069406ad3fa0263c sql 142 top:1083
+explain (costs off)
+insert into uv_iocu_view (a, b) values ('xyxyxy', 3)
+   on conflict (a) do update set b = excluded.b where excluded.c > 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex 6acfa779290595e7
+@ea02615feffc97e8 sql 122 top:1084
+insert into uv_iocu_view (a, b) values ('xyxyxy', 3)
+   on conflict (a) do update set b = excluded.b where excluded.c > 0;
+=ok
+~by pg
+~stmts INSERT|0|121
+~lex 015cabec3b42b4ec
+@6c0d43166943168f sql 23 top:1086
+drop view uv_iocu_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|22
+~lex f5cdac46e55c502b
+@021f6c9254fd5e26 sql 23 top:1087
+drop table uv_iocu_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex dc86db928fe952b9
+@e1c5eba75514ef3e sql 78 top:1088
+create table uv_upsert_hide_tab (id int primary key, secret int, vis boolean);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 2bc0f4469f0b1d63
+@83ba26b00f8f8a02 sql 70 top:1089
+insert into uv_upsert_hide_tab values (1, 111, false), (2, 222, true);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 5cbb50e8eb33d36f
+@9e73f51f074625b8 sql 102 top:1090
+create view uv_upsert_barrier with (security_barrier) as
+  select * from uv_upsert_hide_tab where vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|101
+~lex f1068c2eb1d80072
+@2c673aa2f941ee9d sql 128 top:1091
+create function uv_upsert_hide_leak(x int) returns boolean
+  language plpgsql as $$ begin raise exception 'leaked %', x; end $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex f1a74fdecb453803
+@ee764cbf678c2ddf sql 128 top:1093
+insert into uv_upsert_barrier values (1, 0, true)
+  on conflict (id) do select where uv_upsert_barrier.secret = 111 returning *;
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex 6f665f76a45b6dbc
+@5e23ad7dc52c1dad sql 128 top:1094
+insert into uv_upsert_barrier values (1, 0, true)
+  on conflict (id) do select where uv_upsert_barrier.secret = 999 returning *;
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex 15e76ba315cbd482
+@87483ed384a5daa6 sql 148 top:1095
+insert into uv_upsert_barrier values (1, 0, true)
+  on conflict (id) do update set secret = 0
+  where uv_upsert_hide_leak(uv_upsert_barrier.secret);
+=ok
+~by pg
+~stmts INSERT|0|147
+~lex aab8e0412c116814
+@9017c69f55746998 sql 106 top:1096
+insert into uv_upsert_barrier values (1, 0, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 4a0588dc9d506e94
+@04b990f25f9b5578 sql 45 top:1097
+select * from uv_upsert_hide_tab order by id;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ceacfb956db6bb01
+@997fbdd844754671 sql 78 top:1098
+insert into uv_upsert_barrier values (1, 0, true) on conflict (id) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex c117516762a718f6
+@4f366cf0e5173e33 sql 108 top:1099
+insert into uv_upsert_barrier values (2, 0, true)
+  on conflict (id) do update set secret = 333 returning *;
+=ok
+~by pg
+~stmts INSERT|0|107
+~lex 3d3edae8b51f2f9d
+@fdd2d094797ed69f sql 91 top:1100
+insert into uv_upsert_barrier values (2, 0, true)
+  on conflict (id) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|90
+~lex 8c03093d32324d4f
+@00d1a2f447c1d728 sql 107 top:1101
+insert into uv_upsert_barrier values (2, 0, true)
+  on conflict (id) do update set vis = false returning *;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 185b38067dd07ffe
+@4386ee74c8b6ce06 sql 54 top:1103
+update uv_upsert_hide_tab set vis = true where id = 2;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex dd78809d460402f1
+@beedf736b9c66547 sql 76 top:1104
+create view uv_upsert_plain as
+  select * from uv_upsert_hide_tab where vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|75
+~lex 05da1d6867c62225
+@5e6f7936afd93e01 sql 104 top:1105
+insert into uv_upsert_plain values (1, 0, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|103
+~lex 93a2f3eacf0d74d9
+@dd17483fbfeab720 sql 97 top:1106
+create view uv_upsert_checkopt as
+  select * from uv_upsert_hide_tab where vis with check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|96
+~lex 3972563a20143948
+@5a338347803ec8e1 sql 107 top:1107
+insert into uv_upsert_checkopt values (1, 0, true)
+  on conflict (id) do update set vis = true returning *;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 7714f3b1fda4ffde
+@a0b18aeccb3aa939 sql 52 top:1109
+create table uv_upsert_vis_ids (id int primary key);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 4e646e2ca5e73835
+@6ba771bf9c5361b1 sql 41 top:1110
+insert into uv_upsert_vis_ids values (2);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 89aa1de5439ee435
+@7a7e4f2858ca4a45 sql 117 top:1111
+create view uv_upsert_sublink as
+  select * from uv_upsert_hide_tab
+  where id in (select id from uv_upsert_vis_ids);
+=ok
+~by pg
+~stmts CREATE VIEW|0|116
+~lex a3269d8f543a387a
+@cf05b0a49d6c763b sql 106 top:1112
+insert into uv_upsert_sublink values (1, 0, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 7990d2680f714b0f
+@a91567be8899d498 sql 108 top:1113
+insert into uv_upsert_sublink values (2, 0, true)
+  on conflict (id) do update set secret = 444 returning *;
+=ok
+~by pg
+~stmts INSERT|0|107
+~lex 0a9e6ea580030371
+@84b85362e4e20259 sql 114 top:1114
+drop view uv_upsert_sublink,
+          uv_upsert_checkopt,
+          uv_upsert_plain,
+          uv_upsert_barrier;
+=ok
+~by pg
+~stmts DROP VIEW|0|113
+~lex a5b1840ffe74b473
+@853891ecaa993f1a sql 39 top:1115
+drop function uv_upsert_hide_leak(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|38
+~lex b859c68253eac4a9
+@54b49f820327f5d7 sql 49 top:1116
+drop table uv_upsert_hide_tab, uv_upsert_vis_ids;
+=ok
+~by pg
+~stmts DROP TABLE|0|48
+~lex 9b26b7b607505c83
+@56d7f27b1456aaef sql 70 top:1118
+insert into uv_upsert_hide_tab values (1, 111, false), (2, 333, true);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 56718703dfe49a7d
+@231acdd822b3ea9d sql 93 top:1120
+create view uv_upsert_plain_over_barrier as select * from uv_upsert_barrier where secret > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|92
+~lex 9aa0c9c9b941fbc9
+@84efe7fdc7ab4399 sql 117 top:1121
+insert into uv_upsert_plain_over_barrier values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 12b554e2f67e681f
+@3a49e78e73c0da8e sql 89 top:1122
+create view uv_upsert_plain_shows as
+  select * from uv_upsert_hide_tab where secret > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex b8a617d76119702a
+@2a214bdf70634c38 sql 116 top:1123
+create view uv_upsert_barrier_over_plain with (security_barrier) as
+  select * from uv_upsert_plain_shows where vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|115
+~lex 173153f69099adbb
+@af5b33fc0be1bc5f sql 117 top:1124
+insert into uv_upsert_barrier_over_plain values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 65b832fdfe9dddaa
+@75b084f75dbd411b sql 82 top:1125
+create view uv_upsert_plain_hides as
+  select * from uv_upsert_hide_tab where vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|81
+~lex 70c0f913e83662c2
+@9de89e7772c9b689 sql 123 top:1126
+create view uv_upsert_barrier_over_hides with (security_barrier) as
+  select * from uv_upsert_plain_hides where secret > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|122
+~lex 48df05d1aec7338f
+@ca5c7e1b32268c0e sql 117 top:1127
+insert into uv_upsert_barrier_over_hides values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 650b033960ecb865
+@5a0390dbc0b27e12 sql 119 top:1128
+insert into uv_upsert_barrier_over_hides values (2, 1, true)
+  on conflict (id) do update set secret = 444 returning *;
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex 194c28895c44f281
+@a998387d2f1be0a0 sql 114 top:1129
+create view uv_upsert_barrier_noquals_over_hides with (security_barrier) as
+  select * from uv_upsert_plain_hides;
+=ok
+~by pg
+~stmts CREATE VIEW|0|113
+~lex cce93256469b62d0
+@01c6684cee77c3f3 sql 125 top:1130
+insert into uv_upsert_barrier_noquals_over_hides values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|124
+~lex afade1f033809fc2
+@fb08b7bca90fa2e2 sql 119 top:1131
+create view uv_upsert_wco_over_hides as
+  select * from uv_upsert_plain_hides where secret > 0 with local check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|118
+~lex ac4969882c883722
+@0a7090bb672b0f84 sql 113 top:1132
+insert into uv_upsert_wco_over_hides values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 268c5cc84616727a
+@d4a396c605cb6647 sql 84 top:1133
+create view uv_upsert_mid as
+  select * from uv_upsert_plain_hides where secret > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|83
+~lex d87a19a22605caec
+@7e08dcfb91d2c89d sql 96 top:1134
+create view uv_upsert_barrier_over_mid with (security_barrier) as
+  select * from uv_upsert_mid;
+=ok
+~by pg
+~stmts CREATE VIEW|0|95
+~lex dbf5e5293e103ab1
+@275359f77d28d647 sql 115 top:1135
+insert into uv_upsert_barrier_over_mid values (1, 1, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 5dbe1e39eb2dfcc5
+@5593b8426e8909c5 sql 361 top:1137
+drop view uv_upsert_barrier_over_mid,
+          uv_upsert_mid,
+          uv_upsert_wco_over_hides,
+          uv_upsert_barrier_noquals_over_hides,
+          uv_upsert_barrier_over_hides,
+          uv_upsert_plain_hides,
+          uv_upsert_barrier_over_plain,
+          uv_upsert_plain_shows,
+          uv_upsert_plain_over_barrier,
+          uv_upsert_barrier;
+=ok
+~by pg
+~stmts DROP VIEW|0|360
+~lex 0a56a09793563a0a
+@0f67c292314efbc2 sql 30 top:1138
+drop table uv_upsert_hide_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 852de7afd0b0d695
+@65e9e87c1a7cfa63 sql 67 top:1139
+create table uv_upsert_casc_tab (id int primary key, a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 63df43e53b038925
+@8fa3c9c65acc0fcb sql 48 top:1140
+insert into uv_upsert_casc_tab values (1, 1, 1);
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 849a63efa717f907
+@5102ace509eb06b3 sql 81 top:1141
+create view uv_upsert_casc_inner as select * from uv_upsert_casc_tab where a > 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|80
+~lex 5d374ea7816903d4
+@66baa1aeb7f5f1b1 sql 112 top:1142
+create view uv_upsert_casc_outer as
+  select * from uv_upsert_casc_inner where b > 0 with cascaded check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|111
+~lex bbc614206e05efb5
+@f0cc4186a9102c6f sql 90 top:1143
+insert into uv_upsert_casc_outer values (1, 5, 5)
+  on conflict (id) do update set a = -1;
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex 55ea3bfad5e4e643
+@765f574c800f6387 sql 33 top:1144
+select * from uv_upsert_casc_tab;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 538b0a18c8a39573
+@5ae96eb6c2fbd39d sql 49 top:1145
+insert into uv_upsert_casc_tab values (3, -1, 1);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 4830b1e3ca69b87b
+@de953f6318ff8767 sql 101 top:1146
+insert into uv_upsert_casc_outer values (3, 1, 1)
+  on conflict (id) do update set a = 1 returning *;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex e58df61bb503ed19
+@bc0034090c5b7257 sql 53 top:1147
+drop view uv_upsert_casc_outer, uv_upsert_casc_inner;
+=ok
+~by pg
+~stmts DROP VIEW|0|52
+~lex 0e968781fb58229e
+@19045cc9c3ff9d16 sql 30 top:1148
+drop table uv_upsert_casc_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 4709e01ace43fc3b
+@930e2aa283c51fd9 sql 98 top:1149
+create table uv_upsert_pt (id int primary key, secret int, vis boolean)
+  partition by range (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 859af6aea070eec7
+@9c4602c340370149 sql 70 top:1150
+create table uv_upsert_pt1 (vis boolean, secret int, id int not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 8564663d8f8d1894
+@85af82cda58c58ce sql 85 top:1151
+alter table uv_upsert_pt attach partition uv_upsert_pt1 for values from (0) to (100);
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 9515272b491d971e
+@7f65be5753e1ea2c sql 64 top:1152
+insert into uv_upsert_pt values (1, 111, false), (2, 222, true);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 853e842e0594de34
+@143cf84c0dcffdae sql 66 top:1153
+create view uv_upsert_ptv as select * from uv_upsert_pt where vis;
+=ok
+~by pg
+~stmts CREATE VIEW|0|65
+~lex 818ce543e14d6b60
+@381c28c90d59c6c5 sql 102 top:1154
+insert into uv_upsert_ptv values (1, 0, true)
+  on conflict (id) do update set secret = 0 returning *;
+=ok
+~by pg
+~stmts INSERT|0|101
+~lex 6995e929d9b22779
+@e3ec4570c8b7e4df sql 104 top:1155
+insert into uv_upsert_ptv values (2, 0, true)
+  on conflict (id) do update set secret = 333 returning *;
+=ok
+~by pg
+~stmts INSERT|0|103
+~lex cba7b742bd3b6508
+@ee610312756bec1b sql 39 top:1156
+select * from uv_upsert_pt order by id;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 66144849109e6471
+@fc3302d917ed476f sql 24 top:1157
+drop view uv_upsert_ptv;
+=ok
+~by pg
+~stmts DROP VIEW|0|23
+~lex 582fe1cdc2e68a78
+@9a08e8701623b5ab sql 24 top:1158
+drop table uv_upsert_pt;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex dfb3f59c191575c2
+@0da8729b2f3747cf sql 48 top:1159
+create table uv_iocu_tab (a int unique, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 7f7d1c42340b474e
+@52af8522bf2ca017 sql 98 top:1160
+create view uv_iocu_view as
+    select b as bb, a as aa, uv_iocu_tab::text as cc from uv_iocu_tab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|97
+~lex f87dc7c48e6e265c
+@0455e1e91c1c3d3d sql 48 top:1161
+insert into uv_iocu_view (aa,bb) values (1,'x');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 4e895f7142912331
+@38610dc44d5633af sql 213 top:1162
+explain (costs off)
+insert into uv_iocu_view (aa,bb) values (1,'y')
+   on conflict (aa) do update set bb = 'Rejected: '||excluded.*
+   where excluded.aa > 0
+   and excluded.bb != ''
+   and excluded.cc is not null;
+=ok
+~by pg
+~stmts EXPLAIN|0|212
+~lex 8c6219d0681802e0
+@6a4045e4becc236d sql 193 top:1164
+insert into uv_iocu_view (aa,bb) values (1,'y')
+   on conflict (aa) do update set bb = 'Rejected: '||excluded.*
+   where excluded.aa > 0
+   and excluded.bb != ''
+   and excluded.cc is not null;
+=ok
+~by pg
+~stmts INSERT|0|192
+~lex 96ca061ff4fbb0d6
+@aefb3f4b5cf4f5db sql 27 top:1166
+select * from uv_iocu_view;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex d991dd27f7d6c1a6
+@66a9c7fecfec9cd2 sql 166 top:1167
+explain (costs off)
+insert into uv_iocu_view (aa,bb) values (1,'Rejected: (y,1,"(1,y)")')
+   on conflict (aa) do select where uv_iocu_view.* = excluded.* returning *;
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 967daf7e53ced9a4
+@1a7035a51792b773 sql 146 top:1168
+insert into uv_iocu_view (aa,bb) values (1,'Rejected: (y,1,"(1,y)")')
+   on conflict (aa) do select where uv_iocu_view.* = excluded.* returning *;
+=ok
+~by pg
+~stmts INSERT|0|145
+~lex bc6b9285a58e0f49
+@10a7a38433f1b401 sql 25 top:1169
+delete from uv_iocu_view;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex efaf3380bc7a2473
+@d495847c041352a1 sql 105 top:1171
+insert into uv_iocu_view (aa) values (1)
+   on conflict (aa) do update set bb = 'Rejected: '||excluded.*;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex 6f45286c177c937a
+@9290b828419c3a82 sql 67 top:1174
+alter table uv_iocu_tab alter column b set default 'table default';
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 26fe28eae9ec3fc9
+@fdc7077a6d012841 sql 83 top:1178
+insert into uv_iocu_view (aa) values (1)
+   on conflict (aa) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex 70c78fd05fd79861
+@b07a85b90dc6597c sql 67 top:1179
+alter view uv_iocu_view alter column bb set default 'view default';
+=ok
+~by pg
+~stmts ALTER VIEW|0|66
+~lex 30432d5f90317efa
+@50f047cbea5e35c1 sql 86 top:1184
+insert into uv_iocu_view (aa) values (1)
+   on conflict (aa) do update set cc = 'XXX';
+=ok
+~by pg
+~stmts INSERT|0|85
+~lex cbc3080a5c6124b5
+@aae5964e13787d82 sql 31 top:1187
+create user regress_view_user1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 6848d3a724076445
+@66d95ab4a9d0359f sql 31 top:1188
+create user regress_view_user2;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 2337aa9d66392875
+@d69588907817cb01 sql 45 top:1189
+set session authorization regress_view_user1;
+=ok
+~by pg
+~stmts SET|0|44
+~lex cb7b03af9b22c8a8
+@39a15fc2232fd580 sql 53 top:1190
+create table base_tbl(a int unique, b text, c float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 7af5bb0401a65cc5
+@4a6caf50e27fb61d sql 42 top:1191
+insert into base_tbl values (1,'xxx',1.0);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex eabbb32a8fbc2b15
+@051b62b74c8eb18f sql 71 top:1192
+create view rw_view1 as select b as bb, c as cc, a as aa from base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|70
+~lex 9187273cfc225d17
+@3050c5bd2154bdb6 sql 55 top:1193
+grant select (aa,bb) on rw_view1 to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 7edeeb97a5cdd250
+@c08046f11d146d0c sql 47 top:1194
+grant insert on rw_view1 to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 67d020c808f40f01
+@21919b8aa7fcfd8a sql 52 top:1195
+grant update (bb) on rw_view1 to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|51
+~lex 276708474546db97
+@3334737cc9cd6c02 sql 45 top:1196
+set session authorization regress_view_user2;
+=ok
+~by pg
+~stmts SET|0|44
+~lex 956bc284703a8a9c
+@f1f75657dbb5d9f4 sql 92 top:1197
+insert into rw_view1 values ('yyy',2.0,1)
+  on conflict (aa) do update set bb = excluded.cc;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex ee456fa0a2fb7a33
+@290cad15f33265c3 sql 92 top:1198
+insert into rw_view1 values ('yyy',2.0,1)
+  on conflict (aa) do update set bb = rw_view1.cc;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 06d9f10a33d4502b
+@c5a311f36cc49820 sql 92 top:1199
+insert into rw_view1 values ('yyy',2.0,1)
+  on conflict (aa) do update set bb = excluded.bb;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex fbe5424f0f91c324
+@37f44da091c22d2b sql 99 top:1200
+insert into rw_view1 values ('zzz',2.0,1)
+  on conflict (aa) do update set bb = rw_view1.bb||'xxx';
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 36a2f5841cbaf2de
+@06cef6a09fd74ac6 sql 84 top:1201
+insert into rw_view1 values ('zzz',2.0,1)
+  on conflict (aa) do update set cc = 3.0;
+=ok
+~by pg
+~stmts INSERT|0|83
+~lex 19614f78dc8a9cc1
+@ad959aee27a4c793 sql 95 top:1202
+insert into rw_view1 values ('yyy',2.0,1)
+  on conflict (aa) do select for update returning cc;
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex c6c2ff2f36fbffa0
+@410ead8391e1c097 sql 99 top:1203
+insert into rw_view1 values ('yyy',2.0,1)
+  on conflict (aa) do select for update returning aa, bb;
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 3768a8b47d46a330
+@71577eeba79693c6 sql 53 top:1207
+grant select (a,b) on base_tbl to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|52
+~lex 3b8fa3f2a1adc83c
+@28d725f79493e896 sql 53 top:1208
+grant insert (a,b) on base_tbl to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|52
+~lex 85518f5b87dd569c
+@859fa31c98b70bc5 sql 53 top:1209
+grant update (a,b) on base_tbl to regress_view_user2;
+=ok
+~by pg
+~stmts GRANT|0|52
+~lex 3c51f981214d30cd
+@aaa7a5904fafdf78 sql 71 top:1211
+create view rw_view2 as select b as bb, c as cc, a as aa from base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|70
+~lex 5f5c920d24d66629
+@34e9ee7432222b85 sql 96 top:1212
+insert into rw_view2 (aa,bb) values (1,'xxx')
+  on conflict (aa) do update set bb = excluded.bb;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 2349cb59df106110
+@d8be078d6bf652c5 sql 87 top:1213
+insert into rw_view2 (aa,bb) values (1,'xxx')
+  on conflict (aa) do select returning 1;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 1402af253fb131c8
+@c0c0aca6c3408266 sql 62 top:1214
+create view rw_view3 as select b as bb, a as aa from base_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|61
+~lex 2f7fb33998e10301
+@0926a83f093a9bc9 sql 96 top:1215
+insert into rw_view3 (aa,bb) values (1,'xxx')
+  on conflict (aa) do update set bb = excluded.bb;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex d17be6b9b44e1924
+@e9204e7c85f0ddde sql 92 top:1216
+insert into rw_view3 (aa,bb) values (1,'xxx')
+  on conflict (aa) do select returning aa, bb;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 8c2e009d8f0c353a
+@865aa0de86a2420e sql 56 top:1220
+create view rw_view4 as select aa, bb, cc FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|55
+~lex 7b7067bdf40cf73f
+@5f3bbe7e59544f07 sql 96 top:1221
+insert into rw_view4 (aa,bb) values (1,'yyy')
+  on conflict (aa) do update set bb = excluded.bb;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 941361dc24b715b6
+@4fd9ac2b957c130b sql 87 top:1222
+insert into rw_view4 (aa,bb) values (1,'yyy')
+  on conflict (aa) do select returning 1;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 7a527d6be9bebf3b
+@1258a37794a9c955 sql 52 top:1223
+create view rw_view5 as select aa, bb FROM rw_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|51
+~lex 73a0e7a6137299df
+@6a015f88e44b9757 sql 96 top:1224
+insert into rw_view5 (aa,bb) values (1,'yyy')
+  on conflict (aa) do update set bb = excluded.bb;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex fe593bfe9ea56289
+@e7a1d30391f996cd sql 19 top:1227
+drop view rw_view5;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 7d904e880f55da13
+@86255fc3bcb5ce19 sql 19 top:1228
+drop view rw_view4;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 518ec21fe32a08c4
+@81d73d13cd797ab5 sql 19 top:1229
+drop view rw_view3;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 7f34144fd6dbe84c
+@c96a0e3af2250228 sql 19 top:1230
+drop view rw_view2;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex fc94497860a79826
+@535878739da3aecc sql 19 top:1231
+drop view rw_view1;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 04de5cbb1137b6a5
+@50d6c86ee2799df2 sql 20 top:1232
+drop table base_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex ad5874647370c22d
+@665038ac705b5a8b sql 29 top:1233
+drop user regress_view_user1;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 6fc53a114456740e
+@471ee6b0372e4f2f sql 29 top:1234
+drop user regress_view_user2;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 09e325d25984df11
+@8af21de170bc6823 sql 141 top:1235
+create table base_tab_def (a int, b text default 'Table default',
+                           c text default 'Table default', d text, e text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|140
+~lex 80b1c2f4179a763c
+@7872429574365f94 sql 60 top:1236
+create view base_tab_def_view as select * from base_tab_def;
+=ok
+~by pg
+~stmts CREATE VIEW|0|59
+~lex 9bc654fc6d24c665
+@3aeb0c6215ce2773 sql 64 top:1237
+alter view base_tab_def_view alter b set default 'View default';
+=ok
+~by pg
+~stmts ALTER VIEW|0|63
+~lex 2706515359e50241
+@8ccbd8cedb8216b3 sql 64 top:1238
+alter view base_tab_def_view alter d set default 'View default';
+=ok
+~by pg
+~stmts ALTER VIEW|0|63
+~lex 2aaa14f5204ba9aa
+@543b0ac0317f800d sql 36 top:1239
+insert into base_tab_def values (1);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 01d4b6d03a3bcfff
+@99c0108aa584d0c4 sql 41 top:1240
+insert into base_tab_def values (2), (3);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex cded3cf1c0a77e5c
+@db426fd7f76ca5d1 sql 72 top:1241
+insert into base_tab_def values (4, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 70589ff2bf2c5ab2
+@0556512d5eb3f7ec sql 145 top:1242
+insert into base_tab_def values (5, default, default, default, default),
+                                (6, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|144
+~lex 984ffb586866bc5d
+@94ded7029143b5f7 sql 42 top:1243
+insert into base_tab_def_view values (11);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 27ec4b3f2466d16b
+@407fe3e71bb957d8 sql 48 top:1244
+insert into base_tab_def_view values (12), (13);
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 32a1392ccbe16d09
+@7f30c90865afb482 sql 78 top:1245
+insert into base_tab_def_view values (14, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 2f843dc216bb9da2
+@3d3aa545b8278c2c sql 157 top:1246
+insert into base_tab_def_view values (15, default, default, default, default),
+                                     (16, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|156
+~lex 43e19ac6850d3f3a
+@94ebd5034d38bd92 sql 53 top:1247
+insert into base_tab_def_view values (17), (default);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 8e0d2253b134805c
+@3afc9ebb36fa1b83 sql 38 top:1248
+select * from base_tab_def order by a;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 671785ae83ad5e3e
+@113c39a6af832197 sql 187 top:1249
+create function base_tab_def_view_instrig_func() returns trigger
+as
+$$
+begin
+  insert into base_tab_def values (new.a, new.b, new.c, new.d, new.e);
+  return new;
+end;
+$$
+language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|186
+~lex 61a9a4c2b0fa849b
+@2c0f85b2df35b264 sql 67 nested:1250
+insert into base_tab_def values (new.a, new.b, new.c, new.d, new.e)
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 5e8b880384579828
+@ca8552e35eb90dec sql 145 top:1251
+create trigger base_tab_def_view_instrig instead of insert on base_tab_def_view
+  for each row execute function base_tab_def_view_instrig_func();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|144
+~lex db0bff51cc335022
+@62742550a650984b sql 22 top:1252
+truncate base_tab_def;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|21
+~lex 137688a1d6d90cf7
+@0070cefeb2a8079d sql 60 top:1264
+drop trigger base_tab_def_view_instrig on base_tab_def_view;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|59
+~lex 63a088f5acaa13b9
+@99574da6fc282f15 sql 45 top:1265
+drop function base_tab_def_view_instrig_func;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|44
+~lex 5bceb79a674baf7c
+@9d7a9d7acb1b340f sql 154 top:1266
+create rule base_tab_def_view_ins_rule as on insert to base_tab_def_view
+  do instead insert into base_tab_def values (new.a, new.b, new.c, new.d, new.e);
+=ok
+~by pg
+~stmts CREATE RULE|0|153
+~lex 71df40e5a7fe2518
+@a1d2c3285837d20f sql 58 top:1278
+drop rule base_tab_def_view_ins_rule on base_tab_def_view;
+=ok
+~by pg
+~stmts DROP RULE|0|57
+~lex 61fe3fcd66a64c35
+@7c53186b2a890622 sql 151 top:1279
+create rule base_tab_def_view_ins_rule as on insert to base_tab_def_view
+  do also insert into base_tab_def values (new.a, new.b, new.c, new.d, new.e);
+=ok
+~by pg
+~stmts CREATE RULE|0|150
+~lex b171c4ff7e20c9fa
+@739a33727a967fc6 sql 52 top:1290
+select * from base_tab_def order by a, c NULLS LAST;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 836e50f6248bd9f5 3e46208d984bea72
+@c25e6eb23ec3fe76 sql 145 top:1292
+create rule base_tab_def_view_ins_rule as on insert to base_tab_def_view
+  do also insert into base_tab_def (a, b, e) select new.a, new.b, 'xxx';
+=ok
+~by pg
+~stmts CREATE RULE|0|144
+~lex 95366a58f6c272a1
+@71a6b31120053999 sql 77 top:1294
+insert into base_tab_def_view values (1, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex d647514cd61d78e8
+@fdf9a585af578744 sql 155 top:1295
+insert into base_tab_def_view values (2, default, default, default, default),
+                                     (3, default, default, default, default);
+=ok
+~by pg
+~stmts INSERT|0|154
+~lex 1ee1004a343e8565
+@54f3fa367412acb6 sql 53 top:1296
+select * from base_tab_def order by a, e nulls first;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a7dea8f56f497d89 4f1fdc79f3b6b06b
+@2206b477d615fa73 sql 28 top:1297
+drop view base_tab_def_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|27
+~lex e1c9888f477933b6
+@842c739830f3f909 sql 24 top:1298
+drop table base_tab_def;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 43920b6a76b29047
+@aa3fd2c16c1d521c sql 82 top:1299
+create table base_tab (a serial, b int[], c text, d text default 'Table default');
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 0ba3de2d503c3052
+@3c4e3904897ab1d7 sql 58 top:1300
+create view base_tab_view as select c, a, b from base_tab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex e72cc4611821ed5b
+@3d78439175459eb8 sql 67 top:1301
+alter view base_tab_view alter column c set default 'View default';
+=ok
+~by pg
+~stmts ALTER VIEW|0|66
+~lex 28b5985ee48ccdac
+@74359e96a0415ec0 sql 142 top:1302
+insert into base_tab_view (b[1], b[2], c, b[5], b[4], a, b[3])
+values (1, 2, default, 5, 4, default, 3), (10, 11, 'C value', 14, 13, 100, 12);
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 8d5d363a3fd1f6ca
+@78806b98775681e3 sql 34 top:1303
+select * from base_tab order by a;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 3af44cf7ef21c6b8
+@312b7ed61f46e6d1 sql 24 top:1304
+drop view base_tab_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|23
+~lex f8916a0b5bc26784
+@a468c6cb983c2a62 sql 20 top:1305
+drop table base_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 804715f37a419a3b

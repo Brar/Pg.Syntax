@@ -1,0 +1,44 @@
+#pgo v1 source=capture:isolation/referential-integrity
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b3ae52fecb234af6 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176042,176043}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 10d74712be2c55b6
+@39af7ae6b2c1a571 sql 93 control connection top:2
+
+ CREATE TABLE a (i int PRIMARY KEY);
+ CREATE TABLE b (a_id int);
+ INSERT INTO a VALUES (1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|36;CREATE TABLE|39|64;INSERT|67|91
+~lex 866e420188ab90fa
+@074da8f6fd8a8cef sql 28 s1 top:2
+SELECT i FROM a WHERE i = 1;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 24be666191800fd0
+@1a047650686ebfc2 sql 25 s1 top:3
+INSERT INTO b VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|24
+~lex fa02031e8ac7a9d0
+@f8a90cf048250bc0 sql 34 s2 top:3
+SELECT a_id FROM b WHERE a_id = 1;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 4c0d3c2aec905089
+@13ddeeaccb361124 sql 26 s2 top:4
+DELETE FROM a WHERE i = 1;
+=ok
+~by pg
+~stmts DELETE|0|25
+~lex 5e9dbbb633df1e67

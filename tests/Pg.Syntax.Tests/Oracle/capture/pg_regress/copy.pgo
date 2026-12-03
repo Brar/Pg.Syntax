@@ -1,0 +1,1125 @@
+#pgo v1 source=capture:pg_regress/copy
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@14a0ac7e50037c56 sql 68 top:1
+create temp table copytest (
+	style	text,
+	test 	text,
+	filler	int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex e001d3bb40fc8625
+@bd0405fd0c312a3a sql 51 top:2
+insert into copytest values('DOS',E'abc\r\ndef',1);
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 2f09ebb9e524f855
+@555a7e743ad42ffa sql 50 top:3
+insert into copytest values('Unix',E'abc\ndef',2);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex f6690386d929672c
+@bd4e8f389041fe27 sql 49 top:4
+insert into copytest values('Mac',E'abc\rdef',3);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 656197a339c1b7b6
+@48885d176f3c7138 sql 63 top:5
+insert into copytest values(E'esc\\ape',E'a\\r\\\r\\\n\\nb',4);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 422151e4b3bb3612
+@e3ba76f6ac7e7af1 sql 65 top:6
+copy copytest to '/pg/src/test/regress/results/copytest.csv' csv;
+=ok
+~by pg
+~stmts COPY|0|64
+~lex 1cb3a8c6e367cc88
+@2110aa18d0e2c7a2 sql 44 top:7
+create temp table copytest2 (like copytest);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 80b4467942b346b1
+@9cdcaca02700e8c1 sql 68 top:8
+copy copytest2 from '/pg/src/test/regress/results/copytest.csv' csv;
+=ok
+~by pg
+~stmts COPY|0|67
+~lex fe5a4c401ce134bc
+@c6d86aee87366279 sql 54 top:9
+select * from copytest except select * from copytest2;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f5a46a2998b82072
+@8970dd21d6ea4abc sql 19 top:10
+truncate copytest2;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex 7f0e99164b27d67e
+@07be4ea449531db7 sql 89 top:11
+copy copytest to '/pg/src/test/regress/results/copytest.csv' csv quote '''' escape E'\\';
+=ok
+~by pg
+~stmts COPY|0|88
+~lex 78bbe6435037b08f
+@78e382803e9cc004 sql 92 top:12
+copy copytest2 from '/pg/src/test/regress/results/copytest.csv' csv quote '''' escape E'\\';
+=ok
+~by pg
+~stmts COPY|0|91
+~lex ac1b346b232fe39c
+@ed9ebb0e4680fe61 sql 74 top:15
+copy copytest2(test) from '/pg/src/test/regress/results/copytest.csv' csv;
+=ok
+~by pg
+~stmts COPY|0|73
+~lex 32d2f49574d6262d
+@31c6b13bf7caddce sql 53 top:16
+select test from copytest2 order by test collate "C";
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 4a005f1eade9c05b
+@d263c70744156207 sql 32 top:18
+copy copytest2(test) from stdin;
+=ok
+~by pg
+~stmts COPY|0|31
+~lex 68efddfad9a55a6a
+@98a0f556703c2640 sql 27 top:20
+select test from copytest2;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 649d10d029a4a99d
+@5c489fe326d176c4 sql 92 top:21
+create temp table copytest3 (
+	c1 int,
+	"col with , comma" text,
+	"col with "" quote"  int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 378e3bd8b88acfd3
+@16755e989598e34f sql 37 top:22
+copy copytest3 from stdin csv header;
+=ok
+~by pg
+~stmts COPY|0|36
+~lex 0c76c1c972f85063
+@8bc3fd5abb6d293c sql 36 top:23
+copy copytest3 to stdout csv header;
+=ok
+~by pg
+~stmts COPY|0|35
+~lex ded65c3ad5038051
+@eba235f2d1136928 sql 55 top:24
+create temp table copytest_order (a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 9f45a14ea567a049
+@2c1f4a7ca0cc18ee sql 31 top:25
+copy copytest_order from stdin;
+=ok
+~by pg
+~stmts COPY|0|30
+~lex 1d1520b87e4f3249
+@714d119e4312bb7a sql 40 top:26
+copy copytest_order (c, b, a) to stdout;
+=ok
+~by pg
+~stmts COPY|0|39
+~lex 1ed2ca0df65d12ea
+@c5b732f58f1733cb sql 53 top:27
+copy copytest_order (c, b, a) to stdout (format csv);
+=ok
+~by pg
+~stmts COPY|0|52
+~lex 09e2da4570d435e9
+@18dfa922d395a83f sql 54 top:28
+copy copytest_order (c, b, a) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|53
+~lex 53c9567b7f37a1f7 ff8c7a08e34824d5
+@bfae791fd9d59c8b sql 64 top:29
+copy (select 1 union all select 2) to stdout with (format json);
+=ok
+~by pg
+~stmts COPY|0|63
+~lex 47c24de267fd3ae9 a567344285233eaa
+@30ff1ef477e3fb80 sql 71 top:30
+copy (select 1 as foo union all select 2) to stdout with (format json);
+=ok
+~by pg
+~stmts COPY|0|70
+~lex fd83bdcc435648f6 e48ca3f14d7d4e94
+@0a9f3336644527b8 sql 52 top:31
+copy (values (1), (2)) TO stdout with (format json);
+=ok
+~by pg
+~stmts COPY|0|51
+~lex 703586979c76b619 ddaee032d3bd3859
+@1b51a357f3c3ecb0 sql 82 top:32
+copy (select 1 union all select 2) to stdout with (format json, force_array true);
+=ok
+~by pg
+~stmts COPY|0|81
+~lex 8a53bffb4a7df5a0 4c2a651a91e9cb84
+@dc59f0b931a40d2a sql 70 top:33
+copy (values (1), (2)) TO stdout with (format json, force_array true);
+=ok
+~by pg
+~stmts COPY|0|69
+~lex ebca0a2cea4f6430 86e36471c2e12a6b
+@368d161d742f386b sql 29 top:34
+copy copytest to stdout json;
+=ok
+~by pg
+~stmts COPY|0|28
+~lex 308d85a3376fb1ee
+@bb24e31265bd2b03 sql 38 top:35
+copy copytest to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|37
+~lex 248fad8860e55378 3af027c2c3446f82
+@462b1550a9d68c21 sql 54 top:36
+copy (select * from copytest) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|53
+~lex 1ec0ec0d88b1e7bd 8350643d6f5a8fef
+@f575455d1e5f6ffd sql 81 top:37
+copy (select a as x, b as y, c as z from copytest_order) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|80
+~lex 845703f67e898a63 49fb78958ca04f2b
+@da94794581474e3e sql 56 top:38
+create temp table copytest_order2 (c int, b int, a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex c5c48e8016255347
+@2e1c5c0acc344efa sql 45 top:39
+insert into copytest_order2 values (4, 5, 6);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 8ebfb9341e52fab1
+@93ea8338a19ea871 sql 102 top:40
+copy (select * from copytest_order union all select * from copytest_order2)
+  to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|101
+~lex b3b0390e97a742da 1a06a45826f59ffe
+@0a3104e79a53d9c6 sql 55 top:41
+alter table copytest_order2 add column d int default 7;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 631ba63c3fbf70d2
+@e1cf41c81c24487f sql 61 top:42
+copy (select * from copytest_order2) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|60
+~lex ba27019d6fe3aa1e 5dd9b624807c46c3
+@dc90881818deb09b sql 53 top:43
+copy copytest to stdout (format json, delimiter '|');
+=ok
+~by pg
+~stmts COPY|0|52
+~lex 288bca200810ce91 7175010697597abd
+@e399f95da6b445e7 sql 49 top:44
+copy copytest to stdout (format json, null '\N');
+=ok
+~by pg
+~stmts COPY|0|48
+~lex 7c4e78e19be8b224 72ff5f8d0bd2676e
+@d0669819b0c79f59 sql 51 top:45
+copy copytest to stdout (format json, default '|');
+=ok
+~by pg
+~stmts COPY|0|50
+~lex 920708f9990c44ea 17cc93245fe53262
+@ffd54009f72965e0 sql 46 top:46
+copy copytest to stdout (format json, header);
+=ok
+~by pg
+~stmts COPY|0|45
+~lex f065b6d1becdfef8 e64753947d1b26ec
+@2d6a773ae5428b11 sql 48 top:47
+copy copytest to stdout (format json, header 1);
+=ok
+~by pg
+~stmts COPY|0|47
+~lex 2bf89236cac21a3e 5ffa1212b57fea92
+@a594d0e177fe17ba sql 49 top:48
+copy copytest to stdout (format json, quote '"');
+=ok
+~by pg
+~stmts COPY|0|48
+~lex a76dda9f0a14974a 97b2284506a4f072
+@dea5349384b5313c sql 50 top:49
+copy copytest to stdout (format json, escape '"');
+=ok
+~by pg
+~stmts COPY|0|49
+~lex 59791b4fa709828b 9c3c18159a18d8a6
+@3fd5c30d5e482d94 sql 53 top:50
+copy copytest to stdout (format json, force_quote *);
+=ok
+~by pg
+~stmts COPY|0|52
+~lex 2bfcd4d41c113190 a39c27635434af7e
+@298eccc82fb6f9fe sql 56 top:51
+copy copytest to stdout (format json, force_not_null *);
+=ok
+~by pg
+~stmts COPY|0|55
+~lex e76ddbc657fb1f67 7bfe23fa1f2f7f4e
+@b4a8e70222279042 sql 52 top:52
+copy copytest to stdout (format json, force_null *);
+=ok
+~by pg
+~stmts COPY|0|51
+~lex 7b9bcdca8f07a253 1223a927c6def2b9
+@c6961f97a8c462d0 sql 55 top:53
+copy copytest to stdout (format json, on_error ignore);
+=ok
+~by pg
+~stmts COPY|0|54
+~lex e918cba4560b899a d2946ea2521fee07
+@a580e6b1e3ddcf87 sql 54 top:54
+copy copytest to stdout (format json, reject_limit 1);
+=ok
+~by pg
+~stmts COPY|0|53
+~lex c202b25ddd9a4da1 d8940d37815fd446
+@9c16f753cb47658f sql 38 top:55
+copy copytest from stdin(format json);
+=ok
+~by pg
+~stmts COPY|0|37
+~lex eaddd93af43541cd 75a9db3e8d35ef29
+@49bc3089f89b7ffa sql 60 top:56
+copy copytest (style, test, filler) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|59
+~lex 2e7b1a5ea3dcf32d 53f7f191298a00c4
+@d496d051e935885f sql 55 top:57
+copy copytest to stdout (format csv, force_array true);
+=ok
+~by pg
+~stmts COPY|0|54
+~lex 7f7de84240883d64
+@d7581fb0c2aa9586 sql 51 top:58
+copy copytest to stdout (format json, force_array);
+=ok
+~by pg
+~stmts COPY|0|50
+~lex f37b62f96da3b12e ff5ff04f60b75d9c
+@27ad20696a936d79 sql 69 top:59
+copy copytest(style, test) to stdout (format json, force_array true);
+=ok
+~by pg
+~stmts COPY|0|68
+~lex f0052c044e719e23 7b7ff3a55f789213
+@396eb556040fdec0 sql 57 top:60
+copy copytest to stdout (format json, force_array false);
+=ok
+~by pg
+~stmts COPY|0|56
+~lex 420c323632c39390 988bd080d4a22868
+@6ec27ec703999927 sql 65 top:61
+copy (select 1 where false) to stdout (format json, force_array);
+=ok
+~by pg
+~stmts COPY|0|64
+~lex 13f9ecc806ac4c43 403fc3ced4065902
+@501b0ab44fca683a sql 160 top:62
+create temp table copyjsontest_types (
+    id int,
+    js json,
+    jsb jsonb,
+    arr int[],
+    n numeric(10,2),
+    b boolean,
+    ts timestamp,
+    t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|159
+~lex 640f01b6350f15f0
+@cf58e415e4da9b9e sql 273 top:63
+insert into copyjsontest_types values
+(1, '{"a":1}', '{"b":2}', '{1,2,3}', 3.14, true,
+ '2024-01-15 10:30:00', 'hello'),
+(2, '[1,null,"x"]', '{"nested":{"k":"v"}}', '{4,5}', -99.99, false,
+ '2024-06-30 23:59:59', 'world'),
+(3, 'null', 'null', '{}', null, null, null, null);
+=ok
+~by pg
+~stmts INSERT|0|272
+~lex 8f687ff6fb079b7d
+@aaf22acd3959cd05 sql 48 top:64
+copy copyjsontest_types to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|47
+~lex 8be6d9e74f7dcecd 345c58e31f98a960
+@fbbb21a781724716 sql 62 top:65
+copy copyjsontest_types (id, js, jsb) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|61
+~lex f55bc3a68ddcc335 a3d2607df7677b32
+@487475f3433f5ef0 sql 64 top:66
+copy copyjsontest_types (id, arr, n, b) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|63
+~lex 863c7c9b7951b58e 4ba102960aa7dc9e
+@3a3ebbd293b68148 sql 57 top:67
+copy copyjsontest_types (jsb, t) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|56
+~lex 50957d04edcf0ff1 75b7cfccfcb8da7e
+@c7b34f234710b5e6 sql 57 top:68
+copy copyjsontest_types (id, ts) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|56
+~lex 621dba9c318c3b80 8f2ed12361850055
+@9198729fb549b238 sql 53 top:69
+copy copyjsontest_types (js) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|52
+~lex 36aaf2573294e181 86d24b9ff63e820e
+@5306d9ba789e9c38 sql 54 top:70
+copy copyjsontest_types (jsb) to stdout (format json);
+=ok
+~by pg
+~stmts COPY|0|53
+~lex 01ccd28e97b6cd33 609e735586ab78a9
+@b8c3403d3cccc967 sql 30 top:71
+drop table copyjsontest_types;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 799665af5e1df06e
+@07222259780ba000 sql 84 top:72
+create temp table copyjsontest (
+    id bigserial,
+    f1 text,
+    f2 timestamptz);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 3a0dc98eec7ce222
+@de24b0b78f8d8d49 sql 272 top:73
+insert into copyjsontest
+  select g.i,
+         CASE WHEN g.i % 2 = 0 THEN
+           'line with '' in it: ' || g.i::text
+         ELSE
+           'line with " in it: ' || g.i::text
+         END,
+         'Mon Feb 10 17:32:01 1997 PST'
+  from generate_series(1,5) as g(i);
+=ok
+~by pg
+~stmts INSERT|0|271
+~lex dbf2be3d0530e5e8
+@8b6e5988003c4877 sql 204 top:74
+insert into copyjsontest (f1) values
+(E'aaa\"bbb'::text),
+(E'aaa\\bbb'::text),
+(E'aaa\/bbb'::text),
+(E'aaa\bbbb'::text),
+(E'aaa\fbbb'::text),
+(E'aaa\nbbb'::text),
+(E'aaa\rbbb'::text),
+(E'aaa\tbbb'::text);
+=ok
+~by pg
+~stmts INSERT|0|203
+~lex a7e575d45f801e8d
+@ede627948115c87c sql 33 top:75
+copy copyjsontest to stdout json;
+=ok
+~by pg
+~stmts COPY|0|32
+~lex df29dd29c16e0da4
+@17cf715e526da444 sql 68 top:76
+create temp table copytest4 (
+	c1 int,
+	"colname with tab: 	" text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex d3ee331a54f3d5ca
+@990af41ba1f94d07 sql 35 top:77
+copy copytest4 from stdin (header);
+=ok
+~by pg
+~stmts COPY|0|34
+~lex db953cf3f02febb2
+@685c56a91715b302 sql 34 top:78
+copy copytest4 to stdout (header);
+=ok
+~by pg
+~stmts COPY|0|33
+~lex a20d1f1e7d7e7615
+@f2876a7ab55c147b sql 37 top:79
+create temp table copytest5 (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex ef2f40fb69547fed
+@f164d269821c0e93 sql 49 top:80
+copy copytest5 from stdin (format csv, header 2);
+=ok
+~by pg
+~stmts COPY|0|48
+~lex 806a0eb596faa9cc
+@9e285891189ecf5a sql 34 top:81
+copy copytest5 to stdout (header);
+=ok
+~by pg
+~stmts COPY|0|33
+~lex 7c9ac0c9f728e6f1
+@02e564863084cee6 sql 19 top:82
+truncate copytest5;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex 2c8d471a402401cf
+@8cbe931a29f82b2a sql 49 top:83
+copy copytest5 from stdin (format csv, header 4);
+=ok
+~by pg
+~stmts COPY|0|48
+~lex 5d69b2a563bf5d1d
+@bebcc78c6ad4e033 sql 31 top:84
+select count(*) from copytest5;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 1d26f6a66c4fdec8
+@ac0a603d30c07eb8 sql 49 top:86
+copy copytest5 from stdin (format csv, header 5);
+=ok
+~by pg
+~stmts COPY|0|48
+~lex 66ae48fa2d29d120
+@f355d1093e6f2b07 sql 51 top:89
+copy copytest5 from stdin (format csv, header '0');
+=ok
+~by pg
+~stmts COPY|0|50
+~lex 3c771c6df300c8d0
+@8abf5199f59a3764 sql 36 top:90
+select * from copytest5 order by c1;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 70c6e57049eae561
+@3df379833e6b18b4 sql 51 top:92
+copy copytest5 from stdin (format csv, header '1');
+=ok
+~by pg
+~stmts COPY|0|50
+~lex 5c1efd358afe8480
+@d958abed46e99144 sql 79 top:94
+create table parted_copytest (
+	a int,
+	b int,
+	c text
+) partition by list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex df9818755775bca4
+@ddbfa5fc0737dcdf sql 55 top:95
+create table parted_copytest_a1 (c text, b int, a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 6f614d7755dff02f
+@43c45bce09ebca1f sql 55 top:96
+create table parted_copytest_a2 (a int, c text, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 4073238079d30ee8
+@06aa871da84a4ce3 sql 81 top:97
+alter table parted_copytest attach partition parted_copytest_a1 for values in(1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 34b691dd087fba86
+@351d42d2b6782027 sql 81 top:98
+alter table parted_copytest attach partition parted_copytest_a2 for values in(2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 81a3a39b8c2f8a6a
+@7f184429665a15a8 sql 76 top:99
+insert into parted_copytest select x,1,'One' from generate_series(1,1000) x;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex c22b694fc5ab401f
+@948ffe484037c150 sql 79 top:100
+insert into parted_copytest select x,2,'Two' from generate_series(1001,1010) x;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 87c6cb4f3b187501
+@7c3194ccc0335579 sql 79 top:101
+insert into parted_copytest select x,1,'One' from generate_series(1011,1020) x;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 8c72878deee10442
+@a208b33284881fcf sql 102 top:102
+copy (select * from parted_copytest order by a) to '/pg/src/test/regress/results/parted_copytest.csv';
+=ok
+~by pg
+~stmts COPY|0|101
+~lex 88a1b8477c7edcb5
+@5142fe9b9c306702 sql 25 top:103
+truncate parted_copytest;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|24
+~lex 471b3c3e9ed7da78
+@7790a3950e0a1dd5 sql 77 top:104
+copy parted_copytest from '/pg/src/test/regress/results/parted_copytest.csv';
+=ok
+~by pg
+~stmts COPY|0|76
+~lex d173ace266e222f1
+@05c3957dbbd86f7b sql 86 top:107
+copy parted_copytest from '/pg/src/test/regress/results/parted_copytest.csv' (freeze);
+=ok
+~by pg
+~stmts COPY|0|85
+~lex 3053e8a781a4d731
+@f006ecc72ebb3b1a sql 115 top:109
+select tableoid::regclass,count(*),sum(a) from parted_copytest
+group by tableoid order by tableoid::regclass::name;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex e14802ede56a0e42
+@30eb2ac642c04b98 sql 99 top:111
+create function part_ins_func() returns trigger language plpgsql as $$
+begin
+  return new;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|98
+~lex 085b1fc210c2a4c6
+@6f5079d926fcc067 sql 115 top:112
+create trigger part_ins_trig
+	before insert on parted_copytest_a2
+	for each row
+	execute procedure part_ins_func();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|114
+~lex 7f3d495c9f2d1885
+@50ed883b3fd5ec9a sql 31 top:115
+truncate table parted_copytest;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|30
+~lex dd8aaed54e08b5d4
+@a5555fb514b75700 sql 36 top:116
+create index on parted_copytest (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|35
+~lex 078deac2d077c881
+@bc9bd42c763982a3 sql 49 top:117
+drop trigger part_ins_trig on parted_copytest_a2;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|48
+~lex a0b986514868cda4
+@1a4ee104b20149ee sql 32 top:118
+copy parted_copytest from stdin;
+=ok
+~by pg
+~stmts COPY|0|31
+~lex e34e580a25666ae1
+@e78c06397783e9b2 sql 42 top:119
+select * from parted_copytest where b = 1;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 8ec0d8df8505a41e
+@6f4e118fdbee47e7 sql 42 top:120
+select * from parted_copytest where b = 2;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex ebed7ad4547a6314
+@af63bda1412f9beb sql 27 top:121
+drop table parted_copytest;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 6357307d223938ec
+@b1fe65666a6d82d1 sql 108 top:122
+create table tab_progress_reporting (
+	name text,
+	age int4,
+	location point,
+	salary int4,
+	manager name
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex df85111035be1831
+@97293d4053bb0a73 sql 804 top:123
+create function notice_after_tab_progress_reporting() returns trigger AS
+$$
+declare report record;
+begin
+  -- The fields ignored here are the ones that may not remain
+  -- consistent across multiple runs.  The sizes reported may differ
+  -- across platforms, so just check if these are strictly positive.
+  with progress_data as (
+    select
+       relid::regclass::text as relname,
+       command,
+       type,
+       bytes_processed > 0 as has_bytes_processed,
+       bytes_total > 0 as has_bytes_total,
+       tuples_processed,
+       tuples_excluded,
+       tuples_skipped
+      from pg_stat_progress_copy
+      where pid = pg_backend_pid())
+  select into report (to_jsonb(r)) as value
+    from progress_data r;
+
+  raise info 'progress: %', report.value::text;
+  return new;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|803
+~lex a5438b8f882c5041
+@279e8e8b26e3e860 sql 407 nested:125
+with progress_data as (
+    select
+       relid::regclass::text as relname,
+       command,
+       type,
+       bytes_processed > 0 as has_bytes_processed,
+       bytes_total > 0 as has_bytes_total,
+       tuples_processed,
+       tuples_excluded,
+       tuples_skipped
+      from pg_stat_progress_copy
+      where pid = pg_backend_pid())
+  select             (to_jsonb(r)) as value
+    from progress_data r
+=ok
+~by pg
+~stmts SELECT|0|407
+~lex 7ce90b44ac6c7302
+@60fd68784d875e16 expr 18 nested:126
+report.value::text
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 03a1266b4b81e3ae
+@2cb24aa2d0d62a58 sql 166 top:127
+create trigger check_after_tab_progress_reporting
+	after insert on tab_progress_reporting
+	for each statement
+	execute function notice_after_tab_progress_reporting();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|165
+~lex 5dc44ff40dec31c5
+@0ff9ba7e564928d3 sql 39 top:128
+copy tab_progress_reporting from stdin;
+=ok
+~by pg
+~stmts COPY|0|38
+~lex d4fd98639821882c
+@dff1e43411cba2ad sql 32 top:132
+truncate tab_progress_reporting;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|31
+~lex 5ad7b856ef413ddd
+@a1e33ca8ce6a0c3a sql 93 top:133
+copy tab_progress_reporting from '/pg/src/test/regress/data/emp.data'
+	where (salary < 2000);
+=ok
+~by pg
+~stmts COPY|0|92
+~lex 67d71f409ff9ce4f
+@e8faf57a39fa0cec sql 56 top:134
+copy tab_progress_reporting from stdin(on_error ignore);
+=ok
+~by pg
+~stmts COPY|0|55
+~lex 141290dc2353fbce
+@b565049abbbcb241 sql 74 top:135
+drop trigger check_after_tab_progress_reporting on tab_progress_reporting;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|73
+~lex 37e7f80945cea858
+@d774db66f10657a1 sql 52 top:136
+drop function notice_after_tab_progress_reporting();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|51
+~lex 6f60080559af4b81
+@b3d7b7dd68ca85e2 sql 34 top:137
+drop table tab_progress_reporting;
+=ok
+~by pg
+~stmts DROP TABLE|0|33
+~lex e4c88653898fb471
+@72add9f832a6a242 sql 57 top:138
+create table header_copytest (
+	a int,
+	b int,
+	c text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 93d6816b93cd1c5d
+@8e52a50539990f99 sql 42 top:139
+alter table header_copytest drop column c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 4362b070adcbbdff
+@19ccca273cc7fcf3 sql 46 top:140
+alter table header_copytest add column c text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 96389042d743a01f
+@c075b175eacef030 sql 51 top:141
+copy header_copytest to stdout with (header match);
+=ok
+~by pg
+~stmts COPY|0|50
+~lex 101b854ef88966da
+@64f42f5572147bcf sql 59 top:142
+copy header_copytest from stdin with (header wrong_choice);
+=ok
+~by pg
+~stmts COPY|0|58
+~lex b6f3579820cfe719
+@e5ec8dafcb3c7832 sql 52 top:143
+copy header_copytest from stdin with (header match);
+=ok
+~by pg
+~stmts COPY|0|51
+~lex f3fab95c8167ca46
+@7bd4f51222d8105a sql 62 top:144
+copy header_copytest (c, a, b) from stdin with (header match);
+=ok
+~by pg
+~stmts COPY|0|61
+~lex 8e6ef3991d4fcc3d
+@693e8117c19791e8 sql 64 top:145
+copy header_copytest from stdin with (header match, format csv);
+=ok
+~by pg
+~stmts COPY|0|63
+~lex 708a52a48826a83e
+@0a4dd33fd36acd80 sql 62 top:146
+copy header_copytest (c, b, a) from stdin with (header match);
+=ok
+~by pg
+~stmts COPY|0|61
+~lex 11d218fade707efb
+@2972371dcfa3fd00 sql 41 top:151
+SELECT * FROM header_copytest ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex b8bbe4f4475e9273
+@b5579e12183dec3e sql 42 top:152
+alter table header_copytest drop column b;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex c37130f74323e719
+@5a670b6600bd424b sql 59 top:153
+copy header_copytest (c, a) from stdin with (header match);
+=ok
+~by pg
+~stmts COPY|0|58
+~lex 9eb56715c1bcd925
+@3e96ee4dbf7390c9 sql 59 top:154
+copy header_copytest (a, c) from stdin with (header match);
+=ok
+~by pg
+~stmts COPY|0|58
+~lex 62732d1b44499698
+@defbe6df46aeb610 sql 27 top:158
+drop table header_copytest;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 48cc598ffe96e04f
+@d701a87f3cc0adaa sql 115 top:159
+create temp table oversized_column_default (
+    col1 varchar(5) DEFAULT 'more than 5 chars',
+    col2 varchar(5));
+=ok
+~by pg
+~stmts CREATE TABLE|0|114
+~lex 3e35cc28e5861334
+@85132126220d3d81 sql 41 top:160
+copy oversized_column_default from stdin;
+=ok
+~by pg
+~stmts COPY|0|40
+~lex ecb8cc5febd7bc4f
+@30646f0e78730d9d sql 48 top:161
+copy oversized_column_default (col2) from stdin;
+=ok
+~by pg
+~stmts COPY|0|47
+~lex 32dfa89e7dd27bad
+@ceacf7426b1b95ed sql 54 top:162
+copy oversized_column_default from stdin (default '');
+=ok
+~by pg
+~stmts COPY|0|53
+~lex 29c3acdbaf507a6e
+@9406589c9b96e4f5 sql 36 top:163
+drop table oversized_column_default;
+=ok
+~by pg
+~stmts DROP TABLE|0|35
+~lex 75e9aa6d7b3bbb2a
+@89b0189774799b54 sql 198 top:164
+CREATE TABLE parted_si (
+  id int not null,
+  data text not null,
+  -- prevent use of bulk insert by having a volatile function
+  rand float8 not null default random()
+)
+PARTITION BY LIST((id % 2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|197
+~lex 4569081efc724421
+@95552ca2dfbdf9a3 sql 71 top:165
+CREATE TABLE parted_si_p_even PARTITION OF parted_si FOR VALUES IN (0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex f47588de4afb8ea7
+@b2a170d7f422ad70 sql 70 top:166
+CREATE TABLE parted_si_p_odd PARTITION OF parted_si FOR VALUES IN (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex a193b0327233869a
+@19742ede9f4c9e4a sql 68 top:167
+COPY parted_si(id, data) FROM '/pg/src/test/regress/data/desc.data';
+=ok
+~by pg
+~stmts COPY|0|67
+~lex 4f7f7445c828a618
+@51d9891cebd99c7f sql 96 top:168
+SELECT tableoid::regclass, id % 2 = 0 is_even, count(*) from parted_si GROUP BY 1, 2 ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 0f7f934354cc0407
+@48695657a894e0db sql 21 top:169
+DROP TABLE parted_si;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 67f7f7393c952608
+@95d9db0341c178d1 sql 45 top:171
+create foreign data wrapper copytest_wrapper;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|44
+~lex 748872b2b63fb142
+@7425f9dbc02ebf05 sql 68 top:172
+create server copytest_server foreign data wrapper copytest_wrapper;
+=ok
+~by pg
+~stmts CREATE SERVER|0|67
+~lex b3ef72287156be09
+@8de0f1c69ebebbc4 sql 75 top:173
+create foreign table copytest_foreign_table (a int) server copytest_server;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|74
+~lex c8c1390c40307594
+@9b8986a64a4efef6 sql 48 top:174
+copy copytest_foreign_table from stdin (freeze);
+=ok
+~by pg
+~stmts COPY|0|47
+~lex 46f956f1a69ea277
+@7ce8237eb6dd1dee sql 68 top:176
+CREATE MATERIALIZED VIEW copytest_mv AS SELECT 1 AS id WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|67
+~lex 3756a9edc6954fa4
+@27ccf0f4d348f97c sql 45 top:177
+COPY copytest_mv(id) TO stdout WITH (header);
+=ok
+~by pg
+~stmts COPY|0|44
+~lex 02e050200849b61e
+@89d0e845c67cf49c sql 38 top:178
+REFRESH MATERIALIZED VIEW copytest_mv;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|37
+~lex e33ad6d401a0ac04
+@a7235d47f2e5f24f sql 35 top:180
+DROP MATERIALIZED VIEW copytest_mv;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|34
+~lex b06b8ad5e4edffd2
+@85d780d3d2f331fa sql 57 top:181
+CREATE TABLE pp (id int,val int) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 19f7c4e0bab35dfe
+@7f49c1c00f236f97 sql 60 top:182
+CREATE TABLE pp_1 (val int, id int) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex ef253475fb45b709
+@94f7ead2f86ecb40 sql 60 top:183
+CREATE TABLE pp_2 (id int, val int) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 1c2df403522bbfff
+@6b00c2a1e2f45daa sql 64 top:184
+ALTER TABLE pp ATTACH PARTITION pp_1 FOR VALUES FROM (1) TO (5);
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex b1b309a76c38c196
+@8e62791c2917ceac sql 65 top:185
+ALTER TABLE pp ATTACH PARTITION pp_2 FOR VALUES FROM (5) TO (10);
+=ok
+~by pg
+~stmts ALTER TABLE|0|64
+~lex 7f4a4e769f0f7803
+@b17712dba471a904 sql 64 top:186
+CREATE TABLE pp_15 PARTITION OF pp_1 FOR VALUES FROM (1) TO (5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex c16c2fe6683e793c
+@b46b4a94633847a5 sql 66 top:187
+CREATE TABLE pp_510 PARTITION OF pp_2 FOR VALUES FROM (5) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 86e439902bc12eb7
+@735ffcff9e4172f1 sql 60 top:188
+INSERT INTO pp SELECT g, 10 + g FROM generate_series(1,6) g;
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 9d3642aef95d797f
+@04b5c977b4d2059b sql 26 top:189
+COPY pp TO stdout(header);
+=ok
+~by pg
+~stmts COPY|0|25
+~lex 0d58b338d2b3284e
+@b603b74d89d0a3e8 sql 14 top:190
+DROP TABLE PP;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 82b659d6cfee4e82
+@fe45ea7bb8f724ad sql 66 top:191
+CREATE TABLE pp_dropcol (id int, val int) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 567e62758ad9fdac
+@df8e60dd02def878 sql 56 top:192
+CREATE TABLE pp_dropcol_1 (dropme int, id int, val int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 985511ed89f0733b
+@d74e753ebeb446b0 sql 44 top:193
+ALTER TABLE pp_dropcol_1 DROP COLUMN dropme;
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 5f64830b53bf5b5d
+@50c7d26bc9e25e80 sql 81 top:194
+ALTER TABLE pp_dropcol ATTACH PARTITION pp_dropcol_1 FOR VALUES FROM (1) TO (10);
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 8b5f5640f935c4f1
+@d05ebe648ca4586a sql 47 top:195
+INSERT INTO pp_dropcol VALUES (1, 11), (2, 12);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex efa8c68de96b1c4d
+@342438495ef50165 sql 34 top:196
+COPY pp_dropcol TO stdout(header);
+=ok
+~by pg
+~stmts COPY|0|33
+~lex 9ac611637e13579e
+@30b609d9295d71d7 sql 22 top:197
+DROP TABLE pp_dropcol;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex e32e5db76b72d7c5

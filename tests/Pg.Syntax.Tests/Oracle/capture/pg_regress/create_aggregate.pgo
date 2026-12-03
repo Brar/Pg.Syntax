@@ -1,0 +1,560 @@
+#pgo v1 source=capture:pg_regress/create_aggregate
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1090ab2fd91eef80 sql 135 top:1
+CREATE AGGREGATE newavg (
+   sfunc = int4_avg_accum, basetype = int4, stype = _int8,
+   finalfunc = int8_avg,
+   initcond1 = '{0,0}'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|134
+~lex 357bc6988c3f8549
+@637b7670f6680095 sql 61 top:2
+COMMENT ON AGGREGATE newavg_wrong (int4) IS 'an agg comment';
+=ok
+~by pg
+~stmts COMMENT|0|60
+~lex 65c0c0612032880e
+@1ac7e86be99ec47f sql 55 top:3
+COMMENT ON AGGREGATE newavg (int4) IS 'an agg comment';
+=ok
+~by pg
+~stmts COMMENT|0|54
+~lex aea732cca862119a
+@f4e531a2d5f58fc8 sql 43 top:4
+COMMENT ON AGGREGATE newavg (int4) IS NULL;
+=ok
+~by pg
+~stmts COMMENT|0|42
+~lex 9bd0e4ca0e1e2b13
+@c67a10e76a8aec2d sql 99 top:5
+CREATE AGGREGATE newsum (
+   sfunc1 = int4pl, basetype = int4, stype1 = int4,
+   initcond1 = '0'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|98
+~lex 4b6492130d0d1f5f
+@ea5ac5aa5fb90f24 sql 101 top:6
+CREATE AGGREGATE newcnt (*) (
+   sfunc = int8inc, stype = int8,
+   initcond = '0', parallel = safe
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|100
+~lex 2bd440d2921cdc11
+@cfa6a23a62b7e878 sql 98 top:7
+CREATE AGGREGATE oldcnt (
+   sfunc = int8inc, basetype = 'ANY', stype = int8,
+   initcond = '0'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|97
+~lex 95f4072a5dd865e5
+@ab1544c5203b1d54 sql 122 top:8
+CREATE AGGREGATE newcnt ("any") (
+   sfunc = int8inc_any, stype = int8,
+   support = int8inc_support,
+   initcond = '0'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|121
+~lex 7ce2315757705bb4
+@fd07ba6d4388aa2c sql 52 top:9
+COMMENT ON AGGREGATE nosuchagg (*) IS 'should fail';
+=ok
+~by pg
+~stmts COMMENT|0|51
+~lex fa227ed7fb9cb9e5
+@2353198f573aad01 sql 55 top:10
+COMMENT ON AGGREGATE newcnt (*) IS 'an agg(*) comment';
+=ok
+~by pg
+~stmts COMMENT|0|54
+~lex 73f1f80ce1c60d19
+@de8b889923f08aba sql 61 top:11
+COMMENT ON AGGREGATE newcnt ("any") IS 'an agg(any) comment';
+=ok
+~by pg
+~stmts COMMENT|0|60
+~lex 708c090bad15845b
+@d8f07d4b3d95089c sql 136 top:12
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT newcnt(ten) OVER (RANGE BETWEEN CURRENT ROW AND CURRENT ROW) c
+   FROM tenk1) t
+WHERE c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 099836a2f9eb6578
+@be2aa20c8ea5a060 sql 105 top:13
+create function sum3(int8,int8,int8) returns int8 as
+'select $1 + $2 + $3' language sql strict immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex e502cbcd53add67c
+@1bffca9ade0cb009 sql 86 top:15
+create aggregate sum2(int8,int8) (
+   sfunc = sum3, stype = int8,
+   initcond = '0'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|85
+~lex ecce58ab321d9880
+@eb1789d490f8711b sql 54 top:16
+create type aggtype as (a integer, b integer, c text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|53
+~lex 7285eca139673850
+@78c5bbe0fb39a084 sql 159 top:17
+create function aggf_trans(aggtype[],integer,integer,text) returns aggtype[]
+as 'select array_append($1,ROW($2,$3,$4)::aggtype)'
+language sql strict immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex 06ada29c75e5e58d
+@520ab1affe25d775 sql 154 top:19
+create function aggfns_trans(aggtype[],integer,integer,text) returns aggtype[]
+as 'select array_append($1,ROW($2,$3,$4)::aggtype)'
+language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|153
+~lex bf92e63294bcab1d
+@7cd0759fa5e658ae sql 112 top:21
+create aggregate aggfstr(integer,integer,text) (
+   sfunc = aggf_trans, stype = aggtype[],
+   initcond = '{}'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|111
+~lex 4b4d00f170fdedfb
+@1d9e14ed6ea7810d sql 129 top:22
+create aggregate aggfns(integer,integer,text) (
+   sfunc = aggfns_trans, stype = aggtype[], sspace = 10000,
+   initcond = '{}'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|128
+~lex e1fcdedb7e1e1c04
+@b71e3f10461f95ff sql 94 top:23
+create function least_accum(int8, int8) returns int8 language sql as
+  'select least($1, $2)';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex cdc143a429fc935f
+@241f52c3a61f5335 sql 20 nested:24
+select least($1, $2)
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 10e7badd0311938f
+@41e412a24c61b8a7 sql 73 top:25
+create aggregate least_agg(int4) (
+  stype = int8, sfunc = least_accum
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|72
+~lex 554ea848cb4d5859
+@3a93a9ffef04b71d sql 38 top:26
+drop function least_accum(int8, int8);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex 0545b2fe8628a8e3
+@1fa1337f3f4001e8 sql 121 top:27
+create function least_accum(anycompatible, anycompatible)
+returns anycompatible language sql as
+  'select least($1, $2)';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex c3deca2f796a204f
+@05d91acc3d3e1355 sql 73 top:30
+create aggregate least_agg(int8) (
+  stype = int8, sfunc = least_accum
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|72
+~lex 6e654066a2fa06cb
+@858f32c9aa6fe49f sql 64 top:31
+drop function least_accum(anycompatible, anycompatible) cascade;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|63
+~lex 169ddc0ee292035e
+@6cdd20bad5cc2598 sql 163 top:32
+create function least_accum(anyelement, variadic anyarray)
+returns anyelement language sql as
+  'select least($1, min($2[i])) from generate_subscripts($2,1) g(i)';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex 88a44375d5eb681f
+@b56ef2fcf488a0a4 sql 98 top:34
+create aggregate least_agg(variadic items anyarray) (
+  stype = anyelement, sfunc = least_accum
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|97
+~lex 4e111e087d2f408d
+@053ffa2fdd99b961 sql 180 top:35
+create function cleast_accum(anycompatible, variadic anycompatiblearray)
+returns anycompatible language sql as
+  'select least($1, min($2[i])) from generate_subscripts($2,1) g(i)';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|179
+~lex 80c211e83e09ac84
+@84c772c0bde60cc6 sql 113 top:37
+create aggregate cleast_agg(variadic items anycompatiblearray) (
+  stype = anycompatible, sfunc = cleast_accum
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|112
+~lex 6028a758928d8259
+@f5fcc4eaff74cfb8 sql 217 top:38
+create aggregate my_percentile_disc(float8 ORDER BY anyelement) (
+  stype = internal,
+  sfunc = ordered_set_transition,
+  finalfunc = percentile_disc_final,
+  finalfunc_extra = true,
+  finalfunc_modify = read_write
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|216
+~lex 41892dfff5df14d8
+@9f4f156ce9e3d115 sql 196 top:39
+create aggregate my_rank(VARIADIC "any" ORDER BY VARIADIC "any") (
+  stype = internal,
+  sfunc = ordered_set_transition_multi,
+  finalfunc = rank_final,
+  finalfunc_extra = true,
+  hypothetical
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|195
+~lex 1818cad3016b10d0
+@33f18542ed2e1836 sql 96 top:40
+alter aggregate my_percentile_disc(float8 ORDER BY anyelement)
+  rename to test_percentile_disc;
+=ok
+~by pg
+~stmts ALTER AGGREGATE|0|95
+~lex cb6103e02f0dc287
+@4c4130100ff7fc50 sql 86 top:41
+alter aggregate my_rank(VARIADIC "any" ORDER BY VARIADIC "any")
+  rename to test_rank;
+=ok
+~by pg
+~stmts ALTER AGGREGATE|0|85
+~lex 4f7d4c3a7fae7a30
+@9a6bc8bfbc5055ce sql 624 top:42
+/* Get matching aggregates */
+SELECT n.nspname as "Schema",
+  p.proname AS "Name",
+  pg_catalog.format_type(p.prorettype, NULL) AS "Result data type",
+  CASE WHEN p.pronargs = 0
+    THEN CAST('*' AS pg_catalog.text)
+    ELSE pg_catalog.pg_get_function_arguments(p.oid)
+  END AS "Argument data types",
+  pg_catalog.obj_description(p.oid, 'pg_proc') as "Description"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prokind = 'a'
+  AND p.proname OPERATOR(pg_catalog.~) '^(test_.*)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|30|623
+~lex d566137dd6736db4
+@92143f44430e961d sql 150 top:43
+CREATE AGGREGATE sumdouble (float8)
+(
+    stype = float8,
+    sfunc = float8pl,
+    mstype = float8,
+    msfunc = float8pl,
+    minvfunc = float8mi
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|149
+~lex c191751f726319e1
+@9369684e78d3a136 sql 120 top:44
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	serialfunc = numeric_avg_serialize
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|119
+~lex cff7289912d8b35c
+@9e11dea9f40195af sql 163 top:45
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	serialfunc = numeric_avg_deserialize,
+	deserialfunc = numeric_avg_deserialize
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|162
+~lex ee9f900dfe8e57e5
+@f62c84478db4ef27 sql 159 top:46
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	serialfunc = numeric_avg_serialize,
+	deserialfunc = numeric_avg_serialize
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|158
+~lex ce30cb5030d5a128
+@586e4036376d56c5 sql 188 top:47
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	serialfunc = numeric_avg_serialize,
+	deserialfunc = numeric_avg_deserialize,
+	combinefunc = int4larger
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|187
+~lex 88613f1612188f38
+@56eaab9f8abc618b sql 293 top:48
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	finalfunc = numeric_avg,
+	serialfunc = numeric_avg_serialize,
+	deserialfunc = numeric_avg_deserialize,
+	combinefunc = numeric_avg_combine,
+	finalfunc_modify = shareable  -- just to test a non-default setting
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|292
+~lex a18af1efb1eb0a21
+@3f8e3025bb7c9b01 sql 168 top:49
+SELECT aggfnoid, aggtransfn, aggcombinefn, aggtranstype::regtype,
+       aggserialfn, aggdeserialfn, aggfinalmodify
+FROM pg_aggregate
+WHERE aggfnoid = 'myavg'::REGPROC;
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex 09ad6c8a1a7e48f9
+@2ea2a925085e897c sql 31 top:50
+DROP AGGREGATE myavg (numeric);
+=ok
+~by pg
+~stmts DROP AGGREGATE|0|30
+~lex 5eea53e899efc6ed
+@f9d86691e251ec1e sql 109 top:51
+CREATE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	finalfunc = numeric_avg
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|108
+~lex 6e5b14dec060543b
+@cb3169117c39372c sql 304 top:52
+CREATE OR REPLACE AGGREGATE myavg (numeric)
+(
+	stype = internal,
+	sfunc = numeric_avg_accum,
+	finalfunc = numeric_avg,
+	serialfunc = numeric_avg_serialize,
+	deserialfunc = numeric_avg_deserialize,
+	combinefunc = numeric_avg_combine,
+	finalfunc_modify = shareable  -- just to test a non-default setting
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|303
+~lex 47235a5813162bfb
+@09518830a6d525bd sql 87 top:54
+CREATE OR REPLACE AGGREGATE myavg (numeric)
+(
+	stype = numeric,
+	sfunc = numeric_add
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|86
+~lex 5891f95763b56e5b
+@b8ad3cd6edbc9aa7 sql 113 top:56
+CREATE OR REPLACE AGGREGATE myavg (numeric)
+(
+	stype = numeric,
+	sfunc = numeric_add,
+	finalfunc = numeric_out
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|112
+~lex f62d30643dc6229b
+@44915779d29a8202 sql 96 top:57
+CREATE OR REPLACE AGGREGATE myavg (order by numeric)
+(
+	stype = numeric,
+	sfunc = numeric_add
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|95
+~lex 4f0cefaf4d8d9dd3
+@034ae5a3a1071a88 sql 115 top:58
+create function sum4(int8,int8,int8,int8) returns int8 as
+'select $1 + $2 + $3 + $4' language sql strict immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|114
+~lex e26efbe323c22af7
+@bfd9f3e8c4eb3a0c sql 24 nested:59
+select $1 + $2 + $3 + $4
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 7197522851804fab
+@cc257823a4fdab18 sql 83 top:60
+CREATE OR REPLACE AGGREGATE sum3 (int8,int8,int8)
+(
+	stype = int8,
+	sfunc = sum4
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|82
+~lex 31362ff4020ff592
+@030cac06387050d6 sql 40 top:61
+drop function sum4(int8,int8,int8,int8);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|39
+~lex 7bfe756118266c66
+@be54ce6676eb4341 sql 81 top:63
+CREATE AGGREGATE mysum (int)
+(
+	stype = int,
+	sfunc = int4pl,
+	parallel = pear
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|80
+~lex f710f829970e458e
+@92dd1c08987b516d sql 96 top:64
+CREATE FUNCTION float8mi_n(float8, float8) RETURNS float8 AS
+$$ SELECT $1 - $2; $$
+LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|95
+~lex 0dba71ef4548cc5f
+@9e28589eab987af6 sql 17 nested:65
+ SELECT $1 - $2; 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex 3d3c2fbd4583d73f
+@7a997da923246d23 sql 159 top:66
+CREATE AGGREGATE invalidsumdouble (float8)
+(
+    stype = float8,
+    sfunc = float8pl,
+    mstype = float8,
+    msfunc = float8pl,
+    minvfunc = float8mi_n
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|158
+~lex 03a059aad6507ed2
+@dd20409c4a3224a7 sql 108 top:67
+CREATE FUNCTION float8mi_int(float8, float8) RETURNS int AS
+$$ SELECT CAST($1 - $2 AS INT); $$
+LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 05bbf584b823b39a
+@a6e14ccd3fbc3055 sql 30 nested:68
+ SELECT CAST($1 - $2 AS INT); 
+=ok
+~by pg
+~stmts SELECT|1|28
+~lex 8136cbf35e8b8e6e
+@99ccdd60e1c5e28d sql 160 top:69
+CREATE AGGREGATE wrongreturntype (float8)
+(
+    stype = float8,
+    sfunc = float8pl,
+    mstype = float8,
+    msfunc = float8pl,
+    minvfunc = float8mi_int
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|159
+~lex 0fd585e158e98ab3
+@a480102622086fe3 sql 141 top:70
+CREATE AGGREGATE case_agg ( -- old syntax
+	"Sfunc1" = int4pl,
+	"Basetype" = int4,
+	"Stype1" = int4,
+	"Initcond1" = '0',
+	"Parallel" = safe
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|140
+~lex b8aef3b091a6c3a8
+@918163ec6f017b7f sql 212 top:71
+CREATE AGGREGATE case_agg(float8)
+(
+	"Stype" = internal,
+	"Sfunc" = ordered_set_transition,
+	"Finalfunc" = percentile_disc_final,
+	"Finalfunc_extra" = true,
+	"Finalfunc_modify" = read_write,
+	"Parallel" = safe
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|211
+~lex ac0d629d6dd9c68f

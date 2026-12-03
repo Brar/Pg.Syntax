@@ -1,0 +1,66 @@
+#pgo v1 source=pg:doc/src/sgml/intagg.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8548ad6c82a66835 sql 51 intagg.sgml:61
+CREATE TABLE left_table  (id INT PRIMARY KEY, ...);
+=err 42601 47 syntax error at or near ".."
+~by pg
+~lex 27ffbf706dfa5d37
+~src scanner_yyerror
+@c4d18d85f7653911 sql 51 intagg.sgml:62
+CREATE TABLE right_table (id INT PRIMARY KEY, ...);
+=err 42601 47 syntax error at or near ".."
+~by pg
+~lex 4d2b2a5e30a27df7
+~src scanner_yyerror
+@f762c165d76b3b1e sql 125 intagg.sgml:63
+CREATE TABLE many_to_many(id_left  INT REFERENCES left_table,
+                          id_right INT REFERENCES right_table);
+=ok
+~by pg
+~stmts CREATE TABLE|0|124
+~lex 972a2094ecc05982
+@b221b8dd97cbeab4 sql 134 intagg.sgml:70
+SELECT right_table.*
+FROM right_table JOIN many_to_many ON (right_table.id = many_to_many.id_right)
+WHERE many_to_many.id_left = item;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 65121d20c0a53c2f
+@94b47841c33eb72e sql 121 intagg.sgml:89
+CREATE TABLE summary AS
+  SELECT id_left, int_array_aggregate(id_right) AS rights
+  FROM many_to_many
+  GROUP BY id_left;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|120
+~lex 8f69c217384d33c6
+@f40dbbe791ed66e9 sql 73 intagg.sgml:100
+SELECT id_left, int_array_enum(rights) FROM summary WHERE id_left = item;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 4814eac80a87104b
+@5b74b450be4cb494 sql 64 intagg.sgml:107
+SELECT id_left, id_right FROM many_to_many WHERE id_left = item;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 977ccd060f088e3e
+@51d3b6f00b474379 sql 272 intagg.sgml:121
+SELECT id_right, count(id_right) FROM
+  ( SELECT id_left, int_array_enum(rights) AS id_right
+    FROM summary
+    JOIN (SELECT id FROM left_table
+          WHERE id = item) AS lefts
+    ON (summary.id_left = lefts.id)
+  ) AS list
+  GROUP BY id_right
+  ORDER BY count DESC;
+=ok
+~by pg
+~stmts SELECT|0|271
+~lex c8bf75ef71c48b03

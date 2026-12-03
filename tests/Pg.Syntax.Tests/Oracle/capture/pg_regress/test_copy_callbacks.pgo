@@ -1,0 +1,42 @@
+#pgo v1 source=capture:pg_regress/test_copy_callbacks
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c17674a3ca7fc02f sql 37 top:1
+CREATE EXTENSION test_copy_callbacks;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|36
+~lex 7870ff19c506a58f
+@68c7e3c16d6f48c5 sql 280 nested:2
+/* src/test/modules/test_copy_callbacks/test_copy_callbacks--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION test_copy_to_callback(pg_catalog.regclass)
+	RETURNS pg_catalog.void
+	AS '$libdir/test_copy_callbacks' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|150|278
+~lex a4d44249e25fa6fd
+@22b6db927bfe3085 sql 47 top:3
+CREATE TABLE public.test (a INT, b INT, c INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 8a40d64bd8f0d72f
+@384e65b0a813157a sql 72 top:4
+INSERT INTO public.test VALUES (1, 2, 3), (12, 34, 56), (123, 456, 789);
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 0358e4f20a65c0d9
+@7740505d1bde9347 sql 65 top:5
+SELECT test_copy_to_callback('public.test'::pg_catalog.regclass);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b954f0599c10d023

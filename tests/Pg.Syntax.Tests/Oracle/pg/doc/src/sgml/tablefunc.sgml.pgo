@@ -1,0 +1,482 @@
+#pgo v1 source=pg:doc/src/sgml/tablefunc.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@eac8f13d1de56d37 sql 85 tablefunc.sgml:239
+SELECT * FROM crosstab('...') AS ct(row_name text, category_1 text, category_2 text);
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 6820fe4b478ca7be
+@e0a68e9f30fa6e9d sql 67 tablefunc.sgml:284
+CREATE TABLE ct(id SERIAL, rowid TEXT, attribute TEXT, value TEXT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex c6230455b51742a9
+@8d20f4b542b04044 sql 70 tablefunc.sgml:285
+INSERT INTO ct(rowid, attribute, value) VALUES('test1','att1','val1');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 54529c4584b73a83
+@6c9f5445245b1771 sql 70 tablefunc.sgml:286
+INSERT INTO ct(rowid, attribute, value) VALUES('test1','att2','val2');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 3203495b9babc7b5
+@9a5ef0a2985dc4b6 sql 70 tablefunc.sgml:287
+INSERT INTO ct(rowid, attribute, value) VALUES('test1','att3','val3');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 3b252c166d4821e1
+@1149d8d423e5c4a8 sql 70 tablefunc.sgml:288
+INSERT INTO ct(rowid, attribute, value) VALUES('test1','att4','val4');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 785c6aa22ead591e
+@a921a974ac1459eb sql 70 tablefunc.sgml:289
+INSERT INTO ct(rowid, attribute, value) VALUES('test2','att1','val5');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex a3f514764943b9ab
+@5a78d88c2643e626 sql 70 tablefunc.sgml:290
+INSERT INTO ct(rowid, attribute, value) VALUES('test2','att2','val6');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 85cf46ff0c2b75fc
+@ef373ea8e28207bb sql 70 tablefunc.sgml:291
+INSERT INTO ct(rowid, attribute, value) VALUES('test2','att3','val7');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 3aa51f47589bdae7
+@8fd0c8172dd4cb4c sql 70 tablefunc.sgml:292
+INSERT INTO ct(rowid, attribute, value) VALUES('test2','att4','val8');
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 722780d0ec2bcee3
+@21129b7a169b8f13 sql 214 tablefunc.sgml:294
+SELECT *
+FROM crosstab(
+  'SELECT rowid, attribute, value
+   FROM ct
+   WHERE attribute = ''att2'' OR attribute = ''att3''
+   ORDER BY 1, 2')
+AS ct(row_name text, category_1 text, category_2 text, category_3 text);
+=ok
+~by pg
+~stmts SELECT|0|213
+~lex f3596451e6372737
+@c26b8324e509ef96 sql 182 tablefunc.sgml:302
+row_name | category_1 | category_2 | category_3
+----------+------------+------------+------------
+ test1    | val2       | val3       |
+ test2    | val6       | val7       |
+(2 rows)
+=err 42601 1 syntax error at or near "row_name"
+~by pg
+~lex a134e5f32d2c0d34
+~src scanner_yyerror
+@f3f0b04152a2c21a sql 151 tablefunc.sgml:349
+CREATE TYPE tablefunc_crosstab_N AS (
+    row_name TEXT,
+    category_1 TEXT,
+    category_2 TEXT,
+        .
+        .
+        .
+    category_N TEXT
+);
+=err 42601 108 syntax error at or near "."
+~by pg
+~lex 2da37cef86e25817
+~src scanner_yyerror
+@38092f682bc2597f sql 143 tablefunc.sgml:372
+SELECT *
+FROM crosstab3(
+  'SELECT rowid, attribute, value
+   FROM ct
+   WHERE attribute = ''att2'' OR attribute = ''att3''
+   ORDER BY 1, 2');
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 0bfa8f0f57a55d5b
+@cd3893a44eee38fd sql 196 tablefunc.sgml:400
+CREATE TYPE my_crosstab_float8_5_cols AS (
+    my_row_name text,
+    my_category_1 float8,
+    my_category_2 float8,
+    my_category_3 float8,
+    my_category_4 float8,
+    my_category_5 float8
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|195
+~lex 7069e8c7ec3019b7
+@261483b2d4e49fe7 sql 163 tablefunc.sgml:409
+CREATE OR REPLACE FUNCTION crosstab_float8_5_cols(text)
+    RETURNS SETOF my_crosstab_float8_5_cols
+    AS '$libdir/tablefunc','crosstab' LANGUAGE C STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex 8dc57226f0a5af24
+@c7a9c9011fdc968b sql 324 tablefunc.sgml:421
+CREATE OR REPLACE FUNCTION crosstab_float8_5_cols(
+    IN text,
+    OUT my_row_name text,
+    OUT my_category_1 float8,
+    OUT my_category_2 float8,
+    OUT my_category_3 float8,
+    OUT my_category_4 float8,
+    OUT my_category_5 float8)
+  RETURNS SETOF record
+  AS '$libdir/tablefunc','crosstab' LANGUAGE C STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|323
+~lex 972ed90b50cf2d5a
+@37304e30af87ed33 sql 59 tablefunc.sgml:481
+SELECT row_name, extra_col, cat, value FROM foo ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 116a1c7e7f6071e0
+@9794540dea58f8ee sql 342 tablefunc.sgml:483
+row_name    extra_col   cat    value
+----------+------------+-----+---------
+  row1         extra1    cat1    val1
+  row1         extra1    cat2    val2
+  row1         extra1    cat4    val4
+  row2         extra2    cat1    val5
+  row2         extra2    cat2    val6
+  row2         extra2    cat3    val7
+  row2         extra2    cat4    val8
+=err 42601 1 syntax error at or near "row_name"
+~by pg
+~lex 13c8a13438c8179c
+~src scanner_yyerror
+@7935e468ed9cecf8 sql 40 tablefunc.sgml:503
+SELECT DISTINCT cat FROM foo ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f4c90c9f43672f58
+@9d55768047a5751b sql 49 tablefunc.sgml:504
+cat
+  -------
+    cat1
+    cat2
+    cat3
+    cat4
+=err 42601 1 syntax error at or near "cat"
+~by pg
+~lex 4b43d8c526ce2be0
+~src scanner_yyerror
+@8ed28b41f4b6e23d sql 118 tablefunc.sgml:520
+SELECT * FROM crosstab('...', '...')
+    AS ct(row_name text, extra text, cat1 text, cat2 text, cat3 text, cat4 text);
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 235747ea845c4864
+@8b918630364d6f33 sql 50 tablefunc.sgml:575
+CREATE TABLE sales (year int, month int, qty int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex bbe12928d77cc2c6
+@66387d814d01a463 sql 42 tablefunc.sgml:576
+INSERT INTO sales VALUES (2007,  1, 1000);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 0bd7ea0aaef0e0b8
+@49826cc462948bb3 sql 42 tablefunc.sgml:577
+INSERT INTO sales VALUES (2007,  2, 1500);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex aaf08d855a34a429
+@b4623174bdcc7248 sql 42 tablefunc.sgml:578
+INSERT INTO sales VALUES (2007,  7,  500);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex c8f276e144ce6120
+@9847e89d26e5c255 sql 42 tablefunc.sgml:579
+INSERT INTO sales VALUES (2007, 11, 1500);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 270dee7638ead044
+@9003a7ed99bf88ff sql 42 tablefunc.sgml:580
+INSERT INTO sales VALUES (2007, 12, 2000);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 35a097812872f825
+@b9466472c9b98f66 sql 42 tablefunc.sgml:581
+INSERT INTO sales VALUES (2008,  1, 1000);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 724d7d3bf00ae2c7
+@7322d1aab38be33d sql 294 tablefunc.sgml:583
+SELECT * FROM crosstab(
+  'SELECT year, month, qty FROM sales ORDER BY 1',
+  'SELECT m FROM generate_series(1, 12) m'
+) AS (
+  year int,
+  "Jan" int,
+  "Feb" int,
+  "Mar" int,
+  "Apr" int,
+  "May" int,
+  "Jun" int,
+  "Jul" int,
+  "Aug" int,
+  "Sep" int,
+  "Oct" int,
+  "Nov" int,
+  "Dec" int
+);
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex 6b2a67c24c5f7275
+@afda9b140c2c40ff sql 330 tablefunc.sgml:601
+year | Jan  | Feb  | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov  | Dec
+------+------+------+-----+-----+-----+-----+-----+-----+-----+-----+------+------
+ 2007 | 1000 | 1500 |     |     |     |     | 500 |     |     |     | 1500 | 2000
+ 2008 | 1000 |      |     |     |     |     |     |     |     |     |      |
+(2 rows)
+=err 42601 1 syntax error at or near "year"
+~by pg
+~lex c823a8553b34716f
+~src scanner_yyerror
+@ac33c80d64098392 sql 72 tablefunc.sgml:609
+CREATE TABLE cth(rowid text, rowdt timestamp, attribute text, val text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex e2651c4c8061f81e
+@46d4bd24cdec67e4 sql 67 tablefunc.sgml:610
+INSERT INTO cth VALUES('test1','01 March 2003','temperature','42');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex d633086eea7a5a4b
+@98d9528deaec3595 sql 69 tablefunc.sgml:611
+INSERT INTO cth VALUES('test1','01 March 2003','test_result','PASS');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex c147d7a239fc1235
+@a5697e49a1688713 sql 65 tablefunc.sgml:612
+INSERT INTO cth VALUES('test1','01 March 2003','volts','2.6987');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 3bbf6b83ed7b5908
+@e1f5c3b03e586d9e sql 67 tablefunc.sgml:613
+INSERT INTO cth VALUES('test2','02 March 2003','temperature','53');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex d02d5b1a42e6ef4d
+@2cd9f913830f2194 sql 69 tablefunc.sgml:614
+INSERT INTO cth VALUES('test2','02 March 2003','test_result','FAIL');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex bd4d9f69430481c0
+@734f7b6c2dee5881 sql 81 tablefunc.sgml:615
+INSERT INTO cth VALUES('test2','02 March 2003','test_startdate','01 March 2003');
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex dbe6e95367e77a3d
+@29fc45db960e6e22 sql 65 tablefunc.sgml:616
+INSERT INTO cth VALUES('test2','02 March 2003','volts','3.1234');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex c87f75cc4c9b08f6
+@55bc29799f1ae246 sql 291 tablefunc.sgml:618
+SELECT * FROM crosstab
+(
+  'SELECT rowid, rowdt, attribute, val FROM cth ORDER BY 1',
+  'SELECT DISTINCT attribute FROM cth ORDER BY 1'
+)
+AS
+(
+       rowid text,
+       rowdt timestamp,
+       temperature int4,
+       test_result text,
+       test_startdate timestamp,
+       volts float8
+);
+=ok
+~by pg
+~stmts SELECT|0|290
+~lex 640f8e80c2fe570c
+@ce800a2de86f4d94 sql 399 tablefunc.sgml:632
+rowid |          rowdt           | temperature | test_result |      test_startdate      | volts
+-------+--------------------------+-------------+-------------+--------------------------+--------
+ test1 | Sat Mar 01 00:00:00 2003 |          42 | PASS        |                          | 2.6987
+ test2 | Sun Mar 02 00:00:00 2003 |          53 | FAIL        | Sat Mar 01 00:00:00 2003 | 3.1234
+(2 rows)
+=err 42601 1 syntax error at or near "rowid"
+~by pg
+~lex e20ff5c2483e8a38
+~src scanner_yyerror
+@d4cc96e8199811f1 sql 163 tablefunc.sgml:731
+SELECT * FROM connectby('connectby_tree', 'keyid', 'parent_keyid', 'pos', 'row2', 0, '~')
+    AS t(keyid text, parent_keyid text, level int, branch text, pos int);
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 458f8b53d79c8114
+@d9f7544f25dd82fe sql 68 tablefunc.sgml:787
+CREATE TABLE connectby_tree(keyid text, parent_keyid text, pos int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex d30436f566c4394e
+@cf976036f7459624 sql 50 tablefunc.sgml:789
+INSERT INTO connectby_tree VALUES('row1',NULL, 0);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 8f5a262fc55ae874
+@3837ec0cd4920f6e sql 52 tablefunc.sgml:790
+INSERT INTO connectby_tree VALUES('row2','row1', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 06ed36f98261af17
+@8650d33643aaefcd sql 52 tablefunc.sgml:791
+INSERT INTO connectby_tree VALUES('row3','row1', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 8dd0d80efbf9ae0f
+@b3591028dcaf7a1c sql 52 tablefunc.sgml:792
+INSERT INTO connectby_tree VALUES('row4','row2', 1);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex d325afaefba4e922
+@78202667ce534ec9 sql 52 tablefunc.sgml:793
+INSERT INTO connectby_tree VALUES('row5','row2', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex de4ea4fcf1aa57ac
+@089d058c3b13a782 sql 52 tablefunc.sgml:794
+INSERT INTO connectby_tree VALUES('row6','row4', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex eff08f038c2367db
+@640c70a12fa38d4a sql 52 tablefunc.sgml:795
+INSERT INTO connectby_tree VALUES('row7','row3', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex cfdba0374180f7b4
+@ba100ab8496af2c2 sql 52 tablefunc.sgml:796
+INSERT INTO connectby_tree VALUES('row8','row6', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 481eb600c694d677
+@4e6aeb84d619589f sql 52 tablefunc.sgml:797
+INSERT INTO connectby_tree VALUES('row9','row5', 0);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 226978e4307f7903
+@308750315bba0ae0 sql 144 tablefunc.sgml:800
+SELECT * FROM connectby('connectby_tree', 'keyid', 'parent_keyid', 'row2', 0, '~')
+ AS t(keyid text, parent_keyid text, level int, branch text);
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 548a0a60447dc2cc
+@81e15dbf8784419f sql 575 tablefunc.sgml:802
+keyid | parent_keyid | level |       branch
+-------+--------------+-------+---------------------
+ row2  |              |     0 | row2
+ row4  | row2         |     1 | row2~row4
+ row6  | row4         |     2 | row2~row4~row6
+ row8  | row6         |     3 | row2~row4~row6~row8
+ row5  | row2         |     1 | row2~row5
+ row9  | row5         |     2 | row2~row5~row9
+(6 rows)
+-- without branch, without orderby_fld (order of results is not guaranteed)
+SELECT * FROM connectby('connectby_tree', 'keyid', 'parent_keyid', 'row2', 0)
+ AS t(keyid text, parent_keyid text, level int);
+=err 42601 1 syntax error at or near "keyid"
+~by pg
+~lex 2506f86eaaf14fe9
+~src scanner_yyerror
+@5090187562bdb3ab sql 479 tablefunc.sgml:815
+keyid | parent_keyid | level
+-------+--------------+-------
+ row2  |              |     0
+ row4  | row2         |     1
+ row6  | row4         |     2
+ row8  | row6         |     3
+ row5  | row2         |     1
+ row9  | row5         |     2
+(6 rows)
+-- with branch, with orderby_fld (notice that row5 comes before row4)
+SELECT * FROM connectby('connectby_tree', 'keyid', 'parent_keyid', 'pos', 'row2', 0, '~')
+ AS t(keyid text, parent_keyid text, level int, branch text, pos int);
+=err 42601 1 syntax error at or near "keyid"
+~by pg
+~lex 0583b1f1cbaa86a4
+~src scanner_yyerror
+@93c9e99acf8f8081 sql 688 tablefunc.sgml:828
+keyid | parent_keyid | level |       branch        | pos
+-------+--------------+-------+---------------------+-----
+ row2  |              |     0 | row2                |   1
+ row5  | row2         |     1 | row2~row5           |   2
+ row9  | row5         |     2 | row2~row5~row9      |   3
+ row4  | row2         |     1 | row2~row4           |   4
+ row6  | row4         |     2 | row2~row4~row6      |   5
+ row8  | row6         |     3 | row2~row4~row6~row8 |   6
+(6 rows)
+-- without branch, with orderby_fld (notice that row5 comes before row4)
+SELECT * FROM connectby('connectby_tree', 'keyid', 'parent_keyid', 'pos', 'row2', 0)
+ AS t(keyid text, parent_keyid text, level int, pos int);
+=err 42601 1 syntax error at or near "keyid"
+~by pg
+~lex 77d1ffa8ecefec20
+~src scanner_yyerror
+@f2390f87300470ff sql 296 tablefunc.sgml:841
+keyid | parent_keyid | level | pos
+-------+--------------+-------+-----
+ row2  |              |     0 |   1
+ row5  | row2         |     1 |   2
+ row9  | row5         |     2 |   3
+ row4  | row2         |     1 |   4
+ row6  | row4         |     2 |   5
+ row8  | row6         |     3 |   6
+(6 rows)
+=err 42601 1 syntax error at or near "keyid"
+~by pg
+~lex af25c877f7ff905e
+~src scanner_yyerror

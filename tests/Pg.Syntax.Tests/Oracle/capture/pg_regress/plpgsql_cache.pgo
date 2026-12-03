@@ -1,0 +1,111 @@
+#pgo v1 source=capture:pg_regress/plpgsql_cache
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c9b30a73a61f1735 sql 40 top:1
+create table c_mutable(f1 int, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 2f719c16e45f5baa
+@e13e37921e3b3387 sql 133 top:2
+create function c_sillyaddone(int) returns int language plpgsql as
+$$ declare r c_mutable; begin r.f1 := $1; return r.f1 + 1; end $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex 0e2a2f64ace95a60
+@c04d9959debb5863 type 9 nested:3
+c_mutable
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex b9182017c4eed15d
+@5d1820c87cd7de51 assign2 10 nested:4
+r.f1 := $1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex d90192dfc4857b4e
+@e29449c3e3c37cf9 expr 8 nested:5
+r.f1 + 1
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 13b203b581629b06
+@249beeb79b574661 sql 25 top:6
+select c_sillyaddone(42);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 787aabcd2151a247
+@0748f247da45162f sql 37 top:9
+alter table c_mutable drop column f1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|36
+~lex 7c99fd1e93dc9032
+@a8e767122682e8ea sql 43 top:10
+alter table c_mutable add column f1 float8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 6d5f2de3f05eebca
+@c3c8431ea7e33821 sql 14 top:12
+discard plans;
+=ok
+~by pg
+~stmts DISCARD PLANS|0|13
+~lex a828b6346bccd31c
+@43536805ba166c64 sql 265 top:14
+create function show_result_type(text) returns text language plpgsql as
+$$
+    declare
+        r record;
+        t text;
+    begin
+        execute $1 into r;
+        select pg_typeof(r.a) into t;
+        return format('type %s value %s', t, r.a::text);
+    end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|264
+~lex 21b3d0fc6b413d6e
+@2d04f305843042bc sql 21 nested:18
+select pg_typeof(r.a)
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 424aa6dd2124a156
+@cb19f8193b8f7313 expr 40 nested:19
+format('type %s value %s', t, r.a::text)
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ef68f990b1452d1e
+@8828d4f720fd4c05 sql 41 top:20
+select show_result_type('select 1 as a');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3f1758ca3f5c4f8a
+@76dbd110035b5b91 sql 13 nested:24
+select 1 as a
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex d9889b8e03825bf0
+@04f073382cb65913 sql 43 top:27
+select show_result_type('select 2.0 as a');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 07ce8d1ba255922a
+@b6071e6778f5b536 sql 15 nested:28
+select 2.0 as a
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex e9c027538cb42242

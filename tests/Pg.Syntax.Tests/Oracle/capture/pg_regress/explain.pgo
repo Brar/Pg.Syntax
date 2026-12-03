@@ -1,0 +1,650 @@
+#pgo v1 source=capture:pg_regress/explain
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6ec33df4b5dcb3b6 sql 733 top:1
+create function explain_filter(text) returns setof text
+language plpgsql as
+$$
+declare
+    ln text;
+begin
+    for ln in execute $1
+    loop
+        -- Replace any numeric word with just 'N'
+        ln := regexp_replace(ln, '-?\m\d+\M', 'N', 'g');
+        -- In sort output, the above won't match units-suffixed numbers
+        ln := regexp_replace(ln, '\m\d+kB', 'NkB', 'g');
+        -- Ignore text-mode buffers output because it varies depending
+        -- on the system state
+        CONTINUE WHEN (ln ~ ' +Buffers: .*');
+        -- Ignore text-mode "Planning:" line because whether it's output
+        -- varies depending on the system state
+        CONTINUE WHEN (ln = 'Planning:');
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|732
+~lex 53ccfbdf3e55b400
+@ce3f40b2dd801a95 assign1 47 nested:4
+ln := regexp_replace(ln, '-?\m\d+\M', 'N', 'g')
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 0db6ef907b75cb8b
+@4079bae4377f4fe8 assign1 47 nested:5
+ln := regexp_replace(ln, '\m\d+kB', 'NkB', 'g')
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex d47ee7ff39a1aeb9
+@e7e8663c94669d9c expr 22 nested:6
+(ln ~ ' +Buffers: .*')
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 1918623f3e7207fd
+@07bafa839cc39441 expr 18 nested:7
+(ln = 'Planning:')
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 873927a2fec70330
+@5f595b01ee0322f1 sql 343 top:8
+create function explain_filter_to_json(text) returns jsonb
+language plpgsql as
+$$
+declare
+    data text := '';
+    ln text;
+begin
+    for ln in execute $1
+    loop
+        -- Replace any numeric word with just '0'
+        ln := regexp_replace(ln, '\m\d+\M', '0', 'g');
+        data := data || ln;
+    end loop;
+    return data::jsonb;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|342
+~lex a1fb6cdbe0218c4e
+@b49febc274d19f87 expr 2 nested:10
+''
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex b7a6030ee49c57b1
+@af7741173b6d2e3c assign1 45 nested:13
+ln := regexp_replace(ln, '\m\d+\M', '0', 'g')
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex be56c87bd7a069fe
+@9259b6faea2988a8 assign1 18 nested:14
+data := data || ln
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex a134d1508ff4e345
+@52172850475970ae expr 11 nested:15
+data::jsonb
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 99796a4f585a4198
+@aea5871a20a425dc sql 14 top:16
+set jit = off;
+=ok
+~by pg
+~stmts SET|0|13
+~lex 4c71d4983edaf235
+@588c9461f9f03601 sql 26 top:17
+set track_io_timing = off;
+=ok
+~by pg
+~stmts SET|0|25
+~lex fc062465a511bd60
+@3b77514fab142f79 sql 55 top:18
+explain (costs off) select 1 as a, 2 as b having false;
+=ok
+~by pg
+~stmts EXPLAIN|0|54
+~lex c45c01565f6cec93
+@4c4a92045ceda1c3 sql 59 top:19
+select explain_filter('explain select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a5c1fd851ad741f1
+@af52dec0541df65e sql 33 nested:22
+explain select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|33
+~lex 866aa2ac6e6515fa
+@9fb88c04be405261 sql 82 top:27
+select explain_filter('explain (analyze, buffers off) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 0447efab06ecde8b
+@c2c7f31a488d1cec sql 56 nested:28
+explain (analyze, buffers off) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex c29b85fdcbac6823
+@c1d64b9119ba90bf sql 91 top:29
+select explain_filter('explain (analyze, buffers off, verbose) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex c291f2922b944f9b
+@f782d6ff0e645702 sql 65 nested:30
+explain (analyze, buffers off, verbose) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 6e2029e5a24da1d0
+@28a685fb7ea60492 sql 91 top:31
+select explain_filter('explain (analyze, buffers, format text) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex f1ecaa7ce960b351
+@fca7fa65e82b19a6 sql 65 nested:32
+explain (analyze, buffers, format text) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex a4dece1e9107cb27
+@740d37b6f793f2ef sql 82 top:33
+select explain_filter('explain (buffers, format text) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 877c885aa87fc111
+@b0ff400caeb5bf9f sql 56 nested:34
+explain (buffers, format text) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex ae0cc06753aa0739
+@a2b6d8db449e7b54 sql 94 top:35
+select explain_filter('explain (analyze, buffers, io, format xml) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex cbb636f3906638b2
+@96b779170dc98c00 sql 68 nested:36
+explain (analyze, buffers, io, format xml) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 920ae03351170402
+@29b789c24978b920 sql 106 top:37
+select explain_filter('explain (analyze, serialize, buffers, io, format yaml) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 3aa38d41115660ad
+@133833619398370a sql 80 nested:38
+explain (analyze, serialize, buffers, io, format yaml) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 2bb8833156a59288
+@a018e66dd7967a21 sql 82 top:39
+select explain_filter('explain (buffers, format json) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 5529c7d9a7c9e1dd
+@f1e92f8e71ed376e sql 56 nested:40
+explain (buffers, format json) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex ca5d51cf030f9d27 ae1347b3f8916ad1
+@26903c97c7302715 sql 191 top:41
+select explain_filter('explain verbose select sum(unique1) over w, sum(unique2) over (w order by hundred), sum(tenthous) over (w order by hundred) from tenk1 window w as (partition by ten)');
+=ok
+~by pg
+~stmts SELECT|0|190
+~lex e6bbebbbab5047df
+@24118057795a2ec2 sql 165 nested:42
+explain verbose select sum(unique1) over w, sum(unique2) over (w order by hundred), sum(tenthous) over (w order by hundred) from tenk1 window w as (partition by ten)
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 3cb4127871a03173
+@cd9c276f0293064f sql 213 top:43
+select explain_filter('explain verbose select sum(unique1) over w1, sum(unique2) over (w1 order by hundred), sum(tenthous) over (w1 order by hundred rows 10 preceding) from tenk1 window w1 as (partition by ten)');
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex a2cb3e51f4f1a06a
+@e37469d53faecd81 sql 187 nested:44
+explain verbose select sum(unique1) over w1, sum(unique2) over (w1 order by hundred), sum(tenthous) over (w1 order by hundred rows 10 preceding) from tenk1 window w1 as (partition by ten)
+=ok
+~by pg
+~stmts EXPLAIN|0|187
+~lex 23e88ab7fac61556
+@74166e7bbb1b083e sql 25 top:45
+set track_io_timing = on;
+=ok
+~by pg
+~stmts SET|0|24
+~lex dd529b1fb3211314
+@78813dc5210492af sql 91 top:46
+select explain_filter('explain (analyze, buffers, format json) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 645728e740a49a3f
+@64bc48eb021454f3 sql 65 nested:47
+explain (analyze, buffers, format json) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex 03e03b8c0fd8ff0d 137b87fe64ae3b28
+@57dc06b08b564738 sql 47 top:50
+set local plan_cache_mode = force_generic_plan;
+=ok
+~by pg
+~stmts SET|0|46
+~lex bf1f2a2e90dd4214
+@352bcb61e7fbdd2b sql 164 top:51
+select true as "OK"
+  from explain_filter('explain (settings) select * from int8_tbl i8') ln
+  where ln ~ '^ *Settings: .*plan_cache_mode = ''force_generic_plan''';
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex f71fe5144f04349c
+@df3e024f19205a26 sql 44 nested:52
+explain (settings) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|44
+~lex d4a2433f022520ad
+@038e2d7a104436ec sql 125 top:53
+select explain_filter_to_json('explain (settings, format json) select * from int8_tbl i8') #> '{0,Settings,plan_cache_mode}';
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex c79913f5c9c1f73d
+@6d81da6780c422db sql 57 nested:58
+explain (settings, format json) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex 63a9b8629a58d9c7 3aaf2a57f3def25f
+@0d50fcb8032f9120 sql 94 top:63
+select explain_filter('explain (generic_plan) select unique1 from tenk1 where thousand = $1');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 5ce28e3f90f83798
+@8d66417dcab365c6 sql 68 nested:64
+explain (generic_plan) select unique1 from tenk1 where thousand = $1
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex a87cab14e70c8ee3
+@370fd9c7424c3e96 sql 103 top:65
+select explain_filter('explain (analyze, generic_plan) select unique1 from tenk1 where thousand = $1');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 6f36d29213b44a13
+@00790c4eb91603e3 sql 77 nested:66
+explain (analyze, generic_plan) select unique1 from tenk1 where thousand = $1
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 0e00597b70f75ae6
+@71fbb9df83cf999d sql 68 top:67
+select explain_filter('explain (memory) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 226fc3fcd32c55df
+@4d6924a7bf3595d0 sql 42 nested:68
+explain (memory) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex e439aad58e8fe3f3
+@ce827d328fa9b03b sql 90 top:69
+select explain_filter('explain (memory, analyze, buffers off) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 4de0c147a95f1262
+@c45bc6ca7b4c86ae sql 64 nested:70
+explain (memory, analyze, buffers off) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 804e3cfc7fefb91b
+@460b43be182a99d6 sql 90 top:71
+select explain_filter('explain (memory, summary, format yaml) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex fdea720917d8f0a2
+@b9cb7ad1dfb693d5 sql 64 nested:72
+explain (memory, summary, format yaml) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex cde08ba551b78ab7
+@ced8f5716f98f616 sql 90 top:73
+select explain_filter('explain (memory, analyze, format json) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex eeb3243e9553e968
+@d4dd1816c4a522ff sql 64 nested:74
+explain (memory, analyze, format json) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 4c70ee41c5daf003 757d5962a9f63588
+@44064a29fa65f665 sql 48 top:75
+prepare int8_query as select * from int8_tbl i8;
+=ok
+~by pg
+~stmts PREPARE|0|47
+~lex c9f44a41859b15d9
+@ee4ac47c72da4708 sql 61 top:76
+select explain_filter('explain (memory) execute int8_query');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e07e8a6bf1b2d4da
+@b8f8a6bb24855c43 sql 35 nested:77
+explain (memory) execute int8_query
+=ok
+~by pg
+~stmts EXPLAIN|0|35
+~lex ac5fa8eac2dfec51
+@4803ff0e2ddac4ea sql 100 top:78
+create table gen_part (
+  key1 integer not null,
+  key2 integer not null
+) partition by list (key1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 24ae7ac463858369
+@6d61c3a53fdde88c sql 94 top:79
+create table gen_part_1
+  partition of gen_part for values in (1)
+  partition by range (key2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 5c2c3ad775fdfb49
+@0d75b2721d4fa214 sql 79 top:80
+create table gen_part_1_1
+  partition of gen_part_1 for values from (1) to (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex fac25e62e1786e54
+@b018aa0a836ba353 sql 79 top:81
+create table gen_part_1_2
+  partition of gen_part_1 for values from (2) to (3);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex a141840d07026059
+@91b78c4a589e8ce1 sql 66 top:82
+create table gen_part_2
+  partition of gen_part for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 918878fd4dec8f5b
+@8de5ec30b0ef94ab sql 109 top:83
+select explain_filter('explain (generic_plan) select key1, key2 from gen_part where key1 = 1 and key2 = $1');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 519163dcc158c2f4
+@674f0d7e50e6d2af sql 83 nested:84
+explain (generic_plan) select key1, key2 from gen_part where key1 = 1 and key2 = $1
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex 76e5bd826ab32ed8
+@f94664626a7528de sql 20 top:85
+drop table gen_part;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 6b59d7230f61e73a
+@3afa8bbc87af468f sql 26 top:87
+set parallel_setup_cost=0;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 841c7615d3194757
+@793d61a62263d53d sql 26 top:88
+set parallel_tuple_cost=0;
+=ok
+~by pg
+~stmts SET|0|25
+~lex f949d5c48732021d
+@eecba400d21e13ae sql 35 top:89
+set min_parallel_table_scan_size=0;
+=ok
+~by pg
+~stmts SET|0|34
+~lex c902c411bb9072e5
+@84c8f04bb72bcb1a sql 38 top:90
+set max_parallel_workers_per_gather=4;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 4e920829effedf10
+@93d16533988c8dbc sql 480 top:91
+select jsonb_pretty(
+  explain_filter_to_json('explain (analyze, verbose, buffers, format json)
+                         select * from tenk1 order by tenthous')
+  -- remove "Workers" node of the Seq Scan plan node
+  #- '{0,Plan,Plans,0,Plans,0,Workers}'
+  -- remove "Workers" node of the Sort plan node
+  #- '{0,Plan,Plans,0,Workers}'
+  -- Also remove its sort-type fields, as those aren't 100% stable
+  #- '{0,Plan,Plans,0,Sort Method}'
+  #- '{0,Plan,Plans,0,Sort Space Type}'
+);
+=ok
+~by pg
+~stmts SELECT|0|479
+~lex 9f5ff0503d8fbcbd
+@c13559b845c28ad7 sql 111 nested:92
+explain (analyze, verbose, buffers, format json)
+                         select * from tenk1 order by tenthous
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 792c238a2d96f587 82b2b09a6feef164
+@07adde88dfa29685 sql 32 top:94
+create temp table t1(f1 float8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 4a34d6119aec7cb5
+@46e00fd247c24d5b sql 101 top:95
+create function pg_temp.mysin(float8) returns float8 language plpgsql
+as 'begin return sin($1); end';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex ac767399afa242a2
+@e834bb629ca7953a expr 7 nested:96
+sin($1)
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 59fc3fc8bf277f0f
+@24d006f7f4e648df sql 90 top:97
+select explain_filter('explain (verbose) select * from t1 where pg_temp.mysin(f1) < 0.5');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 336c641b42f997fd
+@e2ca10a3f3d5a61b sql 64 nested:98
+explain (verbose) select * from t1 where pg_temp.mysin(f1) < 0.5
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex f899e5aa7e3bf06e
+@19edf4eb47bd165b sql 26 top:99
+set compute_query_id = on;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 456c5e68a5b10be7
+@8e4e10130fa74ee2 sql 69 top:100
+select explain_filter('explain (verbose) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 33c089b7164daea2
+@79c44e0f87276164 sql 43 nested:101
+explain (verbose) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex 15b131659d5242d9
+@fda36a7e59fe241f sql 94 top:102
+select explain_filter('explain (verbose) declare test_cur cursor for select * from int8_tbl');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 882c98f765b1f01f
+@8b12abefa248f0c8 sql 68 nested:103
+explain (verbose) declare test_cur cursor for select * from int8_tbl
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex d3ab816dcdf20e97
+@ac6b624dc6678497 sql 78 top:104
+select explain_filter('explain (verbose) create table test_ctas as select 1');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 1b36e5326a7daf4c
+@f8a0229e46a273bd sql 52 nested:105
+explain (verbose) create table test_ctas as select 1
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 12af8685c54389b4
+@fc0d9d165cbcbcb2 sql 91 top:106
+select explain_filter('explain (analyze,buffers off,serialize) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 7b8fc09a6084e6e7
+@191c6ea4c17e54d0 sql 65 nested:107
+explain (analyze,buffers off,serialize) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex f871ba0cc29442ad
+@159abdcc72897f06 sql 103 top:108
+select explain_filter('explain (analyze,serialize text,buffers,timing off) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex bee85cf9570cbe5a
+@50637b536ed5ce78 sql 77 nested:109
+explain (analyze,serialize text,buffers,timing off) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 1fa9784256fd731d
+@95800b7d0609e20c sql 101 top:110
+select explain_filter('explain (analyze,serialize binary,buffers,timing) select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex ce5bb614ac2f7cc3
+@938b144c2d350dc3 sql 75 nested:111
+explain (analyze,serialize binary,buffers,timing) select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 0c016d8f886bf072
+@00c5b84621bc3689 sql 125 top:112
+select explain_filter('explain (analyze,buffers off,serialize) create temp table explain_temp as select * from int8_tbl i8');
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 77a6d36e5355e08a
+@93e5e47737e0e538 sql 99 nested:113
+explain (analyze,buffers off,serialize) create temp table explain_temp as select * from int8_tbl i8
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 8e65dc13a374f3fe
+@8ee4fec258e3f358 sql 118 top:114
+select explain_filter('explain (analyze,buffers off,costs off) select sum(n) over() from generate_series(1,10) a(n)');
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 4d846008f297dc62
+@968ef9ba1bd529ad sql 92 nested:115
+explain (analyze,buffers off,costs off) select sum(n) over() from generate_series(1,10) a(n)
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex a84afc7122361363
+@36b24844475f55f3 sql 19 top:116
+set work_mem to 64;
+=ok
+~by pg
+~stmts SET|0|18
+~lex a0e16884dda6c43a
+@511e39761c2b572e sql 120 top:117
+select explain_filter('explain (analyze,buffers off,costs off) select sum(n) over() from generate_series(1,2500) a(n)');
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 059b66056240fdac
+@b2fcce97ac9dad62 sql 94 nested:118
+explain (analyze,buffers off,costs off) select sum(n) over() from generate_series(1,2500) a(n)
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 338b03c9807b2f08
+@11b6e7925d472fc0 sql 162 top:119
+select explain_filter('explain (analyze,buffers off,costs off) select sum(n) over(partition by m) from (SELECT n < 3 as m, n from generate_series(1,2500) a(n))');
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex a9c2ca1882db01e2
+@5eeb64f6d5e648ce sql 136 nested:120
+explain (analyze,buffers off,costs off) select sum(n) over(partition by m) from (SELECT n < 3 as m, n from generate_series(1,2500) a(n))
+=ok
+~by pg
+~stmts EXPLAIN|0|136
+~lex d4364423ff70ddcc
+@79cf7fafd78601f3 sql 15 top:121
+reset work_mem;
+=ok
+~by pg
+~stmts RESET|0|14
+~lex 306eb6feb86c3f8d

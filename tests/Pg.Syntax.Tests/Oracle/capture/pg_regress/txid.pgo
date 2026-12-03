@@ -1,0 +1,254 @@
+#pgo v1 source=capture:pg_regress/txid
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@75fc53ea85fcf88c sql 31 top:1
+select '12:13:'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex d8fdba6d08f04024
+@0f630fcaca0fb859 sql 36 top:2
+select '12:18:14,16'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 4671dea51376cc62
+@c71eb8cf90c5578c sql 36 top:3
+select '12:16:14,14'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 595689a62d9122bd
+@f2b760b944982566 sql 31 top:4
+select '31:12:'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 8a2aef1bb009ab28
+@f1dfbe0d6a3b6886 sql 29 top:5
+select '0:1:'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 361f165fdcb8924c
+@0c99d987e78910c3 sql 32 top:6
+select '12:13:0'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 600fb2ea0f7285fe
+@f32f260324b5e2a4 sql 36 top:7
+select '12:16:14,13'::txid_snapshot;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 95f198df26129f5f
+@876909f3cfb5f563 sql 69 top:8
+create temp table snapshot_test (
+	nr	integer,
+	snap	txid_snapshot
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex a657ef64cdbb3a74
+@54141d0442a6e319 sql 47 top:9
+insert into snapshot_test values (1, '12:13:');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 392d01c3238dcb8f
+@adaef5c56052646c sql 55 top:10
+insert into snapshot_test values (2, '12:20:13,15,18');
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 7996aec906690707
+@05559a7e9d7703bc sql 75 top:11
+insert into snapshot_test values (3, '100001:100009:100005,100007,100008');
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex 156d26770e03bd87
+@ef7f584ddf778fe4 sql 172 top:12
+insert into snapshot_test values (4, '100:150:101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131');
+=ok
+~by pg
+~stmts INSERT|0|171
+~lex 80911484143ecb98
+@195c334acb3bbd89 sql 43 top:13
+select snap from snapshot_test order by nr;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9c81323ea03c4973
+@57002342e79da67e sql 117 top:14
+select  txid_snapshot_xmin(snap),
+	txid_snapshot_xmax(snap),
+	txid_snapshot_xip(snap)
+from snapshot_test order by nr;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex d830116362f8b909
+@002319efaba660ba sql 106 top:15
+select id, txid_visible_in_snapshot(id, snap)
+from snapshot_test, generate_series(11, 21) id
+where nr = 2;
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex f457a200c76c9da2
+@77447f0830b25123 sql 107 top:16
+select id, txid_visible_in_snapshot(id, snap)
+from snapshot_test, generate_series(90, 160) id
+where nr = 4;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 7f8e76b8ca81f590
+@08232da3cafa3d5a sql 69 top:17
+select txid_current() >= txid_snapshot_xmin(txid_current_snapshot());
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 15218baa43f9f970
+@d1da1c4bcee84af3 sql 73 top:18
+select txid_visible_in_snapshot(txid_current(), txid_current_snapshot());
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 6c0cdc2285204b15
+@cc6226db3969e465 sql 91 top:19
+select txid_snapshot '1000100010001000:1000100010001100:1000100010001012,1000100010001013';
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex fd1364c2df4c78ce
+@bc52bbd63524b676 sql 123 top:20
+select txid_visible_in_snapshot('1000100010001012', '1000100010001000:1000100010001100:1000100010001012,1000100010001013');
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 814de8d4e2dd05bc
+@e662dd5f7adcc8e8 sql 123 top:21
+select txid_visible_in_snapshot('1000100010001015', '1000100010001000:1000100010001100:1000100010001012,1000100010001013');
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex e4164336906769d7
+@65b005e31e3f87a1 sql 47 top:22
+SELECT txid_snapshot '1:9223372036854775807:3';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 75e5b277ac9c0c5b
+@8df51544a9958ddd sql 47 top:23
+SELECT txid_snapshot '1:9223372036854775808:3';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex b52da74b0c338594
+@a09964566f1ef282 sql 42 top:25
+SELECT txid_current_if_assigned() IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex fa5eb1acc023cd87
+@c2520e8ec48a6b18 sql 22 top:26
+SELECT txid_current() 
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex e02f61493fa51b84
+@36acd16e2e79109f sql 70 top:27
+SELECT txid_current_if_assigned() IS NOT DISTINCT FROM BIGINT '78225';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f7477d42e496a95c
+@28bc570d35a0616d sql 35 top:30
+SELECT txid_current() AS committed 
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 38ca51fa720a57bd
+@5645e0901f7b5d9d sql 36 top:33
+SELECT txid_current() AS rolledback 
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 72151a71e57bc9f8
+@463ba52b786abb67 sql 36 top:36
+SELECT txid_current() AS inprogress 
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex abcc80569e141c89
+@22885a6250e68a0e sql 39 top:37
+SELECT txid_status(78229) AS committed;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex ae9f69f3e0e8af37
+@2d118808bc066212 sql 40 top:38
+SELECT txid_status(78230) AS rolledback;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 73962925c0dbf79e
+@0bed5fcc8f8e1467 sql 40 top:39
+SELECT txid_status(78231) AS inprogress;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c35e74888f0d7a38
+@cec9a900544fc026 sql 22 top:40
+SELECT txid_status(1);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 64b345b72ee5e3a0
+@ed56a4bbbf8baa68 sql 22 top:41
+SELECT txid_status(2);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 40e4c711882cdd9e
+@48f20b5bd4428222 sql 22 top:42
+SELECT txid_status(3);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 508ac5f8ca1029ec
+@59dcde9582fe865b sql 299 top:45
+CREATE FUNCTION test_future_xid_status(bigint)
+RETURNS void
+LANGUAGE plpgsql
+AS
+$$
+BEGIN
+  PERFORM txid_status($1);
+  RAISE EXCEPTION 'didn''t ERROR at xid in the future as expected';
+EXCEPTION
+  WHEN invalid_parameter_value THEN
+    RAISE NOTICE 'Got expected error for xid in the future';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|298
+~lex 5c3bd88d326ae01f
+@d32e4c9c7444ce2d sql 22 nested:46
+SELECT txid_status($1)
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex ab4dc8d1797d12c2
+@8d92497bbd8342f5 sql 45 top:47
+SELECT test_future_xid_status(78231 + 10000);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 91c4ef928c59b4e8

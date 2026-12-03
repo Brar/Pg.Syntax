@@ -1,0 +1,216 @@
+#pgo v1 source=pg:src/test/modules/injection_points/injection_points--1.0.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6c304c5f12064967 sql 2949 injection_points--1.0.sql:1 script
+/* src/test/modules/injection_points/injection_points--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- injection_points_attach()
+--
+-- Attaches the action to the given injection point.
+--
+CREATE FUNCTION injection_points_attach(IN point_name TEXT,
+    IN action text)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_attach'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+
+--
+-- injection_points_attach()
+--
+-- Attaches a function to the given injection point, with library name,
+-- function name and private data.
+--
+CREATE FUNCTION injection_points_attach(IN point_name TEXT,
+    IN library_name TEXT, IN function_name TEXT, IN private_data BYTEA)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_attach_func'
+LANGUAGE C PARALLEL UNSAFE;
+
+--
+-- injection_points_load()
+--
+-- Load an injection point already attached.
+--
+CREATE FUNCTION injection_points_load(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_load'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+
+--
+-- injection_points_run()
+--
+-- Executes the action attached to the injection point.
+--
+CREATE FUNCTION injection_points_run(IN point_name TEXT,
+    IN arg TEXT DEFAULT NULL)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_run'
+LANGUAGE C PARALLEL UNSAFE;
+
+--
+-- injection_points_cached()
+--
+-- Executes the action attached to the injection point, from local cache.
+--
+CREATE FUNCTION injection_points_cached(IN point_name TEXT,
+    IN arg TEXT DEFAULT NULL)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_cached'
+LANGUAGE C PARALLEL UNSAFE;
+
+--
+-- injection_points_wakeup()
+--
+-- Wakes up a waiting injection point.
+--
+CREATE FUNCTION injection_points_wakeup(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_wakeup'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+
+--
+-- injection_points_set_local()
+--
+-- Trigger switch to link any future injection points attached to the
+-- current process, useful to make SQL tests concurrently-safe.
+--
+CREATE FUNCTION injection_points_set_local()
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_set_local'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+
+--
+-- injection_points_detach()
+--
+-- Detaches the current action, if any, from the given injection point.
+--
+CREATE FUNCTION injection_points_detach(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_detach'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+
+--
+-- injection_points_list()
+--
+-- List of all the injection points currently attached.
+--
+CREATE FUNCTION injection_points_list(OUT point_name text,
+   OUT library text,
+   OUT function text)
+RETURNS SETOF record
+AS '$libdir/injection_points', 'injection_points_list'
+LANGUAGE C STRICT VOLATILE PARALLEL RESTRICTED;
+
+--
+-- regress_injection.c functions
+--
+CREATE FUNCTION removable_cutoff(rel regclass)
+RETURNS xid8
+AS '$libdir/injection_points'
+LANGUAGE C CALLED ON NULL INPUT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|235|418;CREATE FUNCTION|566|799;CREATE FUNCTION|883|1042;CREATE FUNCTION|1136|1316;CREATE FUNCTION|1431|1617;CREATE FUNCTION|1697|1860;CREATE FUNCTION|2038|2189;CREATE FUNCTION|2302|2465;CREATE FUNCTION|2560|2784;CREATE FUNCTION|2826|2947
+~lex dd8a0eb08cd0d63c
+@6187dcbfaef62bf2 sql 184 injection_points--1.0.sql:11
+CREATE FUNCTION injection_points_attach(IN point_name TEXT,
+    IN action text)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_attach'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|183
+~lex a6b0f40a8c20fa54
+@883a56982116f5f9 sql 234 injection_points--1.0.sql:23
+CREATE FUNCTION injection_points_attach(IN point_name TEXT,
+    IN library_name TEXT, IN function_name TEXT, IN private_data BYTEA)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_attach_func'
+LANGUAGE C PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|233
+~lex f1103dfb8775c5ed
+@654fc2f47d36b708 sql 160 injection_points--1.0.sql:34
+CREATE FUNCTION injection_points_load(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_load'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex c0e58edab2fb6d3f
+@329469720432cd26 sql 181 injection_points--1.0.sql:44
+CREATE FUNCTION injection_points_run(IN point_name TEXT,
+    IN arg TEXT DEFAULT NULL)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_run'
+LANGUAGE C PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex 74e83f1277092437
+@9a8164c14b030043 sql 187 injection_points--1.0.sql:55
+CREATE FUNCTION injection_points_cached(IN point_name TEXT,
+    IN arg TEXT DEFAULT NULL)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_cached'
+LANGUAGE C PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|186
+~lex 2fc39ba5d89036ac
+@ca5ebb38e80bad29 sql 164 injection_points--1.0.sql:66
+CREATE FUNCTION injection_points_wakeup(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_wakeup'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|163
+~lex fa647aef62323970
+@9e29d7af5384b4c9 sql 152 injection_points--1.0.sql:77
+CREATE FUNCTION injection_points_set_local()
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_set_local'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex 2bea8c8a5ee7b157
+@a49ba15d259ecbf9 sql 164 injection_points--1.0.sql:87
+CREATE FUNCTION injection_points_detach(IN point_name TEXT)
+RETURNS void
+AS '$libdir/injection_points', 'injection_points_detach'
+LANGUAGE C STRICT PARALLEL UNSAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|163
+~lex def49449770dc115
+@3d38c71d0ed5a241 sql 225 injection_points--1.0.sql:97
+CREATE FUNCTION injection_points_list(OUT point_name text,
+   OUT library text,
+   OUT function text)
+RETURNS SETOF record
+AS '$libdir/injection_points', 'injection_points_list'
+LANGUAGE C STRICT VOLATILE PARALLEL RESTRICTED;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|224
+~lex b0f576709e7b2d80
+@953a7439c19136ca sql 122 injection_points--1.0.sql:107
+CREATE FUNCTION removable_cutoff(rel regclass)
+RETURNS xid8
+AS '$libdir/injection_points'
+LANGUAGE C CALLED ON NULL INPUT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex 75dd1ca622779325

@@ -1,0 +1,2279 @@
+#pgo v1 source=capture:pg_regress/hstore
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b2e0bc38b47b508e sql 24 top:1
+CREATE EXTENSION hstore;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|23
+~lex 5263a100b56024cc
+@13ea27649dfd7374 sql 13648 nested:2
+/* contrib/hstore/hstore--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE TYPE hstore;
+
+CREATE FUNCTION hstore_in(cstring)
+RETURNS hstore
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_out(hstore)
+RETURNS cstring
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_recv(internal)
+RETURNS hstore
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_send(hstore)
+RETURNS bytea
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE hstore (
+        INTERNALLENGTH = -1,
+        INPUT = hstore_in,
+        OUTPUT = hstore_out,
+        RECEIVE = hstore_recv,
+        SEND = hstore_send,
+        STORAGE = extended
+);
+
+CREATE FUNCTION hstore_version_diag(hstore)
+RETURNS integer
+AS '$libdir/hstore','hstore_version_diag'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION fetchval(hstore,text)
+RETURNS text
+AS '$libdir/hstore','hstore_fetchval'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR -> (
+	LEFTARG = hstore,
+	RIGHTARG = text,
+	PROCEDURE = fetchval
+);
+
+CREATE FUNCTION slice_array(hstore,text[])
+RETURNS text[]
+AS '$libdir/hstore','hstore_slice_to_array'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR -> (
+	LEFTARG = hstore,
+	RIGHTARG = text[],
+	PROCEDURE = slice_array
+);
+
+CREATE FUNCTION slice(hstore,text[])
+RETURNS hstore
+AS '$libdir/hstore','hstore_slice_to_hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION isexists(hstore,text)
+RETURNS bool
+AS '$libdir/hstore','hstore_exists'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION exist(hstore,text)
+RETURNS bool
+AS '$libdir/hstore','hstore_exists'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR ? (
+	LEFTARG = hstore,
+	RIGHTARG = text,
+	PROCEDURE = exist,
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE FUNCTION exists_any(hstore,text[])
+RETURNS bool
+AS '$libdir/hstore','hstore_exists_any'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR ?| (
+	LEFTARG = hstore,
+	RIGHTARG = text[],
+	PROCEDURE = exists_any,
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE FUNCTION exists_all(hstore,text[])
+RETURNS bool
+AS '$libdir/hstore','hstore_exists_all'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR ?& (
+	LEFTARG = hstore,
+	RIGHTARG = text[],
+	PROCEDURE = exists_all,
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE FUNCTION isdefined(hstore,text)
+RETURNS bool
+AS '$libdir/hstore','hstore_defined'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION defined(hstore,text)
+RETURNS bool
+AS '$libdir/hstore','hstore_defined'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION delete(hstore,text)
+RETURNS hstore
+AS '$libdir/hstore','hstore_delete'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION delete(hstore,text[])
+RETURNS hstore
+AS '$libdir/hstore','hstore_delete_array'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION delete(hstore,hstore)
+RETURNS hstore
+AS '$libdir/hstore','hstore_delete_hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR - (
+	LEFTARG = hstore,
+	RIGHTARG = text,
+	PROCEDURE = delete
+);
+
+CREATE OPERATOR - (
+	LEFTARG = hstore,
+	RIGHTARG = text[],
+	PROCEDURE = delete
+);
+
+CREATE OPERATOR - (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = delete
+);
+
+CREATE FUNCTION hs_concat(hstore,hstore)
+RETURNS hstore
+AS '$libdir/hstore','hstore_concat'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR || (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = hs_concat
+);
+
+CREATE FUNCTION hs_contains(hstore,hstore)
+RETURNS bool
+AS '$libdir/hstore','hstore_contains'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hs_contained(hstore,hstore)
+RETURNS bool
+AS '$libdir/hstore','hstore_contained'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR @> (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = hs_contains,
+	COMMUTATOR = '<@',
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE OPERATOR <@ (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = hs_contained,
+	COMMUTATOR = '@>',
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+-- obsolete:
+CREATE OPERATOR @ (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = hs_contains,
+	COMMUTATOR = '~',
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE OPERATOR ~ (
+	LEFTARG = hstore,
+	RIGHTARG = hstore,
+	PROCEDURE = hs_contained,
+	COMMUTATOR = '@',
+	RESTRICT = contsel,
+	JOIN = contjoinsel
+);
+
+CREATE FUNCTION tconvert(text,text)
+RETURNS hstore
+AS '$libdir/hstore','hstore_from_text'
+LANGUAGE C IMMUTABLE PARALLEL SAFE; -- not STRICT; needs to allow (key,NULL)
+
+CREATE FUNCTION hstore(text,text)
+RETURNS hstore
+AS '$libdir/hstore','hstore_from_text'
+LANGUAGE C IMMUTABLE PARALLEL SAFE; -- not STRICT; needs to allow (key,NULL)
+
+CREATE FUNCTION hstore(text[],text[])
+RETURNS hstore
+AS '$libdir/hstore', 'hstore_from_arrays'
+LANGUAGE C IMMUTABLE PARALLEL SAFE; -- not STRICT; allows (keys,null)
+
+CREATE FUNCTION hstore(text[])
+RETURNS hstore
+AS '$libdir/hstore', 'hstore_from_array'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE CAST (text[] AS hstore)
+  WITH FUNCTION hstore(text[]);
+
+CREATE FUNCTION hstore_to_json(hstore)
+RETURNS json
+AS '$libdir/hstore', 'hstore_to_json'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE CAST (hstore AS json)
+  WITH FUNCTION hstore_to_json(hstore);
+
+CREATE FUNCTION hstore_to_json_loose(hstore)
+RETURNS json
+AS '$libdir/hstore', 'hstore_to_json_loose'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION hstore_to_jsonb(hstore)
+RETURNS jsonb
+AS '$libdir/hstore', 'hstore_to_jsonb'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE CAST (hstore AS jsonb)
+  WITH FUNCTION hstore_to_jsonb(hstore);
+
+CREATE FUNCTION hstore_to_jsonb_loose(hstore)
+RETURNS jsonb
+AS '$libdir/hstore', 'hstore_to_jsonb_loose'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION hstore(record)
+RETURNS hstore
+AS '$libdir/hstore', 'hstore_from_record'
+LANGUAGE C IMMUTABLE PARALLEL SAFE; -- not STRICT; allows (null::recordtype)
+
+CREATE FUNCTION hstore_to_array(hstore)
+RETURNS text[]
+AS '$libdir/hstore','hstore_to_array'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR %% (
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_to_array
+);
+
+CREATE FUNCTION hstore_to_matrix(hstore)
+RETURNS text[]
+AS '$libdir/hstore','hstore_to_matrix'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR %# (
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_to_matrix
+);
+
+CREATE FUNCTION akeys(hstore)
+RETURNS text[]
+AS '$libdir/hstore','hstore_akeys'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION avals(hstore)
+RETURNS text[]
+AS '$libdir/hstore','hstore_avals'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION skeys(hstore)
+RETURNS setof text
+AS '$libdir/hstore','hstore_skeys'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION svals(hstore)
+RETURNS setof text
+AS '$libdir/hstore','hstore_svals'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION each(IN hs hstore,
+    OUT key text,
+    OUT value text)
+RETURNS SETOF record
+AS '$libdir/hstore','hstore_each'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION populate_record(anyelement,hstore)
+RETURNS anyelement
+AS '$libdir/hstore', 'hstore_populate_record'
+LANGUAGE C IMMUTABLE PARALLEL SAFE; -- not STRICT; allows (null::rectype,hstore)
+
+CREATE OPERATOR #= (
+	LEFTARG = anyelement,
+	RIGHTARG = hstore,
+	PROCEDURE = populate_record
+);
+
+-- btree support
+
+CREATE FUNCTION hstore_eq(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_eq'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_ne(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_ne'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_gt(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_gt'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_ge(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_ge'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_lt(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_lt'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_le(hstore,hstore)
+RETURNS boolean
+AS '$libdir/hstore','hstore_le'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hstore_cmp(hstore,hstore)
+RETURNS integer
+AS '$libdir/hstore','hstore_cmp'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR = (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_eq,
+       COMMUTATOR = =,
+       NEGATOR = <>,
+       RESTRICT = eqsel,
+       JOIN = eqjoinsel,
+       MERGES,
+       HASHES
+);
+CREATE OPERATOR <> (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_ne,
+       COMMUTATOR = <>,
+       NEGATOR = =,
+       RESTRICT = neqsel,
+       JOIN = neqjoinsel
+);
+
+-- the comparison operators have funky names (and are undocumented)
+-- in an attempt to discourage anyone from actually using them. they
+-- only exist to support the btree opclass
+
+CREATE OPERATOR #<# (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_lt,
+       COMMUTATOR = #>#,
+       NEGATOR = #>=#,
+       RESTRICT = scalarltsel,
+       JOIN = scalarltjoinsel
+);
+CREATE OPERATOR #<=# (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_le,
+       COMMUTATOR = #>=#,
+       NEGATOR = #>#,
+       RESTRICT = scalarltsel,
+       JOIN = scalarltjoinsel
+);
+CREATE OPERATOR #># (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_gt,
+       COMMUTATOR = #<#,
+       NEGATOR = #<=#,
+       RESTRICT = scalargtsel,
+       JOIN = scalargtjoinsel
+);
+CREATE OPERATOR #>=# (
+       LEFTARG = hstore,
+       RIGHTARG = hstore,
+       PROCEDURE = hstore_ge,
+       COMMUTATOR = #<=#,
+       NEGATOR = #<#,
+       RESTRICT = scalargtsel,
+       JOIN = scalargtjoinsel
+);
+
+CREATE OPERATOR CLASS btree_hstore_ops
+DEFAULT FOR TYPE hstore USING btree
+AS
+	OPERATOR	1	#<# ,
+	OPERATOR	2	#<=# ,
+	OPERATOR	3	= ,
+	OPERATOR	4	#>=# ,
+	OPERATOR	5	#># ,
+	FUNCTION	1	hstore_cmp(hstore,hstore);
+
+-- hash support
+
+CREATE FUNCTION hstore_hash(hstore)
+RETURNS integer
+AS '$libdir/hstore','hstore_hash'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR CLASS hash_hstore_ops
+DEFAULT FOR TYPE hstore USING hash
+AS
+	OPERATOR	1	= ,
+	FUNCTION	1	hstore_hash(hstore);
+
+-- GiST support
+
+CREATE TYPE ghstore;
+
+CREATE FUNCTION ghstore_in(cstring)
+RETURNS ghstore
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_out(ghstore)
+RETURNS cstring
+AS '$libdir/hstore'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE ghstore (
+        INTERNALLENGTH = -1,
+        INPUT = ghstore_in,
+        OUTPUT = ghstore_out
+);
+
+CREATE FUNCTION ghstore_compress(internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_decompress(internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_union(internal, internal)
+RETURNS ghstore
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_same(ghstore, ghstore, internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ghstore_consistent(internal,hstore,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR CLASS gist_hstore_ops
+DEFAULT FOR TYPE hstore USING gist
+AS
+	OPERATOR        7       @> ,
+	OPERATOR        9       ?(hstore,text) ,
+	OPERATOR        10      ?|(hstore,text[]) ,
+	OPERATOR        11      ?&(hstore,text[]) ,
+        --OPERATOR        8       <@ ,
+        OPERATOR        13      @ ,
+        --OPERATOR        14      ~ ,
+        FUNCTION        1       ghstore_consistent (internal, hstore, smallint, oid, internal),
+        FUNCTION        2       ghstore_union (internal, internal),
+        FUNCTION        3       ghstore_compress (internal),
+        FUNCTION        4       ghstore_decompress (internal),
+        FUNCTION        5       ghstore_penalty (internal, internal, internal),
+        FUNCTION        6       ghstore_picksplit (internal, internal),
+        FUNCTION        7       ghstore_same (ghstore, ghstore, internal),
+        STORAGE         ghstore;
+
+-- GIN support
+
+CREATE FUNCTION gin_extract_hstore(hstore, internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gin_extract_hstore_query(hstore, internal, int2, internal, internal)
+RETURNS internal
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gin_consistent_hstore(internal, int2, hstore, int4, internal, internal)
+RETURNS bool
+AS '$libdir/hstore'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR CLASS gin_hstore_ops
+DEFAULT FOR TYPE hstore USING gin
+AS
+	OPERATOR        7       @>,
+	OPERATOR        9       ?(hstore,text),
+	OPERATOR        10      ?|(hstore,text[]),
+	OPERATOR        11      ?&(hstore,text[]),
+	FUNCTION        1       bttextcmp(text,text),
+	FUNCTION        2       gin_extract_hstore(hstore, internal),
+	FUNCTION        3       gin_extract_hstore_query(hstore, internal, int2, internal, internal),
+	FUNCTION        4       gin_consistent_hstore(internal, int2, hstore, int4, internal, internal),
+	STORAGE         text;
+
+=ok
+~by pg
+~stmts CREATE TYPE|115|133;CREATE FUNCTION|136|247;CREATE FUNCTION|250|362;CREATE FUNCTION|365|479;CREATE FUNCTION|482|593;CREATE TYPE|596|789;CREATE FUNCTION|792|935;CREATE FUNCTION|938|1068;CREATE OPERATOR|1071|1152;CREATE FUNCTION|1155|1298;CREATE OPERATOR|1301|1387;CREATE FUNCTION|1390|1528;CREATE FUNCTION|1531|1659;CREATE FUNCTION|1662|1787;CREATE OPERATOR|1790|1909;CREATE FUNCTION|1912|2048;CREATE OPERATOR|2051|2178;CREATE FUNCTION|2181|2317;CREATE OPERATOR|2320|2447;CREATE FUNCTION|2450|2580;CREATE FUNCTION|2583|2711;CREATE FUNCTION|2714|2842;CREATE FUNCTION|2845|2981;CREATE FUNCTION|2984|3121;CREATE OPERATOR|3124|3202;CREATE OPERATOR|3205|3285;CREATE OPERATOR|3288|3368;CREATE FUNCTION|3371|3504;CREATE OPERATOR|3507|3591;CREATE FUNCTION|3594|3729;CREATE FUNCTION|3732|3869;CREATE OPERATOR|3872|4020;CREATE OPERATOR|4023|4172;CREATE OPERATOR|4188|4334;CREATE OPERATOR|4337|4484;CREATE FUNCTION|4487|4611;CREATE FUNCTION|4655|4777;CREATE FUNCTION|4821|4950;CREATE FUNCTION|4987|5115;CREATE CAST|5118|5179;CREATE FUNCTION|5182|5313;CREATE CAST|5316|5383;CREATE FUNCTION|5386|5529;CREATE FUNCTION|5532|5666;CREATE CAST|5669|5738;CREATE FUNCTION|5741|5887;CREATE FUNCTION|5890|6012;CREATE FUNCTION|6056|6190;CREATE OPERATOR|6193|6276;CREATE FUNCTION|6279|6415;CREATE OPERATOR|6418|6502;CREATE FUNCTION|6505|6626;CREATE FUNCTION|6629|6750;CREATE FUNCTION|6753|6878;CREATE FUNCTION|6881|7006;CREATE FUNCTION|7009|7178;CREATE FUNCTION|7181|7331;CREATE OPERATOR|7379|7473;CREATE FUNCTION|7494|7624;CREATE FUNCTION|7627|7757;CREATE FUNCTION|7760|7890;CREATE FUNCTION|7893|8023;CREATE FUNCTION|8026|8156;CREATE FUNCTION|8159|8289;CREATE FUNCTION|8292|8424;CREATE OPERATOR|8427|8652;CREATE OPERATOR|8654|8852;CREATE OPERATOR|9036|9249;CREATE OPERATOR|9251|9465;CREATE OPERATOR|9467|9680;CREATE OPERATOR|9682|9896;CREATE OPERATOR CLASS|9899|10104;CREATE FUNCTION|10124|10251;CREATE OPERATOR CLASS|10254|10377;CREATE TYPE|10397|10416;CREATE FUNCTION|10419|10532;CREATE FUNCTION|10535|10649;CREATE TYPE|10652|10761;CREATE FUNCTION|10764|10885;CREATE FUNCTION|10888|11011;CREATE FUNCTION|11014|11152;CREATE FUNCTION|11155|11287;CREATE FUNCTION|11290|11417;CREATE FUNCTION|11420|11555;CREATE FUNCTION|11558|11706;CREATE OPERATOR CLASS|11709|12606;CREATE FUNCTION|12625|12756;CREATE FUNCTION|12759|12922;CREATE FUNCTION|12925|13087;CREATE OPERATOR CLASS|13090|13646
+~lex 64898b1b6b022f6b
+@ae0132ef630cd0ee sql 334 nested:3
+/* contrib/hstore/hstore--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+ALTER OPERATOR #<=# (hstore, hstore) SET (
+       RESTRICT = scalarlesel,
+       JOIN = scalarlejoinsel
+);
+
+ALTER OPERATOR #>=# (hstore, hstore) SET (
+       RESTRICT = scalargesel,
+       JOIN = scalargejoinsel
+);
+
+=ok
+~by pg
+~stmts ALTER OPERATOR|119|224;ALTER OPERATOR|227|332
+~lex bc3f1d44a8fb872a
+@1e26d8e2a3294949 sql 379 nested:4
+/* contrib/hstore/hstore--1.5--1.6.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION hstore_hash_extended(hstore, int8)
+RETURNS int8
+AS '$libdir/hstore','hstore_hash_extended'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY hash_hstore_ops USING hash ADD
+    FUNCTION    2   hstore_hash_extended(hstore, int8);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|267;ALTER OPERATOR FAMILY|270|377
+~lex bb4fe08346e01323
+@ab976a6c9c15f3d8 sql 985 nested:5
+/* contrib/hstore/hstore--1.6--1.7.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION ghstore_options(internal)
+RETURNS void
+AS '$libdir/hstore', 'ghstore_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY gist_hstore_ops USING gist
+ADD FUNCTION 10 (hstore) ghstore_options (internal);
+
+ALTER OPERATOR ? (hstore, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ?| (hstore, text[])
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ?& (hstore, text[])
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @> (hstore, hstore)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <@ (hstore, hstore)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @ (hstore, hstore)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ~ (hstore, hstore)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|247;ALTER OPERATOR FAMILY|250|350;ALTER OPERATOR|353|439;ALTER OPERATOR|441|530;ALTER OPERATOR|532|621;ALTER OPERATOR|623|712;ALTER OPERATOR|714|803;ALTER OPERATOR|805|893;ALTER OPERATOR|895|983
+~lex 6d40b0b372e465c5
+@0a623d7cf9f844a6 sql 432 nested:6
+/* contrib/hstore/hstore--1.7--1.8.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION hstore_subscript_handler(internal)
+RETURNS internal
+AS '$libdir/hstore', 'hstore_subscript_handler'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER TYPE hstore SET (
+  SUBSCRIPT = hstore_subscript_handler
+);
+
+-- Remove @ and ~
+DROP OPERATOR @ (hstore, hstore);
+DROP OPERATOR ~ (hstore, hstore);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|276;ALTER TYPE|279|343;DROP OPERATOR|364|396;DROP OPERATOR|398|430
+~lex efa48ed29d37890a
+@ffd71d92f8a627ff sql 18 top:8
+select ''::hstore;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 8538e46e7acf3cb2
+@3d5e147fbbb4701f sql 22 top:9
+select 'a=>b'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex d712365161ff3250
+@4ded24ab2b109886 sql 23 top:10
+select ' a=>b'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 87c222a52783c91a
+@d297e52165f5dec1 sql 23 top:11
+select 'a =>b'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex fb5595941a565a8a
+@f9b7e085df034690 sql 23 top:12
+select 'a=>b '::hstore;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 96ec7a71c4131602
+@bc24944f31e402ac sql 23 top:13
+select 'a=> b'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 5ea8ecd0af1160f7
+@cc5e08098ea9dd41 sql 26 top:14
+select '"a"=>"b"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex b9a3a6dbcd9fea01
+@77f1a6d3bcfc6ee5 sql 27 top:15
+select ' "a"=>"b"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 867c4536abf9155d
+@f3faf31da8a4d7ac sql 27 top:16
+select '"a" =>"b"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 33fd37e63fe3e541
+@57c6f9686b8f2874 sql 27 top:17
+select '"a"=>"b" '::hstore;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex f1b0a040636c4df0
+@9d9070752f79f556 sql 27 top:18
+select '"a"=> "b"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 7d67a21e1c1009c3
+@f5f2ff2875ef4dee sql 24 top:19
+select 'aa=>bb'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 732e50f26017915b
+@8d89f49dd718ec38 sql 25 top:20
+select ' aa=>bb'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 4cfa8607407b0cb2
+@2fbe77adc97647ae sql 25 top:21
+select 'aa =>bb'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c938fe51f2162adc
+@500e31ea871d19a1 sql 25 top:22
+select 'aa=>bb '::hstore;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex e4e626cf99ece105
+@43145cca193a8ab2 sql 25 top:23
+select 'aa=> bb'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 5e4ff26bbfc64655
+@55a7535d57bdb9b6 sql 28 top:24
+select '"aa"=>"bb"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 64c864109866e899
+@1261a0ef6469d965 sql 29 top:25
+select ' "aa"=>"bb"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 0da3d3769657b1c7
+@ee5ebe8bbc128ed3 sql 29 top:26
+select '"aa" =>"bb"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex c79442f7d8c34847
+@8b356fc4795628ed sql 29 top:27
+select '"aa"=>"bb" '::hstore;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 4977caf83464dbcd
+@fed02c52925b9cf1 sql 29 top:28
+select '"aa"=> "bb"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 3642c1093cb0c442
+@211bfb49a4123ffb sql 32 top:29
+select 'aa=>bb, cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 93bfdfa46cd95ddd
+@d3e195d9965d8eef sql 33 top:30
+select 'aa=>bb , cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e94634874b1625cc
+@ac0576f935ad7e3f sql 32 top:31
+select 'aa=>bb ,cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 01b25cb47f9a5695
+@5c36489b7555dddc sql 34 top:32
+select 'aa=>bb, "cc"=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex c115d020c50a4c7a
+@6837ffc5e149b680 sql 35 top:33
+select 'aa=>bb , "cc"=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8adc96ee295ff6e1
+@fb1a72cb44f0da4d sql 34 top:34
+select 'aa=>bb ,"cc"=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 8e803c12787f1336
+@945575451a6d80cf sql 34 top:35
+select 'aa=>"bb", cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 19e0209c3ff2a381
+@cda2311830ab857d sql 35 top:36
+select 'aa=>"bb" , cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex c35e4a18dc441e1b
+@3737a46059f1d7ba sql 34 top:37
+select 'aa=>"bb" ,cc=>dd'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex d655b9dbe144efbf
+@b743af8d057ffb0e sql 26 top:38
+select 'aa=>null'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex c674c95a2fa5fe0d
+@f28246ff4911963e sql 26 top:39
+select 'aa=>NuLl'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex aafa620d277f4e0e
+@449c6bc192490b1e sql 28 top:40
+select 'aa=>"NuLl"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex c3aee754a681fcf0
+@346350146471c1c9 sql 28 top:41
+select e'\\=a=>q=w'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 40e34d22b8cd8506
+@1c0cf3c81b66d1cd sql 30 top:42
+select e'"=a"=>q\\=w'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex ea1e5b2e9885f191
+@c7bfe643d8cec625 sql 30 top:43
+select e'"\\"a"=>q>w'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex d678ac5d791b0b78
+@48ff9a9c824e2a9d sql 28 top:44
+select e'\\"a=>q"w'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 82574f8a59aaa03d
+@4d9d08a9de4e2825 sql 19 top:46
+select '	'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 958928b216280014
+@cbcf4c1776cd12dd sql 26 top:47
+select '  =>null'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e3e20b8ab8d9ad20
+@c10fd3c25d2aaf50 sql 23 top:48
+select 'aa=>"'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex abe7df5d5034a66d
+@c75fff5f3c13f968 sql 43 top:49
+select pg_input_is_valid('a=>b', 'hstore');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 163b5f3f8e187ffc
+@a2c41139293ddc06 type 6 nested:50
+hstore
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex 144bffa2854a10ba
+@8670b1b334dbf384 sql 42 top:51
+select pg_input_is_valid('a=b', 'hstore');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 8cda0ac5f0c5fb0e
+@85dc5997735c4f81 sql 51 top:53
+select * from pg_input_error_info('a=b', 'hstore');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 6d6a8d4979ef4fbf
+@1dea1a7387133ed6 sql 52 top:55
+select * from pg_input_error_info(' =>b', 'hstore');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 167dca4388e3d332
+@f27bed8c5ccf3032 sql 42 top:57
+select 'aa=>b, c=>d , b=>16'::hstore->'c';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b54360abac874c28
+@2ff21fff4d26dd2b sql 42 top:58
+select 'aa=>b, c=>d , b=>16'::hstore->'b';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 5fa91b32497849db
+@118c9a7d064d5972 sql 43 top:59
+select 'aa=>b, c=>d , b=>16'::hstore->'aa';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 8cce0b5cd0a01c52
+@f33b1374a75f8b68 sql 53 top:60
+select ('aa=>b, c=>d , b=>16'::hstore->'gg') is null;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 00b0f87b63203c2c
+@f47260b4cf01f7ec sql 56 top:61
+select ('aa=>NULL, c=>d , b=>16'::hstore->'aa') is null;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 8738d1aa2dce4734
+@0412e1ae745d3757 sql 58 top:62
+select ('aa=>"NULL", c=>d , b=>16'::hstore->'aa') is null;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 3c6503ef62d3bb84
+@d8764602e8c47275 sql 61 top:63
+select 'aa=>"NULL", c=>d , b=>16'::hstore -> ARRAY['aa','c'];
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 79b9f853dafd48a9
+@3e2679331cda867a sql 61 top:64
+select 'aa=>"NULL", c=>d , b=>16'::hstore -> ARRAY['c','aa'];
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex ad557ef6921efba3
+@5c408f99fec5bd7c sql 64 top:65
+select 'aa=>NULL, c=>d , b=>16'::hstore -> ARRAY['aa','c',null];
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ba013c4b702a403e
+@06b0e7141a36bebd sql 72 top:66
+select 'aa=>1, c=>3, b=>2, d=>4'::hstore -> ARRAY[['b','d'],['aa','c']];
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex bae17c47e35e312d
+@30aeaf09098b183b sql 36 top:67
+select exist('a=>NULL, b=>qq', 'a');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 3758c49730ae5192
+@13681ba44b330988 sql 36 top:68
+select exist('a=>NULL, b=>qq', 'b');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex aa23eed35e9f2175
+@5d4207ba91fe4bbf sql 36 top:69
+select exist('a=>NULL, b=>qq', 'c');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 64a9145969da9ab3
+@85922d5c935ac7a4 sql 38 top:70
+select exist('a=>"NULL", b=>qq', 'a');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6e51ecef2b6c6844
+@ede28d103cc29f1a sql 38 top:71
+select defined('a=>NULL, b=>qq', 'a');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 56d7e87863a3dd8d
+@faf7045ad7f5b2a7 sql 38 top:72
+select defined('a=>NULL, b=>qq', 'b');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 808f4f1a3797902d
+@77b8b283094e422a sql 38 top:73
+select defined('a=>NULL, b=>qq', 'c');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 8ce680f18a1c8ff0
+@2b518bc77a387b3a sql 40 top:74
+select defined('a=>"NULL", b=>qq', 'a');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f494a4862fa1580a
+@918b3a4b04822a6b sql 37 top:75
+select hstore 'a=>NULL, b=>qq' ? 'a';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex cb64eb756a4866ee
+@6640b0bea8e9fa4e sql 37 top:76
+select hstore 'a=>NULL, b=>qq' ? 'b';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 5c20e602e4c8df90
+@bcbd4ca0ffac3946 sql 37 top:77
+select hstore 'a=>NULL, b=>qq' ? 'c';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 9921543fbc48d89e
+@b41f41ae9a8822b2 sql 39 top:78
+select hstore 'a=>"NULL", b=>qq' ? 'a';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 65713167a46ed91e
+@d26aabe3028dc1b8 sql 49 top:79
+select hstore 'a=>NULL, b=>qq' ?| ARRAY['a','b'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex f5e844aa82330df5
+@f725f7fe369215ea sql 49 top:80
+select hstore 'a=>NULL, b=>qq' ?| ARRAY['b','a'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex dbd1d3b77a000f15
+@e4b0f70dbe730603 sql 49 top:81
+select hstore 'a=>NULL, b=>qq' ?| ARRAY['c','a'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex e1f018d8dea4bfbc
+@0052dbadfe611a33 sql 49 top:82
+select hstore 'a=>NULL, b=>qq' ?| ARRAY['c','d'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex fe8d55ac4b06716d
+@791aa96d43920d1f sql 47 top:83
+select hstore 'a=>NULL, b=>qq' ?| '{}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2d7b11329906afde
+@ce855a577ae92f76 sql 49 top:84
+select hstore 'a=>NULL, b=>qq' ?& ARRAY['a','b'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex ea544703a816088c
+@ec323073cd9de388 sql 49 top:85
+select hstore 'a=>NULL, b=>qq' ?& ARRAY['b','a'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex f3cef16c13afbcf5
+@b37b8cd809ba1f00 sql 49 top:86
+select hstore 'a=>NULL, b=>qq' ?& ARRAY['c','a'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 600024be7c9feab3
+@95be89df691b0c91 sql 49 top:87
+select hstore 'a=>NULL, b=>qq' ?& ARRAY['c','d'];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 64066dc3119b6268
+@69cb15cf3c282003 sql 47 top:88
+select hstore 'a=>NULL, b=>qq' ?& '{}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 1ef1a80437589a5e
+@5a04556e663c6f1d sql 48 top:89
+select delete('a=>1 , b=>2, c=>3'::hstore, 'a');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex c5663e1cae54433b
+@f9f6cd2bd2b8ae7c sql 51 top:90
+select delete('a=>null , b=>2, c=>3'::hstore, 'a');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 81da6e4f4a8738f8
+@c50d16cf68dad6ae sql 48 top:91
+select delete('a=>1 , b=>2, c=>3'::hstore, 'b');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 210b914026b615df
+@c1bb45bd01353c0a sql 48 top:92
+select delete('a=>1 , b=>2, c=>3'::hstore, 'c');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 691550fb6453be9d
+@5b966d01198a90dc sql 48 top:93
+select delete('a=>1 , b=>2, c=>3'::hstore, 'd');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2ce01a76a3354628
+@8f71ffb77dc255cc sql 47 top:94
+select 'a=>1 , b=>2, c=>3'::hstore - 'a'::text;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 729dd7d607f9f668
+@bcdacde8cc6f8864 sql 50 top:95
+select 'a=>null , b=>2, c=>3'::hstore - 'a'::text;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex ec87fb944349a567
+@543890b7e58ec09d sql 47 top:96
+select 'a=>1 , b=>2, c=>3'::hstore - 'b'::text;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 083d3e8db4fa79a7
+@6ee3e2c05efe392a sql 47 top:97
+select 'a=>1 , b=>2, c=>3'::hstore - 'c'::text;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2681f1061b5869cb
+@e28dab0b350bb047 sql 47 top:98
+select 'a=>1 , b=>2, c=>3'::hstore - 'd'::text;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7dbe97a11faad606
+@916259c37f6c9779 sql 111 top:99
+select pg_column_size('a=>1 , b=>2, c=>3'::hstore - 'b'::text)
+         = pg_column_size('a=>1, b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex cd2be48f543df1ff
+@9c971549cdb37a7e sql 59 top:100
+select delete('a=>1 , b=>2, c=>3'::hstore, ARRAY['d','e']);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex cbec33c9a4b7d1a3
+@1c9c41729c148e8c sql 59 top:101
+select delete('a=>1 , b=>2, c=>3'::hstore, ARRAY['d','b']);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 78cb2f487e66eb79
+@5054e38851839190 sql 59 top:102
+select delete('a=>1 , b=>2, c=>3'::hstore, ARRAY['a','c']);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3385b3f6ab2b04fc
+@9a03fa48ac79f952 sql 69 top:103
+select delete('a=>1 , b=>2, c=>3'::hstore, ARRAY[['b'],['c'],['a']]);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 7e1e5fa5cbcc49e8
+@e60e18dca6097d36 sql 57 top:104
+select delete('a=>1 , b=>2, c=>3'::hstore, '{}'::text[]);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex bd8d2f5a7ded118b
+@b85a07418df07bec sql 52 top:105
+select 'a=>1 , b=>2, c=>3'::hstore - ARRAY['d','e'];
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0e22d3d27c19b242
+@f39e75ce43ec3dbc sql 52 top:106
+select 'a=>1 , b=>2, c=>3'::hstore - ARRAY['d','b'];
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9e9c13240733be91
+@806d20e3eb4f4578 sql 52 top:107
+select 'a=>1 , b=>2, c=>3'::hstore - ARRAY['a','c'];
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex edf61a1557b8409f
+@61cb58422053e381 sql 62 top:108
+select 'a=>1 , b=>2, c=>3'::hstore - ARRAY[['b'],['c'],['a']];
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 4b596b305455bed7
+@ff470be700812d55 sql 50 top:109
+select 'a=>1 , b=>2, c=>3'::hstore - '{}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 42c9216af762074d
+@4a64afc3d5c73f42 sql 110 top:110
+select pg_column_size('a=>1 , b=>2, c=>3'::hstore - ARRAY['a','c'])
+         = pg_column_size('b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex fce018098551c00b
+@225975c9652852b7 sql 120 top:111
+select pg_column_size('a=>1 , b=>2, c=>3'::hstore - '{}'::text[])
+         = pg_column_size('a=>1, b=>2, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 5366c0f02ca4d891
+@6771d8b94dc7adef sql 67 top:112
+select delete('aa=>1 , b=>2, c=>3'::hstore, 'aa=>4, b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex fe3ee54f6cc45c75
+@8491035139499b9b sql 70 top:113
+select delete('aa=>1 , b=>2, c=>3'::hstore, 'aa=>NULL, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 2191d528021dbb22
+@3a541db6ede624fc sql 73 top:114
+select delete('aa=>1 , b=>2, c=>3'::hstore, 'aa=>1, b=>2, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 2252879ec561f7a2
+@122d91ae86e8b1e2 sql 60 top:115
+select delete('aa=>1 , b=>2, c=>3'::hstore, 'b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex b2fddeae2b4c90fa
+@9c4528f844ca1a8c sql 56 top:116
+select delete('aa=>1 , b=>2, c=>3'::hstore, ''::hstore);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex cd5cd546f7c0a5bb
+@c27c774753e1f3de sql 60 top:117
+select 'aa=>1 , b=>2, c=>3'::hstore - 'aa=>4, b=>2'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 88dc711a005e95e7
+@e29d52f9829f4233 sql 63 top:118
+select 'aa=>1 , b=>2, c=>3'::hstore - 'aa=>NULL, c=>3'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 873075cd6e580e65
+@98c5044848f0f671 sql 66 top:119
+select 'aa=>1 , b=>2, c=>3'::hstore - 'aa=>1, b=>2, c=>3'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex bc6d9e2d15091924
+@d5aaeaf2d6ec2899 sql 53 top:120
+select 'aa=>1 , b=>2, c=>3'::hstore - 'b=>2'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c9d96fe72bcf5720
+@fffe928f94307889 sql 49 top:121
+select 'aa=>1 , b=>2, c=>3'::hstore - ''::hstore;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 91f2f2f2c1fe0279
+@ed68971e65143b95 sql 116 top:122
+select pg_column_size('a=>1 , b=>2, c=>3'::hstore - 'b=>2'::hstore)
+         = pg_column_size('a=>1, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex c3424213c6e9103a
+@0096cd6b7205d09e sql 118 top:123
+select pg_column_size('a=>1 , b=>2, c=>3'::hstore - ''::hstore)
+         = pg_column_size('a=>1, b=>2, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex ed2cac5b41f8d290
+@86dc33c22eeaf9fd sql 61 top:124
+select 'aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>f';
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex a275b226b8f95c2d
+@8b6a52247d104c7a sql 48 top:125
+select 'aa=>1 , b=>2, cq=>3'::hstore || 'aq=>l';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bb82ded772123678
+@95eaef87026d211b sql 48 top:126
+select 'aa=>1 , b=>2, cq=>3'::hstore || 'aa=>l';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex f1fadc90888eea07
+@f17351130b92c3a6 sql 43 top:127
+select 'aa=>1 , b=>2, cq=>3'::hstore || '';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 40c613e7edd4a23c
+@60277c787b973887 sql 42 top:128
+select ''::hstore || 'cq=>l, b=>g, fg=>f';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f2e6d7e1ba3ae25d
+@7c18200494b885e0 sql 77 top:129
+select pg_column_size(''::hstore || ''::hstore) = pg_column_size(''::hstore);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex b900dfc8bd22296a
+@df3f82ff40a7cc11 sql 106 top:130
+select pg_column_size('aa=>1'::hstore || 'b=>2'::hstore)
+         = pg_column_size('aa=>1, b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex dc25310e5c1727b3
+@304c1514da83c460 sql 108 top:131
+select pg_column_size('aa=>1, b=>2'::hstore || ''::hstore)
+         = pg_column_size('aa=>1, b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 2e5182e06efe2521
+@81207ff716c457a4 sql 108 top:132
+select pg_column_size(''::hstore || 'aa=>1, b=>2'::hstore)
+         = pg_column_size('aa=>1, b=>2'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 3561611363bbd288
+@bb28fb5e02ed3769 sql 51 top:133
+select 'a=>g, b=>c'::hstore || hstore('asd', 'gf');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex d57a36f6377c00de
+@cc8ba28133e4af82 sql 49 top:134
+select 'a=>g, b=>c'::hstore || hstore('b', 'gf');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2a76bffa834064fc
+@8c0f6071910d364a sql 51 top:135
+select 'a=>g, b=>c'::hstore || hstore('b', 'NULL');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 2c90e0b25aa44266
+@4551982ac07f2b39 sql 49 top:136
+select 'a=>g, b=>c'::hstore || hstore('b', NULL);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2ab7d7cda6f520f9
+@eb1e8e771fb2087d sql 59 top:137
+select ('a=>g, b=>c'::hstore || hstore(NULL, 'b')) is null;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 0f8e75e3db6ac26a
+@4ae2fc2b4f0e8057 sql 84 top:138
+select pg_column_size(hstore('b', 'gf'))
+         = pg_column_size('b=>gf'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 52a858bd3008f7e1
+@653f83d04a64d68e sql 114 top:139
+select pg_column_size('a=>g, b=>c'::hstore || hstore('b', 'gf'))
+         = pg_column_size('a=>g, b=>gf'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex e63f08f00155759d
+@27fad371571cf407 sql 61 top:140
+select slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['g','h','i']);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 80657332c750a455
+@25cdddf0d32b9284 sql 57 top:141
+select slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['c','b']);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 7415ae7587a1aa11
+@ffd711fd6f8e255d sql 58 top:142
+select slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['aa','b']);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex c81b6b127630e0bc
+@82361b6ef7377a48 sql 62 top:143
+select slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['c','b','aa']);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 356ff223e4719e9e
+@8c06de0a2162cf3a sql 121 top:144
+select pg_column_size(slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['c','b']))
+         = pg_column_size('b=>2, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 0f3b0119175379d2
+@a5066d6075a197df sql 133 top:145
+select pg_column_size(slice(hstore 'aa=>1, b=>2, c=>3', ARRAY['c','b','aa']))
+         = pg_column_size('aa=>1, b=>2, c=>3'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex b4a4fd2fcd06de78
+@185845761e92fb18 sql 28 top:146
+select '{}'::text[]::hstore;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a908b35d597707b3
+@db020b176a583ace sql 44 top:147
+select ARRAY['a','g','b','h','asd']::hstore;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 90f81897a4d197a9
+@d61a8867d4236cf4 sql 48 top:148
+select ARRAY['a','g','b','h','asd','i']::hstore;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex ad703dc26dea2f64
+@f8bcfbfd4d212754 sql 54 top:149
+select ARRAY[['a','g'],['b','h'],['asd','i']]::hstore;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex d0e7383d3d0f7015
+@9b2cd041af70eb58 sql 52 top:150
+select ARRAY[['a','g','b'],['h','asd','i']]::hstore;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex a4c50c2d744749c4
+@f384b2352a8ba4ac sql 56 top:151
+select ARRAY[[['a','g'],['b','h'],['asd','i']]]::hstore;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5551eb45ea129d4c
+@8c7a905bf4092315 sql 28 top:152
+select hstore('{}'::text[]);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 43318e30b29db1c3
+@efdb2cfaff9fc317 sql 44 top:153
+select hstore(ARRAY['a','g','b','h','asd']);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 586c1ad7592c4e69
+@9ec93efc690296b3 sql 48 top:154
+select hstore(ARRAY['a','g','b','h','asd','i']);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4719df41dc7a3fdb
+@2d44c9f4198ad811 sql 54 top:155
+select hstore(ARRAY[['a','g'],['b','h'],['asd','i']]);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 903b8078a71edff8
+@9059f7bff0b1d658 sql 52 top:156
+select hstore(ARRAY[['a','g','b'],['h','asd','i']]);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 4ce71b7dfd6a0782
+@18297dc5b07de9ca sql 56 top:157
+select hstore(ARRAY[[['a','g'],['b','h'],['asd','i']]]);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex b4a12eec9c1b5cde
+@b1e9873a1223d94f sql 47 top:158
+select hstore('[0:5]={a,g,b,h,asd,i}'::text[]);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex c663db31e3a0dc0b
+@c36e8d836c887679 sql 58 top:159
+select hstore('[0:2][1:2]={{a,g},{b,h},{asd,i}}'::text[]);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 6908ad64e0699d1e
+@d47d1c40d23f60f8 sql 56 top:160
+select hstore(ARRAY['a','b','asd'], ARRAY['g','h','i']);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 8e6461b15ae96bd7
+@fa96e79aa24be535 sql 57 top:161
+select hstore(ARRAY['a','b','asd'], ARRAY['g','h',NULL]);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 43df34159528cb47
+@ceea4928d2081d8a sql 54 top:162
+select hstore(ARRAY['z','y','x'], ARRAY['1','2','3']);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 20ca04ce3f05ffd9
+@c5edc22cb6be1d09 sql 75 top:163
+select hstore(ARRAY['aaa','bb','c','d'], ARRAY[null::text,null,null,null]);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 82553181b53ed175
+@d0d83001f8e6940e sql 47 top:164
+select hstore(ARRAY['aaa','bb','c','d'], null);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 64d3d51e01483224
+@c086e8063fc1ad97 sql 57 top:165
+select quote_literal(hstore('{}'::text[], '{}'::text[]));
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex df8e1526f2e015fb
+@a9de634b2a5d3048 sql 52 nested:166
+select pg_catalog.quote_literal($1::pg_catalog.text)
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 5158eddfa33a8281
+@3013cbbdfffff5dd sql 49 top:167
+select quote_literal(hstore('{}'::text[], null));
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex cd2860766c3646f8
+@c5628b16c142d301 sql 40 top:169
+select hstore(ARRAY['a'], '{}'::text[]);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex dd6b1d2044f302a2
+@0caada1e61e97c1d sql 40 top:170
+select hstore('{}'::text[], ARRAY['a']);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 99d5d8a01e4a151d
+@68e4bc81b39d89cb sql 128 top:171
+select pg_column_size(hstore(ARRAY['a','b','asd'], ARRAY['g','h','i']))
+         = pg_column_size('a=>g, b=>h, asd=>i'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 68f6fd8101a5443b
+@7a948f4e7b8be919 sql 69 top:172
+select hstore(v) from (values (1, 'foo', 1.2, 3::float8)) v(a,b,c,d);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 259dc574d1c226de
+@bed43166c3ac65c8 sql 55 top:173
+create domain hstestdom1 as integer not null default 0;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|54
+~lex 57ba5f390c739464
+@9d52c5fcca628895 sql 66 top:174
+create table testhstore0 (a integer, b text, c numeric, d float8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex e649a32af814a476
+@8d8266c70a15f284 sql 80 top:175
+create table testhstore1 (a integer, b text, c numeric, d float8, e hstestdom1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 6459b1d60a0ce6bb
+@14c0ddb2d0e8a9d1 sql 58 top:176
+insert into testhstore0 values (1, 'foo', 1.2, 3::float8);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex a42e734b3a78f55d
+@dd8272371ee12b70 sql 58 top:177
+insert into testhstore1 values (1, 'foo', 1.2, 3::float8);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 23b37de16ba2aaea
+@bb618e7dcc419e1e sql 36 top:178
+select hstore(v) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b480a7e6a33467b3
+@8d6878f31a341bd8 sql 33 top:179
+select hstore(null::testhstore0);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 59c1b57ea7252b64
+@8ac36203c0702a67 sql 33 top:180
+select hstore(null::testhstore1);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 9843859bbfbde118
+@c3887bf3686cdff3 sql 132 top:181
+select pg_column_size(hstore(v))
+         = pg_column_size('a=>1, b=>"foo", c=>"1.2", d=>"3", e=>"0"'::hstore)
+  from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 5d61e6f4bd4c6d63
+@955a368f7e1a9a0d sql 66 top:182
+select populate_record(v, hstore('c', '3.45')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex edc58900e02e532d
+@65ef0bf42188c59a sql 66 top:183
+select populate_record(v, hstore('d', '3.45')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex fa581d4ecb333784
+@c656f6b28c7dad41 sql 65 top:184
+select populate_record(v, hstore('e', '123')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex d984d46a53c73ede
+@59bfe96412724203 sql 64 top:185
+select populate_record(v, hstore('e', null)) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8cc7d203d2d4ac3b
+@a3449ecc1f19149c sql 64 top:186
+select populate_record(v, hstore('c', null)) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 4b57262174183de7
+@356778ee6d5fbfcc sql 87 top:187
+select populate_record(v, hstore('b', 'foo') || hstore('a', '123')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 38693d055fd9547e
+@6c28e2b658e57f3b sql 86 top:188
+select populate_record(v, hstore('b', 'foo') || hstore('e', null)) from testhstore0 v;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 5b624fd6c6828516
+@6be84b2c188c2d88 sql 86 top:189
+select populate_record(v, hstore('b', 'foo') || hstore('e', null)) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 3be7dd1e2acb8196
+@92e8dc30ce400475 sql 49 top:190
+select populate_record(v, '') from testhstore0 v;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex df2aaa033489b45c
+@c1c88e19305a72e0 sql 49 top:191
+select populate_record(v, '') from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2e8cd35f44a13a2f
+@3fb33d346a5d7d36 sql 85 top:192
+select populate_record(null::testhstore1, hstore('c', '3.45') || hstore('a', '123'));
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 44d4b311edfadfb7
+@5b2c38eb7d21d2b0 sql 85 top:193
+select populate_record(null::testhstore1, hstore('c', '3.45') || hstore('e', '123'));
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex bb50de8ffbab8930
+@5becffecbc92089b sql 46 top:194
+select populate_record(null::testhstore0, '');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 077ec60a00f276cb
+@dc233b9731d8e6b3 sql 46 top:195
+select populate_record(null::testhstore1, '');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex bd1c8516ff220857
+@c2aece6ff7584063 sql 51 top:196
+select v #= hstore('c', '3.45') from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 3dbe8f47734a578a
+@9bfc10e93fcd6fe7 sql 51 top:197
+select v #= hstore('d', '3.45') from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 5c50bd6ffc5f8978
+@c8a1468389b263c4 sql 50 top:198
+select v #= hstore('e', '123') from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 8fdbe5aec8c893bf
+@a91a63edb6a91249 sql 49 top:199
+select v #= hstore('c', null) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 16aba688c0848983
+@7abcc9cd7c75d759 sql 49 top:200
+select v #= hstore('e', null) from testhstore0 v;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 9ce77fa5999a9440
+@d74d35042789ad62 sql 49 top:201
+select v #= hstore('e', null) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 9fd9b71260e24ecf
+@351fada2f7e5e4ba sql 74 top:202
+select v #= (hstore('b', 'foo') || hstore('a', '123')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 5a05a0859cbb49ab
+@4f5f3aadad8e81de sql 74 top:203
+select v #= (hstore('b', 'foo') || hstore('e', '123')) from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex a4ec60fed01b7b55
+@2ade7008d9f1af3b sql 41 top:204
+select v #= hstore '' from testhstore0 v;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex c55fa91c9b3b0cbe
+@10c6bac081449dcf sql 41 top:205
+select v #= hstore '' from testhstore1 v;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ebe1da8d3aa46fb6
+@330a93a6df3b8de4 sql 72 top:206
+select null::testhstore1 #= (hstore('c', '3.45') || hstore('a', '123'));
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 8fa97a3d8bfb4367
+@10d13bee0e5a4df4 sql 72 top:207
+select null::testhstore1 #= (hstore('c', '3.45') || hstore('e', '123'));
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex bba13822759b0576
+@ec01a0d29fd122d2 sql 38 top:208
+select null::testhstore0 #= hstore '';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 8616e35dbe3aa119
+@23f015ff712ab71e sql 38 top:209
+select null::testhstore1 #= hstore '';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 0ed33dcee8a380b9
+@c5206a6b726275f7 sql 143 top:210
+select v #= h from testhstore1 v, (values (hstore 'a=>123',1),('b=>foo,c=>3.21',2),('a=>null',3),('e=>123',4),('f=>blah',5)) x(h,i) order by i;
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex bda6080e9b615d1e
+@e654fc623c3494df sql 68 top:211
+select akeys('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>f');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ad868a6e332b28aa
+@ff0f3eda65827028 sql 22 top:212
+select akeys('""=>1');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 454327c4dd6a5e57
+@7fa46f1405ad6c96 sql 17 top:213
+select akeys('');
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 89e57e08ddcbac5e
+@2b407c918b519d4d sql 68 top:214
+select avals('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>f');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 72d1d7dbb2fe33e2
+@2af11dd7cfe4ed63 sql 71 top:215
+select avals('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>NULL');
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 250603040354e703
+@d3ef8ad9be424142 sql 22 top:216
+select avals('""=>1');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 7dcd76956340bfc2
+@9f981793b775a997 sql 17 top:217
+select avals('');
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 76e7da317411b704
+@a751c9986bd87aa5 sql 63 top:218
+select hstore_to_array('aa=>1, cq=>l, b=>g, fg=>NULL'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 87bab15ef2751d6f
+@12e160e47a244855 sql 41 top:219
+select %% 'aa=>1, cq=>l, b=>g, fg=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex af3f0c442bd899b6
+@9067f5960e358614 sql 64 top:220
+select hstore_to_matrix('aa=>1, cq=>l, b=>g, fg=>NULL'::hstore);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 54ca6c520a4cb75f
+@7c4b517f0870d00d sql 41 top:221
+select %# 'aa=>1, cq=>l, b=>g, fg=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 35c4ee1d3f2f39ae
+@e84b92e00f2fe751 sql 75 top:222
+select * from skeys('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>f');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 0c865725d3f16640
+@131d96d8748c1ab0 sql 29 top:223
+select * from skeys('""=>1');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex ea148d51a52f9a66
+@e83b120f7cdfa633 sql 24 top:224
+select * from skeys('');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 68f4a4a9d9417dcb
+@cc09e6e4aab76794 sql 75 top:225
+select * from svals('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>f');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 459cfb673e12a979
+@0c8db171550c30be sql 93 top:226
+select *, svals is null from svals('aa=>1 , b=>2, cq=>3'::hstore || 'cq=>l, b=>g, fg=>NULL');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 20f5d97aa3329c45
+@a4baa5e537c37669 sql 29 top:227
+select * from svals('""=>1');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f1d77d8f2554f14e
+@8af2599453c4736a sql 24 top:228
+select * from svals('');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex af80cff6c1e51201
+@a2659050b56bbb1c sql 47 top:229
+select * from each('aaa=>bq, b=>NULL, ""=>1 ');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 0b7f0d414a3a5654
+@2bf58c5602a4e9c2 sql 47 top:230
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'a=>b';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 4bd22d8b39e9d289
+@369ece4147c1747a sql 56 top:231
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'a=>b, c=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 66362f6b5a6a1f6a
+@b65f61b109f0eecd sql 56 top:232
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'a=>b, g=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ba3a02815976d591
+@3c29e5fd0b80b05f sql 50 top:233
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'g=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 365df05a70c4370e
+@393bdcfff73b92bb sql 47 top:234
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'a=>c';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 96432845916a869b
+@820995bbd579a72f sql 53 top:236
+select 'a=>b, b=>1, c=>NULL'::hstore @> 'a=>b, c=>q';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 33fd3eda4245a0b6
+@76b8fb8ded0289ba sql 35 top:237
+CREATE TABLE testhstore (h hstore);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 99f0997ed0dc4293
+@d8c5141cd5d50cce sql 28 top:238
+COPY  testhstore FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|28
+~lex bbce4a0a38e98cd5
+@d9d11b4e8099db58 sql 56 top:239
+select count(*) from testhstore where h @> 'wait=>NULL';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 9a2b575908b72d2c
+@0a514433e84aa6cc sql 54 top:240
+select count(*) from testhstore where h @> 'wait=>CC';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 2257249bd26740fc
+@43c6f65151cb97f2 sql 65 top:241
+select count(*) from testhstore where h @> 'wait=>CC, public=>t';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b83c34627b3ecc24
+@39703a4f7113dee1 sql 51 top:242
+select count(*) from testhstore where h ? 'public';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex bc03e3cbf1f2ea89
+@5aa73a2d09586afa sql 70 top:243
+select count(*) from testhstore where h ?| ARRAY['public','disabled'];
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e7ac0472f3032f74
+@f9855af82cd0055b sql 70 top:244
+select count(*) from testhstore where h ?& ARRAY['public','disabled'];
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 26d8c37bb2e2beeb
+@dd9266f4108dfaa0 sql 46 top:245
+create index hidx on testhstore using gist(h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|45
+~lex 128c2ee50650a828
+@7a7b6a38aebf0f93 sql 16 top:253
+drop index hidx;
+=ok
+~by pg
+~stmts DROP INDEX|0|15
+~lex ccb55e523f476b7d
+@5c818bea9538919d sql 72 top:254
+create index hidx on testhstore using gist(h gist_hstore_ops(siglen=0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex 55fa17a804d2e688
+@b89b0dfee59b28b2 sql 75 top:255
+create index hidx on testhstore using gist(h gist_hstore_ops(siglen=2025));
+=ok
+~by pg
+~stmts CREATE INDEX|0|74
+~lex 86b6615bef3342e8
+@c726df5fbc9f1b4a sql 75 top:256
+create index hidx on testhstore using gist(h gist_hstore_ops(siglen=2024));
+=ok
+~by pg
+~stmts CREATE INDEX|0|74
+~lex 598309258f538ba6
+@d8e03d21043b5c59 sql 46 top:265
+create index hidx on testhstore using gin (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|45
+~lex 40425d698e23f60d
+@0ac8c867d030b1a6 sql 68 top:273
+select count(*) from (select (each(h)).key from testhstore) as wow ;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex c3a9418641bd2f48
+@ed95f28ad69246ba sql 110 top:274
+select key, count(*) from (select (each(h)).key from testhstore) as wow group by key order by count desc, key;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex edf6e121086c4d5f
+@a41ab35f3e208bc3 sql 41 top:275
+select count(distinct h) from testhstore;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 50231a2521a746f0
+@29245f2dd7f9e68e sql 117 top:277
+select count(*) from (select h from (select * from testhstore union all select * from testhstore) hs group by h) hs2;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 53167d48fd22fde7
+@58557497a7e6a3cf sql 60 top:281
+select distinct * from (values (hstore '' || ''),('')) v(h);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 62c1cf7cee1f585e
+@0314cc95159a4c36 sql 48 top:284
+create index hidx on testhstore using btree (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex f4e693ff7a2a46ad
+@0bb42b05cc3c4493 sql 51 top:286
+select count(*) from testhstore where h #># 'p=>1';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 29b0be7ef9e18e44
+@da61dcc5f54a9c1e sql 86 top:287
+select count(*) from testhstore where h = 'pos=>98, line=>371, node=>CBA, indexed=>t';
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 9a4fcfa4bea0275e
+@32cfa1d8e7f89fcb sql 105 top:288
+select hstore_to_json('"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 31fc30b1db5a1f82
+@234ee1864ba94413 sql 112 top:289
+select cast( hstore  '"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4' as json);
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex eb39c1ccafb8ec9c
+@3bb37a2b94fedb25 sql 129 top:290
+select hstore_to_json_loose('"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4, h=> "2016-01-01"');
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 7e298cbb864771eb
+@29da9fcbb7a97cc6 sql 106 top:291
+select hstore_to_jsonb('"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 09eea3536b4f5c93
+@45734cf5106728eb sql 113 top:292
+select cast( hstore  '"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4' as jsonb);
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex ae2edc79f14e775a
+@a0f8153ada3deb04 sql 130 top:293
+select hstore_to_jsonb_loose('"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4, h=> "2016-01-01"');
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex ff71d5b046e1c4ea
+@e5501e833384ddb8 sql 48 top:294
+create table test_json_agg (f1 text, f2 hstore);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex e4d89f14788cb371
+@151c60abd6048543 sql 229 top:295
+insert into test_json_agg values ('rec1','"a key" =>1, b => t, c => null, d=> 12345, e => 012345, f=> 1.234, g=> 2.345e+4'),
+       ('rec2','"a key" =>2, b => f, c => "null", d=> -12345, e => 012345.6, f=> -1.234, g=> 0.345e-4');
+=ok
+~by pg
+~stmts INSERT|0|228
+~lex 657327a4ec1ded7e
+@44608eefaeccacb3 sql 40 top:296
+select json_agg(q) from test_json_agg q;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 6e593085e70966a8
+@27f7c30fa959ab10 sql 89 top:297
+select json_agg(q) from (select f1, hstore_to_json_loose(f2) as f2 from test_json_agg) q;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 0c639c3be8f1e282
+@8877632315b948ff sql 41 top:298
+insert into test_json_agg default values;
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex adef4501492c3e5e
+@4eead07988e008b6 sql 63 top:299
+select f2['d'], f2['x'] is null as x_isnull from test_json_agg;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex a0711e889e2a5c95
+@522f60e19c5c701e sql 39 top:300
+select f2['d']['e'] from test_json_agg;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6979e05538a2daab
+@055325765b0117f9 sql 38 top:301
+select f2['d':'e'] from test_json_agg;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex cfcb3549a6708dcd
+@efb5ad01e8735a57 sql 62 top:302
+update test_json_agg set f2['d'] = f2['e'], f2['x'] = 'xyzzy';
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 135b22d2f47313ab
+@c9d2d8306618c131 sql 29 top:303
+select f2 from test_json_agg;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex bb6c020342bef54b
+@9f2399a5b0bbfcac sql 95 top:304
+do $$ declare h hstore;
+begin h['a'] := 'b'; raise notice 'h = %, h[a] = %', h, h['a']; end $$;
+=ok
+~by pg
+~stmts DO|0|94
+~lex 53f51c8c80c3f6a5
+@fde90125ef254c5c assign1 13 nested:306
+h['a'] := 'b'
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex b8fbd0676ebf0ff8
+@d778a106dd710d17 expr 1 nested:307
+h
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 9b1e11ee64d5472d
+@709d26d49dd8cc65 expr 6 nested:308
+h['a']
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 0474383a163ae98a
+@709d11fbf102e262 sql 428 top:312
+SELECT v as value, hstore_hash(v)::bit(32) as standard,
+       hstore_hash_extended(v, 0)::bit(32) as extended0,
+       hstore_hash_extended(v, 1)::bit(32) as extended1
+FROM   (VALUES (NULL::hstore), (''), ('"a key" =>1'), ('c => null'),
+       ('e => 012345'), ('g => 2.345e+4')) x(v)
+WHERE  hstore_hash(v)::bit(32) != hstore_hash_extended(v, 0)::bit(32)
+       OR hstore_hash(v)::bit(32) = hstore_hash_extended(v, 1)::bit(32);
+=ok
+~by pg
+~stmts SELECT|0|427
+~lex 4f1bd54af9d9bf07

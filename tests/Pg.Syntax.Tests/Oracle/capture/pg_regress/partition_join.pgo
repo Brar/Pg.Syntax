@@ -1,0 +1,3112 @@
+#pgo v1 source=capture:pg_regress/partition_join
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e9663abbe977e5cd sql 38 top:1
+SET enable_partitionwise_join to true;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 15f14e49af378e93
+@557603947485c1e3 sql 66 top:2
+CREATE TABLE prt1 (a int, b int, c varchar) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 1c68fa7b06122fa9
+@67418676d3bdc969 sql 68 top:3
+CREATE TABLE prt1_p1 PARTITION OF prt1 FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 2cf7f7ec0b13eb3e
+@ce342342ede83bad sql 70 top:4
+CREATE TABLE prt1_p3 PARTITION OF prt1 FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex c4fbc5992d477ced
+@98d1820f9f5138c3 sql 70 top:5
+CREATE TABLE prt1_p2 PARTITION OF prt1 FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 47a617af7e2d0267
+@917833727272e7aa sql 103 top:6
+INSERT INTO prt1 SELECT i, i % 25, to_char(i, 'FM0000') FROM generate_series(0, 599) i WHERE i % 2 = 0;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 25fe7dacf5b2c244
+@2671b591ca1d689e sql 38 top:7
+CREATE INDEX iprt1_p1_a on prt1_p1(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex 4ee9e00149e82576
+@35579b3a864c96e9 sql 38 top:8
+CREATE INDEX iprt1_p2_a on prt1_p2(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex 555e436d38538b18
+@7e677de4a197c6da sql 38 top:9
+CREATE INDEX iprt1_p3_a on prt1_p3(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex c096ea1dcc6be942
+@53f2129353a2759e sql 13 top:10
+ANALYZE prt1;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 66393a4747a0ea51
+@cec3fbaac97a25c9 sql 66 top:11
+CREATE TABLE prt2 (a int, b int, c varchar) PARTITION BY RANGE(b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex ce7cd7da1457bcd8
+@f70b56c76002726c sql 68 top:12
+CREATE TABLE prt2_p1 PARTITION OF prt2 FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex c4f35533f4ef0df9
+@debfcc0ee02df578 sql 70 top:13
+CREATE TABLE prt2_p2 PARTITION OF prt2 FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 6fcbca119f856c9d
+@1cd27481299ca0d7 sql 70 top:14
+CREATE TABLE prt2_p3 PARTITION OF prt2 FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 4bc6e7f6bab19f2e
+@14685547b63f2ff5 sql 103 top:15
+INSERT INTO prt2 SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(0, 599) i WHERE i % 3 = 0;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 6fba91b38c9d6917
+@25fc5e72d7e24b9d sql 38 top:16
+CREATE INDEX iprt2_p1_b on prt2_p1(b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex 60d57313650ccbc5
+@e76729e91ae55a9d sql 38 top:17
+CREATE INDEX iprt2_p2_b on prt2_p2(b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex 2ad8e6e197ab8c73
+@ed898b2ec3c665df sql 38 top:18
+CREATE INDEX iprt2_p3_b on prt2_p3(b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|37
+~lex 230e74a54ec72831
+@6662420936d7abdf sql 13 top:19
+ANALYZE prt2;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex da9bbf338c3acb3a
+@ca9f1665ac61b65b sql 123 top:20
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.b AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex eca70e7deac99668
+@6ebe3441bdb5609a sql 103 top:21
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.b AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex b1ba412396c84950
+@9205f52ae120d995 sql 35 top:23
+SET LOCAL enable_mergejoin = false;
+=ok
+~by pg
+~stmts SET|0|34
+~lex dceb0fb8819e3bfe
+@5f2f37396cd73eeb sql 126 top:24
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.a AND t1.a = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 3d228a050ab7c34f
+@c2f4d344a7f2df26 sql 106 top:25
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.a AND t1.a = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex d70d85a04c189abc
+@e3e4b8b831ad50ef sql 119 top:27
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM prt1 t1
+  LEFT JOIN prt1 t2 ON t1.a = t2.a
+  LEFT JOIN prt1 t3 ON t2.a = t3.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex e160c2be3ca8a158
+@78ff1c1b6449a2d8 sql 99 top:28
+SELECT COUNT(*) FROM prt1 t1
+  LEFT JOIN prt1 t2 ON t1.a = t2.a
+  LEFT JOIN prt1 t3 ON t2.a = t3.a;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 3053481a79336f1a
+@4bee9dc6707809d6 sql 115 top:29
+EXPLAIN (COSTS OFF)
+SELECT t1, t2 FROM prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex ba7ff1836f40a781
+@d420e5058b6cd41e sql 95 top:30
+SELECT t1, t2 FROM prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 25ee42ee369b21d7
+@91870f67a505351c sql 132 top:31
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1 RIGHT JOIN prt2 t2 ON t1.a = t2.b WHERE t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex e8ecd49fda32724f
+@92f8166786ef3f39 sql 112 top:32
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1 RIGHT JOIN prt2 t2 ON t1.a = t2.b WHERE t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 63a668ddb292f801
+@9780250df8a72f94 sql 237 top:33
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT 50 phv, * FROM prt1 WHERE prt1.b = 0) t1 FULL JOIN (SELECT 75 phv, * FROM prt2 WHERE prt2.a = 0) t2 ON (t1.a = t2.b) WHERE t1.phv = t1.a OR t2.phv = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|236
+~lex 703d59bf3a99ae75
+@9b8820e574e593f8 sql 217 top:34
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT 50 phv, * FROM prt1 WHERE prt1.b = 0) t1 FULL JOIN (SELECT 75 phv, * FROM prt2 WHERE prt2.a = 0) t2 ON (t1.a = t2.b) WHERE t1.phv = t1.a OR t2.phv = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex 692b3d69c09a3597
+@c3c4a9585cde7853 sql 153 top:35
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.b AND t1.a < 450 AND t2.b > 250 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|152
+~lex e3ae186e851796ba
+@4e79dd1bd064aefc sql 133 top:36
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.b AND t1.a < 450 AND t2.b > 250 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 010565750eeade4f
+@6976bb1603128fe2 sql 191 top:37
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a < 450) t1 LEFT JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|190
+~lex c2933d7a7a95600b
+@06decace87d96c3c sql 171 top:38
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a < 450) t1 LEFT JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 38e3fdd1abe8f1fc
+@2afd2d4a859d7675 sql 203 top:39
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a < 450) t1 FULL JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 OR t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|202
+~lex 6756697ded1b08c5
+@718351fe9de67809 sql 183 top:40
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a < 450) t1 FULL JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 OR t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex 2b28297a885d6059
+@333d6516b36e5949 sql 128 top:41
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t2.b FROM prt2 t2 WHERE t2.a = 0) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|127
+~lex ddbf0e38fb48bdee
+@0c706d1e72dbd2c0 sql 108 top:42
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t2.b FROM prt2 t2 WHERE t2.a = 0) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 88002b575ecb48d3
+@e5bbb930757e60d3 sql 142 top:43
+EXPLAIN (COSTS OFF)
+SELECT sum(t1.a), avg(t1.a), sum(t1.b), avg(t1.b) FROM prt1 t1 WHERE NOT EXISTS (SELECT 1 FROM prt2 t2 WHERE t1.a = t2.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex f16b637062a508c2
+@59f140ba42909ef8 sql 122 top:44
+SELECT sum(t1.a), avg(t1.a), sum(t1.b), avg(t1.b) FROM prt1 t1 WHERE NOT EXISTS (SELECT 1 FROM prt2 t2 WHERE t1.a = t2.b);
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 174f4e7d532f7a3a
+@cc179ae58249e8c4 sql 219 top:45
+EXPLAIN (COSTS OFF)
+SELECT * FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t3.a AS t3a, least(t1.a,t2.a,t3.b) FROM prt1 t2 JOIN prt2 t3 ON (t2.a = t3.b)) ss
+			  ON t1.a = ss.t2a WHERE t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|218
+~lex 285eb2f6ad9da971
+@e1636b0fab74d7a7 sql 199 top:46
+SELECT * FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t3.a AS t3a, least(t1.a,t2.a,t3.b) FROM prt1 t2 JOIN prt2 t3 ON (t2.a = t3.b)) ss
+			  ON t1.a = ss.t2a WHERE t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 541a0ef608adff4e
+@8503d88f6f3bf9b4 sql 282 top:47
+EXPLAIN (COSTS OFF)
+SELECT t1.a, ss.t2a, ss.t2c FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t3.a AS t3a, t2.b t2b, t2.c t2c, least(t1.a,t2.a,t3.b) FROM prt1 t2 JOIN prt2 t3 ON (t2.a = t3.b)) ss
+			  ON t1.c = ss.t2c WHERE (t1.b + coalesce(ss.t2b, 0)) = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|281
+~lex f7f7ae80a8184c18
+@df97aa511dfeec83 sql 262 top:48
+SELECT t1.a, ss.t2a, ss.t2c FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t3.a AS t3a, t2.b t2b, t2.c t2c, least(t1.a,t2.a,t3.a) FROM prt1 t2 JOIN prt2 t3 ON (t2.a = t3.b)) ss
+			  ON t1.c = ss.t2c WHERE (t1.b + coalesce(ss.t2b, 0)) = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|261
+~lex 0d0d49f67fe7e033
+@71bd81904cabd8c5 sql 148 top:49
+EXPLAIN (COSTS OFF)
+SELECT * FROM prt1 t1 JOIN LATERAL
+			  (SELECT * FROM prt1 t2 TABLESAMPLE SYSTEM (t1.a) REPEATABLE(t1.b)) s
+			  ON t1.a = s.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 8ae5bcccb9571f14
+@318c25a67e30cac4 sql 151 top:50
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2 t2) s
+			  ON t1.a = s.b WHERE s.t1b = s.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|150
+~lex 29c5c6ec3e65c2b7
+@41a7dba577f98728 sql 131 top:51
+SELECT count(*) FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2 t2) s
+			  ON t1.a = s.b WHERE s.t1b = s.a;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex fd681b99cc2f9f6c
+@62652ccce254e7dd sql 151 top:52
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2 t2) s
+			  ON t1.a = s.b WHERE s.t1b = s.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|150
+~lex 475777f3c2a6201f
+@f135dbd42cccc915 sql 131 top:53
+SELECT count(*) FROM prt1 t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2 t2) s
+			  ON t1.a = s.b WHERE s.t1b = s.b;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 57951b487eab371a
+@2735f83b4b0eb0a0 sql 29 top:55
+SET enable_hashjoin TO false;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 2631a3e03891d7a5
+@48afc69661c8806a sql 138 top:56
+EXPLAIN (COSTS OFF)
+SELECT a, b FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b)
+  WHERE a BETWEEN 490 AND 510
+  GROUP BY 1, 2 ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex 45b562da5cfadeb5
+@c7afa5daa8e809e7 sql 118 top:57
+SELECT a, b FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b)
+  WHERE a BETWEEN 490 AND 510
+  GROUP BY 1, 2 ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 1cdcd9f11a7518f3
+@17f433d9d919a996 sql 30 top:61
+SET enable_mergejoin TO false;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 28bcf26ac49539e6
+@5011370bef559e05 sql 189 top:62
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1 LEFT JOIN
+  (SELECT b, COALESCE(c, 'x') AS c FROM prt2 WHERE a = 0) t2 ON t1.a = t2.b
+  WHERE t1.c = t2.c ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|188
+~lex e0dc1254c3fb450d
+@ca08160a51509286 sql 169 top:63
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1 LEFT JOIN
+  (SELECT b, COALESCE(c, 'x') AS c FROM prt2 WHERE a = 0) t2 ON t1.a = t2.b
+  WHERE t1.c = t2.c ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 21b4e0caff8f148b
+@5aae16c37d8eae41 sql 66 top:64
+CREATE TABLE prt3 (a int, b int, c varchar) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 88dbf2209bcee284
+@800f0a84478aa133 sql 68 top:65
+CREATE TABLE prt3_p1 PARTITION OF prt3 FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 65d68f441b5c3576
+@36147c087de69579 sql 70 top:66
+CREATE TABLE prt3_p2 PARTITION OF prt3 FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 91e461047735c0a0
+@0a37c00618baf853 sql 70 top:67
+CREATE TABLE prt3_p3 PARTITION OF prt3 FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 830221d376693956
+@04001e117bc3c632 sql 129 top:68
+INSERT INTO prt3 SELECT lb + i / 2, i % 25, to_char(i, 'FM0000') FROM generate_series(0, 99) i, (VALUES (0), (250), (500)) v(lb);
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex 19048fbda1a22c16
+@0026576ea37923c6 sql 32 top:69
+CREATE INDEX iprt3_a ON prt3(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|31
+~lex 90b073b63bbca88a
+@769d8e9520662b4a sql 13 top:70
+ANALYZE prt3;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 1c587a62bcc56287
+@5caa0ac2dff0ff15 sql 66 top:71
+CREATE TABLE prt4 (a int, b int, c varchar) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex a23a9b1caa991ce3
+@abfdb4e2914e6de4 sql 68 top:72
+CREATE TABLE prt4_p1 PARTITION OF prt4 FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 3755b1083b7d5fba
+@a81192c48c33369b sql 70 top:73
+CREATE TABLE prt4_p2 PARTITION OF prt4 FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex f5d831744d24f7d0
+@2f6963a8db77f5e7 sql 70 top:74
+CREATE TABLE prt4_p3 PARTITION OF prt4 FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 8be6697308e13d93
+@01ae1da7df704bfd sql 134 top:75
+INSERT INTO prt4 SELECT lb + i / 5, i % 25, to_char(i % 5, 'FM0000') FROM generate_series(0, 249) i, (VALUES (0), (250), (500)) v(lb);
+=ok
+~by pg
+~stmts INSERT|0|133
+~lex a6d7acb2bae7553a
+@70028de2c6e07cd9 sql 37 top:76
+CREATE INDEX iprt4_c_a ON prt4(c, a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex eea934e1386f6fa0
+@ee26ef29c93993c7 sql 13 top:77
+ANALYZE prt4;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 0bcb01cd51170f9e
+@564e880146f251c3 sql 254 top:78
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM prt4 t1 LEFT JOIN
+  (SELECT t3.a, COALESCE(t3.c, t4.c) AS c FROM prt3 t3 JOIN prt1 t4 ON t3.a = t4.a
+   WHERE t4.b = 0) t2 ON t1.a = t2.a
+  WHERE t1.c = t2.c AND t2.a IS NOT NULL ORDER BY t1.a, t1.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|253
+~lex 8ad1c455819ed221
+@2e32424ef4296620 sql 234 top:79
+SELECT t1.a, t1.c, t2.a, t2.c FROM prt4 t1 LEFT JOIN
+  (SELECT t3.a, COALESCE(t3.c, t4.c) AS c FROM prt3 t3 JOIN prt1 t4 ON t3.a = t4.a
+   WHERE t4.b = 0) t2 ON t1.a = t2.a
+  WHERE t1.c = t2.c AND t2.a IS NOT NULL ORDER BY t1.a, t1.c;
+=ok
+~by pg
+~stmts SELECT|0|233
+~lex b247e792dfeb8df1
+@67eb538edfa72214 sql 198 top:83
+EXPLAIN (COSTS OFF)
+SELECT s.x + 0 FROM prt1 t0 LEFT JOIN
+  (SELECT t1.a, COALESCE(t2.a, t1.b) AS x FROM prt1 t1 JOIN prt2 t2 ON t1.a = t2.b) s
+  ON true WHERE s.a = s.x + 0 AND t0.a = 0 ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|197
+~lex 5e0632b92bf55226
+@5918099fafc5bd8b sql 178 top:84
+SELECT s.x + 0 FROM prt1 t0 LEFT JOIN
+  (SELECT t1.a, COALESCE(t2.a, t1.b) AS x FROM prt1 t1 JOIN prt2 t2 ON t1.a = t2.b) s
+  ON true WHERE s.a = s.x + 0 AND t0.a = 0 ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 8c58afdf57ac1012
+@9fbf593b17afa50a sql 212 top:86
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t3.c, t5.f1 FROM prt4 t1 JOIN prt3 t2 ON t1.a = t2.a
+  JOIN prt1 t3 ON t2.a = t3.a, int4_tbl t5
+  WHERE t1.c = COALESCE(t3.c, t5.f1::text) AND t3.b = 0 ORDER BY t1.a, t5.f1;
+=ok
+~by pg
+~stmts EXPLAIN|0|211
+~lex 03984428f393f9bc
+@47fce2b570260590 sql 192 top:87
+SELECT t1.a, t1.c, t3.c, t5.f1 FROM prt4 t1 JOIN prt3 t2 ON t1.a = t2.a
+  JOIN prt1 t3 ON t2.a = t3.a, int4_tbl t5
+  WHERE t1.c = COALESCE(t3.c, t5.f1::text) AND t3.b = 0 ORDER BY t1.a, t5.f1;
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex 0e3e53ad2b612387
+@d4f3520c87fd6ea8 sql 108 top:92
+EXPLAIN (COSTS OFF)
+SELECT * FROM prt1 t1 JOIN prt1 t2 ON t1.a = t2.a WHERE t1.a IN (SELECT a FROM prt1 t3);
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex 5ca1f2c8383be118
+@6111e3856198246f sql 74 top:93
+CREATE TABLE prt1_e (a int, b int, c int) PARTITION BY RANGE(((a + b)/2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex a640a60a4cdd225d
+@a73123fa929e9259 sql 72 top:94
+CREATE TABLE prt1_e_p1 PARTITION OF prt1_e FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 043c69349eeb58b2
+@85087a85c889a9c7 sql 74 top:95
+CREATE TABLE prt1_e_p2 PARTITION OF prt1_e FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex fb036d42aaad9f71
+@1bf5db7d4db285e8 sql 74 top:96
+CREATE TABLE prt1_e_p3 PARTITION OF prt1_e FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 038928934709e752
+@cb76ca82742aa0cf sql 73 top:97
+INSERT INTO prt1_e SELECT i, i, i % 25 FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex c5e8ea40cb79bef9
+@8426441f5e43fa37 sql 52 top:98
+CREATE INDEX iprt1_e_p1_ab2 on prt1_e_p1(((a+b)/2));
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex da690bd8834a8243
+@5af9e18ab59fb684 sql 52 top:99
+CREATE INDEX iprt1_e_p2_ab2 on prt1_e_p2(((a+b)/2));
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex bcaedfcdc78394c4
+@b1b644adc842fc37 sql 52 top:100
+CREATE INDEX iprt1_e_p3_ab2 on prt1_e_p3(((a+b)/2));
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex 3e3d1ab366e6dbfa
+@a63bc931f60d5e14 sql 15 top:101
+ANALYZE prt1_e;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 0074e7a9238092e6
+@eec79e5a87c6715d sql 74 top:102
+CREATE TABLE prt2_e (a int, b int, c int) PARTITION BY RANGE(((b + a)/2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 5fb136e377f66be6
+@70d9ab759121e2c9 sql 72 top:103
+CREATE TABLE prt2_e_p1 PARTITION OF prt2_e FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex a67ddc9ad899ba95
+@6997ba6fd9eb2662 sql 74 top:104
+CREATE TABLE prt2_e_p2 PARTITION OF prt2_e FOR VALUES FROM (250) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 871233c317ecd176
+@f75b5cdfbf42258a sql 74 top:105
+CREATE TABLE prt2_e_p3 PARTITION OF prt2_e FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 212fe9c2504a9f49
+@24b61349ba5cedd8 sql 73 top:106
+INSERT INTO prt2_e SELECT i, i, i % 25 FROM generate_series(0, 599, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 9479b6ddaafc0629
+@ee7d1d17ec49dfb5 sql 15 top:107
+ANALYZE prt2_e;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex f255acdedc937a79
+@5ace375530fa5ff2 sql 149 top:108
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_e t1, prt2_e t2 WHERE (t1.a + t1.b)/2 = (t2.b + t2.a)/2 AND t1.c = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex f296a1e86e8c160e
+@6fbdb14885925996 sql 129 top:109
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_e t1, prt2_e t2 WHERE (t1.a + t1.b)/2 = (t2.b + t2.a)/2 AND t1.c = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex df1f6bbab6b2b265
+@444868b3eb08d96a sql 180 top:110
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM prt1 t1, prt2 t2, prt1_e t3 WHERE t1.a = t2.b AND t1.a = (t3.a + t3.b)/2 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|179
+~lex e466566bc1a852eb
+@d867ac06165a9fbd sql 160 top:111
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM prt1 t1, prt2 t2, prt1_e t3 WHERE t1.a = t2.b AND t1.a = (t3.a + t3.b)/2 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 862eeae681ef87ab
+@a05530ad48927745 sql 213 top:112
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM (prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b) LEFT JOIN prt1_e t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t1.b = 0 ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|212
+~lex 92e94d104df695ab
+@b72884f1ff750eed sql 193 top:113
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM (prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b) LEFT JOIN prt1_e t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t1.b = 0 ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex f892153776488a43
+@16d554cae91ba24b sql 214 top:114
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM (prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b) RIGHT JOIN prt1_e t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t3.c = 0 ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|213
+~lex 26c2420d492ced20
+@8daa62870295c449 sql 194 top:115
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a + t3.b, t3.c FROM (prt1 t1 LEFT JOIN prt2 t2 ON t1.a = t2.b) RIGHT JOIN prt1_e t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t3.c = 0 ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex b40ded3c22301264
+@b170cc2ba2afb71a sql 150 top:116
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b) FULL JOIN prt2 p3(b,a,c) USING (a, b)
+  WHERE a BETWEEN 490 AND 510;
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex 464b93829704f0d2
+@4a6d570a44257258 sql 130 top:117
+SELECT COUNT(*) FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b) FULL JOIN prt2 p3(b,a,c) USING (a, b)
+  WHERE a BETWEEN 490 AND 510;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 893a4a4764283db5
+@900a37ed56c3547e sql 189 top:118
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b) FULL JOIN prt2 p3(b,a,c) USING (a, b) FULL JOIN prt1 p4 (a,b,c) USING (a, b)
+  WHERE a BETWEEN 490 AND 510;
+=ok
+~by pg
+~stmts EXPLAIN|0|188
+~lex 0725ce06da15e195
+@eea12de882159f02 sql 169 top:119
+SELECT COUNT(*) FROM prt1 FULL JOIN prt2 p2(b,a,c) USING(a,b) FULL JOIN prt2 p3(b,a,c) USING (a, b) FULL JOIN prt1 p4 (a,b,c) USING (a, b)
+  WHERE a BETWEEN 490 AND 510;
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 2e3df5e65240a7f9
+@527460b231d93f2c sql 396 top:120
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.phv, t2.b, t2.phv, t3.a + t3.b, t3.phv FROM ((SELECT 50 phv, * FROM prt1 WHERE prt1.b = 0) t1 FULL JOIN (SELECT 75 phv, * FROM prt2 WHERE prt2.a = 0) t2 ON (t1.a = t2.b)) FULL JOIN (SELECT 50 phv, * FROM prt1_e WHERE prt1_e.c = 0) t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t1.a = t1.phv OR t2.b = t2.phv OR (t3.a + t3.b)/2 = t3.phv ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|395
+~lex 282eadc3ed01f070
+@37eaa0e3c21ffd83 sql 376 top:121
+SELECT t1.a, t1.phv, t2.b, t2.phv, t3.a + t3.b, t3.phv FROM ((SELECT 50 phv, * FROM prt1 WHERE prt1.b = 0) t1 FULL JOIN (SELECT 75 phv, * FROM prt2 WHERE prt2.a = 0) t2 ON (t1.a = t2.b)) FULL JOIN (SELECT 50 phv, * FROM prt1_e WHERE prt1_e.c = 0) t3 ON (t1.a = (t3.a + t3.b)/2) WHERE t1.a = t1.phv OR t2.b = t2.phv OR (t3.a + t3.b)/2 = t3.phv ORDER BY t1.a, t2.b, t3.a + t3.b;
+=ok
+~by pg
+~stmts SELECT|0|375
+~lex 9023b379b57a3a2d
+@3edd7dcb4726d26e sql 166 top:122
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1, prt1_e t2 WHERE t1.a = 0 AND t1.b = (t2.a + t2.b)/2) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex b0a40e9abfcb73f4
+@061baab1eb620aea sql 146 top:123
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1, prt1_e t2 WHERE t1.a = 0 AND t1.b = (t2.a + t2.b)/2) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 3a0d50a9a9e10507
+@051925c16a118f1b sql 182 top:124
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1 WHERE t1.b IN (SELECT (t1.a + t1.b)/2 FROM prt1_e t1 WHERE t1.c = 0)) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex 1f88d8d93b9c122a
+@f48aa6959426bec2 sql 162 top:125
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1 WHERE t1.b IN (SELECT (t1.a + t1.b)/2 FROM prt1_e t1 WHERE t1.c = 0)) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 28dab3083efc18a5
+@9f04f446364e0027 sql 27 top:127
+SET enable_nestloop TO off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 43131b146bd9e3d5
+@73ef48651656af31 sql 169 top:128
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1 WHERE t1.b IN (SELECT (t1.a + t1.b)/2 FROM prt1_e t1 WHERE t1.c = 0)) ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|168
+~lex b1ac7d25777ba2df
+@4847acc94b2416f7 sql 149 top:129
+SELECT t1.* FROM prt1 t1 WHERE t1.a IN (SELECT t1.b FROM prt2 t1 WHERE t1.b IN (SELECT (t1.a + t1.b)/2 FROM prt1_e t1 WHERE t1.c = 0)) ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 8474a771e3fd350f
+@7afeb2f51c6775fa sql 179 top:132
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t2.b FROM (SELECT * FROM prt1 WHERE a < 450) t1 LEFT JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|178
+~lex c2476f52eb44774d
+@04ade83b083a7bcc sql 159 top:133
+SELECT t1.a, t2.b FROM (SELECT * FROM prt1 WHERE a < 450) t1 LEFT JOIN (SELECT * FROM prt2 WHERE b > 250) t2 ON t1.a = t2.b WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 6417265808940715
+@253f8f4696269d67 sql 116 top:134
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t2.b FROM prt1 t1, prt2 t2 WHERE t1::text = t2::text AND t1.a = t2.b ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 170ef252cfec9bd3
+@3f3178ab354dfc56 sql 96 top:135
+SELECT t1.a, t2.b FROM prt1 t1, prt2 t2 WHERE t1::text = t2::text AND t1.a = t2.b ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 57811cb051ec3d21
+@741cc2d25f12e272 sql 77 top:138
+CREATE TABLE prt1_m (a int, b int, c int) PARTITION BY RANGE(a, ((a + b)/2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 01edfd81c137fbb2
+@581c369bb1bb550b sql 80 top:139
+CREATE TABLE prt1_m_p1 PARTITION OF prt1_m FOR VALUES FROM (0, 0) TO (250, 250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 65913e9ce1dff7e0
+@9afd3882bcf37565 sql 84 top:140
+CREATE TABLE prt1_m_p2 PARTITION OF prt1_m FOR VALUES FROM (250, 250) TO (500, 500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex f4606d8346ab7d7e
+@61e9f26c8ba7c02c sql 84 top:141
+CREATE TABLE prt1_m_p3 PARTITION OF prt1_m FOR VALUES FROM (500, 500) TO (600, 600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 93003e6a54db1b32
+@eec3418002c2f316 sql 73 top:142
+INSERT INTO prt1_m SELECT i, i, i % 25 FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 99973647965d27cd
+@2c615db1f923c42e sql 15 top:143
+ANALYZE prt1_m;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex fccd8d09552f4173
+@2df31a0a21b2fae7 sql 77 top:144
+CREATE TABLE prt2_m (a int, b int, c int) PARTITION BY RANGE(((b + a)/2), b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 0b652e234f417539
+@ad71e9a1b9fdb1bb sql 80 top:145
+CREATE TABLE prt2_m_p1 PARTITION OF prt2_m FOR VALUES FROM (0, 0) TO (250, 250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 181c9025c8de1263
+@e27f19c6175be96e sql 84 top:146
+CREATE TABLE prt2_m_p2 PARTITION OF prt2_m FOR VALUES FROM (250, 250) TO (500, 500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 3b0f85acbf2847bc
+@8acccf7b75dcc9f8 sql 84 top:147
+CREATE TABLE prt2_m_p3 PARTITION OF prt2_m FOR VALUES FROM (500, 500) TO (600, 600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 0637a3bd606f3f47
+@f8bfd4b9e1d6b0c0 sql 73 top:148
+INSERT INTO prt2_m SELECT i, i, i % 25 FROM generate_series(0, 599, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 118e1a7e6d71af81
+@118ab4edc1948cd7 sql 15 top:149
+ANALYZE prt2_m;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 3e6e52b76f7e6ca4
+@1a33b65a394d655a sql 230 top:150
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1_m WHERE prt1_m.c = 0) t1 FULL JOIN (SELECT * FROM prt2_m WHERE prt2_m.c = 0) t2 ON (t1.a = (t2.b + t2.a)/2 AND t2.b = (t1.a + t1.b)/2) ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|229
+~lex ca02c7572accee38
+@bb5eb540374d6e2b sql 210 top:151
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1_m WHERE prt1_m.c = 0) t1 FULL JOIN (SELECT * FROM prt2_m WHERE prt2_m.c = 0) t2 ON (t1.a = (t2.b + t2.a)/2 AND t2.b = (t1.a + t1.b)/2) ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|209
+~lex 9ce11622abd67be6
+@a1fc99220fbbe21a sql 62 top:152
+CREATE TABLE plt1 (a int, b int, c text) PARTITION BY LIST(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 4e041242110d8f6b
+@f6a20c0e4bb2b8d2 sql 86 top:153
+CREATE TABLE plt1_p1 PARTITION OF plt1 FOR VALUES IN ('0000', '0003', '0004', '0010');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 97a60de1f8cbd5be
+@7aac0169cc4b2e33 sql 86 top:154
+CREATE TABLE plt1_p2 PARTITION OF plt1 FOR VALUES IN ('0001', '0005', '0002', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 1d28ddb24cfbc8c6
+@e38028049a5fbd75 sql 86 top:155
+CREATE TABLE plt1_p3 PARTITION OF plt1 FOR VALUES IN ('0006', '0007', '0008', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 990e2a2c74d401c8
+@7b9d9bd241ee73ee sql 88 top:156
+INSERT INTO plt1 SELECT i, i, to_char(i/50, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex 5431db48083391c2
+@dc112cb9c43566c4 sql 13 top:157
+ANALYZE plt1;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 5f22552b77d79313
+@6003c219d4111ed9 sql 62 top:158
+CREATE TABLE plt2 (a int, b int, c text) PARTITION BY LIST(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex aad8a0c3ce6cc6fd
+@d36356e713e652cb sql 86 top:159
+CREATE TABLE plt2_p1 PARTITION OF plt2 FOR VALUES IN ('0000', '0003', '0004', '0010');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 7a17e97851decfa5
+@d5b2641f4f033c8d sql 86 top:160
+CREATE TABLE plt2_p2 PARTITION OF plt2 FOR VALUES IN ('0001', '0005', '0002', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 6e06a31fdec325d0
+@504edca3f56323d0 sql 86 top:161
+CREATE TABLE plt2_p3 PARTITION OF plt2 FOR VALUES IN ('0006', '0007', '0008', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 0c76aea2fa91ed0a
+@9788b6e1ae6a73c3 sql 88 top:162
+INSERT INTO plt2 SELECT i, i, to_char(i/50, 'FM0000') FROM generate_series(0, 599, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex e73203b173d35df1
+@9f3c42409f2ab9b4 sql 13 top:163
+ANALYZE plt2;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex a8dfe910d7b76860
+@232efcba0852733c sql 76 top:164
+CREATE TABLE plt1_e (a int, b int, c text) PARTITION BY LIST(ltrim(c, 'A'));
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 079e1b4b5089a614
+@e537d610a385d068 sql 90 top:165
+CREATE TABLE plt1_e_p1 PARTITION OF plt1_e FOR VALUES IN ('0000', '0003', '0004', '0010');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex ca8fd8d2f6331554
+@229ef2d90b12c826 sql 90 top:166
+CREATE TABLE plt1_e_p2 PARTITION OF plt1_e FOR VALUES IN ('0001', '0005', '0002', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 2b0cad413c167ea6
+@bc7c652e83dea11d sql 90 top:167
+CREATE TABLE plt1_e_p3 PARTITION OF plt1_e FOR VALUES IN ('0006', '0007', '0008', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 985d701fb37c37f7
+@fca2c31750218ec1 sql 97 top:168
+INSERT INTO plt1_e SELECT i, i, 'A' || to_char(i/50, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex bc0fcbef9dec9b53
+@d43a6d3ede957ebe sql 15 top:169
+ANALYZE plt1_e;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 98861e3a71ccebde
+@fe34a00fc2a1db77 sql 231 top:170
+EXPLAIN (COSTS OFF)
+SELECT avg(t1.a), avg(t2.b), avg(t3.a + t3.b), t1.c, t2.c, t3.c FROM plt1 t1, plt2 t2, plt1_e t3 WHERE t1.b = t2.b AND t1.c = t2.c AND ltrim(t3.c, 'A') = t1.c GROUP BY t1.c, t2.c, t3.c ORDER BY t1.c, t2.c, t3.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|230
+~lex a7d8fdd345b52478
+@de322042f8e52c75 sql 211 top:171
+SELECT avg(t1.a), avg(t2.b), avg(t3.a + t3.b), t1.c, t2.c, t3.c FROM plt1 t1, plt2 t2, plt1_e t3 WHERE t1.b = t2.b AND t1.c = t2.c AND ltrim(t3.c, 'A') = t1.c GROUP BY t1.c, t2.c, t3.c ORDER BY t1.c, t2.c, t3.c;
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 06acfe754137e6aa
+@b5ee770e43b347b3 sql 116 top:172
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt2 t2 WHERE t1.a = t2.b AND t1.a = 1 AND t1.a = 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 65584160d129731a
+@a9dbc439307a51ae sql 134 top:173
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a = 1 AND a = 2) t1 LEFT JOIN prt2 t2 ON t1.a = t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex c07c566bfdc06584
+@4c1506df4f947729 sql 162 top:174
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a = 1 AND a = 2) t1 RIGHT JOIN prt2 t2 ON t1.a = t2.b, prt1 t3 WHERE t2.b = t3.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|161
+~lex d8f96560b5a3769b
+@458ecec321d1c884 sql 169 top:175
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1 WHERE a = 1 AND a = 2) t1 FULL JOIN prt2 t2 ON t1.a = t2.b WHERE t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|168
+~lex c43d1c6d766c2375
+@9dc77bbd660ef376 sql 62 top:176
+CREATE TABLE pht1 (a int, b int, c text) PARTITION BY HASH(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 859dacb7f84a45f3
+@e593b3144767d69d sql 80 top:177
+CREATE TABLE pht1_p1 PARTITION OF pht1 FOR VALUES WITH (MODULUS 3, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 90ffd6ac9f58589e
+@f6bd766a939312fe sql 80 top:178
+CREATE TABLE pht1_p2 PARTITION OF pht1 FOR VALUES WITH (MODULUS 3, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 28eb7ce291f44f28
+@494a425677ac2c37 sql 80 top:179
+CREATE TABLE pht1_p3 PARTITION OF pht1 FOR VALUES WITH (MODULUS 3, REMAINDER 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 7028b6fd78cb3ddf
+@ccbb154f193cd739 sql 88 top:180
+INSERT INTO pht1 SELECT i, i, to_char(i/50, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex ba1df3a617f12aff
+@5c543e3862ae375e sql 13 top:181
+ANALYZE pht1;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex c4f9bf8c85800319
+@df0deee974bb5e33 sql 62 top:182
+CREATE TABLE pht2 (a int, b int, c text) PARTITION BY HASH(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 7d1cfc2500092276
+@2899a1eae540095c sql 80 top:183
+CREATE TABLE pht2_p1 PARTITION OF pht2 FOR VALUES WITH (MODULUS 3, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 5c699c35ba71eefb
+@9608ad4b241e55b0 sql 80 top:184
+CREATE TABLE pht2_p2 PARTITION OF pht2 FOR VALUES WITH (MODULUS 3, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex c419c4384834070c
+@3d1ca1cd90076c66 sql 80 top:185
+CREATE TABLE pht2_p3 PARTITION OF pht2 FOR VALUES WITH (MODULUS 3, REMAINDER 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 058f3fce2b4987ad
+@425355d647cb3119 sql 88 top:186
+INSERT INTO pht2 SELECT i, i, to_char(i/50, 'FM0000') FROM generate_series(0, 599, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex b82c216db72204b4
+@6e59af24927b51d5 sql 13 top:187
+ANALYZE pht2;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 074a6311aba5b739
+@0885929ad5a57bdc sql 76 top:188
+CREATE TABLE pht1_e (a int, b int, c text) PARTITION BY HASH(ltrim(c, 'A'));
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex bd6e24826c0f9715
+@1448f9d7df968440 sql 84 top:189
+CREATE TABLE pht1_e_p1 PARTITION OF pht1_e FOR VALUES WITH (MODULUS 3, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 19cd14112d045d41
+@9c44a5c3c434801c sql 84 top:190
+CREATE TABLE pht1_e_p2 PARTITION OF pht1_e FOR VALUES WITH (MODULUS 3, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 9803b4b7c42414cc
+@f8e13182844fe4f5 sql 84 top:191
+CREATE TABLE pht1_e_p3 PARTITION OF pht1_e FOR VALUES WITH (MODULUS 3, REMAINDER 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 5df4681596f2125c
+@81223193a627b1a2 sql 97 top:192
+INSERT INTO pht1_e SELECT i, i, 'A' || to_char(i/50, 'FM0000') FROM generate_series(0, 299, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex 11518f62bba43791
+@0e4a56b714f6d69b sql 15 top:193
+ANALYZE pht1_e;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 005f546e3c52cec8
+@e262ea0b9b13c1cc sql 231 top:194
+EXPLAIN (COSTS OFF)
+SELECT avg(t1.a), avg(t2.b), avg(t3.a + t3.b), t1.c, t2.c, t3.c FROM pht1 t1, pht2 t2, pht1_e t3 WHERE t1.b = t2.b AND t1.c = t2.c AND ltrim(t3.c, 'A') = t1.c GROUP BY t1.c, t2.c, t3.c ORDER BY t1.c, t2.c, t3.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|230
+~lex 5aa19346921c5ec1
+@75a6f29fff2b5294 sql 211 top:195
+SELECT avg(t1.a), avg(t2.b), avg(t3.a + t3.b), t1.c, t2.c, t3.c FROM pht1 t1, pht2 t2, pht1_e t3 WHERE t1.b = t2.b AND t1.c = t2.c AND ltrim(t3.c, 'A') = t1.c GROUP BY t1.c, t2.c, t3.c ORDER BY t1.c, t2.c, t3.c;
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex bcbf7b762707e411
+@dcd5a4db7796439b sql 42 top:196
+ALTER TABLE prt1 DETACH PARTITION prt1_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 1544148ace6a0929
+@b87842b5b575f818 sql 50 top:197
+ALTER TABLE prt1 ATTACH PARTITION prt1_p3 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 45e8df6e2bd7a6e3
+@01fc538f6d7eb854 sql 42 top:199
+ALTER TABLE prt2 DETACH PARTITION prt2_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 8da17f35d21bb384
+@2f4526da94b4d26f sql 50 top:200
+ALTER TABLE prt2 ATTACH PARTITION prt2_p3 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex f20fded6b424183e
+@8199bafdf850ecd7 sql 42 top:203
+ALTER TABLE plt1 DETACH PARTITION plt1_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 9aac5b1af9f06be9
+@43fba168e423f6a1 sql 50 top:204
+ALTER TABLE plt1 ATTACH PARTITION plt1_p3 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex edbf6d9dce5dd6d2
+@26e88150102e030c sql 42 top:206
+ALTER TABLE plt2 DETACH PARTITION plt2_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex b537844d3aa65d55
+@d8d6c972f4484e66 sql 50 top:207
+ALTER TABLE plt2 ATTACH PARTITION plt2_p3 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 668563be0997afef
+@b19474b75129130d sql 167 top:209
+EXPLAIN (COSTS OFF)
+SELECT avg(t1.a), avg(t2.b), t1.c, t2.c FROM plt1 t1 RIGHT JOIN plt2 t2 ON t1.c = t2.c WHERE t1.a % 25 = 0 GROUP BY t1.c, t2.c ORDER BY t1.c, t2.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex df33544fad0703cf
+@eb92f9519b117037 sql 68 top:210
+CREATE TABLE prt1_l (a int, b int, c varchar) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 31b43c13d8cad180
+@1677f3999410378b sql 72 top:211
+CREATE TABLE prt1_l_p1 PARTITION OF prt1_l FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex bbe80b0eae3f6a7c
+@b1070bf5c5c84fad sql 96 top:212
+CREATE TABLE prt1_l_p2 PARTITION OF prt1_l FOR VALUES FROM (250) TO (500) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|95
+~lex 4dcd8c9b66303868
+@4eed71646721717b sql 80 top:213
+CREATE TABLE prt1_l_p2_p1 PARTITION OF prt1_l_p2 FOR VALUES IN ('0000', '0001');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 583a7fdaff968d00
+@e6af47d605d7169a sql 80 top:214
+CREATE TABLE prt1_l_p2_p2 PARTITION OF prt1_l_p2 FOR VALUES IN ('0002', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 9f39352f9265b9a0
+@6a62e1d792fa29dc sql 97 top:215
+CREATE TABLE prt1_l_p3 PARTITION OF prt1_l FOR VALUES FROM (500) TO (600) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex 2d9fd39a111240fc
+@08dd438fee378000 sql 77 top:216
+CREATE TABLE prt1_l_p3_p1 PARTITION OF prt1_l_p3 FOR VALUES FROM (0) TO (13);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex e94e8fb5701733aa
+@d3174448642ea8e1 sql 78 top:217
+CREATE TABLE prt1_l_p3_p2 PARTITION OF prt1_l_p3 FOR VALUES FROM (13) TO (25);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex b70d2215789c5c69
+@a1d54f3aaf19bbf0 sql 96 top:218
+INSERT INTO prt1_l SELECT i, i % 25, to_char(i % 4, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex d8758f089c3093fd
+@3be9eb0e165b790c sql 15 top:219
+ANALYZE prt1_l;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex ba2c11e020a9db2c
+@eddfeba99c6301f5 sql 68 top:220
+CREATE TABLE prt2_l (a int, b int, c varchar) PARTITION BY RANGE(b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 231aeba2ecd0da9a
+@38c3afea6e1d9068 sql 72 top:221
+CREATE TABLE prt2_l_p1 PARTITION OF prt2_l FOR VALUES FROM (0) TO (250);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 314c4667e93a607a
+@84da8b928f3154a8 sql 96 top:222
+CREATE TABLE prt2_l_p2 PARTITION OF prt2_l FOR VALUES FROM (250) TO (500) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|95
+~lex c618479249ce72d0
+@725bd990016b86db sql 80 top:223
+CREATE TABLE prt2_l_p2_p1 PARTITION OF prt2_l_p2 FOR VALUES IN ('0000', '0001');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex cb0b22d7b39c0e34
+@f54420083361b919 sql 80 top:224
+CREATE TABLE prt2_l_p2_p2 PARTITION OF prt2_l_p2 FOR VALUES IN ('0002', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 5c1cfc48771879f9
+@81326b1516e06bf2 sql 97 top:225
+CREATE TABLE prt2_l_p3 PARTITION OF prt2_l FOR VALUES FROM (500) TO (600) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex c040957a1b685dd3
+@0f6cd802fb495b52 sql 77 top:226
+CREATE TABLE prt2_l_p3_p1 PARTITION OF prt2_l_p3 FOR VALUES FROM (0) TO (13);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex f5e97a706de80a63
+@48f33726bf4bd97a sql 78 top:227
+CREATE TABLE prt2_l_p3_p2 PARTITION OF prt2_l_p3 FOR VALUES FROM (13) TO (25);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 75acbd659d3f4f61
+@e173db701956224a sql 96 top:228
+INSERT INTO prt2_l SELECT i % 25, i, to_char(i % 4, 'FM0000') FROM generate_series(0, 599, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 344af0b0d2af142d
+@7963808586188d70 sql 15 top:229
+ANALYZE prt2_l;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 49ecf6f2ae3f361c
+@36cbabf911bf7420 sql 127 top:230
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1, prt2_l t2 WHERE t1.a = t2.b AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 4c2ae8a631af3f04
+@f4d4eb52d557fa44 sql 107 top:231
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1, prt2_l t2 WHERE t1.a = t2.b AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 8dcb3d793c3513e0
+@a25a4c836d2e1e8a sql 146 top:232
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1, prt2_l t2 WHERE t1.a = t2.a AND t1.a = t2.b AND t1.c = t2.c ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|145
+~lex 1d3258eb3c36fa05
+@8b06d1702831feca sql 126 top:233
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1, prt2_l t2 WHERE t1.a = t2.a AND t1.a = t2.b AND t1.c = t2.c ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 46e655f3c2088b98
+@45ed192f98af84e7 sql 151 top:234
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1 LEFT JOIN prt2_l t2 ON t1.a = t2.b AND t1.c = t2.c WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|150
+~lex ca0d677e3cc2568c
+@8cb9098a612b7f41 sql 131 top:235
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1 LEFT JOIN prt2_l t2 ON t1.a = t2.b AND t1.c = t2.c WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex b88094c391403fc1
+@61428d454c2bba06 sql 152 top:236
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1 RIGHT JOIN prt2_l t2 ON t1.a = t2.b AND t1.c = t2.c WHERE t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 1b3c436aa002e990
+@e3c5f4ac3c582dbc sql 132 top:237
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_l t1 RIGHT JOIN prt2_l t2 ON t1.a = t2.b AND t1.c = t2.c WHERE t2.a = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex b2a5acf0af28d8ee
+@b2398d1269fd1e5c sql 208 top:238
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1_l WHERE prt1_l.b = 0) t1 FULL JOIN (SELECT * FROM prt2_l WHERE prt2_l.a = 0) t2 ON (t1.a = t2.b AND t1.c = t2.c) ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|207
+~lex 2a537c3c6ac3e3fa
+@3f78c07dff5f858d sql 188 top:239
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1_l WHERE prt1_l.b = 0) t1 FULL JOIN (SELECT * FROM prt2_l WHERE prt2_l.a = 0) t2 ON (t1.a = t2.b AND t1.c = t2.c) ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 4b8206051533a211
+@8df4b128efd4196e sql 285 top:240
+EXPLAIN (COSTS OFF)
+SELECT * FROM prt1_l t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t2.c AS t2c, t2.b AS t2b, t3.b AS t3b, least(t1.a,t2.a,t3.b) FROM prt1_l t2 JOIN prt2_l t3 ON (t2.a = t3.b AND t2.c = t3.c)) ss
+			  ON t1.a = ss.t2a AND t1.c = ss.t2c WHERE t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|284
+~lex 403709ecfa1ae98e
+@5492e48c5141d15a sql 265 top:241
+SELECT * FROM prt1_l t1 LEFT JOIN LATERAL
+			  (SELECT t2.a AS t2a, t2.c AS t2c, t2.b AS t2b, t3.b AS t3b, least(t1.a,t2.a,t3.b) FROM prt1_l t2 JOIN prt2_l t3 ON (t2.a = t3.b AND t2.c = t3.c)) ss
+			  ON t1.a = ss.t2a AND t1.c = ss.t2c WHERE t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|264
+~lex 0d003233ae7c42c2
+@4c00034a0bc7d637 sql 182 top:242
+EXPLAIN (COSTS OFF)
+SELECT * FROM prt1_l t1 JOIN LATERAL
+			  (SELECT * FROM prt1_l t2 TABLESAMPLE SYSTEM (t1.a) REPEATABLE(t1.b)) s
+			  ON t1.a = s.a AND t1.b = s.b AND t1.c = s.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex 572485935043944b
+@91e57b248dea1451 sql 190 top:243
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM prt1_l t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2_l t2) s
+			  ON t1.a = s.b AND t1.b = s.a AND t1.c = s.c
+			  WHERE s.t1b = s.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|189
+~lex 0b44132759acf552
+@e77f461f83221ed5 sql 170 top:244
+SELECT COUNT(*) FROM prt1_l t1 LEFT JOIN LATERAL
+			  (SELECT t1.b AS t1b, t2.* FROM prt2_l t2) s
+			  ON t1.a = s.b AND t1.b = s.a AND t1.c = s.c
+			  WHERE s.t1b = s.a;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 17d063b3e9731808
+@dd1cf4da80b95486 sql 171 top:245
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT * FROM prt1_l WHERE a = 1 AND a = 2) t1 RIGHT JOIN prt2_l t2 ON t1.a = t2.b AND t1.b = t2.a AND t1.c = t2.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|170
+~lex ac2d8777a56a0a20
+@8facd924f4d48fe5 sql 175 top:246
+EXPLAIN (COSTS OFF)
+DELETE FROM prt1_l
+WHERE EXISTS (
+  SELECT 1
+    FROM int4_tbl,
+         LATERAL (SELECT int4_tbl.f1 FROM int8_tbl LIMIT 2) ss
+    WHERE prt1_l.c IS NULL);
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex 92f21ad13d0d41ed
+@28633d6871c9a7b4 sql 68 top:247
+CREATE TABLE prt1_n (a int, b int, c varchar) PARTITION BY RANGE(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 4142581d60e5b677
+@1f3119e0effb23e6 sql 80 top:248
+CREATE TABLE prt1_n_p1 PARTITION OF prt1_n FOR VALUES FROM ('0000') TO ('0250');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex d2bae10276b6cb9b
+@fc5c5864c489f3f7 sql 80 top:249
+CREATE TABLE prt1_n_p2 PARTITION OF prt1_n FOR VALUES FROM ('0250') TO ('0500');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 6dde0fc8f0999ea8
+@b71887d883724df7 sql 87 top:250
+INSERT INTO prt1_n SELECT i, i, to_char(i, 'FM0000') FROM generate_series(0, 499, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex da7fdcebf7abb31e
+@f55861959299874d sql 15 top:251
+ANALYZE prt1_n;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 81b3733a83cd48c7
+@7d2a82a750428ed3 sql 64 top:252
+CREATE TABLE prt2_n (a int, b int, c text) PARTITION BY LIST(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 3a26971f0c39e61c
+@107907d040c0a3fd sql 106 top:253
+CREATE TABLE prt2_n_p1 PARTITION OF prt2_n FOR VALUES IN ('0000', '0003', '0004', '0010', '0006', '0007');
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex b6a9f1d5327acf76
+@b3832ef82091f32f sql 106 top:254
+CREATE TABLE prt2_n_p2 PARTITION OF prt2_n FOR VALUES IN ('0001', '0005', '0002', '0009', '0008', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex a351e42de4af1172
+@600d6a5186e28cd8 sql 90 top:255
+INSERT INTO prt2_n SELECT i, i, to_char(i/50, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex f14c33572acbdbb8
+@adb0fd57ee49ac55 sql 15 top:256
+ANALYZE prt2_n;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 35a66d5b202b71ef
+@0dea9bb66880f5a8 sql 64 top:257
+CREATE TABLE prt3_n (a int, b int, c text) PARTITION BY LIST(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex c7ae971d5014fe58
+@b65348bce6298ffe sql 90 top:258
+CREATE TABLE prt3_n_p1 PARTITION OF prt3_n FOR VALUES IN ('0000', '0004', '0006', '0007');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 5fa0c761b9dcc64d
+@94b08aa78cc148e5 sql 90 top:259
+CREATE TABLE prt3_n_p2 PARTITION OF prt3_n FOR VALUES IN ('0001', '0002', '0008', '0010');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 01a0e23246e1b02d
+@679177086263f05a sql 90 top:260
+CREATE TABLE prt3_n_p3 PARTITION OF prt3_n FOR VALUES IN ('0003', '0005', '0009', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 0cbc2f437d1edd4f
+@832fb0bc6837d995 sql 15 top:262
+ANALYZE prt3_n;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 4afa2e95940714b7
+@2afb62d045be6f30 sql 65 top:263
+CREATE TABLE prt4_n (a int, b int, c text) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 964fd0bad2967450
+@a27e5c7e58bf3690 sql 72 top:264
+CREATE TABLE prt4_n_p1 PARTITION OF prt4_n FOR VALUES FROM (0) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex cd6993e06dc232aa
+@7cfbe821de69fd1a sql 74 top:265
+CREATE TABLE prt4_n_p2 PARTITION OF prt4_n FOR VALUES FROM (300) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 5ddd85be3cbc2616
+@6063e5fb74d72ba3 sql 74 top:266
+CREATE TABLE prt4_n_p3 PARTITION OF prt4_n FOR VALUES FROM (500) TO (600);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 5e0310bcd5100a01
+@d52ec81d2467ebb5 sql 87 top:267
+INSERT INTO prt4_n SELECT i, i, to_char(i, 'FM0000') FROM generate_series(0, 599, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex bcd1c71ad083aefc
+@02bcf03e1428f4cb sql 15 top:268
+ANALYZE prt4_n;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex ab5c743d70571d66
+@df8cd99424ea5ef1 sql 92 top:269
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt4_n t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 081de82e82d73e2d
+@7cc81b86a761dbae sql 117 top:270
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1, prt4_n t2, prt2 t3 WHERE t1.a = t2.a and t1.a = t3.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 461c9598debabed6
+@9a5eb9a473087817 sql 98 top:271
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1 t1 LEFT JOIN prt2 t2 ON (t1.a < t2.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 4ddab73c0562b503
+@e5a9cb7cc8182e05 sql 105 top:272
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_m t1, prt2_m t2 WHERE t1.a = (t2.b + t2.a)/2;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex e602646d7295053e
+@ab8b4515d2849944 sql 100 top:273
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_m t1 LEFT JOIN prt2_m t2 ON t1.a = t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex fccef695f03ab8ae
+@b9787ebec893faff sql 100 top:274
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_m t1 LEFT JOIN prt2_m t2 ON t1.c = t2.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex fbd9af93f63a1007
+@f0bd916b6d8ef0a3 sql 102 top:275
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_n t1 LEFT JOIN prt2_n t2 ON (t1.c = t2.c);
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex cb96fb610fd81704
+@47272f176f0619d4 sql 127 top:276
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_n t1 JOIN prt2_n t2 ON (t1.c = t2.c) JOIN plt1 t3 ON (t1.c = t3.c);
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex e080f54860206801
+@50f2ae1abaf13b0c sql 100 top:277
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_n t1 FULL JOIN prt1 t2 ON (t1.c = t2.c);
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex c9593cab048ff05d
+@6151219e9ec436d9 sql 83 top:278
+create temp table prtx1 (a integer, b integer, c integer)
+  partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 2c423f93f85effae
+@b09f41ca6e17c150 sql 73 top:279
+create temp table prtx1_1 partition of prtx1 for values from (1) to (11);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 514e6aed2a066e6d
+@7328a82681d14c34 sql 74 top:280
+create temp table prtx1_2 partition of prtx1 for values from (11) to (21);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex b3482d1ec90ad41f
+@97a62515a11ff4b8 sql 74 top:281
+create temp table prtx1_3 partition of prtx1 for values from (21) to (31);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 04eefb54471a6079
+@f006c172e065ddb6 sql 83 top:282
+create temp table prtx2 (a integer, b integer, c integer)
+  partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 68807a98408a9f5c
+@2caccd056aeb3350 sql 73 top:283
+create temp table prtx2_1 partition of prtx2 for values from (1) to (11);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex e0780555fb42ee71
+@786f1dccc93aa8be sql 74 top:284
+create temp table prtx2_2 partition of prtx2 for values from (11) to (21);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 9a405ca103548f49
+@a57147e17b407741 sql 74 top:285
+create temp table prtx2_3 partition of prtx2 for values from (21) to (31);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex c7d3a3436c994915
+@666d92d93abf4315 sql 73 top:286
+insert into prtx1 select 1 + i%30, i, i
+  from generate_series(1,1000) i;
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 6776a3e079909d48
+@7bdf170bfcb6f9ee sql 97 top:287
+insert into prtx2 select 1 + i%30, i, i
+  from generate_series(1,500) i, generate_series(1,10) j;
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex 81011b67d51ea501
+@2b8586d15a8903f6 sql 26 top:288
+create index on prtx2 (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|25
+~lex 6d726e09313095d2
+@1188105355afef31 sql 26 top:289
+create index on prtx2 (c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|25
+~lex e37b610c086bd295
+@35ba2d55141cb4e0 sql 14 top:290
+analyze prtx1;
+=ok
+~by pg
+~stmts ANALYZE|0|13
+~lex 1436b002a0022d9e
+@902b1cd3c8fbee49 sql 14 top:291
+analyze prtx2;
+=ok
+~by pg
+~stmts ANALYZE|0|13
+~lex 6a848966bf6b7505
+@42892944886adef6 sql 176 top:292
+explain (costs off)
+select * from prtx1
+where not exists (select 1 from prtx2
+                  where prtx2.a=prtx1.a and prtx2.b=prtx1.b and prtx2.c=123)
+  and a<20 and c=120;
+=ok
+~by pg
+~stmts EXPLAIN|0|175
+~lex 16035c96d665c4f5
+@326c8803048f5bc2 sql 156 top:293
+select * from prtx1
+where not exists (select 1 from prtx2
+                  where prtx2.a=prtx1.a and prtx2.b=prtx1.b and prtx2.c=123)
+  and a<20 and c=120;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex e11ea56261c6abd4
+@c26d523a24677bd0 sql 177 top:294
+explain (costs off)
+select * from prtx1
+where not exists (select 1 from prtx2
+                  where prtx2.a=prtx1.a and (prtx2.b=prtx1.b+1 or prtx2.c=99))
+  and a<20 and c=91;
+=ok
+~by pg
+~stmts EXPLAIN|0|176
+~lex 33baee3b9bf558ff
+@d9a656d1147c9379 sql 157 top:295
+select * from prtx1
+where not exists (select 1 from prtx2
+                  where prtx2.a=prtx1.a and (prtx2.b=prtx1.b+1 or prtx2.c=99))
+  and a<20 and c=91;
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 721a65a6704acbb5
+@14d5da81b0ec0d33 sql 71 top:296
+CREATE TABLE prt1_adv (a int, b int, c varchar) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 1d8f68c054851de0
+@c578d25fb30a86f7 sql 78 top:297
+CREATE TABLE prt1_adv_p1 PARTITION OF prt1_adv FOR VALUES FROM (100) TO (200);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 334029ec5491f1a9
+@b716f7d20ed796a7 sql 78 top:298
+CREATE TABLE prt1_adv_p2 PARTITION OF prt1_adv FOR VALUES FROM (200) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 82137b7e205dceb4
+@9aaab125e14bfa7e sql 78 top:299
+CREATE TABLE prt1_adv_p3 PARTITION OF prt1_adv FOR VALUES FROM (300) TO (400);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex ceb42de6271ac089
+@e0b4f113a888dcd7 sql 44 top:300
+CREATE INDEX prt1_adv_a_idx ON prt1_adv (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 3a6e9b8efb7c4603
+@cd829f7377132ef2 sql 93 top:301
+INSERT INTO prt1_adv SELECT i, i % 25, to_char(i, 'FM0000') FROM generate_series(100, 399) i;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex fc85f9225085fe19
+@696c470aafd08bab sql 17 top:302
+ANALYZE prt1_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex ab940c01165eaafe
+@3c8e6598d64e32e8 sql 71 top:303
+CREATE TABLE prt2_adv (a int, b int, c varchar) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex a120c2b390523249
+@ba40f44591d444db sql 78 top:304
+CREATE TABLE prt2_adv_p1 PARTITION OF prt2_adv FOR VALUES FROM (100) TO (150);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 2f61f4a28a955fe1
+@efa622868a8591b6 sql 78 top:305
+CREATE TABLE prt2_adv_p2 PARTITION OF prt2_adv FOR VALUES FROM (200) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 15230c75d8bc3a31
+@30df05aeac0b6624 sql 78 top:306
+CREATE TABLE prt2_adv_p3 PARTITION OF prt2_adv FOR VALUES FROM (350) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex c35bc36ee143f051
+@8348d35494c2febb sql 44 top:307
+CREATE INDEX prt2_adv_b_idx ON prt2_adv (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 55d5fa6f8bcd4f72
+@841878888f68730f sql 96 top:308
+INSERT INTO prt2_adv_p1 SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(100, 149) i;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 54620c7233cb503f
+@bad591426d95617c sql 96 top:309
+INSERT INTO prt2_adv_p2 SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(200, 299) i;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex a410887b7a13e382
+@70b03f90c1f6aa20 sql 96 top:310
+INSERT INTO prt2_adv_p3 SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(350, 499) i;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex aa4f44ad7f348c37
+@0cacb3f64e2ac3d4 sql 17 top:311
+ANALYZE prt2_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex fd48bd025e10a829
+@a7fdbec44bc11775 sql 142 top:312
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex 41d16ec3cadd1f17
+@678af2e450e48869 sql 122 top:313
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex ff1684485c14122b
+@4bc70f12ccfc694b sql 135 top:314
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1_adv t1 WHERE EXISTS (SELECT 1 FROM prt2_adv t2 WHERE t1.a = t2.b) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex a7f24235a4c5e34c
+@57ee33257964a970 sql 115 top:315
+SELECT t1.* FROM prt1_adv t1 WHERE EXISTS (SELECT 1 FROM prt2_adv t2 WHERE t1.a = t2.b) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 51d334025995e757
+@2728315ff80ffd4b sql 141 top:316
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 LEFT JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex e77d95b967616bb6
+@16a0f186ad62b2d4 sql 121 top:317
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 LEFT JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 90f1ceacb19d3261
+@646b625bfd77a03e sql 139 top:318
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt1_adv t1 WHERE NOT EXISTS (SELECT 1 FROM prt2_adv t2 WHERE t1.a = t2.b) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex fd0c83682dd2b4ae
+@b1eb964bd914dcca sql 119 top:319
+SELECT t1.* FROM prt1_adv t1 WHERE NOT EXISTS (SELECT 1 FROM prt2_adv t2 WHERE t1.a = t2.b) AND t1.b = 0 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 0867a349676aa0e0
+@7b4df68443d135e5 sql 255 top:320
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT 175 phv, * FROM prt1_adv WHERE prt1_adv.b = 0) t1 FULL JOIN (SELECT 425 phv, * FROM prt2_adv WHERE prt2_adv.a = 0) t2 ON (t1.a = t2.b) WHERE t1.phv = t1.a OR t2.phv = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|254
+~lex ebdc2771a57646f2
+@7827bce6cbee3b20 sql 235 top:321
+SELECT t1.a, t1.c, t2.b, t2.c FROM (SELECT 175 phv, * FROM prt1_adv WHERE prt1_adv.b = 0) t1 FULL JOIN (SELECT 425 phv, * FROM prt2_adv WHERE prt2_adv.a = 0) t2 ON (t1.a = t2.b) WHERE t1.phv = t1.a OR t2.phv = t2.b ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|234
+~lex 6a9a8ff0340007cd
+@9abdcc0dc5513700 sql 86 top:322
+CREATE TABLE prt2_adv_extra PARTITION OF prt2_adv FOR VALUES FROM (500) TO (MAXVALUE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 983db0d4f6dfdb54
+@53579a21ad8c246b sql 93 top:323
+INSERT INTO prt2_adv SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(500, 599) i;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 324c257970c8c3b2
+@d9776e89659a88ab sql 141 top:331
+EXPLAIN (COSTS OFF)
+SELECT t1.b, t1.c, t2.a, t2.c FROM prt2_adv t1 LEFT JOIN prt1_adv t2 ON (t1.b = t2.a) WHERE t1.a = 0 ORDER BY t1.b, t2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex dfbd381d68303c66
+@890753474af1b804 sql 139 top:334
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM prt2_adv t1 WHERE NOT EXISTS (SELECT 1 FROM prt1_adv t2 WHERE t1.b = t2.a) AND t1.a = 0 ORDER BY t1.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 55cd9ed1763c3051
+@0ec689b1a892ec37 sql 199 top:336
+EXPLAIN (COSTS OFF)
+SELECT t1.b, t1.c, t2.a, t2.c, t3.a, t3.c FROM prt2_adv t1 LEFT JOIN prt1_adv t2 ON (t1.b = t2.a) INNER JOIN prt1_adv t3 ON (t1.b = t3.a) WHERE t1.a = 0 ORDER BY t1.b, t2.a, t3.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|198
+~lex 7f0fef4f864e1047
+@c4da0b701ec6426c sql 179 top:337
+SELECT t1.b, t1.c, t2.a, t2.c, t3.a, t3.c FROM prt2_adv t1 LEFT JOIN prt1_adv t2 ON (t1.b = t2.a) INNER JOIN prt1_adv t3 ON (t1.b = t3.a) WHERE t1.a = 0 ORDER BY t1.b, t2.a, t3.a;
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex db25a096dd0382bb
+@23a927f0b6c78c39 sql 26 top:338
+DROP TABLE prt2_adv_extra;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 7bb07700954a9f9d
+@437dc1d28a9a794e sql 50 top:339
+ALTER TABLE prt2_adv DETACH PARTITION prt2_adv_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex d62033de8dee6ca4
+@cc9cc36ea4c996f6 sql 80 top:340
+CREATE TABLE prt2_adv_p3_1 PARTITION OF prt2_adv FOR VALUES FROM (350) TO (375);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 83a5bc6955a54ae4
+@b3a95a139833bce7 sql 80 top:341
+CREATE TABLE prt2_adv_p3_2 PARTITION OF prt2_adv FOR VALUES FROM (375) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 3b9d80ef94994cd5
+@d229caddbb0018c6 sql 93 top:342
+INSERT INTO prt2_adv SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(350, 499) i;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 253dccbd3f0fc92a
+@12b083a7f5400599 sql 25 top:349
+DROP TABLE prt2_adv_p3_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 07f41610292cb9b3
+@444ece4674a8d934 sql 25 top:350
+DROP TABLE prt2_adv_p3_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex b904aa88f729909c
+@e0ecb815ce7ea3cf sql 50 top:352
+ALTER TABLE prt1_adv DETACH PARTITION prt1_adv_p1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 15e4cbaddfb89a5f
+@98188ef7de9b9c55 sql 58 top:353
+ALTER TABLE prt1_adv ATTACH PARTITION prt1_adv_p1 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 83564175df2b459b
+@4e453f47fb25b9b8 sql 50 top:354
+ALTER TABLE prt1_adv DETACH PARTITION prt1_adv_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex dc1cdc131a7be409
+@552e2809b3b2c288 sql 81 top:358
+ALTER TABLE prt1_adv ATTACH PARTITION prt1_adv_p3 FOR VALUES FROM (300) TO (400);
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 5952b3847522e0d2
+@a0492c937f030e11 sql 81 top:360
+ALTER TABLE prt2_adv ATTACH PARTITION prt2_adv_p3 FOR VALUES FROM (350) TO (500);
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 30a9677b10388ce5
+@e840fb02a38b20ec sql 58 top:364
+ALTER TABLE prt2_adv ATTACH PARTITION prt2_adv_p3 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex da5b131a2e534505
+@65fd07831d545be2 sql 23 top:367
+DROP TABLE prt1_adv_p3;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex ca9d3c0a324682df
+@048a7be826502cfa sql 23 top:369
+DROP TABLE prt2_adv_p3;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 96afae6ebd8bb9ee
+@7de3519209257bea sql 71 top:371
+CREATE TABLE prt3_adv (a int, b int, c varchar) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 0a3614fc7b781591
+@c1a280a872c1ffbd sql 78 top:372
+CREATE TABLE prt3_adv_p1 PARTITION OF prt3_adv FOR VALUES FROM (200) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex ac88053468870a41
+@18ffa94a8702d674 sql 78 top:373
+CREATE TABLE prt3_adv_p2 PARTITION OF prt3_adv FOR VALUES FROM (300) TO (400);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 880fc6e4489721bc
+@6840f8866c4416d2 sql 44 top:374
+CREATE INDEX prt3_adv_a_idx ON prt3_adv (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex 30144e64ad24bce3
+@38eaec223a419376 sql 93 top:375
+INSERT INTO prt3_adv SELECT i, i % 25, to_char(i, 'FM0000') FROM generate_series(200, 399) i;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 84bf9822d9bdbbf0
+@c3263e0af22c4f97 sql 17 top:376
+ANALYZE prt3_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex 1a99206fac937f48
+@25310413002d8adb sql 198 top:377
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a, t3.c FROM prt1_adv t1 LEFT JOIN prt2_adv t2 ON (t1.a = t2.b) LEFT JOIN prt3_adv t3 ON (t1.a = t3.a) WHERE t1.b = 0 ORDER BY t1.a, t2.b, t3.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|197
+~lex 4cfcaafa1f8cd7d7
+@b65311c49e5d1437 sql 178 top:378
+SELECT t1.a, t1.c, t2.b, t2.c, t3.a, t3.c FROM prt1_adv t1 LEFT JOIN prt2_adv t2 ON (t1.a = t2.b) LEFT JOIN prt3_adv t3 ON (t1.a = t3.a) WHERE t1.b = 0 ORDER BY t1.a, t2.b, t3.a;
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex f82106e5adc75936
+@d15419b5bb41bb33 sql 20 top:379
+DROP TABLE prt1_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 541cf9fe1adcbff8
+@86e206cd4b4bef73 sql 20 top:380
+DROP TABLE prt2_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 67f2f9f9ec16d0f8
+@8bd7740c93d5d6d8 sql 20 top:381
+DROP TABLE prt3_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex e6ded8ea3d00b626
+@06681db39c93c9a4 sql 78 top:390
+CREATE TABLE prt2_adv_p1 PARTITION OF prt2_adv FOR VALUES FROM (100) TO (200);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 830ac8c2f3ea5815
+@39da42617d1d06d2 sql 78 top:391
+CREATE TABLE prt2_adv_p2 PARTITION OF prt2_adv FOR VALUES FROM (200) TO (400);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 2a18920261378898
+@c64f5a0240909abc sql 93 top:393
+INSERT INTO prt2_adv SELECT i % 25, i, to_char(i, 'FM0000') FROM generate_series(100, 399) i;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 69be6113f645c765
+@069080449e95fc54 sql 157 top:395
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.a < 300 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex 9245fb85a9131354
+@6b0284dcba52546e sql 137 top:396
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.a < 300 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex b209f121b0365be3
+@0e2a442fbef30d6b sql 60 top:398
+CREATE TABLE prt1_adv_default PARTITION OF prt1_adv DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 7fba92b9bbe77577
+@11acde3d972f19b4 sql 60 top:400
+CREATE TABLE prt2_adv_default PARTITION OF prt2_adv DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 234ac937abfd78fa
+@199cbdb4f8c29c01 sql 173 top:402
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.a >= 100 AND t1.a < 300 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|172
+~lex 23813b13d8b4e325
+@9e191025cebc7000 sql 153 top:403
+SELECT t1.a, t1.c, t2.b, t2.c FROM prt1_adv t1 INNER JOIN prt2_adv t2 ON (t1.a = t2.b) WHERE t1.a >= 100 AND t1.a < 300 AND t1.b = 0 ORDER BY t1.a, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex e84fd4f59dfea101
+@3c4859c45e77166f sql 67 top:406
+CREATE TABLE plt1_adv (a int, b int, c text) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 27757a94106e6064
+@20c6fb1c708a10f5 sql 78 top:407
+CREATE TABLE plt1_adv_p1 PARTITION OF plt1_adv FOR VALUES IN ('0001', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 5479139b9ccdc815
+@ca88d038c6064699 sql 78 top:408
+CREATE TABLE plt1_adv_p2 PARTITION OF plt1_adv FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex f27c056d09c2fad0
+@c7b9fb5cb8916fde sql 78 top:409
+CREATE TABLE plt1_adv_p3 PARTITION OF plt1_adv FOR VALUES IN ('0008', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 8275673efb772eef
+@e4298801e6bc930b sql 126 top:410
+INSERT INTO plt1_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (1, 3, 4, 6, 8, 9);
+=ok
+~by pg
+~stmts INSERT|0|125
+~lex 24f2f956d69318ab
+@766a5d5d7a679962 sql 17 top:411
+ANALYZE plt1_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex 4f153b5e93e475de
+@7b124e00479bcfe7 sql 67 top:412
+CREATE TABLE plt2_adv (a int, b int, c text) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 9bf8e74e9052169f
+@027dc394f4e11243 sql 78 top:413
+CREATE TABLE plt2_adv_p1 PARTITION OF plt2_adv FOR VALUES IN ('0002', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex f89400ed7c1b28a8
+@8e41cd919fa09052 sql 78 top:414
+CREATE TABLE plt2_adv_p2 PARTITION OF plt2_adv FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex c1054157049c8ada
+@0accaf15ca109750 sql 78 top:415
+CREATE TABLE plt2_adv_p3 PARTITION OF plt2_adv FOR VALUES IN ('0007', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 9753b309a610ac2c
+@c3eb56ab66f0b174 sql 126 top:416
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|125
+~lex fd6f11fcd62d82ec
+@7147493210c371ae sql 17 top:417
+ANALYZE plt2_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex f63cac3fc314f766
+@fdec2fe553150140 sql 153 top:418
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 INNER JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|152
+~lex 16ca162217f86961
+@74661387aff0bf33 sql 133 top:419
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 INNER JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex a4bf7335cfde2b41
+@942683d16ab48cb2 sql 152 top:420
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM plt1_adv t1 WHERE EXISTS (SELECT 1 FROM plt2_adv t2 WHERE t1.a = t2.a AND t1.c = t2.c) AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 632dda79484cdfdf
+@4147937fcfd8c82e sql 132 top:421
+SELECT t1.* FROM plt1_adv t1 WHERE EXISTS (SELECT 1 FROM plt2_adv t2 WHERE t1.a = t2.a AND t1.c = t2.c) AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 3a0002482f4129dc
+@552eef527e324607 sql 152 top:422
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 06c64991c372fe68
+@7b5a41a2e0996dd2 sql 132 top:423
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex d3f0288361c84e1c
+@83627e9d2a857c1c sql 156 top:424
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM plt1_adv t1 WHERE NOT EXISTS (SELECT 1 FROM plt2_adv t2 WHERE t1.a = t2.a AND t1.c = t2.c) AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 360833b26b986879
+@335eaab1a104de68 sql 136 top:425
+SELECT t1.* FROM plt1_adv t1 WHERE NOT EXISTS (SELECT 1 FROM plt2_adv t2 WHERE t1.a = t2.a AND t1.c = t2.c) AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex e5b5c4ad08b7cb7d
+@2edf32ba63437a92 sql 198 top:426
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 FULL JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE coalesce(t1.b, 0) < 10 AND coalesce(t2.b, 0) < 10 ORDER BY t1.a, t2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|197
+~lex 8e510f0a27c519ab
+@9441dcf2f093ac75 sql 178 top:427
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 FULL JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE coalesce(t1.b, 0) < 10 AND coalesce(t2.b, 0) < 10 ORDER BY t1.a, t2.a;
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 77b0dde05c63ac8b
+@b104f60b2331e6ef sql 73 top:428
+CREATE TABLE plt2_adv_extra PARTITION OF plt2_adv FOR VALUES IN ('0000');
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 01de7f9bf6da5d31
+@cb28f6113740a439 sql 49 top:429
+INSERT INTO plt2_adv_extra VALUES (0, 0, '0000');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 3bd4dbf0cdf98295
+@34f1f81bf6c67ac9 sql 152 top:437
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt2_adv t1 LEFT JOIN plt1_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex a4de6ff4a3d785dc
+@0422c7384a598b5d sql 156 top:440
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM plt2_adv t1 WHERE NOT EXISTS (SELECT 1 FROM plt1_adv t2 WHERE t1.a = t2.a AND t1.c = t2.c) AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 739c06bfb5d0150c
+@1235917d6e0b8245 sql 26 top:442
+DROP TABLE plt2_adv_extra;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 05ebf1416e0ada11
+@3ca454cea7134823 sql 50 top:443
+ALTER TABLE plt2_adv DETACH PARTITION plt2_adv_p2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 07c34c3cadc9d0be
+@6ea38d6edf96b155 sql 72 top:444
+CREATE TABLE plt2_adv_p2_1 PARTITION OF plt2_adv FOR VALUES IN ('0004');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 653fb99707521af3
+@88c63e7a8db2b15e sql 72 top:445
+CREATE TABLE plt2_adv_p2_2 PARTITION OF plt2_adv FOR VALUES IN ('0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 8c4f1bc7c213be45
+@420711e6e11a361a sql 114 top:446
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (4, 6);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex 7595c0ff1ff909ee
+@947328196bffcc94 sql 25 top:453
+DROP TABLE plt2_adv_p2_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 8c5ab47e0562c8fd
+@f57ef79136617ef1 sql 25 top:454
+DROP TABLE plt2_adv_p2_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 190bbf7cb96e4533
+@3e195f1216339926 sql 81 top:455
+ALTER TABLE plt2_adv ATTACH PARTITION plt2_adv_p2 FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 26bd7b239ad46df5
+@154c99e17e7ff6c9 sql 50 top:456
+ALTER TABLE plt1_adv DETACH PARTITION plt1_adv_p1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex e02a67e65feaab6d
+@d482546aaa301534 sql 89 top:457
+CREATE TABLE plt1_adv_p1_null PARTITION OF plt1_adv FOR VALUES IN (NULL, '0001', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 426571aa7948ca46
+@06daf3f7b5dd2117 sql 114 top:458
+INSERT INTO plt1_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (1, 3);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex e3244e8af619cca3
+@76d1a10b4bdd04af sql 43 top:459
+INSERT INTO plt1_adv VALUES (-1, -1, NULL);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 3833b6236f5be3fb
+@4f0c8ea89270ae7a sql 50 top:461
+ALTER TABLE plt2_adv DETACH PARTITION plt2_adv_p3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 881bc93e617be00d
+@b6cf92f01242663e sql 89 top:462
+CREATE TABLE plt2_adv_p3_null PARTITION OF plt2_adv FOR VALUES IN (NULL, '0007', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 3f9c60b396a8b6c4
+@8ca1a2e9753d7161 sql 114 top:463
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (7, 9);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex bec3f93f37f091af
+@ac35ac31e9c5a30a sql 43 top:464
+INSERT INTO plt2_adv VALUES (-1, -1, NULL);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex b13ea4bd871e64f4
+@93bff8eb378b3abe sql 28 top:476
+DROP TABLE plt1_adv_p1_null;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 0d54840682b1a7d1
+@11103acbace29703 sql 81 top:477
+ALTER TABLE plt1_adv ATTACH PARTITION plt1_adv_p1 FOR VALUES IN ('0001', '0003');
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 9cf1ffc5d3b87ad4
+@2499dcf477c78018 sql 71 top:478
+CREATE TABLE plt1_adv_extra PARTITION OF plt1_adv FOR VALUES IN (NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 399ac69ac9530e46
+@bf936f3ad8dfae93 sql 28 top:481
+DROP TABLE plt2_adv_p3_null;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex fddd6b7a77c46a25
+@54c37128777c2fa3 sql 81 top:482
+ALTER TABLE plt2_adv ATTACH PARTITION plt2_adv_p3 FOR VALUES IN ('0007', '0009');
+=ok
+~by pg
+~stmts ALTER TABLE|0|80
+~lex 2c693b0a763578f8
+@1b96629ad10df64d sql 71 top:488
+CREATE TABLE plt2_adv_extra PARTITION OF plt2_adv FOR VALUES IN (NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 21bc0d597a0f59ab
+@697db60ba25371f5 sql 219 top:497
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) LEFT JOIN plt1_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|218
+~lex 47ea207ea9ee9423
+@7b37a76a6853ab36 sql 199 top:498
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) LEFT JOIN plt1_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 668468f50e822ae5
+@462b4b4af422c35e sql 26 top:499
+DROP TABLE plt1_adv_extra;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 40afeed68331a58b
+@eb7c5b96970982b8 sql 58 top:502
+ALTER TABLE plt1_adv ATTACH PARTITION plt1_adv_p1 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex deb3317994db2692
+@8d3f4c101a41808a sql 23 top:503
+DROP TABLE plt1_adv_p3;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex f46967a70b59964f
+@6e630c0ef79779dd sql 23 top:505
+DROP TABLE plt2_adv_p3;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex a3f486f3a73546c8
+@58b9223c96369520 sql 90 top:510
+CREATE TABLE plt2_adv_p2_ext PARTITION OF plt2_adv FOR VALUES IN ('0004', '0005', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex e952d706236de16b
+@a105b187b6cb0457 sql 117 top:511
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (4, 5, 6);
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 98c919fcd306fd44
+@abc6db03f3cdd26b sql 54 top:514
+ALTER TABLE plt2_adv DETACH PARTITION plt2_adv_p2_ext;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 69a79a65109e9292
+@a5024a68b74b86d7 sql 62 top:515
+ALTER TABLE plt2_adv ATTACH PARTITION plt2_adv_p2_ext DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex f4b52f8272ef4dcb
+@0b8a649a93a53ca5 sql 27 top:518
+DROP TABLE plt2_adv_p2_ext;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 0e98bfef8e459c93
+@cf7ce0f2bb7b6a71 sql 67 top:521
+CREATE TABLE plt3_adv (a int, b int, c text) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 6abb160801af3f27
+@f2c1ad4b9b4a94c8 sql 78 top:522
+CREATE TABLE plt3_adv_p1 PARTITION OF plt3_adv FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex d9ac689515d02362
+@8f6bf24f18161fef sql 78 top:523
+CREATE TABLE plt3_adv_p2 PARTITION OF plt3_adv FOR VALUES IN ('0007', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 3f1ea09fffca7c1c
+@16437b1b7c48efda sql 120 top:524
+INSERT INTO plt3_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex 80524f030b56271d
+@d0e9d8e5952ded12 sql 17 top:525
+ANALYZE plt3_adv;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex ebbd3f69f41656dd
+@a684a859c8ee5674 sql 219 top:526
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) LEFT JOIN plt3_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|218
+~lex b07ae3cc7783b2b7
+@12f7180ee7145f76 sql 199 top:527
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) LEFT JOIN plt3_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 85255ae1c51343bf
+@39681d26f6c39d0d sql 23 top:528
+DROP TABLE plt2_adv_p1;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex b1d5dfe6bb944c94
+@0fb1126b33baf41e sql 89 top:529
+CREATE TABLE plt2_adv_p1_null PARTITION OF plt2_adv FOR VALUES IN (NULL, '0001', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex c874e8fd1abcffbe
+@44730b06a85ecc4c sql 114 top:530
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (1, 3);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex ef5719a4c0cb3b39
+@68ccfc1dfbd3da64 sql 28 top:535
+DROP TABLE plt2_adv_p1_null;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 9fec9c12884b72a0
+@e156c58ca8da3662 sql 73 top:536
+CREATE TABLE plt2_adv_p1_null PARTITION OF plt2_adv FOR VALUES IN (NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 13eebc0e5da39684
+@2a4df6bb714efbfa sql 20 top:541
+DROP TABLE plt1_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 37e96beb35c6e5b6
+@2311d002a483cb7f sql 20 top:542
+DROP TABLE plt2_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex dc3a1a64262d8053
+@367a65613b4212d2 sql 20 top:543
+DROP TABLE plt3_adv;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex f89633e07968b3c3
+@582cd21c1ad3b16c sql 70 top:545
+CREATE TABLE plt1_adv_p1 PARTITION OF plt1_adv FOR VALUES IN ('0001');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 47adb151a424c4b0
+@b9d7584471b0b2b9 sql 70 top:546
+CREATE TABLE plt1_adv_p2 PARTITION OF plt1_adv FOR VALUES IN ('0002');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex b46c448085f22d12
+@c34d6396cb5d5e38 sql 70 top:547
+CREATE TABLE plt1_adv_p3 PARTITION OF plt1_adv FOR VALUES IN ('0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 54c212945b2f8183
+@7c7bc302d6432990 sql 84 top:548
+CREATE TABLE plt1_adv_p4 PARTITION OF plt1_adv FOR VALUES IN (NULL, '0004', '0005');
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 60d3becb50988ac1
+@b285fae813513aa8 sql 123 top:549
+INSERT INTO plt1_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (1, 2, 3, 4, 5);
+=ok
+~by pg
+~stmts INSERT|0|122
+~lex e1f1f3c885440918
+@3f4af14e42ccf158 sql 78 top:553
+CREATE TABLE plt2_adv_p1 PARTITION OF plt2_adv FOR VALUES IN ('0001', '0002');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex c361737f6596cee5
+@45e6722ec3f76def sql 68 top:554
+CREATE TABLE plt2_adv_p2 PARTITION OF plt2_adv FOR VALUES IN (NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex d9dc8f59928c258c
+@866dfdfcfdcd6b74 sql 70 top:555
+CREATE TABLE plt2_adv_p3 PARTITION OF plt2_adv FOR VALUES IN ('0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 80e8dc11466b1776
+@f1697b22cfaec6f7 sql 78 top:556
+CREATE TABLE plt2_adv_p4 PARTITION OF plt2_adv FOR VALUES IN ('0004', '0005');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 72556b670a4c62f3
+@27a08a4630877a87 sql 123 top:557
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 10, 'FM0000') FROM generate_series(1, 299) i WHERE i % 10 IN (1, 2, 3, 4, 5);
+=ok
+~by pg
+~stmts INSERT|0|122
+~lex 40305d5f0d4f7d3c
+@67101affe6cf5001 sql 190 top:560
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 INNER JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.c IN ('0003', '0004', '0005') AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|189
+~lex e32dbbb9c69aeb8c
+@8109583ba497c338 sql 170 top:561
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 INNER JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.c IN ('0003', '0004', '0005') AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex ef98408184e9d16b
+@90db5b4520c6c2ba sql 169 top:562
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.c IS NULL AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|168
+~lex 8a9ab667937a70f9
+@3e94bb386faed874 sql 149 top:563
+SELECT t1.a, t1.c, t2.a, t2.c FROM plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE t1.c IS NULL AND t1.b < 10 ORDER BY t1.a;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 99af2c92711bb54d
+@be553cf9166a94f9 sql 60 top:564
+CREATE TABLE plt1_adv_default PARTITION OF plt1_adv DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex f27ba77f4c4600b6
+@d620c1764e33b0a5 sql 60 top:566
+CREATE TABLE plt2_adv_default PARTITION OF plt2_adv DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex e64e0708a24745b3
+@39e7a485cc07b879 sql 86 top:575
+CREATE TABLE plt1_adv_p1 PARTITION OF plt1_adv FOR VALUES IN ('0000', '0001', '0002');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 12c0703ff32a4739
+@aa49a88a0ea349ae sql 78 top:576
+CREATE TABLE plt1_adv_p2 PARTITION OF plt1_adv FOR VALUES IN ('0003', '0004');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 6d171d94ff4243b0
+@3dc8933801cdf03c sql 89 top:577
+INSERT INTO plt1_adv SELECT i, i, to_char(i % 5, 'FM0000') FROM generate_series(0, 24) i;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 2a5e11e30d7d1a96
+@c21fa47d275dbe5d sql 70 top:580
+CREATE TABLE plt2_adv_p1 PARTITION OF plt2_adv FOR VALUES IN ('0002');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 7ed202b032f0f97d
+@6e4d784bad2c8645 sql 78 top:581
+CREATE TABLE plt2_adv_p2 PARTITION OF plt2_adv FOR VALUES IN ('0003', '0004');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex e6818d158bde3cb9
+@9d685b5c30db291b sql 114 top:582
+INSERT INTO plt2_adv SELECT i, i, to_char(i % 5, 'FM0000') FROM generate_series(0, 24) i WHERE i % 5 IN (2, 3, 4);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex 66dda35421e8cd7d
+@37d128e47362f4cb sql 70 top:585
+CREATE TABLE plt3_adv_p1 PARTITION OF plt3_adv FOR VALUES IN ('0001');
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 1855c8a50e906d63
+@be887d70d243a64e sql 78 top:586
+CREATE TABLE plt3_adv_p2 PARTITION OF plt3_adv FOR VALUES IN ('0003', '0004');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex c36ef80a86e68f66
+@de98e61d366c3acf sql 114 top:587
+INSERT INTO plt3_adv SELECT i, i, to_char(i % 5, 'FM0000') FROM generate_series(0, 24) i WHERE i % 5 IN (1, 3, 4);
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex a785c2c24fd4e5ab
+@fefacd1d7381e7e8 sql 287 top:589
+EXPLAIN (COSTS OFF)
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM (plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c)) FULL JOIN plt3_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE coalesce(t1.a, 0) % 5 != 3 AND coalesce(t1.a, 0) % 5 != 4 ORDER BY t1.c, t1.a, t2.a, t3.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|286
+~lex 2ca344d6e7a5eee2
+@2b0bde8bd37ccaa3 sql 267 top:590
+SELECT t1.a, t1.c, t2.a, t2.c, t3.a, t3.c FROM (plt1_adv t1 LEFT JOIN plt2_adv t2 ON (t1.a = t2.a AND t1.c = t2.c)) FULL JOIN plt3_adv t3 ON (t1.a = t3.a AND t1.c = t3.c) WHERE coalesce(t1.a, 0) % 5 != 3 AND coalesce(t1.a, 0) % 5 != 4 ORDER BY t1.c, t1.a, t2.a, t3.a;
+=ok
+~by pg
+~stmts SELECT|0|266
+~lex 092bbbdaaad58856
+@10b64f9311fa21ff sql 78 top:594
+CREATE TABLE alpha (a double precision, b int, c text) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex ce660d063f8179e0
+@92243539b43627f2 sql 102 top:595
+CREATE TABLE alpha_neg PARTITION OF alpha FOR VALUES FROM ('-Infinity') TO (0) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex 4651a95e51f6bc75
+@25072514db10c529 sql 94 top:596
+CREATE TABLE alpha_pos PARTITION OF alpha FOR VALUES FROM (0) TO (10.0) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 23f0ff302778dc46
+@58a2484f75ffd1a5 sql 80 top:597
+CREATE TABLE alpha_neg_p1 PARTITION OF alpha_neg FOR VALUES FROM (100) TO (200);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 68d42019e90b3b2c
+@01ea5123b3a7ae9f sql 80 top:598
+CREATE TABLE alpha_neg_p2 PARTITION OF alpha_neg FOR VALUES FROM (200) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 43ca6b48dc0d6f41
+@26b5e699970397e3 sql 80 top:599
+CREATE TABLE alpha_neg_p3 PARTITION OF alpha_neg FOR VALUES FROM (300) TO (400);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 8976702fd49af44b
+@bfeb9642f743de49 sql 80 top:600
+CREATE TABLE alpha_pos_p1 PARTITION OF alpha_pos FOR VALUES IN ('0001', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 608a9be80b8721e3
+@1d9c7319565ec760 sql 80 top:601
+CREATE TABLE alpha_pos_p2 PARTITION OF alpha_pos FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 3c974e1a22968e28
+@5cf01ce8e1f66875 sql 80 top:602
+CREATE TABLE alpha_pos_p3 PARTITION OF alpha_pos FOR VALUES IN ('0008', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex e954e3869ad2f926
+@47e5df2d09c836f3 sql 132 top:603
+INSERT INTO alpha_neg SELECT -1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(100, 399) i WHERE i % 10 IN (1, 3, 4, 6, 8, 9);
+=ok
+~by pg
+~stmts INSERT|0|131
+~lex de2933c9016183b2
+@6eacb7fb227dff57 sql 132 top:604
+INSERT INTO alpha_pos SELECT  1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(100, 399) i WHERE i % 10 IN (1, 3, 4, 6, 8, 9);
+=ok
+~by pg
+~stmts INSERT|0|131
+~lex 5846449c45396804
+@6ed84ba041dc7003 sql 14 top:605
+ANALYZE alpha;
+=ok
+~by pg
+~stmts ANALYZE|0|13
+~lex 065287305bd2b534
+@a60410295f0ca96b sql 77 top:606
+CREATE TABLE beta (a double precision, b int, c text) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex a7ab97004743e623
+@fbd885569ba60d5a sql 94 top:607
+CREATE TABLE beta_neg PARTITION OF beta FOR VALUES FROM (-10.0) TO (0) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 4037c1b7da39553d
+@98e65d1cd2a8d133 sql 98 top:608
+CREATE TABLE beta_pos PARTITION OF beta FOR VALUES FROM (0) TO ('Infinity') PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex b2a01070804d6980
+@75db47f94ac549ce sql 78 top:609
+CREATE TABLE beta_neg_p1 PARTITION OF beta_neg FOR VALUES FROM (100) TO (150);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 6a9ff23e508ee72e
+@c075c72c157994f6 sql 78 top:610
+CREATE TABLE beta_neg_p2 PARTITION OF beta_neg FOR VALUES FROM (200) TO (300);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 208eb3de820b14e2
+@ccf86ae2dd06af50 sql 78 top:611
+CREATE TABLE beta_neg_p3 PARTITION OF beta_neg FOR VALUES FROM (350) TO (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 3695460ceddcfcb4
+@cf8f7ffa8c8c1e8e sql 78 top:612
+CREATE TABLE beta_pos_p1 PARTITION OF beta_pos FOR VALUES IN ('0002', '0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex bc7085315efde930
+@c10d1af01f6555a6 sql 78 top:613
+CREATE TABLE beta_pos_p2 PARTITION OF beta_pos FOR VALUES IN ('0004', '0006');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 9d374dcf65881dab
+@1b86595a96321957 sql 78 top:614
+CREATE TABLE beta_pos_p3 PARTITION OF beta_pos FOR VALUES IN ('0007', '0009');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex ff05555f573d0760
+@4f1fc23fea121ebe sql 131 top:615
+INSERT INTO beta_neg SELECT -1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(100, 149) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex 3694be85eb37580d
+@bfda40c75281b9cf sql 131 top:616
+INSERT INTO beta_neg SELECT -1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(200, 299) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex fafc874edca820bc
+@e4a37b171aa9babe sql 131 top:617
+INSERT INTO beta_neg SELECT -1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(350, 499) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex 807d26ad5c5b3527
+@9cd40a2dd6e941d6 sql 131 top:618
+INSERT INTO beta_pos SELECT  1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(100, 149) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex 859875f2e9f936e1
+@42646d96654b5f7e sql 131 top:619
+INSERT INTO beta_pos SELECT  1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(200, 299) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex a1d7be07e9937afe
+@3bba388768fcdd88 sql 131 top:620
+INSERT INTO beta_pos SELECT  1.0, i, to_char(i % 10, 'FM0000') FROM generate_series(350, 499) i WHERE i % 10 IN (2, 3, 4, 6, 7, 9);
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex cd62d27f44c677b3
+@a3c1fb3d366537f3 sql 13 top:621
+ANALYZE beta;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 0ed51ab69ed2a865
+@ffc3d23ba75a5354 sql 157 top:622
+EXPLAIN (COSTS OFF)
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.b = t2.b) WHERE t1.b >= 125 AND t1.b < 225 ORDER BY t1.a, t1.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex 7cc0370e08b25b5b
+@4527975241d2bb6a sql 137 top:623
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.b = t2.b) WHERE t1.b >= 125 AND t1.b < 225 ORDER BY t1.a, t1.b;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex a71fcb959d65406c
+@a0384126466037f6 sql 295 top:624
+EXPLAIN (COSTS OFF)
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE ((t1.b >= 100 AND t1.b < 110) OR (t1.b >= 200 AND t1.b < 210)) AND ((t2.b >= 100 AND t2.b < 110) OR (t2.b >= 200 AND t2.b < 210)) AND t1.c IN ('0004', '0009') ORDER BY t1.a, t1.b, t2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|294
+~lex 51effa1ceee31d45
+@bb158b8f54f11153 sql 275 top:625
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.c = t2.c) WHERE ((t1.b >= 100 AND t1.b < 110) OR (t1.b >= 200 AND t1.b < 210)) AND ((t2.b >= 100 AND t2.b < 110) OR (t2.b >= 200 AND t2.b < 210)) AND t1.c IN ('0004', '0009') ORDER BY t1.a, t1.b, t2.b;
+=ok
+~by pg
+~stmts SELECT|0|274
+~lex f479ff12aadab05e
+@ce132250e5a0f128 sql 305 top:626
+EXPLAIN (COSTS OFF)
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.b = t2.b AND t1.c = t2.c) WHERE ((t1.b >= 100 AND t1.b < 110) OR (t1.b >= 200 AND t1.b < 210)) AND ((t2.b >= 100 AND t2.b < 110) OR (t2.b >= 200 AND t2.b < 210)) AND t1.c IN ('0004', '0009') ORDER BY t1.a, t1.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|304
+~lex 813d80e05c1f995e
+@42cbb35aab10aa65 sql 285 top:627
+SELECT t1.*, t2.* FROM alpha t1 INNER JOIN beta t2 ON (t1.a = t2.a AND t1.b = t2.b AND t1.c = t2.c) WHERE ((t1.b >= 100 AND t1.b < 110) OR (t1.b >= 200 AND t1.b < 210)) AND ((t2.b >= 100 AND t2.b < 110) OR (t2.b >= 200 AND t2.b < 210)) AND t1.c IN ('0004', '0009') ORDER BY t1.a, t1.b;
+=ok
+~by pg
+~stmts SELECT|0|284
+~lex d622819def30a2b7
+@4459e2d176342c6a sql 75 top:628
+CREATE TABLE fract_t (id BIGINT, PRIMARY KEY (id)) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 96a4cd8987c079f6
+@f19661e73d2932ed sql 77 top:629
+CREATE TABLE fract_t0 PARTITION OF fract_t FOR VALUES FROM ('0') TO ('1000');
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex da2d734934fb89ea
+@f44b9f1bfeda98ea sql 80 top:630
+CREATE TABLE fract_t1 PARTITION OF fract_t FOR VALUES FROM ('1000') TO ('2000');
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 0404c50f7e5bcfc5
+@a7a079bba7a61c5b sql 59 top:631
+INSERT INTO fract_t (id) (SELECT generate_series(0, 1999));
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex c62895952e0b5afb
+@bf6cb447ca3f3b34 sql 16 top:632
+ANALYZE fract_t;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex cdb486a0c6ffd44c
+@87b9b79ae231a747 sql 27 top:634
+SET enable_mergejoin = off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex f6ac73a0cdf88023
+@7b89f78e75dd30af sql 111 top:635
+EXPLAIN (COSTS OFF)
+SELECT x.id, y.id FROM fract_t x LEFT JOIN fract_t y USING (id) ORDER BY x.id ASC LIMIT 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 003911e073fc4ddc
+@487adfe4529aa18c sql 112 top:636
+EXPLAIN (COSTS OFF)
+SELECT x.id, y.id FROM fract_t x LEFT JOIN fract_t y USING (id) ORDER BY x.id DESC LIMIT 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 5a93777c69f65773
+@10b55c01e8d7edad sql 164 top:637
+EXPLAIN (COSTS OFF) -- Should use NestLoop with parameterised inner scan
+SELECT x.id, y.id FROM fract_t x LEFT JOIN fract_t y USING (id)
+ORDER BY x.id DESC LIMIT 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|163
+~lex 2dab9ecf32fb5bd6
+@3f047014fcee88b9 sql 35 top:638
+CREATE INDEX pht1_c_idx ON pht1(c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 6d7db03c6692605e
+@3d2222b266e7e209 sql 73 top:639
+EXPLAIN (COSTS OFF) SELECT * FROM pht1 p1 JOIN pht1 p2 USING (c) LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex e6dd00dd45e4c9bd
+@03ddf4de4f75c3c5 sql 75 top:640
+EXPLAIN (COSTS OFF) SELECT * FROM pht1 p1 JOIN pht1 p2 USING (c) LIMIT 100;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex e209b0903bc14e76
+@5ac2717acec9da0a sql 76 top:641
+EXPLAIN (COSTS OFF) SELECT * FROM pht1 p1 JOIN pht1 p2 USING (c) LIMIT 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 4d99d862c289aaf7
+@45aa127e7d424fc5 sql 30 top:644
+SET debug_parallel_query = on;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 17c9491150cadaee
+@a48be08094b4ce81 sql 27 top:646
+RESET debug_parallel_query;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 28ea4fa32234c3d8
+@5a44232bcdeec0ab sql 30 top:647
+DROP INDEX pht1_c_idx CASCADE;
+=ok
+~by pg
+~stmts DROP INDEX|0|29
+~lex 3be1ce93bd5ddeed
+@5d7470c4e51d4157 sql 19 top:648
+DROP TABLE fract_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 399178fdcc0e91b3

@@ -1,0 +1,182 @@
+#pgo v1 source=pg:doc/src/sgml/ref/explain.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b780790da0cc5f02 sql 26 explain.sgml:411
+EXPLAIN SELECT * FROM foo;
+=ok
+~by pg
+~stmts EXPLAIN|0|25
+~lex 9b31fef2de6a8888
+@f03cca1934c4634b sql 133 explain.sgml:413
+QUERY PLAN
+---------------------------------------------------------
+ Seq Scan on foo  (cost=0.00..155.00 rows=10000 width=4)
+(1 row)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex 102b459bed50231f
+~src scanner_yyerror
+@eadffd5703a87765 sql 40 explain.sgml:423
+EXPLAIN (FORMAT JSON) SELECT * FROM foo;
+=ok
+~by pg
+~stmts EXPLAIN|0|39
+~lex 5adadef0244fd20f 8c19daa8b3c58ba9
+@cbdee7c976f264c9 sql 450 explain.sgml:424
+QUERY PLAN
+--------------------------------
+ [                             +
+   {                           +
+     "Plan": {                 +
+       "Node Type": "Seq Scan",+
+       "Relation Name": "foo", +
+       "Alias": "foo",         +
+       "Startup Cost": 0.00,   +
+       "Total Cost": 155.00,   +
+       "Plan Rows": 10000,     +
+       "Plan Width": 4         +
+     }                         +
+   }                           +
+ ]
+(1 row)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex 2e224c7150ef37b2
+~src scanner_yyerror
+@478374f16997fb05 sql 38 explain.sgml:449
+EXPLAIN SELECT * FROM foo WHERE i = 4;
+=ok
+~by pg
+~stmts EXPLAIN|0|37
+~lex a8e7cdf10b05107a
+@be6b6ebbbd71278a sql 167 explain.sgml:451
+QUERY PLAN
+--------------------------------------------------------------
+ Index Scan using fi on foo  (cost=0.00..5.98 rows=1 width=4)
+   Index Cond: (i = 4)
+(2 rows)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex 970c81f6fd4e09b3
+~src scanner_yyerror
+@0c45122678e449c0 sql 52 explain.sgml:462
+EXPLAIN (FORMAT YAML) SELECT * FROM foo WHERE i='4';
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex e52b9dc46640dadf
+@6e35f0632c780853 sql 397 explain.sgml:463
+QUERY PLAN
+-------------------------------
+ - Plan:                      +
+     Node Type: "Index Scan"  +
+     Scan Direction: "Forward"+
+     Index Name: "fi"         +
+     Relation Name: "foo"     +
+     Alias: "foo"             +
+     Startup Cost: 0.00       +
+     Total Cost: 5.98         +
+     Plan Rows: 1             +
+     Plan Width: 4            +
+     Index Cond: "(i = 4)"
+(1 row)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex d0a4f1088158d832
+~src scanner_yyerror
+@d6d0cee02fd32134 sql 52 explain.sgml:485
+EXPLAIN (COSTS FALSE) SELECT * FROM foo WHERE i = 4;
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex c7ea28f45a39838d
+@cb992d04fd52f475 sql 99 explain.sgml:487
+QUERY PLAN
+----------------------------
+ Index Scan using fi on foo
+   Index Cond: (i = 4)
+(2 rows)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex 4ca55128a0efd336
+~src scanner_yyerror
+@806d64c65bb72b74 sql 44 explain.sgml:500
+EXPLAIN SELECT sum(i) FROM foo WHERE i < 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex 51a11c3864c1d59b
+@e34a9b0f257ba749 sql 241 explain.sgml:502
+QUERY PLAN
+-------------------------------------------------------------------&zwsp;--
+ Aggregate  (cost=23.93..23.93 rows=1 width=4)
+   ->  Index Scan using fi on foo  (cost=0.00..23.92 rows=6 width=4)
+         Index Cond: (i < 10)
+(3 rows)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex d1f6dfabb304b3ed
+~src scanner_yyerror
+@21b6484ebb47dc56 sql 100 explain.sgml:516
+PREPARE query(int, int) AS SELECT sum(bar) FROM test
+    WHERE id > $1 AND id < $2
+    GROUP BY foo;
+=ok
+~by pg
+~stmts PREPARE|0|99
+~lex 5ef79026bcbd52c5
+@8929478c765aa724 sql 40 explain.sgml:520
+EXPLAIN ANALYZE EXECUTE query(100, 200);
+=ok
+~by pg
+~stmts EXPLAIN|0|39
+~lex 6b656c85f458c978
+@6215c14ee1e0cc3c sql 606 explain.sgml:522
+QUERY PLAN
+-------------------------------------------------------------------&zwsp;------------------------------------------------------
+ HashAggregate  (cost=10.77..10.87 rows=10 width=12) (actual time=0.043..0.044 rows=10.00 loops=1)
+   Group Key: foo
+   Batches: 1  Memory Usage: 24kB
+   Buffers: shared hit=4
+   ->  Index Scan using test_pkey on test  (cost=0.29..10.27 rows=99 width=8) (actual time=0.009..0.025 rows=99.00 loops=1)
+         Index Cond: ((id > 100) AND (id < 200))
+         Index Searches: 1
+         Buffers: shared hit=4
+ Planning Time: 0.244 ms
+ Execution Time: 0.073 ms
+(10 rows)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex c10f849955660e81
+~src scanner_yyerror
+@71a8c3b5ad5f22e5 sql 98 explain.sgml:557
+EXPLAIN (GENERIC_PLAN)
+  SELECT sum(bar) FROM test
+    WHERE id > $1 AND id < $2
+    GROUP BY foo;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 9abf75dabd91e9c6
+@24505f7d8967122f sql 302 explain.sgml:562
+QUERY PLAN
+-------------------------------------------------------------------&zwsp;------------
+ HashAggregate  (cost=26.79..26.89 rows=10 width=12)
+   Group Key: foo
+   ->  Index Scan using test_pkey on test  (cost=0.29..24.29 rows=500 width=8)
+         Index Cond: ((id > $1) AND (id < $2))
+(4 rows)
+=err 42601 1 syntax error at or near "QUERY"
+~by pg
+~lex b1c9576b46ab75cb
+~src scanner_yyerror
+@6f79a29926b56090 sql 116 explain.sgml:579
+EXPLAIN (GENERIC_PLAN)
+  SELECT sum(bar) FROM test
+    WHERE id > $1::integer AND id < $2::integer
+    GROUP BY foo;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex a7388451cbe47d53

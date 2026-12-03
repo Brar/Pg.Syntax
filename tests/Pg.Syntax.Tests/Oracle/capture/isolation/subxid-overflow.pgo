@@ -1,0 +1,105 @@
+#pgo v1 source=capture:isolation/subxid-overflow
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@fc7076d515d705da sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176245,176246,176247}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex b3ab55484ad440d5
+@6cd7b61cd09efc35 sql 389 control connection top:2
+
+DROP TABLE IF EXISTS subxids;
+CREATE TABLE subxids (subx integer, val integer);
+
+CREATE OR REPLACE FUNCTION gen_subxids (n integer)
+ RETURNS VOID
+ LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF n <= 0 THEN
+	UPDATE subxids SET val = 1 WHERE subx = 0;
+    RETURN;
+  ELSE
+    PERFORM gen_subxids(n - 1);
+    RETURN;
+  END IF;
+EXCEPTION /* generates a subxid */
+  WHEN raise_exception THEN NULL;
+END;
+$$;
+
+=ok
+~by pg
+~stmts DROP TABLE|1|29;CREATE TABLE|31|79;CREATE FUNCTION|82|387
+~lex fc58fa41aeeab066
+@6a9fdd9eb409543d expr 6 control connection nested:3
+n <= 0
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex da95ee3721e88b03
+@05a6ee566e1c440f sql 41 control connection nested:4
+UPDATE subxids SET val = 1 WHERE subx = 0
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 6cfb29ba79cf9301
+@09633bde2ace0926 sql 25 control connection nested:5
+SELECT gen_subxids(n - 1)
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex aeae2935f48eabd1
+@6da37cb2167ad924 sql 59 control connection top:6
+
+ DROP TABLE subxids;
+ DROP FUNCTION gen_subxids(integer);
+
+=ok
+~by pg
+~stmts DROP TABLE|2|20;DROP FUNCTION|23|57
+~lex c1d1b3bf1278587f
+@9d0848b7aaa9a4b6 sql 52 s1 top:1
+TRUNCATE subxids; INSERT INTO subxids VALUES (0, 0);
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|16;INSERT|18|51
+~lex 168d5784d0a18f79
+@d02e86200dba34cf sql 31 s1 top:2
+BEGIN; SELECT gen_subxids(100);
+=ok
+~by pg
+~stmts BEGIN|0|5;SELECT|7|30
+~lex 354b5178fc57c7e7
+@0bc46146e69c9e41 sql 50 s2 top:1
+BEGIN; INSERT INTO subxids VALUES (99, 0); COMMIT;
+=ok
+~by pg
+~stmts BEGIN|0|5;INSERT|7|41;COMMIT|43|49
+~lex af0f4ff90a0122a1
+@0b38c20103e08aae sql 39 s2 top:2
+SELECT val FROM subxids WHERE subx = 0;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8086d42b3581f36b
+@dd78f0fcd7a1ee79 sql 39 s2 top:5
+SELECT val FROM subxids WHERE subx = 1;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex beedc25b20b806b9
+@2cd5357945c309a9 sql 42 s2 top:14
+UPDATE subxids SET val = 1 WHERE subx = 0;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 3c10d359fd70130a
+@7bf3819ea52a990b sql 54 s3 top:1
+BEGIN; SAVEPOINT s; INSERT INTO subxids VALUES (1, 0);
+=ok
+~by pg
+~stmts BEGIN|0|5;SAVEPOINT|7|18;INSERT|20|53
+~lex 661f26d5cc8a8b0b

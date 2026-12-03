@@ -1,0 +1,332 @@
+#pgo v1 source=capture:pg_regress/select_views
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1f7e7c0ad3344d3c sql 21 top:1
+SELECT * FROM street;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex b235296451eca13b
+@183eba24af9ef739 sql 62 top:2
+SELECT name, #thepath FROM iexit ORDER BY name COLLATE "C", 2;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 0e8c697d2e38b1b0
+@1a8dc55a0537850c sql 43 top:3
+SELECT * FROM toyemp WHERE name = 'sharon';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 239073ba9a52db71
+@213e9836d7bb4ac9 sql 26 top:4
+CREATE ROLE regress_alice;
+=ok
+~by pg
+~stmts CREATE ROLE|0|25
+~lex a03386e9d78ebd73
+@505bb41dff7112c7 sql 153 top:5
+CREATE FUNCTION f_leak (text)
+       RETURNS bool LANGUAGE 'plpgsql' COST 0.0000001
+       AS 'BEGIN RAISE NOTICE ''f_leak => %'', $1; RETURN true; END';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|152
+~lex af9c16e1427e66d5
+@76054d16858bf99f sql 131 top:8
+CREATE TABLE customer (
+       cid      int primary key,
+       name     text not null,
+       tel      text,
+       passwd	text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|130
+~lex 67b6957fe3e44282
+@5aa06f95b1e7e83c sql 117 top:9
+CREATE TABLE credit_card (
+       cid      int references customer(cid),
+       cnum     text,
+       climit   int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|116
+~lex 27303eda693a5a78
+@c40f0912ab36b960 sql 118 top:10
+CREATE TABLE credit_usage (
+       cid      int references customer(cid),
+       ymd      date,
+       usage    int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex 00d684c3ce4eaf74
+@aea7e4feea109f0f sql 233 top:11
+INSERT INTO customer
+       VALUES (101, 'regress_alice', '+81-12-3456-7890', 'passwd123'),
+              (102, 'regress_bob',   '+01-234-567-8901', 'beafsteak'),
+              (103, 'regress_eve',   '+49-8765-43210',   'hamburger');
+=ok
+~by pg
+~stmts INSERT|0|232
+~lex d836a9d1557a2d33
+@82f7c390422cac00 sql 173 top:12
+INSERT INTO credit_card
+       VALUES (101, '1111-2222-3333-4444', 4000),
+              (102, '5555-6666-7777-8888', 3000),
+              (103, '9801-2345-6789-0123', 2000);
+=ok
+~by pg
+~stmts INSERT|0|172
+~lex 463631e359e63a90
+@b803bcfba4fccfbd sql 328 top:13
+INSERT INTO credit_usage
+       VALUES (101, '2011-09-15', 120),
+	      (101, '2011-10-05',  90),
+	      (101, '2011-10-18', 110),
+	      (101, '2011-10-21', 200),
+	      (101, '2011-11-10',  80),
+	      (102, '2011-09-22', 300),
+	      (102, '2011-10-12', 120),
+	      (102, '2011-10-28', 200),
+	      (103, '2011-10-15', 480);
+=ok
+~by pg
+~stmts INSERT|0|327
+~lex 96a06b1c1e8cb2b7
+@7cb0c32ddd991f5d sql 90 top:14
+CREATE VIEW my_property_normal AS
+       SELECT * FROM customer WHERE name = current_user;
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex cede081e65c9fb50
+@56272673e6d241f9 sql 114 top:15
+CREATE VIEW my_property_secure WITH (security_barrier) AS
+       SELECT * FROM customer WHERE name = current_user;
+=ok
+~by pg
+~stmts CREATE VIEW|0|113
+~lex 947c727da42400c4
+@2404b7e0d0855c94 sql 131 top:16
+CREATE VIEW my_credit_card_normal AS
+       SELECT * FROM customer l NATURAL JOIN credit_card r
+       WHERE l.name = current_user;
+=ok
+~by pg
+~stmts CREATE VIEW|0|130
+~lex 7d535c5956f0a639
+@22d4631c15f2119e sql 155 top:17
+CREATE VIEW my_credit_card_secure WITH (security_barrier) AS
+       SELECT * FROM customer l NATURAL JOIN credit_card r
+       WHERE l.name = current_user;
+=ok
+~by pg
+~stmts CREATE VIEW|0|154
+~lex dc93e23c96b80bdf
+@4aa63ea3b536a044 sql 116 top:18
+CREATE VIEW my_credit_card_usage_normal AS
+       SELECT * FROM my_credit_card_secure l NATURAL JOIN credit_usage r;
+=ok
+~by pg
+~stmts CREATE VIEW|0|115
+~lex 27b0af6c37e9eedb
+@f80150b75365b10f sql 140 top:19
+CREATE VIEW my_credit_card_usage_secure WITH (security_barrier) AS
+       SELECT * FROM my_credit_card_secure l NATURAL JOIN credit_usage r;
+=ok
+~by pg
+~stmts CREATE VIEW|0|139
+~lex 0a3406a79876cb34
+@b696c79e1755504a sql 45 top:20
+GRANT SELECT ON my_property_normal TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex 77a041c1c5ae22a8
+@817ae5c887064bcb sql 45 top:21
+GRANT SELECT ON my_property_secure TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex 2ce76f9f2a7b8bb4
+@6cb3658562207459 sql 48 top:22
+GRANT SELECT ON my_credit_card_normal TO public;
+=ok
+~by pg
+~stmts GRANT|0|47
+~lex 2e14c9554063435e
+@aa2be1850df23f21 sql 48 top:23
+GRANT SELECT ON my_credit_card_secure TO public;
+=ok
+~by pg
+~stmts GRANT|0|47
+~lex 540193ce3cb5bd21
+@60e12cab96850100 sql 54 top:24
+GRANT SELECT ON my_credit_card_usage_normal TO public;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 5274b9911d9ac7bf
+@c4592670b371989e sql 54 top:25
+GRANT SELECT ON my_credit_card_usage_secure TO public;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex f7ed55193ed7b50d
+@a42bddafadf4674b sql 40 top:26
+SET SESSION AUTHORIZATION regress_alice;
+=ok
+~by pg
+~stmts SET|0|39
+~lex 4eb9e1d75ef073f6
+@5833f28ca3355c8a sql 54 top:27
+SELECT * FROM my_property_normal WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex c515f8b5d024e10b
+@e3116c7fc5731197 sql 74 top:30
+EXPLAIN (COSTS OFF) SELECT * FROM my_property_normal WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex d5ddf38a2d6815bb
+@1b95ad641f5af1c5 sql 54 top:31
+SELECT * FROM my_property_secure WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 73b5e03e3cacaa8f
+@9e0e723d269148cb sql 74 top:32
+EXPLAIN (COSTS OFF) SELECT * FROM my_property_secure WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 66beda4d0bfad0e0
+@1c8677c96157fd5b sql 79 top:33
+SELECT * FROM my_property_normal v
+		WHERE f_leak('passwd') AND f_leak(passwd);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex c2e4126629e8b12d
+@105f85c500028016 sql 99 top:34
+EXPLAIN (COSTS OFF) SELECT * FROM my_property_normal v
+		WHERE f_leak('passwd') AND f_leak(passwd);
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 85f5263bde908c61
+@99ba0631c1a651a0 sql 79 top:35
+SELECT * FROM my_property_secure v
+		WHERE f_leak('passwd') AND f_leak(passwd);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex e33ac69b22ce657d
+@fb17f5f2827ae79c sql 99 top:36
+EXPLAIN (COSTS OFF) SELECT * FROM my_property_secure v
+		WHERE f_leak('passwd') AND f_leak(passwd);
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 9956913648452be9
+@5f405b0cad864945 sql 55 top:37
+SELECT * FROM my_credit_card_normal WHERE f_leak(cnum);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 57694df33d1ada66
+@acfe3fb557cc85b6 sql 75 top:38
+EXPLAIN (COSTS OFF) SELECT * FROM my_credit_card_normal WHERE f_leak(cnum);
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 79151f15607fec89
+@7920ecc0e84d0ab4 sql 55 top:39
+SELECT * FROM my_credit_card_secure WHERE f_leak(cnum);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex e1be8909096607b9
+@107b5546e1d46208 sql 75 top:40
+EXPLAIN (COSTS OFF) SELECT * FROM my_credit_card_secure WHERE f_leak(cnum);
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex e6f2aa17c9f76737
+@9a190db2488189a5 sql 115 top:41
+SELECT * FROM my_credit_card_usage_normal
+       WHERE f_leak(cnum) AND ymd >= '2011-10-01' AND ymd < '2011-11-01';
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 454a94fe69892a3c
+@41bf44982a1d7c2a sql 135 top:42
+EXPLAIN (COSTS OFF) SELECT * FROM my_credit_card_usage_normal
+       WHERE f_leak(cnum) AND ymd >= '2011-10-01' AND ymd < '2011-11-01';
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 11194f47ceca0023
+@7b049544ae051015 sql 115 top:43
+SELECT * FROM my_credit_card_usage_secure
+       WHERE f_leak(cnum) AND ymd >= '2011-10-01' AND ymd < '2011-11-01';
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 49a9fcb13df25519
+@2c259031d549bf92 sql 135 top:44
+EXPLAIN (COSTS OFF) SELECT * FROM my_credit_card_usage_secure
+       WHERE f_leak(cnum) AND ymd >= '2011-10-01' AND ymd < '2011-11-01';
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 5e74683246dab73b
+@4b4cfb23983f9c1e sql 68 top:45
+PREPARE p1 AS SELECT * FROM my_property_normal WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex 4167c7d643d53ee3
+@8cbd34650225d02f sql 68 top:46
+PREPARE p2 AS SELECT * FROM my_property_secure WHERE f_leak(passwd);
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex 9378b3b16dc1741c
+@cace6fc7e04bc3ba sql 11 top:47
+EXECUTE p1;
+=ok
+~by pg
+~stmts EXECUTE|0|10
+~lex 6cd1f8b2e6e1325a
+@205de76f82d4ad50 sql 11 top:48
+EXECUTE p2;
+=ok
+~by pg
+~stmts EXECUTE|0|10
+~lex de073845dd8a6242
+@d8c2955218a73cb5 sql 58 top:50
+ALTER VIEW my_property_normal SET (security_barrier=true);
+=ok
+~by pg
+~stmts ALTER VIEW|0|57
+~lex 6beaf172270074fb
+@b60dc5954d210a10 sql 59 top:51
+ALTER VIEW my_property_secure SET (security_barrier=false);
+=ok
+~by pg
+~stmts ALTER VIEW|0|58
+~lex 8078a3a2a26a9012
+@c5ceeecdca6e096a sql 24 top:56
+DROP ROLE regress_alice;
+=ok
+~by pg
+~stmts DROP ROLE|0|23
+~lex d7bfe5e7abf65a3f

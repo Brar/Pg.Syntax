@@ -1,0 +1,52 @@
+#pgo v1 source=capture:isolation/partition-addition
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cab1b2d2af3570d5 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{178483,178484}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f2f1a2cac9eaa07c
+@48ea539932bbcd22 sql 337 control connection top:2
+
+  CREATE TABLE foo (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE foo1 PARTITION OF foo FOR VALUES IN (1);
+  CREATE TABLE foo3 PARTITION OF foo FOR VALUES IN (3);
+  CREATE TABLE foo4 PARTITION OF foo FOR VALUES IN (4);
+  INSERT INTO foo VALUES (1, 'ABC');
+  INSERT INTO foo VALUES (3, 'DEF');
+  INSERT INTO foo VALUES (4, 'GHI');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|56;CREATE TABLE|60|112;CREATE TABLE|116|168;CREATE TABLE|172|224;INSERT|228|261;INSERT|265|298;INSERT|302|335
+~lex 60e6f2c07b8d8dd2
+@d8f85b5d68df0248 sql 134 s1 top:1
+LOAD 'delay_execution';
+		  SET delay_execution.post_planning_lock_id = 12345;
+		  SELECT * FROM foo WHERE a <> 1 AND a <> (SELECT 3);
+=ok
+~by pg
+~stmts LOAD|0|22;SET|28|77;SELECT|83|133
+~lex 28c88d0a6b2705a5
+@b84cd7e782950f0a sql 31 s2 top:1
+SELECT pg_advisory_lock(12345);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex e1e083223b541509
+@5cb8f6fc1b2a9e33 sql 130 s2 top:2
+CREATE TABLE foo2 (LIKE foo);
+		  ALTER TABLE foo ATTACH PARTITION foo2 FOR VALUES IN (2);
+		  INSERT INTO foo VALUES (2, 'ADD2');
+=ok
+~by pg
+~stmts CREATE TABLE|0|28;ALTER TABLE|34|89;INSERT|95|129
+~lex 4ca7b66faa18d15e
+@03bda11184e6ce19 sql 33 s2 top:3
+SELECT pg_advisory_unlock(12345);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e524133376a4d626

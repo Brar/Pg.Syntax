@@ -1,0 +1,71 @@
+#pgo v1 source=pg:contrib/citext/citext--1.0--1.1.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cc02896b08b11e99 sql 953 citext--1.0--1.1.sql:1 script
+/* contrib/citext/citext--1.0--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+/* First we have to remove them from the extension */
+ALTER EXTENSION citext DROP FUNCTION regexp_matches( citext, citext );
+ALTER EXTENSION citext DROP FUNCTION regexp_matches( citext, citext, text );
+
+/* Then we can drop them */
+DROP FUNCTION regexp_matches( citext, citext );
+DROP FUNCTION regexp_matches( citext, citext, text );
+
+/* Now redefine */
+CREATE FUNCTION regexp_matches( citext, citext ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT ROWS 1;
+
+CREATE FUNCTION regexp_matches( citext, citext, text ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT ROWS 10;
+
+=ok
+~by pg
+~stmts ALTER EXTENSION|173|242;ALTER EXTENSION|244|319;DROP FUNCTION|350|396;DROP FUNCTION|398|450;CREATE FUNCTION|472|674;CREATE FUNCTION|677|951
+~lex 1b8ab4e31c9b4d86
+@8f80593778e88e4a sql 70 citext--1.0--1.1.sql:7
+ALTER EXTENSION citext DROP FUNCTION regexp_matches( citext, citext );
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|69
+~lex b14a51bd0f0477a9
+@7b22595543556092 sql 76 citext--1.0--1.1.sql:8
+ALTER EXTENSION citext DROP FUNCTION regexp_matches( citext, citext, text );
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|75
+~lex 0bea3b8fb55991fc
+@53ba0839e6761fe3 sql 47 citext--1.0--1.1.sql:11
+DROP FUNCTION regexp_matches( citext, citext );
+=ok
+~by pg
+~stmts DROP FUNCTION|0|46
+~lex 93a0d99da460c450
+@6535b5f55b6b466e sql 53 citext--1.0--1.1.sql:12
+DROP FUNCTION regexp_matches( citext, citext, text );
+=ok
+~by pg
+~stmts DROP FUNCTION|0|52
+~lex 0751a019f7a547ed
+@6858baa9b12de352 sql 203 citext--1.0--1.1.sql:15
+CREATE FUNCTION regexp_matches( citext, citext ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, 'i' );
+$$ LANGUAGE SQL IMMUTABLE STRICT ROWS 1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|202
+~lex c29d9d3c79d8d099
+@76d21518afc012bf sql 275 citext--1.0--1.1.sql:19
+CREATE FUNCTION regexp_matches( citext, citext, text ) RETURNS SETOF TEXT[] AS $$
+    SELECT pg_catalog.regexp_matches( $1::pg_catalog.text, $2::pg_catalog.text, CASE WHEN pg_catalog.strpos($3, 'c') = 0 THEN  $3 || 'i' ELSE $3 END );
+$$ LANGUAGE SQL IMMUTABLE STRICT ROWS 10;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|274
+~lex d80c2f76c272cb6d

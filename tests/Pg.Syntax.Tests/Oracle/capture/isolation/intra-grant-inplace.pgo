@@ -1,0 +1,122 @@
+#pgo v1 source=capture:isolation/intra-grant-inplace
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e2c20c76a14be9b1 sql 98 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176300,176301,176302,176303,176304}')
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex efabbba241ad51fe
+@85ba065145c0d70c sql 44 control connection top:2
+
+	CREATE TABLE intra_grant_inplace (c int);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|42
+~lex 9184517864ed7f85
+@064c4f2246e3a224 sql 44 control connection top:3
+
+	DROP TABLE IF EXISTS intra_grant_inplace;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|42
+~lex 9ec6890e70c45729
+@7c894d6df93c461a sql 30 s1 top:1
+SET deadlock_timeout = '100s';
+=ok
+~by pg
+~stmts SET|0|29
+~lex b87ba0c8a3bb72e3
+@19d4d8378879749f sql 49 s1 top:3
+
+	GRANT SELECT ON intra_grant_inplace TO PUBLIC;
+
+=ok
+~by pg
+~stmts GRANT|2|47
+~lex 78d1d6fea3d0f128
+@5f69ab0fb963eac2 sql 62 s1 top:24
+
+	DELETE FROM pg_class WHERE relname = 'intra_grant_inplace';
+
+=ok
+~by pg
+~stmts DELETE|2|60
+~lex 85073674036f9469
+@46d9f047c2b44b3a sql 30 s2 top:1
+SET deadlock_timeout = '10ms';
+=ok
+~by pg
+~stmts SET|0|29
+~lex 08b7e02da34e8dac
+@8a2ea3cb45a84291 sql 81 s2 top:2
+
+	SELECT relhasindex FROM pg_class
+	WHERE oid = 'intra_grant_inplace'::regclass;
+
+=ok
+~by pg
+~stmts SELECT|2|79
+~lex dbbef2d521b31b1a
+@f75d5eb5860e44bc sql 52 s2 top:3
+ALTER TABLE intra_grant_inplace ADD PRIMARY KEY (c);
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a5a9a6eaa1052272
+@58f6ac71fa5f816d sql 99 s2 top:13
+
+	SELECT relhasindex FROM pg_class
+	WHERE oid = 'intra_grant_inplace'::regclass FOR NO KEY UPDATE;
+
+=ok
+~by pg
+~stmts SELECT|2|97
+~lex 9d486f39ecf49df4
+@f885b4af038afc01 sql 92 s3 top:8
+
+	SELECT relhasindex FROM pg_class
+	WHERE oid = 'intra_grant_inplace'::regclass FOR UPDATE;
+
+=ok
+~by pg
+~stmts SELECT|2|90
+~lex 35f9ce7b06001118
+@4e1c2d1642dfbb59 sql 178 s4 top:1
+
+	DO $$
+	BEGIN
+		REVOKE SELECT ON intra_grant_inplace FROM PUBLIC;
+	EXCEPTION WHEN others THEN
+		RAISE WARNING 'got: %', regexp_replace(sqlerrm, '[0-9]+', 'REDACTED');
+	END
+	$$;
+
+=ok
+~by pg
+~stmts DO|2|176
+~lex ab7f6768c7f9db9c
+@f60f9dafea42df86 sql 48 s4 nested:2
+REVOKE SELECT ON intra_grant_inplace FROM PUBLIC
+=ok
+~by pg
+~stmts REVOKE|0|48
+~lex 2e399f0891bba271
+@57722241d3127741 expr 45 s4 nested:3
+regexp_replace(sqlerrm, '[0-9]+', 'REDACTED')
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex e16957f692f299eb
+@92984f631e6a0474 sql 95 s5 top:4
+
+	SELECT relhasindex FROM pg_class
+	WHERE oid = 'intra_grant_inplace'::regclass FOR KEY SHARE;
+
+=ok
+~by pg
+~stmts SELECT|2|93
+~lex 8f28627e43379de0

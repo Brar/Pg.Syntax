@@ -1,0 +1,637 @@
+#pgo v1 source=capture:isolation/eval-plan-qual
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@292e0731917454a5 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176252,176253,176254}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex e9c9e2edeebcaea8
+@effc8499348fc3cc sql 2296 control connection top:2
+
+ CREATE TABLE accounts (accountid text PRIMARY KEY, balance numeric not null,
+   balance2 numeric GENERATED ALWAYS AS (balance * 2) STORED);
+ INSERT INTO accounts VALUES ('checking', 600), ('savings', 600);
+
+ CREATE FUNCTION update_checking(int) RETURNS bool LANGUAGE sql AS $$
+     UPDATE accounts SET balance = balance + 1 WHERE accountid = 'checking'; SELECT true;$$;
+
+ CREATE TABLE accounts_ext (accountid text PRIMARY KEY, balance numeric not null, other text);
+ INSERT INTO accounts_ext VALUES ('checking', 600, 'other'), ('savings', 700, null);
+ ALTER TABLE accounts_ext ADD COLUMN newcol int DEFAULT 42;
+ ALTER TABLE accounts_ext ADD COLUMN newcol2 text DEFAULT NULL;
+
+ CREATE TABLE p (a int, b int, c int);
+ CREATE TABLE c1 () INHERITS (p);
+ CREATE TABLE c2 () INHERITS (p);
+ CREATE TABLE c3 () INHERITS (p);
+ INSERT INTO c1 SELECT 0, a / 3, a % 3 FROM generate_series(0, 9) a;
+ INSERT INTO c2 SELECT 1, a / 3, a % 3 FROM generate_series(0, 9) a;
+ INSERT INTO c3 SELECT 2, a / 3, a % 3 FROM generate_series(0, 9) a;
+
+ CREATE TABLE table_a (id integer, value text);
+ CREATE TABLE table_b (id integer, value text);
+ INSERT INTO table_a VALUES (1, 'tableAValue');
+ INSERT INTO table_b VALUES (1, 'tableBValue');
+
+ CREATE TABLE jointest AS SELECT generate_series(1,10) AS id, 0 AS data;
+ CREATE INDEX ON jointest(id);
+
+ CREATE TABLE parttbl (a int, b int, c int,
+   d int GENERATED ALWAYS AS (a + b) STORED) PARTITION BY LIST (a);
+ CREATE TABLE parttbl1 PARTITION OF parttbl FOR VALUES IN (1);
+ CREATE TABLE parttbl2 PARTITION OF parttbl
+   (d WITH OPTIONS GENERATED ALWAYS AS (a + b + 1000) STORED)
+   FOR VALUES IN (2);
+ INSERT INTO parttbl VALUES (1, 1, 1), (2, 2, 2);
+
+ CREATE TABLE another_parttbl (a int, b int, c int) PARTITION BY LIST (a);
+ CREATE TABLE another_parttbl1 PARTITION OF another_parttbl FOR VALUES IN (1);
+ CREATE TABLE another_parttbl2 PARTITION OF another_parttbl FOR VALUES IN (2);
+ INSERT INTO another_parttbl VALUES (1, 1, 1);
+
+ CREATE FUNCTION noisy_oper(p_comment text, p_a anynonarray, p_op text, p_b anynonarray)
+ RETURNS bool LANGUAGE plpgsql AS $$
+ DECLARE
+  r bool;
+  BEGIN
+  EXECUTE format('SELECT $1 %s $2', p_op) INTO r USING p_a, p_b;
+  RAISE NOTICE '%: % % % % %: %', p_comment, pg_typeof(p_a), p_a, p_op, pg_typeof(p_b), p_b, r;
+  RETURN r;
+  END;$$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|140;INSERT|143|206;CREATE FUNCTION|210|370;CREATE TABLE|374|466;INSERT|469|551;ALTER TABLE|554|611;ALTER TABLE|614|675;CREATE TABLE|679|715;CREATE TABLE|718|749;CREATE TABLE|752|783;CREATE TABLE|786|817;INSERT|820|886;INSERT|889|955;INSERT|958|1024;CREATE TABLE|1028|1073;CREATE TABLE|1076|1121;INSERT|1124|1169;INSERT|1172|1217;CREATE TABLE AS|1221|1291;CREATE INDEX|1294|1322;CREATE TABLE|1326|1435;CREATE TABLE|1438|1498;CREATE TABLE|1501|1626;INSERT|1629|1676;CREATE TABLE|1680|1752;CREATE TABLE|1755|1831;CREATE TABLE|1834|1910;INSERT|1913|1957;CREATE FUNCTION|1961|2294
+~lex d52a0a20a53db3e5
+@492d212c0664c13b sql 90 control connection nested:3
+
+     UPDATE accounts SET balance = balance + 1 WHERE accountid = 'checking'; SELECT true;
+=ok
+~by pg
+~stmts UPDATE|6|76;SELECT|78|89
+~lex 33b30648631862a7
+@3e9f5c7c3a7f986d sql 263 control connection top:15
+
+ DROP TABLE accounts;
+ DROP FUNCTION update_checking(int);
+ DROP TABLE accounts_ext;
+ DROP TABLE p CASCADE;
+ DROP TABLE table_a, table_b, jointest;
+ DROP TABLE parttbl;
+ DROP TABLE another_parttbl;
+ DROP FUNCTION noisy_oper(text, anynonarray, text, anynonarray)
+
+=ok
+~by pg
+~stmts DROP TABLE|2|21;DROP FUNCTION|24|58;DROP TABLE|61|84;DROP TABLE|87|107;DROP TABLE|110|147;DROP TABLE|150|168;DROP TABLE|171|197;DROP FUNCTION|200|263
+~lex 9e6173d2285f2024
+@5a8594533012254f sql 37 s1 top:1
+BEGIN ISOLATION LEVEL READ COMMITTED;
+=ok
+~by pg
+~stmts BEGIN|0|36
+~lex 53056cd039ae42b5
+@f84076cb08155521 sql 91 s1 top:2
+UPDATE accounts SET balance = balance - 200 WHERE accountid = 'checking' RETURNING balance;
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex fe948735af030f02
+@249b05002a18a098 sql 91 s1 top:5
+UPDATE accounts SET balance = balance + 500 WHERE accountid = 'checking' RETURNING balance;
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex da84b22448280712
+@c649cc76732f2fa6 sql 87 s1 top:15
+DELETE FROM accounts WHERE accountid = 'checking' AND balance < 1500 RETURNING balance;
+=ok
+~by pg
+~stmts DELETE|0|86
+~lex 1c4fec1964e69d4d
+@40e6b62197958486 sql 95 s1 top:49
+UPDATE accounts_ext SET balance = balance - 200 WHERE accountid = 'checking' RETURNING balance;
+=ok
+~by pg
+~stmts UPDATE|0|94
+~lex 0458ea1d0d8d4e60
+@f7ab36b19b0e4e3e sql 67 s1 top:69
+UPDATE accounts SET accountid = 'cds' WHERE accountid = 'checking';
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 6866b2007fd3db2a
+@491f924afa1dd580 sql 71 s1 top:73
+UPDATE accounts_ext SET accountid = 'cds' WHERE accountid = 'checking';
+=ok
+~by pg
+~stmts UPDATE|0|70
+~lex aeed1c07f686f414
+@37dac0e5532c6c71 sql 53 s1 top:88
+DELETE FROM accounts WHERE balance = 600 RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|52
+~lex d7935e598fc897c2
+@1b7336c2b3a10968 sql 210 s1 top:91
+
+	WITH upsert AS
+	  (UPDATE accounts SET balance = balance + 500
+	   WHERE accountid = 'savings'
+	   RETURNING accountid)
+	INSERT INTO accounts SELECT 'savings', 500
+	  WHERE NOT EXISTS (SELECT 1 FROM upsert);
+
+=ok
+~by pg
+~stmts INSERT|2|208
+~lex 54e07ed655beaddc
+@5545f68a44a1dd40 sql 81 s1 top:94
+SELECT tableoid::regclass, ctid, * FROM p WHERE b IN (0, 1) AND c = 0 FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 0e79635312b573d5
+@284c94a97bbcd302 sql 52 s1 top:95
+UPDATE p SET b = -1 WHERE a = 1 AND b = 1 AND c = 0;
+=ok
+~by pg
+~stmts UPDATE|0|51
+~lex 4dd9710ff455aaf5
+@9d4a3fb48b89b87f sql 42 s1 top:98
+UPDATE p SET b = -b WHERE a = 1 AND c = 0;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex a05dea30ccb7419e
+@b70b6b2c0f3b7a49 sql 32 s1 top:101
+UPDATE p SET b = -b WHERE c = 0;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 77d7b30d466563ac
+@2a3a7b48923e2961 sql 31 s1 top:104
+UPDATE p SET c = 4 WHERE c = 0;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex c917d0b094c0f5d5
+@db82bce3548e6f87 sql 42 s1 top:106
+SELECT tableoid::regclass, ctid, * FROM p;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 76caea2afa6083d6
+@ded627fd4846f56b sql 99 s1 top:112
+
+	SELECT * FROM accounts a1, accounts a2
+	  WHERE a1.accountid = a2.accountid
+	  FOR UPDATE OF a1;
+
+=ok
+~by pg
+~stmts SELECT|2|97
+~lex af2d28674530936b
+@0a320f327b334c63 sql 350 s1 top:115
+
+	-- Reference rowmark column that differs in type from targetlist at some attno.
+	-- See CAHU7rYZo_C4ULsAx_LAj8az9zqgrD8WDd4hTegDTMM1LMqrBsg@mail.gmail.com
+	SELECT a1.*, v.id FROM accounts a1, (values('checking'::text, 'nan'::text),('savings', 'nan')) v(id, notnumeric)
+	WHERE a1.accountid = v.id AND v.notnumeric != 'einszwei'
+	  FOR UPDATE OF a1;
+
+=ok
+~by pg
+~stmts SELECT|158|348
+~lex 6898dcf3c6b191c0
+@f5d9d56489d798d5 sql 107 s1 top:118
+
+	SELECT * FROM accounts_ext a1, accounts_ext a2
+	  WHERE a1.accountid = a2.accountid
+	  FOR UPDATE OF a1;
+
+=ok
+~by pg
+~stmts SELECT|2|105
+~lex cde811339650bc3c
+@a7ab6c918fd84a97 sql 119 s1 top:121
+
+	UPDATE table_a SET value = 'newTableAValue' WHERE id = 1;
+	UPDATE table_b SET value = 'newTableBValue' WHERE id = 1;
+
+=ok
+~by pg
+~stmts UPDATE|2|58;UPDATE|61|117
+~lex af81301da3b6782d
+@9185e0953a70d0e5 sql 48 s1 top:124
+
+	UPDATE table_a SET value = NULL WHERE id = 1;
+
+=ok
+~by pg
+~stmts UPDATE|2|46
+~lex bac6c498496ea652
+@7d39de031c0f0c70 sql 254 s1 top:132
+
+	set local enable_nestloop to 0;
+	set local enable_hashjoin to 0;
+	set local enable_seqscan to 0;
+	explain (costs off)
+	select * from jointest a join jointest b on a.id=b.id for update;
+	select * from jointest a join jointest b on a.id=b.id for update;
+
+=ok
+~by pg
+~stmts SET|2|32;SET|35|65;SET|68|97;EXPLAIN|100|185;SELECT|188|252
+~lex 34539cab272ccb71
+@fd21759dc4a68f13 sql 493 s1 top:135
+
+	select * from (select 1 as x) ss1 join (select 7 as y) ss2 on true
+	  left join table_a a on a.id = x, jointest jt
+	  where jt.id = y;
+	explain (verbose, costs off)
+	select * from (select 1 as x) ss1 join (select 7 as y) ss2 on true
+	  left join table_a a on a.id = x, jointest jt
+	  where jt.id = y for update of jt, ss1, ss2;
+	select * from (select 1 as x) ss1 join (select 7 as y) ss2 on true
+	  left join table_a a on a.id = x, jointest jt
+	  where jt.id = y for update of jt, ss1, ss2;
+
+=ok
+~by pg
+~stmts SELECT|2|135;EXPLAIN|138|328;SELECT|331|491
+~lex a1c21ad938fd860c
+@fe41cae773a13abc sql 94 s1 top:140
+UPDATE accounts SET balance = balance + 100 WHERE ctid = '(0,1)' RETURNING accountid, balance;
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex 8d7e9c4dfdc2900e
+@68d3aa4e2c7bf348 sql 112 s1 top:146
+UPDATE accounts SET balance = balance + 100 WHERE ctid BETWEEN '(0,1)' AND '(0,1)' RETURNING accountid, balance;
+=ok
+~by pg
+~stmts UPDATE|0|111
+~lex 39dd7c986e2c6ee4
+@cd7fe54d423c2d28 sql 33 s1 top:152
+
+	update parttbl set b = b + 10;
+
+=ok
+~by pg
+~stmts UPDATE|2|31
+~lex 808cfefa17688384
+@3871506ea770f9fb sql 52 s1 top:158
+
+	update parttbl set a = 2 where c = 1 returning *;
+
+=ok
+~by pg
+~stmts UPDATE|2|50
+~lex 9343a5c929cc7ac1
+@ee473ad70ddd42c4 sql 52 s1 top:161
+
+	update parttbl set b = 2 where c = 1 returning *;
+
+=ok
+~by pg
+~stmts UPDATE|2|50
+~lex 6cfe5c2d19f34107
+@4ad51b26b35c7b16 sql 72 s1 top:167
+
+	UPDATE pg_class SET reltuples = 123 WHERE oid = 'accounts'::regclass;
+
+=ok
+~by pg
+~stmts UPDATE|2|70
+~lex 31eac5331f5865ab
+@d57ea2b7c0ef8480 sql 49 s1 top:173
+UPDATE another_parttbl SET b = b + 1 WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex d48c5e3cfbded0fe
+@755609682d5412f8 sql 44 s1 top:179
+UPDATE accounts SET balance = balance + 100;
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex 3c92018c29af9ba4
+@e784dc08ca291c98 sql 91 s2 top:2
+UPDATE accounts SET balance = balance + 450 WHERE accountid = 'checking' RETURNING balance;
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex 1346214345ff9cdc
+@bc397270b1278667 sql 112 s2 top:5
+UPDATE accounts SET balance = balance + 1000 WHERE accountid = 'checking' AND balance < 1000  RETURNING balance;
+=ok
+~by pg
+~stmts UPDATE|0|111
+~lex d4f4e435f78b265e
+@a1784f6a06340e51 sql 50 s2 top:25
+DELETE FROM accounts WHERE accountid = 'checking';
+=ok
+~by pg
+~stmts DELETE|0|49
+~lex 1ab0af71e7fc4ff9
+@ba561ebe37d8a084 sql 388 s2 top:48
+
+    UPDATE accounts SET balance = balance - 1200
+    WHERE noisy_oper('upid', accountid, '=', 'checking')
+    AND noisy_oper('up', balance, '>', 200.0)
+    AND EXISTS (
+        SELECT accountid
+        FROM accounts_ext ae
+        WHERE noisy_oper('lock_id', ae.accountid, '=', accounts.accountid)
+            AND noisy_oper('lock_bal', ae.balance, '>', 200.0)
+        FOR UPDATE
+    );
+
+=ok
+~by pg
+~stmts UPDATE|5|386
+~lex 3ddf287c7ba962af
+@7139b09256adebce sql 14 s2 nested:65
+SELECT $1 > $2
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 68a9f48aed834ae2
+@d487c1cc4197ad4a sql 174 s2 top:279
+WITH doup AS (UPDATE accounts SET balance = balance + 1100 WHERE accountid = 'checking' RETURNING *) UPDATE accounts a SET balance = doup.balance + 100 FROM doup RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|173
+~lex c4b24bd50b63ec5a
+@401339af73340443 sql 196 s2 top:282
+WITH doup AS (UPDATE accounts SET balance = balance + 1100 WHERE accountid = 'checking' RETURNING *, update_checking(999)) UPDATE accounts a SET balance = doup.balance + 100 FROM doup RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|195
+~lex 49b356d72cebc8e1
+@4a5bede0f9eba282 sql 147 s2 top:287
+WITH doup AS (UPDATE accounts SET balance = balance + 1100 WHERE accountid = 'checking' RETURNING *) DELETE FROM accounts a USING doup RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|146
+~lex 06095df711c11f04
+@876d28244218578f sql 169 s2 top:290
+WITH doup AS (UPDATE accounts SET balance = balance + 1100 WHERE accountid = 'checking' RETURNING *, update_checking(999)) DELETE FROM accounts a USING doup RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|168
+~lex 9fc168e3aa38f14a
+@4fddb544b0d721f7 sql 212 s2 top:298
+
+	WITH upsert AS
+	  (UPDATE accounts SET balance = balance + 1234
+	   WHERE accountid = 'savings'
+	   RETURNING accountid)
+	INSERT INTO accounts SELECT 'savings', 1234
+	  WHERE NOT EXISTS (SELECT 1 FROM upsert);
+
+=ok
+~by pg
+~stmts INSERT|2|210
+~lex 1bf1cef9f9c79099
+@93094acc375a6432 sql 79 s2 top:304
+
+	WITH u AS ( UPDATE p SET b = b WHERE a > 0 RETURNING * )
+	  SELECT * FROM u;
+
+=ok
+~by pg
+~stmts SELECT|2|77
+~lex 6176b9c11f8e62dd
+@849d7c511b374418 sql 32 s2 top:310
+UPDATE p SET b = -4 WHERE c = 0;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 467056953b68cc54
+@828d72f9506ca839 sql 26 s2 top:313
+DELETE FROM p WHERE c = 0;
+=ok
+~by pg
+~stmts DELETE|0|25
+~lex 0eb18317f9880356
+@7adfa0255b524f4a sql 48 s2 top:322
+UPDATE accounts_ext SET balance = balance + 450;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 974e867f46d09e8a
+@f834b22bbd16606d sql 180 s2 top:325
+
+	SELECT ta.id AS ta_id, ta.value AS ta_value,
+		(SELECT ROW(tb.id, tb.value)
+		 FROM table_b tb WHERE ta.id = tb.id) AS tb_row
+	FROM table_a ta
+	WHERE ta.id = 1 FOR UPDATE OF ta;
+
+=ok
+~by pg
+~stmts SELECT|2|178
+~lex 1e801c6fe605e443
+@1ea6acb74f73e340 sql 85 s2 top:328
+
+	UPDATE table_a SET value = COALESCE(value, (SELECT text 'newValue')) WHERE id = 1;
+
+=ok
+~by pg
+~stmts UPDATE|2|83
+~lex b4d079f592ec0ac6
+@45cf020c19f48539 sql 147 s2 top:331
+
+	WITH d(val) AS (SELECT text 'newValue' FROM generate_series(1,1))
+	UPDATE table_a SET value = COALESCE(value, (SELECT val FROM d)) WHERE id = 1;
+
+=ok
+~by pg
+~stmts UPDATE|2|145
+~lex 20c0f73baa78264a
+@757c9eaa661b9cd0 sql 55 s2 top:334
+UPDATE table_a SET value = 'tableAValue2' WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex c14d49d9c3770d0d
+@d55d45e430511a57 sql 43 s2 top:337
+UPDATE jointest SET data = 42 WHERE id = 7;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex ae21e27cc8bc7a74
+@6acf9cc324251be9 sql 94 s2 top:346
+UPDATE accounts SET balance = balance + 200 WHERE ctid = '(0,1)' RETURNING accountid, balance;
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex d4ebae2c6c809275
+@becc6a62b634ceab sql 112 s2 top:349
+UPDATE accounts SET balance = balance + 200 WHERE ctid = '(0,1)' OR ctid = '(0,3)' RETURNING accountid, balance;
+=ok
+~by pg
+~stmts UPDATE|0|111
+~lex e6751ca18d966b3e
+@79bc79aed303fb46 sql 112 s2 top:352
+UPDATE accounts SET balance = balance + 200 WHERE ctid BETWEEN '(0,1)' AND '(0,1)' RETURNING accountid, balance;
+=ok
+~by pg
+~stmts UPDATE|0|111
+~lex 9ac8a7b14d3e3230
+@e4b72bc450bcd0a0 sql 42 s2 top:358
+
+	update parttbl set c = -c where b < 10;
+
+=ok
+~by pg
+~stmts UPDATE|2|40
+~lex e9ed5f244e765bd0
+@1f187dfa8f1bb43d sql 123 s2 top:361
+
+	with u as (update parttbl set b = b + 1 returning parttbl.*)
+	update parttbl p set b = u.b + 100 from u where p.a = u.a;
+
+=ok
+~by pg
+~stmts UPDATE|2|121
+~lex cf10c8c48e9a5d77
+@28b5a51cc9daf249 sql 155 s2 top:364
+
+	with u as (update another_parttbl set a = 1 returning another_parttbl.*)
+	update parttbl p set a = u.a from u where p.a = u.a and p.c = 1 returning p.*;
+
+=ok
+~by pg
+~stmts UPDATE|2|153
+~lex 0ebe5b23cfaa7f7a
+@3450c7d55c2415bb sql 155 s2 top:367
+
+	with u as (update another_parttbl set a = 1 returning another_parttbl.*)
+	update parttbl p set a = p.b from u where p.a = u.a and p.c = 1 returning p.*;
+
+=ok
+~by pg
+~stmts UPDATE|2|153
+~lex f3bf30a9e5298ded
+@2f44aac8d6fa48bf sql 159 s2 top:370
+
+	with u as (update another_parttbl set a = 1 returning another_parttbl.*)
+	update parttbl p set a = 3 - p.b from u where p.a = u.a and p.c = 1 returning p.*;
+
+=ok
+~by pg
+~stmts UPDATE|2|157
+~lex 423a7aeb0cfcb13b
+@87a6362d67eeb322 sql 83 s2 top:373
+
+	UPDATE pg_class SET reltuples = reltuples * 2
+	WHERE oid = 'accounts'::regclass;
+
+=ok
+~by pg
+~stmts UPDATE|2|81
+~lex 07aba122f6acdb9f
+@64e87190059b6b7a sql 135 s2 top:376
+
+	MERGE INTO pg_class
+	USING (SELECT 'accounts'::regclass AS o) j
+	ON o = oid
+	WHEN MATCHED THEN UPDATE SET reltuples = reltuples * 2;
+
+=ok
+~by pg
+~stmts MERGE|2|133
+~lex 0aa4ba3b48a7eb2c
+@80ef15825052cc2a sql 42 s2 top:379
+SET plan_cache_mode TO force_generic_plan;
+=ok
+~by pg
+~stmts SET|0|41
+~lex e932ce19ec3ada20
+@dc1e372ff23c096e sql 56 s2 top:380
+PREPARE epd AS DELETE FROM another_parttbl WHERE a = $1;
+=ok
+~by pg
+~stmts PREPARE|0|55
+~lex 6273b644bb519d0b
+@5590f414a5d2d625 sql 15 s2 top:381
+EXECUTE epd(1);
+=ok
+~by pg
+~stmts EXECUTE|0|14
+~lex ae5f1a1c221fd499
+@c638e5b2092802cf sql 49 s2 top:384
+DELETE FROM another_parttbl WHERE a = (SELECT 1);
+=ok
+~by pg
+~stmts DELETE|0|48
+~lex f2bf0fa2d3a6192c
+@2dd797944d514ea4 sql 239 s2 top:387
+
+	MERGE INTO accounts
+	USING (VALUES ('checking', 610), ('savings', 620)) v(accountid, balance)
+	ON v.accountid = accounts.accountid
+	WHEN MATCHED THEN UPDATE SET balance = v.balance
+	WHEN NOT MATCHED THEN INSERT VALUES ('unmatched', -1);
+
+=ok
+~by pg
+~stmts MERGE|2|237
+~lex 10a89154435318f7
+@3d1aa52e1560268e sql 42 s3 top:2
+SELECT * FROM accounts ORDER BY accountid;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 2ee1a8647bd5d62b
+@a95348ad8636c8ba sql 46 s3 top:100
+SELECT * FROM accounts_ext ORDER BY accountid;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 9d787e175bd7c053
+@7a64993e4720da5d sql 34 s3 top:105
+SELECT * FROM table_a ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 441a709780e92c04
+@81b2efd461469db1 sql 218 s3 top:111
+
+	WITH
+	    cte1 AS (
+	      SELECT id FROM table_b WHERE value = 'tableBValue'
+	    ),
+	    cte2 AS (
+	      SELECT * FROM table_a
+	      WHERE id = (SELECT id FROM cte1)
+	      FOR UPDATE
+	    )
+	SELECT * FROM cte2;
+
+=ok
+~by pg
+~stmts SELECT|2|216
+~lex e9d03270c5b90f52
+@58acabf376db51bb sql 153 s3 top:118
+
+	WITH updated AS (
+	  UPDATE table_a SET value = 'tableAValue3' WHERE id = 1 RETURNING id
+	)
+	SELECT (SELECT id FROM updated) AS subid, * FROM updated;
+
+=ok
+~by pg
+~stmts SELECT|2|151
+~lex 8b76ecb98f552177
+@83f32705c8e555bd sql 36 s3 top:133
+SELECT * FROM parttbl ORDER BY a, c;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex bc34794735a58ef8

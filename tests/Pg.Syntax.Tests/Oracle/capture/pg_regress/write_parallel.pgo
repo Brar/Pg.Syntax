@@ -1,0 +1,148 @@
+#pgo v1 source=capture:pg_regress/write_parallel
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7eda283c93abd5b0 sql 116 top:6
+explain (costs off) create table parallel_write as
+    select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex eb1ee7cd79919370
+@9bc6ed2a8d270827 sql 96 top:7
+create table parallel_write as
+    select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|95
+~lex 8cb4407a8ab8a062
+@2bf711fd79455c16 sql 26 top:8
+drop table parallel_write;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 6058661870a97a4e
+@fffdc1fb8e152126 sql 105 top:9
+explain (costs off) select length(stringu1) into parallel_write
+    from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex 1adc6d9b7881ff5f
+@585716a7d14142d6 sql 85 top:10
+select length(stringu1) into parallel_write
+    from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex ee59fe310d5c1673
+@663077185ceed802 sql 131 top:12
+explain (costs off) create materialized view parallel_mat_view as
+    select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex 195fa9196ef112de
+@e42f52cf8853ab27 sql 111 top:13
+create materialized view parallel_mat_view as
+    select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|110
+~lex dc4471b39de72c34
+@f3570f9173d2f63b sql 49 top:14
+create unique index on parallel_mat_view(length);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex 57b75e0e12f88d39
+@a8d90ff64a6a124e sql 44 top:15
+refresh materialized view parallel_mat_view;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|43
+~lex 73c55d51130b71d3
+@012821768017e5c4 sql 57 top:16
+refresh materialized view concurrently parallel_mat_view;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|56
+~lex 5bda3d7d3bf5cbf4
+@76fc41bf5532beb4 sql 33 nested:17
+ANALYZE pg_temp_19.pg_temp_193189
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 7785c9201e17d538
+@aac8aae0f085a9bb sql 305 nested:18
+SELECT newdata.*::pg_temp_19.pg_temp_193189 FROM pg_temp_19.pg_temp_193189 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_19.pg_temp_193189 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex e66c164db4288166
+@3deab8d752713cac sql 66 nested:19
+CREATE TEMP TABLE pg_temp_19.pg_temp_193189_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 0eca9b88d4ef3098
+@1da25438f95d68dd sql 84 nested:20
+ALTER TABLE pg_temp_19.pg_temp_193189_2 ADD COLUMN newdata pg_temp_19.pg_temp_193189
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex b162e17081b3b6a5
+@4751931f222f6981 sql 336 nested:21
+INSERT INTO pg_temp_19.pg_temp_193189_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_19.pg_temp_193189 AS newdata FROM public.parallel_mat_view mv FULL JOIN pg_temp_19.pg_temp_193189 newdata ON (newdata.length OPERATOR(pg_catalog.=) mv.length AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|336
+~lex afa8495a208ac338
+@df685545ba921aff sql 35 nested:22
+ANALYZE pg_temp_19.pg_temp_193189_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 11fe47047c453f2c
+@c7a2f23b111db4fb sql 185 nested:23
+DELETE FROM public.parallel_mat_view mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_19.pg_temp_193189_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|185
+~lex 9c6c1c6e4b6090c9
+@3b7db39c90c3eae1 sql 116 nested:24
+INSERT INTO public.parallel_mat_view SELECT (diff.newdata).* FROM pg_temp_19.pg_temp_193189_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 58edeb21748868b2
+@37e4f5406ad5226f sql 65 nested:25
+DROP TABLE pg_temp_19.pg_temp_193189_2, pg_temp_19.pg_temp_193189
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 5dcd84ef160806b4
+@64f7c1d22d4a8763 sql 41 top:26
+drop materialized view parallel_mat_view;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|40
+~lex be43eae93418d57a
+@09a4be6f77d07394 sql 82 top:27
+prepare prep_stmt as select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts PREPARE|0|81
+~lex 48dfaacf9f88238f
+@f22b4b570fbb90a0 sql 69 top:28
+explain (costs off) create table parallel_write as execute prep_stmt;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex a6925d5eebcb12a4
+@35a89a3a8bd981f6 sql 49 top:29
+create table parallel_write as execute prep_stmt;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|48
+~lex 8fa46b811e283c52

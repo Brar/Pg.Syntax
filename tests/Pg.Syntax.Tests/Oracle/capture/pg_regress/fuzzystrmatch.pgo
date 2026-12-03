@@ -1,0 +1,326 @@
+#pgo v1 source=capture:pg_regress/fuzzystrmatch
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1400f742813c98f6 sql 31 top:1
+CREATE EXTENSION fuzzystrmatch;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex 5bb512fd16f6f5c8
+@e9767de01218ac04 sql 1569 nested:2
+/* contrib/fuzzystrmatch/fuzzystrmatch--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION levenshtein (text,text) RETURNS int
+AS '$libdir/fuzzystrmatch','levenshtein'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION levenshtein (text,text,int,int,int) RETURNS int
+AS '$libdir/fuzzystrmatch','levenshtein_with_costs'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION levenshtein_less_equal (text,text,int) RETURNS int
+AS '$libdir/fuzzystrmatch','levenshtein_less_equal'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION levenshtein_less_equal (text,text,int,int,int,int) RETURNS int
+AS '$libdir/fuzzystrmatch','levenshtein_less_equal_with_costs'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION metaphone (text,int) RETURNS text
+AS '$libdir/fuzzystrmatch','metaphone'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION soundex(text) RETURNS text
+AS '$libdir/fuzzystrmatch', 'soundex'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION text_soundex(text) RETURNS text
+AS '$libdir/fuzzystrmatch', 'soundex'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION difference(text,text) RETURNS int
+AS '$libdir/fuzzystrmatch', 'difference'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION dmetaphone (text) RETURNS text
+AS '$libdir/fuzzystrmatch', 'dmetaphone'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION dmetaphone_alt (text) RETURNS text
+AS '$libdir/fuzzystrmatch', 'dmetaphone_alt'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|129|263;CREATE FUNCTION|266|423;CREATE FUNCTION|426|586;CREATE FUNCTION|589|772;CREATE FUNCTION|775|905;CREATE FUNCTION|908|1030;CREATE FUNCTION|1033|1160;CREATE FUNCTION|1163|1295;CREATE FUNCTION|1298|1427;CREATE FUNCTION|1430|1567
+~lex ce56cad0008a7682
+@fe1df4b19ebb01f8 sql 275 nested:3
+/* contrib/fuzzystrmatch/fuzzystrmatch--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION daitch_mokotoff(text) RETURNS text[]
+AS '$libdir/fuzzystrmatch', 'daitch_mokotoff'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|133|273
+~lex 497ac6a1eda8087f
+@c145ba426160bdbf sql 31 top:4
+SELECT soundex('hello world!');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 7ef9ca8cfa9596d5
+@c22d3b023fb967f5 sql 66 top:5
+SELECT soundex('Anne'), soundex('Ann'), difference('Anne', 'Ann');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 80e66c94e9bcf9da
+@9ed0e6987490b3cf sql 72 top:6
+SELECT soundex('Anne'), soundex('Andrew'), difference('Anne', 'Andrew');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 1372b34db551bdd8
+@6ade05ebb085edf5 sql 76 top:7
+SELECT soundex('Anne'), soundex('Margaret'), difference('Anne', 'Margaret');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 92f3b90d4851769e
+@63b12ea7eb74bb03 sql 39 top:8
+SELECT soundex(''), difference('', '');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d23798a8ec22c28d
+@52e4a7ddbda548e5 sql 38 top:9
+SELECT levenshtein('GUMBO', 'GAMBOL');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 115780fa0f9f617b
+@a87673c99e989fed sql 47 top:10
+SELECT levenshtein('GUMBO', 'GAMBOL', 2, 1, 1);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 843e54e7e94e99f9
+@24a1720a8e068ad0 sql 56 top:11
+SELECT levenshtein('GUMBO', 'GAMBOL', 1, 1, 2000000000);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 392aaac5f95ae5f7
+@225d2d50c85e8e91 sql 74 top:12
+SELECT levenshtein('GUMBO', 'GAMBOL', 2000000000, 2000000000, 2000000000);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex a61c88df9de2d9e5
+@d1d384b07cbc1ff9 sql 60 top:13
+SELECT levenshtein_less_equal('extensive', 'exhaustive', 2);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 1f56b8a36aa31674
+@b44370fda80c3820 sql 60 top:14
+SELECT levenshtein_less_equal('extensive', 'exhaustive', 4);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex ffc0e35cfcceae0d
+@48bf3606c4a753e6 sql 77 top:15
+SELECT levenshtein_less_equal('aaa', 'aaaaa', 1073741824, 0, 1073741824, 10);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex d20cc7713e6a74f9
+@66c80befb9869a2d sql 29 top:16
+SELECT metaphone('GUMBO', 4);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 38021fb4fd53ccd8
+@5f70275d6cd30d7e sql 27 top:17
+SELECT dmetaphone('gumbo');
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex a8387f55b13cd586
+@12e09710431646a5 sql 31 top:18
+SELECT dmetaphone_alt('gumbo');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 7f87bbd4b842c54e
+@5527d77f4dbca36d sql 35 top:19
+SELECT daitch_mokotoff('Augsburg');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 4918362f72f52d09
+@893b587bde634da7 sql 33 top:20
+SELECT daitch_mokotoff('Breuer');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 7f1960ae9c67f88a
+@2035f0a69edea48b sql 32 top:21
+SELECT daitch_mokotoff('Freud');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 1ab5962e99d81868
+@9d0287fb7c83ba1f sql 38 top:22
+SELECT daitch_mokotoff('Halberstadt');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b26479e7efce1117
+@41a9c76ef445dad9 sql 35 top:23
+SELECT daitch_mokotoff('Mannheim');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0028baa6611e019c
+@c28efa7514780dec sql 37 top:24
+SELECT daitch_mokotoff('Chernowitz');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 49856cbb0b094adf
+@35b049f0ec49f13f sql 36 top:25
+SELECT daitch_mokotoff('Cherkassy');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex ad7c64e457c402de
+@ac97c6aa5f684ac3 sql 35 top:26
+SELECT daitch_mokotoff('Kleinman');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex c90d001970e1ace3
+@0b1dc5927eb83d89 sql 36 top:27
+SELECT daitch_mokotoff('Nowy Targ');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 2dfe30ffb57ef8c4
+@1f50d5cb7074ec01 sql 33 top:28
+SELECT daitch_mokotoff('Berlin');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 5ea1f97a1346f1a8
+@31ee267fc61c21fb sql 33 top:29
+SELECT daitch_mokotoff('Ceniow');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 5bbe31769629a23e
+@3f5ad570f6731f3f sql 34 top:30
+SELECT daitch_mokotoff('Tsenyuv');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 757f7137317d4fbc
+@47d4c47a2aa30357 sql 35 top:31
+SELECT daitch_mokotoff('Holubica');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 30f88a31ab44c6b4
+@2b2a44e6fee1a3cf sql 36 top:32
+SELECT daitch_mokotoff('Golubitsa');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex ded360b3d43edf9d
+@0f5623fbf620363d sql 35 top:33
+SELECT daitch_mokotoff('Przemysl');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 66b11edd71d426ec
+@93b32cf84ef0dacb sql 37 top:34
+SELECT daitch_mokotoff('Pshemeshil');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 3e266f54ff675456
+@03f55ca0746a9d7f sql 40 top:35
+SELECT daitch_mokotoff('Rosochowaciec');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 9c9d3eca9bcc4047
+@5d605a5b2978d3fc sql 41 top:36
+SELECT daitch_mokotoff('Rosokhovatsets');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex acd1c4c476fdefc4
+@4f93c2bc25d3bc45 sql 35 top:37
+SELECT daitch_mokotoff('''OBrien');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 1d86b8cfc9ada6bb
+@a049fbb04cb1608e sql 35 top:38
+SELECT daitch_mokotoff('O''Brien');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 05e0c0f68878a19b
+@50e36c9a27b55779 sql 30 top:39
+SELECT daitch_mokotoff('CJC');
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 39637b4232742b12
+@5a59d1c0529f7a9d sql 32 top:40
+SELECT daitch_mokotoff('BESST');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 89f6bc77cf386dfd
+@9772603a3bf750fd sql 32 top:41
+SELECT daitch_mokotoff('BOUEY');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex c8a5b65f82ddfd50
+@74b098d9ed8da225 sql 35 top:42
+SELECT daitch_mokotoff('HANNMANN');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 86f179fffa154847
+@c7c2a2c2e12e65fe sql 34 top:43
+SELECT daitch_mokotoff('MCCOYJR');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex b21e9813bbf90ccd
+@fac8e986be583698 sql 34 top:44
+SELECT daitch_mokotoff('ACCURSO');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 84395a7909aa25da
+@da11388d51e2bc89 sql 38 top:45
+SELECT daitch_mokotoff('BIERSCHBACH');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e26ccc97990f0e50

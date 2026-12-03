@@ -1,0 +1,190 @@
+#pgo v1 source=pg:doc/src/sgml/fuzzystrmatch.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3f11061e25ad4cdf sql 25 fuzzystrmatch.sgml:80
+CREATE TABLE s (nm text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|24
+~lex c389762898815bef
+@493466f1b6ccf7cd sql 30 fuzzystrmatch.sgml:82
+INSERT INTO s VALUES ('john');
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex e7a80497fc02a8f0
+@49a232adbcb0678e sql 30 fuzzystrmatch.sgml:83
+INSERT INTO s VALUES ('joan');
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 1d1b28c9cfd3a76f
+@245612658ee4ef6b sql 32 fuzzystrmatch.sgml:84
+INSERT INTO s VALUES ('wobbly');
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 6cade05b0faeccf4
+@9c512d953a32093c sql 30 fuzzystrmatch.sgml:85
+INSERT INTO s VALUES ('jack');
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex b9980b5a023a491f
+@a3e2a90e3da232a2 sql 52 fuzzystrmatch.sgml:87
+SELECT * FROM s WHERE soundex(nm) = soundex('john');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 5a8e1b6c348c5d32
+@64964711a9699d89 sql 51 fuzzystrmatch.sgml:89
+SELECT * FROM s WHERE difference(s.nm, 'john') > 2;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f00ae062a5fc8ef8
+@f13c66dfcaa622d4 sql 33 fuzzystrmatch.sgml:157
+SELECT daitch_mokotoff('George');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex ea64f936f801f5ae
+@3fe20ff5251e3fba sql 75 fuzzystrmatch.sgml:158
+daitch_mokotoff
+-----------------
+ {595000}
+SELECT daitch_mokotoff('John');
+=err 42601 1 syntax error at or near "daitch_mokotoff"
+~by pg
+~lex 415c65a481d88ab2
+~src scanner_yyerror
+@954925a428d4b577 sql 89 fuzzystrmatch.sgml:163
+daitch_mokotoff
+-----------------
+ {160000,460000}
+SELECT daitch_mokotoff('Bierschbach');
+=err 42601 1 syntax error at or near "daitch_mokotoff"
+~by pg
+~lex d51e6e4ad35421ec
+~src scanner_yyerror
+@91a45fd1b2c590de sql 177 fuzzystrmatch.sgml:168
+daitch_mokotoff
+-----------------------------------------------------------
+ {794575,794574,794750,794740,745750,745740,747500,747400}
+SELECT daitch_mokotoff('Schwartzenegger');
+=err 42601 1 syntax error at or near "daitch_mokotoff"
+~by pg
+~lex 0ae78ee2bf92c334
+~src scanner_yyerror
+@e1b9aeb279fa2324 sql 43 fuzzystrmatch.sgml:173
+daitch_mokotoff
+-----------------
+ {479465}
+=err 42601 1 syntax error at or near "daitch_mokotoff"
+~by pg
+~lex fb43ffdfaa4aa229
+~src scanner_yyerror
+@9a2072a71c84aa98 sql 82 fuzzystrmatch.sgml:187
+CREATE INDEX ix_s_dm ON s USING gin (daitch_mokotoff(nm)) WITH (fastupdate = off);
+=ok
+~by pg
+~stmts CREATE INDEX|0|81
+~lex 380596674fb31086
+@f38809f4509bfc31 sql 106 fuzzystrmatch.sgml:189
+INSERT INTO s (nm) VALUES
+  ('Schwartzenegger'),
+  ('John'),
+  ('James'),
+  ('Steinman'),
+  ('Steinmetz');
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 2adb6371e68af6df
+@8f9d8596f33b2e2d sql 78 fuzzystrmatch.sgml:196
+SELECT * FROM s WHERE daitch_mokotoff(nm) && daitch_mokotoff('Swartzenegger');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c3eb501305051202
+@2e64550bec12dd7a sql 69 fuzzystrmatch.sgml:197
+SELECT * FROM s WHERE daitch_mokotoff(nm) && daitch_mokotoff('Jane');
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 548b7aa1017e64b5
+@14cb0c04d2a753ef sql 69 fuzzystrmatch.sgml:198
+SELECT * FROM s WHERE daitch_mokotoff(nm) && daitch_mokotoff('Jens');
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex ccb1e67f10c28b73
+@de2ba44588ab6a3e sql 241 fuzzystrmatch.sgml:208
+CREATE FUNCTION soundex_tsvector(v_name text) RETURNS tsvector
+BEGIN ATOMIC
+  SELECT to_tsvector('simple',
+                     string_agg(array_to_string(daitch_mokotoff(n), ' '), ' '))
+  FROM regexp_split_to_table(v_name, '\s+') AS n;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|240
+~lex e084b6264a964e93
+@02cd4917260ff45f sql 218 fuzzystrmatch.sgml:215
+CREATE FUNCTION soundex_tsquery(v_name text) RETURNS tsquery
+BEGIN ATOMIC
+  SELECT string_agg('(' || array_to_string(daitch_mokotoff(n), '|') || ')', '&')::tsquery
+  FROM regexp_split_to_table(v_name, '\s+') AS n;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|217
+~lex 6de5c5878417c561
+@0bbaeda2ad2bd0d6 sql 84 fuzzystrmatch.sgml:222
+CREATE INDEX ix_s_txt ON s USING gin (soundex_tsvector(nm)) WITH (fastupdate = off);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex 20f031fb475cf357
+@7f62ae4f4d2f0668 sql 117 fuzzystrmatch.sgml:224
+INSERT INTO s (nm) VALUES
+  ('John Doe'),
+  ('Jane Roe'),
+  ('Public John Q.'),
+  ('George Best'),
+  ('John Yamson');
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex d14d5ccf9b9c4496
+@9942f22ebd4ecd9d sql 70 fuzzystrmatch.sgml:231
+SELECT * FROM s WHERE soundex_tsvector(nm) @@ soundex_tsquery('john');
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex ea0d875b55ddb486
+@8f9d7b4730552197 sql 74 fuzzystrmatch.sgml:232
+SELECT * FROM s WHERE soundex_tsvector(nm) @@ soundex_tsquery('jane doe');
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 3b0d0b80ad70a24b
+@c2ee757bc646e692 sql 77 fuzzystrmatch.sgml:233
+SELECT * FROM s WHERE soundex_tsvector(nm) @@ soundex_tsquery('john public');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex f5c5cf8a02bceb52
+@7cc1ed5694dcb6d3 sql 80 fuzzystrmatch.sgml:234
+SELECT * FROM s WHERE soundex_tsvector(nm) @@ soundex_tsquery('besst, giorgio');
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 712b49a4b1ffec4e
+@df1325482c8bc326 sql 78 fuzzystrmatch.sgml:235
+SELECT * FROM s WHERE soundex_tsvector(nm) @@ soundex_tsquery('Jameson John');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 5e26b553c3c1eca7

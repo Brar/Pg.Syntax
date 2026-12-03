@@ -1,0 +1,320 @@
+#pgo v1 source=capture:pg_regress/partitionwise
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e74aba0e4ff291e6 sql 37 top:3
+SET enable_partitionwise_join = true;
+=ok
+~by pg
+~stmts SET|0|36
+~lex 10e2812708eb22c9
+@f565542239774019 sql 88 top:4
+CREATE TABLE pt1 (id integer primary key, dim1 text, val1 int)
+	PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 2bf246003bf065d7
+@56ab67dd3364637d sql 100 top:5
+CREATE TABLE pt1a PARTITION OF pt1 FOR VALUES FROM (1) to (1001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 0ab8370b63bc5aaf
+@0e2c77039021c67a sql 103 top:6
+CREATE TABLE pt1b PARTITION OF pt1 FOR VALUES FROM (1001) to (2001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex b60bae14de08dfb7
+@0809ba38369165f1 sql 103 top:7
+CREATE TABLE pt1c PARTITION OF pt1 FOR VALUES FROM (2001) to (3001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex f1fb414cd3bf18c7
+@31349f6860007dbf sql 116 top:8
+INSERT INTO pt1 (id, dim1, val1)
+	SELECT g, 'some filler text ' || g, (g % 3) + 1
+	  FROM generate_series(1,3000) g;
+=ok
+~by pg
+~stmts INSERT|0|115
+~lex 3f5402b48a63f624
+@001a9057dc5d13a5 sql 19 top:10
+VACUUM ANALYZE pt1;
+=ok
+~by pg
+~stmts VACUUM|0|18
+~lex 9bbeaaefb1dbf542
+@5fe60b139e85800d sql 88 top:11
+CREATE TABLE pt2 (id integer primary key, dim2 text, val2 int)
+	PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 8bc1f43d48ecd6f2
+@74dd8b90ac909b9e sql 100 top:12
+CREATE TABLE pt2a PARTITION OF pt2 FOR VALUES FROM (1) to (1001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex a2afee84a499caad
+@9e1de5555b66c3dd sql 103 top:13
+CREATE TABLE pt2b PARTITION OF pt2 FOR VALUES FROM (1001) to (2001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex a66554cd0d5babf2
+@8a0473e29fb1a3b6 sql 103 top:14
+CREATE TABLE pt2c PARTITION OF pt2 FOR VALUES FROM (2001) to (3001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex 4693984cec72ad34
+@ddd1d6652290e9fb sql 117 top:15
+INSERT INTO pt2 (id, dim2, val2)
+	SELECT g, 'some other text ' || g, (g % 5) + 1
+	  FROM generate_series(1,3000,2) g;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 89b91fc84e9f9112
+@ae50664adb6328e2 sql 19 top:17
+VACUUM ANALYZE pt2;
+=ok
+~by pg
+~stmts VACUUM|0|18
+~lex 46a44f05cffb9373
+@2cef4f644d7eb430 sql 88 top:18
+CREATE TABLE pt3 (id integer primary key, dim3 text, val3 int)
+	PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex c15ad1a0ce7ea4c5
+@cd9dbcea9e7458cd sql 100 top:19
+CREATE TABLE pt3a PARTITION OF pt3 FOR VALUES FROM (1) to (1001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 223655143d8be4de
+@43d40fd50a491bdc sql 103 top:20
+CREATE TABLE pt3b PARTITION OF pt3 FOR VALUES FROM (1001) to (2001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex 9f84dd81cd32bb61
+@3b4da6145e8a5f47 sql 103 top:21
+CREATE TABLE pt3c PARTITION OF pt3 FOR VALUES FROM (2001) to (3001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex d5cf982b1495370f
+@63bd1e6cc5c2f9fe sql 121 top:22
+INSERT INTO pt3 (id, dim3, val3)
+	SELECT g, 'a third random text ' || g, (g % 7) + 1
+	  FROM generate_series(1,3000,3) g;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex ae52483c27cc448e
+@77892bef4ade6e20 sql 19 top:24
+VACUUM ANALYZE pt3;
+=ok
+~by pg
+~stmts VACUUM|0|18
+~lex 3ddd755b95208a1f
+@98cb06da2b4b8bf6 sql 95 top:25
+CREATE TABLE ptmismatch (id integer primary key, dimm text, valm int)
+	PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|94
+~lex 6d68b34a4886ada4
+@b4de856153547173 sql 118 top:26
+CREATE TABLE ptmismatcha PARTITION OF ptmismatch
+    FOR VALUES FROM (1) to (1501)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex a27f961808beb200
+@16a643168bcbd6c6 sql 121 top:27
+CREATE TABLE ptmismatchb PARTITION OF ptmismatch
+    FOR VALUES FROM (1501) to (3001)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|120
+~lex cffc51d3cc6b64a5
+@34142f2b53558789 sql 123 top:28
+INSERT INTO ptmismatch (id, dimm, valm)
+	SELECT g, 'yet another text ' || g, (g % 2) + 1
+	  FROM generate_series(1,3000) g;
+=ok
+~by pg
+~stmts INSERT|0|122
+~lex 04b469da5cdf04c4
+@1c26f103f1282c77 sql 26 top:30
+VACUUM ANALYZE ptmismatch;
+=ok
+~by pg
+~stmts VACUUM|0|25
+~lex 7d76ff6571a8a822
+@2104de7ca5f0f5f3 sql 75 top:31
+CREATE TABLE mllpt (a int not null, b int not null)
+	PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 5b461cdc4e6c8b50
+@d8a11b2decfbeb47 sql 82 top:32
+CREATE TABLE mllpt_a1 PARTITION OF mllpt FOR VALUES IN (1)
+	PARTITION BY LIST (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 37fc268be5842a2b
+@c7cc13bfd8b17c86 sql 100 top:33
+CREATE TABLE mllpt_a1_b1 PARTITION OF mllpt_a1 FOR VALUES IN (1)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 78c59c6f8f9b8c61
+@bd4431327fe8358d sql 100 top:34
+CREATE TABLE mllpt_a1_b2 PARTITION OF mllpt_a1 FOR VALUES IN (2)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex dde9f160fc94339a
+@f2c58562886f0eea sql 100 top:35
+CREATE TABLE mllpt_a1_b3 PARTITION OF mllpt_a1 FOR VALUES IN (3)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex dc78853001b4fef6
+@3e20622b95d32e77 sql 82 top:36
+CREATE TABLE mllpt_a2 PARTITION OF mllpt FOR VALUES IN (2)
+	PARTITION BY LIST (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex da0422d858588694
+@bca5871b2b5dbbd5 sql 100 top:37
+CREATE TABLE mllpt_a2_b1 PARTITION OF mllpt_a2 FOR VALUES IN (1)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 135f48e3d54d2b68
+@c5318d966c54b7a4 sql 100 top:38
+CREATE TABLE mllpt_a2_b2 PARTITION OF mllpt_a2 FOR VALUES IN (2)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex fb6676ea3e783622
+@6ede5a2b066a74f3 sql 100 top:39
+CREATE TABLE mllpt_a2_b3 PARTITION OF mllpt_a2 FOR VALUES IN (3)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 84b0e1cf393af4f9
+@83cb56850c8123a0 sql 145 top:40
+EXPLAIN (PLAN_ADVICE, COSTS OFF)
+SELECT * FROM pt1, pt2, pt3 WHERE pt1.id = pt2.id AND pt2.id = pt3.id
+   AND val1 = 1 AND val2 = 1 AND val3 = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|144
+~lex 754d838a2740325a
+@df937b70cf6fe3ec sql 63 top:42
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE(pt1 pt2 pt3)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex 45b186db97c70bc4
+@452308905bb2158e sql 65 top:44
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE((pt1 pt2) pt3)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex db705d92dcadccbb
+@043fbd5f813222ba sql 71 top:48
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE((pt1 pt2) (pt1 pt3))';
+=ok
+~by pg
+~stmts SET|0|70
+~lex 9866373ec6ff1b65
+@dc697eb18c05517f sql 87 top:52
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE((pt1 pt2)) JOIN_ORDER({pt1 pt2} pt3)';
+=ok
+~by pg
+~stmts SET|0|86
+~lex 5cd8644984d9e403
+@923b9e8000721743 sql 68 top:56
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE((pt1 ptmismatch))';
+=ok
+~by pg
+~stmts SET|0|67
+~lex 12b9df5dd9b718b7
+@54710450512d4b4c sql 92 top:57
+EXPLAIN (PLAN_ADVICE, COSTS OFF)
+SELECT * FROM pt1, ptmismatch WHERE pt1.id = ptmismatch.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex c19e32734a1bf1b7
+@2b74d586977e9bb7 sql 56 top:60
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE(pt3a)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex ca634c464da05ce6
+@192b20df0c700773 sql 80 top:61
+EXPLAIN (PLAN_ADVICE, COSTS OFF)
+SELECT * FROM pt1, pt3a WHERE pt1.id = pt3a.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 32afa0b534920ab6
+@939c5f0354b2b48d sql 62 top:62
+SET LOCAL pg_plan_advice.advice = 'PARTITIONWISE((pt1 pt3a))';
+=ok
+~by pg
+~stmts SET|0|61
+~lex 3caea64c60b133af
+@d81148a643ee98ef sql 96 top:66
+SET LOCAL pg_plan_advice.advice = 'JOIN_ORDER(pt3/public.pt3a pt2/public.pt2a pt1/public.pt1a)';
+=ok
+~by pg
+~stmts SET|0|95
+~lex 3a6b392b7d218d04
+@4e7a0576ce22fbf2 sql 95 top:69
+EXPLAIN (PLAN_ADVICE, COSTS OFF)
+SELECT * FROM mllpt WHERE a = 1 UNION ALL SELECT * FROM mllpt;
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 6979848e2d7475db
+@c43c8ab6db408f95 sql 75 top:70
+EXPLAIN (PLAN_ADVICE, COSTS OFF)
+SELECT * FROM mllpt WHERE a = 1 AND b = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 95be60e4d5e16932

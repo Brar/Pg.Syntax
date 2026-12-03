@@ -1,0 +1,653 @@
+#pgo v1 source=capture:pg_regress/encoding
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1c6d5f0461f71d9c sql 96 top:1
+/* skip test if not UTF8 server encoding */
+SELECT getdatabaseencoding() <> 'UTF8' AS skip_test 
+=ok
+~by pg
+~stmts SELECT|44|96
+~lex 703aaabca55eecf7
+@c33ed442594dfcaf sql 114 top:2
+CREATE FUNCTION test_bytea_to_text(bytea) RETURNS text
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 653859e48b62ae8c
+@fea23d336a0b7ce8 sql 114 top:3
+CREATE FUNCTION test_text_to_bytea(text) RETURNS bytea
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 0a723e5946f81d3f
+@9dd431edd9918632 sql 126 top:4
+CREATE FUNCTION test_mblen_func(text, text, text, int) RETURNS int
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex 200e1a1a3ec87a16
+@c6813441ad02fe47 sql 121 top:5
+CREATE FUNCTION test_text_to_wchars(text, text) RETURNS int[]
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex afa379ad5a853fdc
+@6f87c3c55174dcdd sql 121 top:6
+CREATE FUNCTION test_wchars_to_text(text, int[]) RETURNS text
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex c92ae4c5860f310a
+@89fcabb9fb0ab5f8 sql 124 top:7
+CREATE FUNCTION test_valid_server_encoding(text) RETURNS boolean
+    AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 66abffc8ea4fd6c8
+@5b14bb7c5ccb5970 sql 97 top:8
+CREATE TABLE regress_encoding(good text, truncated text, with_nul text, truncated_with_nul text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex b29463cc0b262fe0
+@4bfe325d3923a696 sql 205 top:9
+INSERT INTO regress_encoding
+VALUES ('café',
+        'caf' || test_bytea_to_text('\xc3'),
+        'café' || test_bytea_to_text('\x00') || 'dcba',
+        'caf' || test_bytea_to_text('\xc300') || 'dcba');
+=ok
+~by pg
+~stmts INSERT|0|202
+~lex 5eb15e5285080a74
+@dee44c8e3996a341 sql 55 top:10
+SELECT good, truncated, with_nul FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 5255af863d82b88c
+@8453b195d2810daa sql 42 top:11
+SELECT length(good) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 664e92a327267ad0
+@32b3fac6b7e69d77 sql 51 top:12
+SELECT substring(good, 3, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex d5044a82ddd400ef
+@5319ab3fb3eab0ef sql 51 top:13
+SELECT substring(good, 4, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 5f635c8b17296733
+@348b1267c8de0e29 sql 68 top:14
+SELECT regexp_replace(good, '^caf(.)$', '\1') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex d61664eb59506fc5
+@17fe4d6e549526d9 sql 43 top:15
+SELECT reverse(good) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 3e693399f9968bb9
+@4e94288e1b7adefd sql 47 top:16
+SELECT length(truncated) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 053d4340ddf653cc
+@92b7ed0cef7ae64b sql 56 top:17
+SELECT substring(truncated, 1, 3) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 91dac3ed9277b784
+@96840763086d9d44 sql 56 top:18
+SELECT substring(truncated, 1, 4) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex f3fad14e72534a88
+@6d62da22dc80ab14 sql 48 top:19
+SELECT reverse(truncated) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 6354d226ba717e61
+@39d4a492adffab82 sql 73 top:20
+SELECT regexp_replace(truncated, '^caf(.)$', '\1') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 9638a1aaab51b317
+@c897402f35936536 sql 46 top:21
+SELECT length(with_nul) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0a846c235178402f
+@4db9913197f169c7 sql 55 top:22
+SELECT substring(with_nul, 3, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex d04ab701cdc9e115
+@e9676ffc08f7bd42 sql 55 top:23
+SELECT substring(with_nul, 4, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a258a5d892e1df97
+@63c4c2bb18f0fdcb sql 55 top:24
+SELECT substring(with_nul, 5, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 818110457aa22491
+@e7b41c197ab5764b sql 75 top:25
+SELECT convert_to(substring(with_nul, 5, 1), 'UTF8') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex c5f5f0f390593e4d
+@fd51fbf169ecacf8 sql 72 top:26
+SELECT regexp_replace(with_nul, '^caf(.)$', '\1') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex d1eb142935eb05ea
+@7265f1e7821d6551 sql 85 top:27
+SELECT with_nul, reverse(with_nul), reverse(reverse(with_nul)) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 77214495f977898e
+@cfd78d14ecf52bf0 sql 56 top:28
+SELECT length(truncated_with_nul) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 265a5d995a533c54
+@200b1a0d98ca1c3a sql 65 top:29
+SELECT substring(truncated_with_nul, 3, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ca8edc7929a22b75
+@a361a165f91e2962 sql 65 top:30
+SELECT substring(truncated_with_nul, 4, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 68c2767ca033db2c
+@6ba4c6fef8f5bfcd sql 85 top:31
+SELECT convert_to(substring(truncated_with_nul, 4, 1), 'UTF8') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex a105f5daf6b05e96
+@f8cbd705652ac6a2 sql 65 top:32
+SELECT substring(truncated_with_nul, 5, 1) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ba2ae27e5f25cb07
+@084e3443ee3c3d91 sql 117 top:33
+SELECT regexp_replace(truncated_with_nul, '^caf(.)dcba$', '\1') = test_bytea_to_text('\xc300') FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 2fd8b0ea3b665372
+@8e2d6e4fed0b7d0b sql 57 top:34
+SELECT reverse(truncated_with_nul) FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 9877f698fa3c1a7e
+@fe459af27b587af8 sql 89 top:35
+SELECT test_mblen_func('pg_mblen_unbounded', 'UTF8', truncated, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 0a2d3bb85159848a
+@2cac3bbcfa43bff3 sql 88 top:36
+SELECT test_mblen_func('pg_mblen_with_len', 'UTF8', truncated, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex aef19910bac8d373
+@880503d2d116d4fc sql 85 top:37
+SELECT test_mblen_func('pg_mblen_range', 'UTF8', truncated, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 42da810e70e989f8
+@f24eb0501a90b230 sql 98 top:38
+SELECT test_mblen_func('pg_mblen_unbounded', 'UTF8', truncated_with_nul, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 67c1461cac9b7ed5
+@249f951781276416 sql 100 top:39
+SELECT test_mblen_func('pg_encoding_mblen', 'GB18030', truncated_with_nul, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 35643c8c6d3161d1
+@b89d096f56f30a23 sql 93 top:40
+SELECT test_mblen_func('pg_mblen_cstr', 'UTF8', truncated_with_nul, 3)
+FROM regress_encoding;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 2fd21acac0716cc9
+@1a2e4d78b67d2db8 sql 28 top:41
+DROP TABLE regress_encoding;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 013b84e961887638
+@e090ec6d769047cb sql 875 top:42
+CREATE FUNCTION test_encoding(encoding text, description text, input bytea)
+RETURNS VOID LANGUAGE plpgsql AS
+$$
+DECLARE
+	prefix text;
+	len int;
+	wchars int[];
+	round_trip bytea;
+	result text;
+BEGIN
+	prefix := rpad(encoding || ' ' || description || ':', 28);
+
+	-- XXX could also test validation, length functions and include client
+	-- only encodings with these test cases
+
+	IF test_valid_server_encoding(encoding) THEN
+		wchars := test_text_to_wchars(encoding, test_bytea_to_text(input));
+		round_trip = test_text_to_bytea(test_wchars_to_text(encoding, wchars));
+		if input = round_trip then
+			result := 'OK';
+		elsif length(input) > length(round_trip) and round_trip = substr(input, 1, length(round_trip)) then
+			result := 'truncated';
+		else
+			result := 'failed';
+		end if;
+		RAISE NOTICE '% % -> % -> % = %', prefix, input, wchars, round_trip, result;
+	END IF;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|874
+~lex 269135a99eed55d9
+@7421a6ccaa6686e9 type 5 nested:46
+bytea
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 455217c5fae4a73b
+@3e91effa179e8391 assign1 57 nested:48
+prefix := rpad(encoding || ' ' || description || ':', 28)
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 234221bb8d89f218
+@d862684f893e1cf5 expr 36 nested:49
+test_valid_server_encoding(encoding)
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex fbec7ace1d908f66
+@a866a501e3866a09 assign1 66 nested:50
+wchars := test_text_to_wchars(encoding, test_bytea_to_text(input))
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 2afca30fbc803f11
+@87a90148a53955a7 assign1 70 nested:51
+round_trip = test_text_to_bytea(test_wchars_to_text(encoding, wchars))
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 1e1283e2a95d040d
+@6bbac8c329c8d971 expr 18 nested:52
+input = round_trip
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 6d40837aa6833c82
+@1d38c025441c5ab9 assign1 14 nested:53
+result := 'OK'
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 94f791478acb379c
+@9b06dd2b3ac7cd96 expr 88 nested:54
+length(input) > length(round_trip) and round_trip = substr(input, 1, length(round_trip))
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 73446d84571e10f8
+@d8b8f4b12e5250c3 assign1 21 nested:55
+result := 'truncated'
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 1492cb26d133662a
+@a6e7672acf344e70 assign1 18 nested:56
+result := 'failed'
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 0aae0579af4221b2
+@860e98f90f96c4f4 expr 6 nested:57
+prefix
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex a13fe443459142b6
+@851e52f0470f8c28 expr 5 nested:58
+input
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 2925cf2c3d7aa309
+@7b1876cd2eed148d expr 6 nested:59
+wchars
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 0f7abac05a39bd72
+@0aeff9bf837ea37c expr 10 nested:60
+round_trip
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 7241eddcd24cc010
+@75b221c35ff9e15f expr 6 nested:61
+result
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex daa43253e47a88c5
+@5e326f31ebc7a747 sql 75 top:62
+CREATE TABLE encoding_tests (encoding text, description text, input bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 756417dff509a27a
+@353620e750fe1690 sql 2801 top:63
+INSERT INTO encoding_tests VALUES
+	-- LATIN1, other single-byte encodings
+	('LATIN1', 'ASCII',    'a'),
+	('LATIN1', 'extended', '\xe9'),
+	-- EUC_JP, EUC_JIS_2004, EUR_KR (for the purposes of wchar conversion):
+	-- 2 8e (CS2, not used by EUR_KR but arbitrarily considered to have EUC_JP length)
+	-- 3 8f (CS3, not used by EUR_KR but arbitrarily considered to have EUC_JP length)
+	-- 2 80..ff (CS1)
+	('EUC_JP', 'ASCII',      'a'),
+	('EUC_JP', 'CS1, short', '\x80'),
+	('EUC_JP', 'CS1',        '\x8002'),
+	('EUC_JP', 'CS2, short', '\x8e'),
+	('EUC_JP', 'CS2',        '\x8e02'),
+	('EUC_JP', 'CS3, short', '\x8f'),
+	('EUC_JP', 'CS3, short', '\x8f02'),
+	('EUC_JP', 'CS3',        '\x8f0203'),
+	-- EUC_CN
+	-- 3 8e (CS2, not used but arbitrarily considered to have length 3)
+	-- 3 8f (CS3, not used but arbitrarily considered to have length 3)
+	-- 2 80..ff (CS1)
+	('EUC_CN', 'ASCII',      'a'),
+	('EUC_CN', 'CS1, short', '\x80'),
+	('EUC_CN', 'CS1',        '\x8002'),
+	('EUC_CN', 'CS2, short', '\x8e'),
+	('EUC_CN', 'CS2, short', '\x8e02'),
+	('EUC_CN', 'CS2',        '\x8e0203'),
+	('EUC_CN', 'CS3, short', '\x8f'),
+	('EUC_CN', 'CS3, short', '\x8f02'),
+	('EUC_CN', 'CS3',        '\x8f0203'),
+	-- EUC_TW:
+	-- 4 8e (CS2)
+	-- 3 8f (CS3, not used but arbitrarily considered to have length 3)
+	-- 2 80..ff (CS1)
+	('EUC_TW', 'ASCII',      'a'),
+	('EUC_TW', 'CS1, short', '\x80'),
+	('EUC_TW', 'CS1',        '\x8002'),
+	('EUC_TW', 'CS2, short', '\x8e'),
+	('EUC_TW', 'CS2, short', '\x8e02'),
+	('EUC_TW', 'CS2, short', '\x8e0203'),
+	('EUC_TW', 'CS2',        '\x8e020304'),
+	('EUC_TW', 'CS3, short', '\x8f'),
+	('EUC_TW', 'CS3, short', '\x8f02'),
+	('EUC_TW', 'CS3',        '\x8f0203'),
+	-- UTF8
+	-- 2 c0..df
+	-- 3 e0..ef
+	-- 4 f0..f7 (but maximum real codepoint U+10ffff has f4)
+	-- 5 f8..fb (not supported)
+	-- 6 fc..fd (not supported)
+	('UTF8',   'ASCII',               'a'),
+	('UTF8',   '2 byte, short',       '\xdf'),
+	('UTF8',   '2 byte',              '\xdf82'),
+	('UTF8',   '3 byte, short',       '\xef'),
+	('UTF8',   '3 byte, short',       '\xef82'),
+	('UTF8',   '3 byte',              '\xef8283'),
+	('UTF8',   '4 byte, short',       '\xf7'),
+	('UTF8',   '4 byte, short',       '\xf782'),
+	('UTF8',   '4 byte, short',       '\xf78283'),
+	('UTF8',   '4 byte',              '\xf7828384'),
+	('UTF8',   '5 byte, unsupported', '\xfb'),
+	('UTF8',   '5 byte, unsupported', '\xfb82'),
+	('UTF8',   '5 byte, unsupported', '\xfb8283'),
+	('UTF8',   '5 byte, unsupported', '\xfb828384'),
+	('UTF8',   '5 byte, unsupported', '\xfb82838485'),
+	('UTF8',   '6 byte, unsupported', '\xfd'),
+	('UTF8',   '6 byte, unsupported', '\xfd82'),
+	('UTF8',   '6 byte, unsupported', '\xfd8283'),
+	('UTF8',   '6 byte, unsupported', '\xfd828384'),
+	('UTF8',   '6 byte, unsupported', '\xfd82838485'),
+	('UTF8',   '6 byte, unsupported', '\xfd8283848586');
+=ok
+~by pg
+~stmts INSERT|0|2800
+~lex 34cb1b6e085c522d
+@5f520c7731fee464 sql 82 top:64
+SELECT COUNT(test_encoding(encoding, description, input)) > 0
+FROM encoding_tests;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 0957c65c7f72bffe
+@87df4cbc227d97cc sql 36 top:84
+CREATE TABLE toast_3b_utf8 (c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex ad997556fde8ae04
+@8a4fec6e44276d81 sql 59 top:85
+INSERT INTO toast_3b_utf8 VALUES (repeat(U&'\2026', 4000));
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex 66aeea8cfe0c9340 8b12d9a80ad5a649
+@300d742c093c2ea9 sql 52 top:86
+SELECT SUBSTRING(c FROM 1 FOR 1) FROM toast_3b_utf8;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex aa3b95167db9027c
+@16a3de98a5d0b998 sql 55 top:87
+SELECT SUBSTRING(c FROM 4001 FOR 1) FROM toast_3b_utf8;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex fccb21b6ba4cb504
+@c7808452d5a24b3f sql 63 top:88
+UPDATE toast_3b_utf8 SET c = c || test_bytea_to_text('\xe280');
+=ok
+~by pg
+~stmts UPDATE|0|62
+~lex 795d75385f70dd09
+@0f50771450cf1905 sql 55 top:89
+SELECT SUBSTRING(c FROM 4000 FOR 1) FROM toast_3b_utf8;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 54e71f5cb84a2431
+@cdd8da0f09584e83 sql 50 top:91
+ALTER TABLE toast_3b_utf8 RENAME TO toast_4b_utf8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex f0725edd82883425
+@3106888eaa97568e sql 56 top:92
+UPDATE toast_4b_utf8 SET c = repeat(U&'\+01F680', 3000);
+=ok
+~by pg
+~stmts UPDATE|0|55
+~lex 16a10f311a670c6d 96db965dd48b3e23
+@9f64fe3fee8eab64 sql 55 top:93
+SELECT SUBSTRING(c FROM 3000 FOR 1) FROM toast_4b_utf8;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex b40e881a15a1247e
+@96862bb94b2f81e3 sql 41 top:94
+SELECT ascii(test_bytea_to_text('\xc3'));
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 55996129e33b2470
+@eb5585fddc45412b sql 41 top:95
+SELECT ascii(test_bytea_to_text('\xe2'));
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 6c1c07a7ace34385
+@06423ae59c29431f sql 43 top:96
+SELECT ascii(test_bytea_to_text('\xe282'));
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a9e63abedc6cbc85
+@b55e1364e05180e8 sql 41 top:97
+SELECT ascii(test_bytea_to_text('\xf0'));
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 9dce30abeaaf46ce
+@54d893863eba2bf2 sql 43 top:98
+SELECT ascii(test_bytea_to_text('\xf09f'));
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 223d23ccf302d854
+@30aa296626d153ba sql 45 top:99
+SELECT ascii(test_bytea_to_text('\xf09f98'));
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4d30bac2ebacb54e
+@55586f543e7885c3 sql 43 top:100
+SELECT ascii(test_bytea_to_text('\xc3ff'));
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex ccdac43ab683231d
+@e4c876e92d89c8a5 sql 41 top:101
+SELECT ascii(test_bytea_to_text('\x80'));
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 4d43698b06ecf376
+@a004434d76d88d88 sql 26 top:102
+DROP TABLE encoding_tests;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex e5aea5a3f8063b4d
+@6f7adf1e2a7112cb sql 25 top:103
+DROP TABLE toast_4b_utf8;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 8dbdeafe50c22b6c
+@98d0979368046215 sql 28 top:104
+DROP FUNCTION test_encoding;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex aa04b8e6c037a1bd
+@40cc3cfc21a67316 sql 34 top:105
+DROP FUNCTION test_wchars_to_text;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 131b6b1f50c0a5ab
+@26398972a7805388 sql 34 top:106
+DROP FUNCTION test_text_to_wchars;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex f1f75d7ec33635ed
+@df8432becd73cb24 sql 41 top:107
+DROP FUNCTION test_valid_server_encoding;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|40
+~lex 7e6d9fc7ad4d74a9
+@c81398913090aa70 sql 30 top:108
+DROP FUNCTION test_mblen_func;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 59ebd8a179714d5b
+@ae18db0bd6d8a986 sql 33 top:109
+DROP FUNCTION test_bytea_to_text;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex df4f49c4d80f6805
+@575a63ffc8c94436 sql 33 top:110
+DROP FUNCTION test_text_to_bytea;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 08e675bb224c2c6a
+@defa7ab6fa720242 sql 57 top:111
+SELECT SUBSTRING('a' SIMILAR U&'\00AC' ESCAPE U&'\00A7');
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex e13a330c594b6c3d 19ce07e08aec571e
+@2783776c32a9b2f5 sql 58 top:112
+SELECT U&"real\00A7_name" FROM (select 1) AS x(real_name);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 0b357f86f20074c2 e6afcb501a2d11b5
+@8382bb0f0c5507fe sql 35 top:113
+SELECT repeat(U&'\00A7', 30)::json;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 62325b3506efad0a e3a31ece189661bd

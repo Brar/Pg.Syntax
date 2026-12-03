@@ -1,0 +1,75 @@
+#pgo v1 source=capture:isolation/aborted-keyrevoke
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6fca34538661f914 sql 98 top:1
+SELECT set_config('application_name',
+  current_setting('application_name') || '/' || $1,
+  false)
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 99d6390f7f03fea9
+@b5dddb41bb8478b0 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176439,176440}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e7d57df84580fae1
+@5856c2e4a11821de sql 95 control connection top:2
+
+  CREATE TABLE foo (
+	key		int PRIMARY KEY,
+	value	int
+  );
+
+  INSERT INTO foo VALUES (1, 1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|59;INSERT|64|93
+~lex 5477cbdcf79cb560
+@44ba4dece23249f7 sql 19 control connection top:3
+
+  DROP TABLE foo;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|17
+~lex b9296caf991be479
+@80da04d83fe2af86 sql 6 s1 top:1
+BEGIN;
+=ok
+~by pg
+~stmts BEGIN|0|5
+~lex e2ab2b1bf073d5b6
+@b329ea11158b16c7 sql 12 s1 top:2
+SAVEPOINT f;
+=ok
+~by pg
+~stmts SAVEPOINT|0|11
+~lex a791508e1b8c55d9
+@c26a095811e504d9 sql 23 s1 top:3
+UPDATE foo SET key = 2;
+=ok
+~by pg
+~stmts UPDATE|0|22
+~lex 27de2b13c00f314f
+@95e4a46387ba6cf2 sql 14 s1 top:4
+ROLLBACK TO f;
+=ok
+~by pg
+~stmts ROLLBACK|0|13
+~lex 6c733329a9375736
+@52cd6b5cb748f4f3 sql 32 s1 top:5
+SELECT * FROM foo FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex e0c5d9fb7eab9b49
+@162d5a4a0e9185c7 sql 7 s1 top:6
+COMMIT;
+=ok
+~by pg
+~stmts COMMIT|0|6
+~lex 5c59caf6b5512f10

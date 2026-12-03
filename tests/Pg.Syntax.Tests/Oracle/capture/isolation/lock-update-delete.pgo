@@ -1,0 +1,54 @@
+#pgo v1 source=capture:isolation/lock-update-delete
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@215d8685f1f5e99f sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176318,176319}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 4e3c0e1ab880868b
+@9270debe5576b63d sql 123 control connection top:2
+
+  DROP TABLE IF EXISTS foo;
+  CREATE TABLE foo (
+	key		int PRIMARY KEY,
+	value	int
+  );
+
+  INSERT INTO foo VALUES (1, 1);
+
+=ok
+~by pg
+~stmts DROP TABLE|3|27;CREATE TABLE|31|87;INSERT|92|121
+~lex 52121912b4f942ff
+@62e5ef8b9665a055 sql 87 s1 top:1
+SELECT * FROM foo WHERE pg_advisory_xact_lock(0) IS NOT NULL AND key = 1 FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 1d108bb9159cef47
+@28ce95e0cbfb2606 sql 27 s2 top:1
+SELECT pg_advisory_lock(0);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex e18ebd3bf243019d
+@e2d227ae94323eaa sql 39 s2 top:3
+UPDATE foo SET value = 2 WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex e257d27052abcb48
+@87b0f3980adf7843 sql 29 s2 top:5
+SELECT pg_advisory_unlock(0);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 2b97bfa327219fb2
+@8e427696fbe4eae6 sql 37 s2 top:10
+UPDATE foo SET key = 2 WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|36
+~lex d6bdf1794fe05958

@@ -1,0 +1,212 @@
+#pgo v1 source=pg:doc/src/sgml/rowtypes.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ac1c118d9132e713 sql 86 rowtypes.sgml:28
+CREATE TYPE complex AS (
+    r       double precision,
+    i       double precision
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|85
+~lex 1adf972d3c694637
+@85a3d169f81a881a sql 117 rowtypes.sgml:33
+CREATE TYPE inventory_item AS (
+    name            text,
+    supplier_id     integer,
+    price           numeric
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|116
+~lex 9a595399bc26d4b5
+@e46872ecbdcd1ba4 sql 77 rowtypes.sgml:51
+CREATE TABLE on_hand (
+    item      inventory_item,
+    count     integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 5724e3ac5d089aa7
+@9dda026f5a26c9ae sql 63 rowtypes.sgml:56
+INSERT INTO on_hand VALUES (ROW('fuzzy dice', 42, 1.99), 1000);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex e8ef67ed24e512c0
+@0da37cdfa1077076 sql 112 rowtypes.sgml:62
+CREATE FUNCTION price_extension(inventory_item, integer) RETURNS numeric
+AS 'SELECT $1.price * $2' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 2dd0d857ada13067
+@bbbf675f676c9c83 sql 46 rowtypes.sgml:65
+SELECT price_extension(item, 10) FROM on_hand;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 6eaa4c2f420aceb6
+@2999e32c47bd737c sql 154 rowtypes.sgml:75
+CREATE TABLE inventory_item (
+    name            text,
+    supplier_id     integer REFERENCES suppliers,
+    price           numeric CHECK (price > 0)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|153
+~lex 418b8a628af452c7
+@f3ce3dd3821c8e63 sql 39 rowtypes.sgml:152
+('fuzzy dice', 42, 1.99)
+('', 42, NULL)
+=err 42601 2 syntax error at or near "'fuzzy dice'"
+~by pg
+~lex 4fbffd93e3a73d3b
+~src scanner_yyerror
+@3d2b9938fb709234 sql 54 rowtypes.sgml:172
+SELECT item.name FROM on_hand WHERE item.price > 9.99;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 026e939bdaf990a1
+@8e3b1b8f51841976 sql 58 rowtypes.sgml:180
+SELECT (item).name FROM on_hand WHERE (item).price > 9.99;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex c12ac273ea403cc9
+@d875eef6ea80a7a7 sql 74 rowtypes.sgml:187
+SELECT (on_hand.item).name FROM on_hand WHERE (on_hand.item).price > 9.99;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 13e21d4efe7f3338
+@bc046b2d6b3329c0 sql 36 rowtypes.sgml:200
+SELECT (my_func(...)).field FROM ...
+=err 42601 17 syntax error at or near ".."
+~by pg
+~lex da09379f22c4c383
+~src scanner_yyerror
+@9d9fbecb15feee2c sql 50 rowtypes.sgml:221
+INSERT INTO mytab (complex_col) VALUES((1.1,2.2));
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex deb96a7a629ce67e
+@94a804e83732bf53 sql 54 rowtypes.sgml:223
+UPDATE mytab SET complex_col = ROW(1.1,2.2) WHERE ...;
+=err 42601 51 syntax error at or near ".."
+~by pg
+~lex 2a565b9df941de53
+~src scanner_yyerror
+@83e56827908103a7 sql 63 rowtypes.sgml:234
+UPDATE mytab SET complex_col.r = (complex_col).r + 1 WHERE ...;
+=err 42601 60 syntax error at or near ".."
+~by pg
+~lex 21146ce3e5cf6281
+~src scanner_yyerror
+@6e3d0c90e83ca885 sql 66 rowtypes.sgml:247
+INSERT INTO mytab (complex_col.r, complex_col.i) VALUES(1.1, 2.2);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex dc163963f6ad9ed1
+@cfa06712576708e6 sql 31 rowtypes.sgml:271
+SELECT c FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 96c604bcebca3e94
+@6a67cf6e1dc74115 sql 33 rowtypes.sgml:297
+SELECT c.* FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b3777dfb727e1b5c
+@9b39b8c2914ec5a6 sql 60 rowtypes.sgml:309
+SELECT c.name, c.supplier_id, c.price FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a7563592b4ef4f27
+@8d9bccc2120649b9 sql 37 rowtypes.sgml:320
+SELECT (myfunc(x)).* FROM some_table;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 8a1676c7c2a8df8c
+@bb3ee0a926ff3a8e sql 67 rowtypes.sgml:321
+SELECT (myfunc(x)).a, (myfunc(x)).b, (myfunc(x)).c FROM some_table;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b7430296e9df7224
+@3ded6e0a8c1f612c sql 51 rowtypes.sgml:333
+SELECT m.* FROM some_table, LATERAL myfunc(x) AS m;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 369ea177e978f14b
+@2a711f7dbf95dba6 sql 43 rowtypes.sgml:362
+SELECT somefunc(c.*) FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 392f2e4aa6cdffd5
+@6162e72ec5f112b3 sql 41 rowtypes.sgml:363
+SELECT somefunc(c) FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 506518dfe82310bf
+@196a845f4b00b69e sql 42 rowtypes.sgml:382
+SELECT * FROM inventory_item c ORDER BY c;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 312c8da6ef6951d5
+@a0b003403317523b sql 44 rowtypes.sgml:383
+SELECT * FROM inventory_item c ORDER BY c.*;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a15083ffd13cdb91
+@9f8e5c674bb03c49 sql 49 rowtypes.sgml:384
+SELECT * FROM inventory_item c ORDER BY ROW(c.*);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 012be76209169cfb
+@010b3c60d3a7380f sql 76 rowtypes.sgml:394
+SELECT * FROM inventory_item c ORDER BY ROW(c.name, c.supplier_id, c.price);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex f06784c0252d790e
+@b194afb59c8b5db2 sql 73 rowtypes.sgml:395
+SELECT * FROM inventory_item c ORDER BY (c.name, c.supplier_id, c.price);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 7d1b6916b19d8bc0
+@a8882d386d548c15 sql 57 rowtypes.sgml:410
+SELECT c.name FROM inventory_item c WHERE c.price > 1000;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 590328d9df9125bc
+@2aa79f41c86a7897 sql 59 rowtypes.sgml:411
+SELECT name(c) FROM inventory_item c WHERE price(c) > 1000;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex c2e58b744132622a
+@1f7495c6172a7aa9 sql 40 rowtypes.sgml:421
+SELECT c.somefunc FROM inventory_item c;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 3dbce3c34847f938

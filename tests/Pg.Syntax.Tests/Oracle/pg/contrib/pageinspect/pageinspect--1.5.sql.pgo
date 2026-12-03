@@ -1,0 +1,303 @@
+#pgo v1 source=pg:contrib/pageinspect/pageinspect--1.5.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@49fc7caade37eec4 sql 128 pageinspect--1.5.sql:9
+CREATE FUNCTION get_raw_page(text, int4)
+RETURNS bytea
+AS '$libdir/pageinspect', 'get_raw_page'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex b83a50d4094aa465
+@cf34b4005e867271 sql 139 pageinspect--1.5.sql:14
+CREATE FUNCTION get_raw_page(text, text, int4)
+RETURNS bytea
+AS '$libdir/pageinspect', 'get_raw_page_fork'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex f84b7d75c47f17d3
+@f0419eaf877ff52d sql 336 pageinspect--1.5.sql:22
+CREATE FUNCTION page_header(IN page bytea,
+    OUT lsn pg_lsn,
+    OUT checksum smallint,
+    OUT flags smallint,
+    OUT lower smallint,
+    OUT upper smallint,
+    OUT special smallint,
+    OUT pagesize smallint,
+    OUT version smallint,
+    OUT prune_xid xid)
+AS '$libdir/pageinspect', 'page_header'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|335
+~lex 84d78e5570ffd0dc
+@3dd0af9f3be3a4ee sql 469 pageinspect--1.5.sql:38
+CREATE FUNCTION heap_page_items(IN page bytea,
+    OUT lp smallint,
+    OUT lp_off smallint,
+    OUT lp_flags smallint,
+    OUT lp_len smallint,
+    OUT t_xmin xid,
+    OUT t_xmax xid,
+    OUT t_field3 int4,
+    OUT t_ctid tid,
+    OUT t_infomask2 integer,
+    OUT t_infomask integer,
+    OUT t_hoff smallint,
+    OUT t_bits text,
+    OUT t_oid oid,
+    OUT t_data bytea)
+RETURNS SETOF record
+AS '$libdir/pageinspect', 'heap_page_items'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|468
+~lex 4d4b8964077c5e95
+@f6f4c729855dd794 sql 215 pageinspect--1.5.sql:60
+CREATE FUNCTION tuple_data_split(rel_oid oid,
+    t_data bytea,
+    t_infomask integer,
+    t_infomask2 integer,
+    t_bits text)
+RETURNS bytea[]
+AS '$libdir/pageinspect','tuple_data_split'
+LANGUAGE C PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|214
+~lex 385f434e759df9a8
+@3d975af1f04b7a14 sql 236 pageinspect--1.5.sql:69
+CREATE FUNCTION tuple_data_split(rel_oid oid,
+    t_data bytea,
+    t_infomask integer,
+    t_infomask2 integer,
+    t_bits text,
+    do_detoast bool)
+RETURNS bytea[]
+AS '$libdir/pageinspect','tuple_data_split'
+LANGUAGE C PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|235
+~lex 691623f35504795d
+@f073030154d1293e sql 890 pageinspect--1.5.sql:82
+CREATE FUNCTION heap_page_item_attrs(
+    IN page bytea,
+    IN rel_oid regclass,
+    IN do_detoast bool,
+    OUT lp smallint,
+    OUT lp_off smallint,
+    OUT lp_flags smallint,
+    OUT lp_len smallint,
+    OUT t_xmin xid,
+    OUT t_xmax xid,
+    OUT t_field3 int4,
+    OUT t_ctid tid,
+    OUT t_infomask2 integer,
+    OUT t_infomask integer,
+    OUT t_hoff smallint,
+    OUT t_bits text,
+    OUT t_oid oid,
+    OUT t_attrs bytea[]
+    )
+RETURNS SETOF record AS $$
+SELECT lp,
+       lp_off,
+       lp_flags,
+       lp_len,
+       t_xmin,
+       t_xmax,
+       t_field3,
+       t_ctid,
+       t_infomask2,
+       t_infomask,
+       t_hoff,
+       t_bits,
+       t_oid,
+       tuple_data_split(
+         rel_oid,
+         t_data,
+         t_infomask,
+         t_infomask2,
+         t_bits,
+         do_detoast)
+         AS t_attrs
+  FROM heap_page_items(page);
+$$ LANGUAGE SQL PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|889
+~lex 84ba7a80b17c8a11
+@96bbe3b456125db8 sql 521 pageinspect--1.5.sql:126
+CREATE FUNCTION heap_page_item_attrs(IN page bytea, IN rel_oid regclass,
+    OUT lp smallint,
+    OUT lp_off smallint,
+    OUT lp_flags smallint,
+    OUT lp_len smallint,
+    OUT t_xmin xid,
+    OUT t_xmax xid,
+    OUT t_field3 int4,
+    OUT t_ctid tid,
+    OUT t_infomask2 integer,
+    OUT t_infomask integer,
+    OUT t_hoff smallint,
+    OUT t_bits text,
+    OUT t_oid oid,
+    OUT t_attrs bytea[]
+    )
+RETURNS SETOF record AS $$
+SELECT * from heap_page_item_attrs(page, rel_oid, false);
+$$ LANGUAGE SQL PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|520
+~lex 46939e86ade99ad9
+@d72d1feff2b1d936 sql 239 pageinspect--1.5.sql:149
+CREATE FUNCTION bt_metap(IN relname text,
+    OUT magic int4,
+    OUT version int4,
+    OUT root int4,
+    OUT level int4,
+    OUT fastroot int4,
+    OUT fastlevel int4)
+AS '$libdir/pageinspect', 'bt_metap'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|238
+~lex 747a16201e122596
+@fe9634bf508d54b2 sql 395 pageinspect--1.5.sql:162
+CREATE FUNCTION bt_page_stats(IN relname text, IN blkno int4,
+    OUT blkno int4,
+    OUT type "char",
+    OUT live_items int4,
+    OUT dead_items int4,
+    OUT avg_item_size int4,
+    OUT page_size int4,
+    OUT free_size int4,
+    OUT btpo_prev int4,
+    OUT btpo_next int4,
+    OUT btpo int4,
+    OUT btpo_flags int4)
+AS '$libdir/pageinspect', 'bt_page_stats'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|394
+~lex b81d39e8949b04c7
+@d1cc097250849c05 sql 288 pageinspect--1.5.sql:180
+CREATE FUNCTION bt_page_items(IN relname text, IN blkno int4,
+    OUT itemoffset smallint,
+    OUT ctid tid,
+    OUT itemlen smallint,
+    OUT nulls bool,
+    OUT vars bool,
+    OUT data text)
+RETURNS SETOF record
+AS '$libdir/pageinspect', 'bt_page_items'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|287
+~lex e07409904a6b1cda
+@e8fa63bbe89bad3e sql 134 pageinspect--1.5.sql:194
+CREATE FUNCTION brin_page_type(IN page bytea)
+RETURNS text
+AS '$libdir/pageinspect', 'brin_page_type'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|133
+~lex 03aa0038d7a5af0a
+@121f3439c9b7f2f9 sql 221 pageinspect--1.5.sql:202
+CREATE FUNCTION brin_metapage_info(IN page bytea, OUT magic text,
+	OUT version integer, OUT pagesperrange integer, OUT lastrevmappage bigint)
+AS '$libdir/pageinspect', 'brin_metapage_info'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|220
+~lex 6ad25b5eb8e3a817
+@e710f0f5feb49b37 sql 159 pageinspect--1.5.sql:210
+CREATE FUNCTION brin_revmap_data(IN page bytea,
+	OUT pages tid)
+RETURNS SETOF tid
+AS '$libdir/pageinspect', 'brin_revmap_data'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex a9c9e8ab84ce5f9b
+@acd7f750031756bb sql 302 pageinspect--1.5.sql:219
+CREATE FUNCTION brin_page_items(IN page bytea, IN index_oid regclass,
+	OUT itemoffset int,
+	OUT blknum int,
+	OUT attnum int,
+	OUT allnulls bool,
+	OUT hasnulls bool,
+	OUT placeholder bool,
+	OUT value text)
+RETURNS SETOF record
+AS '$libdir/pageinspect', 'brin_page_items'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|301
+~lex 4dbfdf557327000b
+@27e921a935047067 sql 140 pageinspect--1.5.sql:234
+CREATE FUNCTION fsm_page_contents(IN page bytea)
+RETURNS text
+AS '$libdir/pageinspect', 'fsm_page_contents'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex e55060c570a14189
+@a3b3afa2adaa1b72 sql 416 pageinspect--1.5.sql:246
+CREATE FUNCTION gin_metapage_info(IN page bytea,
+    OUT pending_head bigint,
+    OUT pending_tail bigint,
+    OUT tail_free_size int4,
+    OUT n_pending_pages bigint,
+    OUT n_pending_tuples bigint,
+    OUT n_total_pages bigint,
+    OUT n_entry_pages bigint,
+    OUT n_data_pages bigint,
+    OUT n_entries bigint,
+    OUT version int4)
+AS '$libdir/pageinspect', 'gin_metapage_info'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|415
+~lex e9acdeea86ec9034
+@2a093b4294cf2719 sql 202 pageinspect--1.5.sql:263
+CREATE FUNCTION gin_page_opaque_info(IN page bytea,
+    OUT rightlink bigint,
+    OUT maxoff int4,
+    OUT flags text[])
+AS '$libdir/pageinspect', 'gin_page_opaque_info'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|201
+~lex 82329fa5ceb272f3
+@f0ceb10c19e66a3c sql 214 pageinspect--1.5.sql:273
+CREATE FUNCTION gin_leafpage_items(IN page bytea,
+    OUT first_tid tid,
+    OUT nbytes int2,
+    OUT tids tid[])
+RETURNS SETOF record
+AS '$libdir/pageinspect', 'gin_leafpage_items'
+LANGUAGE C STRICT PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|213
+~lex 210ff6abb2979203

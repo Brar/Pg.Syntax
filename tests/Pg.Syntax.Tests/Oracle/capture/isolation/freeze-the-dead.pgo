@@ -1,0 +1,67 @@
+#pgo v1 source=capture:isolation/freeze-the-dead
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1b734235835d805f sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176539,176540,176541}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex c8ad438d23594368
+@395068c8e49f3ac6 sql 177 control connection top:2
+
+  CREATE TABLE tab_freeze (
+    id int PRIMARY KEY,
+    name char(3),
+    x int);
+  INSERT INTO tab_freeze VALUES (1, '111', 0);
+  INSERT INTO tab_freeze VALUES (3, '333', 0);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|81;INSERT|85|128;INSERT|132|175
+~lex 2c5039fbe72a529d
+@394e31e33c278370 sql 26 control connection top:3
+
+  DROP TABLE tab_freeze;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|24
+~lex f57b947d2f88d8ec
+@a864c61d923e4687 sql 45 s1 top:2
+UPDATE tab_freeze SET x = x + 1 WHERE id = 3;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex de545d700fd2405a
+@02547b52f50fb7d8 sql 146 s1 top:5
+
+    BEGIN;
+    SET LOCAL enable_seqscan = false;
+    SET LOCAL enable_bitmapscan = false;
+    SELECT * FROM tab_freeze WHERE id = 3;
+    COMMIT;
+
+=ok
+~by pg
+~stmts BEGIN|5|10;SET|16|48;SET|54|89;SELECT|95|132;COMMIT|138|144
+~lex 88279adca5c38c1f
+@8d6412d668e0ed53 sql 43 s1 top:6
+SELECT * FROM tab_freeze ORDER BY name, id;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 89246e414dd16f52
+@98b948f4a04ceecd sql 53 s2 top:2
+SELECT id FROM tab_freeze WHERE id = 3 FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 1c4718facc69c674
+@df00a12d2c58305d sql 25 s2 top:4
+VACUUM FREEZE tab_freeze;
+=ok
+~by pg
+~stmts VACUUM|0|24
+~lex 36d59f5d5a25b33c

@@ -1,0 +1,1792 @@
+#pgo v1 source=pg:doc/src/sgml/plpgsql.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f5c208ed1bf952e1 sql 97 plpgsql.sgml:188
+CREATE FUNCTION somefunc(integer, text) RETURNS integer
+AS 'function body text'
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex 422ecbbdfa38c1a8
+@4c175978e1962478 sql 555 plpgsql.sgml:262
+CREATE FUNCTION somefunc() RETURNS integer AS $$
+<< outerblock >>
+DECLARE
+    quantity integer := 30;
+BEGIN
+    RAISE NOTICE 'Quantity here is %', quantity;  -- Prints 30
+    quantity := 50;
+    --
+    -- Create a subblock
+    --
+    DECLARE
+        quantity integer := 80;
+    BEGIN
+        RAISE NOTICE 'Quantity here is %', quantity;  -- Prints 80
+        RAISE NOTICE 'Outer quantity here is %', outerblock.quantity;  -- Prints 50
+    END;
+
+    RAISE NOTICE 'Quantity here is %', quantity;  -- Prints 50
+
+    RETURN quantity;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|554
+~lex 88c3b9a5d431eb73
+@b33f19daeaff6791 sql 25 plpgsql.sgml:390
+DECLARE
+  x integer := 1;
+=err 42601 13 syntax error at or near "integer"
+~by pg
+~lex 1a25a66821f47abb
+~src scanner_yyerror
+@640f73ad5a52ff14 sql 19 plpgsql.sgml:392
+y integer := x + 1;
+=err 42601 1 syntax error at or near "y"
+~by pg
+~lex fbe51404bc757a91
+~src scanner_yyerror
+@a77b3f019a7508ec sql 119 plpgsql.sgml:413
+CREATE FUNCTION sales_tax(subtotal real) RETURNS real AS $$
+BEGIN
+    RETURN subtotal * 0.06;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|118
+~lex ae796f2a2f199b2e
+@22aa6f761e1ef4d1 sql 145 plpgsql.sgml:428
+CREATE FUNCTION sales_tax(real) RETURNS real AS $$
+DECLARE
+    subtotal ALIAS FOR $1;
+BEGIN
+    RETURN subtotal * 0.06;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex cb8a2e694a8b41c0
+@dd90e66ea2706149 sql 207 plpgsql.sgml:451
+CREATE FUNCTION instr(varchar, integer) RETURNS integer AS $$
+DECLARE
+    v_string ALIAS FOR $1;
+    index ALIAS FOR $2;
+BEGIN
+    -- some computations using v_string and index here
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|206
+~lex b0415548b0dcf9c9
+@e84d578d5dde2059 sql 162 plpgsql.sgml:461
+CREATE FUNCTION concat_selected_fields(in_t sometablename) RETURNS text AS $$
+BEGIN
+    RETURN in_t.f1 || in_t.f3 || in_t.f5 || in_t.f7;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex 9232defe79029e8f
+@d60711547bf57a3c sql 120 plpgsql.sgml:480
+CREATE FUNCTION sales_tax(subtotal real, OUT tax real) AS $$
+BEGIN
+    tax := subtotal * 0.06;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex f837e2748e75d4a2
+@36070f0ff4872ef2 sql 25 plpgsql.sgml:495
+SELECT sales_tax(100.00);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 859a2488004da829
+@c37d2c73cf6dddd5 sql 145 plpgsql.sgml:504
+CREATE FUNCTION sum_n_product(x int, y int, OUT sum int, OUT prod int) AS $$
+BEGIN
+    sum := x + y;
+    prod := x * y;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex 0d430cbd5468032e
+@6e4a4ac6581546d9 sql 34 plpgsql.sgml:511
+SELECT * FROM sum_n_product(2, 4);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 00a78b29d06eeefe
+@317908d423e3a879 sql 35 plpgsql.sgml:512
+sum | prod
+-----+------
+   6 |    8
+=err 42601 1 syntax error at or near "sum"
+~by pg
+~lex aab4571358c5ca16
+~src scanner_yyerror
+@5a4ab80bfa9c80ec sql 146 plpgsql.sgml:527
+CREATE PROCEDURE sum_n_product(x int, y int, OUT sum int, OUT prod int) AS $$
+BEGIN
+    sum := x + y;
+    prod := x * y;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|145
+~lex 29cb90cebed281d0
+@e4b923f9951d662c sql 37 plpgsql.sgml:539
+CALL sum_n_product(2, 4, NULL, NULL);
+=ok
+~by pg
+~stmts CALL|0|36
+~lex 4cb1fcee7e0bbf7d
+@7be34be080a9b091 sql 242 plpgsql.sgml:557
+CREATE FUNCTION extended_sales(p_itemno int)
+RETURNS TABLE(quantity int, total numeric) AS $$
+BEGIN
+    RETURN QUERY SELECT s.quantity, s.quantity * s.price FROM sales AS s
+                 WHERE s.itemno = p_itemno;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|241
+~lex eb5151278b4d9d44
+@8c537f9f1b8ada50 sql 214 plpgsql.sgml:586
+CREATE FUNCTION add_three_values(v1 anyelement, v2 anyelement, v3 anyelement)
+RETURNS anyelement AS $$
+DECLARE
+    result ALIAS FOR $0;
+BEGIN
+    result := v1 + v2 + v3;
+    RETURN result;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|213
+~lex 6d84f54e3a95be64
+@fad1cc3cca813ccc sql 193 plpgsql.sgml:605
+CREATE FUNCTION add_three_values(v1 anyelement, v2 anyelement, v3 anyelement,
+                                 OUT sum anyelement)
+AS $$
+BEGIN
+    sum := v1 + v2 + v3;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|192
+~lex fa984264ff41a779
+@2b7a4db44b5e3250 sql 171 plpgsql.sgml:622
+CREATE FUNCTION add_three_values(v1 anycompatible, v2 anycompatible, v3 anycompatible)
+RETURNS anycompatible AS $$
+BEGIN
+    RETURN v1 + v2 + v3;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|170
+~lex 9feea5d17e9b86af
+@31e7b1c9b4d91a2d sql 35 plpgsql.sgml:633
+SELECT add_three_values(1, 2, 4.7);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 243fe495e70e12da
+@322d7e301f81c22b sql 30 plpgsql.sgml:661
+DECLARE
+  prior ALIAS FOR old;
+=err 42601 17 syntax error at or near "ALIAS"
+~by pg
+~lex 560acd411e8847a4
+~src scanner_yyerror
+@6b24692538bb79a7 sql 22 plpgsql.sgml:663
+updated ALIAS FOR new;
+=err 42601 1 syntax error at or near "updated"
+~by pg
+~lex a6b0c2935f41c115
+~src scanner_yyerror
+@4ede6065fefac8e8 sql 236 plpgsql.sgml:778
+CREATE FUNCTION merge_fields(t_row table1) RETURNS text AS $$
+DECLARE
+    t2_row table2%ROWTYPE;
+BEGIN
+    SELECT * INTO t2_row FROM table2 WHERE ... ;
+    RETURN t_row.f1 || t2_row.f3 || t_row.f5 || t2_row.f7;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|235
+~lex d3fb8d229b915207
+@0fc77de5bb0254da sql 50 plpgsql.sgml:787
+SELECT merge_fields(t.*) FROM table1 t WHERE ... ;
+=err 42601 46 syntax error at or near ".."
+~by pg
+~lex 1acf58bbeccc2eb7
+~src scanner_yyerror
+@df89b25c461b8dcf sql 113 plpgsql.sgml:842
+CREATE FUNCTION less_than(a text, b text) RETURNS boolean AS $$
+BEGIN
+    RETURN a < b;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 8645d9e171138339
+@757abf2b9f63bb1d sql 57 plpgsql.sgml:848
+SELECT less_than(text_field_1, text_field_2) FROM table1;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 646e9d805751dab3
+@beb842f14204e9df sql 69 plpgsql.sgml:849
+SELECT less_than(text_field_1, text_field_2 COLLATE "C") FROM table1;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 12b51d6b36f9212e
+@fa9d80175db3efe1 sql 179 plpgsql.sgml:863
+CREATE FUNCTION less_than(a text, b text) RETURNS boolean AS $$
+DECLARE
+    local_a text := a;
+    local_b text := b;
+BEGIN
+    RETURN local_a < local_b;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|178
+~lex a0ed5f382117f5e6
+@c6747b60743fdfbb sql 41 plpgsql.sgml:888
+DECLARE
+    local_a text COLLATE "en_US";
+=err 42601 21 syntax error at or near "text"
+~by pg
+~lex 276d1362cfc62958
+~src scanner_yyerror
+@0615c60655e4dfc6 sql 127 plpgsql.sgml:902
+CREATE FUNCTION less_than_c(a text, b text) RETURNS boolean AS $$
+BEGIN
+    RETURN a < b COLLATE "C";
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex f52180faecb519ba
+@79ea037828dcd5a4 sql 59 plpgsql.sgml:947
+PREPARE statement_name(integer, integer) AS SELECT $1 < $2;
+=ok
+~by pg
+~stmts PREPARE|0|58
+~lex 91d588e59de25b77
+@b724590fbbe61e32 sql 53 plpgsql.sgml:1040
+CREATE TABLE mytable (id int PRIMARY KEY, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 58295016fc55edec
+@bde0ceabab66d3a5 sql 48 plpgsql.sgml:1041
+INSERT INTO mytable VALUES (1,'one'), (2,'two');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex bd2aa119d554d94e
+@edbc86e3d0e82ee9 sql 52 plpgsql.sgml:1236
+SELECT * INTO myrec FROM emp WHERE empname = myname;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e37d780487cec13c
+@475ff1a6fd04c947 sql 69 plpgsql.sgml:1237
+IF NOT FOUND THEN
+    RAISE EXCEPTION 'employee % not found', myname;
+=err 42601 1 syntax error at or near "IF"
+~by pg
+~lex cac2c3fb413b5839
+~src scanner_yyerror
+@88a96fde575a4a8e sql 7 plpgsql.sgml:1239
+END IF;
+=err 42601 5 syntax error at or near "IF"
+~by pg
+~lex 033351c0dbe6ca24
+~src scanner_yyerror
+@2d18fd5388ef6ba2 sql 260 plpgsql.sgml:1283
+CREATE FUNCTION get_userid(username text) RETURNS int
+AS $$
+#print_strict_params on
+DECLARE
+userid int;
+BEGIN
+    SELECT users.userid INTO STRICT userid
+        FROM users WHERE users.username = get_userid.username;
+    RETURN userid;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|259
+~lex 61c9209413eed4f7
+@ad16107487da02ca sql 127 plpgsql.sgml:1381
+EXECUTE 'SELECT count(*) FROM mytable WHERE inserted_by = $1 AND inserted <= $2'
+   INTO c
+   USING checked_user, checked_date;
+=err 42601 9 syntax error at or near "'SELECT count(*) FROM mytable WHERE inserted_by = $1 AND inserted <= $2'"
+~by pg
+~lex cf931eb52e1e1063
+~src scanner_yyerror
+@3bf4a645737e1941 sql 158 plpgsql.sgml:1394
+EXECUTE 'SELECT count(*) FROM '
+    || quote_ident(tabname)
+    || ' WHERE inserted_by = $1 AND inserted <= $2'
+   INTO c
+   USING checked_user, checked_date;
+=err 42601 9 syntax error at or near "'SELECT count(*) FROM '"
+~by pg
+~lex 50d6c31767cb9b96
+~src scanner_yyerror
+@6887d0417ac307ec sql 145 plpgsql.sgml:1403
+EXECUTE format('SELECT count(*) FROM %I '
+   'WHERE inserted_by = $1 AND inserted <= $2', tabname)
+   INTO c
+   USING checked_user, checked_date;
+=err 42601 103 syntax error at or near "INTO"
+~by pg
+~lex 9cfc435b0a00da8c
+~src scanner_yyerror
+@fd87cb5c84cff6c7 sql 96 plpgsql.sgml:1495
+EXECUTE format('UPDATE tbl SET %I = $1 '
+   'WHERE key = $2', colname) USING newvalue, keyvalue;
+=err 42601 72 syntax error at or near "USING"
+~by pg
+~lex eb136e8482b10c9e
+~src scanner_yyerror
+@6dcbbface22650dc sql 172 plpgsql.sgml:1500
+EXECUTE 'UPDATE tbl SET '
+        || quote_ident(colname)
+        || ' = '
+        || quote_literal(newvalue)
+        || ' WHERE key = '
+        || quote_literal(keyvalue);
+=err 42601 9 syntax error at or near "'UPDATE tbl SET '"
+~by pg
+~lex 7a2a3eccc130044f
+~src scanner_yyerror
+@977beab19d0b020d sql 174 plpgsql.sgml:1534
+EXECUTE 'UPDATE tbl SET '
+        || quote_ident(colname)
+        || ' = '
+        || quote_nullable(newvalue)
+        || ' WHERE key = '
+        || quote_nullable(keyvalue);
+=err 42601 9 syntax error at or near "'UPDATE tbl SET '"
+~by pg
+~lex 218d6156ad2f2fa7
+~src scanner_yyerror
+@4c7a60ddf481192a sql 161 plpgsql.sgml:1568
+EXECUTE 'UPDATE tbl SET '
+        || quote_ident(colname)
+        || ' = $$'
+        || newvalue
+        || '$$ WHERE key = '
+        || quote_literal(keyvalue);
+=err 42601 9 syntax error at or near "'UPDATE tbl SET '"
+~by pg
+~lex 6970b5ba20dd32bb
+~src scanner_yyerror
+@53745253e79c617c sql 91 plpgsql.sgml:1588
+EXECUTE format('UPDATE tbl SET %I = %L '
+   'WHERE key = %L', colname, newvalue, keyvalue);
+=ok
+~by pg
+~stmts EXECUTE|0|90
+~lex 66f713487e9e9e53
+@eb429c66158b6f2c sql 93 plpgsql.sgml:1596
+EXECUTE format('UPDATE tbl SET %I = $1 WHERE key = $2', colname)
+   USING newvalue, keyvalue;
+=err 42601 69 syntax error at or near "USING"
+~by pg
+~lex 0badcd15411213fb
+~src scanner_yyerror
+@b164e9eca4e5b731 sql 57 plpgsql.sgml:1956
+CREATE TABLE foo (fooid INT, foosubid INT, fooname TEXT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 95dc9d47c7176780
+@bf1e35a19dc54831 sql 39 plpgsql.sgml:1957
+INSERT INTO foo VALUES (1, 2, 'three');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 8e936bbb576b7236
+@1dfd0353d55e07e5 sql 37 plpgsql.sgml:1958
+INSERT INTO foo VALUES (4, 5, 'six');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 9808ef73bdac2650
+@d78eaf259b09f210 sql 315 plpgsql.sgml:1960
+CREATE OR REPLACE FUNCTION get_all_foo() RETURNS SETOF foo AS
+$BODY$
+DECLARE
+    r foo%rowtype;
+BEGIN
+    FOR r IN
+        SELECT * FROM foo WHERE fooid > 0
+    LOOP
+        -- can do some processing here
+        RETURN NEXT r; -- return current row of SELECT
+    END LOOP;
+    RETURN;
+END;
+$BODY$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|314
+~lex eea1711754b633ec
+@c6723cb4776a09a9 sql 28 plpgsql.sgml:1976
+SELECT * FROM get_all_foo();
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex b73135aae42e8c90
+@287fd0556f5b6f91 sql 475 plpgsql.sgml:1985
+CREATE FUNCTION get_available_flightid(date) RETURNS SETOF integer AS
+$BODY$
+BEGIN
+    RETURN QUERY SELECT flightid
+                   FROM flight
+                  WHERE flightdate >= $1
+                    AND flightdate < ($1 + 1);
+
+    -- Since execution is not finished, we can check whether rows were returned
+    -- and raise exception if not.
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No flight at %.', $1;
+    END IF;
+
+    RETURN;
+ END;
+$BODY$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|474
+~lex d8c6f8a5da24b218
+@4291b0ff3af6b839 sql 51 plpgsql.sgml:2006
+SELECT * FROM get_available_flightid(CURRENT_DATE);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex b94f651d6162dc82
+@006fe28dcaea79fd sql 90 plpgsql.sgml:2062
+CREATE PROCEDURE triple(INOUT x int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    x := x * 3;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|89
+~lex 2c9682afd6f7c786
+@f1057aebae03924b sql 115 plpgsql.sgml:2070
+DO $$
+DECLARE myvar int := 5;
+BEGIN
+  CALL triple(myvar);
+  RAISE NOTICE 'myvar = %', myvar;  -- prints 15
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|114
+~lex 9c260c0d5e5ae6ce
+@6eccae1a3c10b7de sql 969 plpgsql.sgml:2622
+CREATE FUNCTION refresh_mviews() RETURNS integer AS $$
+DECLARE
+    mviews RECORD;
+BEGIN
+    RAISE NOTICE 'Refreshing all materialized views...';
+
+    FOR mviews IN
+       SELECT n.nspname AS mv_schema,
+              c.relname AS mv_name,
+              pg_catalog.pg_get_userbyid(c.relowner) AS owner
+         FROM pg_catalog.pg_class c
+    LEFT JOIN pg_catalog.pg_namespace n ON (n.oid = c.relnamespace)
+        WHERE c.relkind = 'm'
+     ORDER BY 1
+    LOOP
+
+        -- Now "mviews" has one record with information about the materialized view
+
+        RAISE NOTICE 'Refreshing materialized view %.% (owner: %)...',
+                     quote_ident(mviews.mv_schema),
+                     quote_ident(mviews.mv_name),
+                     quote_ident(mviews.owner);
+        EXECUTE format('REFRESH MATERIALIZED VIEW %I.%I', mviews.mv_schema, mviews.mv_name);
+    END LOOP;
+
+    RAISE NOTICE 'Done refreshing materialized views.';
+    RETURN 1;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|968
+~lex 69f802b595fb6e40
+@b15f5c5f8ec79797 sql 180 plpgsql.sgml:2729
+CREATE FUNCTION sum(int[]) RETURNS int8 AS $$
+DECLARE
+  s int8 := 0;
+  x int;
+BEGIN
+  FOREACH x IN ARRAY $1
+  LOOP
+    s := s + x;
+  END LOOP;
+  RETURN s;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|179
+~lex 454aa41fb46e06e2
+@b8e254c146b1e192 sql 184 plpgsql.sgml:2762
+CREATE FUNCTION scan_rows(int[]) RETURNS void AS $$
+DECLARE
+  x int[];
+BEGIN
+  FOREACH x SLICE 1 IN ARRAY $1
+  LOOP
+    RAISE NOTICE 'row = %', x;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|183
+~lex 7b0fb7fbe654b1d0
+@c890d7c328951d83 sql 60 plpgsql.sgml:2773
+SELECT scan_rows(ARRAY[[1,2,3],[4,5,6],[7,8,9],[10,11,12]]);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9fec4718f1b33dc3
+@6eb3090e961890f3 sql 94 plpgsql.sgml:2775
+NOTICE:  row = {1,2,3}
+NOTICE:  row = {4,5,6}
+NOTICE:  row = {7,8,9}
+NOTICE:  row = {10,11,12}
+=err 42601 1 syntax error at or near "NOTICE"
+~by pg
+~lex 22d00c7c578a4e2a
+~src scanner_yyerror
+@a3f33db0fc4d478c sql 62 plpgsql.sgml:2864
+INSERT INTO mytab(firstname, lastname) VALUES('Tom', 'Jones');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 0b5029486b138658
+@994292a75b2e684e sql 70 plpgsql.sgml:2865
+BEGIN
+    UPDATE mytab SET firstname = 'Joe' WHERE lastname = 'Jones';
+=err 42601 11 syntax error at or near "UPDATE"
+~by pg
+~lex f4b4873e6fb2fb12
+~src scanner_yyerror
+@fdd2fdad94b6cb51 sql 11 plpgsql.sgml:2867
+x := x + 1;
+=err 42601 1 syntax error at or near "x"
+~by pg
+~lex 061b677b3d72c816
+~src scanner_yyerror
+@60b60f4cd8001022 sql 11 plpgsql.sgml:2868
+y := x / 0;
+=err 42601 1 syntax error at or near "y"
+~by pg
+~lex 8261aae296966cb3
+~src scanner_yyerror
+@39c1b75afe932be3 sql 88 plpgsql.sgml:2869
+EXCEPTION
+    WHEN division_by_zero THEN
+        RAISE NOTICE 'caught division_by_zero';
+=err 42601 1 syntax error at or near "EXCEPTION"
+~by pg
+~lex 0fa0899c2732454b
+~src scanner_yyerror
+@5582f78b01637ac9 sql 9 plpgsql.sgml:2872
+RETURN x;
+=err 42601 1 syntax error at or near "RETURN"
+~by pg
+~lex 09e4cf2e8b1b845a
+~src scanner_yyerror
+@41823b711ea56752 sql 44 plpgsql.sgml:2906
+CREATE TABLE db (a INT PRIMARY KEY, b TEXT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 4010ef5acf311b01
+@1bd1905b5c4886a7 sql 620 plpgsql.sgml:2908
+CREATE FUNCTION merge_db(key INT, data TEXT) RETURNS VOID AS
+$$
+BEGIN
+    LOOP
+        -- first try to update the key
+        UPDATE db SET b = data WHERE a = key;
+        IF found THEN
+            RETURN;
+        END IF;
+        -- not there, so try to insert the key
+        -- if someone else inserts the same key concurrently,
+        -- we could get a unique-key failure
+        BEGIN
+            INSERT INTO db(a,b) VALUES (key, data);
+            RETURN;
+        EXCEPTION WHEN unique_violation THEN
+            -- Do nothing, and loop to try the UPDATE again.
+        END;
+    END LOOP;
+END;
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|619
+~lex 0667d9e35725d717
+@a4df1c728db69a40 sql 28 plpgsql.sgml:2931
+SELECT merge_db(1, 'david');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 4c63689a56f3e9a9
+@d7fd05b35a8fc4ca sql 29 plpgsql.sgml:2932
+SELECT merge_db(1, 'dennis');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f0b27ff61825badb
+@2dae3ee0864e9528 sql 25 plpgsql.sgml:3058
+DECLARE
+  text_var1 text;
+=err 42601 21 syntax error at or near "text"
+~by pg
+~lex cef1f93fb21acda0
+~src scanner_yyerror
+@256555d2e09c9ca5 sql 15 plpgsql.sgml:3060
+text_var2 text;
+=err 42601 1 syntax error at or near "text_var2"
+~by pg
+~lex eb0401f53ff3a1cd
+~src scanner_yyerror
+@acbe065e0060c4e6 sql 15 plpgsql.sgml:3061
+text_var3 text;
+=err 42601 1 syntax error at or near "text_var3"
+~by pg
+~lex 2e60b83986905770
+~src scanner_yyerror
+@19f79a04d3f19a4c sql 258 plpgsql.sgml:3062
+BEGIN
+  -- some processing which might cause an exception
+  ...
+EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS text_var1 = MESSAGE_TEXT,
+                          text_var2 = PG_EXCEPTION_DETAIL,
+                          text_var3 = PG_EXCEPTION_HINT;
+=err 42601 61 syntax error at or near ".."
+~by pg
+~lex 98964bcb2530a56c
+~src scanner_yyerror
+@b7686f1051d3b9d8 sql 116 plpgsql.sgml:3092
+CREATE OR REPLACE FUNCTION outer_func() RETURNS integer AS $$
+BEGIN
+  RETURN inner_func();
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 889862f0fe07d471
+@db1493642eb98bf3 sql 213 plpgsql.sgml:3098
+CREATE OR REPLACE FUNCTION inner_func() RETURNS integer AS $$
+DECLARE
+  stack text;
+BEGIN
+  GET DIAGNOSTICS stack = PG_CONTEXT;
+  RAISE NOTICE E'--- Call Stack ---\n%', stack;
+  RETURN 1;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|212
+~lex 4b5a8934028f5802
+@c556f4e5584c3deb sql 20 plpgsql.sgml:3108
+SELECT outer_func();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 06297497aaf770c6
+@1ec2ded770696c2a sql 237 plpgsql.sgml:3110
+NOTICE:  --- Call Stack ---
+PL/pgSQL function inner_func() line 5 at GET DIAGNOSTICS
+PL/pgSQL function outer_func() line 3 at RETURN
+CONTEXT:  PL/pgSQL function outer_func() line 3 at RETURN
+ outer_func
+ ------------
+           1
+(1 row)
+=err 42601 1 syntax error at or near "NOTICE"
+~by pg
+~lex eb75c30d6f413264
+~src scanner_yyerror
+@fd1628d4a9dbbae2 sql 28 plpgsql.sgml:3180
+DECLARE
+    curs1 refcursor;
+=err 42601 19 syntax error at or near "refcursor"
+~by pg
+~lex 9f9864f8ec120e23
+~src scanner_yyerror
+@de2027503a50678b sql 37 plpgsql.sgml:3182
+curs2 CURSOR FOR SELECT * FROM tenk1;
+=err 42601 1 syntax error at or near "curs2"
+~by pg
+~lex dc56ce5495eb462b
+~src scanner_yyerror
+@19d75a3fe48f156a sql 71 plpgsql.sgml:3183
+curs3 CURSOR (key integer) FOR SELECT * FROM tenk1 WHERE unique1 = key;
+=err 42601 1 syntax error at or near "curs3"
+~by pg
+~lex 5a4324150456f8d7
+~src scanner_yyerror
+@3c5e66b3c8a1eebd sql 24 plpgsql.sgml:3371
+DECLARE
+    key integer;
+=err 42601 17 syntax error at or near "integer"
+~by pg
+~lex 930a9dea7c7853c3
+~src scanner_yyerror
+@08cfefdb135cb249 sql 57 plpgsql.sgml:3373
+curs4 CURSOR FOR SELECT * FROM tenk1 WHERE unique1 = key;
+=err 42601 1 syntax error at or near "curs4"
+~by pg
+~lex 5f7ac5910706dc1c
+~src scanner_yyerror
+@8d409e9870e79011 sql 20 plpgsql.sgml:3374
+BEGIN
+    key := 42;
+=err 42601 11 syntax error at or near "key"
+~by pg
+~lex 46f29c8531dfe675
+~src scanner_yyerror
+@59ad0472681ddb6e sql 11 plpgsql.sgml:3376
+OPEN curs4;
+=err 42601 1 syntax error at or near "OPEN"
+~by pg
+~lex 735e47814ba3f438
+~src scanner_yyerror
+@d41349871e274ff8 sql 24 plpgsql.sgml:3458
+FETCH curs1 INTO rowvar;
+=err 42601 13 syntax error at or near "INTO"
+~by pg
+~lex f24f1d60a960506d
+~src scanner_yyerror
+@43858b5a4dc40020 sql 31 plpgsql.sgml:3459
+FETCH curs2 INTO foo, bar, baz;
+=err 42601 13 syntax error at or near "INTO"
+~by pg
+~lex 526c6f678af6b9be
+~src scanner_yyerror
+@918106fa9983486c sql 32 plpgsql.sgml:3460
+FETCH LAST FROM curs3 INTO x, y;
+=err 42601 23 syntax error at or near "INTO"
+~by pg
+~lex efcad74e26304af5
+~src scanner_yyerror
+@f346fec72be59303 sql 36 plpgsql.sgml:3461
+FETCH RELATIVE -2 FROM curs4 INTO x;
+=err 42601 30 syntax error at or near "INTO"
+~by pg
+~lex eb7ab70d77cf5c08
+~src scanner_yyerror
+@592f761bc4877797 sql 11 plpgsql.sgml:3499
+MOVE curs1;
+=ok
+~by pg
+~stmts MOVE|0|10
+~lex a0e9f3e0313f96e2
+@6cc6f81212e4e86d sql 21 plpgsql.sgml:3500
+MOVE LAST FROM curs3;
+=ok
+~by pg
+~stmts MOVE|0|20
+~lex 1c341225952c29fe
+@8ccfd776f8b5e3fb sql 28 plpgsql.sgml:3501
+MOVE RELATIVE -2 FROM curs4;
+=ok
+~by pg
+~stmts MOVE|0|27
+~lex 3b502df16728112d
+@1b76ed4b2c1b3de5 sql 26 plpgsql.sgml:3502
+MOVE FORWARD 2 FROM curs4;
+=ok
+~by pg
+~stmts MOVE|0|25
+~lex e91a6a4ef06ce01f
+@dab29b066cbe873b sql 54 plpgsql.sgml:3528
+UPDATE foo SET dataval = myval WHERE CURRENT OF curs1;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 1b2d2a751e82abe0
+@d23d0de9da2bdf12 sql 12 plpgsql.sgml:3549
+CLOSE curs1;
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|11
+~lex e2c25df73119d2d9
+@982eb77e6b1e87cd sql 29 plpgsql.sgml:3597
+CREATE TABLE test (col text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 0674259c51a1239f
+@f9baf3be29c1dd80 sql 32 plpgsql.sgml:3598
+INSERT INTO test VALUES ('123');
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 8ec5b7c63cacdb3f
+@c4fa494eb4710a18 sql 141 plpgsql.sgml:3600
+CREATE FUNCTION reffunc(refcursor) RETURNS refcursor AS '
+BEGIN
+    OPEN $1 FOR SELECT col FROM test;
+    RETURN $1;
+END;
+' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|140
+~lex 0085a2bc91a39ba3
+@12ad749747a08066 sql 29 plpgsql.sgml:3608
+SELECT reffunc('funccursor');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex fd9f282b6006fb6a
+@4c2a116347633937 sql 24 plpgsql.sgml:3609
+FETCH ALL IN funccursor;
+=ok
+~by pg
+~stmts FETCH|0|23
+~lex 295005a68696c366
+@c5979e4147310161 sql 162 plpgsql.sgml:3618
+CREATE FUNCTION reffunc2() RETURNS refcursor AS '
+DECLARE
+    ref refcursor;
+BEGIN
+    OPEN ref FOR SELECT col FROM test;
+    RETURN ref;
+END;
+' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex d69d538a4400e3c2
+@5e08d6c8d0ce10cb sql 18 plpgsql.sgml:3629
+SELECT reffunc2();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 5106a2aae6cee9ff
+@2655326adbe4ed64 sql 92 plpgsql.sgml:3631
+reffunc2
+--------------------
+ <unnamed cursor 1>
+(1 row)
+FETCH ALL IN "<unnamed cursor 1>";
+=err 42601 1 syntax error at or near "reffunc2"
+~by pg
+~lex 116016b4400bf3b8
+~src scanner_yyerror
+@406ed5c16944ce3d sql 224 plpgsql.sgml:3646
+CREATE FUNCTION myfunc(refcursor, refcursor) RETURNS SETOF refcursor AS $$
+BEGIN
+    OPEN $1 FOR SELECT * FROM table_1;
+    RETURN NEXT $1;
+    OPEN $2 FOR SELECT * FROM table_2;
+    RETURN NEXT $2;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|223
+~lex 9317798ef5c366be
+@742c00a1f50b7872 sql 31 plpgsql.sgml:3658
+SELECT * FROM myfunc('a', 'b');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 23a39a7e863d84ac
+@1c3ef125de962637 sql 17 plpgsql.sgml:3660
+FETCH ALL FROM a;
+=ok
+~by pg
+~stmts FETCH|0|16
+~lex 9e769efc8ae5d88d
+@e1e4c60a256acd07 sql 17 plpgsql.sgml:3661
+FETCH ALL FROM b;
+=ok
+~by pg
+~stmts FETCH|0|16
+~lex 4f616f7a1b09549b
+@856e06077925d7a6 sql 250 plpgsql.sgml:3720
+CREATE PROCEDURE transaction_test1()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    FOR i IN 0..9 LOOP
+        INSERT INTO test1 (a) VALUES (i);
+        IF i % 2 = 0 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|249
+~lex 6b9078457bc28421
+@f6b75b228b390e8d sql 219 plpgsql.sgml:3781
+CREATE PROCEDURE transaction_test2()
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM test2 ORDER BY x LOOP
+        INSERT INTO test1 (a) VALUES (r.x);
+        COMMIT;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|218
+~lex 7a14ee67b2000d9b
+@b585786433941538 sql 25 plpgsql.sgml:3794
+CALL transaction_test2();
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 81c8776f80213300
+@5b8e48d16e28b7f9 sql 140 plpgsql.sgml:4326
+CREATE TABLE emp (
+    empname           text,
+    salary            integer,
+    last_date         timestamp,
+    last_user         text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|139
+~lex 0a675bbd84510b49
+@0fa869d9ed35b6f6 sql 717 plpgsql.sgml:4333
+CREATE FUNCTION emp_stamp() RETURNS trigger AS $emp_stamp$
+    BEGIN
+        -- Check that empname and salary are given
+        IF NEW.empname IS NULL THEN
+            RAISE EXCEPTION 'empname cannot be null';
+        END IF;
+        IF NEW.salary IS NULL THEN
+            RAISE EXCEPTION '% cannot have null salary', NEW.empname;
+        END IF;
+
+        -- Who works for us when they must pay for it?
+        IF NEW.salary < 0 THEN
+            RAISE EXCEPTION '% cannot have a negative salary', NEW.empname;
+        END IF;
+
+        -- Remember who changed the payroll when
+        NEW.last_date := current_timestamp;
+        NEW.last_user := current_user;
+        RETURN NEW;
+    END;
+$emp_stamp$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|716
+~lex cf7fac37ba81cede
+@df26305ddc7cb3c7 sql 102 plpgsql.sgml:4355
+CREATE TRIGGER emp_stamp BEFORE INSERT OR UPDATE ON emp
+    FOR EACH ROW EXECUTE FUNCTION emp_stamp();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|101
+~lex 0c364a7a0d7c5b1f
+@b1876a9a9dc5b922 sql 88 plpgsql.sgml:4379
+CREATE TABLE emp (
+    empname           text NOT NULL,
+    salary            integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 12d0ffe8c73654ba
+@802a4c2021f6f73b sql 224 plpgsql.sgml:4384
+CREATE TABLE emp_audit(
+    operation         char(1)   NOT NULL,
+    stamp             timestamp NOT NULL,
+    userid            text      NOT NULL,
+    empname           text      NOT NULL,
+    salary            integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|223
+~lex 7309777f949946f6
+@aaf29e66208d25ee sql 729 plpgsql.sgml:4392
+CREATE OR REPLACE FUNCTION process_emp_audit() RETURNS TRIGGER AS $emp_audit$
+    BEGIN
+        --
+        -- Create a row in emp_audit to reflect the operation performed on emp,
+        -- making use of the special variable TG_OP to work out the operation.
+        --
+        IF (TG_OP = 'DELETE') THEN
+            INSERT INTO emp_audit SELECT 'D', now(), current_user, OLD.*;
+        ELSIF (TG_OP = 'UPDATE') THEN
+            INSERT INTO emp_audit SELECT 'U', now(), current_user, NEW.*;
+        ELSIF (TG_OP = 'INSERT') THEN
+            INSERT INTO emp_audit SELECT 'I', now(), current_user, NEW.*;
+        END IF;
+        RETURN NULL; -- result is ignored since this is an AFTER trigger
+    END;
+$emp_audit$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|728
+~lex 2fb3a3b301217d0c
+@f50aaacb5b09cc4b sql 119 plpgsql.sgml:4409
+CREATE TRIGGER emp_audit
+AFTER INSERT OR UPDATE OR DELETE ON emp
+    FOR EACH ROW EXECUTE FUNCTION process_emp_audit();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|118
+~lex 532a5388817c140f
+@1938624847c3564b sql 91 plpgsql.sgml:4437
+CREATE TABLE emp (
+    empname           text PRIMARY KEY,
+    salary            integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex fc5136a9d074e233
+@cf790bba01757883 sql 224 plpgsql.sgml:4442
+CREATE TABLE emp_audit(
+    operation         char(1)   NOT NULL,
+    userid            text      NOT NULL,
+    empname           text      NOT NULL,
+    salary            integer,
+    stamp             timestamp NOT NULL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|223
+~lex 51415b46d7775683
+@c02e0dfc9468722e sql 199 plpgsql.sgml:4450
+CREATE VIEW emp_view AS
+    SELECT e.empname,
+           e.salary,
+           max(ea.stamp) AS last_updated
+      FROM emp e
+      LEFT JOIN emp_audit ea ON ea.empname = e.empname
+     GROUP BY 1, 2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|198
+~lex 53df865f4b39014a
+@4fe6e9ff767fc0a6 sql 1070 plpgsql.sgml:4458
+CREATE OR REPLACE FUNCTION update_emp_view() RETURNS TRIGGER AS $$
+    BEGIN
+        --
+        -- Perform the required operation on emp, and create a row in emp_audit
+        -- to reflect the change made to emp.
+        --
+        IF (TG_OP = 'DELETE') THEN
+            DELETE FROM emp WHERE empname = OLD.empname;
+            IF NOT FOUND THEN RETURN NULL; END IF;
+
+            OLD.last_updated = now();
+            INSERT INTO emp_audit VALUES('D', current_user, OLD.*);
+            RETURN OLD;
+        ELSIF (TG_OP = 'UPDATE') THEN
+            UPDATE emp SET salary = NEW.salary WHERE empname = OLD.empname;
+            IF NOT FOUND THEN RETURN NULL; END IF;
+
+            NEW.last_updated = now();
+            INSERT INTO emp_audit VALUES('U', current_user, NEW.*);
+            RETURN NEW;
+        ELSIF (TG_OP = 'INSERT') THEN
+            INSERT INTO emp VALUES(NEW.empname, NEW.salary);
+
+            NEW.last_updated = now();
+            INSERT INTO emp_audit VALUES('I', current_user, NEW.*);
+            RETURN NEW;
+        END IF;
+    END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1069
+~lex 4ed356073e801a23
+@ea6fa1a5e0a351cc sql 127 plpgsql.sgml:4488
+CREATE TRIGGER emp_audit
+INSTEAD OF INSERT OR UPDATE OR DELETE ON emp_view
+    FOR EACH ROW EXECUTE FUNCTION update_emp_view();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|126
+~lex 640951a0c89297fa
+@288351f6434652b8 sql 822 plpgsql.sgml:4689
+CREATE OR REPLACE FUNCTION process_emp_audit() RETURNS TRIGGER AS $emp_audit$
+    BEGIN
+        --
+        -- Create rows in emp_audit to reflect the operations performed on emp,
+        -- making use of the special variable TG_OP to work out the operation.
+        --
+        IF (TG_OP = 'DELETE') THEN
+            INSERT INTO emp_audit
+                SELECT 'D', now(), current_user, o.* FROM old_table o;
+        ELSIF (TG_OP = 'UPDATE') THEN
+            INSERT INTO emp_audit
+                SELECT 'U', now(), current_user, n.* FROM new_table n;
+        ELSIF (TG_OP = 'INSERT') THEN
+            INSERT INTO emp_audit
+                SELECT 'I', now(), current_user, n.* FROM new_table n;
+        END IF;
+        RETURN NULL; -- result is ignored since this is an AFTER trigger
+    END;
+$emp_audit$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|821
+~lex b4d7854366b1c108
+@3af8969af8a0e432 sql 152 plpgsql.sgml:4709
+CREATE TRIGGER emp_audit_ins
+    AFTER INSERT ON emp
+    REFERENCING NEW TABLE AS new_table
+    FOR EACH STATEMENT EXECUTE FUNCTION process_emp_audit();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|151
+~lex 0cd4470b5a967497
+@6be1fa27f8a73f9e sql 175 plpgsql.sgml:4713
+CREATE TRIGGER emp_audit_upd
+    AFTER UPDATE ON emp
+    REFERENCING OLD TABLE AS old_table NEW TABLE AS new_table
+    FOR EACH STATEMENT EXECUTE FUNCTION process_emp_audit();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|174
+~lex e6cde2fd638db02c
+@019a51af197a4beb sql 152 plpgsql.sgml:4717
+CREATE TRIGGER emp_audit_del
+    AFTER DELETE ON emp
+    REFERENCING OLD TABLE AS old_table
+    FOR EACH STATEMENT EXECUTE FUNCTION process_emp_audit();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|151
+~lex 12393f8df3423db1
+@696910cd7bc09990 sql 145 plpgsql.sgml:4777
+CREATE OR REPLACE FUNCTION snitch() RETURNS event_trigger AS $$
+BEGIN
+    RAISE NOTICE 'snitch: % %', tg_event, tg_tag;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex 40d2c18da8094e6e
+@200c37544b1a05d2 sql 75 plpgsql.sgml:4783
+CREATE EVENT TRIGGER snitch ON ddl_command_start EXECUTE FUNCTION snitch();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|74
+~lex d606768b1a4d0328
+@829e46d40afd33d7 sql 40 plpgsql.sgml:4809
+INSERT INTO foo (foo) VALUES (foo(foo));
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex faef14a0eef631cd
+@1b796a237ae64cf2 sql 49 plpgsql.sgml:4835
+INSERT INTO dest (col) SELECT foo + bar FROM src;
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 011e13c0fd33f601
+@e45142d64f74a6a6 sql 290 plpgsql.sgml:4921
+CREATE FUNCTION stamp_user(id int, comment text) RETURNS void AS $$
+    #variable_conflict use_variable
+    DECLARE
+        curtime timestamp := now();
+    BEGIN
+        UPDATE users SET last_modified = curtime, comment = comment
+          WHERE users.id = id;
+    END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|289
+~lex 3409036198fc543b
+@053de5929d8e2409 sql 290 plpgsql.sgml:4942
+CREATE FUNCTION stamp_user(id int, comment text) RETURNS void AS $$
+    <<fn>>
+    DECLARE
+        curtime timestamp := now();
+    BEGIN
+        UPDATE users SET last_modified = fn.curtime, comment = stamp_user.comment
+          WHERE users.id = stamp_user.id;
+    END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|289
+~lex f8cfa6e9efc2d04b
+@141e5bef03d02b82 sql 149 plpgsql.sgml:5074
+CREATE FUNCTION logfunc1(logtxt text) RETURNS void AS $$
+    BEGIN
+        INSERT INTO logtable VALUES (logtxt, 'now');
+    END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex d663fce25f4fb983
+@b6592802c06f0579 sql 216 plpgsql.sgml:5084
+CREATE FUNCTION logfunc2(logtxt text) RETURNS void AS $$
+    DECLARE
+        curtime timestamp;
+    BEGIN
+        curtime := 'now';
+        INSERT INTO logtable VALUES (logtxt, curtime);
+    END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|215
+~lex 1c05a92f0c3dcd5a
+@dab3a35c69527468 sql 102 plpgsql.sgml:5144
+CREATE OR REPLACE FUNCTION testfunc(integer) RETURNS integer AS $$
+          ....
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 2af6691f8353e8c4
+@9a2ac1e56bffece6 sql 110 plpgsql.sgml:5189
+CREATE OR REPLACE FUNCTION testfunc(integer) RETURNS integer AS $PROC$
+          ....
+$PROC$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex a3de9dafe5a20524
+@aa5a461542f22ef2 sql 77 plpgsql.sgml:5212
+CREATE FUNCTION foo() RETURNS integer AS '
+          ....
+' LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|76
+~lex 2dd9e83218dc1c82
+@9ee20d5ee76a865e sql 51 plpgsql.sgml:5396
+SET plpgsql.extra_warnings TO 'shadowed_variables';
+=ok
+~by pg
+~stmts SET|0|50
+~lex eefe3783b1c0298f
+@666e3d7d263c8165 sql 104 plpgsql.sgml:5398
+CREATE FUNCTION foo(f1 int) RETURNS int AS $$
+DECLARE
+f1 int;
+BEGIN
+RETURN f1;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|103
+~lex 477f14dbde6eabc4
+@b3aef2c0b0947d88 sql 77 plpgsql.sgml:5405
+WARNING:  variable "f1" shadows a previously defined variable
+LINE 3: f1 int;
+=err 42601 1 syntax error at or near "WARNING"
+~by pg
+~lex d2b4ddfbbb96ad58
+~src scanner_yyerror
+@62422b87a8ef3f6e sql 17 plpgsql.sgml:5407
+^
+CREATE FUNCTION
+=err 42601 1 syntax error at or near "^"
+~by pg
+~lex 1be75d5ecb367477
+~src scanner_yyerror
+@f3298424eb70843e sql 56 plpgsql.sgml:5414
+SET plpgsql.extra_warnings TO 'strict_multi_assignment';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 3c8707cef3c11406
+@e7b03804f7dc8e6f sql 193 plpgsql.sgml:5416
+CREATE OR REPLACE FUNCTION public.foo()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $$
+DECLARE
+  x int;
+  y int;
+BEGIN
+  SELECT 1 INTO x, y;
+  SELECT 1, 2 INTO x, y;
+  SELECT 1, 2, 3 INTO x, y;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|192
+~lex 0adf310038a8c0b0
+@d8388f9b1fbd39f0 sql 13 plpgsql.sgml:5430
+SELECT foo();
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex aa8d4091ff81287f
+@6bcf52db97ccdfc1 sql 426 plpgsql.sgml:5431
+WARNING:  number of source and target fields in assignment does not match
+DETAIL:  strict_multi_assignment check of extra_warnings is active.
+HINT:  Make sure the query returns the exact list of columns.
+WARNING:  number of source and target fields in assignment does not match
+DETAIL:  strict_multi_assignment check of extra_warnings is active.
+HINT:  Make sure the query returns the exact list of columns.
+ foo
+-----
+(1 row)
+=err 42601 1 syntax error at or near "WARNING"
+~by pg
+~lex 1eb9594aa9929673
+~src scanner_yyerror
+@7ae028e183fbc940 sql 226 plpgsql.sgml:5577
+CREATE OR REPLACE FUNCTION cs_fmt_browser_version(v_name varchar2,
+                                                  v_version varchar2)
+RETURN varchar2 IS
+BEGIN
+    IF v_version IS NULL THEN
+        RETURN v_name;
+    END IF;
+=err 42601 157 syntax error at or near "BEGIN"
+~by pg
+~lex de3ecac6fc89c46f
+~src scanner_yyerror
+@7052955d3acf2e09 sql 34 plpgsql.sgml:5584
+RETURN v_name || '/' || v_version;
+=err 42601 1 syntax error at or near "RETURN"
+~by pg
+~lex e73427587e9be0dd
+~src scanner_yyerror
+@7b78b807b45c3d13 sql 14 plpgsql.sgml:5586
+/
+show errors;
+=err 42601 1 syntax error at or near "/"
+~by pg
+~lex 2a8686fff675245c
+~src scanner_yyerror
+@69745f5c75db2d80 sql 292 plpgsql.sgml:5641
+CREATE OR REPLACE FUNCTION cs_fmt_browser_version(v_name varchar,
+                                                  v_version varchar)
+RETURNS varchar AS $$
+BEGIN
+    IF v_version IS NULL THEN
+        RETURN v_name;
+    END IF;
+    RETURN v_name || '/' || v_version;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|291
+~lex c3977d6710adcd87
+@7d4d80d7ea569a68 sql 154 plpgsql.sgml:5674
+CREATE OR REPLACE PROCEDURE cs_update_referrer_type_proc IS
+    CURSOR referrer_keys IS
+        SELECT * FROM cs_referrer_keys
+        ORDER BY try_order;
+=err 42601 58 syntax error at or near "IS"
+~by pg
+~lex 20610abe7ed6ed3d
+~src scanner_yyerror
+@456c5e7aabe67bb0 sql 23 plpgsql.sgml:5678
+func_cmd VARCHAR(4000);
+=err 42601 1 syntax error at or near "func_cmd"
+~by pg
+~lex 63dc60a78781271e
+~src scanner_yyerror
+@683e099bd8df0824 sql 176 plpgsql.sgml:5679
+BEGIN
+    func_cmd := 'CREATE OR REPLACE FUNCTION cs_find_referrer_type(v_host IN VARCHAR2,
+                 v_domain IN VARCHAR2, v_url IN VARCHAR2) RETURN VARCHAR2 IS BEGIN';
+=err 42601 11 syntax error at or near "func_cmd"
+~by pg
+~lex 8d192bd7d2903a01
+~src scanner_yyerror
+@2af248f0ed2649ca sql 252 plpgsql.sgml:5683
+FOR referrer_key IN referrer_keys LOOP
+        func_cmd := func_cmd ||
+          ' IF v_' || referrer_key.kind
+          || ' LIKE ''' || referrer_key.key_string
+          || ''' THEN RETURN ''' || referrer_key.referrer_type
+          || '''; END IF;';
+=err 42601 1 syntax error at or near "FOR"
+~by pg
+~lex 8102a25320c94d47
+~src scanner_yyerror
+@6b0b61d315d5d889 sql 9 plpgsql.sgml:5689
+END LOOP;
+=err 42601 5 syntax error at or near "LOOP"
+~by pg
+~lex 4bc92da4f4f99c8d
+~src scanner_yyerror
+@afd19071ac8191b4 sql 45 plpgsql.sgml:5691
+func_cmd := func_cmd || ' RETURN NULL; END;';
+=err 42601 1 syntax error at or near "func_cmd"
+~by pg
+~lex 78a3c2690d1dfd4b
+~src scanner_yyerror
+@440347a73a28a0be sql 27 plpgsql.sgml:5693
+EXECUTE IMMEDIATE func_cmd;
+=err 42601 19 syntax error at or near "func_cmd"
+~by pg
+~lex ea9080ab2bd58a4f
+~src scanner_yyerror
+@064e22d36712dd8f sql 974 plpgsql.sgml:5703
+CREATE OR REPLACE PROCEDURE cs_update_referrer_type_proc() AS $func$
+DECLARE
+    referrer_keys CURSOR IS
+        SELECT * FROM cs_referrer_keys
+        ORDER BY try_order;
+    func_body text;
+    func_cmd text;
+BEGIN
+    func_body := 'BEGIN';
+
+    FOR referrer_key IN referrer_keys LOOP
+        func_body := func_body ||
+          ' IF v_' || referrer_key.kind
+          || ' LIKE ' || quote_literal(referrer_key.key_string)
+          || ' THEN RETURN ' || quote_literal(referrer_key.referrer_type)
+          || '; END IF;' ;
+    END LOOP;
+
+    func_body := func_body || ' RETURN NULL; END;';
+
+    func_cmd :=
+      'CREATE OR REPLACE FUNCTION cs_find_referrer_type(v_host varchar,
+                                                        v_domain varchar,
+                                                        v_url varchar)
+        RETURNS varchar AS '
+      || quote_literal(func_body)
+      || ' LANGUAGE plpgsql;' ;
+
+    EXECUTE func_cmd;
+END;
+$func$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|973
+~lex 7bece3b9f304219e
+@4a07c491ea980343 sql 225 plpgsql.sgml:5775
+CREATE OR REPLACE PROCEDURE cs_parse_url(
+    v_url IN VARCHAR2,
+    v_host OUT VARCHAR2,  -- This will be passed back
+    v_path OUT VARCHAR2,  -- This one too
+    v_query OUT VARCHAR2) -- And this one
+IS
+    a_pos1 INTEGER;
+=err 42601 204 syntax error at or near "IS"
+~by pg
+~lex a9fcca161bbb115f
+~src scanner_yyerror
+@e62dda10c9a4e7ba sql 15 plpgsql.sgml:5782
+a_pos2 INTEGER;
+=err 42601 1 syntax error at or near "a_pos2"
+~by pg
+~lex 3e3ee2e84bacf5c6
+~src scanner_yyerror
+@ef417ab141124d10 sql 25 plpgsql.sgml:5783
+BEGIN
+    v_host := NULL;
+=err 42601 11 syntax error at or near "v_host"
+~by pg
+~lex 47ba61be9d652898
+~src scanner_yyerror
+@7993dbf487ea0150 sql 15 plpgsql.sgml:5785
+v_path := NULL;
+=err 42601 1 syntax error at or near "v_path"
+~by pg
+~lex 7e4cde395791f676
+~src scanner_yyerror
+@6cb8944c25030406 sql 16 plpgsql.sgml:5786
+v_query := NULL;
+=err 42601 1 syntax error at or near "v_query"
+~by pg
+~lex 47edcb4713effe41
+~src scanner_yyerror
+@7d6b60d8ea568ec9 sql 29 plpgsql.sgml:5787
+a_pos1 := instr(v_url, '//');
+=err 42601 1 syntax error at or near "a_pos1"
+~by pg
+~lex fd7efeb51b26aeab
+~src scanner_yyerror
+@4d2b03019bcbe0cf sql 34 plpgsql.sgml:5789
+IF a_pos1 = 0 THEN
+        RETURN;
+=err 42601 1 syntax error at or near "IF"
+~by pg
+~lex 3812575212ad0c78
+~src scanner_yyerror
+@fe7713e21e433745 sql 40 plpgsql.sgml:5792
+a_pos2 := instr(v_url, '/', a_pos1 + 2);
+=err 42601 1 syntax error at or near "a_pos2"
+~by pg
+~lex ff9eab3ef649b30a
+~src scanner_yyerror
+@c5319b92664260fc sql 63 plpgsql.sgml:5793
+IF a_pos2 = 0 THEN
+        v_host := substr(v_url, a_pos1 + 2);
+=err 42601 1 syntax error at or near "IF"
+~by pg
+~lex 39f9b6311c994c33
+~src scanner_yyerror
+@9a86f5cc21309da9 sql 14 plpgsql.sgml:5795
+v_path := '/';
+=err 42601 1 syntax error at or near "v_path"
+~by pg
+~lex 66ace6e69e4b1d66
+~src scanner_yyerror
+@c8c2407de65e34ea sql 7 plpgsql.sgml:5796
+RETURN;
+=err 42601 1 syntax error at or near "RETURN"
+~by pg
+~lex 8fc3cca06ba7326f
+~src scanner_yyerror
+@ec1fb9f153a9aa05 sql 57 plpgsql.sgml:5799
+v_host := substr(v_url, a_pos1 + 2, a_pos2 - a_pos1 - 2);
+=err 42601 1 syntax error at or near "v_host"
+~by pg
+~lex a6cb9b7c768ebf5c
+~src scanner_yyerror
+@d6e2199df5a4ae08 sql 40 plpgsql.sgml:5800
+a_pos1 := instr(v_url, '?', a_pos2 + 1);
+=err 42601 1 syntax error at or near "a_pos1"
+~by pg
+~lex 34c713e9c1069965
+~src scanner_yyerror
+@a2d8e377744a1948 sql 59 plpgsql.sgml:5802
+IF a_pos1 = 0 THEN
+        v_path := substr(v_url, a_pos2);
+=err 42601 1 syntax error at or near "IF"
+~by pg
+~lex 3a4c28d8b548ebc6
+~src scanner_yyerror
+@c608b2de92748dff sql 49 plpgsql.sgml:5807
+v_path := substr(v_url, a_pos2, a_pos1 - a_pos2);
+=err 42601 1 syntax error at or near "v_path"
+~by pg
+~lex af3af1d1c91885ab
+~src scanner_yyerror
+@43a931c6bc4c2654 sql 37 plpgsql.sgml:5808
+v_query := substr(v_url, a_pos1 + 1);
+=err 42601 1 syntax error at or near "v_query"
+~by pg
+~lex 4da2bfb978ad2987
+~src scanner_yyerror
+@f3a8eb46e8d0d537 sql 892 plpgsql.sgml:5818
+CREATE OR REPLACE FUNCTION cs_parse_url(
+    v_url IN VARCHAR,
+    v_host OUT VARCHAR,  -- This will be passed back
+    v_path OUT VARCHAR,  -- This one too
+    v_query OUT VARCHAR) -- And this one
+AS $$
+DECLARE
+    a_pos1 INTEGER;
+    a_pos2 INTEGER;
+BEGIN
+    v_host := NULL;
+    v_path := NULL;
+    v_query := NULL;
+    a_pos1 := instr(v_url, '//');
+
+    IF a_pos1 = 0 THEN
+        RETURN;
+    END IF;
+    a_pos2 := instr(v_url, '/', a_pos1 + 2);
+    IF a_pos2 = 0 THEN
+        v_host := substr(v_url, a_pos1 + 2);
+        v_path := '/';
+        RETURN;
+    END IF;
+
+    v_host := substr(v_url, a_pos1 + 2, a_pos2 - a_pos1 - 2);
+    a_pos1 := instr(v_url, '?', a_pos2 + 1);
+
+    IF a_pos1 = 0 THEN
+        v_path := substr(v_url, a_pos2);
+        RETURN;
+    END IF;
+
+    v_path := substr(v_url, a_pos2, a_pos1 - a_pos2);
+    v_query := substr(v_url, a_pos1 + 1);
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|891
+~lex aad036da3b60dc88
+@80d03f2d233a09e8 sql 62 plpgsql.sgml:5859
+SELECT * FROM cs_parse_url('http://foobar.com/query.cgi?baz');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 67defa84e53b49ce
+@0de1b367c8231c4a sql 98 plpgsql.sgml:5876
+CREATE OR REPLACE PROCEDURE cs_create_job(v_job_id IN INTEGER) IS
+    a_running_job_count INTEGER;
+=err 42601 64 syntax error at or near "IS"
+~by pg
+~lex 2a8fcb1e41bf6f01
+~src scanner_yyerror
+@3b75a5960ee52ba6 sql 47 plpgsql.sgml:5878
+BEGIN
+    LOCK TABLE cs_jobs IN EXCLUSIVE MODE;
+=err 42601 11 syntax error at or near "LOCK"
+~by pg
+~lex 6984b008c3fc4da8
+~src scanner_yyerror
+@daf32a6161f63436 sql 78 plpgsql.sgml:5881
+SELECT count(*) INTO a_running_job_count FROM cs_jobs WHERE end_stamp IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 77b69314d4bf3c38
+@fedb58e5c68ab741 sql 47 plpgsql.sgml:5883
+IF a_running_job_count > 0 THEN
+        COMMIT;
+=err 42601 1 syntax error at or near "IF"
+~by pg
+~lex 36d270aec6c34dc1
+~src scanner_yyerror
+@5b913b1d74095608 sql 108 plpgsql.sgml:5885
+raise_application_error(-20000,
+                 'Unable to create a new job: a job is currently running.');
+=err 42601 1 syntax error at or near "raise_application_error"
+~by pg
+~lex f55894116d71d600
+~src scanner_yyerror
+@651a02c2c93d862c sql 26 plpgsql.sgml:5889
+DELETE FROM cs_active_job;
+=ok
+~by pg
+~stmts DELETE|0|25
+~lex 956e9f3c9a8b554e
+@e599c0816b978fd8 sql 52 plpgsql.sgml:5890
+INSERT INTO cs_active_job(job_id) VALUES (v_job_id);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex b628138244661667
+@66579979b7e45538 sql 81 plpgsql.sgml:5892
+BEGIN
+        INSERT INTO cs_jobs (job_id, start_stamp) VALUES (v_job_id, now());
+=err 42601 15 syntax error at or near "INSERT"
+~by pg
+~lex e62d42c22527d974
+~src scanner_yyerror
+@d4ba67657dc2f79b sql 50 plpgsql.sgml:5894
+EXCEPTION
+        WHEN dup_val_on_index THEN NULL;
+=err 42601 1 syntax error at or near "EXCEPTION"
+~by pg
+~lex e7c12e34b30c7f92
+~src scanner_yyerror
+@e7f1cfd1b6fc3c8a sql 13 plpgsql.sgml:5899
+/
+show errors
+=err 42601 1 syntax error at or near "/"
+~by pg
+~lex 61c178782a91d319
+~src scanner_yyerror
+@be6837901088a50a sql 726 plpgsql.sgml:5908
+CREATE OR REPLACE PROCEDURE cs_create_job(v_job_id integer) AS $$
+DECLARE
+    a_running_job_count integer;
+BEGIN
+    LOCK TABLE cs_jobs IN EXCLUSIVE MODE;
+
+    SELECT count(*) INTO a_running_job_count FROM cs_jobs WHERE end_stamp IS NULL;
+
+    IF a_running_job_count > 0 THEN
+        COMMIT; -- free lock
+        RAISE EXCEPTION 'Unable to create a new job: a job is currently running'; -- 
+    END IF;
+
+    DELETE FROM cs_active_job;
+    INSERT INTO cs_active_job(job_id) VALUES (v_job_id);
+
+    BEGIN
+        INSERT INTO cs_jobs (job_id, start_stamp) VALUES (v_job_id, now());
+    EXCEPTION
+        WHEN unique_violation THEN -- 
+            -- don't worry if it already exists
+    END;
+    COMMIT;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|725
+~lex 0857452c505531b3
+@28a080d28e6f1bda sql 88 plpgsql.sgml:6033
+CREATE FUNCTION foo(...) RETURNS integer AS $$
+...
+$$ LANGUAGE plpgsql STRICT IMMUTABLE;
+=err 42601 21 syntax error at or near ".."
+~by pg
+~lex 5ab97431df9b5ef8
+~src scanner_yyerror

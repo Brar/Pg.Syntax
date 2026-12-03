@@ -1,0 +1,231 @@
+#pgo v1 source=capture:isolation/insert-conflict-specconflict
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f5e28f8a97ffbf3e sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176378,176379,176380}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 827c484ba3574fed
+@14734ede29ab3e6a sql 1408 control connection top:2
+
+     CREATE OR REPLACE FUNCTION blurt_and_lock_123(text) RETURNS text IMMUTABLE LANGUAGE plpgsql AS $$
+     BEGIN
+        RAISE NOTICE 'blurt_and_lock_123() called for % in session %', $1, current_setting('spec.session')::int;
+
+	-- depending on lock state, wait for lock 2 or 3
+        IF pg_try_advisory_xact_lock(current_setting('spec.session')::int, 1) THEN
+            RAISE NOTICE 'acquiring advisory lock on 2';
+            PERFORM pg_advisory_xact_lock(current_setting('spec.session')::int, 2);
+        ELSE
+            RAISE NOTICE 'acquiring advisory lock on 3';
+            PERFORM pg_advisory_xact_lock(current_setting('spec.session')::int, 3);
+        END IF;
+    RETURN $1;
+    END;$$;
+
+    CREATE OR REPLACE FUNCTION blurt_and_lock_4(text) RETURNS text IMMUTABLE LANGUAGE plpgsql AS $$
+    BEGIN
+        RAISE NOTICE 'blurt_and_lock_4() called for % in session %', $1, current_setting('spec.session')::int;
+        RAISE NOTICE 'acquiring advisory lock on 4';
+        PERFORM pg_advisory_xact_lock(current_setting('spec.session')::int, 4);
+    RETURN $1;
+    END;$$;
+
+    CREATE OR REPLACE FUNCTION ctoast_large_val() RETURNS text LANGUAGE SQL AS $$ select string_agg(encode(sha256(g::text::bytea),'hex'), '')::text from generate_series(1, 133) g $$;
+
+    CREATE TABLE upserttest(key text, data text);
+
+    CREATE UNIQUE INDEX upserttest_key_uniq_idx ON upserttest((blurt_and_lock_123(key)));
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|6|698;CREATE FUNCTION|705|1080;CREATE FUNCTION|1087|1264;CREATE TABLE|1271|1315;CREATE INDEX|1322|1406
+~lex 87121dd75a52ab3a
+@4352f4ff89885139 expr 2 control connection nested:3
+$1
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 12ae385540d443af
+@bc6cd71c7c630876 expr 36 control connection nested:4
+current_setting('spec.session')::int
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex d706aa30f72f826a
+@159a92eb5580fb45 expr 66 control connection nested:5
+pg_try_advisory_xact_lock(current_setting('spec.session')::int, 1)
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex a513b990860042e1
+@64bbc22dc402744e sql 69 control connection nested:6
+SELECT pg_advisory_xact_lock(current_setting('spec.session')::int, 2)
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 7ab779587423053c
+@9863d978117e26fb sql 69 control connection nested:7
+SELECT pg_advisory_xact_lock(current_setting('spec.session')::int, 3)
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 59b700674a5779ae
+@423eb505b65701f3 sql 69 control connection nested:10
+SELECT pg_advisory_xact_lock(current_setting('spec.session')::int, 4)
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex fa636bd64a4e0d95
+@1b551b7a1690c894 sql 98 control connection nested:11
+ select string_agg(encode(sha256(g::text::bytea),'hex'), '')::text from generate_series(1, 133) g 
+=ok
+~by pg
+~stmts SELECT|1|98
+~lex b7c626b3f6a74513
+@22fda99f0a32c60a sql 28 control connection top:12
+
+    DROP TABLE upserttest;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|26
+~lex 7479ec9525c7b77a
+@6dd3534eb019b905 sql 59 controller top:1
+
+    SET default_transaction_isolation = 'read committed';
+
+=ok
+~by pg
+~stmts SET|5|57
+~lex d2770220e7eb23b2
+@0bbe690de46f3cb1 sql 113 controller top:2
+SELECT pg_advisory_lock(sess, lock), sess, lock FROM generate_series(1, 2) a(sess), generate_series(1,3) b(lock);
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 1ade590c49af31b3
+@694d204e6bf0f499 sql 25 controller top:3
+SELECT * FROM upserttest;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 3b827c76a665f59c
+@e1c6594780bee4fb sql 32 controller top:5
+SELECT pg_advisory_unlock(1, 1);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 4edcc9540cb6d5d3
+@2bef30a1088c56d1 sql 32 controller top:6
+SELECT pg_advisory_unlock(2, 1);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 7b8b5291c582fc5a
+@245b55483ac0a563 sql 32 controller top:7
+SELECT pg_advisory_unlock(1, 3);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 16e0164b7aa59db8
+@80b416e65ea86273 sql 32 controller top:8
+SELECT pg_advisory_unlock(2, 3);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2ed9b2b7d4e8c8a1
+@a9f3f4f8aaa523e2 sql 32 controller top:10
+SELECT pg_advisory_unlock(2, 2);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex f6261acf96a20aab
+@2502e8a2e8f04fd4 sql 32 controller top:12
+SELECT pg_advisory_unlock(1, 2);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 342fd28e8b3f4570
+@7d71b91f424f3b53 sql 32 controller top:37
+SELECT COUNT(*) FROM upserttest;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 57d061e1fae8ba83
+@9848c4e296296a31 sql 30 controller top:64
+SELECT pg_advisory_lock(2, 4);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 553896d24d0d7ce6
+@b9ec1ec44b8f4d47 sql 326 controller top:68
+
+    SELECT pa.application_name, locktype, mode, granted
+    FROM pg_locks pl JOIN pg_stat_activity pa USING (pid)
+    WHERE
+        locktype IN ('spectoken', 'transactionid')
+        AND pa.datname = current_database()
+        AND pa.application_name LIKE 'isolation/insert-conflict-specconflict/s%'
+    ORDER BY 1, 2, 3, 4;
+
+=ok
+~by pg
+~stmts SELECT|5|324
+~lex ebeb3dec5ccfc436
+@8f8335e4c09de8f0 sql 32 controller top:69
+SELECT pg_advisory_unlock(2, 4);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex f2c4f2e7f2273c66
+@1371d549c0bee3fa sql 85 s1 top:1
+
+    SET default_transaction_isolation = 'read committed';
+    SET spec.session = 1;
+
+=ok
+~by pg
+~stmts SET|5|57;SET|63|83
+~lex 0156ce9c35205fe0
+@63333c68428216fa sql 167 s1 top:2
+INSERT INTO upserttest(key, data) VALUES('k1', 'inserted s1') ON CONFLICT (blurt_and_lock_123(key)) DO UPDATE SET data = upserttest.data || ' with conflict update s1';
+=ok
+~by pg
+~stmts INSERT|0|166
+~lex e158bac23c1caf09
+@eb7882de98df3ccc sql 79 s1 top:16
+INSERT INTO upserttest VALUES('k2', ctoast_large_val()) ON CONFLICT DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 67c1debc91fc5d36
+@a6ad5e59c951822c sql 71 s1 top:34
+CREATE INDEX upserttest_key_idx ON upserttest((blurt_and_lock_4(key)));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex 1a4d7075903753bd
+@59ad97a2b746db47 sql 88 s1 top:35
+SELECT 'upserttest_key_uniq_idx'::regclass::int8 < 'upserttest_key_idx'::regclass::int8;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex ea23743e2e8fa1c5
+@b4b00484efdeca9a sql 85 s2 top:1
+
+    SET default_transaction_isolation = 'read committed';
+    SET spec.session = 2;
+
+=ok
+~by pg
+~stmts SET|5|57;SET|63|83
+~lex 5cb890c08e12c572
+@f4630ab236fbc331 sql 167 s2 top:2
+INSERT INTO upserttest(key, data) VALUES('k1', 'inserted s2') ON CONFLICT (blurt_and_lock_123(key)) DO UPDATE SET data = upserttest.data || ' with conflict update s2';
+=ok
+~by pg
+~stmts INSERT|0|166
+~lex 814331930acb038c

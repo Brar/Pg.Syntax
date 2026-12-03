@@ -1,0 +1,393 @@
+#pgo v1 source=capture:pg_regress/collate.utf8
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@08213060b647193c sql 219 top:1
+/*
+ * This test is for collations and character operations when using the
+ * builtin provider with the C.UTF-8 locale.
+ */
+/* skip test if not UTF8 server encoding */
+SELECT getdatabaseencoding() <> 'UTF8' AS skip_test 
+=ok
+~by pg
+~stmts SELECT|167|219
+~lex ea7ce2113a6cdf32
+@3554014eed34e419 sql 73 top:3
+CREATE COLLATION regress_builtin_c (
+  provider = builtin, locale = 'C');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|72
+~lex 7648f222991c0459
+@079f33627b499e87 sql 62 top:4
+SELECT LOWER(U&'\00C1' COLLATE regress_builtin_c) = U&'\00C1';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 55a5cf8b7c755621 109aa28cb1fb955a
+@4272679d3aa28c8c sql 62 top:5
+SELECT UPPER(U&'\00E1' COLLATE regress_builtin_c) = U&'\00E1';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 1ea642b47c5add5d 286e16a870c5eee2
+@a6392d6f7e3ad8ef sql 65 top:6
+SELECT U&'\00C1\00E1' !~ '[[:alpha:]]' COLLATE regress_builtin_c;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b95fc77ef3a1506f 30c3034d1249fb9d
+@bd67ce8aac3d9b4c sql 33 top:7
+DROP COLLATION regress_builtin_c;
+=ok
+~by pg
+~stmts DROP COLLATION|0|32
+~lex c97b4783d5f40e4f
+@f0798969c47e7bbd sql 40 top:8
+SELECT 'café' ILIKE 'caf_' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d6e828c3e81b9741
+@7685e5c4e8552a94 sql 78 top:9
+CREATE COLLATION regress_pg_c_utf8 (
+  provider = builtin, locale = 'C_UTF8');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|77
+~lex 2f2cd69f9077765b
+@51fa4b73e3303821 sql 78 top:10
+CREATE COLLATION regress_pg_c_utf8 (
+  provider = builtin, locale = 'C.UTF8');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|77
+~lex cd0ccb24670bacad
+@870fe2e9cb53c329 sql 33 top:11
+DROP COLLATION regress_pg_c_utf8;
+=ok
+~by pg
+~stmts DROP COLLATION|0|32
+~lex 1c29aba470251b54
+@ed126eadd5999511 sql 79 top:12
+CREATE COLLATION regress_pg_c_utf8 (
+  provider = builtin, locale = 'C.UTF-8');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|78
+~lex b936b3f74ffffda4
+@6b5154b4c5ef0d21 sql 59 top:13
+CREATE TABLE test_pg_c_utf8 (
+  t TEXT COLLATE PG_C_UTF8
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex dbce8e21ee8d88ed
+@9584cae69a34b915 sql 178 top:14
+INSERT INTO test_pg_c_utf8 VALUES
+  ('abc DEF 123abc'),
+  ('ábc sßs ßss DÉF'),
+  ('ǄxxǄ ǆxxǅ ǅxxǆ'),
+  (U&'Λλ 1a \FF11a'),
+  ('ȺȺȺ'),
+  ('ⱥⱥⱥ'),
+  ('ⱥȺ');
+=ok
+~by pg
+~stmts INSERT|0|153
+~lex 78dba443359d0dde 2f272b3ba70d05d9
+@3e6c4a85d6014b15 sql 294 top:15
+SELECT
+    t, lower(t), initcap(t), upper(t),
+    length(convert_to(t, 'UTF8')) AS t_bytes,
+    length(convert_to(lower(t), 'UTF8')) AS lower_t_bytes,
+    length(convert_to(initcap(t), 'UTF8')) AS initcap_t_bytes,
+    length(convert_to(upper(t), 'UTF8')) AS upper_t_bytes
+  FROM test_pg_c_utf8;
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex f091aeb8df5d99cd
+@e06639b4eddd8d70 sql 26 top:16
+DROP TABLE test_pg_c_utf8;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 1561116eb1075aa3
+@68d55e7d97df7b06 sql 39 top:17
+SELECT lower('ΑΣ' COLLATE PG_C_UTF8);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex bd67ba4ae379963d
+@260a29c8939947cd sql 43 top:18
+SELECT lower('ΑͺΣͺ' COLLATE PG_C_UTF8);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 7b2d863ffaafb0e8
+@b8873cb636879ce9 sql 43 top:19
+SELECT lower('Α΄Σ΄' COLLATE PG_C_UTF8);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 035b41e19e583ac5
+@0c9ab14158d7a2d0 sql 47 top:20
+SELECT 'xyz' ~ '[[:alnum:]]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 52dc05caaca690e0
+@8c0e29f405b6573d sql 48 top:21
+SELECT 'xyz' !~ '[[:upper:]]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bb5d086d3296c9e9
+@0206af92a0dcd622 sql 46 top:22
+SELECT '@' !~ '[[:alnum:]]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex a910098e4e976879
+@d0459548c5031900 sql 45 top:23
+SELECT '=' ~ '[[:punct:]]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 921f989039468db5
+@017393f2dae5e862 sql 47 top:24
+SELECT 'a8a' ~ '[[:digit:]]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 3e627a34a0eaf4e2
+@d5c0c991ca5ffed4 sql 39 top:25
+SELECT '൧' !~ '\d' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 24bc8655fec6b0f0
+@4d8c41c2abbd6c79 sql 40 top:26
+SELECT 'xYz' ~* 'XyZ' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 5ca73b942a61287e
+@49e0467f178363ff sql 42 top:27
+SELECT 'xAb' ~* '[W-Y]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex dc9b208dccac31cd
+@ab985feadea49051 sql 43 top:28
+SELECT 'xAb' !~* '[c-d]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex b5165d52ab527f5d
+@92fb3d7870507404 sql 43 top:29
+SELECT 'Δ' ~* '[γ-λ]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex e0d287ea4b13639c
+@f1c77b3088cd2f08 sql 43 top:30
+SELECT 'δ' ~* '[Γ-Λ]' COLLATE PG_C_UTF8;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 175f68186ec8907b
+@f9eeaef3a7f392c5 sql 78 top:31
+select casefold('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' collate PG_C_UTF8);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 007b20b258e0193c
+@0c3b7bc47ef66a4a sql 85 top:32
+CREATE COLLATION regress_pg_unicode_fast (
+  provider = builtin, locale = 'unicode');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|84
+~lex 516cadc8316e2827
+@34e97f3ae0b36e22 sql 93 top:33
+CREATE COLLATION regress_pg_unicode_fast (
+  provider = builtin, locale = 'PG_UNICODE_FAST');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|92
+~lex 6743520720166220
+@91064835d3e18d53 sql 71 top:34
+CREATE TABLE test_pg_unicode_fast (
+  t TEXT COLLATE PG_UNICODE_FAST
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 3976072da580e515
+@9f24e740174fdde1 sql 184 top:35
+INSERT INTO test_pg_unicode_fast VALUES
+  ('abc DEF 123abc'),
+  ('ábc sßs ßss DÉF'),
+  ('ǄxxǄ ǆxxǅ ǅxxǆ'),
+  (U&'Λλ 1a \FF11a'),
+  ('ȺȺȺ'),
+  ('ⱥⱥⱥ'),
+  ('ⱥȺ');
+=ok
+~by pg
+~stmts INSERT|0|159
+~lex 50c31576f35f567f 675e05805d3e5e99
+@7e495127f9355f01 sql 300 top:36
+SELECT
+    t, lower(t), initcap(t), upper(t),
+    length(convert_to(t, 'UTF8')) AS t_bytes,
+    length(convert_to(lower(t), 'UTF8')) AS lower_t_bytes,
+    length(convert_to(initcap(t), 'UTF8')) AS initcap_t_bytes,
+    length(convert_to(upper(t), 'UTF8')) AS upper_t_bytes
+  FROM test_pg_unicode_fast;
+=ok
+~by pg
+~stmts SELECT|0|299
+~lex db9190c22decddbb
+@f119f640c65dd76d sql 32 top:37
+DROP TABLE test_pg_unicode_fast;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex 6dc11d1e7fe21105
+@6a334da239130cd9 sql 45 top:38
+SELECT lower('ΑΣ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex d9f59475229c7ac6
+@d2a56b89becfee64 sql 46 top:39
+SELECT lower('ΑΣ0' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 3d7830af2c77e862
+@b02483c6350b41b2 sql 49 top:40
+SELECT lower('ἈΣ̓' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 1a9cbf3a9c788652
+@519723ffa9df0ecf sql 49 top:41
+SELECT lower('ᾼΣͅ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex f8d68325464e1eaf
+@d2b2028911c38591 sql 43 top:42
+SELECT lower('Σ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex a7869b4d187549ad
+@61e8e4662be10b38 sql 44 top:43
+SELECT lower('0Σ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1215cd5950854407
+@5dd64cde3bd4be14 sql 47 top:44
+SELECT lower('ΑΣΑ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 5031430bd2cf7836
+@e67c1be6ea58fd5f sql 51 top:45
+SELECT lower('ἈΣ̓Α' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex ae5f3b2cccc3dc3a
+@e90dc8a89a1fe4af sql 51 top:46
+SELECT lower('ᾼΣͅΑ' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex d36bfebd94e04b10
+@403e7dc66d6aca08 sql 53 top:47
+SELECT lower(U&'\0300\03A3' COLLATE PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a55518905dd9e978 515c712d465684a8
+@0ca27d6771dedc99 sql 53 top:48
+SELECT 'xyz' ~ '[[:alnum:]]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d08fa11956f19c78
+@a4230d8b9fb026aa sql 54 top:49
+SELECT 'xyz' !~ '[[:upper:]]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1146d71bc53f7277
+@fb0b6dc71026195b sql 52 top:50
+SELECT '@' !~ '[[:alnum:]]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 6ae5df6bf8be7607
+@b93658f2be41b2dc sql 52 top:51
+SELECT '=' !~ '[[:punct:]]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d6e3531475d0fc73
+@e1736e2ef787f665 sql 53 top:52
+SELECT 'a8a' ~ '[[:digit:]]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 1e7a70597d8dab8d
+@ec392ff82de78b4c sql 44 top:53
+SELECT '൧' ~ '\d' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c8b4b59b030c9066
+@08dde7e87d1f88d5 sql 46 top:54
+SELECT 'xYz' ~* 'XyZ' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 18714c3a66399b8c
+@dea9d7e3a5167119 sql 48 top:55
+SELECT 'xAb' ~* '[W-Y]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex d35aa83d3673b8e1
+@acbce5fb82e0ec8f sql 49 top:56
+SELECT 'xAb' !~* '[c-d]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex df09d82f2e9cad68
+@f96f5f6fe77b5b51 sql 49 top:57
+SELECT 'Δ' ~* '[γ-λ]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 6c9f27a492ca021b
+@9ef38ddfcd4bbaea sql 49 top:58
+SELECT 'δ' ~* '[Γ-Λ]' COLLATE PG_UNICODE_FAST;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 509bf14fca382e54
+@baad402c00c7d337 sql 84 top:59
+select casefold('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' collate PG_UNICODE_FAST);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 2a5683e22f9b1371

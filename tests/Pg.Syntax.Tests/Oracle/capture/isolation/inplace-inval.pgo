@@ -1,0 +1,58 @@
+#pgo v1 source=capture:isolation/inplace-inval
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@eae834a133e0d88f sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176293,176294,176295}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex ab2daed416cee4b0
+@50bc8d4264ab6ef3 sql 38 control connection top:2
+
+	CREATE TABLE newly_indexed (c int);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|36
+~lex bb863bba951babd6
+@e0d49f950f0a9810 sql 28 control connection top:3
+
+	DROP TABLE newly_indexed;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|26
+~lex 08bd13496238e119
+@e0755684972ff88f sql 54 s1 top:1
+BEGIN; CREATE INDEX i1 ON newly_indexed (c); ROLLBACK;
+=ok
+~by pg
+~stmts BEGIN|0|5;CREATE INDEX|7|43;ROLLBACK|45|53
+~lex c7f0ccbebb840b6f
+@50525032818520ac sql 74 s1 top:2
+
+	SELECT relhasindex FROM pg_class WHERE oid = 'newly_indexed'::regclass;
+
+=ok
+~by pg
+~stmts SELECT|2|72
+~lex d9cccfad60f9dbdb
+@5c82dc7e2d77b8fe sql 37 s2 top:1
+CREATE INDEX i2 ON newly_indexed (c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 736dd43911068e4e
+@56425b5d71d4f1e6 sql 20 s3 top:1
+TABLE newly_indexed;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 859387308c5d1f29
+@7ef77271fccac310 sql 40 s3 top:2
+ALTER TABLE newly_indexed ADD extra int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex 51961661002aa946

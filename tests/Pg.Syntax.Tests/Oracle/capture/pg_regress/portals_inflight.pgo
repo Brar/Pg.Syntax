@@ -1,0 +1,229 @@
+#pgo v1 source=capture:pg_regress/portals_inflight
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5f101ee0e3f9d959 sql 49 top:1
+CREATE TABLE cl_p (a int) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 652bc2547712baca
+@56b83997bedb8d40 sql 65 top:2
+CREATE TABLE cl_p1 PARTITION OF cl_p FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex b7e3348849032ec0
+@21558f2ba300f58e sql 66 top:3
+CREATE TABLE cl_p2 PARTITION OF cl_p FOR VALUES FROM (10) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex a1db8a7b8320a613
+@80bdbbc269d14934 sql 47 top:4
+INSERT INTO cl_p SELECT generate_series(0, 19);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 84d831097fcb0160
+@3751033f935bda6b sql 228 top:5
+CREATE FUNCTION cl_run(stmt text, late bool) RETURNS int
+LANGUAGE plpgsql VOLATILE AS
+$$ BEGIN
+  IF NOT late OR
+      EXISTS (SELECT 1 FROM pg_cursors WHERE name IN ('c', '')) THEN
+    EXECUTE stmt;
+  END IF;
+  RETURN 1;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|227
+~lex 7f7e472519e806ac
+@571e6d826052b14a expr 75 nested:6
+NOT late OR
+      EXISTS (SELECT 1 FROM pg_cursors WHERE name IN ('c', ''))
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 09be7021dee5b5dd
+@8d44f52b5ccc95d0 expr 4 nested:7
+stmt
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 358f39cd6e086ccd
+@afa0fd5383695c2c sql 113 top:9
+CREATE FUNCTION cl_stab(stmt text, late bool) RETURNS int
+LANGUAGE sql STABLE AS
+$$ SELECT cl_run(stmt, late) $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex dc82b18eb1a2c0a0
+@85a9a9c880ef569f sql 27 nested:10
+ SELECT cl_run(stmt, late) 
+=ok
+~by pg
+~stmts SELECT|1|27
+~lex 8d37bb54b5ac204d
+@1eac6854357706d5 sql 119 top:12
+DO $$
+DECLARE r refcursor := 'c';
+BEGIN
+  OPEN r FOR SELECT * FROM cl_p WHERE a < cl_stab('CLOSE c', true) + 5;
+END $$;
+=ok
+~by pg
+~stmts DO|0|118
+~lex 4c88fef726759aa1
+@0a86e9a6f82ae24a expr 3 nested:14
+'c'
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 2fe40826888c4e34
+@abfeb910344e1c8e sql 57 nested:15
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE c', true) + 5
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 48d215d53fa3dba7
+@2a739fc5bb126ba8 sql 7 nested:25
+CLOSE c
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|7
+~lex 2e64f77e615c4579
+@c3e008191682c2a1 sql 179 top:28
+DO $$
+DECLARE r refcursor := 'c';
+  x int;
+BEGIN
+  OPEN r FOR SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', true) + 5;
+  FETCH r INTO x;
+  RAISE NOTICE 'fetched %', x;
+END $$;
+=ok
+~by pg
+~stmts DO|0|178
+~lex 258c4133b1c80a88
+@f490e2a8411ba5a8 sql 59 nested:32
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', true) + 5
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 74caaa92f2913aec
+@132dd985e68e9fb5 sql 9 nested:39
+CLOSE ALL
+=ok
+~by pg
+~stmts CLOSE CURSOR ALL|0|9
+~lex 2cdb990a30df0f23
+@b4768d563289e782 sql 120 top:44
+DO $$
+DECLARE r refcursor := 'c';
+BEGIN
+  OPEN r FOR SELECT * FROM cl_p WHERE a < cl_stab('CLOSE c', false) + 5;
+END $$;
+=ok
+~by pg
+~stmts DO|0|119
+~lex 38c952cd1c1b6293
+@ae4091a4e77e89cc sql 58 nested:47
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE c', false) + 5
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex f263bdb9190c8aa5
+@cbb6ddd5d592fe1b sql 180 top:56
+DO $$
+DECLARE r refcursor := 'c';
+  x int;
+BEGIN
+  OPEN r FOR SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', false) + 5;
+  FETCH r INTO x;
+  RAISE NOTICE 'fetched %', x;
+END $$;
+=ok
+~by pg
+~stmts DO|0|179
+~lex 90baa694c57dd252
+@bfbff5325b377d69 sql 60 nested:60
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', false) + 5
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 5e331f3ad69af769
+@bea1828abb831623 sql 168 top:73
+CREATE FUNCTION cl_ro_open() RETURNS int
+LANGUAGE plpgsql STABLE AS
+$$ DECLARE r refcursor := 'c';
+BEGIN
+  OPEN r FOR SELECT * FROM cl_p FOR UPDATE;
+  RETURN 1;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|167
+~lex 4e3167d9e00be39b
+@1121b6b269076545 sql 29 nested:76
+SELECT * FROM cl_p FOR UPDATE
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 04a205699cf72817
+@ad7e7ec6faac46b6 sql 20 top:79
+SELECT cl_ro_open();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex b4684e33acfb6177
+@0b8a9bd3002f13fd sql 32 top:83
+SELECT count(*) FROM pg_cursors;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex c6be3e827dfd6763
+@1d7dac1af5a1e24e sql 14 top:87
+ROLLBACK TO s;
+=ok
+~by pg
+~stmts ROLLBACK|0|13
+~lex bce63d54f0e29b5e
+@c0f8a28ea7eb7dfe sql 61 top:90
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', true) + $1 
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 43971b87a0eba29e
+@3c15e017cc7dfee6 sql 62 top:105
+SELECT * FROM cl_p WHERE a < cl_stab('CLOSE ALL', false) + $1 
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex b02998e4cdc30aa9
+@b59d0801b0995672 sql 16 top:122
+DROP TABLE cl_p;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex bcdca16a979c0ecc
+@d6ea7af6842cc1d6 sql 27 top:123
+DROP FUNCTION cl_ro_open();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex d4f04343534ad3dc
+@6780406799f9a1c0 sql 34 top:124
+DROP FUNCTION cl_stab(text, bool);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 5ed0feae6e75e443
+@8d5b4ae4b01b75bc sql 33 top:125
+DROP FUNCTION cl_run(text, bool);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 24f6668ab9653041

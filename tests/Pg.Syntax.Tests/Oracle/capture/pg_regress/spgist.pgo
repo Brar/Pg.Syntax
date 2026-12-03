@@ -1,0 +1,251 @@
+#pgo v1 source=capture:pg_regress/spgist
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8ea05ba5a9bd8415 sql 48 top:1
+create table spgist_point_tbl(id int4, p point);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex cb33394bb60e0c0e
+@b8c7e7cfec3118da sql 89 top:2
+create index spgist_point_idx on spgist_point_tbl using spgist(p) with (fillfactor = 75);
+=ok
+~by pg
+~stmts CREATE INDEX|0|88
+~lex 17146226cb3b6ea8
+@b502a94c14c7ef41 sql 95 top:3
+insert into spgist_point_tbl (id, p)
+select g, point(g*10, g*10) from generate_series(1, 10) g;
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex b87d41c389294097
+@0a65bcae93c14b84 sql 42 top:4
+delete from spgist_point_tbl where id < 5;
+=ok
+~by pg
+~stmts DELETE|0|41
+~lex 4996df4a2d178d96
+@70e321135586bb25 sql 24 top:5
+vacuum spgist_point_tbl;
+=ok
+~by pg
+~stmts VACUUM|0|23
+~lex 70b63b94862094b8
+@9a92e67da6b8174d sql 103 top:6
+insert into spgist_point_tbl (id, p)
+select g,      point(g*10, g*10) from generate_series(1, 10000) g;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 04b92589cfced873
+@b992ca669a9768ad sql 109 top:7
+insert into spgist_point_tbl (id, p)
+select g+100000, point(g*10+1, g*10+1) from generate_series(1, 10000) g;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 467347de399361a8
+@9950516c87976199 sql 46 top:8
+delete from spgist_point_tbl where id % 2 = 1;
+=ok
+~by pg
+~stmts DELETE|0|45
+~lex 2c86944cd956d0ce
+@e859ad2c6a0f7138 sql 46 top:9
+delete from spgist_point_tbl where id < 10000;
+=ok
+~by pg
+~stmts DELETE|0|45
+~lex 88f07d0e6c289997
+@bd7bbb6468e718a1 sql 46 top:11
+create table spgist_box_tbl(id serial, b box);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 5683aa5416451e3d
+@a0f7019e31919000 sql 169 top:12
+insert into spgist_box_tbl(b)
+select box(point(i,j),point(i+s,j+s))
+  from generate_series(1,100,5) i,
+       generate_series(1,100,5) j,
+       generate_series(1,10) s;
+=ok
+~by pg
+~stmts INSERT|0|168
+~lex 1a8ad6db7e41553c
+@4549da83e285f6d2 sql 63 top:13
+create index spgist_box_idx on spgist_box_tbl using spgist (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex a1bf2c16dc21d744
+@f1ce28cc7648ab55 sql 150 top:14
+select count(*)
+  from (values (point(5,5)),(point(8,8)),(point(12,12))) v(p)
+ where exists(select * from spgist_box_tbl b where b.b && box(v.p,v.p));
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 0b1a64a4cead5fba
+@2c39b0293a22e675 sql 46 top:15
+create table spgist_text_tbl(id int4, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex e3f79a7a3b3bb8c0
+@1a23d913c85be888 sql 64 top:16
+create index spgist_text_idx on spgist_text_tbl using spgist(t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex f9bd3d4a9be9810d
+@53caf8a9aac8a81d sql 184 top:17
+insert into spgist_text_tbl (id, t)
+select g, 'f' || repeat('o', 100) || g from generate_series(1, 10000) g
+union all
+select g, 'baaaaaaaaaaaaaar' || g from generate_series(1, 1000) g;
+=ok
+~by pg
+~stmts INSERT|0|183
+~lex 9a977699bc6d6b34
+@30bddd6e5332ec5d sql 118 top:20
+insert into spgist_text_tbl (id, t)
+select -g, 'f' || repeat('o', 100-g) || 'surprise' from generate_series(1, 100) g;
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 3908d83c50602655
+@0727d13ee07ba922 sql 89 top:21
+create index spgist_point_idx2 on spgist_point_tbl using spgist(p) with (fillfactor = 9);
+=ok
+~by pg
+~stmts CREATE INDEX|0|88
+~lex 5bb2589c8cc3979b
+@bb3db7d9ef2bd774 sql 91 top:22
+create index spgist_point_idx2 on spgist_point_tbl using spgist(p) with (fillfactor = 101);
+=ok
+~by pg
+~stmts CREATE INDEX|0|90
+~lex ee0ad68a068dee2b
+@149ba5fe36d4f5bf sql 51 top:23
+alter index spgist_point_idx set (fillfactor = 90);
+=ok
+~by pg
+~stmts ALTER INDEX|0|50
+~lex 11b2f0c76bc99fb5
+@2450662e3f54dfa5 sql 31 top:24
+reindex index spgist_point_idx;
+=ok
+~by pg
+~stmts REINDEX|0|30
+~lex 7ca4bb1db8b23fbb
+@1d7586f3c9d7d637 sql 37 top:25
+create domain spgist_text as varchar;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|36
+~lex f204ea5a37eb7454
+@ca76b94f1656e68b sql 48 top:26
+create table spgist_domain_tbl (f1 spgist_text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 303a789251cfeac4
+@226e964a71d76185 sql 69 top:27
+create index spgist_domain_idx on spgist_domain_tbl using spgist(f1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex f7fff4174c634cf5
+@e2000123a46d1b38 sql 69 top:28
+insert into spgist_domain_tbl values('fee'), ('fi'), ('fo'), ('fum');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex ec8312b077c6becd
+@d2c8830d64cdc277 sql 68 top:29
+explain (costs off)
+select * from spgist_domain_tbl where f1 = 'fo';
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 73f68afaadd91e34
+@7cb90f63e21d0c86 sql 48 top:30
+select * from spgist_domain_tbl where f1 = 'fo';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9a5e2bc703e3f9aa
+@95213403e9c11013 sql 60 top:31
+create unlogged table spgist_unlogged_tbl(id serial, b box);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 02c02bfaa37bf385
+@bd26828eb9162c60 sql 73 top:32
+create index spgist_unlogged_idx on spgist_unlogged_tbl using spgist (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex 92360da3150a439f
+@23d30a25231fde22 sql 126 top:33
+insert into spgist_unlogged_tbl(b)
+select box(point(i,j))
+  from generate_series(1,100,5) i,
+       generate_series(1,10,5) j;
+=ok
+~by pg
+~stmts INSERT|0|125
+~lex c90334ea9ddc7aa2
+@a6f68c566feabaad sql 41 top:34
+create table spgist_quad_fp_tbl(p point);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 666189b57449e825
+@cb0ba5c3f6c0af26 sql 81 top:35
+insert into spgist_quad_fp_tbl select point(i, 5) from generate_series(1, 300) i;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 2c4d5c30603870a0
+@6e9038199abcc4a8 sql 70 top:36
+create index spgist_quad_fp_idx on spgist_quad_fp_tbl using spgist(p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|69
+~lex 1aecc93b18786ea0
+@23d2d80aee3d8bb1 sql 59 top:37
+insert into spgist_quad_fp_tbl values (point(3, 5 + 1e-6));
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex b98f61b2dac003b1
+@eb86a43b4e7f2096 sql 68 top:38
+insert into spgist_quad_fp_tbl values (point(114 - 5e-7, 5 + 1e-6));
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex c4e1a8ba2e48913e
+@114b56a4fee1b87a sql 118 top:40
+select count(*) from spgist_quad_fp_tbl
+  where p <@ box(point(113.999999, 5.0000004), point(113.9999999, 5.0000016));
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex f731b81ed2e90581
+@e18ce566657d2ee1 sql 61 top:41
+insert into spgist_quad_fp_tbl values (point(200, 5 - 5e-6));
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex cd0d9c7e308b6605
+@3e0571980b66606b sql 99 top:42
+select count(*) from spgist_quad_fp_tbl
+  where p <@ box(point(0, 4.99999), point(400, 4.9999995));
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex a5dcde32e2c9abf5

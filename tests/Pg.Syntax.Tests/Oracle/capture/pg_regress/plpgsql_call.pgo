@@ -1,0 +1,1243 @@
+#pgo v1 source=capture:pg_regress/plpgsql_call
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@75d4de34ae0e0327 sql 77 top:1
+CREATE PROCEDURE test_proc1()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NULL;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|76
+~lex 9c1f0286b8df0e78
+@95e4cbdd06be6cca sql 18 top:2
+CALL test_proc1();
+=ok
+~by pg
+~stmts CALL|0|17
+~lex f03e2bdf7f81b745
+@c6fe57b7a1f68726 sql 81 top:3
+CREATE PROCEDURE test_proc2()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN 5;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|80
+~lex d1f6c01fd8ab0601
+@ff6bd52b2bcd412a sql 27 top:4
+CREATE TABLE test1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 55da9c6c28e9eda0
+@633d8c3ad6131970 sql 106 top:5
+CREATE PROCEDURE test_proc3(x int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO test1 VALUES (x);
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|105
+~lex 4ba328fe2dd2b1a0
+@cb710e5a277955b3 sql 28 nested:6
+INSERT INTO test1 VALUES (x)
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex ea64679d321e39af
+@6f28f0d3892cf79b sql 20 top:7
+CALL test_proc3(55);
+=ok
+~by pg
+~stmts CALL|0|19
+~lex 2844a2231098d0a1
+@1ef1117074f90aa0 sql 20 top:9
+SELECT * FROM test1;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 866c0061a8f47fdf
+@13fef7043f2e1a26 sql 155 top:10
+CREATE PROCEDURE test_proc3a()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+   COMMIT;
+   SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+   RAISE NOTICE 'done';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|154
+~lex 6a093b54290cc025
+@724a1c231dbcd55a sql 47 nested:11
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ
+=ok
+~by pg
+~stmts SET|0|47
+~lex a9d0f9acde7bece5
+@3b06c65083b305e7 sql 19 top:12
+CALL test_proc3a();
+=ok
+~by pg
+~stmts CALL|0|18
+~lex 08edeedefa3e3674
+@eadfec3a66e50262 sql 30 top:14
+CREATE TEMP TABLE tt1(f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex dba320dd5f58597b
+@470726857fd04c67 sql 21 top:16
+TRUNCATE TABLE test1;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|20
+~lex 6c2db4b80013617a
+@425db8427477ee8c sql 121 top:17
+CREATE PROCEDURE test_proc4(y int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL test_proc3(y);
+    CALL test_proc3($1);
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|120
+~lex 29c4b585ec5373c9
+@5f048908780d935e sql 18 nested:18
+CALL test_proc3(y)
+=ok
+~by pg
+~stmts CALL|0|18
+~lex b458a033d94f6aff
+@82e9e24b95c730ca sql 19 nested:19
+CALL test_proc3($1)
+=ok
+~by pg
+~stmts CALL|0|19
+~lex c3be276329bee649
+@63b586d8dfdce3aa sql 20 top:20
+CALL test_proc4(66);
+=ok
+~by pg
+~stmts CALL|0|19
+~lex 995bc799a39ceef8
+@6b1952c3e89d41c9 sql 103 top:26
+CREATE PROCEDURE test_proc5(INOUT a text)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    a := a || '+' || a;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|102
+~lex 0f47c45e0762c6d7
+@b96a53e5e666306e assign1 18 nested:27
+a := a || '+' || a
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex da5abcf2858a5c42
+@4f6ada3b7d3d0f13 sql 23 top:28
+CALL test_proc5('abc');
+=ok
+~by pg
+~stmts CALL|0|22
+~lex cab018702f49c5fa
+@6f39eccd2db1318f sql 130 top:30
+CREATE PROCEDURE test_proc6(a int, INOUT b int, INOUT c int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    b := b * a;
+    c := c * a;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|129
+~lex cfd906c342d6d6ce
+@242cf27ac6d94704 assign1 10 nested:31
+b := b * a
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex c1ab03d1fac33f95
+@b46a5032113ea016 assign1 10 nested:32
+c := c * a
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex ff8ad3104a63987f
+@dc32dc9ebbfe6f02 sql 25 top:33
+CALL test_proc6(2, 3, 4);
+=ok
+~by pg
+~stmts CALL|0|24
+~lex a483610122f68ad8
+@fd0524a02b451947 sql 221 top:36
+DO
+LANGUAGE plpgsql
+$$
+DECLARE
+    x int := 3;
+    y int := 4;
+BEGIN
+    CALL test_proc6(2, x, y);
+    RAISE INFO 'x = %, y = %', x, y;
+    CALL test_proc6(2, c => y, b => x);
+    RAISE INFO 'x = %, y = %', x, y;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|220
+~lex eb14e2ba3bfc2905
+@fa9828c607783211 expr 1 nested:40
+4
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 53703ba95cc36dcb
+@a2a4d88f01bbd182 sql 24 nested:41
+CALL test_proc6(2, x, y)
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 31fc49d5b2c0fc85
+@2a6db3d08deb863d sql 34 nested:44
+CALL test_proc6(2, c => y, b => x)
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 193f0f548d51a70e
+@c8eb1f2bac5118e5 sql 158 top:55
+DO
+LANGUAGE plpgsql
+$$
+DECLARE
+    x int := 3;
+    y int := 4;
+BEGIN
+    CALL test_proc6(2, x + 1, y);  -- error
+    RAISE INFO 'x = %, y = %', x, y;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|157
+~lex e50c8838bdeb26ce
+@50a1d888d9ba2599 sql 28 nested:60
+CALL test_proc6(2, x + 1, y)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex c0bb5f164d9d8c56
+@62b808a509a854b9 sql 148 top:66
+DO
+LANGUAGE plpgsql
+$$
+DECLARE
+    x constant int := 3;
+    y int := 4;
+BEGIN
+    CALL test_proc6(2, x, y);  -- error because x is constant
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|147
+~lex 55adfd6a6ba8e6e7
+@f57b9bdc6602cc4a sql 189 top:75
+DO
+LANGUAGE plpgsql
+$$
+DECLARE
+    x int := 3;
+    y int := 4;
+BEGIN
+    FOR i IN 1..5 LOOP
+        CALL test_proc6(i, x, y);
+        RAISE INFO 'x = %, y = %', x, y;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|188
+~lex 35f280636df05b51
+@2e8f85879904c33e sql 24 nested:82
+CALL test_proc6(i, x, y)
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 55702db029ff82de
+@516dce0ff7777cf5 sql 192 top:92
+CREATE PROCEDURE test_proc7(x int, INOUT a int, INOUT b numeric)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+IF x > 1 THEN
+    a := x / 10;
+    b := x / 2;
+    CALL test_proc7(b::int, a, b);
+END IF;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|191
+~lex cc0824c48591f5a5
+@bd43666b18782a9d expr 5 nested:93
+x > 1
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 2c18bc81b6e0ea06
+@faff353b63d5afdd assign1 11 nested:94
+a := x / 10
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex af11e632dc3fa703
+@c51fdd6ed3255f8c assign1 10 nested:95
+b := x / 2
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 2765f5879df9b93a
+@eed51aee5687eee1 sql 29 nested:96
+CALL test_proc7(b::int, a, b)
+=ok
+~by pg
+~stmts CALL|0|29
+~lex f43ce59ff2824832
+@d6b7fd3befadd2b6 sql 29 top:97
+CALL test_proc7(100, -1, -1);
+=ok
+~by pg
+~stmts CALL|0|28
+~lex c8970a650acbaf55
+@54f5bb7048f38969 sql 142 top:102
+CREATE PROCEDURE test_proc7c(x int, INOUT a int, INOUT b numeric)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  a := x / 10;
+  b := x / 2;
+  COMMIT;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|141
+~lex eef74db4760d85eb
+@1aced6fbee83544e sql 183 top:105
+CREATE PROCEDURE test_proc7cc(_x int)
+LANGUAGE plpgsql
+AS $$
+DECLARE _a int; _b numeric;
+BEGIN
+  CALL test_proc7c(_x, _a, _b);
+  RAISE NOTICE '_x: %,_a: %, _b: %', _x, _a, _b;
+END
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|182
+~lex 5444d6ad1bb6c55a
+@d9c69ec6027dc88a sql 28 nested:108
+CALL test_proc7c(_x, _a, _b)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex d357f1af31f96812
+@429976870878c96f expr 2 nested:109
+_x
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 5df6e472cfed597a
+@086d935b87bd013d expr 2 nested:110
+_a
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex c714fa5d4d5c9c64
+@6b5cb73d5ed8af34 expr 2 nested:111
+_b
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 94c9c50795f90d09
+@8bdf68f671fcfbc9 sql 22 top:112
+CALL test_proc7cc(10);
+=ok
+~by pg
+~stmts CALL|0|21
+~lex 5d773689af67b19b
+@cdf7b4f71ce7df1e sql 157 top:119
+CREATE PROCEDURE test_proc8a(INOUT a int, INOUT b int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %', a, b;
+  a := a * 10;
+  b := b + 10;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|156
+~lex 30e8b440ff1a885e
+@955d6ad56a04f0e9 expr 1 nested:121
+b
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 4dbc7596c965adac
+@9d981a02d435a3c2 assign1 11 nested:122
+a := a * 10
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 1f416be30b4a22ed
+@cd5ff0cce13def22 assign1 11 nested:123
+b := b + 10
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 4858859df6f691ac
+@308362a43aec47f4 sql 25 top:124
+CALL test_proc8a(10, 20);
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 779993d2388ba8ad
+@caf90c22ec8cd544 sql 35 top:129
+CALL test_proc8a(b => 20, a => 10);
+=ok
+~by pg
+~stmts CALL|0|34
+~lex a5667c84dbe6fd05
+@4e96c3f82c8cd61f sql 209 top:130
+DO $$
+DECLARE _a int; _b int;
+BEGIN
+  _a := 10; _b := 30;
+  CALL test_proc8a(_a, _b);
+  RAISE NOTICE '_a: %, _b: %', _a, _b;
+  CALL test_proc8a(b => _b, a => _a);
+  RAISE NOTICE '_a: %, _b: %', _a, _b;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|208
+~lex c5923b058d7939c2
+@74d306adbb3c5bcf assign1 8 nested:133
+_a := 10
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 50b2d73b40f5b769
+@f42bb66a9944dd0c assign1 8 nested:134
+_b := 30
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 09336133bc98d256
+@8eb31aff2b87b99a sql 24 nested:135
+CALL test_proc8a(_a, _b)
+=ok
+~by pg
+~stmts CALL|0|24
+~lex ecd663de8af561a8
+@7b8cfe20899dc41b sql 34 nested:138
+CALL test_proc8a(b => _b, a => _a)
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 6a458371820f6037
+@11dadda367f4c6c3 sql 195 top:149
+CREATE PROCEDURE test_proc8b(INOUT a int, INOUT b int, INOUT c int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %, c: %', a, b, c;
+  a := a * 10;
+  b := b + 10;
+  c := c * -10;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|194
+~lex 6484f1ae39d2372e
+@2c4f23d77ff25d8b assign1 12 nested:155
+c := c * -10
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 1cbbd2b0ee8fb2b8
+@7978c693b1db635e sql 257 top:156
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8b(_a, _b, _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+  CALL test_proc8b(_a, c => _c, b => _b);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|256
+~lex c8ce8599eec9d378
+@5c0854e08c333867 assign1 8 nested:162
+_c := 50
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex ceeba1292e2850d8
+@97c0b81b9c704a46 sql 28 nested:163
+CALL test_proc8b(_a, _b, _c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex 460a49b8ebbf0665
+@e68ca3cbee6aa409 expr 2 nested:166
+_c
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 8aaeda5724271dec
+@309131f3f710d494 sql 38 nested:167
+CALL test_proc8b(_a, c => _c, b => _b)
+=ok
+~by pg
+~stmts CALL|0|38
+~lex a551f955aedd273a
+@ec6ad8f4ec0a7a3f sql 206 top:188
+CREATE PROCEDURE test_proc8c(INOUT a int, INOUT b int, INOUT c int DEFAULT 11)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %, c: %', a, b, c;
+  a := a * 10;
+  b := b + 10;
+  c := c * -10;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|205
+~lex d718f881e36b9fc1
+@9a9bc537ca3e5df8 sql 418 top:195
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8c(_a, _b, _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8c(_a, c => _c, b => _b);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8c(c => _c, b => _b, a => _a);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|417
+~lex 25db4a5259125173
+@f89d3ac2a852f647 sql 28 nested:202
+CALL test_proc8c(_a, _b, _c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex c4aa04a254e06be5
+@c3c6aa0d3edc0031 sql 38 nested:209
+CALL test_proc8c(_a, c => _c, b => _b)
+=ok
+~by pg
+~stmts CALL|0|38
+~lex ff537015b8ef2751
+@481867fd4f8e4d4a sql 43 nested:216
+CALL test_proc8c(c => _c, b => _b, a => _a)
+=ok
+~by pg
+~stmts CALL|0|43
+~lex ce3bd90d23a2f0a3
+@983a9528da34cfd3 sql 196 top:247
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8c(_a, _b);  -- fail, no output argument for c
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|195
+~lex bb37f8665ecd614c
+@61d388d969b9645a sql 24 nested:254
+CALL test_proc8c(_a, _b)
+=ok
+~by pg
+~stmts CALL|0|24
+~lex dd02877566023763
+@e723f9501cb06b06 sql 201 top:262
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 50;
+  CALL test_proc8c(_a, b => _b);  -- fail, no output argument for c
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|200
+~lex 34222eec6d4c277c
+@fcd34424f4c465f8 sql 29 nested:269
+CALL test_proc8c(_a, b => _b)
+=ok
+~by pg
+~stmts CALL|0|29
+~lex 4949d1dd648566e3
+@d95e5a06b216c32a sql 135 top:277
+CREATE PROCEDURE test_proc9(IN a int, OUT b int)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %', a, b;
+  b := a * 2;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|134
+~lex 8bd73096ee455fc5
+@dd16528584fcaad6 assign1 10 nested:280
+b := a * 2
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex ff1b13b06a0d6ccb
+@5cb94ab8903b5d10 sql 131 top:281
+DO $$
+DECLARE _a int; _b int;
+BEGIN
+  _a := 10; _b := 30;
+  CALL test_proc9(_a, _b);
+  RAISE NOTICE '_a: %, _b: %', _a, _b;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|130
+~lex 33e43866ae3c00a7
+@d4435e9464a4b4c3 sql 23 nested:286
+CALL test_proc9(_a, _b)
+=ok
+~by pg
+~stmts CALL|0|23
+~lex c3f2843c20903f64
+@c8aa755ee1be0e45 sql 166 top:297
+CREATE PROCEDURE test_proc10(IN a int, OUT b int, IN c int DEFAULT 11)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %, c: %', a, b, c;
+  b := a - c;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|165
+~lex a283267db921e334
+@d7f1c47eb16dd50d assign1 10 nested:301
+b := a - c
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex ab8e088d91f40d3d
+@6f65a8baeb87f28b sql 881 top:302
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(_a, _b, _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(_a, _b, c => _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(a => _a, b => _b, c => _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(_a, c => _c, b => _b);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(_a, _b);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(_a, b => _b);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc10(b => _b, a => _a);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|880
+~lex 0eea35d2a8474657
+@398abf4ebf609720 assign1 7 nested:308
+_c := 7
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex ae4e9a9a54a13ceb
+@c0f9ab074913fbf5 sql 28 nested:309
+CALL test_proc10(_a, _b, _c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex f757d7afd221dee2
+@cc6fd47edc8c5cf8 sql 33 nested:316
+CALL test_proc10(_a, _b, c => _c)
+=ok
+~by pg
+~stmts CALL|0|33
+~lex d21790b3f2826fd5
+@7ee8b2be59028fff sql 43 nested:323
+CALL test_proc10(a => _a, b => _b, c => _c)
+=ok
+~by pg
+~stmts CALL|0|43
+~lex 987c57b8514d617c
+@460627ff61c1dc94 sql 38 nested:330
+CALL test_proc10(_a, c => _c, b => _b)
+=ok
+~by pg
+~stmts CALL|0|38
+~lex 0f2c636376a1b61c
+@cd56e77b8e396024 sql 24 nested:337
+CALL test_proc10(_a, _b)
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 77dd1d87a113c84f
+@744e2527ba271a41 sql 29 nested:344
+CALL test_proc10(_a, b => _b)
+=ok
+~by pg
+~stmts CALL|0|29
+~lex 18c936e6fe70d1f3
+@bf2fde0db372e93d sql 34 nested:351
+CALL test_proc10(b => _b, a => _a)
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 7d51fffc57de4011
+@9f48f316e5aea678 sql 150 top:408
+CREATE PROCEDURE test_proc11(a OUT int, VARIADIC b int[])
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %, b: %', a, b;
+  a := b[1] + b[2];
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|149
+~lex b1d202d41c6a50fc
+@2b3f23a5568295ff assign1 16 nested:411
+a := b[1] + b[2]
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 8e3abd7fd77e79eb
+@2cceb21f8f47c3de sql 164 top:412
+DO $$
+DECLARE _a int; _b int; _c int;
+BEGIN
+  _a := 10; _b := 30; _c := 7;
+  CALL test_proc11(_a, _b, _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|163
+~lex 61d368d48c6fb106
+@f3ed452b02efad67 sql 28 nested:419
+CALL test_proc11(_a, _b, _c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex 5b025e87a2af7757
+@05379a60c598d893 sql 167 top:433
+CREATE PROCEDURE test_proc12(a anyelement, OUT b anyelement, OUT c anyarray)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE NOTICE 'a: %', a;
+  b := a;
+  c := array[a];
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|166
+~lex d5f7289d4a239aad
+@e408caf8f0277e5c assign1 6 nested:435
+b := a
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 629e1f4856cbfd7f
+@5159ebfaae72d3ed assign1 13 nested:436
+c := array[a]
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 0b37a08224c7f4f2
+@a1105b8d9e47f1f9 sql 147 top:437
+DO $$
+DECLARE _a int; _b int; _c int[];
+BEGIN
+  _a := 10;
+  CALL test_proc12(_a, _b, _c);
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|146
+~lex 77f2b6cc793b2d36
+@6b24cffb4ce92236 sql 28 nested:442
+CALL test_proc12(_a, _b, _c)
+=ok
+~by pg
+~stmts CALL|0|28
+~lex 2bd7935196aa7223
+@8293f5dce89bcb44 sql 158 top:454
+DO $$
+DECLARE _a int; _b int; _c text[];
+BEGIN
+  _a := 10;
+  CALL test_proc12(_a, _b, _c);  -- error
+  RAISE NOTICE '_a: %, _b: %, _c: %', _a, _b, _c;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|157
+~lex e0b89bfcc11ead2c
+@8f59573706d92bb0 sql 15 top:465
+TRUNCATE test1;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|14
+~lex 22e308c7d3c6e23e
+@d91ce1d459916c92 sql 162 top:466
+CREATE FUNCTION triggerfunc1() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    z int := 0;
+BEGIN
+    CALL test_proc6(2, NEW.a, NEW.a);
+    RETURN NEW;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex 2abd83ad8f26db3c
+@edb2c8e5299998e6 sql 32 nested:469
+CALL test_proc6(2, NEW.a, NEW.a)
+=ok
+~by pg
+~stmts CALL|0|32
+~lex 909cabc5742a0558
+@98b56d87f8882e3e sql 74 top:470
+CREATE TRIGGER t1 BEFORE INSERT ON test1 EXECUTE PROCEDURE triggerfunc1();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|73
+~lex fc8f2c8b7bcd61aa
+@4848b8c13787f8f3 sql 39 top:471
+INSERT INTO test1 VALUES (1), (2), (3);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 8e4f1b908c95230c
+@b6b3c56a80f36706 sql 36 top:475
+UPDATE test1 SET a = 22 WHERE a = 2;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex bf270077976d7af1
+@bb5b742ae1fc7adf sql 31 top:476
+SELECT * FROM test1 ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 3692566dd4ad4203
+@eeea296148c4cd46 sql 26 top:477
+DROP PROCEDURE test_proc1;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|25
+~lex 5dfb2c40a1101ba2
+@829357230df8f718 sql 26 top:478
+DROP PROCEDURE test_proc3;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|25
+~lex a803f88c288f2bbf
+@61448e93ded84d23 sql 26 top:479
+DROP PROCEDURE test_proc4;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|25
+~lex 37376ff64073aa8e
+@a729b3149bce7e51 sql 126 top:481
+CREATE PROCEDURE p1(v_cnt int, v_Text inout text = NULL)
+AS $$
+BEGIN
+  v_Text := 'v_cnt = ' || v_cnt;
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|125
+~lex bafe0e39703c8540
+@b044559fccfef5c9 assign1 29 nested:482
+v_Text := 'v_cnt = ' || v_cnt
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 76665a1ae3ad38bf
+@3977819e532745a9 sql 166 top:483
+DO $$
+DECLARE
+  v_Text text;
+  v_cnt  integer := 42;
+BEGIN
+  CALL p1(v_cnt := v_cnt);  -- error, must supply something for v_Text
+  RAISE NOTICE '%', v_Text;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|165
+~lex 1530f176701da7f8
+@4342d5caf01e652e sql 23 nested:487
+CALL p1(v_cnt := v_cnt)
+=ok
+~by pg
+~stmts CALL|0|23
+~lex a4d975e0ae2cbdc4
+@cfb90c5c886a9449 expr 6 nested:488
+v_Text
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex d963a880b38f70c4
+@0a2facdb11999a6e sql 140 top:491
+DO $$
+DECLARE
+  v_Text text;
+  v_cnt  integer := 42;
+BEGIN
+  CALL p1(v_cnt := v_cnt, v_Text := v_Text);
+  RAISE NOTICE '%', v_Text;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|139
+~lex f650854da5897ff2
+@db0fabe0fd472233 sql 41 nested:495
+CALL p1(v_cnt := v_cnt, v_Text := v_Text)
+=ok
+~by pg
+~stmts CALL|0|41
+~lex cf5d38cd4e6afa8c
+@ba7cd5c4fe4fc17a sql 104 top:502
+DO $$
+DECLARE
+  v_Text text;
+BEGIN
+  CALL p1(10, v_Text := v_Text);
+  RAISE NOTICE '%', v_Text;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|103
+~lex ae5414b4ab63a390
+@16e184619d5a1845 sql 29 nested:504
+CALL p1(10, v_Text := v_Text)
+=ok
+~by pg
+~stmts CALL|0|29
+~lex 11c62e74f52ad372
+@b8ddd7752772b3f6 sql 134 top:508
+DO $$
+DECLARE
+  v_Text text;
+  v_cnt  integer;
+BEGIN
+  CALL p1(v_Text := v_Text, v_cnt := v_cnt);
+  RAISE NOTICE '%', v_Text;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|133
+~lex e0623107782bd708
+@d7f35d4f5152a5de sql 41 nested:511
+CALL p1(v_Text := v_Text, v_cnt := v_cnt)
+=ok
+~by pg
+~stmts CALL|0|41
+~lex 556ab23919a0f419
+@2be1d08c7e2eb334 sql 103 top:515
+CREATE PROCEDURE inner_p (f1 int)
+AS $$
+BEGIN
+  RAISE NOTICE 'inner_p(%)', f1;
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|102
+~lex 2d8b72d1b8db574c
+@897042dee32e37b6 expr 2 nested:516
+f1
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 6791a0001c7fbd79
+@234d87aec52006fb sql 71 top:517
+CREATE FUNCTION f(int) RETURNS int AS $$ SELECT $1 + 1 $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|70
+~lex 75ff882725783a09
+@d8d3d1cd2b12e266 sql 15 nested:518
+ SELECT $1 + 1 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex 2fc094a1e9d8cdf7
+@0727696955492255 sql 126 top:519
+CREATE PROCEDURE outer_p (f1 int)
+AS $$
+BEGIN
+  RAISE NOTICE 'outer_p(%)', f1;
+  CALL inner_p(f(f1));
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|125
+~lex f63fd7502fa5a333
+@18fb8f9a20da857d sql 19 nested:521
+CALL inner_p(f(f1))
+=ok
+~by pg
+~stmts CALL|0|19
+~lex c9e3b5f4aa23314e
+@3f9d8656a6c77a2c sql 138 top:522
+CREATE FUNCTION outer_f (f1 int) RETURNS void
+AS $$
+BEGIN
+  RAISE NOTICE 'outer_f(%)', f1;
+  CALL inner_p(f(f1));
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|137
+~lex a6e71ab0a095554b
+@a2122a7f7e01a2c8 sql 17 top:525
+CALL outer_p(42);
+=ok
+~by pg
+~stmts CALL|0|16
+~lex 98357283a70ee9a4
+@5db5ef6b2e61097c sql 19 top:530
+SELECT outer_f(42);
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 05e95999ea3ae0d6
+@cff37c4ff4853982 sql 21 top:534
+DROP FUNCTION f(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|20
+~lex 312e744e16fdfc3c
+@e64ff95dabebe01c sql 71 top:535
+CREATE FUNCTION f(int) RETURNS int AS $$ SELECT $1 + 2 $$ LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|70
+~lex a709b0dc8dc2810f
+@5f101bdb4bb1185d sql 15 nested:536
+ SELECT $1 + 2 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex cfb8ee19126658cb
+@7fa838e1ecfcc1cd sql 28 top:541
+CREATE TABLE t_test (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 2d24f27572f07861
+@a2c91f2bfdad6428 sql 30 top:542
+INSERT INTO t_test VALUES (0);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex dacd8e340cc6daf2
+@f888acd552b25deb sql 161 top:543
+CREATE FUNCTION f_get_x () RETURNS int
+AS $$
+DECLARE l_result int;
+BEGIN
+  SELECT x INTO l_result FROM t_test;
+  RETURN l_result;
+END
+$$ LANGUAGE plpgsql STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|160
+~lex 6568ab388f9298c8
+@bd45a60ce7449471 sql 34 nested:545
+SELECT x               FROM t_test
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex e887ddd675beed9c
+@83be5f5e9998d9c5 sql 105 top:546
+CREATE PROCEDURE f_print_x (x int)
+AS $$
+BEGIN
+  RAISE NOTICE 'f_print_x(%)', x;
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|104
+~lex 02c75b15daf72793
+@3470ba40c76fdc1d sql 231 top:548
+DO $$
+BEGIN
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+  ROLLBACK;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|230
+~lex c4f403068add64f4
+@725e7819bd453ba1 sql 27 nested:549
+UPDATE t_test SET x = x + 1
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex c362de303a4991a8
+@affbb458115bf32d expr 9 nested:550
+f_get_x()
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 9396e3b5d7760ec6
+@e361881061968dc7 sql 25 nested:551
+CALL f_print_x(f_get_x())
+=ok
+~by pg
+~stmts CALL|0|25
+~lex eafa37add59a3e4c
+@819688db9bf57f49 sql 312 top:563
+DO $$
+BEGIN
+ BEGIN
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+ EXCEPTION WHEN division_by_zero THEN
+   RAISE NOTICE '%', SQLERRM;
+ END;
+  ROLLBACK;
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|311
+~lex 40a026b6ba315480
+@761950a0260455da expr 7 nested:570
+SQLERRM
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 68d2c3affa651117
+@b2707a7909b48aad sql 219 top:578
+DO $$
+BEGIN
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+  UPDATE t_test SET x = x + 1;
+  RAISE NOTICE 'f_get_x(%)', f_get_x();
+  CALL f_print_x(f_get_x());
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|218
+~lex 0e568f907d5fbfc4

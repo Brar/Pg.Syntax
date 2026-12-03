@@ -1,0 +1,67 @@
+#pgo v1 source=capture:isolation/index-only-scan
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@06a75b9386d6105d sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176077,176078}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 2fc5aa67405010ff
+@8732415f52aeeccb sql 265 control connection top:2
+
+  CREATE TABLE tabx (id int NOT NULL);
+  INSERT INTO tabx SELECT generate_series(1,10000);
+  ALTER TABLE tabx ADD PRIMARY KEY (id);
+  CREATE TABLE taby (id int NOT NULL);
+  INSERT INTO taby SELECT generate_series(1,10000);
+  ALTER TABLE taby ADD PRIMARY KEY (id);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|38;INSERT|42|90;ALTER TABLE|94|131;CREATE TABLE|135|170;INSERT|174|222;ALTER TABLE|226|263
+~lex 06ebbf3bb0f4ac51
+@f1f84f21bc25bb09 sql 27 control connection top:3
+VACUUM FREEZE ANALYZE tabx;
+=ok
+~by pg
+~stmts VACUUM|0|26
+~lex 109232217fa2b6f8
+@8e253b78317d1369 sql 27 control connection top:4
+VACUUM FREEZE ANALYZE taby;
+=ok
+~by pg
+~stmts VACUUM|0|26
+~lex d1006607684c63eb
+@cbfabc3fc0c91d7b sql 39 control connection top:5
+
+  DROP TABLE tabx;
+  DROP TABLE taby;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|18;DROP TABLE|22|37
+~lex 57c46d297f8991ff
+@a9d2b889b05c5487 sql 143 s1 top:1
+
+  BEGIN ISOLATION LEVEL SERIALIZABLE;
+  SET LOCAL seq_page_cost = 0.1;
+  SET LOCAL random_page_cost = 0.1;
+  SET LOCAL cpu_tuple_cost = 0.03;
+
+=ok
+~by pg
+~stmts BEGIN|3|37;SET|41|70;SET|74|106;SET|110|141
+~lex 7d63d505dc535563
+@360bf292629bd70b sql 55 s1 top:2
+DELETE FROM taby WHERE id = (SELECT min(id) FROM tabx);
+=ok
+~by pg
+~stmts DELETE|0|54
+~lex ebfe160dc0928683
+@a355d528e8f9b29c sql 55 s2 top:2
+DELETE FROM tabx WHERE id = (SELECT min(id) FROM taby);
+=ok
+~by pg
+~stmts DELETE|0|54
+~lex 74e5f6ae3fd67759

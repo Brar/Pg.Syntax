@@ -1,0 +1,93 @@
+#pgo v1 source=capture:pg_regress/autoinc
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@47fb22589e33faef sql 25 top:1
+CREATE EXTENSION autoinc;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|24
+~lex 16e21e43fb5d027f
+@2a3819fdc9056c9a sql 188 nested:2
+/* contrib/spi/autoinc--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION autoinc()
+RETURNS trigger
+AS '$libdir/autoinc'
+LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|113|186
+~lex 1eda100fd9fb9555
+@7015c9b34b119c7c sql 59 top:3
+create sequence aitest_seq increment 10 start 0 minvalue 0;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|58
+~lex 73c81e1ebf3a1c34
+@273ee20fa3d143a7 sql 72 top:4
+create table aitest (
+	price_id	int4,
+	price_val	int4,
+	price_on	int4
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 490e4677e530cbed
+@08a057706fd51e93 sql 124 top:5
+create trigger aiserial
+	before insert or update on aitest
+	for each row
+	execute procedure
+	autoinc (price_on, aitest_seq);
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|123
+~lex 747f01026cb5c2dd
+@5aac0861c077f23a sql 39 top:6
+insert into aitest values (1, 1, null);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 03a571299d06067d
+@0181f2d78d57ddbb sql 36 top:7
+insert into aitest values (2, 2, 0);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex a4c4c4b1f0a0bd1f
+@5fe9671befa163f3 sql 36 top:8
+insert into aitest values (3, 3, 1);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex a84a6cfb34b46a9e
+@4d14e55424b46383 sql 21 top:9
+select * from aitest;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex eb3419073a8fe1f0
+@ecdd68905c899970 sql 32 top:10
+update aitest set price_on = 11;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex d116ddb78126d8d5
+@234bf6a827d6949d sql 31 top:12
+update aitest set price_on = 0;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex d932cd5eb860e0eb
+@40beaac4d455e39e sql 34 top:14
+update aitest set price_on = null;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex 94133786e822e191

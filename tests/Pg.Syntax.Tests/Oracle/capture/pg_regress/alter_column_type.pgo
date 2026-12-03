@@ -1,0 +1,936 @@
+#pgo v1 source=capture:pg_regress/alter_column_type
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@4b0e4127d2da4402 sql 40 top:1
+create table at_tab1 (a int, b numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 9791c030043437cb
+@5fdb556de28a3927 sql 40 top:2
+create table at_tab2 (x int, y at_tab1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 361e22497442badb
+@7a5d29976bde98a8 sql 47 top:3
+alter table at_tab1 alter column b type bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 0ac62d5b6316e86c
+@0c542b32f3e7d5b7 sql 28 top:4
+drop table at_tab1, at_tab2;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 7353a0f7518f5270
+@76df074202f9b4a1 sql 30 top:5
+create table attbl(a numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 35d25fd511451e1d
+@b758846fa49b47fc sql 54 top:6
+create table atref(b attbl check ((b).a is not null));
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 27d1554096e80341
+@db3f246ce8475e28 sql 45 top:7
+alter table attbl alter column a type bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 054d6545499f90a9
+@96ae769da3b6d520 sql 81 nested:8
+ALTER TABLE public.atref ADD CONSTRAINT atref_b_check CHECK (((b).a IS NOT NULL))
+=ok
+~by pg
+~stmts ALTER TABLE|0|81
+~lex f51931614d9dc9ce
+@9f63f1dc3db18654 sql 48 top:9
+alter table atref drop constraint atref_b_check;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex c29d715d0c9ee21d
+@d6190698eb57b0a2 sql 63 top:10
+create statistics atref_stat on ((b).a is not null) from atref;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|62
+~lex 0db28659832f654e
+@5d8ed7906f553dc4 sql 69 nested:12
+CREATE STATISTICS public.atref_stat ON ((b).a IS NOT NULL) FROM atref
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex 1e3496b85e1435cd
+@8c5d2456e6a07408 sql 27 top:13
+drop statistics atref_stat;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|26
+~lex 2abb93cbb2212111
+@4874bbc361de157c sql 42 top:14
+create index atref_idx on atref (((b).a));
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex b6d52c91ba335270
+@40738cc29a987fc3 sql 60 nested:16
+CREATE INDEX atref_idx ON public.atref USING btree (((b).a))
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 26aae805557c8515
+@889b85c291b86bd2 sql 24 top:17
+drop table atref, attbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 6af5cb0d3c75a591
+@aeccda0c3d181aa8 sql 28 top:18
+create table attbl(a bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 57d95456b85b5205
+@e74580d89019897f sql 105 top:19
+create function atref_func(p text) returns attbl immutable
+  language sql AS $$select p::public.attbl;$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex ef087c845573aa04
+@73d6ab35bcc75005 sql 23 nested:20
+select p::public.attbl;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 7f9464c5688b72ea
+@4c09f65eaad70971 sql 43 top:21
+alter table attbl alter column a type text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 126834230ff5e725
+@42c1659dea70d3d4 sql 37 top:22
+select atref_func('(\\x4649584d45)');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 01fec10af796be35
+@e6b57cb62bec698f sql 25 top:24
+drop function atref_func;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex 9f2378ef8ca1d756
+@9f7683172ddd6b5f sql 17 top:25
+drop table attbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 52b3cea98554f728
+@4d9a5ef68a3c217f sql 97 top:27
+create function atref_func(p attbl) returns text immutable
+  language sql AS $$select p::text;$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex 43a918b09a03743d
+@ed2abc81c75224c9 sql 15 nested:28
+select p::text;
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 444463eb5d75f60a
+@780ce98f6ea6d593 sql 118 top:35
+create function atref_func(p attbl default '(\\x4649584d45)') returns attbl
+  immutable language sql AS $$select p;$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex 581393d4c205a4bf
+@1d6d10bfd55a6361 sql 9 nested:36
+select p;
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex a3db0ea2b84d157d
+@eaba9a2a82f3ccf1 sql 132 top:41
+create function atref_func(p text default '(\\x4649584d45)') returns attbl
+  immutable language sql AS $$select p::public.attbl ;$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex afb18467526a1733
+@6979c3304ee4b75e sql 24 nested:42
+select p::public.attbl ;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 031e066c310237e5
+@841230de5a2d20d3 sql 20 top:44
+select atref_func();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex e39c4fad31ffaaf9
+@025048a3be3ace31 sql 118 top:49
+create function atref_func() returns attbl
+  immutable language sql begin atomic select '(\\x4649584d45)'::attbl; end;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex d7ffc1434a840e3f
+@3e1d1f224b06da7c sql 60 top:54
+create table atref(b text default '(\\x4649584d45)'::attbl);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 78ea9234fc4ee54d
+@4aaa3be48dee1718 sql 17 top:56
+drop table atref;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 5b355993e43273d7
+@c13f3110b9b8e1a0 sql 79 top:59
+create table atref(b text) partition by range ((('(1)'::attbl).a + length(b)));
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 55a92a92b03ef8a9
+@6c2cf52c72967af6 sql 32 top:60
+create table atref_part(b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 1fef7cb1006e0702
+@f08d14601e035fab sql 73 top:61
+alter table atref attach partition atref_part for values from (1) to (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|72
+~lex c7bd4bafdc5c0773
+@8ff0e647286c586e sql 32 top:64
+CREATE TYPE atcomp AS (a bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|31
+~lex 645ac797d415ce58
+@71fa42be8c4d4880 sql 107 top:65
+CREATE FUNCTION atfunc(int) RETURNS atcomp IMMUTABLE LANGUAGE plpgsql AS $$
+  BEGIN RETURN ROW($1); END
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 2c6089d187e571fe
+@37ac5bda89cb35d4 expr 7 nested:66
+ROW($1)
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex a36439b1943d4d07
+@579903668b7849a7 sql 57 top:67
+CREATE TABLE atref (c int) PARTITION BY LIST (atfunc(c));
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 25596ca0e106d1fa
+@42606426f5daf911 sql 82 top:68
+CREATE TABLE atref_1 PARTITION OF atref FOR VALUES IN ('(\\x4649584d45)'::atcomp);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex e34fd1219863585e
+@e802c5ac083e3585 sql 54 top:69
+ALTER TYPE atcomp ALTER ATTRIBUTE a TYPE text CASCADE;
+=ok
+~by pg
+~stmts ALTER TYPE|0|53
+~lex 74ad57cdfe6ec209
+@978b319e4b0981fe sql 17 top:70
+DROP TABLE atref;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 5b355993e43273d7
+@d9146371b620a141 sql 26 top:71
+DROP FUNCTION atfunc(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex cdff6959d169794e
+@2d3121ab1b85849d sql 17 top:72
+DROP TYPE atcomp;
+=ok
+~by pg
+~stmts DROP TYPE|0|16
+~lex f9f7428aceac7a5f
+@e9a2049a0fd13a1c sql 30 top:74
+create table atref(data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 9f25ed53e04f9392
+@aa48d47ef870e749 sql 68 top:75
+create index atref_idx on atref ((('(1)'::attbl).a + length(data)));
+=ok
+~by pg
+~stmts CREATE INDEX|0|67
+~lex db2c937d5a2b0ee9
+@b3fd500da4af43c5 sql 99 nested:77
+CREATE INDEX atref_idx ON public.atref USING btree (((('(1)'::attbl).a + (length(data))::numeric)))
+=ok
+~by pg
+~stmts CREATE INDEX|0|99
+~lex 79d9f129ccf9e7d1
+@10adcb2ed4645c0b sql 102 top:81
+create function atconst() RETURNS attbl LANGUAGE sql IMMUTABLE AS $$
+  SELECT '(1)'::public.attbl;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 2d278aff5d3195db
+@857bd06a8ae25a46 sql 31 nested:82
+
+  SELECT '(1)'::public.attbl;
+
+=ok
+~by pg
+~stmts SELECT|3|29
+~lex 441b9416961e58de
+@883b6202af7c943d sql 65 top:83
+create index atref_idx on atref (((atconst()).a + length(data)));
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex 553b77c6d40e6dc8
+@1d993a348af7d332 sql 96 nested:86
+CREATE INDEX atref_idx ON public.atref USING btree ((((atconst()).a + (length(data))::numeric)))
+=ok
+~by pg
+~stmts CREATE INDEX|0|96
+~lex 2ad6650daa5f8176
+@e4eb9af347e46f8e sql 46 top:88
+select pg_get_indexdef('atref_idx'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3841e3fa12564b2f
+@4da21371990ef144 sql 32 top:89
+drop table atref, attbl cascade;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex a30a292fc8b8351a
+@9e96775be654bac4 sql 88 top:92
+create index atref_idx on atref (('(\\x4649584d45)'::attbl = '(\\x4649584d45)'::attbl));
+=ok
+~by pg
+~stmts CREATE INDEX|0|87
+~lex 080714124df369aa
+@c6584ea9f1e07148 sql 34 top:95
+CREATE TYPE atcomp AS (a numeric);
+=ok
+~by pg
+~stmts CREATE TYPE|0|33
+~lex 20393d73e5267d68
+@a045627c07a3d84e sql 27 top:96
+CREATE TABLE atref (c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 22b1415635cbfc56
+@62182342150a4fb7 sql 122 top:97
+CREATE FUNCTION atfunc(numeric) RETURNS atcomp IMMUTABLE LANGUAGE plpgsql AS $$BEGIN RETURN ('('||$1||')')::atcomp; END$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|121
+~lex 0aee283d922542c7
+@b9a6998179a58796 expr 22 nested:98
+('('||$1||')')::atcomp
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 4de12c38bdf0047e
+@b15d2de987f66a4a sql 43 top:99
+CREATE INDEX atref_idx ON atref(atfunc(c));
+=ok
+~by pg
+~stmts CREATE INDEX|0|42
+~lex 1a64f88325de1ae7
+@332e509ffc54ef6b sql 56 top:100
+ALTER TYPE atcomp ALTER ATTRIBUTE a TYPE bigint CASCADE;
+=ok
+~by pg
+~stmts ALTER TYPE|0|55
+~lex b918eb8001727e0f
+@ba9c163b9e9d3044 sql 30 top:102
+DROP FUNCTION atfunc(numeric);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 5bccb64abe891142
+@69e28de40acf3ee9 sql 30 top:104
+CREATE TYPE atcomp AS (a int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|29
+~lex bddc028ec1cd209f
+@1884e0833ba6a246 sql 34 top:105
+CREATE TABLE atref (c int, d int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex c955e8974a7671d0
+@f8cb3dd7a43b2752 sql 103 top:106
+CREATE FUNCTION atfunc(int) RETURNS atcomp IMMUTABLE LANGUAGE plpgsql AS $$BEGIN RETURN ROW($1); END$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex f95af95ae382d9e9
+@34a356d98126aec5 sql 58 top:108
+CREATE STATISTICS atstat (mcv) ON atfunc(c), d FROM atref;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|57
+~lex 2ade77a23706beb8
+@12d77f312c573737 sql 70 top:109
+INSERT INTO atref SELECT 100+i, 100+i FROM generate_series(1, 1000) i;
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 16cd95c511bfb79c
+@8018265b9f84bca4 sql 14 top:110
+ANALYZE atref;
+=ok
+~by pg
+~stmts ANALYZE|0|13
+~lex 9e445b846add8350
+@7c510fecc45d057e sql 154 top:112
+SELECT length(stxdexpr::text) > 0 FROM pg_statistic_ext pse JOIN pg_statistic_ext_data psed ON (pse.oid = psed.stxoid) WHERE stxrelid = 'atref'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex d71133ffdf611efd
+@44be78d562184eed sql 67 top:119
+CREATE DOMAIN atdomain AS atcomp DEFAULT '(\\x4649584d45)'::atcomp;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|66
+~lex 2d7eb1ae0deed2c4
+@45d9663c38a296d9 sql 21 top:121
+DROP DOMAIN atdomain;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|20
+~lex 1899c33691b8fc90
+@c82fc1aebab1dfc4 sql 76 top:122
+CREATE DOMAIN atdomainarr AS atcomp[] DEFAULT '{(\\x4649584d45)}'::atcomp[];
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|75
+~lex 59bdf925673d9ce1
+@73a20485374007ce sql 24 top:124
+DROP DOMAIN atdomainarr;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|23
+~lex cd059b6eb07cb1a8
+@807a33e788cbbe31 sql 58 top:127
+CREATE DOMAIN atdomain AS atcomp DEFAULT ROW(333)::atcomp;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|57
+~lex 991f9f64b8e6799c
+@32c0278f2188d16f sql 82 top:128
+SELECT pg_get_expr(typdefaultbin, 0) FROM pg_type WHERE oid = 'atdomain'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 8527d7682949cfc4
+@106f0b5823610aeb type 8 nested:129
+atdomain
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 4e3afaa6ab1c6ede
+@01b30f5ed6b100ad sql 46 top:130
+ALTER TYPE atcomp ALTER ATTRIBUTE a TYPE text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|45
+~lex 846694d34a5e8e88
+@e67aa2f7fb98c40c sql 46 top:134
+CREATE DOMAIN atdomain AS atcomp DEFAULT NULL;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|45
+~lex 8265db2d9fc5432e
+@0feb41995c618688 sql 80 top:141
+create table at_tab2 (x int, y text, check((x,y)::at_tab1 = (1,'42')::at_tab1));
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex a46e445fca98ca97
+@d99dee9254c13a59 sql 38 top:144
+create table at_tab1 (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex bf44d28586771548
+@4fbc39ced0e0edee sql 90 top:145
+create table at_tab2 (x int, y text, check(y::text = '(1,\\x4649584d45)'::at_tab1::text));
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex ce7b6da69a84257d
+@b74f49ef8d28add3 sql 45 top:146
+alter table at_tab1 alter column b type text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex c59e2a3f529502a1
+@1f4fe74122fd9461 sql 58 top:148
+create table at_tab1 (a int, b text) partition by list(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex f1de07eb57f44b8a
+@96461ae04bc5f945 sql 48 top:150
+alter table at_tab1 alter column b type varchar;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 097b3f4fda2a3f48
+@d4874b3a5107726e sql 37 top:152
+create table at_tab1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 27fd760c2b318e65
+@1b8d56810eaa6ac5 sql 102 top:153
+create function at_tab1_eq(at_tab1, at_tab1)
+returns bool immutable
+language sql as $$ select true $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex fc74d0eb9dcc77fd
+@0b16b9c3cfb5196f sql 13 nested:154
+ select true 
+=ok
+~by pg
+~stmts SELECT|1|13
+~lex c8e28083cb8e3b4d
+@b2f6282e4f61f6f1 sql 45 top:155
+alter table at_tab1 alter column a type int8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex ab1384d001f83814
+@de5fe8a32c1350e3 sql 83 top:156
+create operator === (leftarg = at_tab1, rightarg = at_tab1, function = at_tab1_eq);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|82
+~lex 7e7b4b1d87dfd6c0
+@30d1f86e04168132 sql 45 top:157
+alter table at_tab1 alter column a type int4;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 79c260332501db87
+@441230347634fcc7 sql 36 top:158
+drop operator ===(at_tab1, at_tab1);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|35
+~lex 7b1ce9c5220c3c04
+@969daf9255334d0f sql 43 top:159
+drop function at_tab1_eq(at_tab1, at_tab1);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|42
+~lex bd2b57a37024c1ff
+@5af5621bfa55662e sql 114 top:160
+create function at_tab1_cast(text) returns at_tab1
+immutable language sql
+as $$select ('1', $1)::public.at_tab1$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 3f64c2369b1a81ba
+@346682312e186fd6 sql 32 nested:161
+select ('1', $1)::public.at_tab1
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 77d2cc6efc24eb82
+@1ed8d0953d005330 sql 63 top:162
+create cast (text as at_tab1) with function at_tab1_cast(text);
+=ok
+~by pg
+~stmts CREATE CAST|0|62
+~lex 94402554720b9744
+@7f9f1e1091cd8b9f sql 28 top:164
+drop cast (text as at_tab1);
+=ok
+~by pg
+~stmts DROP CAST|0|27
+~lex 6dd338e8a9e5bc46
+@b16273a7db098e1b sql 33 top:165
+drop function at_tab1_cast(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 6a5b9af2864947bd
+@df7bb5a74a310eff sql 19 top:166
+drop table at_tab1;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex ec3a4ab6258f926d
+@5ac5bf9d31bfd473 sql 113 top:168
+create function at_tab1_const() returns at_tab1 language plpgsql as $$
+  begin return '(1,ok)'::at_tab1; end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 0a946c55c2fdf4c1
+@e09f135f81202b98 expr 17 nested:169
+'(1,ok)'::at_tab1
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 4c0dbfc9794f50d9
+@1a001f40d65a8cb8 sql 47 top:170
+create view at_view1 as select at_tab1_const();
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex 2c6fe5a834a6c63e
+@983f8fed2a50ddaa sql 23 top:172
+select * from at_view1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9e448ca49cb4f85a
+@8881c2f7c8f2224c sql 19 top:174
+drop view at_view1;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 358536c2cbb77118
+@f56870d5026122b9 sql 30 top:175
+drop function at_tab1_const();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 85f6e4152b2217ed
+@b545481ce977750b sql 105 top:178
+create view atrefview as
+  select '1' as a, (('(\\x4649584d45)'::attbl = '(\\x4649584d45)'::attbl)) as b;
+=ok
+~by pg
+~stmts CREATE VIEW|0|104
+~lex 4fe0e10396587d86
+@ad674c2f0d2a1545 sql 20 top:180
+drop view atrefview;
+=ok
+~by pg
+~stmts DROP VIEW|0|19
+~lex 2b7e5cdeee308cd5
+@fbc99736f5875fe0 sql 37 top:182
+create type at_ct1 as (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|36
+~lex 462df1fa1df7283f
+@c1e47cf9ae752950 sql 32 top:183
+create domain at_dom1 as at_ct1;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|31
+~lex e18b07e4cad2b765
+@bf921a683a7abb7e sql 48 top:184
+create view at_domv1 as select '(1,2)'::at_dom1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|47
+~lex c0623d883bc0015a
+@ff5b5629fcdf23e6 sql 66 top:185
+alter domain at_dom1 add constraint at_dc1 check ((value).a >= 0);
+=ok
+~by pg
+~stmts ALTER DOMAIN|0|65
+~lex bdf56cff9b84697f
+@48827c440d69d20c sql 19 top:186
+drop view at_domv1;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex e24f91500dc02113
+@f20e2a3afe4e1bfd sql 20 top:187
+drop domain at_dom1;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 4879f4ba0bfa964f
+@dc3c87e5b9b07baa sql 17 top:188
+drop type at_ct1;
+=ok
+~by pg
+~stmts DROP TYPE|0|16
+~lex c2343c267cec2c74
+@8f102273da538cb8 sql 66 top:189
+create table at_gt (a int, x int generated always as (a) virtual);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 2bf03d80ad8d4140
+@4b872c32f982522f sql 49 top:190
+create view at_gtv as select '(1,2)'::at_gt as r;
+=ok
+~by pg
+~stmts CREATE VIEW|0|48
+~lex 01dc7bcfec203e1a
+@a22ea6537da3a382 sql 45 top:191
+alter table at_gt alter column x type bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex f51520c1cf9ef6b1
+@bfe44b0a7449d57a sql 17 top:192
+drop view at_gtv;
+=ok
+~by pg
+~stmts DROP VIEW|0|16
+~lex 8ddc7c2675c00dec
+@d5a5add00b3ed68d sql 17 top:193
+drop table at_gt;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 25ef2afda36ac5d7
+@baab91c6dcba51c8 sql 65 top:194
+create table at_pt (x int, y varchar(10)) partition by range (x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex e1888bda822e6680
+@236aa8065a633ed8 sql 45 top:195
+create view at_ptv as select '(1,hi)'::at_pt;
+=ok
+~by pg
+~stmts CREATE VIEW|0|44
+~lex 907bcb7b4af35f5a
+@792be0137bace728 sql 50 top:196
+alter table at_pt alter column y type varchar(20);
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 5533c4a8aea6b58a
+@bae89d59d887dcf7 sql 59 top:197
+alter table at_pt alter column y type bytea using y::bytea;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex 33613d195f621e82
+@f03a25ff18d0fcae sql 17 top:198
+drop view at_ptv;
+=ok
+~by pg
+~stmts DROP VIEW|0|16
+~lex 56638f138088ac3d
+@4c535f359926b236 sql 17 top:199
+drop table at_pt;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 5ef4d345aa3a27eb
+@1c9a064b7235e4da sql 36 top:200
+create table at_tab1 (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex bbd895f3f816558f
+@b4be7512457441de sql 76 top:201
+create table at_ptab (x int, y int) partition by list ((row(x,y)::at_tab1));
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 0dde240c2785de7f
+@48ad5457bb68f915 sql 28 top:203
+drop table at_ptab, at_tab1;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 246765895d3a1874
+@e44a8a0c582e3ce3 sql 69 top:204
+create table at_ptab2 (a int, b int) partition by range ((at_ptab2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex c07f55b7c2fe4e59
+@f8be4a61095bce26 sql 85 top:205
+create table at_ptab2_p partition of at_ptab2 for values from ('(0,0)') to ('(9,9)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex 19b56e9a218ada7f
+@c21b731451454282 sql 48 top:206
+alter table at_ptab2 alter column a type bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 4a5455f96c91ba90
+@2c5edacf4614fdfd sql 20 top:207
+drop table at_ptab2;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 057d83ef47632fc3
+@30945fe130f5483d sql 42 top:208
+CREATE TYPE test_type1 AS (a int, b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|41
+~lex 45ced857473b4a4c
+@d80393d451c7abab sql 45 top:209
+CREATE TABLE test_tbl1 (x int, y test_type1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 701daa2168d01d11
+@795312e584fe423e sql 53 top:210
+ALTER TYPE test_type1 ALTER ATTRIBUTE b TYPE varchar;
+=ok
+~by pg
+~stmts ALTER TYPE|0|52
+~lex 6299a8a128fa57db
+@988edd69ed98ce42 sql 21 top:211
+DROP TABLE test_tbl1;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 5f8160c2405340d6
+@45129e12182a9e28 sql 39 top:212
+CREATE TABLE test_tbl1 (x int, y text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 2e965c9f3108f3a4
+@1b61d975422b2b3c sql 64 top:213
+CREATE INDEX test_tbl1_idx ON test_tbl1((row(x,y)::test_type1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 75c237a3e38f03b8
+@5bb3f0b98d172652 sql 25 top:215
+DROP INDEX test_tbl1_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|24
+~lex ccb0217c130780b4
+@a5a7ce64beb38964 sql 164 top:216
+CREATE FUNCTION construct_test_type_arr(x int, y text) RETURNS test_type1[]
+  LANGUAGE plpgsql IMMUTABLE
+  AS $$ begin return array[row(x, y)::test_type1]; end; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|163
+~lex 865d03d95253e543
+@d9b6e4c4d1fa31c4 expr 28 nested:217
+array[row(x, y)::test_type1]
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f029019584cb28db
+@244ef59505991e97 sql 71 top:218
+CREATE INDEX test_tbl1_idx ON test_tbl1(construct_test_type_arr(x, y));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex 451ad7fb9eb2b872
+@64b82fc8037f1cc1 sql 38 top:221
+DROP FUNCTION construct_test_type_arr;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex 3dcf47a1e4024459
+@002a0226302c8a53 sql 81 top:222
+CREATE STATISTICS test_tbl1_st (mcv) ON (row(x,y)::test_type1), x FROM test_tbl1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|80
+~lex 249b765db9fcfbce
+@7fdba11723428beb sql 29 top:224
+DROP STATISTICS test_tbl1_st;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|28
+~lex 54d52db61204e4d4
+@37c32e2d095297e4 sql 52 top:225
+CREATE TYPE container_type AS (a int, b test_type1);
+=ok
+~by pg
+~stmts CREATE TYPE|0|51
+~lex 287a622e01c04f33
+@7c02d0abb8dbfd63 sql 105 top:226
+CREATE STATISTICS test_tbl1_st (mcv) ON (row(x, row(x,y)::test_type1)::container_type), x FROM test_tbl1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|104
+~lex 5019c6141ba5508a
+@5120e49249df6e4f sql 121 top:229
+CREATE STATISTICS test_tbl1_st (mcv) ON (coalesce(row(x, row(x,y)::test_type1)::container_type, NULL)), x FROM test_tbl1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|120
+~lex 1fa01f7bef9d45f1
+@41732339656945ca sql 112 top:232
+CREATE STATISTICS test_tbl1_st (mcv) ON (array[row(x, row(x,y)::test_type1)::container_type]), x FROM test_tbl1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|111
+~lex d08d5b6c3dca67ab
+@d295631dbc954815 sql 25 top:235
+DROP TYPE container_type;
+=ok
+~by pg
+~stmts DROP TYPE|0|24
+~lex b18b6ce37a7166eb
+@39f62a875b33e287 sql 21 top:237
+DROP TYPE test_type1;
+=ok
+~by pg
+~stmts DROP TYPE|0|20
+~lex 98086f906d638061
+@5ee6059f5c99c888 sql 65 top:239
+CREATE TYPE container_type AS (tab test_type1, arr test_type1[]);
+=ok
+~by pg
+~stmts CREATE TYPE|0|64
+~lex 1c6d13a3cc1b2712
+@3908bc1d6587eac9 sql 49 top:240
+ALTER TYPE test_type1 ALTER ATTRIBUTE a TYPE int;
+=ok
+~by pg
+~stmts ALTER TYPE|0|48
+~lex 82d39ba899502ca4
+@f5c58c7f71b540a1 sql 37 top:241
+DROP TYPE test_type1, container_type;
+=ok
+~by pg
+~stmts DROP TYPE|0|36
+~lex dccaca31d3110877

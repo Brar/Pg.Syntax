@@ -1,0 +1,511 @@
+#pgo v1 source=pg:doc/src/sgml/array.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7b28b8afc3fb6246 sql 111 array.sgml:28
+CREATE TABLE sal_emp (
+    name            text,
+    pay_by_quarter  integer[],
+    schedule        text[][]
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|110
+~lex 99cfdd4818dedd55
+@b18fa215b76d55d5 sql 55 array.sgml:51
+CREATE TABLE tictactoe (
+    squares   integer[3][3]
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 78e2b7fca9ceeec4
+@2f4e311f7e39986b sql 136 array.sgml:140
+INSERT INTO sal_emp
+    VALUES ('Bill',
+    '{10000, 10000, 10000, 10000}',
+    '{{"meeting", "lunch"}, {"training", "presentation"}}');
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex ad20f27ca50de463
+@f36395f4b603c616 sql 136 array.sgml:145
+INSERT INTO sal_emp
+    VALUES ('Carol',
+    '{20000, 25000, 25000, 25000}',
+    '{{"breakfast", "consulting"}, {"meeting", "lunch"}}');
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex a7fb17ddcf9f429a
+@2b5271bdbff2389c sql 22 array.sgml:156
+SELECT * FROM sal_emp;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex a5eea50431a4ea41
+@1ecb6bc16ee0b225 sql 306 array.sgml:157
+name  |      pay_by_quarter       |                 schedule
+-------+---------------------------+-------------------------------------------
+ Bill  | {10000,10000,10000,10000} | {{meeting,lunch},{training,presentation}}
+ Carol | {20000,25000,25000,25000} | {{breakfast,consulting},{meeting,lunch}}
+(2 rows)
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex 75f1fd67487b2216
+~src scanner_yyerror
+@b1b6431ed294e7c4 sql 119 array.sgml:170
+INSERT INTO sal_emp
+    VALUES ('Bill',
+    '{10000, 10000, 10000, 10000}',
+    '{{"meeting", "lunch"}, {"meeting"}}');
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex dcfdffb52c06a707
+@64027e05c492bf77 sql 150 array.sgml:174
+ERROR:  malformed array literal: "{{"meeting", "lunch"}, {"meeting"}}"
+DETAIL:  Multidimensional arrays must have sub-arrays with matching dimensions.
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex 3b01362934b6add3
+~src scanner_yyerror
+@123846ab78bcd1d6 sql 142 array.sgml:182
+INSERT INTO sal_emp
+    VALUES ('Bill',
+    ARRAY[10000, 10000, 10000, 10000],
+    ARRAY[['meeting', 'lunch'], ['training', 'presentation']]);
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 459f09fe45682c73
+@c9690fda3b24c53b sql 142 array.sgml:187
+INSERT INTO sal_emp
+    VALUES ('Carol',
+    ARRAY[20000, 25000, 25000, 25000],
+    ARRAY[['breakfast', 'consulting'], ['meeting', 'lunch']]);
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 2291428d294e67bf
+@df32105440fafef8 sql 70 array.sgml:215
+SELECT name FROM sal_emp WHERE pay_by_quarter[1] <> pay_by_quarter[2];
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex af06e74f2b594abc
+@97c329082aaebc92 sql 27 array.sgml:217
+name
+-------
+ Carol
+(1 row)
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex 35b73343b7bef397
+~src scanner_yyerror
+@27f1e7c116c067e3 sql 38 array.sgml:234
+SELECT pay_by_quarter[3] FROM sal_emp;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 1ad59240ca66f575
+@edca1c7ae85453d8 sql 72 array.sgml:236
+pay_by_quarter
+----------------
+          10000
+          25000
+(2 rows)
+=err 42601 1 syntax error at or near "pay_by_quarter"
+~by pg
+~lex 691957bc352a3557
+~src scanner_yyerror
+@f616c0c8e2003ee6 sql 59 array.sgml:252
+SELECT schedule[1:2][1:1] FROM sal_emp WHERE name = 'Bill';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 8107a97812b381be
+@2558eded26b87ac0 sql 65 array.sgml:254
+schedule
+------------------------
+ {{meeting},{training}}
+(1 row)
+=err 42601 1 syntax error at or near "schedule"
+~by pg
+~lex d3df359bf38bf08f
+~src scanner_yyerror
+@f8d8bd414a7755a2 sql 57 array.sgml:267
+SELECT schedule[1:2][2] FROM sal_emp WHERE name = 'Bill';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 09301f2f83e14fc0
+@5545138aa3f20dd4 sql 103 array.sgml:269
+schedule
+-------------------------------------------
+ {{meeting,lunch},{training,presentation}}
+(1 row)
+=err 42601 1 syntax error at or near "schedule"
+~by pg
+~lex 477589733c2a4959
+~src scanner_yyerror
+@5b33fdda20c5db4c sql 57 array.sgml:286
+SELECT schedule[:2][2:] FROM sal_emp WHERE name = 'Bill';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex bdede7e055b7d858
+@745732c9637dd672 sql 125 array.sgml:288
+schedule
+------------------------
+ {{lunch},{presentation}}
+(1 row)
+SELECT schedule[:][1:1] FROM sal_emp WHERE name = 'Bill';
+=err 42601 1 syntax error at or near "schedule"
+~by pg
+~lex 4d3cbdd702689026
+~src scanner_yyerror
+@a212ebba7effa6c6 sql 62 array.sgml:329
+SELECT array_dims(schedule) FROM sal_emp WHERE name = 'Carol';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 7480ebe15e71115f
+@c77900df7fb87bbe sql 43 array.sgml:331
+array_dims
+------------
+ [1:2][1:2]
+(1 row)
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex 555df1703d21bfaf
+~src scanner_yyerror
+@1ed2243d996e00a5 sql 66 array.sgml:345
+SELECT array_upper(schedule, 1) FROM sal_emp WHERE name = 'Carol';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 03c8456570aee719
+@672310c53cda4fb6 sql 46 array.sgml:347
+array_upper
+-------------
+           2
+(1 row)
+=err 42601 1 syntax error at or near "array_upper"
+~by pg
+~lex c7def84bbb80db65
+~src scanner_yyerror
+@c96d436b38ed3f95 sql 67 array.sgml:357
+SELECT array_length(schedule, 1) FROM sal_emp WHERE name = 'Carol';
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 2ef455808aac6870
+@fba61eebc2672621 sql 49 array.sgml:359
+array_length
+--------------
+            2
+(1 row)
+=err 42601 1 syntax error at or near "array_length"
+~by pg
+~lex dbbac073bdb3ea45
+~src scanner_yyerror
+@92d0bada3d79d68e sql 63 array.sgml:370
+SELECT cardinality(schedule) FROM sal_emp WHERE name = 'Carol';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 9e373d3f71217f71
+@6e58d7213a87458c sql 46 array.sgml:372
+cardinality
+-------------
+           4
+(1 row)
+=err 42601 1 syntax error at or near "cardinality"
+~by pg
+~lex 94f4c263f7fd7066
+~src scanner_yyerror
+@4d530699e246d6b9 sql 89 array.sgml:392
+UPDATE sal_emp SET pay_by_quarter = '{25000,25000,27000,27000}'
+    WHERE name = 'Carol';
+=ok
+~by pg
+~stmts UPDATE|0|88
+~lex 410682a39c33e9d5
+@c71d576f53ee4177 sql 92 array.sgml:399
+UPDATE sal_emp SET pay_by_quarter = ARRAY[25000,25000,27000,27000]
+    WHERE name = 'Carol';
+=ok
+~by pg
+~stmts UPDATE|0|91
+~lex f4e63b311219072b
+@357daaa2daec96a2 sql 69 array.sgml:406
+UPDATE sal_emp SET pay_by_quarter[4] = 15000
+    WHERE name = 'Bill';
+=ok
+~by pg
+~stmts UPDATE|0|68
+~lex cb806fbaebe89230
+@0ea0d7b106a52bdb sql 82 array.sgml:413
+UPDATE sal_emp SET pay_by_quarter[1:2] = '{27000,27000}'
+    WHERE name = 'Carol';
+=ok
+~by pg
+~stmts UPDATE|0|81
+~lex b2f052b8f3591524
+@410713d48707ed87 sql 32 array.sgml:444
+SELECT ARRAY[1,2] || ARRAY[3,4];
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 07f598602d20abc1
+@30e497c36cc25eee sql 80 array.sgml:445
+?column?
+-----------
+ {1,2,3,4}
+(1 row)
+SELECT ARRAY[5,6] || ARRAY[[1,2],[3,4]];
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 3d68b322d5d54303
+~src scanner_yyerror
+@927a776c6d78d9f8 sql 59 array.sgml:451
+?column?
+---------------------
+ {{5,6},{1,2},{3,4}}
+(1 row)
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 8bcf960332bb07df
+~src scanner_yyerror
+@950c194c387539cd sql 45 array.sgml:470
+SELECT array_dims(1 || '[0:1]={2,3}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 08e8bf5d4ba477fa
+@e82068e4249d6380 sql 74 array.sgml:471
+array_dims
+------------
+ [0:2]
+(1 row)
+SELECT array_dims(ARRAY[1,2] || 3);
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex 1ca87a6b7e137b5b
+~src scanner_yyerror
+@3a55e32e6e32e684 sql 38 array.sgml:477
+array_dims
+------------
+ [1:3]
+(1 row)
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex c8649cef19c2c1d4
+~src scanner_yyerror
+@c638327df0b71c53 sql 46 array.sgml:490
+SELECT array_dims(ARRAY[1,2] || ARRAY[3,4,5]);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex bb7fc1e2fa85d96d
+@8f6802166d08dff8 sql 105 array.sgml:491
+array_dims
+------------
+ [1:5]
+(1 row)
+SELECT array_dims(ARRAY[[1,2],[3,4]] || ARRAY[[5,6],[7,8],[9,0]]);
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex 0ede9fe96b3495f7
+~src scanner_yyerror
+@106f2f2b0855d998 sql 43 array.sgml:497
+array_dims
+------------
+ [1:5][1:2]
+(1 row)
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex a2f16d2c065878d6
+~src scanner_yyerror
+@614664ccb4ba7fdf sql 52 array.sgml:511
+SELECT array_dims(ARRAY[1,2] || ARRAY[[3,4],[5,6]]);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 06eaad3e48ac71bb
+@d74c9680862d769f sql 43 array.sgml:512
+array_dims
+------------
+ [1:3][1:2]
+(1 row)
+=err 42601 1 syntax error at or near "array_dims"
+~by pg
+~lex d01c093efe34f0ab
+~src scanner_yyerror
+@e22b702f4080e33f sql 36 array.sgml:527
+SELECT array_prepend(1, ARRAY[2,3]);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 1dca74c05edc5f5c
+@2fabbe2c296f3f03 sql 82 array.sgml:528
+array_prepend
+---------------
+ {1,2,3}
+(1 row)
+SELECT array_append(ARRAY[1,2], 3);
+=err 42601 1 syntax error at or near "array_prepend"
+~by pg
+~lex 33d6e383740dcff2
+~src scanner_yyerror
+@32b8bce5af85ecf6 sql 86 array.sgml:534
+array_append
+--------------
+ {1,2,3}
+(1 row)
+SELECT array_cat(ARRAY[1,2], ARRAY[3,4]);
+=err 42601 1 syntax error at or near "array_append"
+~by pg
+~lex 99e15ed185a1d53c
+~src scanner_yyerror
+@ba4d2b33ace12a5c sql 90 array.sgml:540
+array_cat
+-----------
+ {1,2,3,4}
+(1 row)
+SELECT array_cat(ARRAY[[1,2],[3,4]], ARRAY[5,6]);
+=err 42601 1 syntax error at or near "array_cat"
+~by pg
+~lex 45638cdc933af31a
+~src scanner_yyerror
+@8f129a23d9785143 sql 110 array.sgml:546
+array_cat
+---------------------
+ {{1,2},{3,4},{5,6}}
+(1 row)
+SELECT array_cat(ARRAY[5,6], ARRAY[[1,2],[3,4]]);
+=err 42601 1 syntax error at or near "array_cat"
+~by pg
+~lex 245f9bbb85bc2121
+~src scanner_yyerror
+@442a42cd59c87354 sql 52 array.sgml:552
+array_cat
+---------------------
+ {{5,6},{1,2},{3,4}}
+=err 42601 1 syntax error at or near "array_cat"
+~by pg
+~lex d403a9d12f4bde83
+~src scanner_yyerror
+@51d3fc029c69dbf1 sql 31 array.sgml:566
+SELECT ARRAY[1, 2] || '{3, 4}';
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 76a219f21e94bf4c
+@3a68d22ec67db7ad sql 58 array.sgml:567
+?column?
+-----------
+ {1,2,3,4}
+SELECT ARRAY[1, 2] || '7';
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex f53cd5e4df0c3f5e
+~src scanner_yyerror
+@21a877f88d1cfe04 sql 64 array.sgml:572
+ERROR:  malformed array literal: "7"
+SELECT ARRAY[1, 2] || NULL;
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex cf676ca94a49d533
+~src scanner_yyerror
+@04201a3d63a2f0f8 sql 74 array.sgml:575
+?column?
+----------
+ {1,2}
+(1 row)
+SELECT array_append(ARRAY[1, 2], NULL);
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 419cd3793cccfdd7
+~src scanner_yyerror
+@15384ee2d9c65d0a sql 39 array.sgml:581
+array_append
+--------------
+ {1,2,NULL}
+=err 42601 1 syntax error at or near "array_append"
+~by pg
+~lex 012b1f5e64eda47c
+~src scanner_yyerror
+@2676f6feda4f07ce sql 225 array.sgml:612
+SELECT * FROM sal_emp WHERE pay_by_quarter[1] = 10000 OR
+                            pay_by_quarter[2] = 10000 OR
+                            pay_by_quarter[3] = 10000 OR
+                            pay_by_quarter[4] = 10000;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex 966bc42ec747adab
+@e9631728685bb360 sql 57 array.sgml:624
+SELECT * FROM sal_emp WHERE 10000 = ANY (pay_by_quarter);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 006832cd097efca2
+@cbe2c68b8a562baf sql 57 array.sgml:631
+SELECT * FROM sal_emp WHERE 10000 = ALL (pay_by_quarter);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4dc51b9c0507150c
+@5c690e7de6718c07 sql 156 array.sgml:641
+SELECT * FROM
+   (SELECT pay_by_quarter,
+           generate_subscripts(pay_by_quarter, 1) AS s
+      FROM sal_emp) AS foo
+ WHERE pay_by_quarter[s] = 10000;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 66dddbf2cd6f89c3
+@cb566151200f2e30 sql 59 array.sgml:657
+SELECT * FROM sal_emp WHERE pay_by_quarter && ARRAY[10000];
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex afc436c6688c687b
+@0c2f42784085cf6d sql 113 array.sgml:673
+array_position
+----------------
+              2
+(1 row)
+SELECT array_positions(ARRAY[1, 4, 3, 1, 3, 4, 2, 1], 1);
+=err 42601 1 syntax error at or near "array_position"
+~by pg
+~lex 4bcf4c9889264f31
+~src scanner_yyerror
+@3b904224c2a3de79 sql 50 array.sgml:679
+array_positions
+-----------------
+ {1,4,8}
+(1 row)
+=err 42601 1 syntax error at or near "array_positions"
+~by pg
+~lex cc5382f7a3f42e27
+~src scanner_yyerror
+@b24f8cb4c9f61099 sql 120 array.sgml:743
+SELECT f1[1][-2][3] AS e1, f1[1][-1][5] AS e2
+ FROM (SELECT '[1:1][-2:-1][3:5]={{{1,2,3},{4,5,6}}}'::int[] AS f1) AS ss;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex c6accbad39adc2be
+@3cd98329bd78c95d sql 34 array.sgml:746
+e1 | e2
+----+----
+  1 |  6
+(1 row)
+=err 42601 1 syntax error at or near "e1"
+~by pg
+~lex efa345cb33a77f03
+~src scanner_yyerror

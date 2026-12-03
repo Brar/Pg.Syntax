@@ -1,0 +1,1156 @@
+#pgo v1 source=capture:pg_regress/select_parallel
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c5af95ed9cc837df sql 34 top:1
+select pg_stat_force_next_flush();
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7696d1e9dd6d5648
+@d53be76fff7ce278 sql 202 top:2
+select parallel_workers_to_launch as parallel_workers_to_launch_before,
+       parallel_workers_launched as parallel_workers_launched_before
+  from pg_stat_database
+  where datname = current_database() 
+=ok
+~by pg
+~stmts SELECT|0|202
+~lex 069d91a06daf0935
+@0b27b875ee12aa16 sql 123 top:3
+create function sp_parallel_restricted(int) returns int as
+  $$begin return $1; end$$ language plpgsql parallel restricted;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|122
+~lex 9710403cf7d4ef60
+@52134e72a73b23af sql 65 top:9
+explain (costs off)
+  select round(avg(aa)), sum(aa) from a_star;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex f66c0bce9afc8ac4
+@d0224b8010444f6a sql 46 top:10
+select round(avg(aa)), sum(aa) from a_star a1;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 8354d54596b063f0
+@b88783bedeae5997 sql 46 top:11
+alter table c_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 3a76f05350a2ff60
+@58cff9128f9f253c sql 46 top:12
+alter table d_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex b1673cd09f9d724b
+@060c0155ccad2413 sql 46 top:14
+select round(avg(aa)), sum(aa) from a_star a2;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 24fb9be63a0c2aab
+@e2a97e94d8404579 sql 46 top:15
+alter table a_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 012937e06a134fe3
+@9584861a317bc2dc sql 46 top:16
+alter table b_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 8383088acf220752
+@fc72d569491d43f2 sql 46 top:17
+alter table e_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 0624e3e7691d1286
+@8cf0c7ad92730f0c sql 46 top:18
+alter table f_star set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 5fd8a04b2cac9ab7
+@f0b07ed3cd1dd351 sql 46 top:20
+select round(avg(aa)), sum(aa) from a_star a3;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex b59e34b3cfda64ff
+@48509ab60396cb0e sql 44 top:21
+alter table a_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 86e4b6a7d81ce7ce
+@545bb3f0db2dc6d7 sql 44 top:22
+alter table b_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 00d09de4e04bc089
+@8f3af51d849e5b28 sql 44 top:23
+alter table c_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 7c162213bff5d350
+@54a3acc634475e98 sql 44 top:24
+alter table d_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex c26342c71cb0eb11
+@dc2a789ca0692ebd sql 44 top:25
+alter table e_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 46f97ff97666a7f8
+@d205d1489e5b0db2 sql 44 top:26
+alter table f_star reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex a8de7aad0709a67c
+@db2425ec674cd455 sql 34 top:27
+set enable_parallel_append to off;
+=ok
+~by pg
+~stmts SET|0|33
+~lex 6c44c562fa1ec799
+@bc3324b55aed61d6 sql 46 top:29
+select round(avg(aa)), sum(aa) from a_star a4;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 5dd334ed8520ef04
+@0ed962dc7ac48115 sql 133 top:31
+create function sp_test_func() returns setof text as
+$$ select 'foo'::varchar union all select 'bar'::varchar $$
+language sql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex e177fe1261f70c4f
+@c641e42f9a7cbcbc sql 55 nested:32
+ select 'foo'::varchar union all select 'bar'::varchar 
+=ok
+~by pg
+~stmts SELECT|1|55
+~lex 7a0dde24c69659d1
+@b7444d43528459df sql 33 top:33
+select sp_test_func() order by 1;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex aad86d36231f5cf1
+@55a5d7a0779efada sql 62 top:35
+create table part_pa_test(a int, b int) partition by range(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex f3c38d45c304aa48
+@b4ca1bd482c80088 sql 89 top:36
+create table part_pa_test_p1 partition of part_pa_test for values from (minvalue) to (0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex e1e6ee6053bbc3f1
+@39b3bce93d56e5ff sql 89 top:37
+create table part_pa_test_p2 partition of part_pa_test for values from (0) to (maxvalue);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 8660f59694719ac4
+@847a94a5d26020dc sql 122 top:38
+explain (costs off)
+	select (select max((select pa1.b from part_pa_test pa1 where pa1.a = pa2.a)))
+	from part_pa_test pa2;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 90dcb2ec4cf461c5
+@80884f329943de4d sql 24 top:39
+drop table part_pa_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex c6ca493b87752218
+@049264fdc59209b0 sql 75 top:41
+explain (costs off)
+  select count(*) from tenk1 where stringu1 = 'GRAAAA';
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex e530a2d20e5efed0
+@e747adcd1e66f803 sql 53 top:42
+select count(*) from tenk1 where stringu1 = 'GRAAAA';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c2c69110863fef72
+@a9bf1115e4323df3 sql 29 top:43
+set max_parallel_workers = 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex bd2ba87ae9154221
+@82583709e5061820 sql 27 top:46
+reset max_parallel_workers;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 530aaeb67b6ce065
+@37b70b9438f3c99d sql 45 top:48
+alter table tenk1 set (parallel_workers = 4);
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex ad1b7124212d339e
+@f3946a06280c8035 sql 118 top:49
+explain (verbose, costs off)
+select sp_parallel_restricted(unique1) from tenk1
+  where stringu1 = 'GRAAAA' order by 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex c6b06e01c1a55a64
+@12f1032458c46494 sql 82 top:50
+explain (costs off)
+	select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex ba68a96641fb712f
+@d80a83ffde60da1a sql 61 top:51
+select length(stringu1) from tenk1 group by length(stringu1);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e42855fb2614b351
+@c9cd63195d93ba77 sql 94 top:52
+explain (costs off)
+	select stringu1, count(*) from tenk1 group by stringu1 order by stringu1;
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex cd48a95da4e51d33
+@4340243ecd81b32a sql 120 top:53
+explain (costs off)
+	select  sum(sp_parallel_restricted(unique1)) from tenk1
+	group by(sp_parallel_restricted(unique1));
+=ok
+~by pg
+~stmts EXPLAIN|0|119
+~lex eba271bf01cf1837
+@8e6b8f1bd3464129 sql 87 top:54
+prepare tenk1_count(integer) As select  count((unique1)) from tenk1 where hundred > $1;
+=ok
+~by pg
+~stmts PREPARE|0|86
+~lex a08e406ecd71d7fc
+@d95d5e37fa109802 sql 43 top:55
+explain (costs off) execute tenk1_count(1);
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex 4f2a6d49c1d6c014
+@f840f9ab0d686a2d sql 23 top:56
+execute tenk1_count(1);
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex a06331c67c2fe293
+@ffc7fd95e4377d24 sql 23 top:57
+deallocate tenk1_count;
+=ok
+~by pg
+~stmts DEALLOCATE|0|22
+~lex 0a53770a09457ec6
+@c5742e0f6214a329 sql 45 top:58
+alter table tenk2 set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 6c545fbebf840f9d
+@192f7bb913553a23 sql 133 top:59
+explain (costs off)
+	select count(*) from tenk1 where (two, four) not in
+	(select hundred, thousand from tenk2 where thousand > 100);
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 92ebb38dff536aff 857c073b5d86858f
+@973ac243763062cd sql 112 top:60
+select count(*) from tenk1 where (two, four) not in
+	(select hundred, thousand from tenk2 where thousand > 100);
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 867efd661269c7ec 481c58f9ec11ae9a
+@b9b816d2caeb23cc sql 109 top:61
+explain (costs off)
+	select * from tenk1 where (unique1 + random())::integer not in
+	(select ten from tenk2);
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 60350e707f13902d 0e2ab02fdfcc2782
+@14aa7756c82cfbd4 sql 43 top:62
+alter table tenk2 reset (parallel_workers);
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex a3f32a6216265ea5
+@ff5d42dd332d7515 sql 45 top:66
+alter table tenk2 set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 938c22dc7ec78b81
+@2a6ebc4365bc0746 sql 117 top:67
+explain (costs off)
+	select count(*) from tenk1
+        where tenk1.unique1 = (Select max(tenk2.unique1) from tenk2);
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 6341a3d586ab6c30
+@7189656b3f87cd82 sql 92 top:68
+select count(*) from tenk1
+    where tenk1.unique1 = (Select max(tenk2.unique1) from tenk2);
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex b48c7371c925a51f
+@99388a6ea05be2cc sql 25 top:75
+set random_page_cost = 2;
+=ok
+~by pg
+~stmts SET|0|24
+~lex d0be895be8ece371
+@8293bd163cbe205e sql 75 top:76
+explain (costs off)
+	select  count((unique1)) from tenk1 where hundred > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex 51d3e366fe465f70
+@b02220f7bf40a194 sql 54 top:77
+select  count((unique1)) from tenk1 where hundred > 1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex bf86bfcbba27c354
+@576a38295f70a778 sql 145 top:78
+explain (costs off)
+  select count((unique1)) from tenk1
+  where hundred = any ((select array_agg(i) from generate_series(1, 100, 15) i)::int[]);
+=ok
+~by pg
+~stmts EXPLAIN|0|144
+~lex f4bae10729951575
+@b0160afe5360008b sql 121 top:79
+select count((unique1)) from tenk1
+where hundred = any ((select array_agg(i) from generate_series(1, 100, 15) i)::int[]);
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 8c98decb6ef9a629
+@44a85e4067976427 sql 69 top:80
+explain (costs off)
+	select  count(*) from tenk1 where thousand > 95;
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 94a645e8a2093bdf
+@db20904eb1da0bec sql 48 top:81
+select  count(*) from tenk1 where thousand > 95;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 94c4b511b1d7acae
+@2d81e100a981c7f3 sql 28 top:82
+set enable_material = false;
+=ok
+~by pg
+~stmts SET|0|27
+~lex c09129ef28bc1dbd
+@937a4bf60b03ec62 sql 140 top:83
+explain (costs off)
+select * from
+  (select count(unique1) from tenk1 where hundred > 10) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex c745cec0c1bb98ef
+@28371441dad2e7c0 sql 120 top:84
+select * from
+  (select count(unique1) from tenk1 where hundred > 10) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 362a7c6f9dcd5f3b
+@5c5bff77e6d901ea sql 135 top:85
+explain (costs off)
+select * from
+  (select count(*) from tenk1 where thousand > 99) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 50e5b7b050010fab
+@94194fb37e1c349d sql 115 top:86
+select * from
+  (select count(*) from tenk1 where thousand > 99) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 202ba528e395671b
+@fb5a2eff80c3e6b8 sql 32 top:88
+set enable_indexonlyscan to off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 7eb329e37ca14f35
+@5bbfca0a9e369039 sql 28 top:89
+set enable_indexscan to off;
+=ok
+~by pg
+~stmts SET|0|27
+~lex f60370b0897f97f3
+@c78db468070f8130 sql 45 top:90
+alter table tenk1 set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 23cf7c0056a3f623
+@b95f133347d94627 sql 45 top:91
+alter table tenk2 set (parallel_workers = 1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 5d64a254b613924a
+@e43253bb51dcf9f6 sql 180 top:92
+explain (costs off)
+select count(*) from tenk1
+  left join (select tenk2.unique1 from tenk2 order by 1 limit 1000) ss
+  on tenk1.unique1 < ss.unique1 + 1
+  where tenk1.unique1 < 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|179
+~lex 3899bed114d3604b
+@a7a632b352a8d844 sql 160 top:93
+select count(*) from tenk1
+  left join (select tenk2.unique1 from tenk2 order by 1 limit 1000) ss
+  on tenk1.unique1 < ss.unique1 + 1
+  where tenk1.unique1 < 2;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex d1e2632a7889b64b
+@8b36866a872a550c sql 22 top:96
+reset enable_material;
+=ok
+~by pg
+~stmts RESET|0|21
+~lex c60cc2bd2c7abd70
+@d7502200ed09670e sql 27 top:104
+set enable_material to off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 3ec65553a4684952
+@963fd48a3984af96 sql 99 top:105
+DO $$
+BEGIN
+ SET effective_io_concurrency = 50;
+EXCEPTION WHEN invalid_parameter_value THEN
+END $$;
+=ok
+~by pg
+~stmts DO|0|98
+~lex 819ec7c5d88cea65
+@33e536ebd8f0a826 sql 33 nested:106
+SET effective_io_concurrency = 50
+=ok
+~by pg
+~stmts SET|0|33
+~lex 96074030869f430b
+@e20dacac8d006765 sql 100 top:109
+explain (costs off)
+	select count(*) from tenk1, tenk2 where tenk1.hundred > 1 and tenk2.thousand=0;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 8ad86573916ec8a9
+@6f5deb74cb7f60df sql 79 top:110
+select count(*) from tenk1, tenk2 where tenk1.hundred > 1 and tenk2.thousand=0;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex e5474ba77164cac0
+@46cf23d5cb07d489 sql 40 top:111
+create table bmscantest (a int, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 983a7b03d9e30e8b
+@cef45499d0253e80 sql 133 top:112
+insert into bmscantest select r, 'fooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo' FROM generate_series(1,100000) r;
+=ok
+~by pg
+~stmts INSERT|0|132
+~lex 9dc0a2f51c5d42b2
+@a6ad7e2f77e0783c sql 39 top:113
+create index i_bmtest ON bmscantest(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|38
+~lex 28e2f2aedd4328bb
+@b087bf8648c15348 sql 42 top:114
+select count(*) from bmscantest where a>1;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c6252c9043867235
+@0afacc4cd2ba2f92 sql 157 top:117
+explain (analyze, timing off, summary off, costs off, buffers off)
+   select count(*) from tenk1, tenk2 where tenk1.hundred > 1
+        and tenk2.thousand=0;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex 93139b82768914d7
+@96d2f6c98edeca23 sql 465 top:120
+create function explain_parallel_sort_stats() returns setof text
+language plpgsql as
+$$
+declare ln text;
+begin
+    for ln in
+        explain (analyze, timing off, summary off, costs off, buffers off)
+          select * from
+          (select ten from tenk1 where ten < 100 order by ten) ss
+          right join (values (1),(2),(3)) v(x) on true
+    loop
+        ln := regexp_replace(ln, 'Memory: \S*',  'Memory: xxx');
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|464
+~lex 9d35d419e76fccb3
+@87975373b13cf26c sql 211 nested:122
+explain (analyze, timing off, summary off, costs off, buffers off)
+          select * from
+          (select ten from tenk1 where ten < 100 order by ten) ss
+          right join (values (1),(2),(3)) v(x) on true
+=ok
+~by pg
+~stmts EXPLAIN|0|211
+~lex 55812989d7533214
+@7302fe165aa67860 assign1 55 nested:123
+ln := regexp_replace(ln, 'Memory: \S*',  'Memory: xxx')
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 96c06089b1d42c53
+@2cfce1184684e85f sql 44 top:124
+select * from explain_parallel_sort_stats();
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 890d1ddf84f8435f
+@ff9e1fc8a1635ac8 sql 31 top:131
+reset effective_io_concurrency;
+=ok
+~by pg
+~stmts RESET|0|30
+~lex 3bf761ba75d2c852
+@53fe6f572b76c311 sql 22 top:132
+drop table bmscantest;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex d45debce7af9953b
+@d2105fb2c398a81f sql 44 top:133
+drop function explain_parallel_sort_stats();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|43
+~lex 6f1e901ec70517f7
+@4753972b58dc0325 sql 92 top:136
+explain (costs off)
+	select  count(*) from tenk1, tenk2 where tenk1.unique1 = tenk2.unique1;
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 177650f174016bb9
+@feac023dadfab572 sql 71 top:137
+select  count(*) from tenk1, tenk2 where tenk1.unique1 = tenk2.unique1;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 4fe9ef47933e4e45
+@c110f756ab4d858d sql 75 top:141
+explain (costs off)
+select * from tenk1 t1, tenk2 t2 where t1.two > t2.two;
+=ok
+~by pg
+~stmts EXPLAIN|0|74
+~lex f63fb41529928fb3
+@b9c25caf952d1587 sql 161 top:142
+explain (costs off)
+select * from tenk1 t1
+    left join lateral
+      (select t1.unique1 as x, * from tenk2 t2 order by 1) t2
+    on true
+where t1.two > t2.two;
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 71c5a91cdf5eab67
+@b15453d3cdc00580 sql 66 top:145
+explain (costs off)
+   select count(*) from tenk1 group by twenty;
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex cf6bd7d5ffd55c45
+@3083dfef53a0766f sql 43 top:146
+select count(*) from tenk1 group by twenty;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex deda9c92beec1ade
+@61bbd5328b0175bb sql 138 top:147
+create function sp_simple_func(var1 integer) returns integer
+as $$
+begin
+        return var1 + 10;
+end;
+$$ language plpgsql PARALLEL SAFE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|137
+~lex c3b98be931066395
+@1fd0c7e8571fbe39 expr 9 nested:148
+var1 + 10
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 4b91a953d33e09e2
+@db90a70cdaf84659 sql 105 top:149
+explain (costs off, verbose)
+    select ten, sp_simple_func(ten) from tenk1 where ten < 100 order by ten;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex e4d3ffc5ca7d907c
+@99227361495fb9de sql 38 top:150
+drop function sp_simple_func(integer);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex b9edf5c50d8f0521
+@c07c27427ecb02b9 sql 88 top:151
+explain (costs off)
+   select count(*), generate_series(1,2) from tenk1 group by twenty;
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 0ece69a231355338
+@17dad33c255cdd95 sql 65 top:152
+select count(*), generate_series(1,2) from tenk1 group by twenty;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 9a14d5d425be0b7c
+@25823e385dea46a1 sql 167 top:158
+explain (costs off)
+select * from
+  (select string4, count(unique2)
+   from tenk1 group by string4 order by string4) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 9d5ea27e0b42bfec
+@d827b0b789f303ce sql 147 top:159
+select * from
+  (select string4, count(unique2)
+   from tenk1 group by string4 order by string4) ss
+  right join (values (1),(2),(3)) v(x) on true;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 216977c6eb2ac24c
+@5d34a65ed7ded2a9 sql 57 top:162
+explain (costs off)
+select avg(unique1::int8) from tenk1;
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex 6fd4293b77ef8cae
+@03603260b138d43c sql 37 top:163
+select avg(unique1::int8) from tenk1;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex fba8f111eb3cd5a0
+@e34b6092609fca5a sql 77 top:164
+explain (costs off)
+  select fivethous from tenk1 order by fivethous limit 4;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex f56b0395d39bc6f1
+@a9b3f0b6d7d4c137 sql 55 top:165
+select fivethous from tenk1 order by fivethous limit 4;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a7476a4e5c1b21c9
+@327f863440e91401 sql 74 top:167
+explain (costs off)
+   select string4 from tenk1 order by string4 limit 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex cb68d302f96de4a0
+@125b2172e12c488a sql 51 top:168
+select string4 from tenk1 order by string4 limit 5;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f5726ef7d76c5352
+@3bd5caf745fd68ad sql 130 top:174
+create function parallel_safe_volatile(a int) returns int as
+  $$ begin return a; end; $$ parallel safe volatile language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|129
+~lex 64f7a5147c37024a
+@96b5a404866a2b97 sql 112 top:175
+explain (costs off)
+select * from tenk1 where four = 2
+order by four, hundred, parallel_safe_volatile(thousand);
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 1d1551c1adbaf8d6
+@93f22502e9692f00 sql 92 top:181
+explain (costs off)
+select count(*) from tenk1
+group by twenty, parallel_safe_volatile(two);
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 6ac35941fa292778
+@7cacf0b01c4b6448 sql 42 top:182
+drop function parallel_safe_volatile(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|41
+~lex 31e86852fdc2e400
+@89589f44fabcb605 sql 35 top:184
+SET LOCAL debug_parallel_query = 1;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 20a07a892e2e34f1
+@f503dd6106a08272 sql 73 top:185
+explain (costs off)
+  select stringu1::int2 from tenk1 where unique1 = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex e522f8920e996d8b
+@6092398b00d25a1e sql 31 top:186
+ROLLBACK TO SAVEPOINT settings;
+=ok
+~by pg
+~stmts ROLLBACK|0|30
+~lex bfbf9d345fb15c37
+@52c800f1966248e5 sql 306 top:187
+CREATE FUNCTION make_record(n int)
+  RETURNS RECORD LANGUAGE plpgsql PARALLEL SAFE AS
+$$
+BEGIN
+  RETURN CASE n
+           WHEN 1 THEN ROW(1)
+           WHEN 2 THEN ROW(1, 2)
+           WHEN 3 THEN ROW(1, 2, 3)
+           WHEN 4 THEN ROW(1, 2, 3, 4)
+           ELSE ROW(1, 2, 3, 4, 5)
+         END;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|305
+~lex fa9a9cec6c41e3df
+@6339b2e5f0f0f1ba expr 192 nested:188
+CASE n
+           WHEN 1 THEN ROW(1)
+           WHEN 2 THEN ROW(1, 2)
+           WHEN 3 THEN ROW(1, 2, 3)
+           WHEN 4 THEN ROW(1, 2, 3, 4)
+           ELSE ROW(1, 2, 3, 4, 5)
+         END
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex d9bb7d6a96d9437c
+@ff0787b2bb5953b6 sql 74 top:191
+SELECT make_record(x) FROM (SELECT generate_series(1, 5) x) ss ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex b1bede9f8a199d00
+@1d3fdd74aefe0b90 sql 33 top:193
+DROP function make_record(n int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 2eb20d9724fb25d1
+@8368b5be544410e0 sql 44 top:194
+drop role if exists regress_parallel_worker;
+=ok
+~by pg
+~stmts DROP ROLE|0|43
+~lex 91d081b6d8e6d1f9
+@353656e9ece6a4e2 sql 36 top:195
+create role regress_parallel_worker;
+=ok
+~by pg
+~stmts CREATE ROLE|0|35
+~lex 5d0bb005719241fb
+@b6fc55729dda72af sql 33 top:196
+set role regress_parallel_worker;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 0118b5dc625cc7f2
+@fbca3a5933ff5939 sql 34 top:198
+drop role regress_parallel_worker;
+=ok
+~by pg
+~stmts DROP ROLE|0|33
+~lex 56e42aee15f23861
+@c6baae6589a99cda sql 29 top:199
+set debug_parallel_query = 1;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 9bf0d75b493a0c89
+@f5dc91e4cd4751bd sql 27 top:200
+select count(*) from tenk1;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex dcd231b8d1087139
+@b85522d4ccfab5a4 sql 139 top:203
+explain (costs off, verbose)
+  select count(*) from tenk1 a where (unique1, two) in
+    (select unique1, row_number() over() from tenk1 b);
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 73066086d5195c51
+@73b470cea28137f6 sql 123 top:204
+explain (costs off)
+  select * from tenk1 a where two in
+    (select two from tenk1 b where stringu1 like '%AAAA' limit 3);
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex 8579431dcf49da26
+@b2aaf7db965751ad sql 87 top:207
+EXPLAIN (analyze, timing off, summary off, costs off, buffers off) SELECT * FROM tenk1;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex d68584c4033461b4
+@30d04ef757c63a9d sql 77 top:211
+select (stringu1 || repeat('abcd', 5000))::int2 from tenk1 where unique1 = 1;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex dbd0b473eba46843
+@f5fc09be7a527ef4 sql 35 top:214
+SET LOCAL parallel_setup_cost = 10;
+=ok
+~by pg
+~stmts SET|0|34
+~lex dc49ec0b5acdf033
+@bef38759b8f00827 sql 144 top:215
+EXPLAIN (COSTS OFF)
+SELECT unique1 FROM tenk1 WHERE fivethous = tenthous + 1
+UNION ALL
+SELECT unique1 FROM tenk1 WHERE fivethous = tenthous + 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex e69a5da8c8b59092
+@0b31d4e8cbe5ec8f sql 243 top:217
+EXPLAIN (COSTS OFF)
+SELECT unique1 FROM tenk1 WHERE fivethous =
+	(SELECT unique1 FROM tenk1 WHERE fivethous = 1 LIMIT 1)
+UNION ALL
+SELECT unique1 FROM tenk1 WHERE fivethous =
+	(SELECT unique2 FROM tenk1 WHERE fivethous = 1 LIMIT 1)
+ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|242
+~lex 99439a3dea61d81e
+@50144453babb7c6d sql 79 top:218
+SELECT * FROM information_schema.foreign_data_wrapper_options
+ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex d0dfbb4067c666f7
+@0d74f475888fbf16 sql 130 top:219
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT generate_series(1, two), array(select generate_series(1, two))
+  FROM tenk1 ORDER BY tenthous;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex c206cfd2fc5cca9a
+@f3796832d5516dea sql 135 top:220
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT unnest(ARRAY[]::integer[]) + 1 AS pathkey
+  FROM tenk1 t1 JOIN tenk1 t2 ON TRUE
+  ORDER BY pathkey;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex aa5156fafb2380f1
+@e82855347590943e sql 170 top:221
+CREATE FUNCTION make_some_array(int,int) returns int[] as
+$$declare x int[];
+  begin
+    x[1] := $1;
+    x[2] := $2;
+    return x;
+  end$$ language plpgsql parallel safe;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|169
+~lex 2f06dd6ff954a88d
+@ee200d680f365379 assign1 10 nested:224
+x[2] := $2
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 9eed60a4c9b60c06
+@c4bfe1828bc60dec sql 48 top:225
+CREATE TABLE fooarr(f1 text, f2 int[], f3 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 037fca862a54fb0c
+@c38d6160568c446a sql 50 top:226
+INSERT INTO fooarr VALUES('1', ARRAY[1,2], 'one');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 6ef1540816f30e30
+@72ea9836856a39c6 sql 77 top:227
+PREPARE pstmt(text, int[]) AS SELECT * FROM fooarr WHERE f1 = $1 AND f2 = $2;
+=ok
+~by pg
+~stmts PREPARE|0|76
+~lex 6b48a95a9aae691d
+@f9e726a793217fbd sql 61 top:228
+EXPLAIN (COSTS OFF) EXECUTE pstmt('1', make_some_array(1,2));
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex f95024c029b85167
+@896130af9349be3d sql 41 top:231
+EXECUTE pstmt('1', make_some_array(1,2));
+=ok
+~by pg
+~stmts EXECUTE|0|40
+~lex f02788b9875146a5
+@caa2bde4c76fd3a5 sql 17 top:232
+DEALLOCATE pstmt;
+=ok
+~by pg
+~stmts DEALLOCATE|0|16
+~lex afb8e65a757465f7
+@afb36abb14cecff7 sql 72 top:233
+CREATE VIEW tenk1_vw_sec WITH (security_barrier) AS SELECT * FROM tenk1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|71
+~lex 8b55d2bb7d94f962
+@d74a8f65588cea23 sql 111 top:234
+EXPLAIN (COSTS OFF)
+SELECT 1 FROM tenk1_vw_sec
+  WHERE (SELECT sum(f1) FROM int4_tbl WHERE f1 < unique1) < 100;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 26e12110868a6dc8
+@39b96941ab99ecda sql 50 top:238
+set session authorization regress_parallel_worker;
+=ok
+~by pg
+~stmts SET|0|49
+~lex c9cadfcb17b3aef2
+@feeb7c371092eb72 sql 48 top:239
+select current_setting('session_authorization');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex d9b9bba57a8696b7
+@acd37842d43a5fc0 sql 157 top:244
+create function set_and_report_role() returns text as
+  $$ select current_setting('role') $$ language sql parallel safe
+  set role = regress_parallel_worker;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|156
+~lex 877a334a2d9e9e8a
+@283e25fc83b4e412 sql 32 nested:245
+ select current_setting('role') 
+=ok
+~by pg
+~stmts SELECT|1|32
+~lex 92997fdd95c92316
+@f774ef725ecdc1b8 sql 141 top:246
+create function set_role_and_error(int) returns int as
+  $$ select 1 / $1 $$ language sql parallel safe
+  set role = regress_parallel_worker;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|140
+~lex e5f5888297b86511
+@ca940f5e8f788dd8 sql 15 nested:247
+ select 1 / $1 
+=ok
+~by pg
+~stmts SELECT|1|15
+~lex 36ccfca2e5e0c299
+@0f16642291dc4d59 sql 29 top:248
+set debug_parallel_query = 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 65c81b72582122ca
+@769e57dc8fa3a85d sql 29 top:249
+select set_and_report_role();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 04648e221e69347a
+@45d20d54c026f374 sql 29 top:251
+select set_role_and_error(0);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex d70987e653b1329e
+@3bbace0a330011d9 sql 36 top:257
+drop function set_and_report_role();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex 59cb95e318320c67
+@e8afc3ee2d3b25d1 sql 38 top:258
+drop function set_role_and_error(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex f249f82e37b4a105
+@1937e54dbd6d293f sql 149 top:261
+CREATE FUNCTION my_cmp (int4, int4)
+RETURNS int LANGUAGE sql AS
+$$
+	SELECT
+		CASE WHEN $1 < $2 THEN -1
+				WHEN $1 > $2 THEN  1
+				ELSE 0
+		END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex 0062f49d78cdb96c
+@25438b62ed760db8 sql 80 nested:262
+
+	SELECT
+		CASE WHEN $1 < $2 THEN -1
+				WHEN $1 > $2 THEN  1
+				ELSE 0
+		END;
+
+=ok
+~by pg
+~stmts SELECT|2|78
+~lex 275e42f15ba76fca
+@7e19e7fa9c21c592 sql 36 top:263
+CREATE TABLE parallel_hang (i int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex eba475d89597a230
+@e58a57305e572f7d sql 70 top:264
+INSERT INTO parallel_hang
+	(SELECT * FROM generate_series(1, 400) gs);
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 4d52366adb0c7359
+@d2b1b64040d0283c sql 237 top:265
+CREATE OPERATOR CLASS int4_custom_ops FOR TYPE int4 USING btree AS
+	OPERATOR 1 < (int4, int4), OPERATOR 2 <= (int4, int4),
+	OPERATOR 3 = (int4, int4), OPERATOR 4 >= (int4, int4),
+	OPERATOR 5 > (int4, int4), FUNCTION 1 my_cmp(int4, int4);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|236
+~lex a05760725f26191e
+@c5572571e1a9ccc7 sql 97 top:266
+CREATE UNIQUE INDEX parallel_hang_idx
+					ON parallel_hang
+					USING btree (i int4_custom_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|96
+~lex 874e8aca0f42530f
+@d53f225fc16b5b4e sql 54 top:269
+DELETE FROM parallel_hang WHERE 380 <= i AND i <= 420;
+=ok
+~by pg
+~stmts DELETE|0|53
+~lex a83cd63c7abb0233
+@d632fab128612554 sql 179 top:272
+select parallel_workers_to_launch > '153'  AS wrk_to_launch,
+       parallel_workers_launched > '153' AS wrk_launched
+  from pg_stat_database
+  where datname = current_database();
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex f601842c13b027e5

@@ -1,0 +1,430 @@
+#pgo v1 source=capture:pg_regress/tablesample
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@774bfb366fbb518c sql 71 top:1
+CREATE TABLE test_tablesample (id int, name text) WITH (fillfactor=10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 094cd9d0eba24a85
+@97a27ad4c089d340 sql 94 top:2
+INSERT INTO test_tablesample
+  SELECT i, repeat(i::text, 200) FROM generate_series(0, 9) s(i);
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex baf3c2a59964c157
+@0a900d95dcb72f45 sql 78 top:3
+SELECT t.id FROM test_tablesample AS t TABLESAMPLE SYSTEM (50) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 266aaf99aeadae0e
+@d2c55a404ea989a9 sql 77 top:4
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (100.0/11) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 984364ac6bb419f4
+@59a866e4e57ee967 sql 71 top:5
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (50) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 406696734805d59a
+@fb974209105d1a43 sql 74 top:6
+SELECT id FROM test_tablesample TABLESAMPLE BERNOULLI (50) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 7e2572984af5e9ae
+@8086441166be2f17 sql 75 top:7
+SELECT id FROM test_tablesample TABLESAMPLE BERNOULLI (5.5) REPEATABLE (0);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 81082d9c69b7cfe7
+@ccdc53ea2d00abef sql 63 top:8
+SELECT count(*) FROM test_tablesample TABLESAMPLE SYSTEM (100);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 80e4c3645478168e
+@37e9dc6d8a5f7406 sql 80 top:9
+SELECT count(*) FROM test_tablesample TABLESAMPLE SYSTEM (100) REPEATABLE (1+2);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 6743d9c3d405420a
+@ede8e805447683c7 sql 80 top:10
+SELECT count(*) FROM test_tablesample TABLESAMPLE SYSTEM (100) REPEATABLE (0.4);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 11d04b8ea090ea8b
+@1d631f05bce7aa07 sql 110 top:11
+CREATE VIEW test_tablesample_v1 AS
+  SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (10*2) REPEATABLE (2);
+=ok
+~by pg
+~stmts CREATE VIEW|0|109
+~lex d6864da07aaf39fd
+@6131ca6adbb2a8f0 sql 93 top:12
+CREATE VIEW test_tablesample_v2 AS
+  SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (99);
+=ok
+~by pg
+~stmts CREATE VIEW|0|92
+~lex b095a720fd63c439
+@21087c406b406a92 sql 324 top:13
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(test_tablesample_v1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|323
+~lex fdf7bef894dbac03
+@657dc550d0ca4d38 sql 648 top:14
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185387';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex ffc262d7ed36612d
+@f1d5da625257dd5b sql 702 top:15
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185387' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 179084a67d252371
+@09f7fa5baca4318f sql 93 top:16
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185387'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 7a85230e119fd4d1
+@b3b5e4406706bb82 sql 208 top:18
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185387' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 4e15a82d26c3230d
+@eb2fe57dc85d5580 sql 324 top:19
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(test_tablesample_v2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|323
+~lex ed3a11d8cf1af35f
+@ed5475867a54f47e sql 648 top:20
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185444';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 08814ed53cad1f2b
+@d7cd3782abb8de08 sql 702 top:21
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185444' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 7cb8b0edfe4106bc
+@71b78c5d57332641 sql 93 top:22
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('185444'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 9d0bdb50059843ae
+@e765e05d8e2430cd sql 208 top:23
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '185444' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex de7503aebb19eeb0
+@afe1050ee6df96c3 sql 115 top:25
+DECLARE tablesample_cur SCROLL CURSOR FOR
+  SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (50) REPEATABLE (0);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|114
+~lex 74a110d9ead97db7
+@fb7a99a9ddde67bb sql 33 top:26
+FETCH FIRST FROM tablesample_cur;
+=ok
+~by pg
+~stmts FETCH|0|32
+~lex 2a48f133c2b81c13
+@f4779c52543a78fe sql 32 top:27
+FETCH NEXT FROM tablesample_cur;
+=ok
+~by pg
+~stmts FETCH|0|31
+~lex 26be909eca7fe2bc
+@f4fd96d26102278a sql 22 top:39
+CLOSE tablesample_cur;
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|21
+~lex bc1ba566069c978b
+@b80223a4ae48d175 sql 93 top:41
+EXPLAIN (COSTS OFF)
+  SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (50) REPEATABLE (2);
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex ca04c9cc15f0ebc3
+@3749f6a37a981cc2 sql 56 top:42
+EXPLAIN (COSTS OFF)
+  SELECT * FROM test_tablesample_v1;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 802722da8c18c0f0
+@8cf0d2317c42835e sql 78 top:43
+explain (costs off)
+  select count(*) from person tablesample bernoulli (100);
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex e2a3c8de90db471e
+@f1722360c4e4f087 sql 56 top:44
+select count(*) from person tablesample bernoulli (100);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5ae8df9dbda0b73d
+@13f8cacd6a7c0753 sql 28 top:45
+select count(*) from person;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex fc64131229711026
+@e3155ae0fc65d7f0 sql 91 top:46
+SELECT count(*) FROM test_tablesample TABLESAMPLE bernoulli (('1'::text < '0'::text)::int);
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 270ae9ddd1981bdc
+@3a7c1d369ab5e7b8 sql 113 top:47
+select * from
+  (values (0),(100)) v(pct),
+  lateral (select count(*) from tenk1 tablesample bernoulli (pct)) ss;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex d1389ef60e87647b
+@3b363c746ab74cd7 sql 110 top:48
+select * from
+  (values (0),(100)) v(pct),
+  lateral (select count(*) from tenk1 tablesample system (pct)) ss;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 629527bc2a0a94d9
+@ffdb63e471595ae7 sql 159 top:49
+explain (costs off)
+select pct, count(unique1) from
+  (values (0),(100)) v(pct),
+  lateral (select * from tenk1 tablesample bernoulli (pct)) ss
+  group by pct;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 26a9b1d437a5fd43
+@6f509102d587ae90 sql 139 top:50
+select pct, count(unique1) from
+  (values (0),(100)) v(pct),
+  lateral (select * from tenk1 tablesample bernoulli (pct)) ss
+  group by pct;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 4e2fe79c0b86b5a6
+@ec2b74dcff787dc4 sql 136 top:51
+select pct, count(unique1) from
+  (values (0),(100)) v(pct),
+  lateral (select * from tenk1 tablesample system (pct)) ss
+  group by pct;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex a05a969e1e905d71
+@fc4e1f7e9939036c sql 212 top:52
+explain (costs off)
+select pct, count(unique1) from
+  ((values (0)) v(pct) full join (values (100)) w(pct) using (pct)),
+  lateral (select * from tenk1 tablesample bernoulli (pct)) ss
+  group by pct order by pct;
+=ok
+~by pg
+~stmts EXPLAIN|0|211
+~lex f98dcd2c20137ab8
+@02c17b66839288c5 sql 192 top:53
+select pct, count(unique1) from
+  ((values (0)) v(pct) full join (values (100)) w(pct) using (pct)),
+  lateral (select * from tenk1 tablesample bernoulli (pct)) ss
+  group by pct order by pct;
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex a0468ba3d0e22318
+@83a88b86db18ba76 sql 55 top:54
+SELECT id FROM test_tablesample TABLESAMPLE FOOBAR (1);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 8e3591490dae23df
+@549bf8158741365b sql 58 top:55
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (NULL);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex faffe89f55eaf66b
+@8d9ea68d684b8fd3 sql 74 top:56
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (50) REPEATABLE (NULL);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 24d15106ed1e9be9
+@bd77baab790eb2fe sql 59 top:57
+SELECT id FROM test_tablesample TABLESAMPLE BERNOULLI (-1);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 5e3a29a80e6519d9
+@1e3462a8795ff830 sql 60 top:58
+SELECT id FROM test_tablesample TABLESAMPLE BERNOULLI (200);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 2ee571db6bb022eb
+@693a2c66559a3936 sql 56 top:59
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (-1);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex a05114b2b1aec102
+@39aba476cbdf7fd7 sql 57 top:60
+SELECT id FROM test_tablesample TABLESAMPLE SYSTEM (200);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 7a90e0c74b8e0831
+@22dad93522bc14bc sql 61 top:61
+SELECT id FROM test_tablesample_v1 TABLESAMPLE BERNOULLI (1);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 4fe4cf5f0d7ee9c9
+@36a90daef25ac769 sql 42 top:62
+INSERT INTO test_tablesample_v1 VALUES(1);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 3ec8980f9c285313
+@a49a1ec6c7e74dfa sql 124 top:63
+WITH query_select AS (SELECT * FROM test_tablesample)
+SELECT * FROM query_select TABLESAMPLE BERNOULLI (5.5) REPEATABLE (1);
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex a3a757ffa3b67beb
+@71ace5f877f5d40a sql 80 top:64
+SELECT q.* FROM (SELECT * FROM test_tablesample) as q TABLESAMPLE BERNOULLI (5);
+=err 42601 55 syntax error at or near "TABLESAMPLE"
+~by pg
+~lex f682f420fb08dfac
+~src scanner_yyerror
+@6b922ea38f776b2b sql 57 top:65
+create table parted_sample (a int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 92e1082d53d7b166
+@37ca63ed5ae8d9e7 sql 74 top:66
+create table parted_sample_1 partition of parted_sample for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex c61ed86444979947
+@78dd28d254413a9b sql 74 top:67
+create table parted_sample_2 partition of parted_sample for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 1b7a3d7cf1ed9ea9
+@4f919b3d39692132 sql 78 top:68
+explain (costs off)
+  select * from parted_sample tablesample bernoulli (100);
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 4ed4c071055b30f0
+@8a48a3997cbc65d1 sql 59 top:69
+drop table parted_sample, parted_sample_1, parted_sample_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|58
+~lex b60ec7fcad363aa3

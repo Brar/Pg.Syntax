@@ -1,0 +1,210 @@
+#pgo v1 source=capture:pg_regress/namespace
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@9feb42dffb99bee9 sql 56 top:1
+SELECT pg_catalog.set_config('search_path', ' ', false);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex db908f6b49f025aa
+@a7c7fcc8f3ab72ce sql 245 top:2
+CREATE SCHEMA test_ns_schema_1
+       CREATE UNIQUE INDEX abc_a_idx ON abc (a)
+       CREATE VIEW abc_view AS
+              SELECT a+1 AS a, b+1 AS b FROM abc
+       CREATE TABLE abc (
+              a serial,
+              b int UNIQUE
+       );
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|244
+~lex c93b8e223109a44a
+@9ebef41a622ee4fe sql 26 top:3
+SET search_path to public;
+=ok
+~by pg
+~stmts SET|0|25
+~lex bc9fcf1dd8c6d916
+@d4fbb29c760d3c00 sql 44 top:5
+SET search_path to public, test_ns_schema_1;
+=ok
+~by pg
+~stmts SET|0|43
+~lex 4b4cb07a4500ae09
+@a2c734cad8b1c7f7 sql 80 top:6
+CREATE SCHEMA test_ns_schema_2
+       CREATE VIEW abc_view AS SELECT c FROM abc;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|79
+~lex 6f8d1c476f6d7201
+@87cda17a43e37800 sql 80 top:11
+CREATE SCHEMA test_ns_schema_2
+       CREATE VIEW abc_view AS SELECT a FROM abc;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|79
+~lex 7a4867f8feac7a51
+@ca0d54573796b6fd sql 37 top:15
+DROP SCHEMA test_ns_schema_2 CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|36
+~lex f398709a5667becf
+@2da59c4e3067d852 sql 121 top:16
+SELECT COUNT(*) FROM pg_class WHERE relnamespace =
+    (SELECT oid FROM pg_namespace WHERE nspname = 'test_ns_schema_1');
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex decbd0f30ef26f70
+@4e067fa610287069 sql 48 top:17
+INSERT INTO test_ns_schema_1.abc DEFAULT VALUES;
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 7a25a1bfa90dd165
+@27d26a2b47caff53 sql 35 top:20
+SELECT * FROM test_ns_schema_1.abc;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 6462f7a6b46998b2
+@b1609122683764d0 sql 40 top:21
+SELECT * FROM test_ns_schema_1.abc_view;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 235e74418c4bffc7
+@1be25f3861f388df sql 63 top:22
+ALTER SCHEMA test_ns_schema_1 RENAME TO test_ns_schema_renamed;
+=ok
+~by pg
+~stmts ALTER SCHEMA|0|62
+~lex be6d4536b04e2e54
+@e69cb69c0eb77be5 sql 37 top:24
+CREATE SCHEMA test_ns_schema_renamed;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|36
+~lex 871aa33786301bf4
+@b835cbc4cc6bcf52 sql 51 top:25
+CREATE SCHEMA IF NOT EXISTS test_ns_schema_renamed;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|50
+~lex e85d906fe0ce24f1
+@36db3b78691c8f0a sql 157 top:26
+CREATE SCHEMA IF NOT EXISTS test_ns_schema_renamed -- fail, disallowed
+       CREATE TABLE abc (
+              a serial,
+              b int UNIQUE
+       );
+=err 0A000 79 CREATE SCHEMA IF NOT EXISTS cannot include schema elements
+~by pg
+~lex 13f862ac75004938
+~src base_yyparse r206
+@8c0170a5b14be90a sql 43 top:27
+DROP SCHEMA test_ns_schema_renamed CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|42
+~lex 651885141d9d5ca4
+@4ae3d89a26977c42 sql 127 top:28
+SELECT COUNT(*) FROM pg_class WHERE relnamespace =
+    (SELECT oid FROM pg_namespace WHERE nspname = 'test_ns_schema_renamed');
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 17d1ead3cc51f217
+@90d604ff471d7498 sql 37 top:29
+CREATE SCHEMA test_maint_search_path;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|36
+~lex 29e4efcac507f661
+@278028ec1bd41ea9 sql 41 top:30
+SET search_path = test_maint_search_path;
+=ok
+~by pg
+~stmts SET|0|40
+~lex fc9f2143df4b7e01
+@04e6797a9549578a sql 177 top:31
+CREATE FUNCTION fn(INT) RETURNS INT IMMUTABLE LANGUAGE plpgsql AS $$
+  BEGIN
+    RAISE NOTICE 'current search_path: %', current_setting('search_path');
+    RETURN $1;
+  END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|176
+~lex 2cc7a91686905f72
+@780bf2dd687aa2ab expr 30 nested:32
+current_setting('search_path')
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 51583770d5421f84
+@e9bcdc30c4fafe01 sql 31 top:33
+CREATE TABLE test_maint(i INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex b059d420ca5bf365
+@3b09b74456cb76bb sql 39 top:34
+INSERT INTO test_maint VALUES (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 2936657cd3f31b70
+@ba2add06232037b0 sql 71 top:35
+CREATE MATERIALIZED VIEW test_maint_mv AS SELECT fn(i) FROM test_maint;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|70
+~lex 9c84bc8513acf6ad
+@f67bb0ad8b9fbefc sql 73 top:37
+CREATE INDEX test_maint_idx ON test_maint_search_path.test_maint (fn(i));
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex f0a389a9199dfb01
+@d230b622edb053e4 sql 48 top:38
+REINDEX TABLE test_maint_search_path.test_maint;
+=ok
+~by pg
+~stmts REINDEX|0|47
+~lex 5a48dc1f1b3d19b1
+@103e11659a602f47 sql 42 top:39
+ANALYZE test_maint_search_path.test_maint;
+=ok
+~by pg
+~stmts ANALYZE|0|41
+~lex 05d5b30ccafe8a29
+@bb228261e7353061 sql 46 top:40
+VACUUM FULL test_maint_search_path.test_maint;
+=ok
+~by pg
+~stmts VACUUM|0|45
+~lex 8bab0237c7363deb
+@1b4d17a8a458d7c5 sql 63 top:41
+CLUSTER test_maint_search_path.test_maint USING test_maint_idx;
+=ok
+~by pg
+~stmts CLUSTER|0|62
+~lex c034970078eaaa7b
+@665d2556606f6152 sql 63 top:42
+REFRESH MATERIALIZED VIEW test_maint_search_path.test_maint_mv;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|62
+~lex 3f061d2488e3fff9
+@dccad09e8eef919d sql 43 top:44
+DROP SCHEMA test_maint_search_path CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|42
+~lex bacecce36c85516c

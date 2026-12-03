@@ -1,0 +1,47 @@
+#pgo v1 source=capture:isolation/predicate-lock-hot-tuple
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@45603f51c906727c sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176089,176090}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 301b838ddab6a1bf
+@3e865b4e77d1f325 sql 201 control connection top:2
+
+  CREATE TABLE test (i int PRIMARY KEY, t text);
+  INSERT INTO test VALUES (5, 'apple'), (7, 'pear'), (11, 'banana');
+  -- HOT-update 'pear' row.
+  UPDATE test SET t = 'pear_hot_updated' WHERE i = 7;
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|48;INSERT|52|117;UPDATE|149|199
+~lex 4b864970a4295ae7
+@7ad1b99b88a10de4 sql 20 control connection top:3
+
+  DROP TABLE test;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|18
+~lex 3a869f7177fe6fd7
+@1209a0879cee3fc6 sql 36 s1 top:2
+SELECT * FROM test WHERE i IN (5, 7)
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex c1b025141cbccf6d
+@781ff2beebf24759 sql 44 s1 top:3
+UPDATE test SET t = 'pear_xact1' WHERE i = 7
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 9003aecfba2991f9
+@434429139c5e0f23 sql 45 s2 top:3
+UPDATE test SET t = 'apple_xact2' WHERE i = 5
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 80bab740097607b1

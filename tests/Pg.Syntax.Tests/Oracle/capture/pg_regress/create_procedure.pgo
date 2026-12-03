@@ -1,0 +1,902 @@
+#pgo v1 source=capture:pg_regress/create_procedure
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c17b26513f253d50 sql 19 top:1
+CALL nonexistent();
+=ok
+~by pg
+~stmts CALL|0|18
+~lex aac14901dec1e36e
+@f10bb107d34ac3ea sql 14 top:2
+CALL random();
+=ok
+~by pg
+~stmts CALL|0|13
+~lex 1fb82e5ee516f5dc
+@4665d1093deaa755 sql 79 top:3
+CREATE FUNCTION cp_testfunc1(a int) RETURNS int LANGUAGE SQL AS $$ SELECT a $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|78
+~lex 18b98c9ee1a74254
+@a8c8abfd4d55f076 sql 10 nested:4
+ SELECT a 
+=ok
+~by pg
+~stmts SELECT|1|10
+~lex 80f531336f3aecc6
+@d6f31e863fa4be18 sql 37 top:5
+CREATE TABLE cp_test (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex f472a5e095549c32
+@f399100043036e90 sql 89 top:6
+CREATE PROCEDURE ptest1(x text)
+LANGUAGE SQL
+AS $$
+INSERT INTO cp_test VALUES (1, x);
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|88
+~lex 4f317cdf8794e8fb
+@9444cc461488baa4 sql 36 nested:7
+
+INSERT INTO cp_test VALUES (1, x);
+
+=ok
+~by pg
+~stmts INSERT|1|34
+~lex 88297cb8fcf043cc
+@99d623e715d88b89 sql 571 top:8
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname OPERATOR(pg_catalog.~) '^(ptest1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|570
+~lex 5cf44b7fd60c324b
+@b03d88d7185e0aef sql 45 top:9
+SELECT pg_get_functiondef('ptest1'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex d8cbaa1d651abbdf
+@5135005b5a73be1b sql 750 top:10
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prokind <> 'a'
+      AND p.prokind <> 'p'
+      AND p.prorettype <> 'pg_catalog.trigger'::pg_catalog.regtype
+      AND p.prokind <> 'w'
+  AND p.proname OPERATOR(pg_catalog.~) '^(.*test.*1)$' COLLATE pg_catalog.default
+  AND n.nspname OPERATOR(pg_catalog.~) '^(public)$' COLLATE pg_catalog.default
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|749
+~lex e34d6681ca14a8fc
+@7423e1997f62d1da type 18 nested:11
+pg_catalog.trigger
+=ok
+~by pg
+~stmts TYPENAME|0|18
+~lex c3587e149f92e0a0
+@fbff9d774aef7dfd sql 645 top:12
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE (
+       p.prokind = 'p'
+      )
+  AND p.proname OPERATOR(pg_catalog.~) '^(.*test.*1)$' COLLATE pg_catalog.default
+  AND n.nspname OPERATOR(pg_catalog.~) '^(public)$' COLLATE pg_catalog.default
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|644
+~lex 61e74b30e5bc4bf8
+@8cabde0d31777f29 sql 19 top:13
+SELECT ptest1('x');
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 406526ede3368852
+@d8707eb40c35fc3c sql 17 top:14
+CALL ptest1('a');
+=ok
+~by pg
+~stmts CALL|0|16
+~lex 29327a5104014868
+@9be714b3d887caa1 sql 27 top:16
+CALL ptest1('xy' || 'zzy');
+=ok
+~by pg
+~stmts CALL|0|26
+~lex 296e7f81654f2e3b
+@da3dee049cfa7938 sql 61 top:17
+CALL ptest1(substring(random()::numeric(20,15)::text, 1, 1));
+=ok
+~by pg
+~stmts CALL|0|60
+~lex d562e14ac7116d3e
+@ebc4e682fc351224 sql 45 top:18
+SELECT * FROM cp_test ORDER BY b COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5d806f54bc8138d1
+@e5ff144c57cc10e9 sql 100 top:19
+CREATE PROCEDURE ptest1s(x text)
+LANGUAGE SQL
+BEGIN ATOMIC
+  INSERT INTO cp_test VALUES (1, x);
+END;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|99
+~lex dd07531cc578e565
+@a4b2c4e4ea871214 sql 572 top:20
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname OPERATOR(pg_catalog.~) '^(ptest1s)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|571
+~lex 45d92786d4907601
+@5a9950fb870c6c34 sql 46 top:21
+SELECT pg_get_functiondef('ptest1s'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 5380e8d0b045b9a3
+@9b376d07d574d0fd sql 18 top:22
+CALL ptest1s('b');
+=ok
+~by pg
+~stmts CALL|0|17
+~lex 28da9e1f6b16cb70
+@a1539d4177f98ef6 sql 82 top:24
+CREATE PROCEDURE ptestx()
+LANGUAGE SQL
+BEGIN ATOMIC
+  CREATE TABLE x (a int);
+END;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|81
+~lex 0482b73228e6cd3c
+@2ba47a8953ca9b25 sql 58 top:25
+CREATE PROCEDURE ptest2()
+LANGUAGE SQL
+AS $$
+SELECT 5;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|57
+~lex 6d19abd5250f9849
+@4d18738ce1f8b5b9 sql 11 nested:26
+
+SELECT 5;
+
+=ok
+~by pg
+~stmts SELECT|1|9
+~lex 6639560b1b868d56
+@68294f46bb7d5fb7 sql 14 top:27
+CALL ptest2();
+=ok
+~by pg
+~stmts CALL|0|13
+~lex a25d1f84d4cc0eb5
+@3ffb2ae93af6ba6a sql 17 top:29
+TRUNCATE cp_test;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|16
+~lex 71f9ba846329e950
+@9139cff2ca99113c sql 87 top:30
+CREATE PROCEDURE ptest3(y text)
+LANGUAGE SQL
+AS $$
+CALL ptest1(y);
+CALL ptest1($1);
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|86
+~lex 91e47dc09a442dcd
+@f28d793198aa92d4 sql 34 nested:31
+
+CALL ptest1(y);
+CALL ptest1($1);
+
+=ok
+~by pg
+~stmts CALL|1|15;CALL|17|32
+~lex da0d6ba75f68d7da
+@a10071cd17d0a3ac sql 17 top:32
+CALL ptest3('b');
+=ok
+~by pg
+~stmts CALL|0|16
+~lex d9362bf06c8d03ff
+@b438bf29b465462f sql 22 top:34
+SELECT * FROM cp_test;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex d7407d76e94036d9
+@f4f8c9583de41b54 sql 86 top:35
+CREATE PROCEDURE ptest4a(INOUT a int, INOUT b int)
+LANGUAGE SQL
+AS $$
+SELECT 1, 2;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|85
+~lex 11d21411815e9d1c
+@95207a5b10f16847 sql 14 nested:36
+
+SELECT 1, 2;
+
+=ok
+~by pg
+~stmts SELECT|1|12
+~lex 6cb5c5348ff40417
+@5297b16ce974634b sql 25 top:37
+CALL ptest4a(NULL, NULL);
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 6ebdf8d2897b3259
+@fd688ada7af87a88 sql 118 top:39
+CREATE PROCEDURE ptest4b(INOUT b int, INOUT a int)
+LANGUAGE SQL
+AS $$
+CALL ptest4a(a, b);  -- error, not supported
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|117
+~lex 186ce6a5685d3896
+@86288aa68a6d1135 sql 46 nested:40
+
+CALL ptest4a(a, b);  -- error, not supported
+
+=ok
+~by pg
+~stmts CALL|1|19
+~lex d5981a6ac63f7d9f
+@d7734d0e5faa97ec sql 86 top:41
+CREATE PROCEDURE ptest4c(INOUT comp int8_tbl)
+LANGUAGE SQL
+AS $$
+SELECT ROW(1, 2);
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|85
+~lex 6f807b5eed5580c2
+@5c902b93f73b8a86 sql 19 nested:42
+
+SELECT ROW(1, 2);
+
+=ok
+~by pg
+~stmts SELECT|1|17
+~lex 992707c232067030
+@8da77119796b0d9d sql 19 top:43
+CALL ptest4c(NULL);
+=ok
+~by pg
+~stmts CALL|0|18
+~lex adde0eab8893027f
+@e8f8282a25539082 sql 32 top:45
+DROP PROCEDURE ptest4a, ptest4c;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|31
+~lex 9337ad50840a23af
+@c6de1f7be2ca4644 sql 159 top:46
+CREATE OR REPLACE PROCEDURE ptest5(a int, b text, c int default 100)
+LANGUAGE SQL
+AS $$
+INSERT INTO cp_test VALUES(a, b);
+INSERT INTO cp_test VALUES(c, b);
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|158
+~lex 5e4cf79545535fa5
+@754bc8b56eaa16b1 sql 69 nested:47
+
+INSERT INTO cp_test VALUES(a, b);
+INSERT INTO cp_test VALUES(c, b);
+
+=ok
+~by pg
+~stmts INSERT|1|33;INSERT|35|67
+~lex c68ca5b2db480dbe
+@d8c51815d0356cc1 sql 29 top:49
+CALL ptest5(10, 'Hello', 20);
+=ok
+~by pg
+~stmts CALL|0|28
+~lex b11b69b3effc496c
+@f0aed5c5de3cae70 sql 25 top:51
+CALL ptest5(10, 'Hello');
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 9e4f60528cbb4f70
+@41f7d7b4f32f397b sql 30 top:52
+CALL ptest5(10, b => 'Hello');
+=ok
+~by pg
+~stmts CALL|0|29
+~lex cd5e8cc105f3190f
+@4bb128b06aaf75c8 sql 35 top:53
+CALL ptest5(b => 'Hello', a => 10);
+=ok
+~by pg
+~stmts CALL|0|34
+~lex 26d67b57cb66c325
+@785a46daae9eb30f sql 85 top:55
+CREATE PROCEDURE ptest6(a int, b anyelement)
+LANGUAGE SQL
+AS $$
+SELECT NULL::int;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|84
+~lex 0e20f8b2d5ea6e82
+@ffae2aa3cc6cfcf9 sql 19 nested:56
+
+SELECT NULL::int;
+
+=ok
+~by pg
+~stmts SELECT|1|17
+~lex 9616a8fc61a4443d
+@33ed1835415ccab8 sql 18 top:57
+CALL ptest6(1, 2);
+=ok
+~by pg
+~stmts CALL|0|17
+~lex 5129ddd5c97fef88
+@ef936d0c1c79d99d sql 100 top:59
+CREATE PROCEDURE ptest6a(inout a anyelement, out b anyelement)
+LANGUAGE SQL
+AS $$
+SELECT $1, $1;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|99
+~lex 12bf7af90861904a
+@9fa689078fe863d9 sql 16 nested:60
+
+SELECT $1, $1;
+
+=ok
+~by pg
+~stmts SELECT|1|14
+~lex 6aaea241505d513b
+@b4b7272442d4b40b sql 22 top:61
+CALL ptest6a(1, null);
+=ok
+~by pg
+~stmts CALL|0|21
+~lex a3dee058a9970ad1
+@9d3df6e293aa1000 sql 24 top:63
+CALL ptest6a(1.1, null);
+=ok
+~by pg
+~stmts CALL|0|23
+~lex 98a5d7afcc748376
+@65abbea6921d68f1 sql 117 top:65
+CREATE PROCEDURE ptest6b(a anyelement, out b anyelement, out c anyarray)
+LANGUAGE SQL
+AS $$
+SELECT $1, array[$1];
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|116
+~lex 0a9107d15b0a3aa5
+@24392c73e47ffc15 sql 23 nested:66
+
+SELECT $1, array[$1];
+
+=ok
+~by pg
+~stmts SELECT|1|21
+~lex 4aafec9be819ee62
+@e39faff30eabaef6 sql 28 top:67
+CALL ptest6b(1, null, null);
+=ok
+~by pg
+~stmts CALL|0|27
+~lex b6b313440f4fe7ec
+@3c9a8b31fc95d67b sql 30 top:69
+CALL ptest6b(1.1, null, null);
+=ok
+~by pg
+~stmts CALL|0|29
+~lex 12a9f21319083095
+@7aa0179e1fd68a0c sql 101 top:71
+CREATE PROCEDURE ptest6c(inout a anyelement, inout b anyelement)
+LANGUAGE SQL
+AS $$
+SELECT $1, 1;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|100
+~lex 4787c708542c57c2
+@6db9e85dcd943778 sql 15 nested:72
+
+SELECT $1, 1;
+
+=ok
+~by pg
+~stmts SELECT|1|13
+~lex 2296af36c56a63b0
+@2961104d480925a8 sql 22 top:73
+CALL ptest6c(1, null);
+=ok
+~by pg
+~stmts CALL|0|21
+~lex aa523af85d41b1f3
+@a1483cc64b41e894 sql 24 top:75
+CALL ptest6c(1.1, null);
+=ok
+~by pg
+~stmts CALL|0|23
+~lex 2c56d7f726ccd09d
+@ef5fce1c9f407f3d sql 76 top:77
+CREATE PROCEDURE ptest7(a text, b text)
+LANGUAGE SQL
+AS $$
+SELECT a = b;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|75
+~lex 471d4567147bdc74
+@0ff398dee7e9efc9 sql 15 nested:78
+
+SELECT a = b;
+
+=ok
+~by pg
+~stmts SELECT|1|13
+~lex be74b8331272650c
+@5eb32ec0edbac63e sql 34 top:79
+CALL ptest7(least('a', 'b'), 'a');
+=ok
+~by pg
+~stmts CALL|0|33
+~lex 665f3c8be842f9ed
+@defc36fdccc6c6ae sql 49 top:81
+CREATE PROCEDURE ptest8(x text)
+BEGIN ATOMIC
+END;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|48
+~lex 6f5df06f8e112d5d
+@35579df5efb63767 sql 571 top:82
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname OPERATOR(pg_catalog.~) '^(ptest8)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|570
+~lex 150e48c5615cbed6
+@8e1143bdd81ada0b sql 45 top:83
+SELECT pg_get_functiondef('ptest8'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5d6652bf404355b7
+@50a62dcea59f76b4 sql 16 top:84
+CALL ptest8('');
+=ok
+~by pg
+~stmts CALL|0|15
+~lex 282d2973a427c5c4
+@d55e7e20b7ab548a sql 104 top:85
+CREATE PROCEDURE ptest9(OUT a int)
+LANGUAGE SQL
+AS $$
+INSERT INTO cp_test VALUES (1, 'a');
+SELECT 1;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|103
+~lex 2c560cf6ec283780
+@347ab48a4de878c8 sql 48 nested:86
+
+INSERT INTO cp_test VALUES (1, 'a');
+SELECT 1;
+
+=ok
+~by pg
+~stmts INSERT|1|36;SELECT|38|46
+~lex be7ad31dfb696877
+@30b6ab66712d772a sql 18 top:87
+CALL ptest9(NULL);
+=ok
+~by pg
+~stmts CALL|0|17
+~lex e73dfc79f6f90c3b
+@f9afbbcdca49b0b3 sql 17 top:89
+CALL ptest9(1/0);
+=ok
+~by pg
+~stmts CALL|0|16
+~lex 122a81c8e47bac88
+@3b2e0944f5dc6226 sql 19 top:90
+CALL ptest9(1./0.);
+=ok
+~by pg
+~stmts CALL|0|18
+~lex e4fcd75034d7241f
+@604e73d5a1afd577 sql 91 top:91
+CREATE PROCEDURE ptest10(OUT a int, IN b int, IN c int)
+LANGUAGE SQL AS $$ SELECT b - c $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|90
+~lex 6e829537cb3b2f14
+@6876a0dd297e2c40 sql 14 nested:92
+ SELECT b - c 
+=ok
+~by pg
+~stmts SELECT|1|14
+~lex 6b3c8074b10c793e
+@7196b4a5fe59ace0 sql 25 top:93
+CALL ptest10(null, 7, 4);
+=ok
+~by pg
+~stmts CALL|0|24
+~lex 0d43e57c53af912d
+@443286149799f44c sql 40 top:95
+CALL ptest10(a => null, b => 8, c => 2);
+=ok
+~by pg
+~stmts CALL|0|39
+~lex 5dbfad80dbe53aa8
+@9edd8778e711d1bc sql 30 top:96
+CALL ptest10(null, 7, c => 2);
+=ok
+~by pg
+~stmts CALL|0|29
+~lex b283ed850db47010
+@bbb16bdc8b5b7b17 sql 36 top:97
+CALL ptest10(null, c => 4, b => 11);
+=ok
+~by pg
+~stmts CALL|0|35
+~lex 93bc984c4988856f
+@24623c903b5711d7 sql 37 top:98
+CALL ptest10(b => 8, c => 2, a => 0);
+=ok
+~by pg
+~stmts CALL|0|36
+~lex 79b8c6e4ef5d4e55
+@4228d82d0d7575e4 sql 97 top:99
+CREATE PROCEDURE ptest11(a OUT int, VARIADIC b int[]) LANGUAGE SQL
+  AS $$ SELECT b[1] + b[2] $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|96
+~lex a5c8973da1a5c3e4
+@8aa9d27f481ae44d sql 20 nested:100
+ SELECT b[1] + b[2] 
+=ok
+~by pg
+~stmts SELECT|1|20
+~lex d64b67683aa75d7e
+@7bbdd342ebd018be sql 31 top:101
+CALL ptest11(null, 11, 12, 13);
+=ok
+~by pg
+~stmts CALL|0|30
+~lex 3351984508a5c171
+@1c473af33f86b4e2 sql 94 top:103
+CREATE PROCEDURE ptest10(IN a int, IN b int, IN c int)
+LANGUAGE SQL AS $$ SELECT a + b - c $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|93
+~lex a59827b248fb36a2
+@6fb1317fab8326df sql 18 nested:104
+ SELECT a + b - c 
+=ok
+~by pg
+~stmts SELECT|1|18
+~lex 39a9c745dfd5526f
+@d1b997d18a6a62f1 sql 572 top:105
+/* Get matching functions */
+SELECT n.nspname as "Schema",
+  p.proname as "Name",
+  pg_catalog.pg_get_function_result(p.oid) as "Result data type",
+  pg_catalog.pg_get_function_arguments(p.oid) as "Argument data types",
+ CASE p.prokind
+  WHEN 'a' THEN 'agg'
+  WHEN 'w' THEN 'window'
+  WHEN 'p' THEN 'proc'
+  ELSE 'func'
+ END as "Type"
+FROM pg_catalog.pg_proc p
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname OPERATOR(pg_catalog.~) '^(ptest10)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_function_is_visible(p.oid)
+ORDER BY 1, 2, 4;
+=ok
+~by pg
+~stmts SELECT|29|571
+~lex ee0d6c44bca3f006
+@4d5eb0d03ae9ba1d sql 23 top:106
+drop procedure ptest10;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|22
+~lex 45080f1f04796ca1
+@34bbb96191827620 sql 38 top:107
+drop procedure ptest10(int, int, int);
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|37
+~lex 021e72700062c201
+@61cd8dccf9abbaed sql 42 top:109
+drop procedure ptest10(out int, int, int);
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|41
+~lex 1b0fcd221b2f2a32
+@8efc388f3b6f56a9 sql 41 top:114
+drop procedure ptest10(in int, int, int);
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|40
+~lex a4dca3f6ace5e0f9
+@08ef4c114a1a2099 sql 15 top:118
+CALL version();
+=ok
+~by pg
+~stmts CALL|0|14
+~lex c3a3522bc7e1b8de
+@c4f026e5ceef27a6 sql 12 top:119
+CALL sum(1);
+=ok
+~by pg
+~stmts CALL|0|11
+~lex 50373f1b76d941c1
+@a2a4bd20c1a66a74 sql 91 top:120
+CREATE PROCEDURE ptestx() LANGUAGE SQL WINDOW AS $$ INSERT INTO cp_test VALUES (1, 'a') $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|90
+~lex 26d4df75a8718b09
+@1e5bb1f0e4d21337 sql 91 top:121
+CREATE PROCEDURE ptestx() LANGUAGE SQL STRICT AS $$ INSERT INTO cp_test VALUES (1, 'a') $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|90
+~lex 7ac1c191fef61402
+@5ed528c723807b65 sql 89 top:122
+CREATE PROCEDURE ptestx(a VARIADIC int[], b OUT int) LANGUAGE SQL
+  AS $$ SELECT a[1] $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|88
+~lex 2460335cbc8c01c8
+@c5ded5cd0ce0ef0f sql 86 top:123
+CREATE PROCEDURE ptestx(a int DEFAULT 42, b OUT int) LANGUAGE SQL
+  AS $$ SELECT a $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|85
+~lex 47fe6c47661fd812
+@359b10c75c67e732 sql 36 top:124
+ALTER PROCEDURE ptest1(text) STRICT;
+=ok
+~by pg
+~stmts ALTER PROCEDURE|0|35
+~lex c3979e7a5a32402b
+@ee7ff1b7c470e640 sql 37 top:125
+ALTER FUNCTION ptest1(text) VOLATILE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|36
+~lex 55147e71ab0ddc72
+@523f2a5ce8c421a0 sql 43 top:126
+ALTER PROCEDURE cp_testfunc1(int) VOLATILE;
+=ok
+~by pg
+~stmts ALTER PROCEDURE|0|42
+~lex b38b8098a1f15aa2
+@0c314825b67e2ae7 sql 39 top:127
+ALTER PROCEDURE nonexistent() VOLATILE;
+=ok
+~by pg
+~stmts ALTER PROCEDURE|0|38
+~lex 55cb90e5fd735297
+@324a0c776848b07a sql 27 top:128
+DROP FUNCTION ptest1(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex f806b3ec08b4a40b
+@61d361033ffe0f09 sql 33 top:129
+DROP PROCEDURE cp_testfunc1(int);
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|32
+~lex 6f32c2b230aaec6d
+@899762ab683d107a sql 29 top:130
+DROP PROCEDURE nonexistent();
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|28
+~lex 690c8f1a2ee36964
+@39ff9035476fb13c sql 29 top:131
+CREATE USER regress_cp_user1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|28
+~lex b168180d9d592c39
+@1fc22b2b93c74373 sql 44 top:132
+GRANT INSERT ON cp_test TO regress_cp_user1;
+=ok
+~by pg
+~stmts GRANT|0|43
+~lex 021bf30bb21d474e
+@6f0eb95496395fb2 sql 53 top:133
+REVOKE EXECUTE ON PROCEDURE ptest1(text) FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|52
+~lex cfb4426bb61e4c31
+@c89148dc8a33be3f sql 26 top:134
+SET ROLE regress_cp_user1;
+=ok
+~by pg
+~stmts SET|0|25
+~lex cf2d8e7c093905e1
+@797f49ebd4877abe sql 60 top:137
+GRANT EXECUTE ON PROCEDURE ptest1(text) TO regress_cp_user1;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex 2ba5e86f6af4a6aa
+@e8c8854c9cdb2d5c sql 56 top:142
+ALTER ROUTINE cp_testfunc1(int) RENAME TO cp_testfunc1a;
+=ok
+~by pg
+~stmts ALTER ROUTINE|0|55
+~lex aeaebce36cf08596
+@d7a0b4718b464df0 sql 51 top:143
+ALTER ROUTINE cp_testfunc1a RENAME TO cp_testfunc1;
+=ok
+~by pg
+~stmts ALTER ROUTINE|0|50
+~lex 8f736e15e5a3db12
+@1e66d5e9ccc55575 sql 45 top:144
+ALTER ROUTINE ptest1(text) RENAME TO ptest1a;
+=ok
+~by pg
+~stmts ALTER ROUTINE|0|44
+~lex b169ea55d3b9d87a
+@6d979c02b8b35807 sql 39 top:145
+ALTER ROUTINE ptest1a RENAME TO ptest1;
+=ok
+~by pg
+~stmts ALTER ROUTINE|0|38
+~lex cb18d6bf702791a2
+@8f80e38d8d80f784 sql 31 top:146
+DROP ROUTINE cp_testfunc1(int);
+=ok
+~by pg
+~stmts DROP ROUTINE|0|30
+~lex 8ec7e46da162ce26
+@23c7e3ebc92d7116 sql 22 top:147
+DROP PROCEDURE ptest1;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|21
+~lex a6734193726ad6a7
+@69fcc598fcbd708f sql 23 top:148
+DROP PROCEDURE ptest1s;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|22
+~lex 6b8df6842db17970
+@83c4c466eda13a48 sql 22 top:149
+DROP PROCEDURE ptest2;
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|21
+~lex 7b98c540f44dcf9e
+@28f88bf0f92eeb4e sql 19 top:150
+DROP TABLE cp_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 3a3b89015ad3eb5e
+@ad4e9ac694b55438 sql 27 top:151
+DROP USER regress_cp_user1;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex aed7c79f3d6fb4e1

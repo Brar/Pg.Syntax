@@ -1,0 +1,133 @@
+#pgo v1 source=capture:pg_regress/alternatives
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@687603bab143e98a sql 22 top:1
+LOAD 'pg_plan_advice';
+=ok
+~by pg
+~stmts LOAD|0|21
+~lex 665521328adf4220
+@31647060a0077c8a sql 40 top:2
+SET max_parallel_workers_per_gather = 0;
+=ok
+~by pg
+~stmts SET|0|39
+~lex e41bf018b1c68b6d
+@36ccb5a63a5e4915 sql 62 top:3
+CREATE TABLE alt_t1 (a int) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex f8213efc2f0169a3
+@8af16c364777a2ac sql 62 top:4
+CREATE TABLE alt_t2 (a int) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 81f7f05e58669a31
+@b530ee87eb398f27 sql 26 top:5
+CREATE INDEX ON alt_t2(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|25
+~lex 802b6b8be5a08570
+@67cd6a0e073bc1f2 sql 51 top:6
+INSERT INTO alt_t1 SELECT generate_series(1, 1000);
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 5df0e40bf9ba9f8c
+@445443ccb365ee5e sql 53 top:7
+INSERT INTO alt_t2 SELECT generate_series(1, 100000);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex f87bf1b9b798f2b9
+@aa0212903cf8ad6e sql 22 top:8
+VACUUM ANALYZE alt_t1;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex cb20ff177d09f85f
+@4b74a9b9e7643508 sql 22 top:9
+VACUUM ANALYZE alt_t2;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex b467bc0f905ea4f2
+@d63df19099115d77 sql 132 top:10
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM alt_t1
+WHERE EXISTS (SELECT 1 FROM alt_t2 WHERE alt_t2.a = alt_t1.a) OR alt_t1.a < 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex 76df0efd9c5748b3
+@bf8a654e808c4b63 sql 65 top:12
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(alt_t2@exists_1)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex f165dcbae19dc2da
+@658d31b287f263d9 sql 72 top:14
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(alt_t2@exists_to_any_1)';
+=ok
+~by pg
+~stmts SET|0|71
+~lex 5e805a7462718fe8
+@fa72e16c49378afb sql 66 top:17
+CREATE TABLE alt_minmax (a int) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex ff66083590c9c7d2
+@6c88b63c90f142df sql 30 top:18
+CREATE INDEX ON alt_minmax(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|29
+~lex 8c0f192a67992caf
+@078b87111dcf70c8 sql 56 top:19
+INSERT INTO alt_minmax SELECT generate_series(1, 10000);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 5fae54019d6075df
+@14463488deb82ef9 sql 26 top:20
+VACUUM ANALYZE alt_minmax;
+=ok
+~by pg
+~stmts VACUUM|0|25
+~lex 0ca2835bc1f03f75
+@9a681b30c1bb5811 sql 71 top:21
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT min(a), max(a) FROM alt_minmax;
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 1c07c037b079c74d
+@53553d5f719df1a5 sql 60 top:23
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(alt_minmax)';
+=ok
+~by pg
+~stmts SET|0|59
+~lex b3fa80bbd6a8f5c7
+@9690331843988ffd sql 69 top:25
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(alt_minmax@minmax_1)';
+=ok
+~by pg
+~stmts SET|0|68
+~lex d0f7cd7ed968684e
+@f5c7c9b1f3a7c5ca sql 102 top:27
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(alt_minmax@minmax_1) DO_NOT_SCAN(alt_minmax@minmax_2)';
+=ok
+~by pg
+~stmts SET|0|101
+~lex 97b2b2e5ccb05fdc
+@8761326507ff49ab sql 38 top:30
+DROP TABLE alt_t1, alt_t2, alt_minmax;
+=ok
+~by pg
+~stmts DROP TABLE|0|37
+~lex 564955cce94449ef

@@ -1,0 +1,99 @@
+#pgo v1 source=capture:isolation/partition-removal-1
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@fa657bf9d72763fa sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{178489,178490,178491}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex e269fa5b1d47fa69
+@5e3720978b4287cd sql 377 control connection top:2
+
+  CREATE TABLE partrem (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE partrem1 PARTITION OF partrem FOR VALUES IN (1);
+  CREATE TABLE partrem2 PARTITION OF partrem FOR VALUES IN (2);
+  CREATE TABLE partrem3 PARTITION OF partrem FOR VALUES IN (3);
+  INSERT INTO partrem VALUES (1, 'ABC');
+  INSERT INTO partrem VALUES (2, 'JKL');
+  INSERT INTO partrem VALUES (3, 'DEF');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|60;CREATE TABLE|64|124;CREATE TABLE|128|188;CREATE TABLE|192|252;INSERT|256|293;INSERT|297|334;INSERT|338|375
+~lex c549ec5ef2003695
+@38387dbe1fb1815e sql 43 control connection top:3
+
+  DROP TABLE IF EXISTS partrem, partrem2;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|41
+~lex b05c01ddaf48a4fd
+@a9f8896fa7222a81 sql 78 s1 top:1
+LOAD 'delay_execution';
+		  SET delay_execution.post_planning_lock_id = 12543;
+=ok
+~by pg
+~stmts LOAD|0|22;SET|28|77
+~lex a01e5d0f4e3132f5
+@1bb56e668eac080f sql 55 s1 top:3
+SELECT * FROM partrem WHERE a <> 1 AND a <> (SELECT 3);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex f5ff256910c42299
+@ac18c57d450fad83 sql 55 s1 top:11
+SELECT * FROM partrem WHERE a <> (SELECT 2) AND a <> 1;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 9244da2020794351
+@a305de8a42de9f2d sql 54 s1 top:19
+PREPARE ins AS INSERT INTO partrem VALUES ($1, 'GHI');
+=ok
+~by pg
+~stmts PREPARE|0|53
+~lex ed28aece2900ed40
+@8f992bff3b5fea6a sql 15 s1 top:20
+EXECUTE ins(2);
+=ok
+~by pg
+~stmts EXECUTE|0|14
+~lex b8b7edad34c2b4c1
+@1abc039946324e0e sql 38 s1 top:21
+SELECT * FROM partrem WHERE b = 'GHI';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b56f05349465704a
+@5f80227c3b0b6d05 sql 15 s1 top:24
+DEALLOCATE ins;
+=ok
+~by pg
+~stmts DEALLOCATE|0|14
+~lex dafaee5c5e47f12a
+@cf80f1e3ff7886c7 sql 59 s2 top:1
+ALTER TABLE partrem DETACH PARTITION partrem2 CONCURRENTLY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex 9833e4c8f42c9421
+@d162e50ab0fb5e8b sql 31 s3 top:1
+SELECT pg_advisory_lock(12543);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 59e24777d0cac915
+@0c3c6f31151f37aa sql 22 s3 top:2
+SELECT * FROM partrem;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 14a8316239dbf410
+@b8eec9457d7b2743 sql 33 s3 top:3
+SELECT pg_advisory_unlock(12543);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e0de6904d8cf95cd

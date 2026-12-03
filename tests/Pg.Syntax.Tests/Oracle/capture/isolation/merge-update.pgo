@@ -1,0 +1,288 @@
+#pgo v1 source=capture:isolation/merge-update
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@24106a5425b7afae sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176409,176410}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f0d0e8d19d2d6f8c
+@3249fefc7e070047 sql 920 control connection top:2
+
+  CREATE TABLE target (key int primary key, val text);
+  INSERT INTO target VALUES (1, 'setup1');
+
+  CREATE TABLE pa_target (key integer, val text)
+	  PARTITION BY LIST (key);
+  CREATE TABLE part1 (key integer, val text);
+  CREATE TABLE part2 (val text, key integer);
+  CREATE TABLE part3 (key integer, val text);
+
+  ALTER TABLE pa_target ATTACH PARTITION part1 FOR VALUES IN (1,4);
+  ALTER TABLE pa_target ATTACH PARTITION part2 FOR VALUES IN (2,5,6);
+  ALTER TABLE pa_target ATTACH PARTITION part3 DEFAULT;
+
+  INSERT INTO pa_target VALUES (1, 'initial');
+  INSERT INTO pa_target VALUES (2, 'initial');
+
+  CREATE FUNCTION explain_filter(text) RETURNS SETOF text
+  LANGUAGE plpgsql AS
+  $$
+  DECLARE
+    ln text;
+  BEGIN
+    FOR ln IN EXECUTE $1 LOOP
+      -- Ignore hash memory usage because it varies depending on the system
+      CONTINUE WHEN (ln ~ 'Memory Usage');
+      RETURN NEXT ln;
+    END LOOP;
+  END;
+  $$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|54;INSERT|58|97;CREATE TABLE|102|175;CREATE TABLE|179|221;CREATE TABLE|225|267;CREATE TABLE|271|313;ALTER TABLE|318|382;ALTER TABLE|386|452;ALTER TABLE|456|508;INSERT|513|556;INSERT|560|603;CREATE FUNCTION|608|918
+~lex dbf6d3f40e123e22
+@61e54ed13251a2ab expr 21 control connection nested:5
+(ln ~ 'Memory Usage')
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 470600328d290b24
+@6c64b20b83cbfc70 sql 86 control connection top:6
+
+  DROP TABLE target;
+  DROP TABLE pa_target CASCADE;
+  DROP FUNCTION explain_filter;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20;DROP TABLE|24|52;DROP FUNCTION|56|84
+~lex 028ec57ecb570790
+@ad64d7b5f1b8149a sql 233 s1 top:2
+
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge1' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+    UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|231
+~lex 6de25b5db167eb7f
+@a8a64373f2babeac sql 222 s1 top:11
+
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge1' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+    UPDATE set val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|220
+~lex 557fe1862c8e40be
+@26b4aa378a50eef9 sql 239 s1 top:35
+
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+    UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|237
+~lex d0a7f56f060df142
+@2028034643010686 sql 208 s1 top:41
+
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+    UPDATE set val = 'prefix ' || t.val;
+
+=ok
+~by pg
+~stmts MERGE|3|206
+~lex 71d6c9d18a45d761
+@e0f032fb7e9d348a sql 384 s2 top:5
+
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by merge2a'
+  RETURNING merge_action(), old, new, t.*;
+
+=ok
+~by pg
+~stmts MERGE|3|382
+~lex bf4d49e85160a6bf
+@d5bda5696ca5e3e4 sql 486 s2 top:9
+
+  SELECT explain_filter($$
+  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by merge2a'
+  RETURNING merge_action(), old, new, t.*
+  $$);
+
+=ok
+~by pg
+~stmts SELECT|3|484
+~lex a2ce288da2143629
+@51d5d451d2334aac sql 454 s2 nested:12
+
+  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by merge2a'
+  RETURNING merge_action(), old, new, t.*
+  
+=ok
+~by pg
+~stmts EXPLAIN|3|454
+~lex b77bbe734ed8697f
+@7f8023b6c9a13213 sql 167 s2 top:17
+
+  MERGE INTO pa_target t
+  USING (VALUES (1), (1)) v(a)
+  ON t.key = v.a
+  WHEN MATCHED THEN
+	UPDATE set val = t.val || ' updated by pa_merge2c_dup';  -- should fail
+
+=ok
+~by pg
+~stmts MERGE|3|149
+~lex db0f4f1792386eef
+@d861512f11643cb1 sql 245 s2 top:36
+
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge2b' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED AND t.key < 2 THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|243
+~lex 2085ab6c492628de
+@0de676486bdff87c sql 245 s2 top:40
+
+  MERGE INTO target t
+  USING (SELECT 1 as key, 'merge2c' as val) s
+  ON s.key = t.key AND t.key < 2
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|243
+~lex ca53fa63bd37586a
+@7255380c5668d12a sql 393 s2 top:44
+
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by pa_merge2a'
+  RETURNING merge_action(), old, new, t.*;
+
+=ok
+~by pg
+~stmts MERGE|3|391
+~lex fab998b47e290bc1
+@b632b02cd9a59eeb sql 24 s2 top:45
+SELECT * FROM pa_target;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex b9775240ff22d2ee
+@4be366cf478ab5c3 sql 495 s2 top:48
+
+  SELECT explain_filter($$
+  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by pa_merge2a'
+  RETURNING merge_action(), old, new, t.*
+  $$);
+
+=ok
+~by pg
+~stmts SELECT|3|493
+~lex 5d7015806ec6c381
+@31d27ea491d282bd sql 463 s2 nested:51
+
+  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2a' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val
+  WHEN NOT MATCHED BY SOURCE THEN
+	UPDATE set key = t.key + 1, val = t.val || ' source not matched by pa_merge2a'
+  RETURNING merge_action(), old, new, t.*
+  
+=ok
+~by pg
+~stmts EXPLAIN|3|463
+~lex 99fd9cd7fc9213bc
+@adf5af0408450532 sql 268 s2 top:64
+
+  MERGE INTO pa_target t
+  USING (SELECT 1 as key, 'pa_merge2b_when' as val) s
+  ON s.key = t.key
+  WHEN NOT MATCHED THEN
+	INSERT VALUES (s.key, s.val)
+  WHEN MATCHED AND t.val like 'initial%' THEN
+	UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+
+=ok
+~by pg
+~stmts MERGE|3|266
+~lex 5b3d1eaf81a9160f

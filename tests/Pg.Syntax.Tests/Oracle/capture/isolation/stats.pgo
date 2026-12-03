@@ -1,0 +1,328 @@
+#pgo v1 source=capture:isolation/stats
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3eb6351abb4a3115 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176711,176712}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f5c1dfdf1ad6ec9e
+@a6acb903cffb3a11 sql 1135 control connection top:2
+
+    CREATE TABLE test_stat_oid(name text NOT NULL, oid oid);
+
+    CREATE TABLE test_stat_tab(key text not null, value int);
+    INSERT INTO test_stat_tab(key, value) VALUES('k0', 1);
+    INSERT INTO test_stat_oid(name, oid) VALUES('test_stat_tab', 'test_stat_tab'::regclass);
+
+    -- include 10us sleep to ensure that runtime measures as more than zero
+    CREATE FUNCTION test_stat_func() RETURNS VOID LANGUAGE plpgsql AS
+      $$BEGIN PERFORM pg_sleep(10e-6); END;$$;
+    INSERT INTO test_stat_oid(name, oid) VALUES('test_stat_func', 'test_stat_func'::regproc);
+
+    CREATE FUNCTION test_stat_func2() RETURNS VOID LANGUAGE plpgsql AS
+      $$BEGIN PERFORM pg_sleep(10e-6); END;$$;
+    INSERT INTO test_stat_oid(name, oid) VALUES('test_stat_func2', 'test_stat_func2'::regproc);
+
+    CREATE TABLE test_slru_stats(slru TEXT, stat TEXT, value INT);
+
+    -- calls test_stat_func, but hides error if it doesn't exist
+    CREATE FUNCTION test_stat_func_ifexists() RETURNS VOID LANGUAGE plpgsql AS $$
+    BEGIN
+        PERFORM test_stat_func();
+    EXCEPTION WHEN undefined_function THEN
+    END;$$;
+
+    SELECT pg_stat_force_next_flush();
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|60;CREATE TABLE|67|123;INSERT|129|182;INSERT|188|275;CREATE FUNCTION|358|469;INSERT|475|563;CREATE FUNCTION|570|682;INSERT|688|778;CREATE TABLE|785|846;CREATE FUNCTION|918|1093;SELECT|1100|1133
+~lex c69fc1355fd7ef65
+@815d9621bade184c sql 22 control connection nested:3
+SELECT pg_sleep(10e-6)
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6d80e804dc8af219
+@074e068af2ae28c8 sql 23 control connection nested:5
+SELECT test_stat_func()
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 18efb6666a32b4c7
+@5f86c37f36ea1233 sql 242 control connection top:6
+
+    DROP TABLE test_stat_oid;
+    DROP TABLE test_slru_stats;
+
+    DROP TABLE IF EXISTS test_stat_tab;
+    DROP FUNCTION IF EXISTS test_stat_func();
+    DROP FUNCTION IF EXISTS test_stat_func2();
+    DROP FUNCTION test_stat_func_ifexists();
+
+=ok
+~by pg
+~stmts DROP TABLE|5|29;DROP TABLE|35|61;DROP TABLE|68|102;DROP FUNCTION|108|148;DROP FUNCTION|154|195;DROP FUNCTION|201|240
+~lex e6c460c9ef017380
+@b3fcd3a87d961da7 sql 37 s1 top:1
+SET stats_fetch_consistency = 'none';
+=ok
+~by pg
+~stmts SET|0|36
+~lex 6a216bd43f23f36e
+@e394e90607cda2cf sql 29 s1 top:2
+SET track_functions = 'none';
+=ok
+~by pg
+~stmts SET|0|28
+~lex 5b163134efb4b9f5
+@c7db0c0996a51e2b sql 282 s1 top:3
+
+    SELECT
+        tso.name,
+        pg_stat_get_function_calls(tso.oid),
+        pg_stat_get_function_total_time(tso.oid) > 0 total_above_zero,
+        pg_stat_get_function_self_time(tso.oid) > 0 self_above_zero
+    FROM test_stat_oid AS tso
+    WHERE tso.name = 'test_stat_func'
+
+=ok
+~by pg
+~stmts SELECT|5|282
+~lex 68a7c2fb40ce529c
+@9e74bd20511c44c8 sql 24 s1 top:4
+SELECT test_stat_func();
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex b12962d463168313
+@c0c1d881a432186b sql 34 s1 top:7
+SELECT pg_stat_force_next_flush();
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7696d1e9dd6d5648
+@da6376fa6bd8595d sql 28 s1 top:10
+SET track_functions = 'all';
+=ok
+~by pg
+~stmts SET|0|27
+~lex e80f7e89289fd3de
+@76ba6a5595f6d378 sql 31 s1 top:48
+DROP FUNCTION test_stat_func();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex b1d45cc9e9446607
+@9b1579d9c3fb528c sql 283 s1 top:103
+
+    SELECT
+        tso.name,
+        pg_stat_get_function_calls(tso.oid),
+        pg_stat_get_function_total_time(tso.oid) > 0 total_above_zero,
+        pg_stat_get_function_self_time(tso.oid) > 0 self_above_zero
+    FROM test_stat_oid AS tso
+    WHERE tso.name = 'test_stat_func2'
+
+=ok
+~by pg
+~stmts SELECT|5|283
+~lex f88bd005fceb6811
+@b8e585091e43b74b sql 116 s1 top:105
+
+    SELECT pg_stat_get_function_stat_reset_time('test_stat_func'::regproc)
+        IS NOT NULL AS has_stats_reset;
+
+=ok
+~by pg
+~stmts SELECT|5|114
+~lex 7b957b9a3c5d38c6
+@f773e33a8f0b9bec sql 73 s1 top:106
+SELECT pg_stat_reset_single_function_counters('test_stat_func'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 026ae9b130d8dcec
+@7865daa6f1bb4541 sql 47 s1 top:112
+
+    SELECT pg_stat_get_function_calls(12000);
+
+=ok
+~by pg
+~stmts SELECT|5|45
+~lex 362da248eeabeb9c
+@7c1099499ad33f69 sql 53 s1 top:113
+SELECT pg_stat_reset_single_function_counters(12000);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex bc9454de470dbed9
+@92f1feac3274478f sql 23 s1 top:123
+SELECT pg_stat_reset();
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0787e4d3860b761a
+@c4bef2233f0c0614 sql 38 s1 top:136
+SET stats_fetch_consistency = 'cache';
+=ok
+~by pg
+~stmts SET|0|37
+~lex 599692233d08f38a
+@acaaa221e927c0b5 sql 41 s1 top:143
+SET stats_fetch_consistency = 'snapshot';
+=ok
+~by pg
+~stmts SET|0|40
+~lex 4f6190c49c7b5476
+@8e0a1f7a986ebeee sql 24 s1 top:195
+PREPARE TRANSACTION 'a';
+=ok
+~by pg
+~stmts PREPARE TRANSACTION|0|23
+~lex a19440ffadcbe9bd
+@75568ad01157859d sql 20 s1 top:199
+COMMIT PREPARED 'a';
+=ok
+~by pg
+~stmts COMMIT PREPARED|0|19
+~lex 6ef10701d2e441b8
+@e96951664d7b41fa sql 22 s1 top:211
+ROLLBACK PREPARED 'a';
+=ok
+~by pg
+~stmts ROLLBACK PREPARED|0|21
+~lex 78c45843be890847
+@e16fed83627d511c sql 48 s1 top:236
+SELECT * FROM test_stat_tab ORDER BY key, value;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 32ed38b1a79110e0
+@1a72f5ca38e2d5a3 sql 76 s1 top:237
+INSERT INTO test_stat_tab(key, value) VALUES('k1', 1), ('k2', 1), ('k3', 1);
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 02830e6dc40ccbaf
+@639cd8acd2546525 sql 25 s1 top:239
+DROP TABLE test_stat_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 2e3a02a48847da54
+@a67caebe02b4fc6a sql 537 s1 top:240
+
+    SELECT
+        pg_stat_get_numscans(tso.oid) AS seq_scan,
+        pg_stat_get_tuples_returned(tso.oid) AS seq_tup_read,
+        pg_stat_get_tuples_inserted(tso.oid) AS n_tup_ins,
+        pg_stat_get_tuples_updated(tso.oid) AS n_tup_upd,
+        pg_stat_get_tuples_deleted(tso.oid) AS n_tup_del,
+        pg_stat_get_live_tuples(tso.oid) AS n_live_tup,
+        pg_stat_get_dead_tuples(tso.oid) AS n_dead_tup,
+        pg_stat_get_vacuum_count(tso.oid) AS vacuum_count
+    FROM test_stat_oid AS tso
+    WHERE tso.name = 'test_stat_tab'
+
+=ok
+~by pg
+~stmts SELECT|5|537
+~lex 032cb3717330fd25
+@370362190eeb38e6 sql 23 s1 top:247
+SET track_counts = off;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 2feebe59ad3594f7
+@1ac20d1e6bd46bb1 sql 22 s1 top:249
+SET track_counts = on;
+=ok
+~by pg
+~stmts SET|0|21
+~lex 99c6ddbcb8e5301f
+@165c21b10ca10fca sql 54 s1 top:265
+INSERT INTO test_stat_tab(key, value) VALUES('k1', 1);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 3f2f8b64ceb34f3a
+@a8c42740eb8e9730 sql 60 s1 top:266
+UPDATE test_stat_tab SET value = value + 1 WHERE key = 'k1';
+=ok
+~by pg
+~stmts UPDATE|0|59
+~lex 8f89592a0f8cbf03
+@1b666ab54225dd4d sql 43 s1 top:277
+DELETE FROM test_stat_tab WHERE key = 'k1';
+=ok
+~by pg
+~stmts DELETE|0|42
+~lex a476679031df3898
+@4b6a1792f09b73f6 sql 60 s1 top:294
+UPDATE test_stat_tab SET value = value + 1 WHERE key = 'k2';
+=ok
+~by pg
+~stmts UPDATE|0|59
+~lex 4e108dcc183bb5ba
+@cc7d9031686adff1 sql 23 s1 top:356
+TRUNCATE test_stat_tab;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|22
+~lex 1a9336b9b678ac45
+@90b85fe6cf5ecf28 sql 129 s1 top:423
+
+	INSERT INTO test_slru_stats VALUES('notify', 'blks_zeroed',
+    (SELECT blks_zeroed FROM pg_stat_slru WHERE name = 'notify'));
+
+=ok
+~by pg
+~stmts INSERT|2|127
+~lex a983dde22349b641
+@f31c4694d4eb8f7c sql 26 s1 top:424
+LISTEN stats_test_nothing;
+=ok
+~by pg
+~stmts LISTEN|0|25
+~lex d1aea62ab363550a
+@3550ff83b7023624 sql 141 s1 top:426
+SELECT pg_notify('stats_test_use',
+                repeat(i::text, current_setting('block_size')::int / 2)) FROM generate_series(1, 3) g(i);
+
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex d129efd41317ddb7
+@4cc5acc4eda53984 sql 177 s1 top:428
+
+	SELECT current.blks_zeroed > before.value
+  FROM test_slru_stats before
+  INNER JOIN pg_stat_slru current
+  ON before.slru = current.name
+  WHERE before.stat = 'blks_zeroed';
+
+=ok
+~by pg
+~stmts SELECT|2|175
+~lex 7b2736eb660242d2
+@3472d7fd88485a19 sql 32 s1 top:473
+SELECT pg_stat_clear_snapshot();
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 1d2f758130f2a464
+@90e1b4dd875ffb79 sql 33 s2 top:48
+SELECT test_stat_func_ifexists();
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 7886d32af11e85be
+@cc3f24334ac4fb5e sql 24 s2 top:98
+SELECT test_stat_func2()
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex ac38273d598d24ec

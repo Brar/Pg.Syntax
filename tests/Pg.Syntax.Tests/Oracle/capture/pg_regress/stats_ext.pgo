@@ -1,0 +1,5062 @@
+#pgo v1 source=capture:pg_regress/stats_ext
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@40eeff2b6abb8d6e sql 470 top:1
+create function check_estimated_rows(text) returns table (estimated int, actual int)
+language plpgsql as
+$$
+declare
+    ln text;
+    tmp text[];
+    first_row bool := true;
+begin
+    for ln in
+        execute format('explain analyze %s', $1)
+    loop
+        if first_row then
+            first_row := false;
+            tmp := regexp_match(ln, 'rows=(\d*) .* rows=(\d*)');
+            return query select tmp[1]::int, tmp[2]::int;
+        end if;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|469
+~lex c97e469bef0a48e2
+@171e0a3fdcca34e2 sql 58 top:11
+CREATE TABLE ext_stats_test (x text, y int, z int, w xid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex fbf39abaff9910f7
+@c7dedb75066a14b9 sql 22 top:12
+CREATE STATISTICS tst;
+=err 42601 22 syntax error at or near ";"
+~by pg
+~lex 22962d4fc8169c27
+~src scanner_yyerror
+@b0c0c075df454e94 sql 30 top:13
+CREATE STATISTICS tst ON a, b;
+=err 42601 30 syntax error at or near ";"
+~by pg
+~lex a70969d9c50560a7
+~src scanner_yyerror
+@6064fdc8f65ba8f5 sql 35 top:14
+CREATE STATISTICS tst FROM sometab;
+=err 42601 23 syntax error at or near "FROM"
+~by pg
+~lex 759846a60b21cfa9
+~src scanner_yyerror
+@e9da6b255e4f792c sql 47 top:15
+CREATE STATISTICS tst ON a, b FROM nonexistent;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|46
+~lex 3f28293b8bcd3c96
+@1f466cfa59df8e8f sql 50 top:16
+CREATE STATISTICS tst ON a, b FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|49
+~lex 19df0fdd18b924bc
+@3cafc315c943b42e sql 53 top:17
+CREATE STATISTICS tst ON x, x, y FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|52
+~lex b6cd8da14aff8aa2
+@b2a00fe0790acaa0 sql 71 top:18
+CREATE STATISTICS tst ON x, x, y, x, x, y, x, x, y FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex 8984fe9a229f7082
+@650ab1901cf657f6 sql 113 top:19
+CREATE STATISTICS tst ON x, x, y, x, x, (x || 'x'), (y + 1), (x || 'x'), (x || 'x'), (y + 1) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|112
+~lex 0b178ab4a03809a1
+@d51c4fbba1b7806f sql 143 top:20
+CREATE STATISTICS tst ON (x || 'x'), (x || 'x'), (y + 1), (x || 'x'), (x || 'x'), (y + 1), (x || 'x'), (x || 'x'), (y + 1) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|142
+~lex 7da6e82295a41cf0
+@4a098953e8c0a967 sql 71 top:21
+CREATE STATISTICS tst ON (x || 'x'), (x || 'x'), y FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex ab07dca726864241
+@5fabc278465400c3 sql 65 top:22
+CREATE STATISTICS tst (unrecognized) ON x, y FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|64
+~lex 265c9182728cbc19
+@71c2607f654a6ef0 sql 66 top:23
+CREATE STATISTICS tst ON x, y FROM ext_stats_test, ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex 4207cc31dfbcd61c
+@476b6303c1530c23 sql 89 top:24
+CREATE STATISTICS tst ON x, y FROM ext_stats_test, (SELECT * FROM ext_stats_test) AS foo;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|88
+~lex a268c0630b5becaa
+@74394f114ab92159 sql 52 top:25
+CREATE STATISTICS tst ON a FROM (VALUES (x)) AS foo;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|51
+~lex 6a994a39747de838
+@cb7f366deff8aa1d sql 53 top:26
+CREATE STATISTICS tst ON a FROM foo NATURAL JOIN bar;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|52
+~lex becea8ac5c361d36
+@942e9da8153651a3 sql 70 top:27
+CREATE STATISTICS tst ON a FROM (SELECT * FROM ext_stats_test) AS foo;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex 38990f560a8406eb
+@ae6e11b65f08ac35 sql 72 top:28
+CREATE STATISTICS tst ON a FROM ext_stats_test s TABLESAMPLE system (x);
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|71
+~lex a2e7e78a554496f2
+@03dbc75abe480dd0 sql 77 top:29
+CREATE STATISTICS tst ON a FROM XMLTABLE('foo' PASSING 'bar' COLUMNS a text);
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|76
+~lex 40223d98d96b941a
+@ce10f59c77bfd134 sql 80 top:30
+CREATE STATISTICS tst ON a FROM JSON_TABLE(jsonb '123', '$' COLUMNS (item int));
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|79
+~lex 285a6c345700e07d
+@6f3a6f0db1339e3f sql 143 top:31
+CREATE FUNCTION tftest(int) returns table(a int, b int) as $$
+SELECT $1, $1+i FROM generate_series(1,5) g(i);
+$$ LANGUAGE sql IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex fddde19398fd47c2
+@4d0418bab51c3e07 sql 49 nested:32
+
+SELECT $1, $1+i FROM generate_series(1,5) g(i);
+
+=ok
+~by pg
+~stmts SELECT|1|47
+~lex 34007b05703d679b
+@992f8b6d2b260e10 sql 48 top:33
+CREATE STATISTICS alt_stat2 ON a FROM tftest(1);
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|47
+~lex dcc3f34e3dcb1b89
+@fc92ef08cc4d081b sql 21 top:34
+DROP FUNCTION tftest;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|20
+~lex 93d63772082d035e
+@4af03b4bfa1c1c3e sql 49 top:35
+CREATE STATISTICS tst ON (y) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|48
+~lex 6ff0dd7dfef62234
+@17628221da9b9f32 sql 51 top:36
+CREATE STATISTICS tst ON y + z FROM ext_stats_test;
+=err 42601 28 syntax error at or near "+"
+~by pg
+~lex ff1227a1fa44bd28
+~src scanner_yyerror
+@46ecad1a6d6263ce sql 52 top:37
+CREATE STATISTICS tst ON (x, y) FROM ext_stats_test;
+=err 42601 28 syntax error at or near ","
+~by pg
+~lex 9e1c92c02f13e0cd
+~src scanner_yyerror
+@bb6b119e5ac5e841 sql 54 top:38
+CREATE STATISTICS tst on tableoid from ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex e9de0c9d96cb2067
+@8ec5c8ae2ca736a8 sql 56 top:39
+CREATE STATISTICS tst on (tableoid) from ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|55
+~lex 372e4c6550c7ab81
+@a9db230c2096a398 sql 63 top:40
+CREATE STATISTICS tst on (tableoid::int+1) from ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|62
+~lex 582d92159671fcd8
+@164d4f27f40853aa sql 62 top:41
+CREATE STATISTICS tst (ndistinct) ON xmin from ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex b335f34df207287c
+@9daef57e785c74b0 sql 65 top:42
+CREATE STATISTICS tst (ndistinct) ON (y + z) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|64
+~lex 3243cffabae709a5
+@78dbdb5cc4f4fc01 sql 62 top:43
+CREATE STATISTICS tst (ndistinct) ON x, w from ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex da709654000b10f1
+@5ec887cce17f9f8c sql 57 top:44
+CREATE STATISTICS tst ON (row(x, y)) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|56
+~lex 484377ef5c97c52c
+@c5c2afd145a68fe7 sql 64 top:45
+CREATE STATISTICS tst ON (array[row(x, y)]) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|63
+~lex de68fb9f12487ce3
+@7651c59e0a519a34 sql 73 top:46
+CREATE STATISTICS tst ON (array[NULL::pg_statistic]) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|72
+~lex fd50dd5d6e52e15f
+@d32960d2247a82f3 sql 65 top:47
+CREATE STATISTICS tst ON (array[x::cstring]) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|64
+~lex f98d1bef52081e7a
+@ed76a1c8dd16bb8e sql 73 top:48
+CREATE TABLE ext_stats_coll (a text COLLATE "C", b text COLLATE "POSIX");
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex b77f47d07bb88122
+@8292339d1a342a6d sql 56 top:49
+CREATE STATISTICS tst ON ((a || b)) FROM ext_stats_coll;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|55
+~lex 079c9b050f00f941
+@c95e5490a32430d2 sql 26 top:50
+DROP TABLE ext_stats_coll;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex c4873acd39adee2a
+@aec8ab26021d6da4 sql 49 top:51
+CREATE TYPE ext_stats_rowtype AS (x text, y int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|48
+~lex ca94755007315e42
+@f30183a71fbfa6fb sql 76 top:52
+CREATE STATISTICS tst ON (row(x, y)::ext_stats_rowtype) FROM ext_stats_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|75
+~lex 583751a2623be75e
+@33a0f3532f709d5e sql 20 top:53
+DROP STATISTICS tst;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|19
+~lex 3508d26db5543140
+@edc93ca65a2796ec sql 28 top:54
+DROP TYPE ext_stats_rowtype;
+=ok
+~by pg
+~stmts DROP TYPE|0|27
+~lex 9c4b239f52f614bd
+@babc5cd96b771af2 sql 26 top:55
+DROP TABLE ext_stats_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 41777272abe0fab7
+@4581bb1b70d73596 sql 51 top:56
+CREATE TABLE ab1 (a INTEGER, b INTEGER, c INTEGER);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 022690970c86b810
+@32a4878084894be6 sql 63 top:57
+CREATE STATISTICS IF NOT EXISTS ab1_a_b_stats ON a, b FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|62
+~lex 88b50229c78004a7
+@a1d0b40381f54e5a sql 53 top:58
+COMMENT ON STATISTICS ab1_a_b_stats IS 'new comment';
+=ok
+~by pg
+~stmts COMMENT|0|52
+~lex cf0ced9d309cc630
+@449fb26187354dbd sql 30 top:59
+CREATE ROLE regress_stats_ext;
+=ok
+~by pg
+~stmts CREATE ROLE|0|29
+~lex 6dcf0e0adb123fca
+@3fe409ce1a84f065 sql 44 top:60
+SET SESSION AUTHORIZATION regress_stats_ext;
+=ok
+~by pg
+~stmts SET|0|43
+~lex 4ed2523f26f23c99
+@0a6721bd6b245242 sql 57 top:61
+COMMENT ON STATISTICS ab1_a_b_stats IS 'changed comment';
+=ok
+~by pg
+~stmts COMMENT|0|56
+~lex bd1afd412a691961
+@95c429a51422f0cb sql 30 top:62
+DROP STATISTICS ab1_a_b_stats;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|29
+~lex baf8e190eff3411a
+@42a79a740b97901b sql 59 top:63
+ALTER STATISTICS ab1_a_b_stats RENAME TO ab1_a_b_stats_new;
+=ok
+~by pg
+~stmts ALTER STATISTICS|0|58
+~lex 33b0d58ccbe1f4ea
+@3861454963437b9c sql 28 top:65
+DROP ROLE regress_stats_ext;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex 3478eaedb71684aa
+@69423e6eb6a62547 sql 58 top:66
+CREATE STATISTICS pg_temp.stats_ext_temp ON a, b FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|57
+~lex cd190d6b21803cdc
+@cbcb43cd7b182f2f sql 240 top:67
+SELECT regexp_replace(pg_describe_object(tableoid, oid, 0),
+                      'pg_temp_[0-9]*', 'pg_temp_REDACTED') AS descr,
+       pg_statistics_obj_is_visible(oid) AS visible
+  FROM pg_statistic_ext
+ WHERE stxname = 'stats_ext_temp';
+=ok
+~by pg
+~stmts SELECT|0|239
+~lex 016a68718b35d840
+@144ea6fd700dd82b sql 31 top:68
+DROP STATISTICS stats_ext_temp;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|30
+~lex 7ecad97313adf1a7
+@6522496242da4af2 sql 39 top:69
+DROP STATISTICS pg_temp.stats_ext_temp;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|38
+~lex 726e94489ea17104
+@069f03d410bc4b9f sql 31 top:72
+CREATE SCHEMA regress_schema_2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|30
+~lex 0435516f60c31a44
+@fd960233f730b2fc sql 66 top:73
+CREATE STATISTICS regress_schema_2.ab1_a_b_stats ON a, b FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex 8e8e32eb426ea123
+@42b40359aa2c9a52 sql 90 top:74
+SELECT pg_get_statisticsobjdef(oid) FROM pg_statistic_ext WHERE stxname = 'ab1_a_b_stats';
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 68d2249d53c1086d
+@a5241b7c89c324d4 sql 47 top:75
+DROP STATISTICS regress_schema_2.ab1_a_b_stats;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|46
+~lex 8e42c357f3afe4bf
+@f7f0de723ec24bf6 sql 49 top:76
+CREATE STATISTICS ab1_b_c_stats ON b, c FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|48
+~lex 79483b36569bcd79
+@0f53d149e175542d sql 54 top:77
+CREATE STATISTICS ab1_a_b_c_stats ON a, b, c FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex e76071ce2fa9feec
+@3abfcf5b42fe622a sql 49 top:78
+CREATE STATISTICS ab1_b_a_stats ON b, a FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|48
+~lex 4d2bb3b8ef7f60c9
+@e35b1ac041031d18 sql 30 top:79
+ALTER TABLE ab1 DROP COLUMN a;
+=ok
+~by pg
+~stmts ALTER TABLE|0|29
+~lex 2126bd2409a86ad9
+@9fad9154a4352b04 sql 308 top:80
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(ab1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|307
+~lex b9edc9622b07b9d3
+@0c70ac777e7dd488 sql 532 top:81
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192143';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 6a2ad2afb96763a1
+@f0fba7ee6ed0c0bd sql 634 top:82
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192143' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 0570e0fb0c3caad5
+@8e0ab9fc62448747 sql 306 top:83
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '192143' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 474ffe0137336304
+@37b37ccab17d76f4 sql 403 top:84
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('192143')
+                     UNION ALL VALUES ('192143'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 11db59613a9dd8e1
+@80343044177824e4 sql 580 top:85
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '192143' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 988c42ea0b48691e
+@28db2c102f6c3dce sql 429 top:86
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '192143'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 749634a5c7fd9686
+@95acc911dca2d165 sql 1293 top:87
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='192143' and pg_catalog.pg_relation_is_publishable('192143')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '192143'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('192143')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '192143' OR pr.prrelid = pg_catalog.pg_partition_root('192143')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex c436a97bf199e98e
+@2de97ee29c81a7a0 sql 267 top:88
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '192143' OR pr.prrelid = pg_catalog.pg_partition_root('192143'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex dab026ee469294b5
+@23bc4f1d2fff8608 sql 237 top:89
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '192143'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 1f983f8cb4b591c0
+@9e20fd5655b5dc94 sql 350 top:90
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '192143'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 016971fff50a7293
+@cd47944090d69d85 sql 63 top:91
+SELECT stxname FROM pg_statistic_ext WHERE stxname LIKE 'ab1%';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 62eb09a591682c56
+@cf03d5c98dcdad0a sql 15 top:92
+DROP TABLE ab1;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 39628dadb6675533
+@bb1f269f53f91a4b sql 40 top:94
+CREATE TABLE ab1 (a INTEGER, b INTEGER);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex ae07059532146e91
+@b80e0d2151348a71 sql 41 top:95
+ALTER TABLE ab1 ALTER a SET STATISTICS 0;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex dc7d89e64a2debae
+@0428936231b5a771 sql 63 top:96
+INSERT INTO ab1 SELECT a, a%23 FROM generate_series(1, 1000) a;
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex ee6676340be52257
+@5979efb7c91e4f7f sql 49 top:97
+CREATE STATISTICS ab1_a_b_stats ON a, b FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|48
+~lex c4c8035839522058
+@3259de3d8382b34d sql 12 top:98
+ANALYZE ab1;
+=ok
+~by pg
+~stmts ANALYZE|0|11
+~lex 00b4ecaccce91db2
+@7f42c79986271ef5 sql 42 top:99
+ALTER TABLE ab1 ALTER a SET STATISTICS -1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 24abad4500f4ae0b
+@e0f33aaa39a38cd6 sql 48 top:100
+ALTER STATISTICS ab1_a_b_stats SET STATISTICS 0;
+=ok
+~by pg
+~stmts ALTER STATISTICS|0|47
+~lex 62c755cda6a4b539
+@defb658124fd3d31 sql 532 top:102
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192245';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex ed0102767eb51d5f
+@488d71145d622ccf sql 634 top:103
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192245' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 8909f7282bfe998a
+@390e5fccda9f71d1 sql 306 top:104
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '192245' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 19881d4f6f09ccdd
+@3c9d1c1a85392369 sql 403 top:105
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('192245')
+                     UNION ALL VALUES ('192245'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 7b3bd346b18aaa44
+@8038c156a5127e35 sql 580 top:106
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '192245' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 525e78decbc215be
+@51d3b2ea5da1234c sql 429 top:107
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '192245'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex de088cc6f45447f0
+@22183921034ddc9d sql 1293 top:108
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='192245' and pg_catalog.pg_relation_is_publishable('192245')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '192245'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('192245')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '192245' OR pr.prrelid = pg_catalog.pg_partition_root('192245')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex a08b2504bf0d7d12
+@75afa311f358e147 sql 267 top:109
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '192245' OR pr.prrelid = pg_catalog.pg_partition_root('192245'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex d78de8806744ce12
+@9180ffbec3ac6f41 sql 237 top:110
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '192245'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 808d126540ace6fd
+@dddfee38bd8dc304 sql 350 top:111
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '192245'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 1bada74d5ce6ba81
+@06623dabe2f08cc8 sql 299 top:113
+SELECT stxname,
+       replace(d.stxdndistinct, '}, ', E'},\n') AS stxdndistinct,
+       replace(d.stxddependencies, '}, ', E'},\n') AS stxddependencies,
+       stxdmcv, stxdinherit
+  FROM pg_statistic_ext s LEFT JOIN pg_statistic_ext_data d ON (d.stxoid = s.oid)
+ WHERE s.stxname = 'ab1_a_b_stats';
+=ok
+~by pg
+~stmts SELECT|0|298
+~lex 37c6d60313adf55f
+@8276e4e855c3c604 sql 49 top:114
+ALTER STATISTICS ab1_a_b_stats SET STATISTICS -1;
+=ok
+~by pg
+~stmts ALTER STATISTICS|0|48
+~lex c50c42d9fbc616e5
+@7e1a6b59f388d58d sql 648 top:116
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192245';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 3788f411e32b4d0e
+@eb7f4a4102089cf7 sql 786 top:117
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192245' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex e6ca9bd7774efbf4
+@4368daf6068e80ec sql 357 top:124
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '192245'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 07b114b5c90a0abb
+@f2b6cb6ac0f7d455 sql 16 top:127
+ANALYZE ab1 (a);
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex bcbdf6ab5310612a
+@6b496f546e6438f4 sql 58 top:131
+ALTER STATISTICS IF EXISTS ab1_a_b_stats SET STATISTICS 0;
+=ok
+~by pg
+~stmts ALTER STATISTICS|0|57
+~lex e9e8532351bfb676
+@c33d468821d0f495 sql 36 top:133
+CREATE TABLE ab1c () INHERITS (ab1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 1a72542bb0007c5e
+@d2545cb4f33ff7dc sql 29 top:134
+INSERT INTO ab1 VALUES (1,1);
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex 968ffeedeb5335c7
+@ba1f2047685d7d5f sql 23 top:137
+DROP TABLE ab1 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex f9e54e907c19d667
+@20328a565f59c42c sql 35 top:138
+CREATE TABLE stxdinh(a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 2eae8f4cecc31f89
+@ea58a8f623f83132 sql 42 top:139
+CREATE TABLE stxdinh1() INHERITS(stxdinh);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex c3b53b38f3ad1f60
+@b31720b44a5d6586 sql 42 top:140
+CREATE TABLE stxdinh2() INHERITS(stxdinh);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 5f99f45a65e4d049
+@9ce553dae9128da3 sql 81 top:141
+INSERT INTO stxdinh SELECT mod(a,50), mod(a,100) FROM generate_series(0, 1999) a;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex ddaa120af560e608
+@ab518d92b8d39ebf sql 82 top:142
+INSERT INTO stxdinh1 SELECT mod(a,100), mod(a,100) FROM generate_series(0, 999) a;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 38f4430c0e00667c
+@8a0e0f3db63b9400 sql 82 top:143
+INSERT INTO stxdinh2 SELECT mod(a,100), mod(a,100) FROM generate_series(0, 999) a;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 8f22e52511ce7cf9
+@91e92a65d36a1e56 sql 43 top:144
+VACUUM ANALYZE stxdinh, stxdinh1, stxdinh2;
+=ok
+~by pg
+~stmts VACUUM|0|42
+~lex 3e1883863e8f67a8
+@d4e8f2af16adc383 sql 78 top:145
+SELECT * FROM check_estimated_rows('SELECT a, b FROM stxdinh* GROUP BY 1, 2');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 01bd1d3b40ea0fd3
+@76054a9f3dccfb05 sql 55 nested:151
+explain analyze SELECT a, b FROM stxdinh* GROUP BY 1, 2
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 772dee255df4372a
+@7b5459f86a7f6084 sql 86 top:156
+SELECT * FROM check_estimated_rows('SELECT a, b FROM stxdinh* WHERE a = 0 AND b = 0');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 33780efb758b074a
+@4c992fa497a97b4f sql 63 nested:157
+explain analyze SELECT a, b FROM stxdinh* WHERE a = 0 AND b = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 948e97f74b734d03
+@786012a84824e327 sql 47 top:158
+CREATE STATISTICS stxdinh ON a, b FROM stxdinh;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|46
+~lex 5ba0249235a4d4e5
+@5967f70532ae137d sql 82 top:164
+SELECT * FROM check_estimated_rows('SELECT a, b FROM ONLY stxdinh GROUP BY 1, 2');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex b974a767d9d2812b
+@65775884b9a68737 sql 59 nested:165
+explain analyze SELECT a, b FROM ONLY stxdinh GROUP BY 1, 2
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex 9dd793248b1d0467
+@7c243bcb76d38996 sql 90 top:166
+SELECT * FROM check_estimated_rows('SELECT a, b FROM ONLY stxdinh WHERE a = 0 AND b = 0');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex e44e81636af58618
+@ebaa692fb9344b31 sql 67 nested:167
+explain analyze SELECT a, b FROM ONLY stxdinh WHERE a = 0 AND b = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 197377e10deb4b4a
+@900b880a5dab6b9d sql 39 top:168
+DROP TABLE stxdinh, stxdinh1, stxdinh2;
+=ok
+~by pg
+~stmts DROP TABLE|0|38
+~lex 4e7d42e3484f3787
+@e3227f1a78fd4f82 sql 65 top:169
+CREATE TABLE stxdinp(i int, a int, b int) PARTITION BY RANGE (i);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex c9512cced9ed7426
+@16ed50660e0477c7 sql 72 top:170
+CREATE TABLE stxdinp1 PARTITION OF stxdinp FOR VALUES FROM (1) TO (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex afc63e8e73d8cf3a
+@74744d978954c70f sql 74 top:171
+INSERT INTO stxdinp SELECT 1, a/100, a/100 FROM generate_series(1, 999) a;
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 393e11c5fcd386de
+@f234b78382b25e30 sql 56 top:172
+CREATE STATISTICS stxdinp ON (a + 1), a, b FROM stxdinp;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|55
+~lex 4792bab71a7b52bf
+@a77649510b415af9 sql 23 top:173
+VACUUM ANALYZE stxdinp;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 6b5833b4e59205bb
+@2cda34353034b52f sql 68 top:174
+SELECT 1 FROM pg_statistic_ext WHERE stxrelid = 'stxdinp'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 872b1bee385f3905
+@32a52ec4c3efce9a sql 77 top:175
+SELECT * FROM check_estimated_rows('SELECT a, b FROM stxdinp GROUP BY 1, 2');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex ceac1a95059c0424
+@663dd29e3854692d sql 54 nested:176
+explain analyze SELECT a, b FROM stxdinp GROUP BY 1, 2
+=ok
+~by pg
+~stmts EXPLAIN|0|54
+~lex c99c32796fdce5fe
+@0fefbf38f1751611 sql 86 top:177
+SELECT * FROM check_estimated_rows('SELECT a + 1, b FROM ONLY stxdinp GROUP BY 1, 2');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 325859f3d48183df
+@f334b849267e3a98 sql 63 nested:178
+explain analyze SELECT a + 1, b FROM ONLY stxdinp GROUP BY 1, 2
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 6ff8c4a84e5f9be4
+@6f483c3051ce469a sql 19 top:179
+DROP TABLE stxdinp;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 57080fa1055a1bd8
+@305dcc35eacfe979 sql 68 top:180
+CREATE TABLE ab1 (a INTEGER, b INTEGER, c TIMESTAMP, d TIMESTAMPTZ);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 01c48855f8076285
+@842deafcf43a5812 sql 51 top:181
+CREATE STATISTICS ab1_exprstat_1 ON (a+b) FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|50
+~lex e0f7e5251a1f1814
+@25a5f545a218e993 sql 51 top:182
+CREATE STATISTICS ab1_exprstat_2 ON (a+b) FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|50
+~lex ce6a18f5b295cfea
+@edf11429cb6d54a1 sql 70 top:183
+SELECT stxkind FROM pg_statistic_ext WHERE stxname = 'ab1_exprstat_2';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex b6e9f5583a92baa6
+@14da5460c2ee7ef6 sql 54 top:184
+CREATE STATISTICS ab1_exprstat_3 ON (a+b), a FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex fdc33b5c0f214577
+@ddb93315f0a547be sql 70 top:185
+SELECT stxkind FROM pg_statistic_ext WHERE stxname = 'ab1_exprstat_3';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f038d90817ea27f5
+@961c1010eb2c6e84 sql 66 top:186
+CREATE STATISTICS ab1_exprstat_4 ON date_trunc('day', d) FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex f5201a26601d74ca
+@e05828d93bf3de42 sql 66 top:187
+CREATE STATISTICS ab1_exprstat_5 ON date_trunc('day', c) FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex 4d3fcc70813c57ed
+@e704e6d8946a62d3 sql 91 top:188
+CREATE STATISTICS ab1_exprstat_6 ON
+  (case a when 1 then true else false end), b FROM ab1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|90
+~lex c93d0aa71a0a289f
+@5daf95ec2dd94da3 sql 174 top:189
+INSERT INTO ab1
+SELECT x / 10, x / 3,
+    '2020-10-01'::timestamp + x * interval '1 day',
+    '2020-10-01'::timestamptz + x * interval '1 day'
+FROM generate_series(1, 100) x;
+=ok
+~by pg
+~stmts INSERT|0|173
+~lex ebb0661804cd0c0f
+@13372a83387eeeac sql 111 top:191
+SELECT * FROM check_estimated_rows('SELECT * FROM ab1 WHERE (case a when 1 then true else false end) AND b=2');
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 4bfe6eb614d633a7
+@fbfbd4a1fc5b4b49 sql 88 nested:192
+explain analyze SELECT * FROM ab1 WHERE (case a when 1 then true else false end) AND b=2
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex 3ff6ba001633c6e9
+@237fefcbc9171722 sql 23 top:194
+CREATE schema tststats;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|22
+~lex 6966aaa78f35eabe
+@834f569caca974b5 sql 47 top:195
+CREATE TABLE tststats.t (a int, b int, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 08e25236dabd02d4
+@ab9569d235fd77dc sql 37 top:196
+CREATE INDEX ti ON tststats.t (a, b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 322e118a95967a79
+@f620281b1332d9b6 sql 27 top:197
+CREATE SEQUENCE tststats.s;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|26
+~lex 320ff619df3a2b33
+@e8232d7e1f6a6cd5 sql 51 top:198
+CREATE VIEW tststats.v AS SELECT * FROM tststats.t;
+=ok
+~by pg
+~stmts CREATE VIEW|0|50
+~lex a42d7dc592834660
+@481a19ddc5b257c8 sql 65 top:199
+CREATE MATERIALIZED VIEW tststats.mv AS SELECT * FROM tststats.t;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|64
+~lex 9062c8c0c64158b3
+@fb5d2893845bf0dd sql 50 top:200
+CREATE TYPE tststats.ty AS (a int, b int, c text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|49
+~lex fc9ce2fe32590b62
+@42ffd9f4458797cd sql 47 top:201
+CREATE FOREIGN DATA WRAPPER extstats_dummy_fdw;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|46
+~lex 9a6e11636301c612
+@1504583c9cb7f9eb sql 73 top:202
+CREATE SERVER extstats_dummy_srv FOREIGN DATA WRAPPER extstats_dummy_fdw;
+=ok
+~by pg
+~stmts CREATE SERVER|0|72
+~lex 10cf63c1a18eba1a
+@e6c428b0642ebbc2 sql 81 top:203
+CREATE FOREIGN TABLE tststats.f (a int, b int, c text) SERVER extstats_dummy_srv;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|80
+~lex e8e7ce5bf0981285
+@1380ec05c27074f7 sql 74 top:204
+CREATE TABLE tststats.pt (a int, b int, c text) PARTITION BY RANGE (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 9a5787fc68be5af4
+@2b8a335661eb8dfb sql 90 top:205
+CREATE TABLE tststats.pt1 PARTITION OF tststats.pt FOR VALUES FROM (-10, -10) TO (10, 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 87570fc66f64553e
+@752bf932f0490a15 sql 54 top:206
+CREATE STATISTICS tststats.s1 ON a, b FROM tststats.t;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex 2547617ea399aab6
+@c80f63f49f5a4ad6 sql 55 top:207
+CREATE STATISTICS tststats.s2 ON a, b FROM tststats.ti;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|54
+~lex e9e402be66306f0e
+@1e667dd57713026a sql 54 top:208
+CREATE STATISTICS tststats.s3 ON a, b FROM tststats.s;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex d97c6903ec2d95be
+@5f94d208f6aad9e7 sql 54 top:209
+CREATE STATISTICS tststats.s4 ON a, b FROM tststats.v;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex 776589d64b27baf8
+@14d314f87bb6a8a1 sql 55 top:210
+CREATE STATISTICS tststats.s5 ON a, b FROM tststats.mv;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|54
+~lex a24731bcd5ea0049
+@06ab79ca6aa35440 sql 55 top:211
+CREATE STATISTICS tststats.s6 ON a, b FROM tststats.ty;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|54
+~lex fde0b626131e42d6
+@07b3d6f89548e21a sql 54 top:212
+CREATE STATISTICS tststats.s7 ON a, b FROM tststats.f;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex 061f298db401107c
+@338b622096b88897 sql 55 top:213
+CREATE STATISTICS tststats.s8 ON a, b FROM tststats.pt;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|54
+~lex 9db2a58ed497fbe3
+@d70643b1f27fb2b3 sql 56 top:214
+CREATE STATISTICS tststats.s9 ON a, b FROM tststats.pt1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|55
+~lex e58ff8ce3adff2a0
+@e55a524010bb3a1b sql 275 top:215
+DO $$
+DECLARE
+	relname text := reltoastrelid::regclass FROM pg_class WHERE oid = 'tststats.t'::regclass;
+BEGIN
+	EXECUTE 'CREATE STATISTICS tststats.s10 ON a, b FROM ' || relname;
+EXCEPTION WHEN wrong_object_type THEN
+	RAISE NOTICE 'stats on toast table not created';
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|274
+~lex a611c05484ff7b4a
+@8ee8691c8b74d270 expr 72 nested:217
+reltoastrelid::regclass FROM pg_class WHERE oid = 'tststats.t'::regclass
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 8ff78fa36d19f696
+@690ac175f336e8d5 expr 57 nested:218
+'CREATE STATISTICS tststats.s10 ON a, b FROM ' || relname
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 6bb4ccfce1f6c12e
+@7d59480f140d365a sql 68 nested:221
+CREATE STATISTICS tststats.s10 ON a, b FROM pg_toast.pg_toast_192367
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|68
+~lex 39953fe31782a401
+@147ea0b29d7b473d sql 29 top:222
+DROP SCHEMA tststats CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|28
+~lex 75b6cb8f53c4df65
+@31e61647ac7462d0 sql 53 top:223
+DROP FOREIGN DATA WRAPPER extstats_dummy_fdw CASCADE;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|52
+~lex cbcf1e37badc98bd
+@1fd6ba3a9cfc9f33 sql 159 top:224
+CREATE TABLE ndistinct (
+    filler1 TEXT,
+    filler2 NUMERIC,
+    a INT,
+    b INT,
+    filler3 DATE,
+    c INT,
+    d INT
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|158
+~lex ce19be972c913b3a
+@4a78073b9f909c7b sql 152 top:225
+INSERT INTO ndistinct (a, b, c, filler1)
+     SELECT i/100, i/100, i/100, (i/100) || ' dollars and zero cents'
+       FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|151
+~lex 2ef886391f76f170
+@c785b22331e0a696 sql 18 top:227
+ANALYZE ndistinct;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex c13738b19e9c656d
+@54ebf378f1c57e38 sql 83 top:228
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex ec5100633b39c0dd
+@82929206dc0d639d sql 60 nested:229
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex a156f2b69d0d6a8e
+@88309523e4d63e63 sql 83 top:230
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY b, c');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 7888a5333c54428a
+@3ec743170e9c5f1b sql 60 nested:231
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY b, c
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 529067b195a53d34
+@78ceaf954e39375a sql 86 top:232
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b, c');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 1660f635a297f56f
+@49fdb7cb2bddce51 sql 63 nested:233
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b, c
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 7f69295505a8ad9f
+@ce644a20b6db531b sql 89 top:234
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b, c, d');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex a6280820e801b5d8
+@1cc828285f0b5400 sql 66 nested:235
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b, c, d
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex f621c61b19be3029
+@b4825cacb47b7fc5 sql 86 top:236
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY b, c, d');
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 6896099e0a624172
+@66460ea66901ffcd sql 63 nested:237
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY b, c, d
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex d98cc93264bb735f
+@9b82341b68d5491c sql 90 top:238
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (a+1)');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex f00b57c347a0600a
+@46783078bbb26357 sql 67 nested:239
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (a+1)
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 648bb45e2391d465
+@c4007f196871ed3c sql 93 top:240
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY (a+1), (b+100)');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 26da20849b55542c
+@a3e055f70c663a4e sql 70 nested:241
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY (a+1), (b+100)
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex d809a4ce3a522f7d
+@575516deb379af9c sql 100 top:242
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY (a+1), (b+100), (2*c)');
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 7928d4f7fcf7228e
+@96641621881475eb sql 77 nested:243
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY (a+1), (b+100), (2*c)
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 536885c3a692682e
+@8e8ca7d08e6f473c sql 96 top:244
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, (a+1), (b+100)');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 018bc9c86441cb04
+@30a0d640236437de sql 73 nested:245
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, (a+1), (b+100)
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 1aff299057a04899
+@67adfeebee87526a sql 48 top:246
+CREATE STATISTICS s10 ON a, b, c FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|47
+~lex 51c1713e6b037eaa
+@ed2ca82da3a27195 sql 193 top:248
+SELECT s.stxkind, replace(d.stxdndistinct, '}, ', E'},\n') AS stxdndistinct
+  FROM pg_statistic_ext s, pg_statistic_ext_data d
+ WHERE s.stxrelid = 'ndistinct'::regclass
+   AND d.stxoid = s.oid;
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 69e36e9f0beab48d
+@7ef89ddb0c8eca33 sql 89 top:249
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY ctid, a, b');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 784cbd0e1284f26a
+@51c011d3798c323c sql 66 nested:250
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY ctid, a, b
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 60e0c3f912289a7b
+@e03568a2912d23cb sql 25 top:269
+TRUNCATE TABLE ndistinct;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|24
+~lex c1841c71e0968782
+@469b3710c5cc47ea sql 178 top:270
+INSERT INTO ndistinct (a, b, c, filler1)
+     SELECT mod(i,13), mod(i,17), mod(i,19),
+            mod(i,23) || ' dollars and zero cents'
+       FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|177
+~lex e344f888a408f4ab
+@832f874e0914017c sql 83 top:282
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, d');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 0699c0e111b20f65
+@6d17e4993bbb4908 sql 60 nested:283
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, d
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 7c007150f99a2d6f
+@62dd6cde9b5e159d sql 20 top:292
+DROP STATISTICS s10;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|19
+~lex e0b8b6d10d83d8ec
+@12c8e3011b3e3359 sql 74 top:318
+CREATE STATISTICS s10 (ndistinct) ON (a+1), (b+100), (2*c) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|73
+~lex 4142265dad037d13
+@0920d573afa3c219 sql 87 top:330
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, (2*c)');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 4f13ed8a99988229
+@6335a55ede67eb5f sql 64 nested:331
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, (2*c)
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 9a77ba1598a7a0ee
+@a48b44b82da924ad sql 90 top:332
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (2*c)');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 2f35ae818a26f964
+@b752f5f849a795d1 sql 67 nested:333
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (2*c)
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex c13ddd5b6c9ab35a
+@94ef8984742d97b5 sql 64 top:334
+CREATE STATISTICS s10 (ndistinct) ON a, b, (2*c) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|63
+~lex 77bf844a7a9de371
+@4dbccdf23e8dbad7 sql 19 top:344
+TRUNCATE ndistinct;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex 427bca927b2ed6ef
+@a9820f2e15e43052 sql 128 top:345
+INSERT INTO ndistinct (a, b, c, d)
+     SELECT mod(i,3), mod(i,9), mod(i,5), mod(i,20)
+       FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex 134f7bc6ec4faf8c
+@98ac9bbe6a1b3560 sql 87 top:349
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, (b+1)');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 82054fee1d5ecc91
+@b6a08e36215badf3 sql 64 nested:350
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, (b+1)
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 1c0aef66f502979f
+@90bd2e17c8afc2ba sql 87 top:351
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), b');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 7d33b402ef30a71c
+@3dd6ed41f42edc7e sql 64 nested:352
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), b
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex d9366aa171f41cab
+@e360e632c8467905 sql 91 top:353
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), (b+1)');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 68bd52359b84bcd9
+@91a6f72f62a559f6 sql 68 nested:354
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), (b+1)
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex bde5afdfd8e422df
+@fcca893a96fbe3ea sql 94 top:355
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), (b+1), c');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 03489fd8790069be
+@749e1d4cc124f207 sql 71 nested:356
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY (a*5), (b+1), c
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex e6fd5f31f0a15392
+@c70075f460b6015c sql 91 top:357
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (c*10)');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 03412be66189483c
+@dc24bf06a56f2c43 sql 68 nested:358
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, b, (c*10)
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 50aa515c08fc0ced
+@05f6b49081019ba1 sql 99 top:359
+SELECT * FROM check_estimated_rows('SELECT COUNT(*) FROM ndistinct GROUP BY a, (b+1), c, (d - 1)');
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 455b9963f49dc1e6
+@016f38f35002c87d sql 76 nested:360
+explain analyze SELECT COUNT(*) FROM ndistinct GROUP BY a, (b+1), c, (d - 1)
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 8928fb0d81eebd2e
+@807046b5f250368f sql 57 top:361
+CREATE STATISTICS s11 (ndistinct) ON a, b FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|56
+~lex 79073bad48f87e6c
+@148b8167dfb97a33 sql 57 top:362
+CREATE STATISTICS s12 (ndistinct) ON c, d FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|56
+~lex daccb14513f0c7a5
+@12f969a655b808bc sql 20 top:378
+DROP STATISTICS s12;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|19
+~lex 3bfcd3f4ea68d390
+@d0575a2bea7d6fb3 sql 70 top:379
+CREATE STATISTICS s12 (ndistinct) ON (c * 10), (d - 1) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex 519e63c4b385f4b8
+@c73771f71739ea03 sql 76 top:396
+CREATE STATISTICS s12 (ndistinct) ON c, d, (c * 10), (d - 1) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|75
+~lex ab21563e61bbcd3f
+@8693ae7a284a86a9 sql 20 top:412
+DROP STATISTICS s11;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|19
+~lex 32dc0e636f45bf84
+@83006cb61ef5a3ef sql 71 top:413
+CREATE STATISTICS s11 (ndistinct) ON a, b, (a*5), (b+1) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex f9823f03678f3900
+@68611f578ef330ba sql 71 top:432
+CREATE STATISTICS s12 (ndistinct) ON a, (b+1), (c * 10) FROM ndistinct;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex efc8fa7118a01f64
+@a247e13e8903f71d sql 175 top:450
+CREATE TABLE functional_dependencies (
+    filler1 TEXT,
+    filler2 NUMERIC,
+    a INT,
+    b TEXT,
+    filler3 DATE,
+    c INT,
+    d TEXT
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|174
+~lex d5008df4e899096d
+@69fd79b5f4bc11d2 sql 60 top:451
+CREATE INDEX fdeps_ab_idx ON functional_dependencies (a, b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex 89d35f7d25ea47c3
+@ca695b3ae233c11a sql 64 top:452
+CREATE INDEX fdeps_abc_idx ON functional_dependencies (a, b, c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 033b467a45076774
+@1d128a639048fb19 sql 137 top:453
+INSERT INTO functional_dependencies (a, b, c, filler1)
+     SELECT mod(i, 5), mod(i, 7), mod(i, 11), i FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|136
+~lex 22997367603910d9
+@bad7bd853cb99118 sql 32 top:454
+ANALYZE functional_dependencies;
+=ok
+~by pg
+~stmts ANALYZE|0|31
+~lex c4692893d5878341
+@dd1440a35e656d63 sql 102 top:455
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = 1 AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex bbf45784df2a1aa7
+@4ea6eb220318b870 sql 77 nested:456
+explain analyze SELECT * FROM functional_dependencies WHERE a = 1 AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex eda8add62b908141
+@bb8f6ed70f653d98 sql 112 top:457
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = 1 AND b = ''1'' AND c = 1');
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex fb8443d7c3db90e1
+@cf3d27623dc868b6 sql 87 nested:458
+explain analyze SELECT * FROM functional_dependencies WHERE a = 1 AND b = '1' AND c = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex c3ae5bfe8c49e480
+@db4edc3ff20bca84 sql 88 top:459
+CREATE STATISTICS func_deps_stat (dependencies) ON a, b, c FROM functional_dependencies;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|87
+~lex 1edf6e6c0bfd2908
+@57246e7c529caa5c sql 33 top:465
+TRUNCATE functional_dependencies;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|32
+~lex 261a3d3de5c5f077
+@1f4d0d9c91269d69 sql 31 top:466
+DROP STATISTICS func_deps_stat;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|30
+~lex 8a9416ee9bfe9141
+@0c7ea927ae564ae1 sql 112 top:467
+INSERT INTO functional_dependencies (a, b, c, filler1)
+     SELECT i, i, i, i FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex 90522b40ef5af91e
+@affe6b941c0f58cb sql 121 top:469
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE mod(a, 11) = 1 AND mod(b::int, 13) = 1');
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 5bd96c11e20ba5f5
+@4680a4f905951a63 sql 98 nested:470
+explain analyze SELECT * FROM functional_dependencies WHERE mod(a, 11) = 1 AND mod(b::int, 13) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 9898bc2e745c282f
+@9c42f228f22677b5 sql 139 top:471
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE mod(a, 11) = 1 AND mod(b::int, 13) = 1 AND mod(c, 7) = 1');
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 4b935e4b7c0abb7f
+@5cab01dd4c9b0ece sql 116 nested:472
+explain analyze SELECT * FROM functional_dependencies WHERE mod(a, 11) = 1 AND mod(b::int, 13) = 1 AND mod(c, 7) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex e602e9a51ed164ac
+@f689784d0652844d sql 124 top:473
+CREATE STATISTICS func_deps_stat (dependencies) ON (mod(a,11)), (mod(b::int, 13)), (mod(c, 7)) FROM functional_dependencies;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|123
+~lex 205905269ee77c3c
+@4c281b3f35a108ef sql 137 top:481
+INSERT INTO functional_dependencies (a, b, c, filler1)
+     SELECT mod(i,100), mod(i,50), mod(i,25), i FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|136
+~lex 892118a4b1036779
+@378275d3c27a7f62 sql 109 top:487
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex f78ba991ea95a4af
+@6f1c6bb06e718bb4 sql 84 nested:488
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 3007acf1a21bea7a
+@7c67727c6e31f82b sql 119 top:489
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b IN (''1'', ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 9c11fbf2e3bb712d
+@ef5e53ad0c456cae sql 92 nested:490
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b IN ('1', '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex cf2b77fd4cab987e
+@bbce1b8bcf0624da sql 126 top:491
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b IN (''1'', ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex bfb262c0828f8d52
+@c95367f59828a08a sql 99 nested:492
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b IN ('1', '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 4da8b0b9923f9263
+@84972652f0773d97 sql 116 top:493
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 9b876700b101884a
+@dd67af5d2c528f52 sql 91 nested:494
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 1fe83e99a024d997
+@79849e1dc9a8eefe sql 138 top:495
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 26, 51, 76) AND b IN (''1'', ''26'') AND c = 1');
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex c333693e879f7a56
+@9e67afbf6670109e sql 111 nested:496
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 26, 51, 76) AND b IN ('1', '26') AND c = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 11d0adccd103ce89
+@d863f06a0b47669b sql 141 top:497
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 26, 51, 76) AND b IN (''1'', ''26'') AND c IN (1)');
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 38d66d4393ce0e76
+@b08259de7c089256 sql 114 nested:498
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 26, 51, 76) AND b IN ('1', '26') AND c IN (1)
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex 7be31d31b59794eb
+@f38616c2451e3a07 sql 174 top:499
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 2, 26, 27, 51, 52, 76, 77) AND b IN (''1'', ''2'', ''26'', ''27'') AND c IN (1, 2)');
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 281ef2d1f1eed0d9
+@9ac6861f6c097d81 sql 143 nested:500
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 2, 26, 27, 51, 52, 76, 77) AND b IN ('1', '2', '26', '27') AND c IN (1, 2)
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex 7fd9bd28636b89f2
+@9ca7338637057e26 sql 114 top:501
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 51) AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex d129608aaee77f73
+@02f9b2a84212dc66 sql 89 nested:502
+explain analyze SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 51) AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex b4ad921de1c9a606
+@ca5c9b7ae142dce9 sql 129 top:503
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 51) AND (b = ''1'' OR b = ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex c1d6ac375364a1b5
+@32204be0c85dfd11 sql 102 nested:504
+explain analyze SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 51) AND (b = '1' OR b = '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 5f4b9164a6ce6882
+@a08c87e56f53e0cf sql 148 top:505
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 2 OR a = 51 OR a = 52) AND (b = ''1'' OR b = ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex abded8099bce8619
+@7b7e18272cefd435 sql 121 nested:506
+explain analyze SELECT * FROM functional_dependencies WHERE (a = 1 OR a = 2 OR a = 51 OR a = 52) AND (b = '1' OR b = '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 127d611c75ba878e
+@c8b47df07147a720 sql 117 top:507
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a = 1 OR b = ''1'') AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 665f8ccaa0d82420
+@15a50cbf00321949 sql 90 nested:508
+explain analyze SELECT * FROM functional_dependencies WHERE (a = 1 OR b = '1') AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 7b9fd9d71255d77d
+@022767a6d7a1cfff sql 119 top:509
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 51]) AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 8354d54c03b0f389
+@f3f4a01893934fae sql 94 nested:510
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 51]) AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex a272c3b5587df55b
+@3698e2e8ff7e803a sql 139 top:511
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 51]) AND b = ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex f22bf33c30cd66e7
+@95dd8e7a20cdc9d0 sql 112 nested:512
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 51]) AND b = ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|112
+~lex 6ca5aec082853ae3
+@a0dc8d34fa62047a sql 146 top:513
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 2, 51, 52]) AND b = ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex b8915241abc05953
+@5996ea475ac6a83c sql 119 nested:514
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 2, 51, 52]) AND b = ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|119
+~lex 11fd58200d4036f5
+@05b8c866f8b153fe sql 158 top:515
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 26, 51, 76]) AND b = ANY (ARRAY[''1'', ''26'']) AND c = 1');
+=ok
+~by pg
+~stmts SELECT|0|157
+~lex 798f0f19cd21cb4a
+@333faa47b6ad1c83 sql 131 nested:516
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 26, 51, 76]) AND b = ANY (ARRAY['1', '26']) AND c = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex 73ee9d29d149a1bd
+@f3e6e6d3614968a0 sql 171 top:517
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 26, 51, 76]) AND b = ANY (ARRAY[''1'', ''26'']) AND c = ANY (ARRAY[1])');
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 5c87952e16640788
+@cedef7028edcc8c9 sql 144 nested:518
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 26, 51, 76]) AND b = ANY (ARRAY['1', '26']) AND c = ANY (ARRAY[1])
+=ok
+~by pg
+~stmts EXPLAIN|0|144
+~lex 56844611d0fdd13e
+@b4a752573cb95dac sql 204 top:519
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 2, 26, 27, 51, 52, 76, 77]) AND b = ANY (ARRAY[''1'', ''2'', ''26'', ''27'']) AND c = ANY (ARRAY[1, 2])');
+=ok
+~by pg
+~stmts SELECT|0|203
+~lex f0b2cb8614402ce4
+@51ae22c98cd82129 sql 173 nested:520
+explain analyze SELECT * FROM functional_dependencies WHERE a = ANY (ARRAY[1, 2, 26, 27, 51, 52, 76, 77]) AND b = ANY (ARRAY['1', '2', '26', '27']) AND c = ANY (ARRAY[1, 2])
+=ok
+~by pg
+~stmts EXPLAIN|0|173
+~lex 978f6e1cb4831c87
+@bc480e4caa9a3dd7 sql 119 top:521
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a < ANY (ARRAY[1, 51]) AND b > ''1''');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex c1a7cbfc8ee5432b
+@6ffd984360055f6d sql 94 nested:522
+explain analyze SELECT * FROM functional_dependencies WHERE a < ANY (ARRAY[1, 51]) AND b > '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex e2c40b10902e297f
+@d545c45fa67065f5 sql 141 top:523
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a >= ANY (ARRAY[1, 51]) AND b <= ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 9dc8f58683509e9c
+@f050f7d9413d6998 sql 114 nested:524
+explain analyze SELECT * FROM functional_dependencies WHERE a >= ANY (ARRAY[1, 51]) AND b <= ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex 278fa9c512159c5e
+@5b0932ed734f5c70 sql 148 top:525
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a <= ANY (ARRAY[1, 2, 51, 52]) AND b >= ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 701c80fe2cdd7422
+@c5b5a547542112de sql 121 nested:526
+explain analyze SELECT * FROM functional_dependencies WHERE a <= ANY (ARRAY[1, 2, 51, 52]) AND b >= ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex db3f2bede07f7e13
+@d829a44a57826ef0 sql 122 top:527
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = ALL (ARRAY[''1''])');
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 090ccb3cfaf6749d
+@f8506435a5b73d57 sql 97 nested:528
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = ALL (ARRAY['1'])
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 22234ed4536adf16
+@b087142ea22adb62 sql 129 top:529
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = ALL (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 04f070474a05c064
+@90e900e9e67000ff sql 102 nested:530
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 51) AND b = ALL (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 94f37a2d541d7165
+@bd3419a58cebe2f7 sql 136 top:531
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b = ALL (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 3a52d604f4f7bae5
+@37ad1300e1ea7738 sql 109 nested:532
+explain analyze SELECT * FROM functional_dependencies WHERE a IN (1, 2, 51, 52) AND b = ALL (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 7c7f9e7f30978b3c
+@7ec4a70bd16ad127 sql 120 top:535
+SELECT replace(dependencies, '}, ', E'},\n') AS dependencies FROM pg_stats_ext WHERE statistics_name = 'func_deps_stat';
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 158f9471806b20b8
+@d2270d44ffc2f955 sql 64 top:586
+ALTER TABLE functional_dependencies ALTER COLUMN c TYPE numeric;
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex 32f69c410cd6dbab
+@0f7b24de1e63ab89 sql 82 nested:587
+CREATE INDEX fdeps_abc_idx ON public.functional_dependencies USING btree (a, b, c)
+=ok
+~by pg
+~stmts CREATE INDEX|0|82
+~lex d8b76c8e9aecf8ca
+@b069ec4d18ca599f sql 94 nested:588
+CREATE STATISTICS public.func_deps_stat (dependencies) ON a, b, c FROM functional_dependencies
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|94
+~lex 926dcb0546400cbb
+@35cc839cecfbceab sql 115 top:595
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = 2 AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex df36ebe4504c2d5a
+@8ca69ae08ebced4f sql 90 nested:596
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = 2 AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 5dd3ff8c419aa80a
+@d36b3d280ee2ce06 sql 131 top:597
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = 2 AND upper(b) = ''1'' AND (c + 1) = 2');
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 58ec3b576a537eec
+@c50a546bfc1ee735 sql 106 nested:598
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = 2 AND upper(b) = '1' AND (c + 1) = 2
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 69c54b5b8d69f16f
+@f355bedd8a1359bb sql 123 top:599
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 794ba763c8121d32
+@ef819363d4e92bbc sql 98 nested:600
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 3f1234d7383a5f3a
+@07c0567f1e496ea9 sql 133 top:601
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) IN (''1'', ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 9ec4e3d443948627
+@9c986a993d8b6c5c sql 106 nested:602
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) IN ('1', '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex a68334176255b496
+@adc78946e24ad582 sql 141 top:603
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) IN (''1'', ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex dc2d55b142199683
+@178ed783021a1944 sql 114 nested:604
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) IN ('1', '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex 727b6a64cffa5992
+@c9e93d0afd9f4ae4 sql 131 top:605
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex ee2d99e23ad01810
+@dc88ffb431fa6ec4 sql 106 nested:606
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex 147f0ad9497ca4db
+@faa4f4ee20a71380 sql 159 top:607
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 52, 102, 152) AND upper(b) IN (''1'', ''26'') AND (c + 1) = 2');
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 5472fcb5a1e8890d
+@7492b891d0f64085 sql 132 nested:608
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 52, 102, 152) AND upper(b) IN ('1', '26') AND (c + 1) = 2
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex f75109109bcb3ffd
+@8b1e147741848a33 sql 162 top:609
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 52, 102, 152) AND upper(b) IN (''1'', ''26'') AND (c + 1) IN (2)');
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 7bdac82a96ca85b2
+@15e736be286113de sql 135 nested:610
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 52, 102, 152) AND upper(b) IN ('1', '26') AND (c + 1) IN (2)
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 59310d35bcbff5c2
+@bcb558ce33d991f7 sql 197 top:611
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 52, 54, 102, 104, 152, 154) AND upper(b) IN (''1'', ''2'', ''26'', ''27'') AND (c + 1) IN (2, 3)');
+=ok
+~by pg
+~stmts SELECT|0|196
+~lex b079656c0a809f57
+@0f338c1f955c479f sql 166 nested:612
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 52, 54, 102, 104, 152, 154) AND upper(b) IN ('1', '2', '26', '27') AND (c + 1) IN (2, 3)
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 65724750845a90fe
+@b2ee7715c9eb5b13 sql 134 top:613
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 102) AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex ce790c1e38abf754
+@0db89a5b08711e27 sql 109 nested:614
+explain analyze SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 102) AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex f322f5465f9f8566
+@0a924fa900f96b25 sql 156 top:615
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 102) AND (upper(b) = ''1'' OR upper(b) = ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 3149c5c6e4ce7541
+@9716dbe450bb5e7a sql 129 nested:616
+explain analyze SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 102) AND (upper(b) = '1' OR upper(b) = '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 36d0d861d2e4d1e7
+@d7a663ca7a8c938b sql 188 top:617
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 4 OR (a * 2) = 102 OR (a * 2) = 104) AND (upper(b) = ''1'' OR upper(b) = ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 3794a8291a3b4997
+@4d608fee04b52e4b sql 161 nested:618
+explain analyze SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR (a * 2) = 4 OR (a * 2) = 102 OR (a * 2) = 104) AND (upper(b) = '1' OR upper(b) = '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|161
+~lex eef3365f12f98995
+@849d3df8707ec843 sql 137 top:619
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR upper(b) = ''1'') AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex da65fab72fb6be00
+@b5667f0e61bff2c7 sql 110 nested:620
+explain analyze SELECT * FROM functional_dependencies WHERE ((a * 2) = 2 OR upper(b) = '1') AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex ee56cd59c51e4fbc
+@fb63148948b08154 sql 133 top:621
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 102]) AND upper(b) = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex ecf4499b22d067b7
+@72d2881096f7508d sql 108 nested:622
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 102]) AND upper(b) = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex a010d8f534c0e668
+@cd964f7409a05436 sql 153 top:623
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 102]) AND upper(b) = ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex b1b9aae3ca17f72d
+@a901bf52eacfcace sql 126 nested:624
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 102]) AND upper(b) = ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex c4cb1f7ee2fb5cfb
+@03084d761ddb105b sql 161 top:625
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 4, 102, 104]) AND upper(b) = ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex 2e6d75159d0a0530
+@ffebb5f32076109c sql 134 nested:626
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 4, 102, 104]) AND upper(b) = ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 4cb60a4f62e321ef
+@a1727ee0f840de9e sql 179 top:627
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 52, 102, 152]) AND upper(b) = ANY (ARRAY[''1'', ''26'']) AND (c + 1) = 2');
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex cf859c680c918237
+@6cf5695ba054c688 sql 152 nested:628
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 52, 102, 152]) AND upper(b) = ANY (ARRAY['1', '26']) AND (c + 1) = 2
+=ok
+~by pg
+~stmts EXPLAIN|0|152
+~lex e3d5f5293a920bd7
+@f45276d4f3f3ff91 sql 192 top:629
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 52, 102, 152]) AND upper(b) = ANY (ARRAY[''1'', ''26'']) AND (c + 1) = ANY (ARRAY[2])');
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex a3d8a9829d3d464c
+@ea81bf42bd51d2e4 sql 165 nested:630
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 52, 102, 152]) AND upper(b) = ANY (ARRAY['1', '26']) AND (c + 1) = ANY (ARRAY[2])
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex ef47e1cffcc33bd6
+@273a88c2d093c069 sql 227 top:631
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 4, 52, 54, 102, 104, 152, 154]) AND upper(b) = ANY (ARRAY[''1'', ''2'', ''26'', ''27'']) AND (c + 1) = ANY (ARRAY[2, 3])');
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex 43dae870889d96b8
+@5ba78e616d1c0e81 sql 196 nested:632
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) = ANY (ARRAY[2, 4, 52, 54, 102, 104, 152, 154]) AND upper(b) = ANY (ARRAY['1', '2', '26', '27']) AND (c + 1) = ANY (ARRAY[2, 3])
+=ok
+~by pg
+~stmts EXPLAIN|0|196
+~lex 55342358f12ba27a
+@452f8b98b2a73a7f sql 133 top:633
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) < ANY (ARRAY[2, 102]) AND upper(b) > ''1''');
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 37edd5b2a0708dd0
+@33bd154e29e35029 sql 108 nested:634
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) < ANY (ARRAY[2, 102]) AND upper(b) > '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex f8aaa1c323c91ad3
+@a8c62e98593ff570 sql 155 top:635
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) >= ANY (ARRAY[2, 102]) AND upper(b) <= ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex c77e67a06cfb8dab
+@6ba0a8cadf95b920 sql 128 nested:636
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) >= ANY (ARRAY[2, 102]) AND upper(b) <= ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex 88a12bee97564f80
+@0de38fb5f67d8e6a sql 163 top:637
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) <= ANY (ARRAY[2, 4, 102, 104]) AND upper(b) >= ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 7517d11970ad6204
+@10b5f5d3c635f43a sql 136 nested:638
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) <= ANY (ARRAY[2, 4, 102, 104]) AND upper(b) >= ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|136
+~lex 2f0704805fa48d95
+@530fde9ef05ae1e0 sql 136 top:639
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = ALL (ARRAY[''1''])');
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex c6e041e913e65172
+@2648fd3f55e0ed60 sql 111 nested:640
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = ALL (ARRAY['1'])
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 0b8404403936c66e
+@a70c68c67293d9aa sql 143 top:641
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = ALL (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex b9fca15829735c90
+@47db9e7534c117b9 sql 116 nested:642
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 102) AND upper(b) = ALL (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 66660ea89a599438
+@756e29a4de4e0c9b sql 151 top:643
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) = ALL (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex a08025aee1969e1a
+@c33f718459c5a140 sql 124 nested:644
+explain analyze SELECT * FROM functional_dependencies WHERE (a * 2) IN (2, 4, 102, 104) AND upper(b) = ALL (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 70746dab26c0088d
+@6980a244193fd2d4 sql 107 top:645
+CREATE STATISTICS func_deps_stat (dependencies) ON (a * 2), upper(b), (c + 1) FROM functional_dependencies;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|106
+~lex 8bfa833208997a33
+@f4c4b17fe30f3d14 sql 126 top:698
+CREATE TABLE functional_dependencies_multi (
+	a INTEGER,
+	b INTEGER,
+	c INTEGER,
+	d INTEGER
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|125
+~lex 8e430588963ee768
+@74fe475bd5c50d8a sql 181 top:699
+INSERT INTO functional_dependencies_multi (a, b, c, d)
+    SELECT
+         mod(i,7),
+         mod(i,7),
+         mod(i,11),
+         mod(i,11)
+    FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|180
+~lex 153893c280746f5f
+@4f61e0f0360c281e sql 38 top:700
+ANALYZE functional_dependencies_multi;
+=ok
+~by pg
+~stmts ANALYZE|0|37
+~lex 122ae08d1b4b0ca6
+@1c487dbd628465d1 sql 104 top:701
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies_multi WHERE a = 0 AND b = 0');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 48bdd3c6d2717ba9
+@fc583ff4d2dcc7ab sql 81 nested:702
+explain analyze SELECT * FROM functional_dependencies_multi WHERE a = 0 AND b = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex e23e43b171c38e66
+@f534721817dbbd94 sql 104 top:703
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies_multi WHERE 0 = a AND 0 = b');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex bbc51cfc97c1b503
+@8df8f14460991058 sql 81 nested:704
+explain analyze SELECT * FROM functional_dependencies_multi WHERE 0 = a AND 0 = b
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 8071faf7345626c5
+@ed54b558464635fd sql 104 top:705
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies_multi WHERE c = 0 AND d = 0');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 5ad17aaf798aaef0
+@972380b8ca995114 sql 81 nested:706
+explain analyze SELECT * FROM functional_dependencies_multi WHERE c = 0 AND d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 15efd8c8f8e35ecb
+@f58377ae2e4d083c sql 124 top:707
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies_multi WHERE a = 0 AND b = 0 AND c = 0 AND d = 0');
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 66d7fc6598243e51
+@484b60c1765d32b5 sql 101 nested:708
+explain analyze SELECT * FROM functional_dependencies_multi WHERE a = 0 AND b = 0 AND c = 0 AND d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex 09ca42f3fdfb3446
+@0265b32f0eaa034a sql 124 top:709
+SELECT * FROM check_estimated_rows('SELECT * FROM functional_dependencies_multi WHERE 0 = a AND b = 0 AND 0 = c AND d = 0');
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex a8842779a9de22e9
+@e70af16bc6eca687 sql 101 nested:710
+explain analyze SELECT * FROM functional_dependencies_multi WHERE 0 = a AND b = 0 AND 0 = c AND d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex 0e3120b99a6f4820
+@d146fc35bd4548dd sql 108 top:711
+CREATE STATISTICS functional_dependencies_multi_1 (dependencies) ON a, b FROM functional_dependencies_multi;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|107
+~lex 25da7b95a18abbe4
+@0bb0303b4bc63a94 sql 108 top:712
+CREATE STATISTICS functional_dependencies_multi_2 (dependencies) ON c, d FROM functional_dependencies_multi;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|107
+~lex ae822729428fb1ba
+@b34cdb2f63aa5d0e sql 41 top:724
+DROP TABLE functional_dependencies_multi;
+=ok
+~by pg
+~stmts DROP TABLE|0|40
+~lex 1ba6e5860a1b85c4
+@a767255883f50b18 sql 178 top:725
+CREATE TABLE mcv_lists (
+    filler1 TEXT,
+    filler2 NUMERIC,
+    a INT,
+    b VARCHAR,
+    filler3 DATE,
+    c INT,
+    d TEXT,
+    ia INT[]
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|177
+~lex ca5499bac939e676
+@185f1e7189a9d052 sql 130 top:726
+INSERT INTO mcv_lists (a, b, c, filler1)
+     SELECT mod(i,37), mod(i,41), mod(i,43), mod(i,47) FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex 940fe2a716227206
+@60bdc309ba70453e sql 18 top:727
+ANALYZE mcv_lists;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 9c009b4d8976b5bb
+@7111662ff0602147 sql 88 top:728
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = 1 AND b = ''1''');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex f976e5a01cb6f9c7
+@3e0e6caa3f844f69 sql 63 nested:729
+explain analyze SELECT * FROM mcv_lists WHERE a = 1 AND b = '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex d5e81f0bf0d22d0a
+@2ff332837ec896e9 sql 98 top:730
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = 1 AND b = ''1'' AND c = 1');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex a87f20ab0d28b3f0
+@2b2b8b1b05c586bd sql 73 nested:731
+explain analyze SELECT * FROM mcv_lists WHERE a = 1 AND b = '1' AND c = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 9b683e3e3e87882f
+@bf1fa7355ac526d5 sql 66 top:732
+CREATE STATISTICS mcv_lists_stats (mcv) ON a, b, c FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex 0499a8810aa6f400
+@cf10fbc10a507cf5 sql 19 top:738
+TRUNCATE mcv_lists;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex fde7ad4865575a54
+@fcff0d2bb85e3563 sql 32 top:739
+DROP STATISTICS mcv_lists_stats;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|31
+~lex e0558d064bb19d57
+@5cda0c29ee968824 sql 98 top:740
+INSERT INTO mcv_lists (a, b, c, filler1)
+     SELECT i, i, i, i FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|97
+~lex 2ffd9a56d8886e31
+@548dbf0d8e9ee44c sql 104 top:742
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,7) = 1 AND mod(b::int,11) = 1');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex d92383fb3c221923
+@593b5298b5f616ec sql 81 nested:743
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,7) = 1 AND mod(b::int,11) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex 79179c7e7a16bc1b
+@da888b7daa45fb47 sql 122 top:744
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,7) = 1 AND mod(b::int,11) = 1 AND mod(c,13) = 1');
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex fa0137fa59bdb3be
+@ea86910603ed6a72 sql 99 nested:745
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,7) = 1 AND mod(b::int,11) = 1 AND mod(c,13) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 0f7d878091fd65cd
+@438f178626bb00e3 sql 100 top:746
+CREATE STATISTICS mcv_lists_stats (mcv) ON (mod(a,7)), (mod(b::int,11)), (mod(c,13)) FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|99
+~lex 0a2d33e1302385c1
+@9a0419580b577ec1 sql 152 top:754
+INSERT INTO mcv_lists (a, b, c, ia, filler1)
+     SELECT mod(i,100), mod(i,50), mod(i,25), array[mod(i,25)], i
+       FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|151
+~lex 19ae47d05a1445bb
+@b29e2462bb7bd04d sql 88 top:758
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 1 = a AND ''1'' = b');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex c022d972660ce425
+@6406f661c57c5aa3 sql 63 nested:759
+explain analyze SELECT * FROM mcv_lists WHERE 1 = a AND '1' = b
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 74846779a3934160
+@6e501e89adf8c429 sql 88 top:760
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < 1 AND b < ''1''');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 4579d7a342670558
+@a52a5ae71f6a1886 sql 63 nested:761
+explain analyze SELECT * FROM mcv_lists WHERE a < 1 AND b < '1'
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex c6938f8fe158ff82
+@b8108b60550f95e7 sql 88 top:762
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 1 > a AND ''1'' > b');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 85b376ff347634b8
+@db25d3455f315afa sql 63 nested:763
+explain analyze SELECT * FROM mcv_lists WHERE 1 > a AND '1' > b
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 378e7aa4aaf3b1cf
+@945dbfb83affa019 sql 90 top:764
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a <= 0 AND b <= ''0''');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex d7edf31e9f476ff6
+@e94b9e57db1943dd sql 65 nested:765
+explain analyze SELECT * FROM mcv_lists WHERE a <= 0 AND b <= '0'
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex d046992b8debb029
+@a9d07fe336dce3d3 sql 90 top:766
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 0 >= a AND ''0'' >= b');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex d233b04271789a65
+@d632d38d13648268 sql 65 nested:767
+explain analyze SELECT * FROM mcv_lists WHERE 0 >= a AND '0' >= b
+=ok
+~by pg
+~stmts EXPLAIN|0|65
+~lex ed00664467674b1f
+@bedb4bf46c48e701 sql 98 top:770
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < 5 AND b < ''1'' AND c < 5');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 67b7633648e0f64c
+@e1f6f23d094edb37 sql 73 nested:771
+explain analyze SELECT * FROM mcv_lists WHERE a < 5 AND b < '1' AND c < 5
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex f666c951bc38797b
+@b283098d6865f834 sql 98 top:772
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < 5 AND ''1'' > b AND 5 > c');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 648ebf2b878a9775
+@c37717df45646ea6 sql 73 nested:773
+explain analyze SELECT * FROM mcv_lists WHERE a < 5 AND '1' > b AND 5 > c
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 4dc6b5a78b3459cc
+@f27ac24b20461d16 sql 101 top:774
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a <= 4 AND b <= ''0'' AND c <= 4');
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 1be410ff7f2bf5bf
+@f9fdaaaab665536a sql 76 nested:775
+explain analyze SELECT * FROM mcv_lists WHERE a <= 4 AND b <= '0' AND c <= 4
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 7be981056f47c5d5
+@09ccda024e775172 sql 101 top:776
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 4 >= a AND ''0'' >= b AND 4 >= c');
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 9676a1786c942a53
+@c50c0e7d2339d968 sql 76 nested:777
+explain analyze SELECT * FROM mcv_lists WHERE 4 >= a AND '0' >= b AND 4 >= c
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex b1d69321d60fecdf
+@0617318718f9aeaf sql 96 top:778
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = 1 OR b = ''1'' OR c = 1');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex d28a4d4f0f7123b4
+@d8b17405220126ba sql 71 nested:779
+explain analyze SELECT * FROM mcv_lists WHERE a = 1 OR b = '1' OR c = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 1ddc8f0064204811
+@329501885695f6e0 sql 113 top:780
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = 1 OR b = ''1'' OR c = 1 OR d IS NOT NULL');
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 39cd942a4b190f1e
+@8d28d7aad83d922f sql 88 nested:781
+explain analyze SELECT * FROM mcv_lists WHERE a = 1 OR b = '1' OR c = 1 OR d IS NOT NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex 3cc651e976481566
+@7c9c26e368cb4b56 sql 113 top:782
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IN (1, 2, 51, 52) AND b IN ( ''1'', ''2'')');
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 99cc8a1c88925dfc
+@89a6ee1d245df575 sql 86 nested:783
+explain analyze SELECT * FROM mcv_lists WHERE a IN (1, 2, 51, 52) AND b IN ( '1', '2')
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 4ae86021d7e2117f
+@46d07649ce74f77a sql 125 top:784
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IN (1, 2, 51, 52, NULL) AND b IN ( ''1'', ''2'', NULL)');
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex f6484b816639ea13
+@26058f324b9a3b63 sql 98 nested:785
+explain analyze SELECT * FROM mcv_lists WHERE a IN (1, 2, 51, 52, NULL) AND b IN ( '1', '2', NULL)
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex bd5debc8e006bd9a
+@335039659f5613d8 sql 132 top:786
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[1, 2, 51, 52]) AND b = ANY (ARRAY[''1'', ''2''])');
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 297c338d78e98794
+@d5868d1b7b87dca2 sql 105 nested:787
+explain analyze SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[1, 2, 51, 52]) AND b = ANY (ARRAY['1', '2'])
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex 7c768d181a14e579
+@5a8cb5f583d9100a sql 144 top:788
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[NULL, 1, 2, 51, 52]) AND b = ANY (ARRAY[''1'', ''2'', NULL])');
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 547a65b1e11899ed
+@784c5d449cb7acfc sql 117 nested:789
+explain analyze SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[NULL, 1, 2, 51, 52]) AND b = ANY (ARRAY['1', '2', NULL])
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 0bb5d0ed6b15e447
+@2a27b0f65fb7176e sql 125 top:790
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a <= ANY (ARRAY[1, 2, 3]) AND b IN (''1'', ''2'', ''3'')');
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex a8115e104df297cf
+@0625c65742d68199 sql 96 nested:791
+explain analyze SELECT * FROM mcv_lists WHERE a <= ANY (ARRAY[1, 2, 3]) AND b IN ('1', '2', '3')
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex 066e749bb5e851dc
+@ac291be5f4857e61 sql 137 top:792
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a <= ANY (ARRAY[1, NULL, 2, 3]) AND b IN (''1'', ''2'', NULL, ''3'')');
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 23db62b08e8ea68c
+@43fbbc02aad3a00f sql 108 nested:793
+explain analyze SELECT * FROM mcv_lists WHERE a <= ANY (ARRAY[1, NULL, 2, 3]) AND b IN ('1', '2', NULL, '3')
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 7ff206ce0a5375e2
+@7e47c4dee731e1ab sql 119 top:794
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND c > ANY (ARRAY[1, 2, 3])');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 57243b8da2dbc29f
+@bf6bfd6ba86f9dfb sql 96 nested:795
+explain analyze SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND c > ANY (ARRAY[1, 2, 3])
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex 483014846e8a724f
+@14dfd05254dde749 sql 125 top:796
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND c > ANY (ARRAY[1, 2, 3, NULL])');
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 23ba841c55842418
+@4b0a34672ff22309 sql 102 nested:797
+explain analyze SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND c > ANY (ARRAY[1, 2, 3, NULL])
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 907c4b12961d9e98
+@b9847d39bd4cfa99 sql 150 top:798
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND b IN (''1'', ''2'', ''3'') AND c > ANY (ARRAY[1, 2, 3])');
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 20667f3999a259f3
+@0bbd0f164e0faa7f sql 121 nested:799
+explain analyze SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND b IN ('1', '2', '3') AND c > ANY (ARRAY[1, 2, 3])
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 90da333d93cfee53
+@0a68c66cfdbedd60 sql 162 top:800
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND b IN (''1'', ''2'', NULL, ''3'') AND c > ANY (ARRAY[1, 2, NULL, 3])');
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 0a827bf433c2bee3
+@0f351eac845a4f8c sql 133 nested:801
+explain analyze SELECT * FROM mcv_lists WHERE a < ALL (ARRAY[4, 5]) AND b IN ('1', '2', NULL, '3') AND c > ANY (ARRAY[1, 2, NULL, 3])
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex 45e355ba8725a24b
+@99280e3d10cc9dbb sql 105 top:802
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[4,5]) AND 4 = ANY(ia)');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 60bc1ce6d4474951
+@1e985324e727438b sql 82 nested:803
+explain analyze SELECT * FROM mcv_lists WHERE a = ANY (ARRAY[4,5]) AND 4 = ANY(ia)
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex b525b17c1b563edc
+@0505fdc755907cc9 sql 70 top:804
+CREATE STATISTICS mcv_lists_stats (mcv) ON a, b, c, ia FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex 2ce34bff664ebc84
+@af78708d9c97ea87 sql 54 top:856
+ALTER TABLE mcv_lists ALTER COLUMN d TYPE VARCHAR(64);
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2621650e5fca9177
+@45ec03b17952c01b sql 141 top:857
+SELECT d.stxdmcv IS NOT NULL
+  FROM pg_statistic_ext s, pg_statistic_ext_data d
+ WHERE s.stxname = 'mcv_lists_stats'
+   AND d.stxoid = s.oid;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 6f08108a2839041f
+@ec5c7331a507f3de sql 50 top:858
+ALTER TABLE mcv_lists ALTER COLUMN c TYPE numeric;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 287327043208eed0
+@38df75b3199ed30c sql 76 nested:859
+CREATE STATISTICS public.mcv_lists_stats (mcv) ON a, b, c, ia FROM mcv_lists
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|76
+~lex ed2151e084b86ca7
+@1d0006f4159f6649 sql 105 top:869
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) = 1 AND mod(b::int,10) = 1');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 6acdf9392709d2e3
+@9f8270d804ae4bf5 sql 82 nested:870
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) = 1 AND mod(b::int,10) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 1542f103229070e8
+@69727d5f9f004602 sql 105 top:871
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 1 = mod(a,20) AND 1 = mod(b::int,10)');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 9c06d0238716e80d
+@1117a9327c925d59 sql 82 nested:872
+explain analyze SELECT * FROM mcv_lists WHERE 1 = mod(a,20) AND 1 = mod(b::int,10)
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 40fb9647994046f8
+@4c600015ed739952 sql 105 top:873
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) < 1 AND mod(b::int,10) < 1');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 83bbecd2bacf10e9
+@42500fbbedb754d0 sql 82 nested:874
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) < 1 AND mod(b::int,10) < 1
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 4fe859464fde68f8
+@12472401d27a6e1d sql 105 top:875
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE 1 > mod(a,20) AND 1 > mod(b::int,10)');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex fd20dbdb153de0cf
+@b41eac76939d2faf sql 82 nested:876
+explain analyze SELECT * FROM mcv_lists WHERE 1 > mod(a,20) AND 1 > mod(b::int,10)
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 32d56c325c1d28fb
+@150d7314b87ccf7f sql 122 top:877
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) = 1 AND mod(b::int,10) = 1 AND mod(c,5) = 1');
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 825001cbe77a730c
+@526b2075d58d987d sql 99 nested:878
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) = 1 AND mod(b::int,10) = 1 AND mod(c,5) = 1
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex 8110dd12193d1672
+@4c686d2b40d67bd7 sql 138 top:879
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) = 1 OR mod(b::int,10) = 1 OR mod(c,25) = 1 OR d IS NOT NULL');
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 7ca0a148692e2f3d
+@196cbf3ff46fbca0 sql 115 nested:880
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) = 1 OR mod(b::int,10) = 1 OR mod(c,25) = 1 OR d IS NOT NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 0c0a6ecf406a20c0
+@a19e8601d48aa70b sql 138 top:881
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) IN (1, 2, 51, 52, NULL) AND mod(b::int,10) IN ( 1, 2, NULL)');
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 785db123161da407
+@729d9a5a30b07798 sql 115 nested:882
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) IN (1, 2, 51, 52, NULL) AND mod(b::int,10) IN ( 1, 2, NULL)
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex cf1cf133a82231ff
+@9e0fd3660c5713c8 sql 145 top:883
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) = ANY (ARRAY[1, 2, 51, 52]) AND mod(b::int,10) = ANY (ARRAY[1, 2])');
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 51bcef9c01148b3b
+@314cc9d71bcbd11f sql 122 nested:884
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) = ANY (ARRAY[1, 2, 51, 52]) AND mod(b::int,10) = ANY (ARRAY[1, 2])
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex ce938198e1016616
+@545618396912b5a9 sql 146 top:885
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) <= ANY (ARRAY[1, NULL, 2, 3]) AND mod(b::int,10) IN (1, 2, NULL, 3)');
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex bce1f47d103b2f97
+@d35c787cf7ed240e sql 123 nested:886
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) <= ANY (ARRAY[1, NULL, 2, 3]) AND mod(b::int,10) IN (1, 2, NULL, 3)
+=ok
+~by pg
+~stmts EXPLAIN|0|123
+~lex 42ef647b701dbdef
+@620175ae8d0ba9f0 sql 166 top:887
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) < ALL (ARRAY[4, 5]) AND mod(b::int,10) IN (1, 2, 3) AND mod(c,5) > ANY (ARRAY[1, 2, 3])');
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex e10ce5337024b87c
+@74ba9b5e66b599c5 sql 143 nested:888
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) < ALL (ARRAY[4, 5]) AND mod(b::int,10) IN (1, 2, 3) AND mod(c,5) > ANY (ARRAY[1, 2, 3])
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex f41f7358b8aae760
+@29d4c1c1061b4d8a sql 66 top:889
+CREATE STATISTICS mcv_lists_stats_1 ON (mod(a,20)) FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex 60d63057db0c17ec
+@d0818f483cfa87f7 sql 71 top:890
+CREATE STATISTICS mcv_lists_stats_2 ON (mod(b::int,10)) FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex cc256f413a2a863c
+@40a5bf6f93b601fa sql 65 top:891
+CREATE STATISTICS mcv_lists_stats_3 ON (mod(c,5)) FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|64
+~lex 45b1c2c9eb98109a
+@c92abd863289ca7f sql 34 top:913
+DROP STATISTICS mcv_lists_stats_1;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|33
+~lex 9caef42477604afa
+@2dadf714a810c635 sql 34 top:914
+DROP STATISTICS mcv_lists_stats_2;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|33
+~lex 35ce58738ccc7d0c
+@8d96a00f575b0217 sql 34 top:915
+DROP STATISTICS mcv_lists_stats_3;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|33
+~lex ddde17918705df6c
+@a8c8b598cb2c84ad sql 100 top:916
+CREATE STATISTICS mcv_lists_stats (mcv) ON (mod(a,20)), (mod(b::int,10)), (mod(c,5)) FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|99
+~lex 91be2acf1456bfe4
+@ff205fe5fbe491b6 sql 137 top:938
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE mod(a,20) = 1 OR mod(b::int,10) = 1 OR mod(c,5) = 1 OR d IS NOT NULL');
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 1c99eac2976b15e6
+@f6c0a7df70145cdf sql 114 nested:939
+explain analyze SELECT * FROM mcv_lists WHERE mod(a,20) = 1 OR mod(b::int,10) = 1 OR mod(c,5) = 1 OR d IS NOT NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex cffe2db32e69ae20
+@836463e79dd19279 sql 302 top:942
+INSERT INTO mcv_lists (a, b, c, filler1)
+     SELECT
+         (CASE WHEN mod(i,100) = 1 THEN NULL ELSE mod(i,100) END),
+         (CASE WHEN mod(i,50) = 1  THEN NULL ELSE mod(i,50) END),
+         (CASE WHEN mod(i,25) = 1  THEN NULL ELSE mod(i,25) END),
+         i
+     FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|301
+~lex d33090ca333d6f36
+@1cc463f1d093e817 sql 92 top:944
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NULL');
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 03bd087bbf5a63d7
+@fa56652edb9e7760 sql 69 nested:945
+explain analyze SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 55c9d9eeddb613ec
+@ce8e66d8e1e08fb6 sql 106 top:946
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NULL AND c IS NULL');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 2bf59701f812bb4e
+@56c7f11e3d3735da sql 83 nested:947
+explain analyze SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NULL AND c IS NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex b15e63c86b79f7f3
+@72b56c1f5f15b9eb sql 96 top:948
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NOT NULL');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 20a1a7a6863cab7a
+@d6ff64192633dbbd sql 73 nested:949
+explain analyze SELECT * FROM mcv_lists WHERE a IS NULL AND b IS NOT NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 4782e1aa80fa19be
+@e5515aa30e70e74d sql 114 top:950
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IS NOT NULL AND b IS NULL AND c IS NOT NULL');
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 3d703c7fcd9c7a5f
+@2d51d680ae6f5be6 sql 91 nested:951
+explain analyze SELECT * FROM mcv_lists WHERE a IS NOT NULL AND b IS NULL AND c IS NOT NULL
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 6cdfbcdb649dfd8e
+@aced0f9e3ab49890 sql 104 top:952
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IN (0, 1) AND b IN (''0'', ''1'')');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 8a9d65d138d1771b
+@91e3b9b8927cadb8 sql 77 nested:953
+explain analyze SELECT * FROM mcv_lists WHERE a IN (0, 1) AND b IN ('0', '1')
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 006589427443be46
+@ee9ed01c414f6c5f sql 81 top:967
+INSERT INTO mcv_lists (a, b, c) SELECT 1, 2, 3 FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 5dc5747b7b5fc0c0
+@785a0903cfef7639 sql 162 top:969
+SELECT m.*
+  FROM pg_statistic_ext s, pg_statistic_ext_data d,
+       pg_mcv_list_items(d.stxdmcv) m
+ WHERE s.stxname = 'mcv_lists_stats'
+   AND d.stxoid = s.oid;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 6b462169027b7f5b
+@d24c49d1b662cc4f sql 287 top:972
+INSERT INTO mcv_lists (a, b, c, d)
+     SELECT
+         NULL, -- always NULL
+         (CASE WHEN mod(i,2) = 0 THEN NULL ELSE 'x' END),
+         (CASE WHEN mod(i,2) = 0 THEN NULL ELSE 0 END),
+         (CASE WHEN mod(i,2) = 0 THEN NULL ELSE 'x' END)
+     FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|286
+~lex d070c8572a79005d
+@7b72b3c2b3c33fa4 sql 91 top:974
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE b = ''x'' OR d = ''x''');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 18a29b2fe485fe66
+@35f914ccb9fc8367 sql 64 nested:975
+explain analyze SELECT * FROM mcv_lists WHERE b = 'x' OR d = 'x'
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex e16a30dc4005fda7
+@486749b5de878efb sql 100 top:976
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a = 1 OR b = ''x'' OR d = ''x''');
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 83353d1b655b7ca1
+@8df1c0a076aae113 sql 73 nested:977
+explain analyze SELECT * FROM mcv_lists WHERE a = 1 OR b = 'x' OR d = 'x'
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 19aeb5aa97aa2340
+@3e6f665d5ac4e171 sql 107 top:978
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists WHERE a IS NULL AND (b = ''x'' OR d = ''x'')');
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex ac1da2a1ac5012eb
+@ba6f67402f702ed2 sql 80 nested:979
+explain analyze SELECT * FROM mcv_lists WHERE a IS NULL AND (b = 'x' OR d = 'x')
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex bd67c733ffe4e88e
+@dcb10def1b881035 sql 66 top:980
+CREATE STATISTICS mcv_lists_stats (mcv) ON a, b, d FROM mcv_lists;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|65
+~lex e187e08241ed2203
+@f91e0eb83bbeb6ce sql 99 top:989
+CREATE TABLE mcv_lists_uuid (
+    a UUID,
+    b UUID,
+    c UUID
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex 651ce8548fcc4b3b
+@373c5d6ce33fb852 sql 214 top:990
+INSERT INTO mcv_lists_uuid (a, b, c)
+     SELECT
+         fipshash(mod(i,100)::text)::uuid,
+         fipshash(mod(i,50)::text)::uuid,
+         fipshash(mod(i,25)::text)::uuid
+     FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|213
+~lex 57817af343f233f1
+@55af92648c37faf0 sql 23 top:991
+ANALYZE mcv_lists_uuid;
+=ok
+~by pg
+~stmts ANALYZE|0|22
+~lex 0bfc3a7056b54a7f
+@eb48b70e092bfabf sql 167 top:992
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_uuid WHERE a = ''e7f6c011-776e-8db7-cd33-0b54174fd76f'' AND b = ''e7f6c011-776e-8db7-cd33-0b54174fd76f''');
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex 9b43a6bae4d81706
+@56b293555232d80f sql 140 nested:993
+explain analyze SELECT * FROM mcv_lists_uuid WHERE a = 'e7f6c011-776e-8db7-cd33-0b54174fd76f' AND b = 'e7f6c011-776e-8db7-cd33-0b54174fd76f'
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex c06d5497c0389eb7
+@abdd9b418403526b sql 216 top:994
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_uuid WHERE a = ''e7f6c011-776e-8db7-cd33-0b54174fd76f'' AND b = ''e7f6c011-776e-8db7-cd33-0b54174fd76f'' AND c = ''e7f6c011-776e-8db7-cd33-0b54174fd76f''');
+=ok
+~by pg
+~stmts SELECT|0|215
+~lex 7a04181798ed6025
+@6d1be232fa130947 sql 187 nested:995
+explain analyze SELECT * FROM mcv_lists_uuid WHERE a = 'e7f6c011-776e-8db7-cd33-0b54174fd76f' AND b = 'e7f6c011-776e-8db7-cd33-0b54174fd76f' AND c = 'e7f6c011-776e-8db7-cd33-0b54174fd76f'
+=ok
+~by pg
+~stmts EXPLAIN|0|187
+~lex fc51f8dbc173aec7
+@53d0f1a13b176a91 sql 78 top:996
+CREATE STATISTICS mcv_lists_uuid_stats (mcv) ON a, b, c
+  FROM mcv_lists_uuid;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|77
+~lex 5f2b779c5a0f9786
+@3aa58feb5a06a7d5 sql 26 top:1002
+DROP TABLE mcv_lists_uuid;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 815fe25c92570397
+@369cf4033c538ae9 sql 109 top:1003
+CREATE TABLE mcv_lists_arrays (
+    a TEXT[],
+    b NUMERIC[],
+    c INT[]
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|108
+~lex fbb4be535733e09e
+@f0375bcb06eaec25 sql 318 top:1004
+INSERT INTO mcv_lists_arrays (a, b, c)
+     SELECT
+         ARRAY[fipshash((i/100)::text), fipshash((i/100-1)::text), fipshash((i/100+1)::text)],
+         ARRAY[(i/100-1)::numeric/1000, (i/100)::numeric/1000, (i/100+1)::numeric/1000],
+         ARRAY[(i/100-1), i/100, (i/100+1)]
+     FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|317
+~lex a73ed4144aab9f0c
+@bd623ffd35586d28 sql 82 top:1005
+CREATE STATISTICS mcv_lists_arrays_stats (mcv) ON a, b, c
+  FROM mcv_lists_arrays;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|81
+~lex 12fd6f67debea305
+@54b6405f38220fb1 sql 25 top:1006
+ANALYZE mcv_lists_arrays;
+=ok
+~by pg
+~stmts ANALYZE|0|24
+~lex aa9e17785c08d4b0
+@5216e070aad3203a sql 99 top:1007
+CREATE TABLE mcv_lists_bool (
+    a BOOL,
+    b BOOL,
+    c BOOL
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex 4bac3c5a441a82e9
+@794ff199bed511af sql 145 top:1008
+INSERT INTO mcv_lists_bool (a, b, c)
+     SELECT
+         (mod(i,2) = 0), (mod(i,4) = 0), (mod(i,8) = 0)
+     FROM generate_series(1,10000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|144
+~lex 855cc88a0dd9844d
+@06f4a65dcc3a48fa sql 23 top:1009
+ANALYZE mcv_lists_bool;
+=ok
+~by pg
+~stmts ANALYZE|0|22
+~lex 16cf35c1ea4765f9
+@bda1644d420c7763 sql 87 top:1010
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_bool WHERE a AND b AND c');
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 827aab6ec118d056
+@ae6901bb93e60eb5 sql 64 nested:1011
+explain analyze SELECT * FROM mcv_lists_bool WHERE a AND b AND c
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 9192e39284ca4798
+@2af183f3deba9b74 sql 91 top:1012
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_bool WHERE NOT a AND b AND c');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 893ad77736595324
+@735eacdbfcab16ea sql 68 nested:1013
+explain analyze SELECT * FROM mcv_lists_bool WHERE NOT a AND b AND c
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex e5712efb91af9223
+@4c91db3aca5f04c9 sql 95 top:1014
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_bool WHERE NOT a AND NOT b AND c');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 877d7f4d571d6517
+@cc128728e28446c6 sql 72 nested:1015
+explain analyze SELECT * FROM mcv_lists_bool WHERE NOT a AND NOT b AND c
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 376aba035a5cfc18
+@6b7615b2451c679a sql 95 top:1016
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_bool WHERE NOT a AND b AND NOT c');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex c181a5a07308021e
+@3bbdbcacf639d5f1 sql 72 nested:1017
+explain analyze SELECT * FROM mcv_lists_bool WHERE NOT a AND b AND NOT c
+=ok
+~by pg
+~stmts EXPLAIN|0|72
+~lex 9618ce1cbb977787
+@afc3f7a93b03595c sql 78 top:1018
+CREATE STATISTICS mcv_lists_bool_stats (mcv) ON a, b, c
+  FROM mcv_lists_bool;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|77
+~lex 05a12ebbc51a2026
+@d47ee62c164093aa sql 67 top:1028
+CREATE TABLE mcv_lists_partial (
+    a INT,
+    b INT,
+    c INT
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 6f205744aa7d5c6d
+@ba174810a9378e5b sql 149 top:1029
+INSERT INTO mcv_lists_partial (a, b, c)
+     SELECT
+         mod(i,10),
+         mod(i,10),
+         mod(i,10)
+     FROM generate_series(0,999) s(i);
+=ok
+~by pg
+~stmts INSERT|0|148
+~lex 7517b861e5f172bc
+@0120ce1bc9cf866c sql 124 top:1030
+INSERT INTO mcv_lists_partial (a, b, c)
+     SELECT
+         i,
+         i,
+         i
+     FROM generate_series(0,99) s(i);
+=ok
+~by pg
+~stmts INSERT|0|123
+~lex c6f81775ed0985a0
+@ec9d9bd072559f78 sql 126 top:1031
+INSERT INTO mcv_lists_partial (a, b, c)
+     SELECT
+         i,
+         i,
+         i
+     FROM generate_series(0,3999) s(i);
+=ok
+~by pg
+~stmts INSERT|0|125
+~lex 555128ab222c3fec
+@4efe80b946be54e7 sql 26 top:1032
+ANALYZE mcv_lists_partial;
+=ok
+~by pg
+~stmts ANALYZE|0|25
+~lex b172a43c7809565b
+@35b87d6a601aa283 sql 102 top:1033
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 0 AND b = 0 AND c = 0');
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 5093604bdd76fa5d
+@defa49c25d90ba89 sql 79 nested:1034
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 0 AND b = 0 AND c = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 0bfcc91af06b22ec
+@341755ab28f1e0f2 sql 100 top:1035
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 0 OR b = 0 OR c = 0');
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex a9bf64c8db71325d
+@5b768ba48b38a43a sql 77 nested:1036
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 0 OR b = 0 OR c = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|77
+~lex 9f79b200e9ab2b6f
+@c80355a34317c72a sql 105 top:1037
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 10 AND b = 10 AND c = 10');
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 507beae78a43a4c4
+@3f1c065da5e907a4 sql 82 nested:1038
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 10 AND b = 10 AND c = 10
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 59ba1fc82caec6ad
+@1f0be00c4caf863f sql 103 top:1039
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 10 OR b = 10 OR c = 10');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex effd8f43af95a23c
+@4a4abf41a82bc117 sql 80 nested:1040
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 10 OR b = 10 OR c = 10
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex 713934a820706404
+@370178a3694279f0 sql 103 top:1041
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 0 AND b = 0 AND c = 10');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex ec325fba1670bcef
+@5d504f7be6059273 sql 80 nested:1042
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 0 AND b = 0 AND c = 10
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex ad0bfd7bf75c76a4
+@ce7c35a82fd6ebcc sql 101 top:1043
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE a = 0 OR b = 0 OR c = 10');
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex dc7ea0164179f940
+@83fc926ade3424c7 sql 78 nested:1044
+explain analyze SELECT * FROM mcv_lists_partial WHERE a = 0 OR b = 0 OR c = 10
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex 3c0b870a1e893d73
+@d48f86a66dfac641 sql 166 top:1045
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE (a = 0 AND b = 0 AND c = 0) OR (a = 1 AND b = 1 AND c = 1) OR (a = 2 AND b = 2 AND c = 2)');
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex a29dcb5497871118
+@d12323f86c82a1c0 sql 143 nested:1046
+explain analyze SELECT * FROM mcv_lists_partial WHERE (a = 0 AND b = 0 AND c = 0) OR (a = 1 AND b = 1 AND c = 1) OR (a = 2 AND b = 2 AND c = 2)
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex f48c9c682bde7960
+@37522c913173f2a7 sql 136 top:1047
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_partial WHERE (a = 0 AND b = 0) OR (a = 0 AND c = 0) OR (b = 0 AND c = 0)');
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex c34a2eb2954b08d9
+@ac8aa1c80be9bd18 sql 113 nested:1048
+explain analyze SELECT * FROM mcv_lists_partial WHERE (a = 0 AND b = 0) OR (a = 0 AND c = 0) OR (b = 0 AND c = 0)
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 956b4f755d9c76fe
+@d4fd62a7d03586da sql 84 top:1049
+CREATE STATISTICS mcv_lists_partial_stats (mcv) ON a, b, c
+  FROM mcv_lists_partial;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|83
+~lex 3eec8fc136e1b240
+@28bf78a521d4cd7c sql 29 top:1067
+DROP TABLE mcv_lists_partial;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex b9825cb70798a762
+@597ce93e0dfec7e4 sql 112 top:1068
+CREATE TABLE mcv_lists_multi (
+	a INTEGER,
+	b INTEGER,
+	c INTEGER,
+	d INTEGER
+)
+WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|111
+~lex 9ffd9ce450baf72f
+@dc2f89de216c12f4 sql 165 top:1069
+INSERT INTO mcv_lists_multi (a, b, c, d)
+    SELECT
+         mod(i,5),
+         mod(i,5),
+         mod(i,7),
+         mod(i,7)
+    FROM generate_series(1,5000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|164
+~lex 2ce9b22fcc233e76
+@a1fe2100596caf2d sql 24 top:1070
+ANALYZE mcv_lists_multi;
+=ok
+~by pg
+~stmts ANALYZE|0|23
+~lex cdd72967aad0e839
+@6c38972ffae39c6f sql 90 top:1071
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE a = 0 AND b = 0');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex ef4f9d331f429ee1
+@b65e29e901ac96e1 sql 67 nested:1072
+explain analyze SELECT * FROM mcv_lists_multi WHERE a = 0 AND b = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 79b7bb679fab0d5d
+@a01cd282b30ce48a sql 90 top:1073
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE c = 0 AND d = 0');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 3f5b87ef22d6c973
+@9714a90f40264604 sql 67 nested:1074
+explain analyze SELECT * FROM mcv_lists_multi WHERE c = 0 AND d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex fcbd9c5f7f7d0690
+@1308d7a007b68cbb sql 90 top:1075
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE b = 0 AND c = 0');
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex f05d05c628c16cc6
+@f8bc779f1d4fb910 sql 67 nested:1076
+explain analyze SELECT * FROM mcv_lists_multi WHERE b = 0 AND c = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 2cc9df25bc333f38
+@aff5f60b2eb12969 sql 89 top:1077
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE b = 0 OR c = 0');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex ec98d3ca9f512de6
+@5cd265000802e901 sql 66 nested:1078
+explain analyze SELECT * FROM mcv_lists_multi WHERE b = 0 OR c = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|66
+~lex 774a2dd8224d52c7
+@7a84557b4f12afb0 sql 110 top:1079
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE a = 0 AND b = 0 AND c = 0 AND d = 0');
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex a45bd8fdc792a84a
+@b8a3a1b46939d7bb sql 87 nested:1080
+explain analyze SELECT * FROM mcv_lists_multi WHERE a = 0 AND b = 0 AND c = 0 AND d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex a76ce2bce90627f3
+@8556ac69bf2d2a84 sql 113 top:1081
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE (a = 0 AND b = 0) OR (c = 0 AND d = 0)');
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex d110a95d2e7bae96
+@f2d9d04c828a4740 sql 90 nested:1082
+explain analyze SELECT * FROM mcv_lists_multi WHERE (a = 0 AND b = 0) OR (c = 0 AND d = 0)
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex b26212d36242c53d
+@00834285d6a9aad4 sql 107 top:1083
+SELECT * FROM check_estimated_rows('SELECT * FROM mcv_lists_multi WHERE a = 0 OR b = 0 OR c = 0 OR d = 0');
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 1b28242c1c19c3fb
+@e2a4535399ef4ad9 sql 84 nested:1084
+explain analyze SELECT * FROM mcv_lists_multi WHERE a = 0 OR b = 0 OR c = 0 OR d = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 1a1b8a5de60dd6bc
+@bb93743c2bfeec40 sql 71 top:1085
+CREATE STATISTICS mcv_lists_multi_1 (mcv) ON a, b FROM mcv_lists_multi;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex e0e5119df6198dd1
+@8782071e5292acbc sql 71 top:1086
+CREATE STATISTICS mcv_lists_multi_2 (mcv) ON c, d FROM mcv_lists_multi;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex 1ac68e3bcf4f62da
+@3a1569d2ceedd463 sql 27 top:1102
+DROP TABLE mcv_lists_multi;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 61bcae32c2d88295
+@16620102dd3fb36e sql 46 top:1103
+CREATE TABLE expr_stats (a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 29800f432445d8eb
+@87bf46a519a44f75 sql 96 top:1104
+INSERT INTO expr_stats SELECT mod(i,10), mod(i,10), mod(i,10) FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex c0cc4dfcc56ec3d6
+@53dab11aed3b42c9 sql 19 top:1105
+ANALYZE expr_stats;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex 659c9bcae9638a65
+@5ee487079109cb8a sql 93 top:1106
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE (2*a) = 0 AND (3*b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 154e227b9ad0cb49
+@b59cc6b907b69898 sql 70 nested:1107
+explain analyze SELECT * FROM expr_stats WHERE (2*a) = 0 AND (3*b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 2314732ec05e2791
+@bcdab7ef00f05543 sql 93 top:1108
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE (a+b) = 0 AND (a-b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex d4dd425d1776ed30
+@cdff11c13b2376f1 sql 70 nested:1109
+explain analyze SELECT * FROM expr_stats WHERE (a+b) = 0 AND (a-b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex df301492dd73c65d
+@bb239fbf6c9efce9 sql 83 top:1110
+CREATE STATISTICS expr_stats_1 (mcv) ON (a+b), (a-b), (2*a), (3*b) FROM expr_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|82
+~lex 3ea136e049d70fbf
+@39c1684529b3e489 sql 29 top:1116
+DROP STATISTICS expr_stats_1;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|28
+~lex e9fb8f4329d92dc9
+@a54f7129db07e09e sql 22 top:1117
+DROP TABLE expr_stats;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 5fc01d0d1aeb51a4
+@f7a1113fdc5cba0e sql 103 top:1121
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE a = 0 AND (2*a) = 0 AND (3*b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 4a63aa6aae8946d7
+@e415b43c22e397f2 sql 80 nested:1122
+explain analyze SELECT * FROM expr_stats WHERE a = 0 AND (2*a) = 0 AND (3*b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex db30531e57dc6664
+@ba1dfdbebf8deb18 sql 99 top:1123
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE a = 3 AND b = 3 AND (a-b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 0288964636eb242c
+@03e3544d531198e2 sql 76 nested:1124
+explain analyze SELECT * FROM expr_stats WHERE a = 3 AND b = 3 AND (a-b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 091f19656936a17d
+@50ed08568065da2e sql 99 top:1125
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE a = 0 AND b = 1 AND (a-b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 45b381a5663f800f
+@c7a218061a26d27d sql 76 nested:1126
+explain analyze SELECT * FROM expr_stats WHERE a = 0 AND b = 1 AND (a-b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 1c69d2855d8728b0
+@61e1c398ad3f9476 sql 89 top:1127
+CREATE STATISTICS expr_stats_1 (mcv) ON a, b, (2*a), (3*b), (a+b), (a-b) FROM expr_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|88
+~lex 8e48c26e8a9587a3
+@813b1d677e786f69 sql 48 top:1136
+CREATE TABLE expr_stats (a int, b name, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex c48b76c2a474632b
+@e7ab9cf49ad52c2c sql 128 top:1137
+INSERT INTO expr_stats SELECT mod(i,10), fipshash(mod(i,10)::text), fipshash(mod(i,10)::text) FROM generate_series(1,1000) s(i);
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex bd61a07197db2574
+@c3931b2503585e7a sql 119 top:1139
+SELECT * FROM check_estimated_rows('SELECT * FROM expr_stats WHERE a = 0 AND (b || c) <= ''z'' AND (c || b) >= ''0''');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 4dda3f7d3dcd5f7b
+@34e1d399fc6031a9 sql 92 nested:1140
+explain analyze SELECT * FROM expr_stats WHERE a = 0 AND (b || c) <= 'z' AND (c || b) >= '0'
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 0bb576331879c802
+@94598119e71e517a sql 81 top:1141
+CREATE STATISTICS expr_stats_1 (mcv) ON a, b, (b || c), (c || b) FROM expr_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|80
+~lex 9846e02367e9ed6e
+@d66946aa17db4617 sql 95 top:1146
+CREATE TABLE expr_stats_incompatible_test (
+    c0 double precision,
+    c1 boolean NOT NULL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|94
+~lex e779240d13653861
+@d006ef1efea410e1 sql 79 top:1147
+CREATE STATISTICS expr_stat_comp_1 ON c0, c1 FROM expr_stats_incompatible_test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|78
+~lex 77f3a6ee14ffcc3e
+@a4e60941e90510e3 sql 74 top:1148
+INSERT INTO expr_stats_incompatible_test VALUES (1234,false), (5678,true);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex a7da793121e09c71
+@2100467d3d30e0ba sql 37 top:1149
+ANALYZE expr_stats_incompatible_test;
+=ok
+~by pg
+~stmts ANALYZE|0|36
+~lex 4a5f0c560cfd6ff5
+@7f186b3a23ae0722 sql 134 top:1150
+SELECT c0 FROM ONLY expr_stats_incompatible_test WHERE
+(
+  upper('x') LIKE ('x'||('[0,1]'::int4range))
+  AND
+  (c0 IN (0, 1) OR c1)
+);
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 290306c07a2054d9
+@8650147f500a6919 sql 40 top:1152
+DROP TABLE expr_stats_incompatible_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|39
+~lex bb8f0d3ff3ce3b86
+@0e272eebbfe666a7 sql 154 top:1153
+CREATE TABLE virtual_gen_stats (a int, b int, c int GENERATED ALWAYS AS (2*a), d int GENERATED ALWAYS AS (a+b), w xid GENERATED ALWAYS AS (a::text::xid));
+=ok
+~by pg
+~stmts CREATE TABLE|0|153
+~lex 4cde3d0ca91fcada
+@512b9debfe60cc80 sql 91 top:1154
+INSERT INTO virtual_gen_stats SELECT mod(i,10), mod(i,10) FROM generate_series(1,100) s(i);
+=ok
+~by pg
+~stmts INSERT|0|90
+~lex e73c5dcc4190fb78
+@3544d3913871d92f sql 26 top:1155
+ANALYZE virtual_gen_stats;
+=ok
+~by pg
+~stmts ANALYZE|0|25
+~lex e91e19078e4762cf
+@23d7bc251f366976 sql 96 top:1156
+SELECT * FROM check_estimated_rows('SELECT * FROM virtual_gen_stats WHERE c = 0 AND (3*b) = 0');
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex b3749979f14ea088
+@47be3fdbc22a843e sql 73 nested:1157
+explain analyze SELECT * FROM virtual_gen_stats WHERE c = 0 AND (3*b) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 823106ee9815b633
+@d3396319a8040860 sql 98 top:1158
+SELECT * FROM check_estimated_rows('SELECT * FROM virtual_gen_stats WHERE d = 0 AND (d-2*a) = 0');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex a2ad69bff5d19782
+@6c6baa042b5e8361 sql 75 nested:1159
+explain analyze SELECT * FROM virtual_gen_stats WHERE d = 0 AND (d-2*a) = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 7295217467fa4e50
+@40706ce060efce1a sql 91 top:1160
+CREATE STATISTICS virtual_gen_stats_1 (mcv) ON c, (3*b), d, (d-2*a) FROM virtual_gen_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|90
+~lex 7b21d5a4fc8b6a9f
+@c98318d0ac3433ac sql 36 top:1166
+DROP STATISTICS virtual_gen_stats_1;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|35
+~lex 0565d7384486e18b
+@1af244067e311aeb sql 82 top:1167
+SELECT * FROM check_estimated_rows('SELECT * FROM virtual_gen_stats WHERE c = 0');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex b8fbbe79f740dd07
+@a5236d559b82450c sql 59 nested:1168
+explain analyze SELECT * FROM virtual_gen_stats WHERE c = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex ecc290f07701c2ad
+@b18af7aea7acd5bd sql 82 top:1169
+SELECT * FROM check_estimated_rows('SELECT * FROM virtual_gen_stats WHERE w = 0');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 7f3fe223c3e36efe
+@2ee2b8431e4420ad sql 59 nested:1170
+explain analyze SELECT * FROM virtual_gen_stats WHERE w = 0
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex bddb6b3e3c600a0d
+@02af2e408317720a sql 71 top:1171
+CREATE STATISTICS virtual_gen_stats_single ON c FROM virtual_gen_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex 2745bbed256bad52
+@0067364bdd8bdf27 sql 89 top:1172
+CREATE STATISTICS virtual_gen_stats_single_without_less_than ON w FROM virtual_gen_stats;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|88
+~lex a4931ea2ff0b7623
+@4b5269077cf10431 sql 29 top:1178
+DROP TABLE virtual_gen_stats;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 553671205b489917
+@054aa0f8f8842a2d sql 23 top:1179
+CREATE SCHEMA tststats;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|22
+~lex 6966aaa78f35eabe
+@db79ba9b3990e6bf sql 61 top:1180
+CREATE TABLE tststats.priv_test_tbl (
+    a int,
+    b int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 0eb55a38b2610cbf
+@fe12c4e8884bea82 sql 100 top:1181
+INSERT INTO tststats.priv_test_tbl
+     SELECT mod(i,5), mod(i,10) FROM generate_series(1,100) s(i);
+=ok
+~by pg
+~stmts INSERT|0|99
+~lex 030171f4021ee421
+@1d60db16b558044f sql 87 top:1182
+CREATE STATISTICS tststats.priv_test_stats (mcv) ON a, b
+  FROM tststats.priv_test_tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|86
+~lex 9ccc1760c97c3961
+@d67f7d97eec6d102 sql 31 top:1183
+ANALYZE tststats.priv_test_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|30
+~lex 4ed838c47a940f08
+@14afea551ffd9f42 sql 36 top:1184
+create table stts_t1 (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 322d3e3ace408819
+@772f0fe52d09d61d sql 51 top:1185
+create statistics (ndistinct) on a, b from stts_t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|50
+~lex 218455f28c919b7a
+@4745e9bac5053461 sql 65 top:1186
+create statistics (ndistinct, dependencies) on a, b from stts_t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|64
+~lex 8b2b00584742a6d8
+@c62e62ad0cd575f1 sql 70 top:1187
+create statistics (ndistinct, dependencies, mcv) on a, b from stts_t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex 21ce8bebc8e09fb3
+@af9fa00f26161bb2 sql 43 top:1188
+create table stts_t2 (a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex ec85e189fb388cfb
+@defa9ebcad8b0b8a sql 39 top:1189
+create statistics on b, c from stts_t2;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|38
+~lex 0dc59ad1c80a8898
+@28a611a2218146b6 sql 52 top:1190
+create table stts_t3 (col1 int, col2 int, col3 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 723792a15b8cc954
+@fb833d350a6c3c48 sql 61 top:1191
+create statistics stts_hoge on col1, col2, col3 from stts_t3;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|60
+~lex 558caeb1c929f097
+@e86d37e41ca0f813 sql 22 top:1192
+create schema stts_s1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|21
+~lex 6ad3dc8564f1f14f
+@f854447ab72020f2 sql 22 top:1193
+create schema stts_s2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|21
+~lex 37cd02f74f0a6f33
+@ad416383e755da0d sql 62 top:1194
+create statistics stts_s1.stts_foo on col1, col2 from stts_t3;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex 1214be9b2e44194b
+@8faafc830cf6f8f6 sql 83 top:1195
+create statistics stts_s2.stts_yama (dependencies, mcv) on col1, col3 from stts_t3;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|82
+~lex 00a48804646993ac
+@c8a17b09675bc7f8 sql 61 top:1196
+insert into stts_t1 select i,i from generate_series(1,100) i;
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex a021f1f99d4c06ac
+@3e6edceeaa7aeb74 sql 16 top:1197
+analyze stts_t1;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex fa7f8851acbe9b75
+@ba519fa5091b8157 sql 54 top:1198
+set search_path to public, stts_s1, stts_s2, tststats;
+=ok
+~by pg
+~stmts SET|0|53
+~lex 3040b7201f584efb
+@a44cce2a29f0cece sql 591 top:1199
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV"  
+FROM pg_catalog.pg_statistic_ext es 
+WHERE pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|590
+~lex 997b4ee904dacd27
+@148c9a2bdd642eef sql 673 top:1200
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV"  
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(stts_t.*)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|672
+~lex 95c01a362b890c1c
+@de80cba38601083d sql 676 top:1201
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV"  
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(.*stts_hoge)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|675
+~lex d88afa01c0240269
+@2b9d71292f5f695b sql 663 top:1202
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV" , 
+pg_catalog.obj_description(oid, 'pg_statistic_ext') AS "Description"
+ 
+FROM pg_catalog.pg_statistic_ext es 
+WHERE pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|662
+~lex 0f8a443560b36920
+@82f1599f26c3c5da sql 745 top:1203
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV" , 
+pg_catalog.obj_description(oid, 'pg_statistic_ext') AS "Description"
+ 
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(stts_t.*)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|744
+~lex a862129b8c8e3a3e
+@de93c71d562d73b1 sql 748 top:1204
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV" , 
+pg_catalog.obj_description(oid, 'pg_statistic_ext') AS "Description"
+ 
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(.*stts_hoge)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|747
+~lex 52e0e39f715151a1
+@c3d00d047d040fb1 sql 820 top:1205
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV" , 
+pg_catalog.obj_description(oid, 'pg_statistic_ext') AS "Description"
+ 
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(stts_yama)$' COLLATE pg_catalog.default
+  AND es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text OPERATOR(pg_catalog.~) '^(stts_s2)$' COLLATE pg_catalog.default
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|819
+~lex fe1b0fb22b62deb7
+@fde7ca10f93806b8 sql 59 top:1206
+create statistics (mcv) ON a, b, (a+b), (a-b) FROM stts_t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|58
+~lex e5f6982922b0e760
+@cdb5dce09d26e800 sql 53 top:1208
+create statistics (mcv) ON (a+b), (a-b) FROM stts_t1;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|52
+~lex 394af294b3cd855a
+@e7525cf74034b79f sql 679 top:1209
+/* Get matching extended statistics */
+SELECT 
+es.stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS "Schema", 
+es.stxname AS "Name", 
+pg_catalog.format('%s FROM %s', 
+  pg_catalog.pg_get_statisticsobjdef_columns(es.oid), 
+  es.stxrelid::pg_catalog.regclass) AS "Definition",
+CASE WHEN 'd' = any(es.stxkind) THEN 'defined' 
+END AS "Ndistinct", 
+CASE WHEN 'f' = any(es.stxkind) THEN 'defined' 
+END AS "Dependencies",
+CASE WHEN 'm' = any(es.stxkind) THEN 'defined' 
+END AS "MCV"  
+FROM pg_catalog.pg_statistic_ext es 
+WHERE es.stxname OPERATOR(pg_catalog.~) '^(stts_t.*expr.*)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_statistics_obj_is_visible(es.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|39|678
+~lex ddc3273e795f51e7
+@c42e7fc35dbac14b sql 43 top:1210
+drop statistics stts_t1_a_b_expr_expr_stat;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|42
+~lex 3edda573cbcf467d
+@2cd69ad86f30627d sql 44 top:1211
+drop statistics stts_t1_a_b_expr_expr_stat1;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|43
+~lex 511ab97a57d2bd2d
+@fd47e7651af8da6f sql 39 top:1212
+drop statistics stts_t1_expr_expr_stat;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|38
+~lex 1b41cd79ac535c08
+@b3e248894f253143 sql 35 top:1213
+set search_path to public, stts_s1;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 8058ad0625eb2db2
+@1cc9c7ef2538a180 sql 42 top:1215
+create role regress_stats_ext nosuperuser;
+=ok
+~by pg
+~stmts CREATE ROLE|0|41
+~lex e8278830fba937ed
+@e3a07ca2156066ab sql 27 top:1216
+set role regress_stats_ext;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 2f01376b4c560293
+@13288f675a338e87 sql 37 top:1219
+drop table stts_t1, stts_t2, stts_t3;
+=ok
+~by pg
+~stmts DROP TABLE|0|36
+~lex 22c5e6dd1dc15ac4
+@7b3755f4ce07591e sql 37 top:1220
+drop schema stts_s1, stts_s2 cascade;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|36
+~lex 6d724062abbd03b6
+@91a321d63c13a869 sql 28 top:1221
+drop user regress_stats_ext;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex a1136cff3633beee
+@8d3910ef2fb3f562 sql 32 top:1223
+CREATE USER regress_stats_user1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex b500e5d29908383c
+@5fd229ade74a583e sql 54 top:1224
+GRANT USAGE ON SCHEMA tststats TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 7f728c98074d4528
+@910270f6436bdd89 sql 46 top:1225
+SET SESSION AUTHORIZATION regress_stats_user1;
+=ok
+~by pg
+~stmts SET|0|45
+~lex e5136bab63640aa0
+@2ec5ae08af7ed47b sql 37 top:1226
+SELECT * FROM tststats.priv_test_tbl;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex fc3795bdc5e74494
+@212acc32165c318d sql 101 top:1227
+SELECT * FROM tststats.priv_test_tbl
+  WHERE a = 1 and tststats.priv_test_tbl.* > (1, 1) is not null;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex d1fa18703a937495
+@a78b2f16ab68352f sql 151 top:1233
+CREATE FUNCTION op_leak(record, record) RETURNS bool
+    AS 'BEGIN RAISE NOTICE ''op_leak => %, %'', $1, $2; RETURN $1 < $2; END'
+    LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|150
+~lex 611d1f56a125d6d5
+@3b23f24131c20cb0 sql 124 top:1237
+CREATE OPERATOR <<< (procedure = op_leak, leftarg = record, rightarg = record,
+                     restrict = scalarltsel);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|123
+~lex bfb0bf8d2404d411
+@93c8c1d0354ae1c6 sql 63 top:1238
+SELECT * FROM tststats.priv_test_tbl WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex db152ff72d89ac21
+@d44182f7dcab1f76 sql 62 top:1239
+SELECT * FROM tststats.priv_test_tbl WHERE a <<< 0 OR b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex ac7fdcea90ca72d0
+@ce2ee95b82d626fd sql 98 top:1240
+SELECT * FROM tststats.priv_test_tbl t
+ WHERE a <<< 0 AND (b <<< 0 OR t.* <<< (1, 1) IS NOT NULL);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex d8e7c35570e567c5
+@2bb2ea4e6e278429 sql 61 top:1241
+DELETE FROM tststats.priv_test_tbl WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts DELETE|0|60
+~lex d71f3ca3216dc8fe
+@1ee848fe37421ab2 sql 121 top:1243
+CREATE VIEW tststats.priv_test_view WITH (security_barrier=true)
+    AS SELECT * FROM tststats.priv_test_tbl WHERE false;
+=ok
+~by pg
+~stmts CREATE VIEW|0|120
+~lex 5b95f576fe6f3e0c
+@734a4ffa5cb9c084 sql 71 top:1244
+GRANT SELECT, DELETE ON tststats.priv_test_view TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|70
+~lex 97de9580bd9a5354
+@6c7e09262bd78208 sql 64 top:1246
+SELECT * FROM tststats.priv_test_view WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f025d7b1016542a4
+@37c8a51e07577645 sql 63 top:1247
+SELECT * FROM tststats.priv_test_view WHERE a <<< 0 OR b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 0eadaf2fc5ab780c
+@7646ab5ba3e6cb4a sql 99 top:1248
+SELECT * FROM tststats.priv_test_view t
+ WHERE a <<< 0 AND (b <<< 0 OR t.* <<< (1, 1) IS NOT NULL);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 2ce702f86c72d3b0
+@647eced7b67c8711 sql 62 top:1249
+DELETE FROM tststats.priv_test_view WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts DELETE|0|61
+~lex bf645d5c8879cef2
+@f8aabd241e278d00 sql 61 top:1251
+ALTER TABLE tststats.priv_test_tbl ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex 702fdb3eb9961b3a
+@14a2edd958c01797 sql 76 top:1252
+CREATE POLICY priv_test_tbl_pol ON tststats.priv_test_tbl USING (2 * a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|75
+~lex 5d7092baef06d8b9
+@53b34cd03ad80b03 sql 70 top:1253
+GRANT SELECT, DELETE ON tststats.priv_test_tbl TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|69
+~lex 86ed7f139c67bbdd
+@d144b6e24819ba37 sql 58 top:1260
+CREATE TABLE tststats.priv_test_parent_tbl (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 52f4c72423affb9a
+@b566f48947b1ae7a sql 73 top:1261
+ALTER TABLE tststats.priv_test_tbl INHERIT tststats.priv_test_parent_tbl;
+=ok
+~by pg
+~stmts ALTER TABLE|0|72
+~lex 4ef55546d0d398c9
+@af1515c05ed8df08 sql 70 top:1263
+SELECT * FROM tststats.priv_test_parent_tbl WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e85724544e0650c6
+@a190f4c421349b85 sql 69 top:1264
+SELECT * FROM tststats.priv_test_parent_tbl WHERE a <<< 0 OR b <<< 0;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex bc58bb8233a4e073
+@baafae509f4c32ed sql 105 top:1265
+SELECT * FROM tststats.priv_test_parent_tbl t
+ WHERE a <<< 0 AND (b <<< 0 OR t.* <<< (1, 1) IS NOT NULL);
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 68a0e5a139e31cea
+@7129364a3894fd74 sql 68 top:1266
+DELETE FROM tststats.priv_test_parent_tbl WHERE a <<< 0 AND b <<< 0;
+=ok
+~by pg
+~stmts DELETE|0|67
+~lex bf194285704bf714
+@145d4d5d54eb2280 sql 68 top:1268
+ALTER TABLE tststats.priv_test_parent_tbl ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex 383168b2d0ae1386
+@5b323ebb691ab4c2 sql 90 top:1269
+CREATE POLICY priv_test_parent_tbl_pol ON tststats.priv_test_parent_tbl USING (2 * a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|89
+~lex 3635689f187d67a7
+@5246b74cd35c3d71 sql 77 top:1270
+GRANT SELECT, DELETE ON tststats.priv_test_parent_tbl TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|76
+~lex 19be4cf76aa4bf83
+@ff45e16b1bb4ff87 sql 91 top:1277
+CREATE TABLE stats_ext_tbl (id INT PRIMARY KEY GENERATED BY DEFAULT AS IDENTITY, col TEXT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex db3dc7c157e2ab8f
+@eb15c3c8a4ad8ce3 sql 79 top:1278
+INSERT INTO stats_ext_tbl (col) VALUES ('secret'), ('secret'), ('very secret');
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 35122120aa899add
+@087c1f84e20c65bb sql 54 top:1279
+CREATE STATISTICS s_col ON id, col FROM stats_ext_tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|53
+~lex cec8a8a3fa2e46fc
+@91022cfc6e9a9bda sql 70 top:1280
+CREATE STATISTICS s_expr ON mod(id, 2), lower(col) FROM stats_ext_tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|69
+~lex e76aaabc077baa06
+@d945f4e80b4f13a2 sql 22 top:1281
+ANALYZE stats_ext_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex b16ad07d747cde0f
+@a40c1e785091409e sql 117 top:1283
+SELECT statistics_name, most_common_vals FROM pg_stats_ext x
+    WHERE tablename = 'stats_ext_tbl' ORDER BY ROW(x.*);
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 8c39006a8d1db6e6
+@5153b6e5b0e5180f sql 123 top:1284
+SELECT statistics_name, most_common_vals FROM pg_stats_ext_exprs x
+    WHERE tablename = 'stats_ext_tbl' ORDER BY ROW(x.*);
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex bfd081f1b66ae75f
+@48d4397f6d9b54bb sql 55 top:1286
+ALTER TABLE stats_ext_tbl OWNER TO regress_stats_user1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 29d106ad7178aa45
+@78010de56cf33518 sql 106 top:1291
+CREATE SCHEMA sts_sch1 CREATE TABLE sts_sch1.tbl (a INT, b INT, c INT GENERATED ALWAYS AS (b * 2) STORED);
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|105
+~lex b58cd01fe6f7254e
+@990d798e8966e603 sql 23 top:1292
+CREATE SCHEMA sts_sch2;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|22
+~lex a97093d38d965a42
+@f6ebffcc579eefd7 sql 64 top:1293
+GRANT USAGE ON SCHEMA sts_sch1, sts_sch2 TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|63
+~lex 15e3f813d02cb9fa
+@90b9d48a2bdc2185 sql 54 top:1294
+ALTER TABLE sts_sch1.tbl OWNER TO regress_stats_user1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c8766e83162b96e0
+@a9cca4fdd5250fa2 sql 47 top:1296
+CREATE STATISTICS ON a, b, c FROM sts_sch1.tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|46
+~lex 0f2fa231d639e81c
+@f30e94327232ab4c sql 61 top:1297
+CREATE STATISTICS sts_sch2.fail ON a, b, c FROM sts_sch1.tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|60
+~lex 2f9699a158341e4f
+@86016a8c8763f5bb sql 55 top:1299
+GRANT CREATE ON SCHEMA sts_sch1 TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 177ea142899287d5
+@eb25eade3a52d2e0 sql 58 top:1304
+REVOKE CREATE ON SCHEMA sts_sch1 FROM regress_stats_user1;
+=ok
+~by pg
+~stmts REVOKE|0|57
+~lex 454764d1e90c35a4
+@dcae6fb5f8a93c71 sql 55 top:1305
+GRANT CREATE ON SCHEMA sts_sch2 TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|54
+~lex 7bd5d220a7fbebe2
+@3522f94e48e6f56e sql 62 top:1308
+CREATE STATISTICS sts_sch2.pass1 ON a, b, c FROM sts_sch1.tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex 46bcc6a529348779
+@ad2535c86c77241f sql 65 top:1310
+GRANT CREATE ON SCHEMA sts_sch1, sts_sch2 TO regress_stats_user1;
+=ok
+~by pg
+~stmts GRANT|0|64
+~lex 8bdaf1a880c5af64
+@085b4f89076fe97b sql 62 top:1313
+CREATE STATISTICS sts_sch2.pass2 ON a, b, c FROM sts_sch1.tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex 863dd1d3d15815ad
+@c1f3def365d5570c sql 68 top:1315
+REVOKE CREATE ON SCHEMA sts_sch1, sts_sch2 FROM regress_stats_user1;
+=ok
+~by pg
+~stmts REVOKE|0|67
+~lex 82f6117c33259b35
+@6d151220c7a6c9b5 sql 54 top:1317
+ALTER TABLE sts_sch1.tbl ALTER COLUMN a TYPE SMALLINT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 21d9a1e073b08ed4
+@9b34bada031a76f1 sql 70 nested:1318
+CREATE STATISTICS sts_sch1.tbl_a_b_c_stat ON a, b, c FROM sts_sch1.tbl
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|70
+~lex 044499a0891683e6
+@d2c8c2d378d2fa37 sql 61 nested:1319
+CREATE STATISTICS sts_sch2.pass1 ON a, b, c FROM sts_sch1.tbl
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex 3aa62d631991d078
+@614feb584b75808d sql 71 nested:1320
+CREATE STATISTICS sts_sch1.tbl_a_b_c_stat1 ON a, b, c FROM sts_sch1.tbl
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|71
+~lex fbf701e1befc4fb4
+@40bf754159047067 sql 61 nested:1321
+CREATE STATISTICS sts_sch2.pass2 ON a, b, c FROM sts_sch1.tbl
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|61
+~lex e63d274cb9062143
+@f91160769defd8e6 sql 66 top:1322
+ALTER TABLE sts_sch1.tbl ALTER COLUMN c SET EXPRESSION AS (a * 3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|65
+~lex 6f800cca933a4135
+@6a64fa6bdcc2f67d sql 35 top:1329
+DROP OPERATOR <<< (record, record);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|34
+~lex 0c0d9cdf5a28a8a9
+@4bb735af242db810 sql 38 top:1330
+DROP FUNCTION op_leak(record, record);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex f7e89614895a1e9e
+@ea83fc82f3959656 sql 25 top:1332
+DROP TABLE stats_ext_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex c5bd351e3c40cacb
+@842144bd7f794807 sql 39 top:1334
+DROP SCHEMA sts_sch1, sts_sch2 CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|38
+~lex 6ab5e8064acb366c
+@42f4b3a74bcd6286 sql 30 top:1335
+DROP USER regress_stats_user1;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex bd70d93c7167fc51
+@2ef436def04e1ab9 sql 29 top:1336
+CREATE ROLE regress_relowner;
+=ok
+~by pg
+~stmts CREATE ROLE|0|28
+~lex a848589205948f98
+@5867566600657ff6 sql 29 top:1337
+CREATE ROLE regress_stxowner;
+=ok
+~by pg
+~stmts CREATE ROLE|0|28
+~lex a4ad7f76ec2beff2
+@554113a7f771352c sql 42 top:1338
+CREATE TABLE stats_ext_tbl (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 483f72f976d99ff7
+@907a3058e4357f05 sql 52 top:1339
+ALTER TABLE stats_ext_tbl OWNER TO regress_relowner;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1f79768dd2614868
+@3e738ed3957a9920 sql 49 top:1340
+CREATE STATISTICS tst ON a, b FROM stats_ext_tbl;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|48
+~lex 817afc6bd56502ed
+@5b1cbb5b95a5b968 sql 47 top:1341
+ALTER STATISTICS tst OWNER TO regress_stxowner;
+=ok
+~by pg
+~stmts ALTER STATISTICS|0|46
+~lex f991725f387e3a51
+@26818e3a9b27c82c sql 69 top:1342
+SELECT stxowner::regrole FROM pg_statistic_ext WHERE stxname = 'tst';
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 327b9e14f7e8cb70
+@fc96be1cef4f70ff sql 53 top:1343
+ALTER TABLE stats_ext_tbl ALTER COLUMN a TYPE bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex aedca89bedeceb8d
+@4f50e9498940c53b sql 55 nested:1344
+CREATE STATISTICS public.tst ON a, b FROM stats_ext_tbl
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|55
+~lex c0699782d067937f
+@6493c33e35ab36c7 sql 27 top:1347
+DROP ROLE regress_relowner;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex c6bee889a7428756
+@e23e0a2e25818811 sql 27 top:1348
+DROP ROLE regress_stxowner;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex cae974745f54ec47
+@badb864ad3f94253 sql 41 top:1349
+CREATE TABLE grouping_unique (x integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 75343e0525ba599d
+@6f795d658c322089 sql 77 top:1350
+INSERT INTO grouping_unique (x) SELECT gs FROM generate_series(1,1000) AS gs;
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex ecce0ec37bcd18cd
+@e14d98630c559d45 sql 24 top:1351
+ANALYZE grouping_unique;
+=ok
+~by pg
+~stmts ANALYZE|0|23
+~lex 1ed070fd7a109f5b
+@9996d1857ed84f51 sql 167 top:1352
+SELECT * FROM check_estimated_rows('
+  SELECT * FROM generate_series(1, 1) t1 LEFT JOIN (
+    SELECT x FROM grouping_unique t2 GROUP BY x) AS q1
+  ON t1.t1 = q1.x;
+');
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex 3458290dd8d9f62a
+@225604de9c5bf312 sql 144 nested:1353
+explain analyze 
+  SELECT * FROM generate_series(1, 1) t1 LEFT JOIN (
+    SELECT x FROM grouping_unique t2 GROUP BY x) AS q1
+  ON t1.t1 = q1.x;
+
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex 3f75b8621a997487
+@531ecc2c034dd816 sql 27 top:1354
+DROP TABLE grouping_unique;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 768166464cde989d
+@bd48cbf96beb64fc sql 108 top:1355
+CREATE TABLE sb_1 AS
+  SELECT gs % 10 AS x, gs % 10 AS y, gs % 10 AS z
+  FROM generate_series(1, 1e4) AS gs;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|107
+~lex 69058570dae4ef3b
+@f4150d0f2125cc50 sql 132 top:1356
+CREATE TABLE sb_2 AS
+  SELECT gs % 49 AS x, gs % 51 AS y, gs % 73 AS z, 'abc' || gs AS payload
+  FROM generate_series(1, 1e4) AS gs;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|131
+~lex 56f0cc42d083458d
+@2d2f4ba1c0aadad9 sql 19 top:1358
+ANALYZE sb_1, sb_2;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex 574b457e30086724
+@7b126a237fdcb84d sql 114 top:1359
+EXPLAIN (COSTS OFF) -- Choose merge join
+SELECT * FROM sb_1 a, sb_2 b WHERE a.x = b.x AND a.y = b.y AND a.z = b.z;
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 05b5249c51ae51cc
+@95e13185175a1a7f sql 64 top:1360
+CREATE STATISTICS extstat_sb_2 (ndistinct) ON x, y, z FROM sb_2;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|63
+~lex df94b0dfec06674e
+@20fe5cb64f9ea106 sql 13 top:1361
+ANALYZE sb_2;
+=ok
+~by pg
+~stmts ANALYZE|0|12
+~lex 6f8cb7b0878dc2a1
+@325d4e14a524bc65 sql 113 top:1362
+EXPLAIN (COSTS OFF) -- Choose hash join
+SELECT * FROM sb_1 a, sb_2 b WHERE a.x = b.x AND a.y = b.y AND a.z = b.z;
+=ok
+~by pg
+~stmts EXPLAIN|0|112
+~lex 0ca89b899627f742
+@7cb73d13efc0e34e sql 28 top:1363
+SET enable_nestloop = 'off';
+=ok
+~by pg
+~stmts SET|0|27
+~lex c970716798061ebc
+@c7cc3ebb4a5f769d sql 29 top:1364
+SET enable_mergejoin = 'off';
+=ok
+~by pg
+~stmts SET|0|28
+~lex 04b096fda727a413
+@1157fb2c323ea91e sql 91 top:1365
+EXPLAIN (COSTS OFF)
+SELECT FROM sb_1 LEFT JOIN sb_2 ON (sb_2.x=sb_1.x) AND (sb_1.x=sb_2.x);
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 1fddbafccc0a1e13
+@e92576cd5e19f13f sql 114 top:1366
+EXPLAIN (COSTS OFF)
+SELECT FROM sb_1 LEFT JOIN sb_2
+   ON (sb_2.x=sb_1.x) AND (sb_1.x=sb_2.x) AND (sb_1.y=sb_2.y);
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 092d5db7b18eee03
+@f5e8affc774acde3 sql 82 top:1369
+SELECT * FROM check_estimated_rows('SELECT * FROM sb_2 WHERE numeric_lt(y, 1.0)');
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex a6b2deb8664b5c9a
+@a7c1a4a21611c8d3 sql 59 nested:1370
+explain analyze SELECT * FROM sb_2 WHERE numeric_lt(y, 1.0)
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex 451143eee9dfe846
+@4e5bfb13bf83dfec sql 69 top:1371
+CREATE STATISTICS extstat_sb_2_small ON numeric_lt(y, 1.0) FROM sb_2;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|68
+~lex 519ef35d1fd81b35
+@96d0e3459cc36ccd sql 30 top:1375
+DROP TABLE sb_1, sb_2 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 07f4ad2398d33ee2
+@3a13db2252231410 sql 62 top:1376
+CREATE TABLE stats_ext_tbl_range(name text, irange int4range);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex e986e1f194db7055
+@403e8812f36ebf58 sql 137 top:1377
+INSERT INTO stats_ext_tbl_range VALUES
+   ('red', '[1,7)'::int4range),
+   ('blue', '[2,8]'::int4range),
+   ('green', '[3,9)'::int4range);
+=ok
+~by pg
+~stmts INSERT|0|136
+~lex 3a18308d3a0de729
+@51c130a0816675bd sql 113 top:1378
+CREATE STATISTICS stats_ext_range (mcv)
+   ON irange, (irange + '[4,10)'::int4range)
+   FROM stats_ext_tbl_range;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|112
+~lex efc696fc2c158b87
+@a49be22b2e5ec2c3 sql 28 top:1379
+ANALYZE stats_ext_tbl_range;
+=ok
+~by pg
+~stmts ANALYZE|0|27
+~lex 0cb24c88ef81ca55
+@e389f0d6ed7f18a2 sql 100 top:1380
+SELECT attnames, most_common_vals
+   FROM pg_stats_ext
+   WHERE statistics_name = 'stats_ext_range';
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex f26303b45aa18fe6
+@88ea493a226413b1 sql 144 top:1381
+SELECT range_length_histogram, range_empty_frac, range_bounds_histogram
+   FROM pg_stats_ext_exprs
+   WHERE statistics_name = 'stats_ext_range';
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 6460f6d1ec411876
+@2ebe367140dc71f4 sql 31 top:1382
+DROP TABLE stats_ext_tbl_range;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex ebb88c9caa5f1cf1
+@049608f4761c7c6e sql 44 top:1383
+CREATE TABLE stats_ext_tbl_mcelem (a int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 1093a744f4d37a11
+@47df86f94d54f424 sql 47 top:1384
+INSERT INTO stats_ext_tbl_mcelem VALUES ('{}');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 54eafb55c20b1969
+@f14d7ee8030bedc2 sql 73 top:1385
+CREATE STATISTICS stats_ext_mcelem ON (a || a) FROM stats_ext_tbl_mcelem;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|72
+~lex 9db3920598639675
+@14487609fce2ff29 sql 29 top:1386
+ANALYZE stats_ext_tbl_mcelem;
+=ok
+~by pg
+~stmts ANALYZE|0|28
+~lex d7bd620e6363d75d
+@60302249f2abc054 sql 118 top:1387
+SELECT most_common_elems, most_common_elem_freqs
+  FROM pg_stats_ext_exprs WHERE statistics_name = 'stats_ext_mcelem';
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex c50b557263840527
+@6f9cebfbe2340481 sql 59 top:1388
+SELECT * FROM stats_ext_tbl_mcelem WHERE (a || a) @> '{1}';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9b5372eab6e78424
+@de9f14326545e963 sql 32 top:1389
+DROP TABLE stats_ext_tbl_mcelem;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex ba7c6cbc46773d96

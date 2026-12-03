@@ -1,0 +1,251 @@
+#pgo v1 source=capture:pg_regress/test_extdepend
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8f5faf8740b63006 sql 49 top:1
+CREATE TABLE test_extdep_commands (command text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 285c3dfc787116d5
+@cf2b45e5a693db67 sql 37 top:2
+COPY test_extdep_commands FROM stdin;
+=ok
+~by pg
+~stmts COPY|0|36
+~lex 8feb3312bbccf328
+@f97e79afb9c2fbda sql 35 top:3
+SELECT * FROM test_extdep_commands;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 2b086872c55f6887
+@fe5afa8ad229d3e2 sql 35 top:4
+SELECT * FROM test_extdep_commands 
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 81a86290d7b896da
+@49e0dbab0a7615e8 sql 23 top:5
+ CREATE SCHEMA test_ext
+=ok
+~by pg
+~stmts CREATE SCHEMA|1|23
+~lex 04d01738c17aa100
+@1aed1b622922aa87 sql 43 top:6
+ CREATE EXTENSION test_ext5 SCHEMA test_ext
+=ok
+~by pg
+~stmts CREATE EXTENSION|1|43
+~lex 3b7c7851aaf0312a
+@3057d93747b276bc sql 134 nested:7
+/* src/test/modules/test_extensions/test_ext5--1.0.sql */
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+=ok
+~by pg
+~stmts 
+~lex d6faab4cc206446d
+@8697ecba63a02080 sql 28 top:8
+ SET search_path TO test_ext
+=ok
+~by pg
+~stmts SET|1|28
+~lex 09ffc654c8e3bf14
+@c44383961dac064d sql 24 top:9
+ CREATE TABLE a (a1 int)
+=ok
+~by pg
+~stmts CREATE TABLE|1|24
+~lex e7a7fdea743963cb
+@fd4eaa21fc1b010d sql 111 top:11
+ CREATE FUNCTION b() RETURNS TRIGGER LANGUAGE plpgsql AS
+   $$ BEGIN NEW.a1 := NEW.a1 + 42; RETURN NEW; END; $$
+=ok
+~by pg
+~stmts CREATE FUNCTION|1|111
+~lex 3542a879a540e186
+@f945f0a6831edcbe assign2 21 nested:12
+NEW.a1 := NEW.a1 + 42
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 77d55561f7946d07
+@6034284a574ea644 sql 50 top:13
+ ALTER FUNCTION b() DEPENDS ON EXTENSION test_ext5
+=ok
+~by pg
+~stmts ALTER FUNCTION|1|50
+~lex 40bf7e20524a3c69
+@745f101375d2b153 sql 71 top:15
+ CREATE TRIGGER c BEFORE INSERT ON a FOR EACH ROW EXECUTE PROCEDURE b()
+=ok
+~by pg
+~stmts CREATE TRIGGER|1|71
+~lex f862f0f252c8a8d3
+@10d15afadb8f5cfb sql 52 top:16
+ ALTER TRIGGER c ON a DEPENDS ON EXTENSION test_ext5
+=ok
+~by pg
+~stmts ALTER TRIGGER|1|52
+~lex 5b676b90502e51a8
+@6837c29a0a13ecbe sql 46 top:18
+ CREATE MATERIALIZED VIEW d AS SELECT * FROM a
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|1|46
+~lex 500bd1198c260308
+@13ca6a5f1668b0fd sql 57 top:19
+ ALTER MATERIALIZED VIEW d DEPENDS ON EXTENSION test_ext5
+=ok
+~by pg
+~stmts ALTER MATERIALIZED VIEW|1|57
+~lex 2f1d2b39f82d51b7
+@a06a1fc7db663b2c sql 25 top:21
+ CREATE INDEX e ON a (a1)
+=ok
+~by pg
+~stmts CREATE INDEX|1|25
+~lex 37522c485359d1e6
+@dbee57d551d753a5 sql 45 top:22
+ ALTER INDEX e DEPENDS ON EXTENSION test_ext5
+=ok
+~by pg
+~stmts ALTER INDEX|1|45
+~lex 29c67b14d39fb74e
+@1cf05e48b41bf32f sql 18 top:23
+ RESET search_path
+=ok
+~by pg
+~stmts RESET|1|18
+~lex c44428088fede328
+@3254f0cd1043cc9d sql 59 top:24
+ALTER FUNCTION test_ext.b() DEPENDS ON EXTENSION test_ext5;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 661d21276c70d021
+@57aeaa4c6da31636 sql 228 top:25
+SELECT deptype, p.*
+  FROM pg_depend, pg_identify_object(classid, objid, objsubid) AS p
+ WHERE refclassid = 'pg_extension'::regclass AND
+       refobjid = (SELECT oid FROM pg_extension WHERE extname = 'test_ext5')
+ORDER BY type;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex 4cbd88ede24e0a9f
+@a47c856bae17465e sql 25 top:26
+DROP EXTENSION test_ext5;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|24
+~lex 574a59852e90d70e
+@25b2bf55013dfea9 sql 201 top:27
+SELECT deptype, i.*
+  FROM pg_catalog.pg_depend, pg_identify_object(classid, objid, objsubid) i
+WHERE refclassid='pg_class'::regclass AND
+ refobjid='test_ext.a'::regclass AND NOT deptype IN ('i', 'a');
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 2682833b1ee3cf4e
+@4937d7432a5fa5a5 sql 29 top:28
+DROP SCHEMA test_ext CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|28
+~lex ef7e076d0c45e44e
+@cde2bbeecbd01f02 sql 22 top:49
+DROP TABLE test_ext.a;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 035eff072587a1d3
+@6f94ebb9dc7a3c02 sql 30 top:50
+DROP TABLE test_ext.a CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 320d51d538badec4
+@0b82d7c67c310491 sql 210 top:51
+SELECT deptype, i.*
+  FROM pg_catalog.pg_depend, pg_identify_object(classid, objid, objsubid) i
+ WHERE refclassid='pg_extension'::regclass AND
+ refobjid=(SELECT oid FROM pg_extension WHERE extname='test_ext5');
+=ok
+~by pg
+~stmts SELECT|0|209
+~lex 9ba815a358d3c528
+@c44ab5ebd1079167 sql 28 top:74
+SET search_path TO test_ext;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 92c11b12cc46a04a
+@05535359663f7614 sql 20 top:75
+DROP TRIGGER c ON a;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|19
+~lex df48c6e42e8f2677
+@00095578f9b8e42d sql 18 top:76
+DROP FUNCTION b();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|17
+~lex c982f1a1baad437f
+@2a06d7da810c1c6a sql 25 top:77
+DROP MATERIALIZED VIEW d;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|24
+~lex c461e6f5b18492b7
+@942d55bef4fb8f9e sql 13 top:78
+DROP INDEX e;
+=ok
+~by pg
+~stmts DROP INDEX|0|12
+~lex b8a8da2a4a2c2471
+@db8786e602750fff sql 326 top:79
+SELECT deptype, i.*
+  FROM pg_catalog.pg_depend, pg_identify_object(classid, objid, objsubid) i
+ WHERE (refclassid='pg_extension'::regclass AND
+        refobjid=(SELECT oid FROM pg_extension WHERE extname='test_ext5'))
+	OR (refclassid='pg_class'::regclass AND refobjid='test_ext.a'::regclass)
+   AND NOT deptype IN ('i', 'a');
+=ok
+~by pg
+~stmts SELECT|0|325
+~lex 5ca9d68bde3b261c
+@b7c7224d66fdcbdb sql 13 top:80
+DROP TABLE a;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 29747c4acc9bb1a8
+@dccf780ba4c1aa93 sql 53 top:104
+ALTER FUNCTION b() NO DEPENDS ON EXTENSION test_ext5;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex f42e8ec5604524b8
+@a259d44c96b3602a sql 55 top:105
+ALTER TRIGGER c ON a NO DEPENDS ON EXTENSION test_ext5;
+=ok
+~by pg
+~stmts ALTER TRIGGER|0|54
+~lex 2668f23105a6dc45
+@b192d2b5e87d4e7f sql 60 top:106
+ALTER MATERIALIZED VIEW d NO DEPENDS ON EXTENSION test_ext5;
+=ok
+~by pg
+~stmts ALTER MATERIALIZED VIEW|0|59
+~lex 1b0349c7b476715f
+@dbcd9b66f942278e sql 48 top:107
+ALTER INDEX e NO DEPENDS ON EXTENSION test_ext5;
+=ok
+~by pg
+~stmts ALTER INDEX|0|47
+~lex c55f19405f4ec37c

@@ -1,0 +1,993 @@
+#pgo v1 source=capture:pg_regress/returning
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d51b26c06cf57c8d sql 62 top:1
+CREATE TEMP TABLE foo (f1 serial, f2 text, f3 int default 42);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 42460ef4772d6d69
+@5b0f947a04386b4e sql 115 top:2
+INSERT INTO foo (f2,f3)
+  VALUES ('test', DEFAULT), ('More', 11), (upper('more'), 7+9)
+  RETURNING *, f1+f3 AS sum;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 7200ea5f43d559fa
+@d99627f82a05980c sql 76 top:4
+UPDATE foo SET f2 = lower(f2), f3 = DEFAULT RETURNING foo.*, f1+f3 AS sum13;
+=ok
+~by pg
+~stmts UPDATE|0|75
+~lex 35b9721faefce0ac
+@11732768529ad1e5 sql 64 top:6
+DELETE FROM foo WHERE f1 > 2 RETURNING f3, f2, f1, least(f1,f3);
+=ok
+~by pg
+~stmts DELETE|0|63
+~lex 35c239afd182a9b5
+@48081b27765eb200 sql 159 top:8
+INSERT INTO foo SELECT f1+10, f2, f3+99 FROM foo
+  RETURNING *, f1+112 IN (SELECT q1 FROM int8_tbl) AS subplan,
+    EXISTS(SELECT * FROM int4_tbl) AS initplan;
+=ok
+~by pg
+~stmts INSERT|0|158
+~lex 304f3243fbbaef78
+@904eaf5f99642d8e sql 153 top:9
+UPDATE foo SET f3 = f3 * 2
+  WHERE f1 > 10
+  RETURNING *, f1+112 IN (SELECT q1 FROM int8_tbl) AS subplan,
+    EXISTS(SELECT * FROM int4_tbl) AS initplan;
+=ok
+~by pg
+~stmts UPDATE|0|152
+~lex 75c2aeeb416df80f
+@f8292c27a03f08c8 sql 142 top:10
+DELETE FROM foo
+  WHERE f1 > 10
+  RETURNING *, f1+112 IN (SELECT q1 FROM int8_tbl) AS subplan,
+    EXISTS(SELECT * FROM int4_tbl) AS initplan;
+=ok
+~by pg
+~stmts DELETE|0|141
+~lex 8fefad472b90d5b0
+@f2e45645dc3ea70d sql 108 top:11
+UPDATE foo SET f3 = f3*2
+  FROM int4_tbl i
+  WHERE foo.f1 + 123455 = i.f1
+  RETURNING foo.*, i.f1 as "i.f1";
+=ok
+~by pg
+~stmts UPDATE|0|107
+~lex 8e1793ab1457dfb2
+@3d424f3c502a330b sql 100 top:13
+DELETE FROM foo
+  USING int4_tbl i
+  WHERE foo.f1 + 123455 = i.f1
+  RETURNING foo.*, i.f1 as "i.f1";
+=ok
+~by pg
+~stmts DELETE|0|99
+~lex e1b271b2ddd87336
+@fb4d7f0901661d67 sql 51 top:15
+CREATE TEMP TABLE foochild (fc int) INHERITS (foo);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 27a98fe0c12054fd
+@f87c927c22d59baa sql 50 top:16
+INSERT INTO foochild VALUES(123,'child',999,-123);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 4b997abb5e0af769
+@fe985f8f541ab6d4 sql 46 top:17
+ALTER TABLE foo ADD COLUMN f4 int8 DEFAULT 99;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex fdfc9b991ba0fe87
+@494007854155ec7b sql 23 top:19
+SELECT * FROM foochild;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex a54085105563fcfe
+@39474a15c0d89300 sql 54 top:20
+UPDATE foo SET f4 = f4 + f3 WHERE f4 = 99 RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex abf05d6bb051f8a1
+@5637e1bd07ff43ce sql 79 top:23
+UPDATE foo SET f3 = f3*2
+  FROM int8_tbl i
+  WHERE foo.f1 = i.q2
+  RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex 280f0b2488dc25d2
+@f1fe923f3a04256c sql 71 top:26
+DELETE FROM foo
+  USING int8_tbl i
+  WHERE foo.f1 = i.q2
+  RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|70
+~lex 381edf20c8dc0e24
+@34edefbb9b7a3200 sql 20 top:29
+DROP TABLE foochild;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 89823cda46c5a55f
+@0a271ba5ccc38a23 sql 47 top:30
+CREATE TEMP VIEW voo AS SELECT f1, f2 FROM foo;
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex a07358cc1bce1479
+@d3080ee459bb8eda sql 85 top:31
+CREATE RULE voo_i AS ON INSERT TO voo DO INSTEAD
+  INSERT INTO foo VALUES(new.*, 57);
+=ok
+~by pg
+~stmts CREATE RULE|0|84
+~lex 7a1d51e3289efaff
+@dcb01ea9c7d8af52 sql 33 top:32
+INSERT INTO voo VALUES(11,'zit');
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex ac28bfda3a00553f
+@10c7a5a19672e234 sql 51 top:33
+INSERT INTO voo VALUES(12,'zoo') RETURNING *, f1*2;
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex fde2e7ffa97d3173
+@dc53ad0e9090ef18 sql 108 top:34
+CREATE OR REPLACE RULE voo_i AS ON INSERT TO voo DO INSTEAD
+  INSERT INTO foo VALUES(new.*, 57) RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|107
+~lex b99e6400deb1a56f
+@8046831efa4c7022 sql 113 top:35
+CREATE OR REPLACE RULE voo_i AS ON INSERT TO voo DO INSTEAD
+  INSERT INTO foo VALUES(new.*, 57) RETURNING f1, f2;
+=ok
+~by pg
+~stmts CREATE RULE|0|112
+~lex f6426d0d4b126f4b
+@a473e50e252a901a sql 34 top:36
+INSERT INTO voo VALUES(13,'zit2');
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 597225fdee9d89a3
+@79d50a35928e32bf sql 46 top:37
+INSERT INTO voo VALUES(14,'zoo2') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 41b8a03c524284b1
+@ab64b62e3b5a3951 sql 18 top:39
+SELECT * FROM voo;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex f1abba758e25e747
+@8d255e3bb0fe7722 sql 139 top:40
+CREATE OR REPLACE RULE voo_u AS ON UPDATE TO voo DO INSTEAD
+  UPDATE foo SET f1 = new.f1, f2 = new.f2 WHERE f1 = old.f1
+  RETURNING f1, f2;
+=ok
+~by pg
+~stmts CREATE RULE|0|138
+~lex 0a9e64c2108d6cb0
+@7b2faeb9f3eb4ec8 sql 45 top:41
+update voo set f1 = f1 + 1 where f2 = 'zoo2';
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex c6142373cef5c234
+@466cb44dec36032f sql 63 top:42
+update voo set f1 = f1 + 1 where f2 = 'zoo2' RETURNING *, f1*2;
+=ok
+~by pg
+~stmts UPDATE|0|62
+~lex fabf21b46fa64b7e
+@bac277219ba671b2 sql 115 top:45
+CREATE OR REPLACE RULE voo_d AS ON DELETE TO voo DO INSTEAD
+  DELETE FROM foo WHERE f1 = old.f1
+  RETURNING f1, f2;
+=ok
+~by pg
+~stmts CREATE RULE|0|114
+~lex 5c1c05997643859b
+@a3dae77a73c1007b sql 30 top:46
+DELETE FROM foo WHERE f1 = 13;
+=ok
+~by pg
+~stmts DELETE|0|29
+~lex fea069e539f32227
+@c9027ee4f5502a77 sql 45 top:47
+DELETE FROM foo WHERE f2 = 'zit' RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 988e23466e1bdf21
+@fad66e8a0fc207cd sql 53 top:50
+CREATE TEMP VIEW foo_v AS SELECT * FROM foo OFFSET 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|52
+~lex afc9fcdf7a16103d
+@5cd9867481185a9c sql 82 top:51
+UPDATE foo SET f2 = foo_v.f2 FROM foo_v WHERE foo_v.f1 = foo.f1
+  RETURNING foo_v;
+=ok
+~by pg
+~stmts UPDATE|0|81
+~lex e64d987a1b6fe722
+@82194afedf021d74 sql 100 top:53
+CREATE FUNCTION foo_f() RETURNS SETOF foo AS
+  $$ SELECT * FROM foo OFFSET 0 $$ LANGUAGE sql STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 8caabca2d194ec15
+@666cdc247720bae8 sql 28 nested:54
+ SELECT * FROM foo OFFSET 0 
+=ok
+~by pg
+~stmts SELECT|1|28
+~lex f455200be5d5838c
+@1e0f34b5c6dc71a1 sql 84 top:55
+UPDATE foo SET f2 = foo_f.f2 FROM foo_f() WHERE foo_f.f1 = foo.f1
+  RETURNING foo_f;
+=ok
+~by pg
+~stmts UPDATE|0|83
+~lex 1b47687c77db8ab3
+@39fde5cac6a50f57 sql 22 top:58
+DROP FUNCTION foo_f();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|21
+~lex ab3362c35d5d391a
+@1ff0a5ff6a66ca83 sql 56 top:59
+CREATE TYPE foo_t AS (f1 int, f2 text, f3 int, f4 int8);
+=ok
+~by pg
+~stmts CREATE TYPE|0|55
+~lex 1b90933cd5b2ef29
+@abcda8a28b2bea20 sql 102 top:60
+CREATE FUNCTION foo_f() RETURNS SETOF foo_t AS
+  $$ SELECT * FROM foo OFFSET 0 $$ LANGUAGE sql STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex ae525fdcd907beef
+@ace9615ec8ef9c33 sql 16 top:66
+DROP TYPE foo_t;
+=ok
+~by pg
+~stmts DROP TYPE|0|15
+~lex 81e83bfbd80db1fd
+@5da799d5c5b77977 sql 47 top:67
+CREATE TEMP TABLE joinme (f2j text, other int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 1d23a8f37c4e7048
+@8b0bfb1ff23f98b7 sql 41 top:68
+INSERT INTO joinme VALUES('more', 12345);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 908614de5cbd0e80
+@a90c41e0606475d8 sql 41 top:69
+INSERT INTO joinme VALUES('zoo2', 54321);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex a3dca4b6c52c2dc3
+@87bbf767cd688c5f sql 38 top:70
+INSERT INTO joinme VALUES('other', 0);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 8ab33251499a60bf
+@1b9abb661d997346 sql 86 top:71
+CREATE TEMP VIEW joinview AS
+  SELECT foo.*, other FROM foo JOIN joinme ON (f2 = f2j);
+=ok
+~by pg
+~stmts CREATE VIEW|0|85
+~lex a46f09469e68786e
+@f78cf99c1370d108 sql 23 top:72
+SELECT * FROM joinview;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 239fa18b5e5f689c
+@f03bae38a2f82cd5 sql 175 top:73
+CREATE RULE joinview_u AS ON UPDATE TO joinview DO INSTEAD
+  UPDATE foo SET f1 = new.f1, f3 = new.f3
+    FROM joinme WHERE f2 = f2j AND f2 = old.f2
+    RETURNING foo.*, other;
+=ok
+~by pg
+~stmts CREATE RULE|0|174
+~lex a65a60ba75fda74f
+@675ef8ef69229c7d sql 69 top:74
+UPDATE joinview SET f1 = f1 + 1 WHERE f3 = 57 RETURNING *, other + 1;
+=ok
+~by pg
+~stmts UPDATE|0|68
+~lex 8c1be9a4e05edbb2
+@f1796873fdbb0d47 sql 50 top:78
+INSERT INTO foo AS bar DEFAULT VALUES RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 6ed9606c42e506ea
+@62cac61023598068 sql 54 top:79
+INSERT INTO foo AS bar DEFAULT VALUES RETURNING foo.*;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 5b6ad04a49fabeaf
+@11e5f4df18bf3067 sql 54 top:80
+INSERT INTO foo AS bar DEFAULT VALUES RETURNING bar.*;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex ce1032b51b27d825
+@53d77a244506af38 sql 55 top:81
+INSERT INTO foo AS bar DEFAULT VALUES RETURNING bar.f3;
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 3d90f51044fd1126
+@bff7eb071cdd7c0c sql 13 top:82
+TRUNCATE foo;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|12
+~lex ef80a1bb5ec457a6
+@13741c4d06f6610d sql 85 top:83
+INSERT INTO foo VALUES (1, 'xxx', 10, 20), (2, 'more', 42, 141), (3, 'zoo2', 57, 99);
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 958447c001a76d93
+@c5bdac97151638a5 sql 71 top:84
+INSERT INTO foo DEFAULT VALUES RETURNING WITH (nonsuch AS something) *;
+=err 42601 48 syntax error at or near "nonsuch"
+~by pg
+~lex 3ad37eac12948d08
+~src scanner_yyerror
+@33faaf590601d19b sql 61 top:85
+INSERT INTO foo DEFAULT VALUES RETURNING WITH (new AS foo) *;
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 6f9ab2367091fe30
+@12f2d53752b890aa sql 79 top:86
+INSERT INTO foo DEFAULT VALUES RETURNING WITH (old AS o, new AS n, old AS o) *;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex fdd5456458e4d47f
+@c5249a6e17d7c913 sql 79 top:87
+INSERT INTO foo DEFAULT VALUES RETURNING WITH (old AS o, new AS n, new AS n) *;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 2cce429e9330495f
+@ed6e4e05252a6c6e sql 69 top:88
+INSERT INTO foo DEFAULT VALUES RETURNING WITH (old AS x, new AS x) *;
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 2e6247a713849e0a
+@124b8923c7b98941 sql 164 top:89
+EXPLAIN (verbose, costs off)
+INSERT INTO foo VALUES (4)
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts EXPLAIN|0|163
+~lex 6f48fe585f9da3ad
+@f4e34d1ada89ae96 sql 135 top:90
+INSERT INTO foo VALUES (4)
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts INSERT|0|134
+~lex b91cf7f3375636d3
+@451561e4f79c7b07 sql 43 top:91
+CREATE UNIQUE INDEX foo_f1_idx ON foo (f1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|42
+~lex 68ab4d9363f040cc
+@2b4368aa32f11dc7 sql 278 top:92
+EXPLAIN (verbose, costs off)
+INSERT INTO foo VALUES (4, 'conflict'), (5, 'ok')
+  ON CONFLICT (f1) DO UPDATE SET f2 = excluded.f2||'ed', f3 = -1
+  RETURNING WITH (OLD AS o, NEW AS n)
+            o.tableoid::regclass, o.ctid, o.*,
+            n.tableoid::regclass, n.ctid, n.*, *;
+=ok
+~by pg
+~stmts EXPLAIN|0|277
+~lex 2a41fcc38fd17d20
+@cd17db33c7edad35 sql 249 top:93
+INSERT INTO foo VALUES (4, 'conflict'), (5, 'ok')
+  ON CONFLICT (f1) DO UPDATE SET f2 = excluded.f2||'ed', f3 = -1
+  RETURNING WITH (OLD AS o, NEW AS n)
+            o.tableoid::regclass, o.ctid, o.*,
+            n.tableoid::regclass, n.ctid, n.*, *;
+=ok
+~by pg
+~stmts INSERT|0|248
+~lex e88fd52ad746f0a0
+@9ea549fd39ee0141 sql 237 top:94
+EXPLAIN (verbose, costs off)
+UPDATE foo SET f4 = 100 WHERE f1 = 5
+  RETURNING old.tableoid::regclass, old.ctid, old.*, old,
+            new.tableoid::regclass, new.ctid, new.*, new,
+            old.f4::text||'->'||new.f4::text AS change;
+=ok
+~by pg
+~stmts EXPLAIN|0|236
+~lex 257d5d23f52c8d68
+@b621f5dc355b9dc7 sql 208 top:95
+UPDATE foo SET f4 = 100 WHERE f1 = 5
+  RETURNING old.tableoid::regclass, old.ctid, old.*, old,
+            new.tableoid::regclass, new.ctid, new.*, new,
+            old.f4::text||'->'||new.f4::text AS change;
+=ok
+~by pg
+~stmts UPDATE|0|207
+~lex 6f9d4fa8f86055cc
+@aaa9145ea63c36bd sql 166 top:96
+EXPLAIN (verbose, costs off)
+DELETE FROM foo WHERE f1 = 5
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 30f03855bdf0f97a
+@79b47320bad13772 sql 137 top:97
+DELETE FROM foo WHERE f1 = 5
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts DELETE|0|136
+~lex 65939e52a07a74d6
+@e12942c92cab05eb sql 121 top:98
+INSERT INTO foo VALUES (6, 'paren-test', 60, 600)
+  RETURNING old, (old).f4, (old).*,
+            new, (new).f4, (new).*;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex 8379fbdbb51ca3ce
+@26be7ab12ca8dae5 sql 108 top:99
+UPDATE foo SET f4 = 700 WHERE f1 = 6
+  RETURNING old, (old).f4, (old).*,
+            new, (new).f4, (new).*;
+=ok
+~by pg
+~stmts UPDATE|0|107
+~lex 4e566295df03af57
+@a9d9814d544f0612 sql 100 top:100
+DELETE FROM foo WHERE f1 = 6
+  RETURNING old, (old).f4, (old).*,
+            new, (new).f4, (new).*;
+=ok
+~by pg
+~stmts DELETE|0|99
+~lex 429722bb1ac171af
+@38f17ea100a5f2b0 sql 224 top:101
+EXPLAIN (verbose, costs off)
+INSERT INTO foo VALUES (5, 'subquery test')
+  RETURNING (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts EXPLAIN|0|223
+~lex f4dd9ae13186cab0
+@73a1d3bc80eef995 sql 195 top:102
+INSERT INTO foo VALUES (5, 'subquery test')
+  RETURNING (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts INSERT|0|194
+~lex 84f1af5d0cd2ae2c
+@d9a05bc2910d9d4b sql 255 top:103
+EXPLAIN (verbose, costs off)
+UPDATE foo SET f4 = 100 WHERE f1 = 5
+  RETURNING (SELECT old.f4 = new.f4),
+            (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts EXPLAIN|0|254
+~lex c98e50fb05b4359e
+@c05d849c1fbfddc4 sql 226 top:104
+UPDATE foo SET f4 = 100 WHERE f1 = 5
+  RETURNING (SELECT old.f4 = new.f4),
+            (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts UPDATE|0|225
+~lex 183c7b25120d0a41
+@e28f8f80212ffca7 sql 209 top:105
+EXPLAIN (verbose, costs off)
+DELETE FROM foo WHERE f1 = 5
+  RETURNING (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts EXPLAIN|0|208
+~lex d5d4124b424b07d3
+@c41a78f638103457 sql 180 top:106
+DELETE FROM foo WHERE f1 = 5
+  RETURNING (SELECT max(old.f4 + x) FROM generate_series(1, 10) x) old_max,
+            (SELECT max(new.f4 + x) FROM generate_series(1, 10) x) new_max;
+=ok
+~by pg
+~stmts DELETE|0|179
+~lex d443f10c5cd81a51
+@0316d06d2e582838 sql 145 top:107
+CREATE RULE foo_del_rule AS ON DELETE TO foo DO INSTEAD
+  UPDATE foo SET f2 = f2||' (deleted)', f3 = -1, f4 = -1 WHERE f1 = OLD.f1
+  RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|144
+~lex 7c4084ffe72b3e4f
+@65ff73cd2f8e35b1 sql 83 top:108
+EXPLAIN (verbose, costs off)
+DELETE FROM foo WHERE f1 = 4 RETURNING old.*,new.*, *;
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 7a14c07220713f75
+@7285e847a2fc3867 sql 54 top:109
+DELETE FROM foo WHERE f1 = 4 RETURNING old.*,new.*, *;
+=ok
+~by pg
+~stmts DELETE|0|53
+~lex 48566fb6407abb6e
+@2c467514e8793d27 sql 132 top:110
+EXPLAIN (verbose, costs off)
+UPDATE joinview SET f3 = f3 + 1 WHERE f3 = 57
+  RETURNING old.*, new.*, *, new.f3 - old.f3 AS delta_f3;
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex 0340862ae5527e41
+@303ee6eb5686e350 sql 103 top:111
+UPDATE joinview SET f3 = f3 + 1 WHERE f3 = 57
+  RETURNING old.*, new.*, *, new.f3 - old.f3 AS delta_f3;
+=ok
+~by pg
+~stmts UPDATE|0|102
+~lex 4270a94968b7a737
+@c27ab23cb345db41 sql 322 top:112
+CREATE FUNCTION joinview_upd_trig_fn() RETURNS trigger
+LANGUAGE plpgsql AS
+$$
+BEGIN
+  RAISE NOTICE 'UPDATE: % -> %', old, new;
+  UPDATE foo SET f1 = new.f1, f3 = new.f3, f4 = new.f4 * 10
+    FROM joinme WHERE f2 = f2j AND f2 = old.f2
+    RETURNING new.f1, new.f4 INTO new.f1, new.f4;  -- should fail
+  RETURN NEW;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|321
+~lex 572f6554238ec193
+@37582bec80ed3c87 expr 3 nested:113
+old
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 18a827b99ba677c6
+@d213ce8db74aed9f expr 3 nested:114
+new
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 84315fa32f9fea63
+@58845bf5df389897 sql 133 nested:115
+UPDATE foo SET f1 = new.f1, f3 = new.f3, f4 = new.f4 * 10
+    FROM joinme WHERE f2 = f2j AND f2 = old.f2
+    RETURNING new.f1, new.f4
+=ok
+~by pg
+~stmts UPDATE|0|133
+~lex 079c7c71708dc83a
+@ffe4f3b40520cdef sql 118 top:116
+CREATE TRIGGER joinview_upd_trig INSTEAD OF UPDATE ON joinview
+  FOR EACH ROW EXECUTE FUNCTION joinview_upd_trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|117
+~lex 3f70796e3b455278
+@51a0a12975268e35 sql 33 top:117
+DROP RULE joinview_u ON joinview;
+=ok
+~by pg
+~stmts DROP RULE|0|32
+~lex df2b30699488d224
+@7a65c738b950bfbf sql 111 top:118
+UPDATE joinview SET f3 = f3 + 1, f4 = 7 WHERE f3 = 58
+  RETURNING old.*, new.*, *, new.f3 - old.f3 AS delta_f3;
+=ok
+~by pg
+~stmts UPDATE|0|110
+~lex 77786618c735bc00
+@43d7c711cefdbd17 sql 342 top:122
+CREATE OR REPLACE FUNCTION joinview_upd_trig_fn() RETURNS trigger
+LANGUAGE plpgsql AS
+$$
+BEGIN
+  RAISE NOTICE 'UPDATE: % -> %', old, new;
+  UPDATE foo SET f1 = new.f1, f3 = new.f3, f4 = new.f4 * 10
+    FROM joinme WHERE f2 = f2j AND f2 = old.f2
+    RETURNING WITH (new AS n) new.f1, n.f4 INTO new.f1, new.f4;  -- now ok
+  RETURN NEW;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|341
+~lex 0e76357b7d5cde49
+@18f3a1d2fd538f9c sql 147 nested:125
+UPDATE foo SET f1 = new.f1, f3 = new.f3, f4 = new.f4 * 10
+    FROM joinme WHERE f2 = f2j AND f2 = old.f2
+    RETURNING WITH (new AS n) new.f1, n.f4
+=ok
+~by pg
+~stmts UPDATE|0|147
+~lex 775f1fc5270f18c6
+@0175b21206bf60d2 sql 140 top:126
+EXPLAIN (verbose, costs off)
+UPDATE joinview SET f3 = f3 + 1, f4 = 7 WHERE f3 = 58
+  RETURNING old.*, new.*, *, new.f3 - old.f3 AS delta_f3;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex a75bfccd3d63f28d
+@819b8709d4b3dce0 sql 39 top:131
+ALTER TABLE foo DROP COLUMN f3 CASCADE;
+=ok
+~by pg
+~stmts ALTER TABLE|0|38
+~lex 38ddf57baf1a9c5f
+@4eebf4f454c87145 sql 44 top:132
+UPDATE foo SET f4 = f4 + 1 RETURNING old.f3;
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex 069ce2855cb964af
+@3fc012a66cfe3603 sql 46 top:133
+UPDATE foo SET f4 = f4 + 1 RETURNING old, new;
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex dbeefcca9bbee6a3
+@65b82a90e21d5af6 sql 23 top:134
+CREATE TABLE zerocol();
+=ok
+~by pg
+~stmts CREATE TABLE|0|22
+~lex ca0c6521401a1bc0
+@5312a667c774e611 sql 53 top:135
+INSERT INTO zerocol SELECT RETURNING old.*, new.*, *;
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex fa39ed983b48ad91
+@0e3886997701a5f5 sql 127 top:136
+INSERT INTO zerocol SELECT
+  RETURNING old.tableoid::regclass, old.ctid,
+            new.tableoid::regclass, new.ctid, ctid, *;
+=ok
+~by pg
+~stmts INSERT|0|126
+~lex 042c3eef62ffae80
+@dcc1f37e98c57010 sql 120 top:137
+DELETE FROM zerocol
+  RETURNING old.tableoid::regclass, old.ctid,
+            new.tableoid::regclass, new.ctid, ctid, *;
+=ok
+~by pg
+~stmts DELETE|0|119
+~lex 8c3bfe23ad30495c
+@720b9e99ed246aef sql 19 top:138
+DROP TABLE zerocol;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 3577902b1500dc97
+@5e9c00bf254b535b sql 37 top:139
+CREATE TABLE public.tt(a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 7012be930a494ee7
+@f26968fb4ef2ea4f sql 37 top:140
+INSERT INTO public.tt VALUES (1, 10);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 65b0aa76f5f4d674
+@77531d0f08ca7cf5 sql 79 top:141
+UPDATE public.tt SET b = b * 2 RETURNING a, b, old.b, new.b, tt.b, public.tt.b;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex f7ae4b3806f66e34
+@40b597e139af417a sql 21 top:142
+DROP TABLE public.tt;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex cb9a920906bd5ebe
+@a783bd5816a6437a sql 72 top:143
+CREATE TABLE foo_parted (a int, b float8, c text) PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex d5ad3e67c026fc9a
+@57ef870b69bbc53b sql 67 top:144
+CREATE TABLE foo_part_s1 PARTITION OF foo_parted FOR VALUES IN (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex db9fea52dd129ede
+@7b2fa66178472f9b sql 67 top:145
+CREATE TABLE foo_part_s2 PARTITION OF foo_parted FOR VALUES IN (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 1ebb2dd189371a8d
+@d672010b976c8610 sql 51 top:146
+CREATE TABLE foo_part_d1 (c text, a int, b float8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex d245adc725b60a46
+@dfa27043b38fc623 sql 70 top:147
+ALTER TABLE foo_parted ATTACH PARTITION foo_part_d1 FOR VALUES IN (3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|69
+~lex 6235578b44cf639b
+@001c8439e6a28092 sql 51 top:148
+CREATE TABLE foo_part_d2 (b float8, c text, a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex eda9b6a0e7e3a1c9
+@a926be8a09a45256 sql 70 top:149
+ALTER TABLE foo_parted ATTACH PARTITION foo_part_d2 FOR VALUES IN (4);
+=ok
+~by pg
+~stmts ALTER TABLE|0|69
+~lex fefb4519b5e84783
+@1f91ee029df9c706 sql 207 top:150
+INSERT INTO foo_parted
+  VALUES (1, 17.1, 'P1'), (2, 17.2, 'P2'), (3, 17.3, 'P3'), (4, 17.4, 'P4')
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts INSERT|0|206
+~lex afeda1b24ed8cfaf
+@451e5fc82a6e1896 sql 176 top:151
+UPDATE foo_parted SET a = 2, b = b + 1, c = c || '->P2' WHERE a = 1
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts UPDATE|0|175
+~lex 8e70a1143db25480
+@67dc34e4b6638e80 sql 176 top:152
+UPDATE foo_parted SET a = 1, b = b + 1, c = c || '->P1' WHERE a = 3
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts UPDATE|0|175
+~lex 86e6034d56abafcf
+@903ad7ba0cf135ac sql 176 top:153
+UPDATE foo_parted SET a = 3, b = b + 1, c = c || '->P3' WHERE a = 1
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts UPDATE|0|175
+~lex cf653a2764392def
+@4ee3699c64dd1e2b sql 176 top:154
+UPDATE foo_parted SET a = 4, b = b + 1, c = c || '->P4' WHERE a = 3
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts UPDATE|0|175
+~lex 9093144ef4be252e
+@9819d94446307899 sql 69 top:155
+CREATE VIEW foo_parted_v AS SELECT *, 'xxx' AS dummy FROM foo_parted;
+=ok
+~by pg
+~stmts CREATE VIEW|0|68
+~lex b4323229bc2d95ee
+@b971afe57f6e7a1a sql 119 top:156
+UPDATE foo_parted_v SET a = 1, c = c || '->P1' WHERE a = 2 AND c = 'P2'
+  RETURNING 'P2:'||old.dummy, 'P1:'||new.dummy;
+=ok
+~by pg
+~stmts UPDATE|0|118
+~lex 290e503ee3b70eae
+@82bdaf279f6fd75e sql 131 top:157
+DELETE FROM foo_parted
+  RETURNING old.tableoid::regclass, old.ctid, old.*,
+            new.tableoid::regclass, new.ctid, new.*, *;
+=ok
+~by pg
+~stmts DELETE|0|130
+~lex eb19e9a459382d7f
+@ab5b6c0802e85f4f sql 30 top:158
+DROP TABLE foo_parted CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex d108df009bd9564e
+@196d5df616de68d9 sql 734 top:159
+CREATE FUNCTION foo_update()
+  RETURNS void
+  LANGUAGE sql
+BEGIN ATOMIC
+  WITH u1 AS (
+    UPDATE foo SET f1 = f1 + 1 RETURNING old.*, new.*
+  ), u2 AS (
+    UPDATE foo SET f1 = f1 + 1 RETURNING WITH (OLD AS "old foo") "old foo".*, new.*
+  ), u3 AS (
+    UPDATE foo SET f1 = f1 + 1 RETURNING WITH (NEW AS "new foo") old.*, "new foo".*
+  )
+  UPDATE foo SET f1 = f1 + 1
+    RETURNING WITH (OLD AS o, NEW AS n)
+              o.*, n.*, o, n, o.f1 = n.f1, o = n,
+              (SELECT o.f2 = n.f2),
+              (SELECT count(*) FROM foo WHERE foo.f1 = o.f4),
+              (SELECT count(*) FROM foo WHERE foo.f4 = n.f4),
+              (SELECT count(*) FROM foo WHERE foo = o),
+              (SELECT count(*) FROM foo WHERE foo = n);
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|733
+~lex 6582595623bab762
+@608efda0b8ac7f83 sql 80 top:160
+/* Get function's OID */
+SELECT 'foo_update'::pg_catalog.regproc::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|80
+~lex 93b19d8736d38892
+@de363b57e7c81175 sql 76 top:161
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(200595)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex d7be04358816bd7c
+@0c57dee7c30bcaec sql 25 top:162
+DROP FUNCTION foo_update;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex 71fa6ee0a5267672
+@b415ee4ee7005a75 sql 41 top:163
+CREATE TABLE returning_e1 (k int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 03192553e623c68d
+@5ea7229d175520b8 sql 41 top:164
+CREATE TABLE returning_e2 (k int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex d25ee8532c855771
+@8c7274c10ae767b6 sql 349 top:165
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH x AS (UPDATE returning_e2 SET c = c + 1
+           RETURNING WITH (OLD AS o, NEW AS n) o.k)
+UPDATE returning_e1 SET c = c + 1
+  RETURNING WITH (OLD AS p, NEW AS q) p.c,
+    (SELECT count(*) FROM returning_e2 WHERE returning_e2.c = p.c) AS m,
+    (SELECT count(*) FROM returning_e2 WHERE returning_e2.c = q.c) AS m2;
+=ok
+~by pg
+~stmts EXPLAIN|0|348
+~lex 65e7f80c6b4fefa7
+@6fb65f8921d4ded8 sql 255 top:166
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH x AS (UPDATE returning_e2 SET c = c + 1
+           RETURNING WITH (OLD AS o, NEW AS n) n.k, o.c AS oc)
+UPDATE returning_e1 SET c = c + 1
+  RETURNING WITH (OLD AS p) p.c,
+    (SELECT count(*) FROM x WHERE x.oc = p.c) AS m;
+=ok
+~by pg
+~stmts EXPLAIN|0|254
+~lex 247d70b8b304e309
+@a762e27312197c60 sql 38 top:167
+DROP TABLE returning_e1, returning_e2;
+=ok
+~by pg
+~stmts DROP TABLE|0|37
+~lex 55290e703533a3dd
+@89f19561ddf8db35 sql 42 top:168
+CREATE TEMP TABLE ret_nn (a int NOT NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 5dce837a96c4b8b2
+@6f62007a962216a3 sql 54 top:169
+INSERT INTO ret_nn VALUES (1) RETURNING old.a IS NULL;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex f1292c6cbd3c5a95
+@6535d5e003729ed5 sql 55 top:170
+DELETE FROM ret_nn WHERE a = 1 RETURNING new.a IS NULL;
+=ok
+~by pg
+~stmts DELETE|0|54
+~lex 9c1b593acbbcf905
+@69e8a0d8f4325516 sql 30 top:171
+INSERT INTO ret_nn VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 9f83d54052a4a543
+@b915df671cb39c61 sql 202 top:172
+MERGE INTO ret_nn USING (VALUES (2), (3)) AS src(a) ON ret_nn.a = src.a
+  WHEN MATCHED THEN DELETE
+  WHEN NOT MATCHED THEN INSERT VALUES (src.a)
+  RETURNING merge_action(), old.a IS NULL, new.a IS NULL;
+=ok
+~by pg
+~stmts MERGE|0|201
+~lex c39e95700076be7b
+@65ec59d5dbd513c4 sql 18 top:173
+DROP TABLE ret_nn;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 2f662c3134bdd98b

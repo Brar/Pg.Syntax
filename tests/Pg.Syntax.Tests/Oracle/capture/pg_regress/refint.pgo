@@ -1,0 +1,318 @@
+#pgo v1 source=capture:pg_regress/refint
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b7b425c590100f12 sql 24 top:1
+CREATE EXTENSION refint;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|23
+~lex 37c62616815bb174
+@5878016c241f7184 sql 281 nested:2
+/* contrib/spi/refint--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION check_primary_key()
+RETURNS trigger
+AS '$libdir/refint'
+LANGUAGE C;
+
+CREATE FUNCTION check_foreign_key()
+RETURNS trigger
+AS '$libdir/refint'
+LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|112|194;CREATE FUNCTION|197|279
+~lex bbfa8477e3dbe226
+@92ea884b41ae0b38 sql 62 top:3
+create table pkeys (pkey1 int4 not null, pkey2 text not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 9738ac4e807d0a1a
+@82f592d9d513ef38 sql 55 top:4
+create table fkeys (fkey1 int4, fkey2 text, fkey3 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex a75ec940a109911e
+@7114bff973470aa9 sql 68 top:5
+create table fkeys2 (fkey21 int4, fkey22 text, pkey23 int not null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex bf4600c1f8d2aeee
+@f2132510c1854351 sql 45 top:6
+create index fkeys_i on fkeys (fkey1, fkey2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|44
+~lex 6bd747dde79b0d5f
+@5ea4a66aa7a49e4f sql 49 top:7
+create index fkeys2_i on fkeys2 (fkey21, fkey22);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex d3bd2030194e5310
+@1b1dc6fa4f4d2bd1 sql 42 top:8
+create index fkeys2p_i on fkeys2 (pkey23);
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex aa06b13c0a1b3f1e
+@7f3ed944fa58bf20 sql 35 top:9
+insert into pkeys values (10, '1');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 40835e84b6ad608c
+@c7eeecf965f896af sql 35 top:10
+insert into pkeys values (20, '2');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 406531758fc99262
+@aab54fe52252ac78 sql 35 top:11
+insert into pkeys values (30, '3');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 6e6893723be2cb74
+@3342f30d34c3696b sql 35 top:12
+insert into pkeys values (40, '4');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 7a24399017fc2766
+@e18e579fe55a4c38 sql 35 top:13
+insert into pkeys values (50, '5');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 63f4df650b34661f
+@dec2e7f22b9d2e19 sql 35 top:14
+insert into pkeys values (60, '6');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 0c358c9e3d408f27
+@333a1fc49ae33272 sql 52 top:15
+create unique index pkeys_i on pkeys (pkey1, pkey2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex 5f18ce883ff31992
+@5cb1e320750b8013 sql 168 top:16
+create trigger check_fkeys_pkey_exist
+	after insert or update on fkeys
+	for each row
+	execute function
+	check_primary_key ('fkey1', 'fkey2', 'pkeys', 'pkey1', 'pkey2');
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|167
+~lex 5526c0e0b7998604
+@0a67351e96d4577c sql 152 top:17
+create trigger check_fkeys_pkey2_exist
+	after insert or update on fkeys
+	for each row
+	execute function check_primary_key ('fkey3', 'fkeys2', 'pkey23');
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|151
+~lex 4971074ccf1d759a
+@2c19a11413b74452 sql 173 top:18
+create trigger check_fkeys2_pkey_exist
+	after insert or update on fkeys2
+	for each row
+	execute procedure
+	check_primary_key ('fkey21', 'fkey22', 'pkeys', 'pkey1', 'pkey2');
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|172
+~lex 0ebd6bb5344eec15
+@5bd1bcc3cdd1f85e sql 216 top:19
+create trigger check_pkeys_fkey_cascade
+	after delete or update on pkeys
+	for each row
+	execute procedure
+	check_foreign_key (2, 'cascade', 'pkey1', 'pkey2',
+	'fkeys', 'fkey1', 'fkey2', 'fkeys2', 'fkey21', 'fkey22');
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|215
+~lex 3d08f6211dd7a123
+@68bab51ce344ac52 sql 171 top:20
+create trigger check_fkeys2_fkey_restrict
+	after delete or update on fkeys2
+	for each row
+	execute procedure check_foreign_key (1, 'restrict', 'pkey23', 'fkeys', 'fkey3');
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|170
+~lex 6220b1e738e56030
+@6b01f7bd0bef9516 sql 39 top:21
+insert into fkeys2 values (10, '1', 1);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex c20e04033b1fd371
+@a9198ecf8ba2402d sql 52 nested:22
+select 1 from pkeys where pkey1 = $1 and pkey2 = $2 
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 5965d36215a22b11
+@13acc4a0bad40efa sql 39 top:23
+insert into fkeys2 values (30, '3', 2);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 4bd81d7c53668038
+@46625edd69d09557 sql 39 top:25
+insert into fkeys2 values (40, '4', 5);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex c6b616bb4464af2d
+@a536c942511b6482 sql 39 top:27
+insert into fkeys2 values (50, '5', 3);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex a3b8ccb4f13051ea
+@dff1dd4299ff7f43 sql 39 top:29
+insert into fkeys2 values (70, '5', 3);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 2ed883391d79f67a
+@83ec042ffbfdc02e sql 38 top:31
+insert into fkeys values (10, '1', 2);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 4a44ab5312cc38c0
+@45a9f1e45836e646 sql 39 nested:32
+select 1 from fkeys2 where pkey23 = $1 
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex fc7033b649933bb4
+@a5a49687be94de3f sql 38 top:34
+insert into fkeys values (30, '3', 3);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 979fe40750b3af65
+@2dc29cc476dcc7b5 sql 38 top:37
+insert into fkeys values (40, '4', 2);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 35c55df005b77b89
+@e0768a4c5432b75e sql 38 top:40
+insert into fkeys values (50, '5', 2);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 4416df25085fd6e8
+@5542b4b10c743534 sql 38 top:43
+insert into fkeys values (70, '5', 1);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 786f670a0c248c42
+@34a5eab7430a1aa9 sql 38 top:46
+insert into fkeys values (60, '6', 4);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 9d4f0f8cfdfc46f1
+@8d01988d0f897c37 sql 51 top:48
+delete from pkeys where pkey1 = 30 and pkey2 = '3';
+=ok
+~by pg
+~stmts DELETE|0|50
+~lex 6f7fa7805c78802c
+@656bf05c7cfd1a36 sql 50 nested:49
+delete from fkeys where fkey1 = $1 and fkey2 = $2 
+=ok
+~by pg
+~stmts DELETE|0|50
+~lex 654c1a6087120611
+@930f58ade8eb62a7 sql 53 nested:50
+delete from fkeys2 where fkey21 = $1 and fkey22 = $2 
+=ok
+~by pg
+~stmts DELETE|0|53
+~lex 0896fb747d5b1ab9
+@8b964260f273af0f sql 37 nested:51
+select 1 from fkeys where fkey3 = $1 
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 5fe6bc8149a84c3f
+@07da10b717eff103 sql 51 top:52
+delete from pkeys where pkey1 = 40 and pkey2 = '4';
+=ok
+~by pg
+~stmts DELETE|0|50
+~lex 845a294ae2dba83d
+@2302df535c06add5 sql 74 top:56
+update pkeys set pkey1 = 7, pkey2 = '70' where pkey1 = 50 and pkey2 = '5';
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex 7e694db50feba43a
+@b631930c5be43149 sql 79 nested:57
+update fkeys set  fkey1 = '7' ,  fkey2 = '70'  where fkey1 = $1 and fkey2 = $2 
+=ok
+~by pg
+~stmts UPDATE|0|79
+~lex d7508f648a93cedf
+@fba06dfe7794ac1e sql 84 nested:58
+update fkeys2 set  fkey21 = '7' ,  fkey22 = '70'  where fkey21 = $1 and fkey22 = $2 
+=ok
+~by pg
+~stmts UPDATE|0|84
+~lex f62a8e45ec615130
+@d71fdcf1bf5825d8 sql 74 top:63
+update pkeys set pkey1 = 7, pkey2 = '70' where pkey1 = 10 and pkey2 = '1';
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex a1fd7e150c941712
+@7235e740ff6b6967 sql 351 top:64
+SELECT trigger_name, event_manipulation, event_object_schema, event_object_table,
+       action_order, action_condition, action_orientation, action_timing,
+       action_reference_old_table, action_reference_new_table
+  FROM information_schema.triggers
+  WHERE event_object_table in ('pkeys', 'fkeys', 'fkeys2')
+  ORDER BY trigger_name COLLATE "C", 2;
+=ok
+~by pg
+~stmts SELECT|0|350
+~lex 38e3dfd587834a9d
+@67f8a90ed2a89bd8 sql 17 top:65
+DROP TABLE pkeys;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex c0baaf0992d3a25d
+@0b52268d1db71de0 sql 17 top:66
+DROP TABLE fkeys;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex cd5fbf87631527ec
+@13d012fd5502a502 sql 18 top:67
+DROP TABLE fkeys2;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 1f63ef4af1745255

@@ -1,0 +1,198 @@
+#pgo v1 source=pg:doc/src/sgml/xaggr.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@4e7b68f5f01049d6 sql 104 xaggr.sgml:53
+CREATE AGGREGATE sum (complex)
+(
+    sfunc = complex_add,
+    stype = complex,
+    initcond = '(0,0)'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|103
+~lex 367086164158e3c0
+@9d02e5d8b8436014 sql 32 xaggr.sgml:64
+SELECT sum(a) FROM test_complex;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 922eacc35947f63d
+@0e1466a2c9da4da0 sql 26 xaggr.sgml:66
+sum
+-----------
+ (34,53.9)
+=err 42601 1 syntax error at or near "sum"
+~by pg
+~lex 9ba1d0da68b376f8
+~src scanner_yyerror
+@a7be53f58cc8a90b sql 135 xaggr.sgml:115
+CREATE AGGREGATE avg (float8)
+(
+    sfunc = float8_accum,
+    stype = float8[],
+    finalfunc = float8_avg,
+    initcond = '{0,0,0}'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|134
+~lex ecbd81a79138c66c
+@5946e30e3751b330 sql 205 xaggr.sgml:200
+CREATE AGGREGATE sum (complex)
+(
+    sfunc = complex_add,
+    stype = complex,
+    initcond = '(0,0)',
+    msfunc = complex_add,
+    minvfunc = complex_sub,
+    mstype = complex,
+    minitcond = '(0,0)'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|204
+~lex 890d0356c04dd831
+@5eecaf2f7d4261d3 sql 151 xaggr.sgml:245
+CREATE AGGREGATE unsafe_sum (float8)
+(
+    stype = float8,
+    sfunc = float8pl,
+    mstype = float8,
+    msfunc = float8pl,
+    minvfunc = float8mi
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|150
+~lex fb1e53f4ddbee4b1
+@8822b515e80ec699 sql 158 xaggr.sgml:259
+SELECT
+  unsafe_sum(x) OVER (ORDER BY n ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)
+FROM (VALUES (1, 1.0e20::float8),
+             (2, 1.0::float8)) AS v (n,x);
+=ok
+~by pg
+~stmts SELECT|0|157
+~lex e81d2cec734cfa0a
+@5a725d8f71031555 sql 127 xaggr.sgml:301
+CREATE AGGREGATE array_accum (anycompatible)
+(
+    sfunc = array_append,
+    stype = anycompatiblearray,
+    initcond = '{}'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|126
+~lex 597ba482b2fc85c9
+@bca50393a75e9c24 sql 154 xaggr.sgml:320
+SELECT attrelid::regclass, array_accum(attname)
+    FROM pg_attribute
+    WHERE attnum > 0 AND attrelid = 'pg_tablespace'::regclass
+    GROUP BY attrelid;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 11cf80331863878d
+@5e093f11ec360ef5 sql 321 xaggr.sgml:325
+attrelid    |              array_accum
+---------------+---------------------------------------
+ pg_tablespace | {spcname,spcowner,spcacl,spcoptions}
+(1 row)
+SELECT attrelid::regclass, array_accum(atttypid::regtype)
+    FROM pg_attribute
+    WHERE attnum > 0 AND attrelid = 'pg_tablespace'::regclass
+    GROUP BY attrelid;
+=err 42601 1 syntax error at or near "attrelid"
+~by pg
+~lex 959711ae7b29addd
+~src scanner_yyerror
+@e4f6f4d9ab07fc76 sql 129 xaggr.sgml:335
+attrelid    |        array_accum
+---------------+---------------------------
+ pg_tablespace | {name,oid,aclitem[],text[]}
+(1 row)
+=err 42601 1 syntax error at or near "attrelid"
+~by pg
+~lex bbd0822d9632f573
+~src scanner_yyerror
+@e8b68a2c71da718c sql 80 xaggr.sgml:362
+CREATE FUNCTION array_agg_transfn(internal, anynonarray)
+  RETURNS internal ...;
+=err 42601 77 syntax error at or near ".."
+~by pg
+~lex 45c1d1f6405fe446
+~src scanner_yyerror
+@a977e7e288d90de0 sql 80 xaggr.sgml:364
+CREATE FUNCTION array_agg_finalfn(internal, anynonarray)
+  RETURNS anyarray ...;
+=err 42601 77 syntax error at or near ".."
+~by pg
+~lex 268569248fca7b3e
+~src scanner_yyerror
+@ede707d512548c50 sql 153 xaggr.sgml:367
+CREATE AGGREGATE array_agg (anynonarray)
+(
+    sfunc = array_agg_transfn,
+    stype = internal,
+    finalfunc = array_agg_finalfn,
+    finalfunc_extra
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|152
+~lex b536b286a4b4402f
+@7526450ee4b9bb6a sql 47 xaggr.sgml:402
+SELECT myaggregate(a ORDER BY a, b, c) FROM ...
+=err 42601 45 syntax error at or near ".."
+~by pg
+~lex b382d1b288289ad4
+~src scanner_yyerror
+@dd535698b5c3a5c4 sql 47 xaggr.sgml:407
+SELECT myaggregate(a, b, c ORDER BY a) FROM ...
+=err 42601 45 syntax error at or near ".."
+~by pg
+~lex 6983fbab8a58bc8f
+~src scanner_yyerror
+@5d7d11ec3bf1b92e sql 84 xaggr.sgml:445
+CREATE FUNCTION ordered_set_transition(internal, anyelement)
+  RETURNS internal ...;
+=err 42601 81 syntax error at or near ".."
+~by pg
+~lex e119c1f1d169a12a
+~src scanner_yyerror
+@d924168827c9f75f sql 93 xaggr.sgml:447
+CREATE FUNCTION percentile_disc_final(internal, float8, anyelement)
+  RETURNS anyelement ...;
+=err 42601 90 syntax error at or near ".."
+~by pg
+~lex af012f60fbe6fd3e
+~src scanner_yyerror
+@f725f3ca48147f7b sql 183 xaggr.sgml:450
+CREATE AGGREGATE percentile_disc (float8 ORDER BY anyelement)
+(
+    sfunc = ordered_set_transition,
+    stype = internal,
+    finalfunc = percentile_disc_final,
+    finalfunc_extra
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|182
+~lex 55727f94bd1574f7
+@dece66f16f36702f sql 75 xaggr.sgml:464
+SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY income) FROM households;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 8732a59ff4b00aa5
+@7b969dcc6fd33e75 sql 50 xaggr.sgml:465
+percentile_disc
+-----------------
+           50489
+=err 42601 1 syntax error at or near "percentile_disc"
+~by pg
+~lex 5fa4ae57aba76d55
+~src scanner_yyerror

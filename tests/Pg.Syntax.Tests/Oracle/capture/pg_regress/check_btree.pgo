@@ -1,0 +1,562 @@
+#pgo v1 source=capture:pg_regress/check_btree
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7675ac54563634d2 sql 31 top:1
+CREATE TABLE bttest_a(id int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 7101c53548efb124
+@76db481ad201979d sql 31 top:2
+CREATE TABLE bttest_b(id int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 36f68bbd1d8c7dfc
+@630ff70a8b8ffbf4 sql 46 top:3
+CREATE TABLE bttest_multi(id int8, data int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 7522007035119e4a
+@e7ce8eefcdc69c1b sql 54 top:5
+ALTER TABLE bttest_a SET (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex efcc90df0c9dcd30
+@e11afa47c369ad79 sql 54 top:6
+ALTER TABLE bttest_b SET (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9990016ec28e7800
+@4c28e3987c0e42af sql 58 top:7
+ALTER TABLE bttest_multi SET (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex fd5332d975b3b234
+@9c55cd8211160d0d sql 63 top:8
+ALTER TABLE delete_test_table SET (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 37c51dddb97bafde
+@2f3f63fd998b1ef6 sql 62 top:9
+INSERT INTO bttest_a SELECT * FROM generate_series(1, 100000);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex fcb94bfc59f91e8f
+@afba4ce9a58495d9 sql 66 top:10
+INSERT INTO bttest_b SELECT * FROM generate_series(100000, 1, -1);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 31a76072ee874510
+@9d273ae043afb993 sql 77 top:11
+INSERT INTO bttest_multi SELECT i, i%2  FROM generate_series(1, 100000) as i;
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 49048f9a65dee582
+@78109c4521230d19 sql 85 top:12
+CREATE INDEX bttest_a_idx ON bttest_a USING btree (id) WITH (deduplicate_items = ON);
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex 25f575a231801c0e
+@556a0b231813d99c sql 55 top:13
+CREATE INDEX bttest_b_idx ON bttest_b USING btree (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex da13b116817630a4
+@446ec09ebe8008b4 sql 85 top:14
+CREATE UNIQUE INDEX bttest_multi_idx ON bttest_multi
+USING btree (id) INCLUDE (data);
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex c000561aa387e5ac
+@4a0a75b126761371 sql 32 top:15
+CREATE ROLE regress_bttest_role;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex 5e1f83f4a769fe83
+@6f2a2e3ea3bb282c sql 29 top:16
+SET ROLE regress_bttest_role;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 85193013563a480b
+@d39987d8b0c514f0 sql 48 top:17
+SELECT bt_index_check('bttest_a_idx'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 14efb60154149942
+@ccd1edf9a33382e9 sql 55 top:18
+SELECT bt_index_parent_check('bttest_a_idx'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex e434a18fd616585b
+@3365f12087e4092c sql 74 top:20
+GRANT EXECUTE ON FUNCTION bt_index_check(regclass) TO regress_bttest_role;
+=ok
+~by pg
+~stmts GRANT|0|73
+~lex ea51ac85ee8f9184
+@c7a438ae57fa413f sql 81 top:21
+GRANT EXECUTE ON FUNCTION bt_index_parent_check(regclass) TO regress_bttest_role;
+=ok
+~by pg
+~stmts GRANT|0|80
+~lex ae575062d464c150
+@62f86fe5a1b2b965 sql 83 top:22
+GRANT EXECUTE ON FUNCTION bt_index_check(regclass, boolean) TO regress_bttest_role;
+=ok
+~by pg
+~stmts GRANT|0|82
+~lex 5c4a45f1e9fb2664
+@31372a859433a007 sql 90 top:23
+GRANT EXECUTE ON FUNCTION bt_index_parent_check(regclass, boolean) TO regress_bttest_role;
+=ok
+~by pg
+~stmts GRANT|0|89
+~lex fccfaf32350d11da
+@dd49f81724468034 sql 38 top:25
+SELECT bt_index_check('bttest_a_idx');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex fe3a7e9a1e980491
+@c7815da0365aaf2e sql 45 top:26
+SELECT bt_index_parent_check('bttest_a_idx');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 069bbee4be5e8b39
+@99c417403e673822 sql 34 top:28
+SELECT bt_index_check('bttest_a');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 8a5d6c8d7a8aa4b9
+@3d727bc3ed6e5213 sql 41 top:29
+SELECT bt_index_parent_check('bttest_a');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 8b5bfc250f05c171
+@aaa1f56fc43586aa sql 26 top:30
+SELECT bt_index_check(17);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 32754c75e92e179d
+@249870cbcfab8372 sql 33 top:31
+SELECT bt_index_parent_check(17);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8b0de5bb9c17fc07
+@15f2c073d026a6e2 sql 58 top:33
+CREATE INDEX bttest_a_brin_idx ON bttest_a USING brin(id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|57
+~lex e8cda65fc592b5f0
+@52c600ee2f49fa06 sql 50 top:34
+SELECT bt_index_parent_check('bttest_a_brin_idx');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 18957cfe4b6605a8
+@614401d21c85d661 sql 69 top:37
+CREATE TABLE bttest_partitioned (a int, b int) PARTITION BY list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 5335761544cf46b6
+@bd2025053c4823cf sql 80 top:38
+CREATE INDEX bttest_btree_partitioned_idx ON bttest_partitioned USING btree (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|79
+~lex eabbd78c2cd83f78
+@d19867af7b8c5df7 sql 61 top:39
+SELECT bt_index_parent_check('bttest_btree_partitioned_idx');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex c8bd534bbcd873a3
+@f6e674c1a0d12b75 sql 44 top:42
+SELECT bt_index_check('bttest_a_idx', true);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 45af3fa4c6bc315e
+@c2b1e8645b379079 sql 51 top:43
+SELECT bt_index_parent_check('bttest_b_idx', true);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 62a1624cb04c71fb
+@b1b37ebaa998484b sql 45 top:46
+SELECT bt_index_parent_check('bttest_b_idx');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 3ba4bc29cd7e607d
+@a1b142a109800c81 sql 150 top:47
+SELECT * FROM pg_locks
+WHERE relation = ANY(ARRAY['bttest_a', 'bttest_a_idx', 'bttest_b', 'bttest_b_idx']::regclass[])
+    AND pid = pg_backend_pid();
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex f7b459b36cc18a42
+@6f095c17dccf1320 sql 18 top:49
+TRUNCATE bttest_a;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|17
+~lex ee9683a05a8c4530
+@b92de826aff8d482 sql 61 top:50
+INSERT INTO bttest_a SELECT 42 FROM generate_series(1, 2000);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 8888bea0b496bdc4
+@a805d7cb92211dc5 sql 42 top:52
+SELECT bt_index_check('bttest_multi_idx');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 6f93ff1e2935e4ef
+@81a00d32b6526f02 sql 61 top:53
+SELECT bt_index_parent_check('bttest_multi_idx', true, true);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex a6d1a5dfd3da1ac9
+@df2724b97fca34aa sql 22 top:54
+TRUNCATE bttest_multi;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|21
+~lex 7195ef813c96a844
+@6c03a2dc02947d74 sql 61 top:61
+SELECT bt_index_parent_check('delete_test_table_pkey', true);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 93ee487ce57f3380
+@3406cf55246b1a3d sql 35 top:62
+CREATE TABLE toast_bug(buggy text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex d64624c9b169fad1
+@1ba2702a08d7a271 sql 62 top:63
+ALTER TABLE toast_bug ALTER COLUMN buggy SET STORAGE extended;
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex 0a39f1831ef99474
+@aee6990f30f9f90c sql 40 top:64
+CREATE INDEX toasty ON toast_bug(buggy);
+=ok
+~by pg
+~stmts CREATE INDEX|0|39
+~lex 00e85f4134ebfecd
+@ae2c557cb66611e3 sql 99 top:65
+UPDATE pg_attribute SET attstorage = 'p'
+WHERE attrelid = 'toasty'::regclass AND attname = 'buggy';
+=ok
+~by pg
+~stmts UPDATE|0|98
+~lex 60740042c537e3f3
+@2a1cc09a94fd0683 sql 97 top:66
+SELECT attstorage FROM pg_attribute
+WHERE attrelid = 'toast_bug'::regclass AND attname = 'buggy';
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 2284de62f65dcaeb
+@6fd747405fb17361 sql 47 top:67
+INSERT INTO toast_bug SELECT repeat('a', 2200);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex d57cd09b9a87c690
+@87392efb292db0aa sql 38 top:68
+SELECT bt_index_check('toasty', true);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex e5d7de8a7d6c2446
+@af2d3bc5f84768d4 sql 60 top:70
+INSERT INTO bttest_a SELECT * FROM generate_series(1, 1000);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex c79181def4971403
+@fc30101f53947579 sql 50 top:71
+ALTER TABLE bttest_a OWNER TO regress_bttest_role;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex ca7f8080e9f6bb9c
+@41c4ee7435a38b26 sql 397 top:72
+CREATE FUNCTION ifun(int8) RETURNS int8 AS $$
+BEGIN
+	ASSERT current_setting('search_path') = 'pg_catalog, pg_temp',
+		format('ifun(%s) called with current_schemas %s, search_path %s',
+			$1, current_schemas(true), current_setting('search_path'));
+	ASSERT "current_user"() = 'regress_bttest_role',
+		format('ifun(%s) called by %s', $1, current_user);
+	RETURN $1;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|396
+~lex 43ec954362394f26
+@3ac6f919c5a378a9 expr 54 nested:73
+current_setting('search_path') = 'pg_catalog, pg_temp'
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 6f87259f4089e6df
+@818ea0ec3898da1d expr 127 nested:74
+format('ifun(%s) called with current_schemas %s, search_path %s',
+			$1, current_schemas(true), current_setting('search_path'))
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 850decbb6052f7bf
+@cfef1c3e4e4596c7 expr 40 nested:75
+"current_user"() = 'regress_bttest_role'
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex d7b0f48872d8e1b1
+@92d3e24cd04f994a expr 49 nested:76
+format('ifun(%s) called by %s', $1, current_user)
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 54f4ce140c2563ef
+@0f9a6b2cb5e50e5b sql 98 top:77
+CREATE INDEX bttest_a_expr_idx ON bttest_a ((ifun(id) + ifun(0)))
+	WHERE ifun(id + 10) > ifun(10);
+=ok
+~by pg
+~stmts CREATE INDEX|0|97
+~lex 11aa02f62042fff3
+@56a77b55127181e7 sql 38 top:81
+SET LOCAL check_function_bodies = off;
+=ok
+~by pg
+~stmts SET|0|37
+~lex ee2d7cf912763827
+@9d1253bad9021bc0 sql 22 top:82
+CREATE SCHEMA preempt;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|21
+~lex 32560733c70d37d1
+@499b42f53d9a99ea sql 53 top:83
+GRANT USAGE ON SCHEMA preempt TO regress_bttest_role;
+=ok
+~by pg
+~stmts GRANT|0|52
+~lex c55583d75c31fc79
+@f559121359ffe4c0 sql 52 top:84
+SET LOCAL search_path = preempt, pg_catalog, public;
+=ok
+~by pg
+~stmts SET|0|51
+~lex b1ae4b080bf66339
+@df6b4c9896a4a5f3 sql 104 top:85
+CREATE FUNCTION "current_user"() RETURNS name AS $$
+	broken
+$$ LANGUAGE sql STABLE PARALLEL SAFE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|103
+~lex 05ba0d40e34a3977
+@ed7c06bfdec91fa3 sql 49 top:86
+SELECT bt_index_check('bttest_a_expr_idx', true);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3ae181b81cd0bb75
+@63a479ce3506ad8a sql 83 top:88
+SELECT bt_index_check('bttest_a_idx', heapallindexed => true, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex df593987e8464bbf
+@b16eb063db0122e7 sql 84 top:89
+SELECT bt_index_check('bttest_b_idx', heapallindexed => false, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex df6b204fbb297849
+@1bb99f433d715ea2 sql 111 top:90
+SELECT bt_index_parent_check('bttest_a_idx', heapallindexed => true, rootdescend => true, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex e83c2375d2b4d090
+@fa5c33029d5eb880 sql 112 top:91
+SELECT bt_index_parent_check('bttest_b_idx', heapallindexed => true, rootdescend => false, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 136e984d097b133c
+@40af5dce13eb1bc0 sql 65 top:92
+CREATE TABLE bttest_unique_nulls (a serial, b int, c int UNIQUE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 330139d92109f041
+@3c1c19bde0eb0947 sql 79 top:93
+INSERT INTO bttest_unique_nulls VALUES (generate_series(1, 10000), 2, default);
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex e67bd5d5fa96abf5
+@af4f85a26c351953 sql 96 top:94
+SELECT bt_index_check('bttest_unique_nulls_c_key', heapallindexed => true, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 7ad180dbcb17b281
+@8b815e0b3062859d sql 42 top:95
+CREATE INDEX on bttest_unique_nulls (b,c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex 9c8c9716e3dbe791
+@06043103b9617494 sql 98 top:96
+SELECT bt_index_check('bttest_unique_nulls_b_c_idx', heapallindexed => true, checkunique => true);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex f3de1761ec4afcda
+@0eeec999f23e6ac0 sql 34 top:97
+CREATE TABLE varlena_bug (v text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex 55b59d021610d89b
+@bc9fe8cc5e6d985c sql 57 top:98
+ALTER TABLE varlena_bug ALTER column v SET storage plain;
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex f97dccfd88124f65
+@908609b45beb3ccf sql 37 top:99
+INSERT INTO varlena_bug VALUES ('x');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex f5ac5429709bf492
+@9ce1c0896c2e1585 sql 28 top:100
+COPY varlena_bug from stdin;
+=ok
+~by pg
+~stmts COPY|0|27
+~lex af81c2b6c2dbc16e
+@af71f494aa7c6e35 sql 47 top:101
+CREATE INDEX varlena_bug_idx on varlena_bug(v);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex fb02de2bf710b27e
+@1b18211f18a48a76 sql 47 top:102
+SELECT bt_index_check('varlena_bug_idx', true);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 8a775e1f70e56609
+@b53dda19eb12d183 sql 53 top:103
+INSERT INTO varlena_bug VALUES (repeat('Test', 250));
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 2f33bf0f90ae18bd
+@669340a1171870cc sql 60 top:104
+ALTER TABLE varlena_bug ALTER COLUMN v SET STORAGE extended;
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex e8ac7af9463e7f93
+@90e7a438129848b7 sql 20 top:106
+DROP TABLE bttest_a;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 1306cb815a8292a2
+@9fce1e25155bf064 sql 20 top:107
+DROP TABLE bttest_b;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex f39e5b41819e38ba
+@3a8c73c43494d4f4 sql 24 top:108
+DROP TABLE bttest_multi;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 432e65ccaba4a1dd
+@0973eac68d77e2db sql 29 top:109
+DROP TABLE delete_test_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 99cde47ed4a45ac5
+@e87761dfe3f35997 sql 21 top:110
+DROP TABLE toast_bug;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex ae40a9f991666fb7
+@a57e5ba9d5882e32 sql 25 top:111
+DROP FUNCTION ifun(int8);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex bbdff348b3c4451f
+@6026112b18ac4792 sql 31 top:112
+DROP TABLE bttest_unique_nulls;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 5454b78c7fb73301
+@5cad4d6fa38b0f57 sql 34 top:113
+DROP OWNED BY regress_bttest_role;
+=ok
+~by pg
+~stmts DROP OWNED|0|33
+~lex ca96223330d96779
+@583240104a73a5db sql 30 top:114
+DROP ROLE regress_bttest_role;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex b115606bb98add4f
+@ccc1c8e3603a0320 sql 23 top:115
+DROP TABLE varlena_bug;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex e105e63acc43d0a2

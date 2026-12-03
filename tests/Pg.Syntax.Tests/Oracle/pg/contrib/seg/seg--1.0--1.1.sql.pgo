@@ -1,0 +1,276 @@
+#pgo v1 source=pg:contrib/seg/seg--1.0--1.1.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c854435e07e2d73a sql 2933 seg--1.0--1.1.sql:1 script
+/* contrib/seg/seg--1.0--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('gseg_consistent(internal,SCH.seg,int4,oid,internal)', '{internal,SCH.seg,int2,oid,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION seg_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION seg_out(seg) PARALLEL SAFE;
+ALTER FUNCTION seg_over_left(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_over_right(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_left(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_right(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_lt(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_le(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_gt(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_ge(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_contains(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_contained(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_overlap(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_same(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_different(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_cmp(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_union(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_inter(seg, seg) PARALLEL SAFE;
+ALTER FUNCTION seg_size(seg) PARALLEL SAFE;
+ALTER FUNCTION seg_center(seg) PARALLEL SAFE;
+ALTER FUNCTION seg_upper(seg) PARALLEL SAFE;
+ALTER FUNCTION seg_lower(seg) PARALLEL SAFE;
+ALTER FUNCTION gseg_consistent(internal, seg, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gseg_same(seg, seg, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|383|1400;ALTER FUNCTION|1403|1447;ALTER FUNCTION|1449|1490;ALTER FUNCTION|1492|1544;ALTER FUNCTION|1546|1599;ALTER FUNCTION|1601|1648;ALTER FUNCTION|1650|1698;ALTER FUNCTION|1700|1745;ALTER FUNCTION|1747|1792;ALTER FUNCTION|1794|1839;ALTER FUNCTION|1841|1886;ALTER FUNCTION|1888|1939;ALTER FUNCTION|1941|1993;ALTER FUNCTION|1995|2045;ALTER FUNCTION|2047|2094;ALTER FUNCTION|2096|2148;ALTER FUNCTION|2150|2196;ALTER FUNCTION|2198|2246;ALTER FUNCTION|2248|2296;ALTER FUNCTION|2298|2340;ALTER FUNCTION|2342|2386;ALTER FUNCTION|2388|2431;ALTER FUNCTION|2433|2476;ALTER FUNCTION|2478|2562;ALTER FUNCTION|2564|2616;ALTER FUNCTION|2618|2672;ALTER FUNCTION|2674|2745;ALTER FUNCTION|2747|2810;ALTER FUNCTION|2812|2871;ALTER FUNCTION|2873|2931
+~lex 592e05968927ec1d
+@4349ff4695291379 sql 1018 seg--1.0--1.1.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('gseg_consistent(internal,SCH.seg,int4,oid,internal)', '{internal,SCH.seg,int2,oid,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1017
+~lex 7978fefd637d718c
+@fe377057ab206693 sql 45 seg--1.0--1.1.sql:35
+ALTER FUNCTION seg_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex eeb01c5a0505d666
+@febd1b78d64d9ceb sql 42 seg--1.0--1.1.sql:36
+ALTER FUNCTION seg_out(seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex 430fa3571c63c052
+@cd34e3ac9493afda sql 53 seg--1.0--1.1.sql:37
+ALTER FUNCTION seg_over_left(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex bd8c4b81c3581959
+@a3bae039b081b567 sql 54 seg--1.0--1.1.sql:38
+ALTER FUNCTION seg_over_right(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex cc452427ff59bf45
+@e6aaab3983d50ede sql 48 seg--1.0--1.1.sql:39
+ALTER FUNCTION seg_left(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 34d9a6ce0dd38341
+@6fc9c55238f5e4f4 sql 49 seg--1.0--1.1.sql:40
+ALTER FUNCTION seg_right(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex abdb89b9f7446fc3
+@d004b931cffa349d sql 46 seg--1.0--1.1.sql:41
+ALTER FUNCTION seg_lt(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 30c697ffcbf5a816
+@f43f55e4c0a4230e sql 46 seg--1.0--1.1.sql:42
+ALTER FUNCTION seg_le(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 161b17f743aed784
+@571f1645aea51ae0 sql 46 seg--1.0--1.1.sql:43
+ALTER FUNCTION seg_gt(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex e0bc80cefd779915
+@4b87c3cad06421a7 sql 46 seg--1.0--1.1.sql:44
+ALTER FUNCTION seg_ge(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex ef7e5172482dd9da
+@6a4f0e860307acb4 sql 52 seg--1.0--1.1.sql:45
+ALTER FUNCTION seg_contains(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex c7a4f3ae1e02f2f3
+@58c314c00f775c96 sql 53 seg--1.0--1.1.sql:46
+ALTER FUNCTION seg_contained(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 1732a7a0cff6164b
+@c5afeac47d0f91fc sql 51 seg--1.0--1.1.sql:47
+ALTER FUNCTION seg_overlap(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex 4662fb20e5fabed8
+@6fec5009b15f7b87 sql 48 seg--1.0--1.1.sql:48
+ALTER FUNCTION seg_same(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 7e87f585fe92d817
+@facd75cf19408ff5 sql 53 seg--1.0--1.1.sql:49
+ALTER FUNCTION seg_different(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 964bf7bdd4c80b60
+@dab0738fe858d7d8 sql 47 seg--1.0--1.1.sql:50
+ALTER FUNCTION seg_cmp(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 5743661f1c76581e
+@aa8d110337cb39e7 sql 49 seg--1.0--1.1.sql:51
+ALTER FUNCTION seg_union(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 3d8d13d172531a32
+@3449893ff4fa95cd sql 49 seg--1.0--1.1.sql:52
+ALTER FUNCTION seg_inter(seg, seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 1e739a2e0c63ebb6
+@54b7fd3062d1c1be sql 43 seg--1.0--1.1.sql:53
+ALTER FUNCTION seg_size(seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 7653346ab6597c4f
+@3befe09c747c16a9 sql 45 seg--1.0--1.1.sql:54
+ALTER FUNCTION seg_center(seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex 4613be2ecdb55ed7
+@ef90d48af70baa7e sql 44 seg--1.0--1.1.sql:55
+ALTER FUNCTION seg_upper(seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 23343d26c41eb9bd
+@5b8cfc0dbca4ea51 sql 44 seg--1.0--1.1.sql:56
+ALTER FUNCTION seg_lower(seg) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 1fec02be91d190ba
+@27a4a9620fce30ab sql 85 seg--1.0--1.1.sql:57
+ALTER FUNCTION gseg_consistent(internal, seg, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|84
+~lex 4bade23499ce8e19
+@386fabf59767bdf5 sql 53 seg--1.0--1.1.sql:58
+ALTER FUNCTION gseg_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex af6d0f3acd04ebb1
+@adac18e31edebdd7 sql 55 seg--1.0--1.1.sql:59
+ALTER FUNCTION gseg_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex fe031db59bafed43
+@110e81c27a3588c4 sql 72 seg--1.0--1.1.sql:60
+ALTER FUNCTION gseg_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|71
+~lex e74fee23eca2dea4
+@6108dceb1e671580 sql 64 seg--1.0--1.1.sql:61
+ALTER FUNCTION gseg_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 7e9308a3bcb11f16
+@54e7e807ad1a7e05 sql 60 seg--1.0--1.1.sql:62
+ALTER FUNCTION gseg_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex d78f21813d221262
+@7d672f66f98691be sql 59 seg--1.0--1.1.sql:63
+ALTER FUNCTION gseg_same(seg, seg, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 082a1e4ae8c21f55

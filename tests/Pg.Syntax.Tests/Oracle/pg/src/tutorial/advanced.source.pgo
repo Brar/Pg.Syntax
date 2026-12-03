@@ -1,0 +1,150 @@
+#pgo v1 source=pg:src/tutorial/advanced.source
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f403b8aa84fadf2f sql 100 advanced.source:18
+CREATE TABLE empsalary (
+    depname text,
+    empno bigint,
+    salary int,
+    enroll_date date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex bcbab3976a1d242e
+@4597cdadec974fa3 sql 88 advanced.source:37
+SELECT depname, empno, salary, avg(salary) OVER (PARTITION BY depname)
+  FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 03c4b77cf852c502
+@006d8090e7a5123a sql 115 advanced.source:40
+SELECT depname, empno, salary,
+       row_number() OVER (PARTITION BY depname ORDER BY salary DESC)
+FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 08de83f94fe0d4db
+@d98137c185fe748f sql 50 advanced.source:44
+SELECT salary, sum(salary) OVER () FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 6dfc4b296d65fbe7
+@cffd8cea22536c8f sql 65 advanced.source:46
+SELECT salary, sum(salary) OVER (ORDER BY salary) FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 40725743489faf83
+@ef9952e3294a2315 sql 220 advanced.source:48
+SELECT depname, empno, salary, enroll_date
+FROM
+  (SELECT depname, empno, salary, enroll_date,
+     row_number() OVER (PARTITION BY depname ORDER BY salary DESC, empno) AS pos
+     FROM empsalary
+  ) AS ss
+WHERE pos < 3;
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex a03b6bc91f5c631c
+@3712f5ad9ab550a6 sql 121 advanced.source:56
+SELECT sum(salary) OVER w, avg(salary) OVER w
+  FROM empsalary
+  WINDOW w AS (PARTITION BY depname ORDER BY salary DESC);
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex e93e94ec9ef57aec
+@ed80d91e808dc8cd sql 84 advanced.source:72
+CREATE TABLE cities (
+	name		text,
+	population	float8,
+	elevation	int		-- (in ft)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 6aba1a42c743b679
+@11badaaff0ac481c sql 60 advanced.source:78
+CREATE TABLE capitals (
+	state		char(2)
+) INHERITS (cities);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 68455d3292307c28
+@3fe50fa4f6b03282 sql 57 advanced.source:83
+INSERT INTO cities VALUES ('San Francisco', 7.24E+5, 63);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex cfca8e4247686540
+@1265b833be9c1fa8 sql 56 advanced.source:84
+INSERT INTO cities VALUES ('Las Vegas', 2.583E+5, 2174);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 23dcb59b6a504915
+@7071004c8fa58b9e sql 51 advanced.source:85
+INSERT INTO cities VALUES ('Mariposa', 1200, 1953);
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex fff96649deaf0736
+@9732977ac9063d14 sql 63 advanced.source:87
+INSERT INTO capitals VALUES ('Sacramento', 3.694E+5, 30, 'CA');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex e68317576e127efb
+@98461961e66f06e1 sql 61 advanced.source:88
+INSERT INTO capitals VALUES ('Madison', 1.913E+5, 845, 'WI');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 839bd3719082e8c4
+@98bd43fcecbbfe6e sql 21 advanced.source:90
+SELECT * FROM cities;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex bde782271c2c63a8
+@962cc9d7ba27ee3b sql 23 advanced.source:91
+SELECT * FROM capitals;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6c236d4273842cd4
+@6abc0dd29f8bf084 sql 65 advanced.source:96
+SELECT c.name, c.elevation
+FROM cities c
+WHERE c.elevation > 500;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e50e9b5de8f4e2fa
+@c200130a552a4743 sql 62 advanced.source:102
+SELECT name, elevation
+FROM ONLY cities
+WHERE elevation > 500;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 0ec06a793b77fa39
+@3771919ed7cb7a10 sql 20 advanced.source:108
+DROP TABLE capitals;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex df606bf3c1e6960e
+@7f058486742789d2 sql 18 advanced.source:109
+DROP TABLE cities;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex d8ab2c06ad570d32

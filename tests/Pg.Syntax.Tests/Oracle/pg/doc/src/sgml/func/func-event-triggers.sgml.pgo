@@ -1,0 +1,56 @@
+#pgo v1 source=pg:doc/src/sgml/func/func-event-triggers.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@347a5c04a1595739 sql 460 func-event-triggers.sgml:229
+CREATE FUNCTION test_event_trigger_for_drops()
+        RETURNS event_trigger LANGUAGE plpgsql AS $$
+DECLARE
+    obj record;
+BEGIN
+    FOR obj IN SELECT * FROM pg_event_trigger_dropped_objects()
+    LOOP
+        RAISE NOTICE '% dropped object: % %.% %',
+                     tg_tag,
+                     obj.object_type,
+                     obj.schema_name,
+                     obj.object_name,
+                     obj.object_identity;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|459
+~lex 1748b37977b381b8
+@bd8d7ce9b423d7e4 sql 116 func-event-triggers.sgml:245
+CREATE EVENT TRIGGER test_event_trigger_for_drops
+   ON sql_drop
+   EXECUTE FUNCTION test_event_trigger_for_drops();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|115
+~lex 3d57fce1635a9411
+@ca15c1518f90c544 sql 286 func-event-triggers.sgml:315
+CREATE FUNCTION test_event_trigger_table_rewrite_oid()
+ RETURNS event_trigger
+ LANGUAGE plpgsql AS
+$$
+BEGIN
+  RAISE NOTICE 'rewriting table % for reason %',
+                pg_event_trigger_table_rewrite_oid()::regclass,
+                pg_event_trigger_table_rewrite_reason();
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|285
+~lex 6eb956f6f89bd2d2
+@9846d70b0f350ccf sql 138 func-event-triggers.sgml:326
+CREATE EVENT TRIGGER test_table_rewrite_oid
+                  ON table_rewrite
+   EXECUTE FUNCTION test_event_trigger_table_rewrite_oid();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|137
+~lex 0793eac703c1840a

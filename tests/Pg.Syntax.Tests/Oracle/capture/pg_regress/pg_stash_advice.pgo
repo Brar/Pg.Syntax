@@ -1,0 +1,360 @@
+#pgo v1 source=capture:pg_regress/pg_stash_advice
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cec1d273bb2002f3 sql 33 top:1
+CREATE EXTENSION pg_stash_advice;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|32
+~lex 68778aeace2d3d4e
+@e84bd08ec910aab5 sql 1540 nested:2
+/* contrib/pg_stash_advice/pg_stash_advice--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION pg_create_advice_stash(stash_name text)
+RETURNS void
+AS '$libdir/pg_stash_advice', 'pg_create_advice_stash'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION pg_drop_advice_stash(stash_name text)
+RETURNS void
+AS '$libdir/pg_stash_advice', 'pg_drop_advice_stash'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION pg_set_stashed_advice(stash_name text, query_id bigint,
+									  advice_string text)
+RETURNS void
+AS '$libdir/pg_stash_advice', 'pg_set_stashed_advice'
+LANGUAGE C;
+
+CREATE FUNCTION pg_get_advice_stashes(
+	OUT stash_name text,
+	OUT num_entries bigint
+)
+RETURNS SETOF record
+AS '$libdir/pg_stash_advice', 'pg_get_advice_stashes'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION pg_get_advice_stash_contents(
+	INOUT stash_name text,
+	OUT query_id bigint,
+	OUT advice_string text
+)
+RETURNS SETOF record
+AS '$libdir/pg_stash_advice', 'pg_get_advice_stash_contents'
+LANGUAGE C;
+
+CREATE FUNCTION pg_start_stash_advice_worker()
+RETURNS void
+AS '$libdir/pg_stash_advice', 'pg_start_stash_advice_worker'
+LANGUAGE C STRICT;
+
+REVOKE ALL ON FUNCTION pg_create_advice_stash(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_drop_advice_stash(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_get_advice_stash_contents(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_get_advice_stashes() FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_set_stashed_advice(text, bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_start_stash_advice_worker() FROM PUBLIC;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|133|274;CREATE FUNCTION|277|414;CREATE FUNCTION|417|597;CREATE FUNCTION|600|779;CREATE FUNCTION|782|992;CREATE FUNCTION|995|1133;REVOKE|1136|1199;REVOKE|1201|1262;REVOKE|1264|1333;REVOKE|1335|1393;REVOKE|1395|1471;REVOKE|1473|1538
+~lex c18169ce7a8a88fd
+@daced5fe615343aa sql 484 top:5
+CREATE OR REPLACE FUNCTION get_query_id(query_text text) RETURNS bigint
+LANGUAGE plpgsql AS $$
+DECLARE
+    line text;
+    qid bigint;
+BEGIN
+    FOR line IN EXECUTE 'EXPLAIN (VERBOSE, FORMAT TEXT) ' || query_text
+    LOOP
+        IF line ~ 'Query Identifier:' THEN
+            qid := regexp_replace(line, '.*Query Identifier:\s*(-?\d+).*', '\1')::bigint;
+            RETURN qid;
+        END IF;
+    END LOOP;
+    RAISE EXCEPTION 'Query Identifier not found in EXPLAIN output';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|483
+~lex 077ca19a1c219481
+@625b3d885b3740da expr 47 nested:8
+'EXPLAIN (VERBOSE, FORMAT TEXT) ' || query_text
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 0e1793a58dbc1b74
+@abbf46087103e6d0 expr 26 nested:9
+line ~ 'Query Identifier:'
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 81a80ff59f60fbaf
+@f1ca76d107a7e994 assign1 76 nested:10
+qid := regexp_replace(line, '.*Query Identifier:\s*(-?\d+).*', '\1')::bigint
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex fbf3e3b0a22adf9c
+@2e0cd3c0cb342517 sql 102 top:11
+CREATE TABLE aa_dim1 (id integer primary key, dim1 text, val1 int)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex 31a820c92fdc94f4
+@db6810d7a52fe042 sql 119 top:12
+INSERT INTO aa_dim1 (id, dim1, val1)
+	SELECT g, 'some filler text ' || g, (g % 3) + 1
+	  FROM generate_series(1,100) g;
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex 6639aef6cd903892
+@8defa1926304db7b sql 23 top:14
+VACUUM ANALYZE aa_dim1;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 60cf0c1c8a48e23b
+@ad11cb16181fd627 sql 102 top:15
+CREATE TABLE aa_dim2 (id integer primary key, dim2 text, val2 int)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex d0df167d1d3ec705
+@b245ad9771923b51 sql 120 top:16
+INSERT INTO aa_dim2 (id, dim2, val2)
+	SELECT g, 'some filler text ' || g, (g % 7) + 1
+	  FROM generate_series(1,1000) g;
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex 4ca7ade4af803367
+@282701c2511cb87c sql 23 top:18
+VACUUM ANALYZE aa_dim2;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex b4c777aca0304851
+@2cd12a99f986ca94 sql 181 top:19
+CREATE TABLE aa_fact (
+	id int primary key,
+	dim1_id integer not null references aa_dim1 (id),
+	dim2_id integer not null references aa_dim2 (id)
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|180
+~lex c6cbdf61c291b1fc
+@f73f4f31d6875873 sql 85 top:20
+INSERT INTO aa_fact
+	SELECT g, (g%100)+1, (g%100)+1 FROM generate_series(1,100000) g;
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 72a866e512b99c3c
+@068059c831cb7d96 sql 23 top:21
+VACUUM ANALYZE aa_fact;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 42f690e3eb7d9d60
+@13cb0e61bca91d1c sql 173 top:22
+SELECT get_query_id($$
+SELECT * FROM aa_fact f LEFT JOIN aa_dim1 d1 ON f.dim1_id = d1.id
+	LEFT JOIN aa_dim2 d2 ON f.dim2_id = d2.id
+	WHERE val1 = 1 AND val2 = 1;
+$$) AS qid 
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 8bb2e5a4208fa667
+@5cb400722beaeb50 sql 171 nested:26
+EXPLAIN (VERBOSE, FORMAT TEXT) 
+SELECT * FROM aa_fact f LEFT JOIN aa_dim1 d1 ON f.dim1_id = d1.id
+	LEFT JOIN aa_dim2 d2 ON f.dim2_id = d2.id
+	WHERE val1 = 1 AND val2 = 1;
+
+=ok
+~by pg
+~stmts EXPLAIN|0|169
+~lex 913fa1219183632e
+@4f07f83f3e34f2be sql 47 top:29
+SELECT pg_create_advice_stash('regress_stash');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex c2201543b3d21b7d
+@40124b2b6ef5e432 sql 49 top:30
+SET pg_stash_advice.stash_name = 'regress_stash';
+=ok
+~by pg
+~stmts SET|0|48
+~lex f4b40bb978be0212
+@7c8039602e923632 sql 158 top:31
+EXPLAIN (COSTS OFF)
+SELECT * FROM aa_fact f LEFT JOIN aa_dim1 d1 ON f.dim1_id = d1.id
+	LEFT JOIN aa_dim2 d2 ON f.dim2_id = d2.id
+	WHERE val1 = 1 AND val2 = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|157
+~lex 123cb72ec07a7b95
+@0c0ba8aa2476cbad sql 101 top:32
+SELECT pg_set_stashed_advice('regress_stash', '-956570020986861343',
+	'INDEX_SCAN(d1 aa_dim1_pkey)');
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex eacde64a93026e01
+@d20129126722bd65 sql 159 top:33
+EXPLAIN (COSTS OFF) SELECT * FROM aa_fact f
+	LEFT JOIN aa_dim1 d1 ON f.dim1_id = d1.id
+	LEFT JOIN aa_dim2 d2 ON f.dim2_id = d2.id
+	WHERE val1 = 1 AND val2 = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex a6b879063fae0524
+@93c633072454d780 sql 93 top:34
+SELECT pg_set_stashed_advice('regress_stash', '-956570020986861343',
+	'join_order(f d1 d2)');
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 67984513d826b91f
+@0b51089128e19984 sql 95 top:36
+SELECT pg_set_stashed_advice('regress_stash', '-956570020986861343',
+	'NESTED_LOOP_PLAIN(d1)');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 94af2fa9e0272237
+@a311acc742f92af4 sql 65 top:38
+SELECT pg_set_stashed_advice('regress_stash', 1, 'SEQ_SCAN(d1)');
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4283497f2660dd85
+@3aff4a4d2e7b3c6d sql 53 top:40
+SELECT pg_create_advice_stash('regress_empty_stash');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 95ad2ce532a3368a
+@386eb9ec75910b0a sql 55 top:41
+SET pg_stash_advice.stash_name = 'regress_empty_stash';
+=ok
+~by pg
+~stmts SET|0|54
+~lex 9d8ec553d403ae93
+@f427f4954f3d0c0b sql 58 top:43
+SELECT * FROM pg_get_advice_stashes() ORDER BY stash_name;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 963e273017af0ba5
+@e32987210f1fa724 sql 108 top:44
+SELECT stash_name, advice_string
+	FROM pg_get_advice_stash_contents('regress_stash') ORDER BY advice_string;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex d0d2ea252548f25f
+@4ab2059c5ebfd869 sql 117 top:45
+SELECT stash_name, advice_string
+	 FROM pg_get_advice_stash_contents('regress_empty_stash')
+	 ORDER BY advice_string;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 8d05812d512620fc
+@07ff05abee2e7bd0 sql 98 top:46
+SELECT stash_name, advice_string
+	 FROM pg_get_advice_stash_contents(NULL) ORDER BY advice_string;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 9fca983ebaaa576f
+@00b9c2dbe1d2217c sql 111 top:47
+SELECT stash_name, advice_string
+	 FROM pg_get_advice_stash_contents('no_such_stash')
+	 ORDER BY advice_string;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 0a3ef58a9b16b4dd
+@f57db69af8c7ff0b sql 75 top:48
+SELECT pg_set_stashed_advice('regress_stash', '-956570020986861343', null);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 04e26416b010dac7
+@1adcbe744d0625a9 sql 45 top:54
+SELECT pg_drop_advice_stash('no_such_stash');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 0b74cb10db6586b1
+@2f6d8d2669921bbe sql 64 top:55
+SELECT pg_set_stashed_advice('no_such_stash', 1, 'SEQ_SCAN(t)');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 9c496438ebdd03f0
+@718e51e3aa03667b sql 55 top:56
+SELECT pg_set_stashed_advice('no_such_stash', 1, null);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a8939a3cc2a3251f
+@352811f097bcbb46 sql 64 top:57
+SELECT pg_set_stashed_advice('regress_stash', 0, 'SEQ_SCAN(t)');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex b3000c794838ece8
+@ecfced0d111c6bf4 sql 34 top:58
+SELECT pg_create_advice_stash('');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex fb58018b3c912de7
+@eef563da0fce9efe sql 98 top:59
+SELECT pg_create_advice_stash('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 12bc3efe86963dc7
+@7770a8aff04be3bb sql 37 top:60
+SELECT pg_create_advice_stash('   ');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 62352858d7c0a2c9
+@0828090b3fbd86aa sql 45 top:61
+SET pg_stash_advice.stash_name = '99bottles';
+=ok
+~by pg
+~stmts SET|0|44
+~lex f3b1e7d832db53d5
+@c56543328487d36d sql 45 top:62
+SELECT pg_drop_advice_stash('regress_stash');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e1f08477bc6a05fa
+@987bb25a1438c626 sql 51 top:63
+SELECT pg_drop_advice_stash('regress_empty_stash');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f21c4ff035ea1fa1

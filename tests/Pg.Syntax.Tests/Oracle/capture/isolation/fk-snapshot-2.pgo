@@ -1,0 +1,64 @@
+#pgo v1 source=capture:isolation/fk-snapshot-2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a2e153f992e14ce5 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176214,176215}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 62c5b0ed7bf8dbd5
+@dd3199c96e21b6f2 sql 197 control connection top:2
+
+  CREATE TABLE parent (parent_id SERIAL NOT NULL PRIMARY KEY);
+  CREATE TABLE child (
+	child_id SERIAL NOT NULL PRIMARY KEY,
+	parent_id INTEGER REFERENCES parent);
+  INSERT INTO parent VALUES(1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|62;CREATE TABLE|66|163;INSERT|167|195
+~lex 130b6dcc230e71e3
+@7b1f34270713b2cd sql 25 control connection top:3
+DROP TABLE parent, child;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 302dd2ed7bd7232d
+@953c58a02a845b28 sql 39 s1 top:2
+DELETE FROM parent WHERE parent_id = 1;
+=ok
+~by pg
+~stmts DELETE|0|38
+~lex 434ddd3ae72f9cda
+@6f2861d434cde5d2 sql 101 s1 nested:3
+SELECT 1 FROM ONLY "public"."parent" x WHERE "parent_id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 1be221ee4e9c3def
+@6847a458ad3868ff sql 100 s1 nested:4
+SELECT 1 FROM ONLY "public"."child" x WHERE $1 OPERATOR(pg_catalog.=) "parent_id" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 7f77bd8ecfee2fb5
+@5bca51c502bc9a76 sql 30 s1 top:32
+INSERT INTO parent VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex de3bd136a6516945
+@c7491575391c2ac6 sql 28 s2 top:20
+SELECT count(*) FROM parent;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 7f573d4b055ad196
+@7db9586faccf4266 sql 32 s2 top:21
+INSERT INTO child VALUES (2, 2);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0345ac6dc93e6326

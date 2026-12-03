@@ -1,0 +1,347 @@
+#pgo v1 source=pg:doc/src/sgml/xfunc.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f729ec39244bc078 sql 32 xfunc.sgml:293
+INSERT INTO mytable VALUES ($1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0403fe9a8aa034f3
+@f0971d0dc2bddeec sql 27 xfunc.sgml:297
+INSERT INTO $1 VALUES (42);
+=err 42601 13 syntax error at or near "$1"
+~by pg
+~lex cc8c67674aff385f
+~src scanner_yyerror
+@57a6d4d9f65d1e9c sql 202 xfunc.sgml:381
+CREATE FUNCTION tf1 (accountno integer, debit numeric) RETURNS numeric AS $$
+    UPDATE bank
+        SET balance = balance - debit
+        WHERE accountno = tf1.accountno;
+    SELECT 1;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|201
+~lex e28ecb1a97916801
+@e6e500aaf1c12408 sql 22 xfunc.sgml:393
+SELECT tf1(17, 100.0);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex e3ea2566db634cc6
+@9d05ee4d9e694908 sql 250 xfunc.sgml:412
+CREATE FUNCTION tf1 (accountno integer, debit numeric) RETURNS numeric AS $$
+    UPDATE bank
+        SET balance = balance - debit
+        WHERE accountno = tf1.accountno;
+    SELECT balance FROM bank WHERE accountno = tf1.accountno;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|249
+~lex 7cd38b95494f19fb
+@4bfbfc6a346f48a3 sql 210 xfunc.sgml:424
+CREATE FUNCTION tf1 (accountno integer, debit numeric) RETURNS numeric AS $$
+    UPDATE bank
+        SET balance = balance - debit
+        WHERE accountno = tf1.accountno
+    RETURNING balance;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|209
+~lex 85a873d669699de5
+@cb3a6d8ab580ef2c sql 98 xfunc.sgml:445
+CREATE FUNCTION add_em(integer, integer) RETURNS float8 AS $$
+    SELECT $1 + $2;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex 88d51f6bc85fcc49
+@f87a881349e8aa5c sql 171 xfunc.sgml:527
+CREATE FUNCTION new_emp() RETURNS emp AS $$
+    SELECT text 'None' AS name,
+        1000.0 AS salary,
+        25 AS age,
+        point '(2,2)' AS cubicle;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|170
+~lex c76640bb7a99f084
+@de2e1a9c8412e977 sql 110 xfunc.sgml:574
+CREATE FUNCTION new_emp() RETURNS emp AS $$
+    SELECT ROW('None', 1000.0, 25, '(2,2)')::emp;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex f5d026f0f9dfb41f
+@b6d6c5f45a13cb1d sql 220 xfunc.sgml:774
+CREATE PROCEDURE tp1 (accountno integer, debit numeric, OUT new_balance numeric) AS $$
+    UPDATE bank
+        SET balance = balance - debit
+        WHERE accountno = tp1.accountno
+    RETURNING balance;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|219
+~lex 1961cb0ca2ff5bd5
+@61d7bb5f1eb7cc64 sql 26 xfunc.sgml:785
+CALL tp1(17, 100.0, NULL);
+=ok
+~by pg
+~stmts CALL|0|25
+~lex 5135885af6a1b103
+@cf9c7e595e6f4eed sql 32 xfunc.sgml:1044
+CREATE TABLE tab (y int, z int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 255e4c6aacfc7c80
+@baa20758a202b5f4 sql 54 xfunc.sgml:1045
+INSERT INTO tab VALUES (1, 2), (3, 4), (5, 6), (7, 8);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 5474f10c52b7f256
+@56e426d82c188713 sql 164 xfunc.sgml:1047
+CREATE FUNCTION sum_n_product_with_tab (x int, OUT sum int, OUT product int)
+RETURNS SETOF record
+AS $$
+    SELECT $1 + tab.y, $1 * tab.y FROM tab;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|163
+~lex 47cc1d5f13dbaf78
+@93ea76730ce4471b sql 41 xfunc.sgml:1053
+SELECT * FROM sum_n_product_with_tab(10);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3fb69da10bfa0232
+@04e7ab69adb09372 sql 98 xfunc.sgml:1054
+sum | product
+-----+---------
+  11 |      10
+  13 |      30
+  15 |      50
+  17 |      70
+(4 rows)
+=err 42601 1 syntax error at or near "sum"
+~by pg
+~lex 413476093091fb0d
+~src scanner_yyerror
+@880a4d44624d8a46 sql 45 xfunc.sgml:1160
+SELECT x, generate_series(1,5) AS g FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex d2347331d8f9c8ba
+@d363156bfb7b11ac sql 56 xfunc.sgml:1164
+SELECT x, g FROM tab, LATERAL generate_series(1,5) AS g;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ef4e1d485c891f32
+@76597e5b380a9533 sql 54 xfunc.sgml:1198
+SELECT srf1(srf2(x), srf3(y)), srf4(srf5(z)) FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b00f5ba108d97816
+@99d04910eae068a4 sql 73 xfunc.sgml:1212
+SELECT x, CASE WHEN x > 0 THEN generate_series(1, 5) ELSE 0 END FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex c2efc6b2b43a9e61
+@2f583ed926d0bfa4 sql 73 xfunc.sgml:1256
+SELECT x, CASE WHEN y > 0 THEN generate_series(1, z) ELSE 5 END FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex a8e55319ba73377d
+@07cf49a0299d6ccb sql 246 xfunc.sgml:1260
+CREATE FUNCTION case_generate_series(cond bool, start int, fin int, els int)
+  RETURNS SETOF int AS $$
+BEGIN
+  IF cond THEN
+    RETURN QUERY SELECT generate_series(start, fin);
+  ELSE
+    RETURN QUERY SELECT els;
+  END IF;
+END$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|245
+~lex 6a9c2a5a8f26fcd3
+@27cb086ab023aa29 sql 56 xfunc.sgml:1270
+SELECT x, case_generate_series(y > 0, 1, z, 5) FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex fbd17eff195b51d1
+@4289e7a59623a45d sql 149 xfunc.sgml:1302
+CREATE FUNCTION sum_n_product_with_tab (x int)
+RETURNS TABLE(sum int, product int) AS $$
+    SELECT $1 + tab.y, $1 * tab.y FROM tab;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex 02deb3e107e79714
+@356c8e1904e670fa sql 36 xfunc.sgml:1474
+SELECT anyleast('abc'::text, 'ABC');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 96f82c527dc479fb
+@891ed0dc00cf02b9 sql 48 xfunc.sgml:1481
+SELECT anyleast('abc'::text, 'ABC' COLLATE "C");
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex cb6d0f16ff48565d
+@b51cd6d49fe23115 sql 162 xfunc.sgml:1489
+CREATE FUNCTION anyleast (VARIADIC anyarray) RETURNS anyelement AS $$
+    SELECT min($1[i] COLLATE "en_US") FROM generate_subscripts($1, 1) g(i);
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|161
+~lex f839cf8a7b1c344c
+@552459f456331ad6 sql 104 xfunc.sgml:1537
+CREATE FUNCTION test(int, real) RETURNS ...
+CREATE FUNCTION test(smallint, double precision) RETURNS ...
+=err 42601 41 syntax error at or near ".."
+~by pg
+~lex a9c8760a6af022c8
+~src scanner_yyerror
+@d5e6d0b11fd811c0 sql 84 xfunc.sgml:1584
+CREATE FUNCTION test(int) RETURNS int
+    AS 'filename', 'test_1arg'
+    LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|83
+~lex f8be98bd59fb9082
+@8faa0bf013efe324 sql 89 xfunc.sgml:1587
+CREATE FUNCTION test(int, int) RETURNS int
+    AS 'filename', 'test_2arg'
+    LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|88
+~lex 721deaab061cafdf
+@185b3556aecfd02e sql 119 xfunc.sgml:1796
+CREATE FUNCTION square_root(double precision) RETURNS double precision
+    AS 'dsqrt'
+    LANGUAGE internal
+    STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|118
+~lex 4fed2fd15551363b
+@5628b58356bfe92b sql 109 xfunc.sgml:2576
+CREATE FUNCTION add_one(integer) RETURNS integer
+     AS 'DIRECTORY/funcs', 'add_one'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex ae1f630bffee1521
+@dfde31f30d876783 sql 134 xfunc.sgml:2581
+CREATE FUNCTION add_one(double precision) RETURNS double precision
+     AS 'DIRECTORY/funcs', 'add_one_float8'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|133
+~lex e6c85c0513c38271
+@37d4f7bf13d02456 sql 116 xfunc.sgml:2585
+CREATE FUNCTION makepoint(point, point) RETURNS point
+     AS 'DIRECTORY/funcs', 'makepoint'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 1564ac8c0009dcf3
+@58e183de41e96447 sql 105 xfunc.sgml:2589
+CREATE FUNCTION copytext(text) RETURNS text
+     AS 'DIRECTORY/funcs', 'copytext'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex c7952f12d368d772
+@75f54d36aeaecf9b sql 117 xfunc.sgml:2593
+CREATE FUNCTION concat_text(text, text) RETURNS text
+     AS 'DIRECTORY/funcs', 'concat_text'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex bfe0556e3cba7810
+@dc9915c8a988463b sql 124 xfunc.sgml:2597
+CREATE FUNCTION t_starts_with(text, text) RETURNS boolean
+     AS 'DIRECTORY/funcs', 't_starts_with'
+     LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex b918c51ecf8cb691
+@2dbf2093e72d9e94 sql 100 xfunc.sgml:2944
+SELECT name, c_overpaid(emp, 1500) AS overpaid
+    FROM emp
+    WHERE name = 'Bill' OR name = 'Sam';
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 09510e117d24e631
+@cfc4041b4e377a57 sql 118 xfunc.sgml:3005
+CREATE FUNCTION c_overpaid(emp, integer) RETURNS boolean
+    AS 'DIRECTORY/funcs', 'c_overpaid'
+    LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex a3fb2ea2aeac7f18
+@8eb8f2a04ad69392 sql 67 xfunc.sgml:3490
+CREATE TYPE __retcomposite AS (f1 integer, f2 integer, f3 integer);
+=ok
+~by pg
+~stmts CREATE TYPE|0|66
+~lex 9ee80abce7de959b
+@eef9cab303172341 sql 157 xfunc.sgml:3492
+CREATE OR REPLACE FUNCTION retcomposite(integer, integer)
+    RETURNS SETOF __retcomposite
+    AS 'filename', 'retcomposite'
+    LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|156
+~lex 904f10a9d76727e9
+@317f59b2a928b977 sql 207 xfunc.sgml:3499
+CREATE OR REPLACE FUNCTION retcomposite(IN integer, IN integer,
+    OUT f1 integer, OUT f2 integer, OUT f3 integer)
+    RETURNS SETOF record
+    AS 'filename', 'retcomposite'
+    LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|206
+~lex 723267d9493b205b
+@c5d78f71c222d03a sql 120 xfunc.sgml:3592
+CREATE FUNCTION make_array(anyelement) RETURNS anyarray
+    AS 'DIRECTORY/funcs', 'make_array'
+    LANGUAGE C IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex 9be479c93925537a

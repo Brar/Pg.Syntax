@@ -1,0 +1,53 @@
+#pgo v1 source=capture:isolation/fk-deadlock2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@bd265ae167ac3df5 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176190,176191}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f37c9689b85b54cb
+@d4fef989bff24f4a sql 300 control connection top:2
+
+  CREATE TABLE A (
+	AID integer not null,
+	Col1 integer,
+	PRIMARY KEY (AID)
+  );
+
+  CREATE TABLE B (
+	BID integer not null,
+	AID integer not null,
+	Col2 integer,
+	PRIMARY KEY (BID),
+	FOREIGN KEY (AID) REFERENCES A(AID)
+  );
+
+  INSERT INTO A (AID) VALUES (1);
+  INSERT INTO B (BID,AID) VALUES (2,1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|80;CREATE TABLE|85|223;INSERT|228|258;INSERT|262|298
+~lex 6b147e75da5010f1
+@4365f8afcb62ee9d sql 20 control connection top:3
+
+  DROP TABLE a, b;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|18
+~lex a101e72967483098
+@e78c5edf4d7754a1 sql 36 s1 top:2
+UPDATE A SET Col1 = 1 WHERE AID = 1;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex 5f22b649ca20fc1e
+@d724b5e755a94cba sql 36 s1 top:3
+UPDATE B SET Col2 = 1 WHERE BID = 2;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex e8bbda07cfec470d

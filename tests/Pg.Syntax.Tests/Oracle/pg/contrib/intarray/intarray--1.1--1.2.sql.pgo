@@ -1,0 +1,453 @@
+#pgo v1 source=pg:contrib/intarray/intarray--1.1--1.2.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@75554ada5afab6b9 sql 5448 intarray--1.1--1.2.sql:1 script
+/* contrib/intarray/intarray--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('g_int_consistent(internal,_int4,int4,oid,internal)', '{internal,_int4,int2,oid,internal}'),
+('g_intbig_consistent(internal,internal,int4,oid,internal)', '{internal,_int4,int2,oid,internal}'),
+('g_intbig_same(internal,internal,internal)', '{SCH.intbig_gkey,SCH.intbig_gkey,internal}'),
+('ginint4_queryextract(internal,internal,int2,internal,internal,internal,internal)', '{_int4,internal,int2,internal,internal,internal,internal}'),
+('ginint4_consistent(internal,int2,internal,int4,internal,internal,internal,internal)', '{internal,int2,_int4,int4,internal,internal,internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.intbig_gkey')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.g_intbig_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION bqarr_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION bqarr_out(query_int) PARALLEL SAFE;
+ALTER FUNCTION querytree(query_int) PARALLEL SAFE;
+ALTER FUNCTION boolop(_int4, query_int) PARALLEL SAFE;
+ALTER FUNCTION rboolop(query_int, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_matchsel(internal, oid, internal, integer) PARALLEL SAFE;
+ALTER FUNCTION _int_contains(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_contained(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_overlap(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_same(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_different(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_union(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_inter(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION _int_overlap_sel(internal, oid, internal, integer) PARALLEL SAFE;
+ALTER FUNCTION _int_contains_sel(internal, oid, internal, integer) PARALLEL SAFE;
+ALTER FUNCTION _int_contained_sel(internal, oid, internal, integer) PARALLEL SAFE;
+ALTER FUNCTION _int_overlap_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+ALTER FUNCTION _int_contains_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+ALTER FUNCTION _int_contained_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+ALTER FUNCTION intset(int4) PARALLEL SAFE;
+ALTER FUNCTION icount(_int4) PARALLEL SAFE;
+ALTER FUNCTION sort(_int4, text) PARALLEL SAFE;
+ALTER FUNCTION sort(_int4) PARALLEL SAFE;
+ALTER FUNCTION sort_asc(_int4) PARALLEL SAFE;
+ALTER FUNCTION sort_desc(_int4) PARALLEL SAFE;
+ALTER FUNCTION uniq(_int4) PARALLEL SAFE;
+ALTER FUNCTION idx(_int4, int4) PARALLEL SAFE;
+ALTER FUNCTION subarray(_int4, int4, int4) PARALLEL SAFE;
+ALTER FUNCTION subarray(_int4, int4) PARALLEL SAFE;
+ALTER FUNCTION intarray_push_elem(_int4, int4) PARALLEL SAFE;
+ALTER FUNCTION intarray_push_array(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION intarray_del_elem(_int4, int4) PARALLEL SAFE;
+ALTER FUNCTION intset_union_elem(_int4, int4) PARALLEL SAFE;
+ALTER FUNCTION intset_subtract(_int4, _int4) PARALLEL SAFE;
+ALTER FUNCTION g_int_consistent(internal, _int4, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_int_same(_int4, _int4, internal) PARALLEL SAFE;
+ALTER FUNCTION _intbig_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION _intbig_out(intbig_gkey) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_consistent(internal, _int4, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_intbig_same(intbig_gkey, intbig_gkey, internal) PARALLEL SAFE;
+ALTER FUNCTION ginint4_queryextract(_int4, internal, int2, internal, internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ginint4_consistent(internal, int2, _int4, int4, internal, internal, internal, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|393|2089;ALTER FUNCTION|2092|2138;ALTER FUNCTION|2140|2189;ALTER FUNCTION|2191|2240;ALTER FUNCTION|2242|2295;ALTER FUNCTION|2297|2351;ALTER FUNCTION|2353|2429;ALTER FUNCTION|2431|2487;ALTER FUNCTION|2489|2546;ALTER FUNCTION|2548|2603;ALTER FUNCTION|2605|2657;ALTER FUNCTION|2659|2716;ALTER FUNCTION|2718|2771;ALTER FUNCTION|2773|2826;ALTER FUNCTION|2828|2907;ALTER FUNCTION|2909|2989;ALTER FUNCTION|2991|3072;ALTER FUNCTION|3074|3168;ALTER FUNCTION|3170|3265;ALTER FUNCTION|3267|3363;ALTER FUNCTION|3365|3406;ALTER FUNCTION|3408|3450;ALTER FUNCTION|3452|3498;ALTER FUNCTION|3500|3540;ALTER FUNCTION|3542|3586;ALTER FUNCTION|3588|3633;ALTER FUNCTION|3635|3675;ALTER FUNCTION|3677|3722;ALTER FUNCTION|3724|3780;ALTER FUNCTION|3782|3832;ALTER FUNCTION|3834|3894;ALTER FUNCTION|3896|3958;ALTER FUNCTION|3960|4019;ALTER FUNCTION|4021|4080;ALTER FUNCTION|4082|4140;ALTER FUNCTION|4142|4229;ALTER FUNCTION|4231|4284;ALTER FUNCTION|4286|4341;ALTER FUNCTION|4343|4415;ALTER FUNCTION|4417|4481;ALTER FUNCTION|4483|4543;ALTER FUNCTION|4545|4608;ALTER FUNCTION|4610|4658;ALTER FUNCTION|4660|4713;ALTER FUNCTION|4715|4805;ALTER FUNCTION|4807|4863;ALTER FUNCTION|4865|4923;ALTER FUNCTION|4925|5000;ALTER FUNCTION|5002|5069;ALTER FUNCTION|5071|5134;ALTER FUNCTION|5136|5214;ALTER FUNCTION|5216|5328;ALTER FUNCTION|5330|5446
+~lex e63ff6c322da41a0
+@37777ee27c06c21e sql 1697 intarray--1.1--1.2.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('g_int_consistent(internal,_int4,int4,oid,internal)', '{internal,_int4,int2,oid,internal}'),
+('g_intbig_consistent(internal,internal,int4,oid,internal)', '{internal,_int4,int2,oid,internal}'),
+('g_intbig_same(internal,internal,internal)', '{SCH.intbig_gkey,SCH.intbig_gkey,internal}'),
+('ginint4_queryextract(internal,internal,int2,internal,internal,internal,internal)', '{_int4,internal,int2,internal,internal,internal,internal}'),
+('ginint4_consistent(internal,int2,internal,int4,internal,internal,internal,internal)', '{internal,int2,_int4,int4,internal,internal,internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.intbig_gkey')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure(my_schema || '.g_intbig_union(internal,internal)');
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1696
+~lex 2c942a3cb11502e2
+@3d672257581028fe sql 47 intarray--1.1--1.2.sql:43
+ALTER FUNCTION bqarr_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex dc85b49e5e6b7c3c
+@43741278866b0a89 sql 50 intarray--1.1--1.2.sql:44
+ALTER FUNCTION bqarr_out(query_int) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 80718bc70647a600
+@ffe2aa4a82935621 sql 50 intarray--1.1--1.2.sql:45
+ALTER FUNCTION querytree(query_int) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex aa5ade49604a4df2
+@19ec66d7d75b18bb sql 54 intarray--1.1--1.2.sql:46
+ALTER FUNCTION boolop(_int4, query_int) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex dc2833ad5b54cdf0
+@9bc6ce2cee34120e sql 55 intarray--1.1--1.2.sql:47
+ALTER FUNCTION rboolop(query_int, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 97a8eef0cbf949cb
+@46170a11e99bb540 sql 77 intarray--1.1--1.2.sql:48
+ALTER FUNCTION _int_matchsel(internal, oid, internal, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|76
+~lex 755cea32451ceb98
+@f361faaa303d22ff sql 57 intarray--1.1--1.2.sql:49
+ALTER FUNCTION _int_contains(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 08d3a493684886e1
+@a17aec80951b4e05 sql 58 intarray--1.1--1.2.sql:50
+ALTER FUNCTION _int_contained(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex c64e60ccfba36fec
+@38f2fe9d1d6e1433 sql 56 intarray--1.1--1.2.sql:51
+ALTER FUNCTION _int_overlap(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 72bcf9721ff6c759
+@8e584cb1320c03d5 sql 53 intarray--1.1--1.2.sql:52
+ALTER FUNCTION _int_same(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 320cb96bfce681d2
+@cf992a79dfe5dfe7 sql 58 intarray--1.1--1.2.sql:53
+ALTER FUNCTION _int_different(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex eda6c5e4fa4c5ae2
+@d35d37bec96e634d sql 54 intarray--1.1--1.2.sql:54
+ALTER FUNCTION _int_union(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 4959abf9dddf729c
+@0b52afec6829a847 sql 54 intarray--1.1--1.2.sql:55
+ALTER FUNCTION _int_inter(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 550edf9feced3863
+@30779c09a5a1b7f3 sql 80 intarray--1.1--1.2.sql:56
+ALTER FUNCTION _int_overlap_sel(internal, oid, internal, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|79
+~lex 10292a1bf87c551d
+@2e133a009af0d684 sql 81 intarray--1.1--1.2.sql:57
+ALTER FUNCTION _int_contains_sel(internal, oid, internal, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|80
+~lex 93520e31ff004f47
+@bc99b6e5ea9e2549 sql 82 intarray--1.1--1.2.sql:58
+ALTER FUNCTION _int_contained_sel(internal, oid, internal, integer) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|81
+~lex ced5ade52de6cf78
+@839d6e395bdc9f97 sql 95 intarray--1.1--1.2.sql:59
+ALTER FUNCTION _int_overlap_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|94
+~lex 65afc6864b9a2bd4
+@8d3b4427a886fb9a sql 96 intarray--1.1--1.2.sql:60
+ALTER FUNCTION _int_contains_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|95
+~lex ac9f4684bbd41169
+@cd3097b8cad2f4e3 sql 97 intarray--1.1--1.2.sql:61
+ALTER FUNCTION _int_contained_joinsel(internal, oid, internal, smallint, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|96
+~lex 5cd4ece2200fecdc
+@4bdf71390f924e29 sql 42 intarray--1.1--1.2.sql:62
+ALTER FUNCTION intset(int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex 607b3ab9bcf2ef5f
+@aa26c109bfcfbf51 sql 43 intarray--1.1--1.2.sql:63
+ALTER FUNCTION icount(_int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex a4d63aa0ba72f2bb
+@99473cf2efa49f41 sql 47 intarray--1.1--1.2.sql:64
+ALTER FUNCTION sort(_int4, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex d108c7bdc0dfdf5b
+@2327db2fe1325ea1 sql 41 intarray--1.1--1.2.sql:65
+ALTER FUNCTION sort(_int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|40
+~lex 94ac72d3a747998d
+@abd224c74129dc54 sql 45 intarray--1.1--1.2.sql:66
+ALTER FUNCTION sort_asc(_int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex 812ee477131f1277
+@b7bf76ede0d43ee9 sql 46 intarray--1.1--1.2.sql:67
+ALTER FUNCTION sort_desc(_int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 397a5c8c276e53dd
+@4d4f096b0b561b76 sql 41 intarray--1.1--1.2.sql:68
+ALTER FUNCTION uniq(_int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|40
+~lex 20b3cf30c369127c
+@4438b44beafc8fde sql 46 intarray--1.1--1.2.sql:69
+ALTER FUNCTION idx(_int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex 5763b7a913cd4ab0
+@3771a44d5a5e7e53 sql 57 intarray--1.1--1.2.sql:70
+ALTER FUNCTION subarray(_int4, int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 147baaa4fd1d93d7
+@9aee0fce2c4bbe01 sql 51 intarray--1.1--1.2.sql:71
+ALTER FUNCTION subarray(_int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex 1aa8ffc31981752d
+@d9dabc0c0242e327 sql 61 intarray--1.1--1.2.sql:72
+ALTER FUNCTION intarray_push_elem(_int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex e46094eb2b5d972f
+@08f12d5f463ce5e2 sql 63 intarray--1.1--1.2.sql:73
+ALTER FUNCTION intarray_push_array(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex 75ad701fcc3c6093
+@2f9933f448705caf sql 60 intarray--1.1--1.2.sql:74
+ALTER FUNCTION intarray_del_elem(_int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex 4ab35b2216721e03
+@4d6a38df470beeaa sql 60 intarray--1.1--1.2.sql:75
+ALTER FUNCTION intset_union_elem(_int4, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex cca4869c0da1e96b
+@f7a532fd186199e1 sql 59 intarray--1.1--1.2.sql:76
+ALTER FUNCTION intset_subtract(_int4, _int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 468490ee27457c97
+@d48fab238ba6bd00 sql 88 intarray--1.1--1.2.sql:77
+ALTER FUNCTION g_int_consistent(internal, _int4, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|87
+~lex 13b0a4c6dcd11817
+@3775219ffa6ff043 sql 54 intarray--1.1--1.2.sql:78
+ALTER FUNCTION g_int_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 73c61e61e2ba62cc
+@0edb9a51ded23f2c sql 56 intarray--1.1--1.2.sql:79
+ALTER FUNCTION g_int_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 42fe72ca6fa5c608
+@0fe8342fba5a7072 sql 73 intarray--1.1--1.2.sql:80
+ALTER FUNCTION g_int_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|72
+~lex 8fd3db9cacf21a18
+@99f82d75b022c537 sql 65 intarray--1.1--1.2.sql:81
+ALTER FUNCTION g_int_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex ed9aaa3af287fc6d
+@6234b2559d472081 sql 61 intarray--1.1--1.2.sql:82
+ALTER FUNCTION g_int_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|60
+~lex cdb2ef3d6a06cc50
+@8494feeb2b9de115 sql 64 intarray--1.1--1.2.sql:83
+ALTER FUNCTION g_int_same(_int4, _int4, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 48d71209b21138c3
+@d96c140ce9a9167c sql 49 intarray--1.1--1.2.sql:84
+ALTER FUNCTION _intbig_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex be9d66b15d69f66e
+@567763adc24dd636 sql 54 intarray--1.1--1.2.sql:85
+ALTER FUNCTION _intbig_out(intbig_gkey) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex cbdf1762419c305f
+@64c740c7b4aa8934 sql 91 intarray--1.1--1.2.sql:86
+ALTER FUNCTION g_intbig_consistent(internal, _int4, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|90
+~lex 47dffe155572d79b
+@ff47d7254b651e65 sql 57 intarray--1.1--1.2.sql:87
+ALTER FUNCTION g_intbig_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 819012e223adedaa
+@44ca713e3393a0a1 sql 59 intarray--1.1--1.2.sql:88
+ALTER FUNCTION g_intbig_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 223f62ed2899c970
+@f895d5c9948a072a sql 76 intarray--1.1--1.2.sql:89
+ALTER FUNCTION g_intbig_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|75
+~lex e21b7affe05ed480
+@dd3145b758a20ae8 sql 68 intarray--1.1--1.2.sql:90
+ALTER FUNCTION g_intbig_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|67
+~lex 06aedc94fc4aa1ae
+@fb99e80ef05e039c sql 64 intarray--1.1--1.2.sql:91
+ALTER FUNCTION g_intbig_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|63
+~lex 6394041ea8c41d4b
+@fb78b05feeea5e34 sql 79 intarray--1.1--1.2.sql:92
+ALTER FUNCTION g_intbig_same(intbig_gkey, intbig_gkey, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|78
+~lex d801ff3ac9a383a3
+@cb3921ad67cbdfdc sql 113 intarray--1.1--1.2.sql:93
+ALTER FUNCTION ginint4_queryextract(_int4, internal, int2, internal, internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|112
+~lex c078bb3c1e83e202
+@786d4f78ca982d3a sql 117 intarray--1.1--1.2.sql:94
+ALTER FUNCTION ginint4_consistent(internal, int2, _int4, int4, internal, internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|116
+~lex bb298d835ac0a305

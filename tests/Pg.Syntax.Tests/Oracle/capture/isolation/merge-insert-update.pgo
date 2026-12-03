@@ -1,0 +1,56 @@
+#pgo v1 source=capture:isolation/merge-insert-update
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@46548ac53e2742c7 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176397,176398}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 518297e0e873a52d
+@9cbe4ac09db36f8b sql 56 control connection top:2
+
+  CREATE TABLE target (key int primary key, val text);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|54
+~lex a07a3c946ec791da
+@b026795821395893 sql 22 control connection top:3
+
+  DROP TABLE target;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20
+~lex 8e0b9725ec93fae1
+@452c4ded965781a4 sql 196 s1 top:2
+MERGE INTO target t USING (SELECT 1 as key, 'merge1' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN UPDATE set val = t.val || ' updated by merge1';
+=ok
+~by pg
+~stmts MERGE|0|195
+~lex 2e1c495c1cc7af83
+@a855a96a93c94d64 sql 41 s1 top:8
+INSERT INTO target VALUES (1, 'insert1');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 052d511b67ba7d75
+@3c07252785b43edb sql 33 s1 top:17
+DELETE FROM target WHERE key = 1;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 31ea830f77236df1
+@1b33439371c5d193 sql 196 s2 top:5
+MERGE INTO target t USING (SELECT 1 as key, 'merge2' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN UPDATE set val = t.val || ' updated by merge2';
+=ok
+~by pg
+~stmts MERGE|0|195
+~lex 3f36281466401b8e
+@9e498040551be676 sql 145 s2 top:29
+MERGE INTO target t USING (SELECT 1 as key, 'merge2' as val) s ON s.key = t.key WHEN MATCHED THEN UPDATE set val = t.val || ' updated by merge2';
+=ok
+~by pg
+~stmts MERGE|0|144
+~lex d690006e452282a7

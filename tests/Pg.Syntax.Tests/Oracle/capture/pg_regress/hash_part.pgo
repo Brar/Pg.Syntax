@@ -1,0 +1,195 @@
+#pgo v1 source=capture:pg_regress/hash_part
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cef5322d5374e842 sql 110 top:1
+CREATE TABLE mchash (a int, b text, c jsonb)
+  PARTITION BY HASH (a part_test_int4_ops, b part_test_text_ops);
+=ok
+~by pg
+~stmts CREATE TABLE|0|109
+~lex 7d5b483d26e258f6
+@231ba74b0c5c51c4 sql 84 top:2
+CREATE TABLE mchash1
+  PARTITION OF mchash FOR VALUES WITH (MODULUS 4, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex cb5e3eb728f6f2b0
+@232340f41cf658bf sql 47 top:3
+SELECT satisfies_hash_partition(0, 4, 0, NULL);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2fad76ef62f187fe
+@bb2d59e449bb56c8 sql 63 top:4
+SELECT satisfies_hash_partition('tenk1'::regclass, 4, 0, NULL);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 7448d2c60c537afe
+@6a63ca563d44989d sql 65 top:5
+SELECT satisfies_hash_partition('mchash1'::regclass, 4, 0, NULL);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex f00d38db19313ca6
+@a4c5a6602d765379 sql 64 top:6
+SELECT satisfies_hash_partition('mchash'::regclass, 0, 0, NULL);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 339173e1aef0f50a
+@28f4581c985192b1 sql 65 top:7
+SELECT satisfies_hash_partition('mchash'::regclass, 1, -1, NULL);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a20e5ae1bc3ea408
+@a83004df7fe045f3 sql 64 top:8
+SELECT satisfies_hash_partition('mchash'::regclass, 1, 1, NULL);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 09219ac2460d9988
+@c9b914f91aabcfd8 sql 67 top:9
+SELECT satisfies_hash_partition('mchash'::regclass, NULL, 0, NULL);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex ff22eb89e00388c8
+@796fe4cebef6690c sql 67 top:10
+SELECT satisfies_hash_partition('mchash'::regclass, 4, NULL, NULL);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 4b2d4e7ef7a7b0b3
+@b85cf0825d32af3d sql 80 top:11
+SELECT satisfies_hash_partition('mchash'::regclass, 4, 0, VARIADIC NULL::int[]);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 40675d754372f24d
+@4bd474860937ca64 sql 93 top:12
+SELECT satisfies_hash_partition('mchash'::regclass, 4, 0, NULL::int, NULL::text, NULL::json);
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex b1f91fb6f0738c23
+@f6d0448202d49f21 sql 69 top:13
+SELECT satisfies_hash_partition('mchash'::regclass, 3, 1, NULL::int);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f57b5bd39dfa8208
+@b45c86b9945f7f86 sql 80 top:14
+SELECT satisfies_hash_partition('mchash'::regclass, 2, 1, NULL::int, NULL::int);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 38c4bd65801564f5
+@63733c61bdf28af6 sql 71 top:15
+SELECT satisfies_hash_partition('mchash'::regclass, 4, 0, 0, ''::text);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 18df8e7858842aac
+@69d6375ec73e3271 sql 50 nested:17
+
+    select length(coalesce(value, ''))::int8
+    
+=ok
+~by pg
+~stmts SELECT|5|50
+~lex 9c6b20b5be28f554
+@48899e7d38181d78 sql 71 top:18
+SELECT satisfies_hash_partition('mchash'::regclass, 4, 0, 2, ''::text);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 83cbc91404ec8257
+@b9eb2013395ac3a8 sql 94 top:19
+SELECT satisfies_hash_partition('mchash'::regclass, 2, 1,
+								variadic array[1,2]::int[]);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 66f2a9d1739c13a7
+@349a5818ac19cff5 sql 112 top:20
+CREATE TABLE mcinthash (a int, b int, c jsonb)
+  PARTITION BY HASH (a part_test_int4_ops, b part_test_int4_ops);
+=ok
+~by pg
+~stmts CREATE TABLE|0|111
+~lex ac5c36c4ffdc415a
+@de0e176cc0a929ca sql 91 top:21
+SELECT satisfies_hash_partition('mcinthash'::regclass, 4, 0,
+								variadic array[0, 0]);
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 4cf2a4741a199db9
+@f31b71532e860d83 sql 91 top:22
+SELECT satisfies_hash_partition('mcinthash'::regclass, 4, 0,
+								variadic array[0, 1]);
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex b8ec885af6d09a58
+@839bbaa02133faa9 sql 94 top:23
+SELECT satisfies_hash_partition('mcinthash'::regclass, 4, 0,
+								variadic array[]::int[]);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 5bf8e57309f992fb
+@754184473a5b755b sql 99 top:24
+SELECT satisfies_hash_partition('mcinthash'::regclass, 4, 0,
+								variadic array[now(), now()]);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex c18d27afb321e32f
+@6deb447fea1ae706 sql 55 top:25
+create table text_hashp (a text) partition by hash (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex b4aae1c613a201c1
+@653ce90addd2efee sql 90 top:26
+create table text_hashp0 partition of text_hashp for values with (modulus 2, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex ad748bb5b9368bf2
+@94247b9b27dd8b53 sql 90 top:27
+create table text_hashp1 partition of text_hashp for values with (modulus 2, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 668d31195bdc84b9
+@8ccced6461846164 sql 163 top:28
+select satisfies_hash_partition('text_hashp'::regclass, 2, 0, 'xxx'::text) OR
+	   satisfies_hash_partition('text_hashp'::regclass, 2, 1, 'xxx'::text) AS satisfies;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 58d3bbe2ac4aca87
+@0ecca84dc765cfb7 sql 18 top:29
+DROP TABLE mchash;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex fe0ce415497c9a57
+@0b79146477df1f1c sql 21 top:30
+DROP TABLE mcinthash;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 5b1bec34d3beea6d
+@4ee1c6fbcbdf02dc sql 22 top:31
+DROP TABLE text_hashp;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 534e571c8ac7db15

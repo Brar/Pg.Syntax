@@ -1,0 +1,518 @@
+#pgo v1 source=capture:pg_regress/pg_buffercache
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8268bb99593b0358 sql 32 top:1
+CREATE EXTENSION pg_buffercache;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|31
+~lex 993cf04aedf9bcea
+@e395b09ffbe52291 sql 733 nested:2
+/* contrib/pg_buffercache/pg_buffercache--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Register the function.
+CREATE FUNCTION pg_buffercache_pages()
+RETURNS SETOF RECORD
+AS '$libdir/pg_buffercache', 'pg_buffercache_pages'
+LANGUAGE C PARALLEL SAFE;
+
+-- Create a view for convenient access.
+CREATE VIEW pg_buffercache AS
+	SELECT P.* FROM pg_buffercache_pages() AS P
+	(bufferid integer, relfilenode oid, reltablespace oid, reldatabase oid,
+	 relforknumber int2, relblocknumber int8, isdirty bool, usagecount int2,
+	 pinning_backends int4);
+
+-- Don't want these to be available to public.
+REVOKE ALL ON FUNCTION pg_buffercache_pages() FROM PUBLIC;
+REVOKE ALL ON pg_buffercache FROM PUBLIC;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|157|293;CREATE VIEW|336|582;REVOKE|632|689;REVOKE|691|731
+~lex 2c9aa20b0f2411b4
+@d4b143c7ce974eb1 sql 245 nested:3
+/* contrib/pg_buffercache/pg_buffercache--1.2--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+GRANT EXECUTE ON FUNCTION pg_buffercache_pages() TO pg_monitor;
+GRANT SELECT ON pg_buffercache TO pg_monitor;
+
+=ok
+~by pg
+~stmts GRANT|135|197;GRANT|199|243
+~lex a955866f5f694125
+@64ff7e92846ff3a0 sql 952 nested:4
+/* contrib/pg_buffercache/pg_buffercache--1.3--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION pg_buffercache_summary(
+    OUT buffers_used int4,
+    OUT buffers_unused int4,
+    OUT buffers_dirty int4,
+    OUT buffers_pinned int4,
+    OUT usagecount_avg float8)
+AS '$libdir/pg_buffercache', 'pg_buffercache_summary'
+LANGUAGE C PARALLEL SAFE;
+
+CREATE FUNCTION pg_buffercache_usage_counts(
+    OUT usage_count int4,
+    OUT buffers int4,
+    OUT dirty int4,
+    OUT pinned int4)
+RETURNS SETOF record
+AS '$libdir/pg_buffercache', 'pg_buffercache_usage_counts'
+LANGUAGE C PARALLEL SAFE;
+
+-- Don't want these to be available to public.
+REVOKE ALL ON FUNCTION pg_buffercache_summary() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pg_buffercache_summary() TO pg_monitor;
+REVOKE ALL ON FUNCTION pg_buffercache_usage_counts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pg_buffercache_usage_counts() TO pg_monitor;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|135|397;CREATE FUNCTION|400|638;REVOKE|688|747;GRANT|749|813;REVOKE|815|879;GRANT|881|950
+~lex b155d1d42c88403e
+@19c3dec553211372 sql 154 nested:5
+
+
+CREATE FUNCTION pg_buffercache_evict(IN int)
+RETURNS bool
+AS '$libdir/pg_buffercache', 'pg_buffercache_evict'
+LANGUAGE C PARALLEL SAFE VOLATILE STRICT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|2|152
+~lex f302f2a723b3405c
+@e98033bf16eaa18f sql 1529 nested:6
+/* contrib/pg_buffercache/pg_buffercache--1.5--1.6.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Register the new functions.
+CREATE OR REPLACE FUNCTION pg_buffercache_numa_pages()
+RETURNS SETOF RECORD
+AS '$libdir/pg_buffercache', 'pg_buffercache_numa_pages'
+LANGUAGE C PARALLEL SAFE;
+
+-- Create a view for convenient access.
+CREATE VIEW pg_buffercache_numa AS
+	SELECT P.* FROM pg_buffercache_numa_pages() AS P
+	(bufferid integer, os_page_num bigint, numa_node integer);
+
+-- Don't want these to be available to public.
+REVOKE ALL ON FUNCTION pg_buffercache_numa_pages() FROM PUBLIC;
+REVOKE ALL ON pg_buffercache_numa FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION pg_buffercache_numa_pages() TO pg_monitor;
+GRANT SELECT ON pg_buffercache_numa TO pg_monitor;
+
+
+DROP FUNCTION pg_buffercache_evict(integer);
+CREATE FUNCTION pg_buffercache_evict(
+    IN int,
+    OUT buffer_evicted boolean,
+    OUT buffer_flushed boolean)
+AS '$libdir/pg_buffercache', 'pg_buffercache_evict'
+LANGUAGE C PARALLEL SAFE VOLATILE STRICT;
+
+CREATE FUNCTION pg_buffercache_evict_relation(
+    IN regclass,
+    OUT buffers_evicted int4,
+    OUT buffers_flushed int4,
+    OUT buffers_skipped int4)
+AS '$libdir/pg_buffercache', 'pg_buffercache_evict_relation'
+LANGUAGE C PARALLEL SAFE VOLATILE STRICT;
+
+CREATE FUNCTION pg_buffercache_evict_all(
+    OUT buffers_evicted int4,
+    OUT buffers_flushed int4,
+    OUT buffers_skipped int4)
+AS '$libdir/pg_buffercache', 'pg_buffercache_evict_all'
+LANGUAGE C PARALLEL SAFE VOLATILE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|167|324;CREATE VIEW|367|510;REVOKE|560|622;REVOKE|624|669;GRANT|672|739;GRANT|741|790;DROP FUNCTION|794|837;CREATE FUNCTION|839|1045;CREATE FUNCTION|1048|1303;CREATE FUNCTION|1306|1527
+~lex 0e1aaba7b1819e6a
+@a4f5e45644dc41db sql 1963 nested:7
+/* contrib/pg_buffercache/pg_buffercache--1.6--1.7.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Function to retrieve information about OS pages, with optional NUMA
+-- information.
+CREATE FUNCTION pg_buffercache_os_pages(IN include_numa boolean,
+    OUT bufferid integer,
+    OUT os_page_num bigint,
+    OUT numa_node integer)
+RETURNS SETOF record
+AS '$libdir/pg_buffercache', 'pg_buffercache_os_pages'
+LANGUAGE C PARALLEL SAFE;
+
+-- View for OS page information, without NUMA.
+CREATE VIEW pg_buffercache_os_pages AS
+    SELECT bufferid, os_page_num
+    FROM pg_buffercache_os_pages(false);
+
+-- Re-create view for OS page information, with NUMA.
+DROP VIEW pg_buffercache_numa;
+CREATE VIEW pg_buffercache_numa AS
+    SELECT bufferid, os_page_num, numa_node
+    FROM pg_buffercache_os_pages(true);
+
+REVOKE ALL ON FUNCTION pg_buffercache_os_pages(boolean) FROM PUBLIC;
+REVOKE ALL ON pg_buffercache_os_pages FROM PUBLIC;
+REVOKE ALL ON pg_buffercache_numa FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION pg_buffercache_os_pages(boolean) TO pg_monitor;
+GRANT SELECT ON pg_buffercache_os_pages TO pg_monitor;
+GRANT SELECT ON pg_buffercache_numa TO pg_monitor;
+
+-- Functions to mark buffers as dirty.
+CREATE FUNCTION pg_buffercache_mark_dirty(
+    IN int,
+    OUT buffer_dirtied boolean,
+    OUT buffer_already_dirty boolean)
+AS '$libdir/pg_buffercache', 'pg_buffercache_mark_dirty'
+LANGUAGE C PARALLEL SAFE VOLATILE STRICT;
+
+CREATE FUNCTION pg_buffercache_mark_dirty_relation(
+    IN regclass,
+    OUT buffers_dirtied int4,
+    OUT buffers_already_dirty int4,
+    OUT buffers_skipped int4)
+AS '$libdir/pg_buffercache', 'pg_buffercache_mark_dirty_relation'
+LANGUAGE C PARALLEL SAFE VOLATILE STRICT;
+
+CREATE FUNCTION pg_buffercache_mark_dirty_all(
+    OUT buffers_dirtied int4,
+    OUT buffers_already_dirty int4,
+    OUT buffers_skipped int4)
+AS '$libdir/pg_buffercache', 'pg_buffercache_mark_dirty_all'
+LANGUAGE C PARALLEL SAFE VOLATILE;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|222|468;CREATE VIEW|518|629;DROP VIEW|686|715;CREATE VIEW|717|834;REVOKE|837|904;REVOKE|906|955;REVOKE|957|1002;GRANT|1005|1077;GRANT|1079|1132;GRANT|1134|1183;CREATE FUNCTION|1225|1447;CREATE FUNCTION|1450|1721;CREATE FUNCTION|1724|1961
+~lex 257ae8d7246b4167
+@5fd25c932168436c sql 148 top:8
+select count(*) = (select setting::bigint
+                   from pg_settings
+                   where name = 'shared_buffers')
+from pg_buffercache;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 834bb1c5bce0636d
+@416fb79da2214d49 sql 160 top:9
+select count(*) >= (select setting::bigint
+                    from pg_settings
+                    where name = 'shared_buffers')
+from pg_buffercache_os_pages;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 9f90a2f3c76dad08
+@025eac8fcdb3ac7e sql 150 top:10
+select buffers_used + buffers_unused > 0,
+        buffers_dirty <= buffers_used,
+        buffers_pinned <= buffers_used
+from pg_buffercache_summary();
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex eafa26d49ceeb5b7
+@802801ce611b1257 sql 74 top:11
+SELECT count(*) > 0 FROM pg_buffercache_usage_counts() WHERE buffers >= 0;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 2ffa5789dab20d7d
+@cfc702b3366f1734 sql 27 top:12
+SET ROLE pg_database_owner;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 74f96ee693013995
+@1e644525bcca7053 sql 29 top:13
+SELECT * FROM pg_buffercache;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 8467085407078da4
+@2fcd6874c21696a7 sql 38 top:14
+SELECT * FROM pg_buffercache_os_pages;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ce33c2b9b85cbee0
+@ee7e635d098a8603 sql 54 top:15
+SELECT * FROM pg_buffercache_pages() AS p (wrong int);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex d3f15f930a574393
+@d21187fdf52c6ccf sql 39 top:16
+SELECT * FROM pg_buffercache_summary();
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 316d978426b6b178
+@a6edae7a55ba9043 sql 44 top:17
+SELECT * FROM pg_buffercache_usage_counts();
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 612c5d99c9144888
+@a841a29d7388d220 sql 11 top:18
+RESET role;
+=ok
+~by pg
+~stmts RESET|0|10
+~lex 98981962f400c9da
+@580750660f184856 sql 20 top:19
+SET ROLE pg_monitor;
+=ok
+~by pg
+~stmts SET|0|19
+~lex 99cc04c06729b353
+@923fcadbbc53552f sql 40 top:20
+SELECT count(*) > 0 FROM pg_buffercache;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f6a833b57fe9fc81
+@cd64531ed33bb4d5 sql 49 top:21
+SELECT count(*) > 0 FROM pg_buffercache_os_pages;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 929860b3d2734e58
+@151a684b54e40085 sql 71 top:22
+SELECT buffers_used + buffers_unused > 0 FROM pg_buffercache_summary();
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5bcd33d94b6c99e6
+@840d531a2e1d4fdf sql 55 top:23
+SELECT count(*) > 0 FROM pg_buffercache_usage_counts();
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex e91f2877cfa6c338
+@64186338227982df sql 209 top:24
+SELECT *
+FROM pg_buffercache_pages() AS p
+	(bufferid integer, relfilenode oid, reltablespace oid, reldatabase oid,
+	 relforknumber smallint, relblocknumber bigint, isdirty text,
+	 usagecount smallint)
+LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 6fe9a814c3840c1b
+@6e390ba78ed48411 sql 39 top:26
+CREATE ROLE regress_buffercache_normal;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex e97612590d683818
+@4f7cfc0c99340272 sql 36 top:27
+SET ROLE regress_buffercache_normal;
+=ok
+~by pg
+~stmts SET|0|35
+~lex 3193df3701e8fea4
+@bc3fc0eec1a1008f sql 38 top:28
+SELECT * FROM pg_buffercache_evict(1);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 239f97d32296acda
+@f8b7f59311180539 sql 47 top:29
+SELECT * FROM pg_buffercache_evict_relation(1);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 730062613498b0a5
+@ac0b84ee4fa38a1a sql 41 top:30
+SELECT * FROM pg_buffercache_evict_all();
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 0f4e3a683f39b1e9
+@be6fd37e32292ae5 sql 43 top:31
+SELECT * FROM pg_buffercache_mark_dirty(1);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1d0fd4809474e160
+@6e5b210cbbab3d40 sql 52 top:32
+SELECT * FROM pg_buffercache_mark_dirty_relation(1);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 8051e25043a3170e
+@bd6cd05176fa44a0 sql 46 top:33
+SELECT * FROM pg_buffercache_mark_dirty_all();
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3725faf26ae548e7
+@5e62b7a00627f3b4 sql 41 top:35
+SELECT * FROM pg_buffercache_evict(NULL);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 6f04b7be6f6f97b9
+@b3039be84f393bed sql 50 top:36
+SELECT * FROM pg_buffercache_evict_relation(NULL);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex cace601c7c52841d
+@1872ce19e2e03bac sql 46 top:37
+SELECT * FROM pg_buffercache_mark_dirty(NULL);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0da29263e85fb881
+@3d03bfe363cbc71c sql 55 top:38
+SELECT * FROM pg_buffercache_mark_dirty_relation(NULL);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a3a4f0eafb842273
+@6d2f7ccbd34e8a0b sql 30 top:39
+SELECT 2147483647 max_buffers 
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex fe84fba7cdf44d34
+@5a7ed9803bba1da9 sql 39 top:40
+SELECT * FROM pg_buffercache_evict(-1);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex b946485501b9c7a2
+@9942dbfb3cb207eb sql 38 top:41
+SELECT * FROM pg_buffercache_evict(0);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex a515e870ed15a11e
+@de69ba55b059ccc8 sql 47 top:42
+SELECT * FROM pg_buffercache_evict(2147483647);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex d4dd64f903f677c0
+@06a7041f22fe85c2 sql 44 top:43
+SELECT * FROM pg_buffercache_mark_dirty(-1);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 669f3cfa626bd5de
+@e9f0fa88d71d4018 sql 43 top:44
+SELECT * FROM pg_buffercache_mark_dirty(0);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 87de29cd0257439b
+@115e7d1bd7034dd8 sql 52 top:45
+SELECT * FROM pg_buffercache_mark_dirty(2147483647);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 7e431b24711ce708
+@89eedceff8fff364 sql 40 top:46
+CREATE TEMP TABLE temp_pg_buffercache();
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 52d9110b9c7b6515
+@b83f9764ae812540 sql 67 top:47
+SELECT * FROM pg_buffercache_evict_relation('temp_pg_buffercache');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex fd06842d5b6ab59b
+@b0456d3bd6b4f66d sql 72 top:48
+SELECT * FROM pg_buffercache_mark_dirty_relation('temp_pg_buffercache');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 0399097e3d1cc5da
+@453110c0d066fd81 sql 31 top:49
+DROP TABLE temp_pg_buffercache;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 74dec5ed21792bd8
+@75097648a1798573 sql 63 top:50
+SELECT buffer_evicted IS NOT NULL FROM pg_buffercache_evict(1);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 6cf0819b42b78ab4
+@55173a2eaceaa619 sql 67 top:51
+SELECT buffers_evicted IS NOT NULL FROM pg_buffercache_evict_all();
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 2642543980d83775
+@0d28e70cf4e3b438 sql 37 top:52
+CREATE TABLE shared_pg_buffercache();
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 3184e7df30e2096e
+@3b7c32632538989a sql 95 top:53
+SELECT buffers_evicted IS NOT NULL FROM pg_buffercache_evict_relation('shared_pg_buffercache');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex b8f6096a408a45ee
+@c5c87894b889f84e sql 100 top:54
+SELECT buffers_dirtied IS NOT NULL FROM pg_buffercache_mark_dirty_relation('shared_pg_buffercache');
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 0fe97e8af8fe6da8
+@9167b048e63ba60a sql 33 top:55
+DROP TABLE shared_pg_buffercache;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex dfc62c1f0ecf5b70
+@25c12c6bd2937665 sql 48 top:56
+SELECT pg_buffercache_mark_dirty(1) IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2035f4fe407237d4
+@e3861ff0f1fa6bc8 sql 51 top:57
+SELECT pg_buffercache_mark_dirty_all() IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 17bd2001e4af6612
+@96ce9fb1e9b60bd8 sql 37 top:58
+DROP ROLE regress_buffercache_normal;
+=ok
+~by pg
+~stmts DROP ROLE|0|36
+~lex 32cf97473265470a

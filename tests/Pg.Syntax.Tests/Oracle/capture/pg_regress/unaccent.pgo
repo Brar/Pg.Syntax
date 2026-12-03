@@ -1,0 +1,224 @@
+#pgo v1 source=capture:pg_regress/unaccent
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3d2435dc736eb32f sql 26 top:2
+CREATE EXTENSION unaccent;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|25
+~lex fedd5ccfc8745a8e
+@fe2a64fef39e02b4 sql 852 nested:3
+/* contrib/unaccent/unaccent--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION unaccent(regdictionary, text)
+	RETURNS text
+	AS '$libdir/unaccent', 'unaccent_dict'
+	LANGUAGE C STABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION unaccent(text)
+	RETURNS text
+	AS '$libdir/unaccent', 'unaccent_dict'
+	LANGUAGE C STABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION unaccent_init(internal)
+	RETURNS internal
+	AS '$libdir/unaccent', 'unaccent_init'
+	LANGUAGE C PARALLEL SAFE;
+
+CREATE FUNCTION unaccent_lexize(internal,internal,internal,internal)
+	RETURNS internal
+	AS '$libdir/unaccent', 'unaccent_lexize'
+	LANGUAGE C PARALLEL SAFE;
+
+CREATE TEXT SEARCH TEMPLATE unaccent (
+	INIT = unaccent_init,
+	LEXIZE = unaccent_lexize
+);
+
+CREATE TEXT SEARCH DICTIONARY unaccent (
+	TEMPLATE = unaccent,
+	RULES    = 'unaccent'
+);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|119|258;CREATE FUNCTION|261|385;CREATE FUNCTION|388|511;CREATE FUNCTION|514|668;CREATE TEXT SEARCH TEMPLATE|671|760;CREATE TEXT SEARCH DICTIONARY|763|850
+~lex e8dd85bfde1f39c2
+@fbbc50b04fee9a03 sql 30 top:4
+SET client_encoding TO 'UTF8';
+=ok
+~by pg
+~stmts SET|0|29
+~lex b70a7b011418ead8
+@404c2ccfd7e2860a sql 26 top:5
+SELECT unaccent('foobar');
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex adea2a85f3cc7b65
+@6da97af8bd6a0ab0 sql 28 top:6
+SELECT unaccent('ёлка');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 4ea8d002451a2c07
+@62ff7aa87b2bb63f sql 28 top:7
+SELECT unaccent('ЁЖИК');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 4af43936212b99df
+@8d40ca5f76b57ffb sql 28 top:8
+SELECT unaccent('˃˖˗˜');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 5ae0960b2e8a366f
+@e5e6e14c43990e38 sql 23 top:9
+SELECT unaccent('À');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 2cbc76562dc106cf
+@11cde1fd70ed9b2f sql 26 top:10
+SELECT unaccent('℃℉');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 39bde351bf824599
+@7ca1697be3c23553 sql 23 top:11
+SELECT unaccent('℗');
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 55092deff64dc333
+@ab09ff5c83975e37 sql 23 top:12
+SELECT unaccent('1½');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex c3394171eda4f168
+@57975c219c841db1 sql 23 top:13
+SELECT unaccent('〝');
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex db4432628eb1608a
+@01cdd09735e4b303 sql 38 top:14
+SELECT unaccent('unaccent', 'foobar');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 568b769884f87c0a
+@f428cc76b3f226a7 sql 40 top:15
+SELECT unaccent('unaccent', 'ёлка');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex c4e483a1e31d5ab0
+@3f846e6a8b4a765d sql 40 top:16
+SELECT unaccent('unaccent', 'ЁЖИК');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 731483ac3e9b0d5c
+@fc21be8614dfaf15 sql 40 top:17
+SELECT unaccent('unaccent', '˃˖˗˜');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 5f1032c792c4aa72
+@6659bee5d63b3270 sql 35 top:18
+SELECT unaccent('unaccent', 'À');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 275fa23914e52b7d
+@a5822c6c51b6f624 sql 38 top:19
+SELECT unaccent('unaccent', '℃℉');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex a95e83367e65b459
+@50e9e5790004e9f6 sql 35 top:20
+SELECT unaccent('unaccent', '℗');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex d857492795e44e03
+@736c47b2698ab8ec sql 35 top:21
+SELECT unaccent('unaccent', '1½');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 96ed680bdd3802b6
+@08dc31b8d5fc9d33 sql 35 top:22
+SELECT unaccent('unaccent', '〝');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 52e5ffe5dc0bb71e
+@94bb6b7aa32edc65 sql 39 top:23
+SELECT ts_lexize('unaccent', 'foobar');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 97978057fd40c67e
+@5da45d06ffa891c5 sql 41 top:24
+SELECT ts_lexize('unaccent', 'ёлка');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 2a838bf092f81200
+@499d5e1f020bcb46 sql 41 top:25
+SELECT ts_lexize('unaccent', 'ЁЖИК');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 568109b9122f8b17
+@62852b8f790e2381 sql 41 top:26
+SELECT ts_lexize('unaccent', '˃˖˗˜');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex dd6cdd2e000e19ad
+@83de686ed79fda2f sql 36 top:27
+SELECT ts_lexize('unaccent', 'À');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex e7a9024e78f13f55
+@2e969404a76c7d7e sql 39 top:28
+SELECT ts_lexize('unaccent', '℃℉');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8d9b90f79918b3e5
+@4743a3dba4c18722 sql 36 top:29
+SELECT ts_lexize('unaccent', '℗');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 5acf9c76b9102a43
+@99321a2cee5f5d16 sql 36 top:30
+SELECT ts_lexize('unaccent', '1½');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 24eed4f5d3fcd5e4
+@793720cc48406041 sql 36 top:31
+SELECT ts_lexize('unaccent', '〝');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex a89b34f1360dc474
+@7153673f16e271c8 sql 23 top:32
+SELECT unaccent('ℌ');
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 33270b84312c282a

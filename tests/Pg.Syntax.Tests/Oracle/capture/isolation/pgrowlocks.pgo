@@ -1,0 +1,75 @@
+#pgo v1 source=capture:isolation/pgrowlocks
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@0eca47872729a841 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{178056,178057}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 8e58d04c5adc1dca
+@e3ba965ddf64461b sql 123 control connection top:2
+
+    CREATE TABLE multixact_conflict (a int PRIMARY KEY, b int);
+    INSERT INTO multixact_conflict VALUES (1, 2), (3, 4);
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|63;INSERT|69|121
+~lex c8fa59f274ab9d01
+@93e456eeaa5de6b3 sql 36 control connection top:3
+
+    DROP TABLE multixact_conflict;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|34
+~lex 0e70a8685108ab93
+@71a39a27cc575963 sql 47 s1 top:2
+SELECT * FROM multixact_conflict FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 213d66d0ea0f94bf
+@1a6ab953e3c517d8 sql 43 s1 top:5
+SELECT * FROM multixact_conflict FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 39c55971ac6d213a
+@2d0d5c83e718b685 sql 51 s1 top:8
+SELECT * FROM multixact_conflict FOR NO KEY UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex e3f88dfe94c20ed7
+@3e6e684c1d02af23 sql 44 s1 top:11
+SELECT * FROM multixact_conflict FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex ce8b1055f76ea4c2
+@d12f553afe9a45aa sql 49 s1 top:14
+UPDATE multixact_conflict SET a = 10 WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex b84a07cdd076be8d
+@09383f2e8a44fb14 sql 49 s1 top:17
+UPDATE multixact_conflict SET b = 11 WHERE b = 4;
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex ee23cf9afc81cab9
+@2b4dc71de27c0591 sql 60 s1 top:20
+SELECT * FROM multixact_conflict FOR KEY SHARE; SAVEPOINT s;
+=ok
+~by pg
+~stmts SELECT|0|46;SAVEPOINT|48|59
+~lex fb3ca5fe45b47ac5
+@8857f78b6020731d sql 70 s2 top:1
+SELECT locked_row, multi, modes FROM pgrowlocks('multixact_conflict');
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 008c23b0a256d5b0

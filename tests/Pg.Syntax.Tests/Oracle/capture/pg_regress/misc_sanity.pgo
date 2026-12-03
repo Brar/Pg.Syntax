@@ -1,0 +1,57 @@
+#pgo v1 source=capture:pg_regress/misc_sanity
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b580f9b1f0166148 sql 161 top:1
+SELECT *
+FROM pg_depend as d1
+WHERE refclassid = 0 OR refobjid = 0 OR
+      classid = 0 OR objid = 0 OR
+      deptype NOT IN ('a', 'e', 'i', 'n', 'x', 'P', 'S');
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex a00cc98f488add11 73c98ebba32b2073
+@15dfe85efb59c219 sql 153 top:2
+SELECT *
+FROM pg_shdepend as d1
+WHERE refclassid = 0 OR refobjid = 0 OR
+      classid = 0 OR objid = 0 OR
+      deptype NOT IN ('a', 'i', 'o', 'r', 't');
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 91aa31d5a45102a7 1cc11def1a78338b
+@9bab8766f1756da0 sql 213 top:3
+SELECT relname, attname, atttypid::regtype
+FROM pg_class c JOIN pg_attribute a ON c.oid = attrelid
+WHERE c.oid < 16384 AND
+      reltoastrelid = 0 AND
+      relkind = 'r' AND
+      attstorage != 'p'
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex f3bf208f942a32dd
+@efb650cf7b02795b sql 187 top:4
+SELECT relname
+FROM pg_class
+WHERE relnamespace = 'pg_catalog'::regnamespace AND relkind = 'r'
+      AND pg_class.oid NOT IN (SELECT indrelid FROM pg_index WHERE indisprimary)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|186
+~lex 0f895ae22b1d20de e00f56a40ac29bca
+@7307d8f1dea1c8d2 sql 232 top:5
+SELECT relname
+FROM pg_class c JOIN pg_index i ON c.oid = i.indexrelid
+WHERE relnamespace = 'pg_catalog'::regnamespace AND relkind = 'i'
+      AND i.indisunique
+      AND c.oid NOT IN (SELECT conindid FROM pg_constraint)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex 34e58d38fb4d3d4a ef856490bff25fc2

@@ -1,0 +1,411 @@
+#pgo v1 source=capture:pg_regress/alter_operator
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a1c2fa443a670594 sql 121 top:1
+CREATE FUNCTION alter_op_test_fn(boolean, boolean)
+RETURNS boolean AS $$ SELECT NULL::BOOLEAN; $$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex cb36b75d25797481
+@b016b85775ce355d sql 23 nested:2
+ SELECT NULL::BOOLEAN; 
+=ok
+~by pg
+~stmts SELECT|1|21
+~lex a65e1b41d7724855
+@bda4580fa18d82a1 sql 124 top:3
+CREATE FUNCTION customcontsel(internal, oid, internal, integer)
+RETURNS float8 AS 'contsel' LANGUAGE internal STABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 1e809024bad28e78
+@a9dea2fe39f3e588 sql 219 top:4
+CREATE OPERATOR === (
+    LEFTARG = boolean,
+    RIGHTARG = boolean,
+    PROCEDURE = alter_op_test_fn,
+    COMMUTATOR = ===,
+    NEGATOR = !==,
+    RESTRICT = customcontsel,
+    JOIN = contjoinsel,
+    HASHES, MERGES
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|218
+~lex 0a827227a3727baf
+@22a2225cf0f3fed6 sql 189 top:5
+SELECT pg_describe_object(refclassid,refobjid,refobjsubid) as ref, deptype
+FROM pg_depend
+WHERE classid = 'pg_operator'::regclass AND
+      objid = '===(bool,bool)'::regoperator
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 4b54a0ce862fd9d5
+@9ce872f234b98413 sql 60 top:8
+ALTER OPERATOR === (boolean, boolean) SET (RESTRICT = NONE);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|59
+~lex 29bab4b1e1b7ebcc
+@7ee4c48ccace4e0b sql 56 top:9
+ALTER OPERATOR === (boolean, boolean) SET (JOIN = NONE);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|55
+~lex c17f1f1cf0f15371
+@b72387b3822105d6 sql 132 top:10
+SELECT oprrest, oprjoin FROM pg_operator WHERE oprname = '==='
+  AND oprleft = 'boolean'::regtype AND oprright = 'boolean'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 1e68c8eff67c556a
+@a449a92db4a976fe type 7 nested:11
+boolean
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 176ffac15bcf30c7
+@a37534e8c238d7a8 sql 63 top:16
+ALTER OPERATOR === (boolean, boolean) SET (RESTRICT = contsel);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|62
+~lex 41828b35af94e592
+@0152572c08854aa3 sql 63 top:17
+ALTER OPERATOR === (boolean, boolean) SET (JOIN = contjoinsel);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|62
+~lex af186fb303302141
+@b086193cf1b69ecf sql 73 top:24
+ALTER OPERATOR === (boolean, boolean) SET (RESTRICT = NONE, JOIN = NONE);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|72
+~lex 715476178d6e914c
+@4c747b1f441917ae sql 89 top:31
+ALTER OPERATOR === (boolean, boolean) SET (RESTRICT = customcontsel, JOIN = contjoinsel);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|88
+~lex e85bec9efd8f9af4
+@abb8769b7aa6127a sql 73 top:38
+ALTER OPERATOR === (boolean, boolean) SET (RESTRICT = non_existent_func);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|72
+~lex 8365ba33e619089a
+@51ee387a955e9ca9 sql 69 top:39
+ALTER OPERATOR === (boolean, boolean) SET (JOIN = non_existent_func);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|68
+~lex 2a59b08918c5a18b
+@628d7ffaa9af8f4d sql 87 top:40
+ALTER OPERATOR & (bit, bit) SET ("Restrict" = _int_contsel, "Join" = _int_contjoinsel);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|86
+~lex 0d3405ac35254ee7
+@0f5ad146ed2613f7 sql 34 top:41
+CREATE USER regress_alter_op_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|33
+~lex 18e7daeaa27a24ee
+@01587455b7d5d37a sql 48 top:42
+SET SESSION AUTHORIZATION regress_alter_op_user;
+=ok
+~by pg
+~stmts SET|0|47
+~lex 0cbf31350c0d4455
+@3d71fe42588ca22c sql 128 top:45
+CREATE FUNCTION alter_op_test_fn_bool_real(boolean, real)
+RETURNS boolean AS $$ SELECT NULL::BOOLEAN; $$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 8e941686875b9be4
+@5ae17e4ffb99637a sql 128 top:47
+CREATE FUNCTION alter_op_test_fn_real_bool(real, boolean)
+RETURNS boolean AS $$ SELECT NULL::BOOLEAN; $$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 479b1fd2e11ba5d6
+@347396b7cbf8f606 sql 111 top:49
+CREATE OPERATOR === (
+    LEFTARG = boolean,
+    RIGHTARG = real,
+    PROCEDURE = alter_op_test_fn_bool_real
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|110
+~lex b954c6a4fb6f429f
+@b95160352b53acb3 sql 112 top:50
+CREATE OPERATOR ==== (
+    LEFTARG = real,
+    RIGHTARG = boolean,
+    PROCEDURE = alter_op_test_fn_real_bool
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|111
+~lex b8038b04d622279b
+@70287df9bf1b175b sql 113 top:51
+CREATE OPERATOR !==== (
+    LEFTARG = boolean,
+    RIGHTARG = real,
+    PROCEDURE = alter_op_test_fn_bool_real
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|112
+~lex c83f1974ac507a7d
+@b3888efff95fa918 sql 56 top:52
+ALTER OPERATOR === (boolean, real) SET (MERGES = false);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|55
+~lex ffbbe11a348ec38e
+@d2d327693538ca5e sql 56 top:53
+ALTER OPERATOR === (boolean, real) SET (HASHES = false);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|55
+~lex 91778f406d4e67b3
+@e9dadb02bde0bb91 sql 48 top:54
+ALTER OPERATOR === (boolean, real) SET (MERGES);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|47
+~lex 9a34794ea0222050
+@5eeccde41592f62e sql 48 top:55
+ALTER OPERATOR === (boolean, real) SET (HASHES);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|47
+~lex 86c1ef3cfd0e1966
+@29b987b095cfcc5d sql 136 top:56
+SELECT oprcanmerge, oprcanhash
+FROM pg_operator WHERE oprname = '==='
+  AND oprleft = 'boolean'::regtype AND oprright = 'real'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 2fbf4828ec07228b
+@6cc8f96c21473fff type 4 nested:58
+real
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex e6097cda509d768e
+@355380c54e3f861d sql 59 top:59
+ALTER OPERATOR === (boolean, real) SET (COMMUTATOR = ====);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|58
+~lex b639854daecc5393
+@c3b9d00013e870ea sql 300 top:60
+SELECT op.oprname AS operator_name, com.oprname AS commutator_name,
+  com.oprcode AS commutator_func
+  FROM pg_operator op
+  INNER JOIN pg_operator com ON (op.oid = com.oprcom AND op.oprcom = com.oid)
+  WHERE op.oprname = '==='
+  AND op.oprleft = 'boolean'::regtype AND op.oprright = 'real'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|299
+~lex 40356f266b935a7a
+@7a76cb4f497a5520 sql 55 top:63
+ALTER OPERATOR === (boolean, real) SET (NEGATOR = ===);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|54
+~lex 039c57e7cdf678b1
+@9957b5c45b0a1e88 sql 57 top:64
+ALTER OPERATOR === (boolean, real) SET (NEGATOR = !====);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|56
+~lex 5bb58a33b579a290
+@d301d1d09857eec6 sql 300 top:65
+SELECT op.oprname AS operator_name, neg.oprname AS negator_name,
+  neg.oprcode AS negator_func
+  FROM pg_operator op
+  INNER JOIN pg_operator neg ON (op.oid = neg.oprnegate AND op.oprnegate = neg.oid)
+  WHERE op.oprname = '==='
+  AND op.oprleft = 'boolean'::regtype AND op.oprright = 'real'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|299
+~lex 70cc0ccfa96d5e7c
+@21a76b4a42bcb857 sql 292 top:72
+SELECT oprcanmerge, oprcanhash,
+       pg_describe_object('pg_operator'::regclass, oprcom, 0) AS commutator,
+       pg_describe_object('pg_operator'::regclass, oprnegate, 0) AS negator
+  FROM pg_operator WHERE oprname = '==='
+  AND oprleft = 'boolean'::regtype AND oprright = 'real'::regtype;
+=ok
+~by pg
+~stmts SELECT|0|291
+~lex 3514dcbe30e4fae9
+@96a528cdd05d2eef sql 110 top:75
+CREATE OPERATOR @= (
+    LEFTARG = real,
+    RIGHTARG = boolean,
+    PROCEDURE = alter_op_test_fn_real_bool
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|109
+~lex 08e7b9e68349fdd3
+@b0e4021bea2faabb sql 111 top:76
+CREATE OPERATOR @!= (
+    LEFTARG = boolean,
+    RIGHTARG = real,
+    PROCEDURE = alter_op_test_fn_bool_real
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|110
+~lex 30466a96160568da
+@114a027a392a7ceb sql 57 top:77
+ALTER OPERATOR === (boolean, real) SET (COMMUTATOR = @=);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|56
+~lex 6df2d303f268f1d5
+@ead6a6f506f99432 sql 55 top:78
+ALTER OPERATOR === (boolean, real) SET (NEGATOR = @!=);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|54
+~lex e85fd68dfbd5916f
+@ce08f672e510a472 sql 56 top:81
+ALTER OPERATOR @=(real, boolean) SET (COMMUTATOR = ===);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|55
+~lex c8bb2163af460a34
+@2a697ed6dc57acd2 sql 54 top:82
+ALTER OPERATOR @!=(boolean, real) SET (NEGATOR = ===);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|53
+~lex 22780c39d8068920
+@1d2a6fd5ac5f8303 sql 132 top:86
+CREATE FUNCTION alter_op_test_fn_real_bool_int(real, boolean)
+RETURNS integer AS $$ SELECT NULL::INTEGER; $$ LANGUAGE sql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex c2964d66ef54cd6c
+@ad28bd641ff55351 sql 23 nested:87
+ SELECT NULL::INTEGER; 
+=ok
+~by pg
+~stmts SELECT|1|21
+~lex 027665e43c8c1f51
+@7ffc7d297a703b5c sql 115 top:88
+CREATE OPERATOR @=@ (
+    LEFTARG = real,
+    RIGHTARG = boolean,
+    PROCEDURE = alter_op_test_fn_real_bool_int
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|114
+~lex a56d01bd652eda47
+@07bea392948a00d1 sql 57 top:89
+ALTER OPERATOR @!=(boolean, real) SET (COMMUTATOR = @=@);
+=ok
+~by pg
+~stmts ALTER OPERATOR|0|56
+~lex d25ca035cf3a71c8
+@c105a3b5ecd6163c sql 32 top:90
+DROP USER regress_alter_op_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|31
+~lex 21ec57d063dabe02
+@f8af16dbfe925136 sql 37 top:91
+DROP OPERATOR === (boolean, boolean);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|36
+~lex 4b9bdd22019d5ac1
+@a5db5c6ef51e4844 sql 34 top:92
+DROP OPERATOR === (boolean, real);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex f47443bd2633f405
+@2bdc050f378417a8 sql 35 top:93
+DROP OPERATOR ==== (real, boolean);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|34
+~lex 0582448757ddee5a
+@1a688af8aac74774 sql 36 top:94
+DROP OPERATOR !==== (boolean, real);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|35
+~lex cedde32d54e68210
+@e9c50e7f9c7d6992 sql 33 top:95
+DROP OPERATOR @= (real, boolean);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|32
+~lex 635e208e972a0ad1
+@ca4cabda39b573fd sql 34 top:96
+DROP OPERATOR @!= (boolean, real);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex e2957cb88ef276d7
+@9d7c5fb8ab1d14ee sql 34 top:97
+DROP OPERATOR @=@ (real, boolean);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|33
+~lex 65c30dc029f5d6e5
+@81cdfab8e67e9938 sql 62 top:98
+DROP FUNCTION customcontsel(internal, oid, internal, integer);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|61
+~lex 486e9ac22c765c7c
+@acf37b9fc16b223e sql 49 top:99
+DROP FUNCTION alter_op_test_fn(boolean, boolean);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|48
+~lex cdb989f6e6329d8e
+@3e5c785ecf361370 sql 56 top:100
+DROP FUNCTION alter_op_test_fn_bool_real(boolean, real);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|55
+~lex caee961878cc8270
+@a53fde72c2283d23 sql 56 top:101
+DROP FUNCTION alter_op_test_fn_real_bool(real, boolean);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|55
+~lex 174cba2c4cef9d09
+@1bbc504fa495e94a sql 60 top:102
+DROP FUNCTION alter_op_test_fn_real_bool_int(real, boolean);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|59
+~lex 4a68c44576844680

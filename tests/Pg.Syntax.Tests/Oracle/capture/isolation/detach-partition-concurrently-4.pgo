@@ -1,0 +1,134 @@
+#pgo v1 source=capture:isolation/detach-partition-concurrently-4
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@237be1c8361a0bb0 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176171,176172,176173}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 3e3a3b4d1efb3269
+@6c91076f79671afe sql 455 control connection top:2
+
+	drop table if exists d4_primary, d4_primary1, d4_fk, d4_pid;
+	create table d4_primary (a int primary key) partition by list (a);
+	create table d4_primary1 partition of d4_primary for values in (1);
+	create table d4_primary2 partition of d4_primary for values in (2);
+	insert into d4_primary values (1);
+	insert into d4_primary values (2);
+	create table d4_fk (a int references d4_primary);
+	insert into d4_fk values (2);
+	create table d4_pid (pid int);
+
+=ok
+~by pg
+~stmts DROP TABLE|2|61;CREATE TABLE|64|129;CREATE TABLE|132|198;CREATE TABLE|201|267;INSERT|270|303;INSERT|306|339;CREATE TABLE|342|390;INSERT|393|421;CREATE TABLE|424|453
+~lex fed0261c1de5b5a1
+@59525480322262a8 sql 92 control connection nested:3
+SELECT 1 FROM "public"."d4_primary" x WHERE "a" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 6fb95b7926f3d723
+@1e96a3aec7c95b49 sql 6 s1 top:1
+begin;
+=ok
+~by pg
+~stmts BEGIN|0|5
+~lex e2ab2b1bf073d5b6
+@c043b4a476d0112f sql 25 s1 top:2
+select * from d4_primary;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 31386e5db1048cbf
+@3475775ed07b232c sql 42 s1 top:3
+select pg_cancel_backend(pid) from d4_pid;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c530e9d148d3fb63
+@a5ef83d1f0399a04 sql 29 s1 top:4
+insert into d4_fk values (1);
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex ec6451f28f7f1314
+@c5367a4daf31794d sql 7 s1 top:6
+commit;
+=ok
+~by pg
+~stmts COMMIT|0|6
+~lex 5c59caf6b5512f10
+@1935aa8e9ad4ab44 sql 38 s1 top:12
+begin isolation level repeatable read;
+=ok
+~by pg
+~stmts BEGIN|0|37
+~lex bf00b4800a353493
+@54ecc5c8e92c19c2 sql 46 s1 top:24
+declare f cursor for select * from d4_primary;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|45
+~lex af95ea8539de848c
+@22daa11f9b3cd100 sql 17 s1 top:26
+fetch all from f;
+=ok
+~by pg
+~stmts FETCH|0|16
+~lex 91a220fb74f2cd16
+@6799b8be66e058d2 sql 12 s1 top:39
+savepoint f;
+=ok
+~by pg
+~stmts SAVEPOINT|0|11
+~lex a791508e1b8c55d9
+@413a947e0bc715f6 sql 14 s1 top:42
+rollback to f;
+=ok
+~by pg
+~stmts ROLLBACK|0|13
+~lex 6c733329a9375736
+@e7c58dcd33b012f6 sql 53 s1 top:84
+declare f cursor for select * from d4_fk where a = 2;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|52
+~lex dd2d287c9139698d
+@b06ad952d597d493 sql 15 s1 top:85
+fetch 1 from f;
+=ok
+~by pg
+~stmts FETCH|0|14
+~lex e0f912320621f532
+@b6e2e4b34ae56473 sql 42 s1 top:87
+update d4_fk set a = 1 where current of f;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex c2c6a97d4a28ab81
+@a2413faba882afee sql 43 s2 top:1
+insert into d4_pid select pg_backend_pid();
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 2e8fb9b1b6ed959b
+@929ec2499907cf29 sql 65 s2 top:2
+alter table d4_primary detach partition d4_primary1 concurrently;
+=ok
+~by pg
+~stmts ALTER TABLE|0|64
+~lex f9b8488e03dc1d39
+@6287203d3bc62733 sql 184 s2 nested:3
+SELECT fk."a" FROM ONLY "public"."d4_fk" fk JOIN "public"."d4_primary1" pk ON ( pk."a" OPERATOR(pg_catalog.=) fk."a") WHERE ((pk.a IS NOT NULL) AND (pk.a = 1)) AND (fk."a" IS NOT NULL)
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex bfe6acaa7aa18945
+@c693869ce45d5019 sql 37 s3 top:11
+vacuum freeze pg_catalog.pg_inherits;
+=ok
+~by pg
+~stmts VACUUM|0|36
+~lex 8017d66022971e31

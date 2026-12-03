@@ -1,0 +1,846 @@
+#pgo v1 source=capture:isolation/reindex-concurrently-toast
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a0230335ac526c9a sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176491,176492}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 398a393b0e0a31b1
+@1ab2eec02159054a sql 896 control connection top:2
+
+    CREATE TABLE reind_con_wide(id int primary key, data text);
+    INSERT INTO reind_con_wide
+      SELECT 1, repeat('1', 11) || string_agg(g.i::text || random()::text, '') FROM generate_series(1, 500) g(i);
+    INSERT INTO reind_con_wide
+      SELECT 2, repeat('2', 11) || string_agg(g.i::text || random()::text, '') FROM generate_series(1, 500) g(i);
+    SET allow_system_table_mods TO true;
+    DO $$DECLARE r record;
+      BEGIN
+      SELECT INTO r reltoastrelid::regclass::text AS table_name FROM pg_class
+        WHERE oid = 'reind_con_wide'::regclass;
+      EXECUTE 'ALTER TABLE ' || r.table_name || ' RENAME TO reind_con_toast;';
+      SELECT INTO r indexrelid::regclass::text AS index_name FROM pg_index
+        WHERE indrelid = (SELECT oid FROM pg_class where relname = 'reind_con_toast');
+      EXECUTE 'ALTER INDEX ' || r.index_name || ' RENAME TO reind_con_toast_idx;';
+    END$$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|63;INSERT|69|208;INSERT|214|353;SET|359|394;DO|400|894
+~lex 79bd2f2758f1fa8e
+@3e37be12b18a35fd sql 118 control connection nested:4
+SELECT        reltoastrelid::regclass::text AS table_name FROM pg_class
+        WHERE oid = 'reind_con_wide'::regclass
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 84bf1234d1e70b21
+@2c927304541fa7e2 expr 63 control connection nested:5
+'ALTER TABLE ' || r.table_name || ' RENAME TO reind_con_toast;'
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ecb2b78026f4f66a
+@94e270d0d66b67a1 sql 154 control connection nested:6
+SELECT        indexrelid::regclass::text AS index_name FROM pg_index
+        WHERE indrelid = (SELECT oid FROM pg_class where relname = 'reind_con_toast')
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 70a04f177c936697
+@83789ed34551fe4d expr 67 control connection nested:7
+'ALTER INDEX ' || r.index_name || ' RENAME TO reind_con_toast_idx;'
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 427efb6a16c92ce0
+@9f689819c917207a sql 63 control connection nested:10
+ALTER TABLE pg_toast.pg_toast_227776 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex de0c4713b6236659
+@58cc70716376becb sql 73 control connection nested:13
+ALTER INDEX pg_toast.pg_toast_227776_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 40f6207ed9f4f6f1
+@03d160ee4f347a54 sql 42 control connection top:14
+
+    DROP TABLE IF EXISTS reind_con_wide;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|40
+~lex 2ee80a9bf94b5b81
+@e0fb6351dc811f78 sql 63 control connection nested:23
+ALTER TABLE pg_toast.pg_toast_227788 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e38d3395e868250d
+@30267f0ce3fbe6c0 sql 73 control connection nested:26
+ALTER INDEX pg_toast.pg_toast_227788_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex abb9fca3b5bd74e8
+@08d9aa7a39430525 sql 63 control connection nested:36
+ALTER TABLE pg_toast.pg_toast_227800 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 7833586ca0b65d48
+@ef7cb92e28155f42 sql 73 control connection nested:39
+ALTER INDEX pg_toast.pg_toast_227800_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 518ece3b737d24aa
+@e97dda42c7b41104 sql 63 control connection nested:49
+ALTER TABLE pg_toast.pg_toast_227812 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex c6cab5c2df3e4887
+@8695d94a7c89ef08 sql 73 control connection nested:52
+ALTER INDEX pg_toast.pg_toast_227812_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 0e339a420b04843b
+@e618ffc232a20083 sql 63 control connection nested:62
+ALTER TABLE pg_toast.pg_toast_227824 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 53ad81a74d2c4d07
+@b83d1626e35ada21 sql 73 control connection nested:65
+ALTER INDEX pg_toast.pg_toast_227824_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 756e65829c89d821
+@5617a2bbff376647 sql 63 control connection nested:75
+ALTER TABLE pg_toast.pg_toast_227835 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 91a364aac53d107c
+@900ab671174b85e3 sql 73 control connection nested:78
+ALTER INDEX pg_toast.pg_toast_227835_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 07633e46a5ee26c5
+@3688716677f290db sql 63 control connection nested:88
+ALTER TABLE pg_toast.pg_toast_227846 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex f00db7c46b7451b1
+@5f5295b36354ba91 sql 73 control connection nested:91
+ALTER INDEX pg_toast.pg_toast_227846_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 65d63043ece8b631
+@71c3a3155027399c sql 63 control connection nested:101
+ALTER TABLE pg_toast.pg_toast_227856 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex d623513c18a2d089
+@48760f3666c8b088 sql 73 control connection nested:104
+ALTER INDEX pg_toast.pg_toast_227856_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 8503300adc0f3b5a
+@6400453c25a8196f sql 63 control connection nested:114
+ALTER TABLE pg_toast.pg_toast_227866 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 50d356bc8c7ca989
+@6baf730c013abc06 sql 73 control connection nested:117
+ALTER INDEX pg_toast.pg_toast_227866_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 92b19bdede8057ea
+@5ad1799a1a39f20b sql 63 control connection nested:127
+ALTER TABLE pg_toast.pg_toast_227877 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 9e178ea2c3343ab3
+@c3a9634123ba2e6b sql 73 control connection nested:130
+ALTER INDEX pg_toast.pg_toast_227877_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 695323edf1a36b1c
+@424f94c5035107d5 sql 63 control connection nested:140
+ALTER TABLE pg_toast.pg_toast_227888 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 7817a2871a0a7de1
+@f92208ad4ecfd861 sql 73 control connection nested:143
+ALTER INDEX pg_toast.pg_toast_227888_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex f5265799296142ef
+@0bf68b741bb26553 sql 63 control connection nested:153
+ALTER TABLE pg_toast.pg_toast_227900 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e1d9d505d3a5e698
+@3723c37cd1deefa7 sql 73 control connection nested:156
+ALTER INDEX pg_toast.pg_toast_227900_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex b509df3952087da8
+@f5d518a95764a549 sql 63 control connection nested:166
+ALTER TABLE pg_toast.pg_toast_227912 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex c4546a90462b2ef2
+@48eda31d913cb383 sql 73 control connection nested:169
+ALTER INDEX pg_toast.pg_toast_227912_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 190e193dfa556f79
+@b62cee394ea0488d sql 63 control connection nested:179
+ALTER TABLE pg_toast.pg_toast_227924 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex ff4fdfa3aa82a52d
+@487475d2541203d4 sql 73 control connection nested:182
+ALTER INDEX pg_toast.pg_toast_227924_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 5637c3344df3a41f
+@9f115b5d8507ca1e sql 63 control connection nested:192
+ALTER TABLE pg_toast.pg_toast_227936 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex f1762fcc56a02c1b
+@6d205da242fdb015 sql 73 control connection nested:195
+ALTER INDEX pg_toast.pg_toast_227936_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 30ddfa03ea7aa566
+@351eac977b2f1ffd sql 63 control connection nested:205
+ALTER TABLE pg_toast.pg_toast_227947 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 52bc3fcf97830f32
+@d650ff2719cb150a sql 73 control connection nested:208
+ALTER INDEX pg_toast.pg_toast_227947_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 5f90126a640b7408
+@b8a2be923303293b sql 63 control connection nested:218
+ALTER TABLE pg_toast.pg_toast_227958 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e826f56a0ac5789e
+@fd311accc7d97b59 sql 73 control connection nested:221
+ALTER INDEX pg_toast.pg_toast_227958_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex db940ba76bc7eb88
+@8187da8d4a39a996 sql 63 control connection nested:231
+ALTER TABLE pg_toast.pg_toast_227968 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 61f59a21c5f62368
+@9c26d5cfa186944f sql 73 control connection nested:234
+ALTER INDEX pg_toast.pg_toast_227968_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 47ebfb40c3a5d0dc
+@ef0d9672ff79cc99 sql 63 control connection nested:244
+ALTER TABLE pg_toast.pg_toast_227978 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 5acec5ebdf611acd
+@6c9c2dc9db161034 sql 73 control connection nested:247
+ALTER INDEX pg_toast.pg_toast_227978_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 6c5a285eaf141a27
+@bba20258232537cc sql 63 control connection nested:257
+ALTER TABLE pg_toast.pg_toast_227989 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex bb77b94fa417814c
+@e4cf2fbd9e767f9a sql 73 control connection nested:260
+ALTER INDEX pg_toast.pg_toast_227989_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex db19a46b200aa597
+@094c7549f203be06 sql 63 control connection nested:270
+ALTER TABLE pg_toast.pg_toast_228000 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 2c14e3d8c82a2fcf
+@29221571034a7eb7 sql 73 control connection nested:273
+ALTER INDEX pg_toast.pg_toast_228000_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex bcafe2a1f186d726
+@e8b7ac49c6106e35 sql 63 control connection nested:283
+ALTER TABLE pg_toast.pg_toast_228012 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex abe7beb8b40563e5
+@91ffc0d25ce75e5f sql 73 control connection nested:286
+ALTER INDEX pg_toast.pg_toast_228012_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex bb7365585fb07b9e
+@898b7e38243cf94a sql 63 control connection nested:296
+ALTER TABLE pg_toast.pg_toast_228024 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 5b80646f9f381a3a
+@d9b3693cc79e070f sql 73 control connection nested:299
+ALTER INDEX pg_toast.pg_toast_228024_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 6ecca9f9727153ba
+@9d38faeb57da0737 sql 63 control connection nested:309
+ALTER TABLE pg_toast.pg_toast_228036 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 206f88918b27af25
+@457a02466438fe9f sql 73 control connection nested:312
+ALTER INDEX pg_toast.pg_toast_228036_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex b5d86d28fb59c1c2
+@654b463cbcda2f62 sql 63 control connection nested:322
+ALTER TABLE pg_toast.pg_toast_228048 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 4f4b65110c6bda62
+@a79e1c399421c52d sql 73 control connection nested:325
+ALTER INDEX pg_toast.pg_toast_228048_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 9be108fb356f9eab
+@bc7310ecfb4385b6 sql 63 control connection nested:335
+ALTER TABLE pg_toast.pg_toast_228059 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex a2e081707dd8b92d
+@d6d6a1cfb13d1286 sql 73 control connection nested:338
+ALTER INDEX pg_toast.pg_toast_228059_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex f15e1ec1c2df9d88
+@da6c13b5284c0082 sql 63 control connection nested:348
+ALTER TABLE pg_toast.pg_toast_228070 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 6da978b02964dfd5
+@0e104381671f9bba sql 73 control connection nested:351
+ALTER INDEX pg_toast.pg_toast_228070_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex e02ff20de8cbd8b6
+@1122ce80e35a734b sql 63 control connection nested:361
+ALTER TABLE pg_toast.pg_toast_228080 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 8665330b3ad6612a
+@c6813664fd6660e3 sql 73 control connection nested:364
+ALTER INDEX pg_toast.pg_toast_228080_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex eb73f0d538ae22d5
+@d1f4e6203768879b sql 63 control connection nested:374
+ALTER TABLE pg_toast.pg_toast_228090 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 01e9b71611d03be4
+@b41ad8789b1413bf sql 73 control connection nested:377
+ALTER INDEX pg_toast.pg_toast_228090_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 1046215ef2f0b7a4
+@aad6c6d1b769c4c8 sql 63 control connection nested:387
+ALTER TABLE pg_toast.pg_toast_228101 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 991c10e381c89e64
+@59df9006972b783d sql 73 control connection nested:390
+ALTER INDEX pg_toast.pg_toast_228101_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex d27fcd7e5328f8a6
+@b0c556c5299666f5 sql 63 control connection nested:400
+ALTER TABLE pg_toast.pg_toast_228112 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 73f2595c922e077a
+@f7dc9a3de7a60d53 sql 73 control connection nested:403
+ALTER INDEX pg_toast.pg_toast_228112_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex c8e68e999a146e8f
+@fa643adabe311dbc sql 63 control connection nested:413
+ALTER TABLE pg_toast.pg_toast_228124 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 761eeae937d18e34
+@07ec17deb88447a2 sql 73 control connection nested:416
+ALTER INDEX pg_toast.pg_toast_228124_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 1d16f4ddaefb7575
+@36d76deb1e9f4820 sql 63 control connection nested:426
+ALTER TABLE pg_toast.pg_toast_228136 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 6d3ef46025dda2f1
+@db74729047f57b14 sql 73 control connection nested:429
+ALTER INDEX pg_toast.pg_toast_228136_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex db9a915700584e40
+@c6b50585b5893138 sql 63 control connection nested:439
+ALTER TABLE pg_toast.pg_toast_228148 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex b36d2e98e04200e2
+@3f77835317a18fd2 sql 73 control connection nested:442
+ALTER INDEX pg_toast.pg_toast_228148_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 8a2f2f42594bdc54
+@61558e53ba0cb157 sql 63 control connection nested:452
+ALTER TABLE pg_toast.pg_toast_228160 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex d1f677875bf6fef4
+@5f0ebe6fcb51b93a sql 73 control connection nested:455
+ALTER INDEX pg_toast.pg_toast_228160_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex c3ffccb92af98df3
+@d347ba45cdfbfd88 sql 63 control connection nested:465
+ALTER TABLE pg_toast.pg_toast_228171 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 84e23cc5134fc417
+@93c72745c8cfdc15 sql 73 control connection nested:468
+ALTER INDEX pg_toast.pg_toast_228171_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex ef1ed10334e01d40
+@a805305da8f10679 sql 63 control connection nested:478
+ALTER TABLE pg_toast.pg_toast_228182 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 2f3dd5b54dae985b
+@3d85c9db3d9d260d sql 73 control connection nested:481
+ALTER INDEX pg_toast.pg_toast_228182_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex e85ee1baeb81d998
+@94ed14ba1f509e99 sql 63 control connection nested:491
+ALTER TABLE pg_toast.pg_toast_228193 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex ea1893a4451049f8
+@00c2f4eba131ba0f sql 73 control connection nested:494
+ALTER INDEX pg_toast.pg_toast_228193_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 14c7c5a03e01dbfd
+@6db0197e4983575e sql 63 control connection nested:504
+ALTER TABLE pg_toast.pg_toast_228204 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 892c321a4de2d966
+@63be39fc6b67961a sql 73 control connection nested:507
+ALTER INDEX pg_toast.pg_toast_228204_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex cc7f0043aebf317b
+@a99a7a14e14ca33e sql 63 control connection nested:517
+ALTER TABLE pg_toast.pg_toast_228215 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 223468643648c577
+@12a04f3f474b623b sql 73 control connection nested:520
+ALTER INDEX pg_toast.pg_toast_228215_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex d5e98a79ec367831
+@55f0df50d89e671f sql 63 control connection nested:530
+ALTER TABLE pg_toast.pg_toast_228226 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e315f677d3cc4d1d
+@02fc74172b5bc513 sql 73 control connection nested:533
+ALTER INDEX pg_toast.pg_toast_228226_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex ad51a21a317d8c22
+@110256db38b6c675 sql 63 control connection nested:543
+ALTER TABLE pg_toast.pg_toast_228238 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 70511a7b6458cc38
+@26439a8122b6fc53 sql 73 control connection nested:546
+ALTER INDEX pg_toast.pg_toast_228238_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex f63c9edcfffc1b9f
+@3a70eea18f72573c sql 63 control connection nested:556
+ALTER TABLE pg_toast.pg_toast_228250 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 564dfd25976fb007
+@205544556e1bcb91 sql 73 control connection nested:559
+ALTER INDEX pg_toast.pg_toast_228250_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex ad97b7220e2d7737
+@0167ac0c9fd24cf2 sql 63 control connection nested:569
+ALTER TABLE pg_toast.pg_toast_228262 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 693d927bd44451ed
+@0f374e2d5931fe43 sql 73 control connection nested:572
+ALTER INDEX pg_toast.pg_toast_228262_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 7744d77692e22f59
+@b3b0f72e8280a013 sql 63 control connection nested:582
+ALTER TABLE pg_toast.pg_toast_228274 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex d48b51a491143302
+@bd649fd99739563a sql 73 control connection nested:585
+ALTER INDEX pg_toast.pg_toast_228274_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 01ce1ceba42f45a2
+@160019390b0360a4 sql 63 control connection nested:595
+ALTER TABLE pg_toast.pg_toast_228285 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex fbc76f1f4095cdde
+@7cd3b2bb024004eb sql 73 control connection nested:598
+ALTER INDEX pg_toast.pg_toast_228285_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex b06c02e69c87ebd2
+@dd6eb93a654a8cd7 sql 63 control connection nested:608
+ALTER TABLE pg_toast.pg_toast_228296 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e84caab1f01aa426
+@d6794bb69a0305da sql 73 control connection nested:611
+ALTER INDEX pg_toast.pg_toast_228296_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex b698561e4cab5c07
+@57277b94f927154a sql 63 control connection nested:621
+ALTER TABLE pg_toast.pg_toast_228307 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 57fc62ed45fd6082
+@63e6c56c58054129 sql 73 control connection nested:624
+ALTER INDEX pg_toast.pg_toast_228307_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex bb465a2fe0db9483
+@cbd603049ce585bc sql 63 control connection nested:634
+ALTER TABLE pg_toast.pg_toast_228318 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex d7448f9a95c92909
+@3be24131554d5b36 sql 73 control connection nested:637
+ALTER INDEX pg_toast.pg_toast_228318_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 39ab91e28f37c6b2
+@1d194c98d7fb0354 sql 63 control connection nested:647
+ALTER TABLE pg_toast.pg_toast_228329 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex aceb116892e2406e
+@d3fcd1243d670581 sql 73 control connection nested:650
+ALTER INDEX pg_toast.pg_toast_228329_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 3f62f0c0d4756c18
+@786baefae0d328a7 sql 63 control connection nested:660
+ALTER TABLE pg_toast.pg_toast_228340 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex e77c64f7cfcb1bf1
+@c9994937b70a7cd5 sql 73 control connection nested:663
+ALTER INDEX pg_toast.pg_toast_228340_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 43a14d63128a199c
+@0989af015eb4c31b sql 63 control connection nested:673
+ALTER TABLE pg_toast.pg_toast_228352 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 6f86b624fb9b54bc
+@5caab0a167285843 sql 73 control connection nested:676
+ALTER INDEX pg_toast.pg_toast_228352_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 9ce2ebe34b43767d
+@e36a4fb0483f0114 sql 63 control connection nested:686
+ALTER TABLE pg_toast.pg_toast_228364 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 526fa0e638183926
+@db60abe0f8b212d9 sql 73 control connection nested:689
+ALTER INDEX pg_toast.pg_toast_228364_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 885ca13cc28f2a13
+@bf2a904670ec3cbe sql 63 control connection nested:699
+ALTER TABLE pg_toast.pg_toast_228376 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 3262469fd520179b
+@847102433abf62e0 sql 73 control connection nested:702
+ALTER INDEX pg_toast.pg_toast_228376_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 9f1536b12594cb7f
+@dd7a1336382cfb54 sql 63 control connection nested:712
+ALTER TABLE pg_toast.pg_toast_228388 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 8a74f2614d3555e1
+@aa9b341a21e84df4 sql 73 control connection nested:715
+ALTER INDEX pg_toast.pg_toast_228388_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 209ac7db16daa34a
+@248ae687029a07f9 sql 63 control connection nested:725
+ALTER TABLE pg_toast.pg_toast_228399 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex bbef7e52279374f5
+@c5b2219df68c0aa2 sql 73 control connection nested:728
+ALTER INDEX pg_toast.pg_toast_228399_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 7d917afc5fd619d9
+@42bfc038b90afdbc sql 63 control connection nested:738
+ALTER TABLE pg_toast.pg_toast_228410 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 890f7fb474b5023f
+@6e1b5e3e607f85a2 sql 73 control connection nested:741
+ALTER INDEX pg_toast.pg_toast_228410_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 1f98726a5b3360f4
+@b019884a4e3e5bf0 sql 63 control connection nested:751
+ALTER TABLE pg_toast.pg_toast_228421 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex b2cbeafd005b5668
+@6785c09846f16fe7 sql 73 control connection nested:754
+ALTER INDEX pg_toast.pg_toast_228421_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 21ac8602e64fc579
+@3a95aa5cfadf0d80 sql 63 control connection nested:764
+ALTER TABLE pg_toast.pg_toast_228432 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex cc4debca6f42fc11
+@3c55bee4f80778b8 sql 73 control connection nested:767
+ALTER INDEX pg_toast.pg_toast_228432_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 400e4a7eb67bc634
+@d3d0ed1cb32646f8 sql 63 control connection nested:777
+ALTER TABLE pg_toast.pg_toast_228443 RENAME TO reind_con_toast;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex d9644469d5198fbd
+@4ef2a21ccce939ea sql 73 control connection nested:780
+ALTER INDEX pg_toast.pg_toast_228443_index RENAME TO reind_con_toast_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|72
+~lex 5c96c73323c20a79
+@664c2742d6aad17b sql 48 s1 top:2
+lock TABLE reind_con_wide in ROW EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|47
+~lex ba732b903ceee3dd
+@4d83505b517e9c0f sql 134 s1 top:3
+INSERT INTO reind_con_wide SELECT 3, repeat('3', 11) || string_agg(g.i::text || random()::text, '') FROM generate_series(1, 500) g(i);
+=ok
+~by pg
+~stmts INSERT|0|133
+~lex 24deb5fa9efbc7bc
+@8150743173b008d9 sql 152 s1 top:11
+UPDATE reind_con_wide SET data = (SELECT repeat('4', 11) || string_agg(g.i::text || random()::text, '') FROM generate_series(1, 500) g(i)) WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|151
+~lex 34e2c1f56a9adf47
+@c638569141ff4a0f sql 40 s1 top:19
+DELETE FROM reind_con_wide WHERE id = 2;
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex 2234f42f0062434d
+@1b2ce6543e5ffb52 sql 26 s1 top:27
+DROP TABLE reind_con_wide;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex ad09c8e2892e1c3a
+@2a49146efdb678dc sql 40 s1 top:42
+lock TABLE reind_con_wide in SHARE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|39
+~lex b87a7c2625056621
+@9d9c1fdb3b556781 sql 44 s1 top:82
+lock TABLE reind_con_wide in EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|43
+~lex a17905370cb31a0d
+@71b21e7ee921a37d sql 52 s2 top:1
+REINDEX TABLE CONCURRENTLY pg_toast.reind_con_toast;
+=ok
+~by pg
+~stmts REINDEX|0|51
+~lex fa5b9c08e2b9dc6e
+@a9e46a1e7f52aaff sql 63 s2 top:2
+SELECT id, substr(data, 1, 10) FROM reind_con_wide ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 3e7087e3335b8282
+@dd1e621ab74bcc7f sql 56 s2 top:3
+REINDEX INDEX CONCURRENTLY pg_toast.reind_con_toast_idx;
+=ok
+~by pg
+~stmts REINDEX|0|55
+~lex aeee1c6a2edd184f

@@ -1,0 +1,165 @@
+#pgo v1 source=capture:isolation/tablespace-dependency-locking
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@325a59d7b8e30896 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176865,176866,176867}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 80ab4a84f2573ec5
+@c33c556f4ad2a4ee sql 105 control connection top:2
+
+	SET allow_in_place_tablespaces = true;
+	CREATE ROLE regress_ts_owner;
+	CREATE ROLE regress_ts_grantee;
+
+=ok
+~by pg
+~stmts SET|2|39;CREATE ROLE|42|70;CREATE ROLE|73|103
+~lex db08d5133c6090f4
+@6777db653fe16354 sql 88 control connection top:3
+
+	CREATE TABLESPACE regress_dependency_tablespace
+		OWNER regress_ts_owner LOCATION '';
+
+=ok
+~by pg
+~stmts CREATE TABLESPACE|2|86
+~lex 5832d9bd3fed6c6c
+@924c7c7d530f31dd sql 84 control connection top:4
+
+	GRANT CREATE ON TABLESPACE regress_dependency_tablespace
+		TO regress_ts_grantee;
+
+=ok
+~by pg
+~stmts GRANT|2|82
+~lex dc8a979eb1c68f99
+@63ce5c17bf5eaa30 sql 59 control connection top:5
+
+	DROP TABLESPACE IF EXISTS regress_dependency_tablespace;
+
+=ok
+~by pg
+~stmts DROP TABLESPACE|2|57
+~lex 4c2cb74f8d7d4dfa
+@3f577aa2cf6b6bbb sql 105 s1 top:2
+
+	CREATE TABLE tbl_tablespace (a int) PARTITION BY RANGE (a)
+		TABLESPACE regress_dependency_tablespace;
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|103
+~lex 245c846f4a0c910f
+@9a76e92f581a3ebd sql 26 s1 top:4
+DROP TABLE tbl_tablespace;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 9ef6fc4d77393dba
+@b0c7396357be3a7f sql 46 s1 top:5
+DROP TABLESPACE regress_dependency_tablespace;
+=ok
+~by pg
+~stmts DROP TABLESPACE|0|45
+~lex 6193a3ec2f6f38fc
+@b311ec0b67727fe0 sql 488 s1 top:6
+
+	SET client_min_messages = warning;
+	DROP TABLE IF EXISTS tbl_tablespace;
+	DROP OWNED BY regress_ts_grantee;
+	REASSIGN OWNED BY regress_ts_owner TO CURRENT_USER;
+	DO $$
+	BEGIN
+		IF EXISTS (SELECT FROM pg_tablespace
+				   WHERE spcname = 'regress_dependency_tablespace_renamed') THEN
+			ALTER TABLESPACE regress_dependency_tablespace_renamed
+				RENAME TO regress_dependency_tablespace;
+		END IF;
+	END
+	$$;
+	DROP ROLE IF EXISTS regress_ts_owner;
+	DROP ROLE IF EXISTS regress_ts_grantee;
+
+=ok
+~by pg
+~stmts SET|2|35;DROP TABLE|38|73;DROP OWNED|76|108;REASSIGN OWNED|111|161;DO|164|406;DROP ROLE|409|445;DROP ROLE|448|486
+~lex 5be2236c930eaf4c
+@8ba7e468f1c00960 expr 97 s1 nested:7
+EXISTS (SELECT FROM pg_tablespace
+				   WHERE spcname = 'regress_dependency_tablespace_renamed')
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex bc1207031a1eba0e
+@b9ba9b5f02ebb3aa sql 98 s1 nested:8
+ALTER TABLESPACE regress_dependency_tablespace_renamed
+				RENAME TO regress_dependency_tablespace
+=ok
+~by pg
+~stmts ALTER TABLESPACE|0|98
+~lex 86838fd2a014c11e
+@18b6aaab492bc438 sql 81 s1 top:11
+
+	ALTER TABLESPACE regress_dependency_tablespace
+		SET (random_page_cost = 1.1);
+
+=ok
+~by pg
+~stmts ALTER TABLESPACE|2|79
+~lex 8abfad395a488b45
+@2ca295bdd0bdf523 sql 95 s1 top:26
+ALTER TABLESPACE regress_dependency_tablespace RENAME TO regress_dependency_tablespace_renamed;
+=ok
+~by pg
+~stmts ALTER TABLESPACE|0|94
+~lex 24e09442490d5ea6
+@255cccb40d3c9b05 sql 108 s1 top:27
+CREATE TABLE tbl_tablespace (a int) PARTITION BY RANGE (a) TABLESPACE regress_dependency_tablespace_renamed;
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex 6c3a2743e9be4a5d
+@7655fccd3f6470d1 sql 51 s1 top:35
+REASSIGN OWNED BY regress_ts_owner TO CURRENT_USER;
+=ok
+~by pg
+~stmts REASSIGN OWNED|0|50
+~lex d4deb86442ff22d7
+@4b31befa9db3f1c6 sql 33 s1 top:43
+DROP OWNED BY regress_ts_grantee;
+=ok
+~by pg
+~stmts DROP OWNED|0|32
+~lex 613e616710e3f903
+@aea93b040239dc7c sql 244 s3 top:1
+
+	DO $$
+	BEGIN
+		EXECUTE 'CREATE TABLE tbl_tablespace (a int) PARTITION BY RANGE (a)
+			TABLESPACE regress_dependency_tablespace';
+	EXCEPTION WHEN undefined_object THEN
+		RAISE NOTICE 'referenced tablespace was concurrently dropped';
+	END
+	$$;
+
+=ok
+~by pg
+~stmts DO|2|242
+~lex 519599a59643fd8e
+@dc62c0e14e9e264d expr 104 s3 nested:2
+'CREATE TABLE tbl_tablespace (a int) PARTITION BY RANGE (a)
+			TABLESPACE regress_dependency_tablespace'
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex c39a7b2ebc4a90f6
+@8ba94ee16df8540b sql 102 s3 nested:4
+CREATE TABLE tbl_tablespace (a int) PARTITION BY RANGE (a)
+			TABLESPACE regress_dependency_tablespace
+=ok
+~by pg
+~stmts CREATE TABLE|0|102
+~lex fc205e329e49c717

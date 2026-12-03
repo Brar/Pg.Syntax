@@ -1,0 +1,52 @@
+#pgo v1 source=capture:isolation/temporal-range-integrity
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@050dc6f932bc1157 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176018,176019}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 2741f4a4b164523d
+@a732eaf6170f2dd1 sql 378 control connection top:2
+
+ CREATE TABLE statute (statute_cite text NOT NULL, eff_date date NOT NULL, exp_date date, CONSTRAINT statute_pkey PRIMARY KEY (statute_cite, eff_date));
+ INSERT INTO statute VALUES ('123.45(1)a', DATE '2008-01-01', NULL);
+ CREATE TABLE offense (offense_no int NOT NULL, statute_cite text NOT NULL, offense_date date NOT NULL, CONSTRAINT offense_pkey PRIMARY KEY (offense_no));
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|152;INSERT|155|221;CREATE TABLE|224|376
+~lex 0e460bc224178287
+@db29526a11e66416 sql 32 control connection top:3
+
+  DROP TABLE statute, offense;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|30
+~lex 4f3c32304e72413b
+@df6abfc7a85cbf1c sql 152 s1 top:2
+SELECT count(*) FROM statute WHERE statute_cite = '123.45(1)a' AND eff_date <= DATE '2009-05-15' AND (exp_date IS NULL OR exp_date > DATE '2009-05-15');
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 72d129694629f207
+@0487df785ea0a5ae sql 64 s1 top:3
+INSERT INTO offense VALUES (1, '123.45(1)a', DATE '2009-05-15');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex d675c76d117438c6
+@09f360b00c785d8c sql 101 s2 top:2
+SELECT count(*) FROM offense WHERE statute_cite = '123.45(1)a' AND offense_date >= DATE '2008-01-01';
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex d3944c72c2b1b0a8
+@ccfcb871ebfdb430 sql 87 s2 top:3
+DELETE FROM statute WHERE statute_cite = '123.45(1)a' AND eff_date = DATE '2008-01-01';
+=ok
+~by pg
+~stmts DELETE|0|86
+~lex 40375909ccb8d439

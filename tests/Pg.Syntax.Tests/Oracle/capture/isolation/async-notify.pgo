@@ -1,0 +1,189 @@
+#pgo v1 source=capture:isolation/async-notify
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@be41e77f3cb9f7b4 sql 105 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176669,176670,176671,176672,176673,176674}')
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 3215de48b4facac2
+@1ec4d91ebd6ee604 sql 21 notifier top:1
+LISTEN c1; LISTEN c2;
+=ok
+~by pg
+~stmts LISTEN|0|9;LISTEN|11|20
+~lex 2060964191af157d
+@41fc320e6cf770b6 sql 10 notifier top:2
+NOTIFY c1;
+=ok
+~by pg
+~stmts NOTIFY|0|9
+~lex a6d8aa1647acae43
+@1a1a095ed9912ce5 sql 21 notifier top:3
+NOTIFY c2, 'payload';
+=ok
+~by pg
+~stmts NOTIFY|0|20
+~lex be07c363dadabb49
+@82930d6e50913003 sql 22 notifier top:4
+NOTIFY c3, 'payload3';
+=ok
+~by pg
+~stmts NOTIFY|0|21
+~lex e877ac225d6ebb19
+@4debc8b75d64c1b6 sql 29 notifier top:5
+SELECT pg_notify('c2', NULL);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex af56c8e275fe225e
+@98a46a7dc8e41c95 sql 11 notifier top:6
+UNLISTEN *;
+=ok
+~by pg
+~stmts UNLISTEN|0|10
+~lex e07374851c8ef1f1
+@e75f0222077696b5 sql 56 notifier top:8
+NOTIFY c2, 'payload'; NOTIFY c1; NOTIFY "c2", 'payload';
+=ok
+~by pg
+~stmts NOTIFY|0|20;NOTIFY|22|31;NOTIFY|33|55
+~lex 6a354d5e388747ca
+@2e21914dee771e0b sql 55 notifier top:9
+NOTIFY c1; NOTIFY c1; NOTIFY c1, 'p1'; NOTIFY c1, 'p2';
+=ok
+~by pg
+~stmts NOTIFY|0|9;NOTIFY|11|20;NOTIFY|22|37;NOTIFY|39|54
+~lex 9866aaedaaeab68a
+@5bd9cd261ee832aa sql 584 notifier top:10
+
+	BEGIN;
+	NOTIFY c1, 'payload'; NOTIFY "c2", 'payload';
+	NOTIFY c1, 'payload'; NOTIFY "c2", 'payload';
+	SAVEPOINT s1;
+	NOTIFY c1, 'payload'; NOTIFY "c2", 'payload';
+	NOTIFY c1, 'payloads'; NOTIFY "c2", 'payloads';
+	NOTIFY c1, 'payload'; NOTIFY "c2", 'payload';
+	NOTIFY c1, 'payloads'; NOTIFY "c2", 'payloads';
+	RELEASE SAVEPOINT s1;
+	SAVEPOINT s2;
+	NOTIFY c1, 'rpayload'; NOTIFY "c2", 'rpayload';
+	NOTIFY c1, 'rpayloads'; NOTIFY "c2", 'rpayloads';
+	NOTIFY c1, 'rpayload'; NOTIFY "c2", 'rpayload';
+	NOTIFY c1, 'rpayloads'; NOTIFY "c2", 'rpayloads';
+	ROLLBACK TO SAVEPOINT s2;
+	COMMIT;
+
+=ok
+~by pg
+~stmts BEGIN|2|7;NOTIFY|10|30;NOTIFY|32|54;NOTIFY|57|77;NOTIFY|79|101;SAVEPOINT|104|116;NOTIFY|119|139;NOTIFY|141|163;NOTIFY|166|187;NOTIFY|189|212;NOTIFY|215|235;NOTIFY|237|259;NOTIFY|262|283;NOTIFY|285|308;RELEASE|311|331;SAVEPOINT|334|346;NOTIFY|349|370;NOTIFY|372|395;NOTIFY|398|420;NOTIFY|422|446;NOTIFY|449|470;NOTIFY|472|495;NOTIFY|498|520;NOTIFY|522|546;ROLLBACK|549|573;COMMIT|576|582
+~lex 4430fbf3912ceda6
+@38b92ad9293217ee sql 102 notifier top:13
+
+	BEGIN;
+	SAVEPOINT s1;
+	NOTIFY c1, 'simple1';
+	NOTIFY c2, 'simple2';
+	RELEASE SAVEPOINT s1;
+	COMMIT;
+
+=ok
+~by pg
+~stmts BEGIN|2|7;SAVEPOINT|10|22;NOTIFY|25|45;NOTIFY|48|68;RELEASE|71|91;COMMIT|94|100
+~lex 132c6e614599db6d
+@39f96421659f47f2 sql 124 notifier top:21
+
+	BEGIN;
+	SELECT pg_notify('c1', 'msg' || s::text) FROM generate_series(1, 17) s;
+	SELECT pg_notify('c1', 'msg1');
+	COMMIT;
+
+=ok
+~by pg
+~stmts BEGIN|2|7;SELECT|10|80;SELECT|83|113;COMMIT|116|122
+~lex 9657c3da6e00e97c
+@5d669845f50dc4c6 sql 52 notifier top:37
+SELECT pg_notification_queue_usage() > 0 AS nonzero;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d394f287aa44a8b0
+@21519af6906582e0 sql 71 notifier top:38
+SELECT count(pg_notify('c1', s::text)) FROM generate_series(1, 1000) s;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 83aed51f1a2c4ad3
+@d178287337a74914 sql 37 listener top:7
+BEGIN; LISTEN c1; UNLISTEN *; COMMIT;
+=ok
+~by pg
+~stmts BEGIN|0|5;LISTEN|7|16;UNLISTEN|18|28;COMMIT|30|36
+~lex 3ddc68feefc1cd8a
+@edd70b6e02ade88d sql 14 listener top:8
+SELECT 1 AS x;
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex f285f0c684207e8d
+@5fe984c8dce37eba sql 35 listener top:17
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+=ok
+~by pg
+~stmts BEGIN|0|34
+~lex 7f5b927bee8e7a5d
+@c67b25063c609bf0 sql 10 listener2 top:1
+LISTEN c1;
+=ok
+~by pg
+~stmts LISTEN|0|9
+~lex 59ceb265108b23bc
+@df7221d613c70f6c sql 10 listener_ch top:12
+LISTEN ch;
+=ok
+~by pg
+~stmts LISTEN|0|9
+~lex f5443eb4a481b760
+@337737444447de83 sql 16 notifier_ch top:1
+NOTIFY ch, 'aa';
+=ok
+~by pg
+~stmts NOTIFY|0|15
+~lex f814e77bcb47b737
+@73c0d779e3f078e0 sql 13 listen_subxact top:5
+SAVEPOINT s1;
+=ok
+~by pg
+~stmts SAVEPOINT|0|12
+~lex 88c5586073c9a203
+@f347be6ff31da9f8 sql 21 listen_subxact top:7
+RELEASE SAVEPOINT s1;
+=ok
+~by pg
+~stmts RELEASE|0|20
+~lex 6a2b006e6eedf788
+@e370c054e7499a6f sql 26 listen_subxact top:9
+NOTIFY c1, 'subxact_test';
+=ok
+~by pg
+~stmts NOTIFY|0|25
+~lex 67d9c323838e03e5
+@e826ce94063c4290 sql 10 listen_subxact top:12
+LISTEN c3;
+=ok
+~by pg
+~stmts LISTEN|0|9
+~lex c57545c279eb19f3
+@9c888b683da14d29 sql 25 listen_subxact top:22
+ROLLBACK TO SAVEPOINT s1;
+=ok
+~by pg
+~stmts ROLLBACK|0|24
+~lex eb7cebc722fd7664
+@7a7e2795b9cbf720 sql 32 listen_subxact top:24
+NOTIFY c1, 'should_not_receive';
+=ok
+~by pg
+~stmts NOTIFY|0|31
+~lex 28b5b0212627b924

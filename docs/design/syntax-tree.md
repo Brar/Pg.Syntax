@@ -1246,6 +1246,11 @@ Paths are relative to `src/Pg.Syntax/` unless they name another project (plan: S
 
 Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records every vector on the real oracle; where the oracle disagrees, the oracle wins.
 
+**Recorded on 2026-12-03** against PostgreSQL 19.0 (`REL_19_0`) by `OracleRunner vectors`, into `tests/Pg.Syntax.Tests/Oracle/vectors.pgo`.
+- 64 of the 75 vectors name SQL texts (66 in all, since two name two each). For each, PostgreSQL's outcome, and its position, SQLSTATE and message where the vector states them, are what the vector expects.
+- The other eleven have no input for `raw_parser`: TV-053, TV-054, TV-055, TV-069 and TV-073 describe API behaviour or whole corpora; TV-065 is a psql script; TV-074 parses a span of a text; TV-052 contains U+0000; TV-040, TV-067 and TV-072 are megabytes of repetition that test this library's limits. They stay tests of the library.
+- Most of what these vectors expect (trivia, tree shape, recovery, later diagnostics) is this library's own behaviour, which no oracle can confirm. PostgreSQL confirms only the first error.
+
 - **TV-001** · input `"\"/* a /* b */ c */SELECT--x\\r\\n  1 ;\\n\" (Default mode)"`  
   expected: Accepted, no diagnostics. Tree tokens are [SELECT, 1, ';', EOF].
   - SELECT.Leading = [MultiLineComment '/\* a /\* b \*/ c \*/'].

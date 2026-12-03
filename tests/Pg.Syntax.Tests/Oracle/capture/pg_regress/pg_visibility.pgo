@@ -1,0 +1,685 @@
+#pgo v1 source=capture:pg_regress/pg_visibility
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2f5cc312af8c45fe sql 31 top:1
+CREATE EXTENSION pg_visibility;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex e07feb87142d4bce
+@a790d9c5b848a066 sql 2806 nested:2
+/* contrib/pg_visibility/pg_visibility--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Show visibility map information.
+CREATE FUNCTION pg_visibility_map(regclass, blkno bigint,
+								  all_visible OUT boolean,
+								  all_frozen OUT boolean)
+RETURNS record
+AS '$libdir/pg_visibility', 'pg_visibility_map'
+LANGUAGE C STRICT;
+
+-- Show visibility map and page-level visibility information.
+CREATE FUNCTION pg_visibility(regclass, blkno bigint,
+							  all_visible OUT boolean,
+							  all_frozen OUT boolean,
+							  pd_all_visible OUT boolean)
+RETURNS record
+AS '$libdir/pg_visibility', 'pg_visibility'
+LANGUAGE C STRICT;
+
+-- Show visibility map information for each block in a relation.
+CREATE FUNCTION pg_visibility_map(regclass, blkno OUT bigint,
+								  all_visible OUT boolean,
+								  all_frozen OUT boolean)
+RETURNS SETOF record
+AS '$libdir/pg_visibility', 'pg_visibility_map_rel'
+LANGUAGE C STRICT;
+
+-- Show visibility map and page-level visibility information for each block.
+CREATE FUNCTION pg_visibility(regclass, blkno OUT bigint,
+							  all_visible OUT boolean,
+							  all_frozen OUT boolean,
+							  pd_all_visible OUT boolean)
+RETURNS SETOF record
+AS '$libdir/pg_visibility', 'pg_visibility_rel'
+LANGUAGE C STRICT;
+
+-- Show summary of visibility map bits for a relation.
+CREATE FUNCTION pg_visibility_map_summary(regclass,
+    OUT all_visible bigint, OUT all_frozen bigint)
+RETURNS record
+AS '$libdir/pg_visibility', 'pg_visibility_map_summary'
+LANGUAGE C STRICT;
+
+-- Show tupleids of non-frozen tuples if any in all_frozen pages
+-- for a relation.
+CREATE FUNCTION pg_check_frozen(regclass, t_ctid OUT tid)
+RETURNS SETOF tid
+AS '$libdir/pg_visibility', 'pg_check_frozen'
+LANGUAGE C STRICT;
+
+-- Show tupleids of dead tuples if any in all_visible pages for a relation.
+CREATE FUNCTION pg_check_visible(regclass, t_ctid OUT tid)
+RETURNS SETOF tid
+AS '$libdir/pg_visibility', 'pg_check_visible'
+LANGUAGE C STRICT;
+
+-- Truncate the visibility map fork.
+CREATE FUNCTION pg_truncate_visibility_map(regclass)
+RETURNS void
+AS '$libdir/pg_visibility', 'pg_truncate_visibility_map'
+LANGUAGE C STRICT
+PARALLEL UNSAFE;  -- let's not make this any more dangerous
+
+-- Don't want these to be available to public.
+REVOKE ALL ON FUNCTION pg_visibility_map(regclass, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_visibility(regclass, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_visibility_map(regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_visibility(regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_visibility_map_summary(regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_check_frozen(regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_check_visible(regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION pg_truncate_visibility_map(regclass) FROM PUBLIC;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|165|372;CREATE FUNCTION|437|671;CREATE FUNCTION|739|960;CREATE FUNCTION|1040|1288;CREATE FUNCTION|1346|1537;CREATE FUNCTION|1624|1763;CREATE FUNCTION|1842|1983;CREATE FUNCTION|2023|2179;REVOKE|2272|2342;REVOKE|2344|2410;REVOKE|2412|2474;REVOKE|2476|2534;REVOKE|2536|2606;REVOKE|2608|2668;REVOKE|2670|2731;REVOKE|2733|2804
+~lex 2b79977451f79dab
+@7124904e475e75e9 sql 751 nested:3
+/* contrib/pg_visibility/pg_visibility--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Allow use of monitoring functions by pg_monitor members
+GRANT EXECUTE ON FUNCTION pg_visibility_map(regclass, bigint) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_visibility(regclass, bigint) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_visibility_map(regclass) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_visibility(regclass) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_visibility_map_summary(regclass) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_check_frozen(regclass) TO pg_stat_scan_tables;
+GRANT EXECUTE ON FUNCTION pg_check_visible(regclass) TO pg_stat_scan_tables;
+
+=ok
+~by pg
+~stmts GRANT|192|276;GRANT|278|358;GRANT|360|436;GRANT|438|510;GRANT|512|596;GRANT|598|672;GRANT|674|749
+~lex adba5d83f14c63c0
+@16a235dee0f83dbd sql 33 top:15
+CREATE TABLE droppedtest (c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 09483989eae65e8c
+@3cde818dc42cbfd0 sql 43 top:16
+SELECT 'droppedtest'::regclass::oid AS oid 
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex e2b730ed78ffbc0b
+@e638ee02f1d96843 sql 23 top:18
+DROP TABLE droppedtest;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 97a31c7c4bbd1528
+@4d00ce526018253b sql 10 top:19
+RELEASE q;
+=ok
+~by pg
+~stmts RELEASE|0|9
+~lex 1b2334f765d6c39d
+@d166305975e63d7c sql 40 top:21
+SELECT * FROM pg_visibility_map(242312);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 7fca379a387bf1ab
+@7700cc21d04f8f66 sql 103 top:29
+SELECT pg_relation_size(242312), pg_relation_filepath(242312),
+  has_table_privilege(242312, 'SELECT');
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 0dd9b600a93a2c07
+@0bf7e847a453d06d sql 60 top:32
+create table test_partitioned (a int) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 1f9f3b7ea415d499
+@fdd16d42a7ebe85b sql 44 top:33
+select pg_visibility('test_partitioned', 0);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 4ceeb81d3d00299f
+@0b115939fed4d065 sql 45 top:34
+select pg_visibility_map('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 774f392f0e4349b8
+@13418c4463af3e7f sql 53 top:35
+select pg_visibility_map_summary('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 2899dcfa5ad60a89
+@3d78641fa8e5ef26 sql 43 top:36
+select pg_check_frozen('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a8b137ab0979de47
+@cb79e0abe24d6abf sql 54 top:37
+select pg_truncate_visibility_map('test_partitioned');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b2e5afbc138f7d97
+@fb457821f19377dc sql 76 top:38
+create table test_partition partition of test_partitioned for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 11e1e66885659193
+@6f4734244376a227 sql 46 top:39
+create index test_index on test_partition (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|45
+~lex 197faceea9b05eef
+@b0cb8b5da85fc0d7 sql 38 top:40
+select pg_visibility('test_index', 0);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex dd4edcd2751f28df
+@4c6f9f65ab969446 sql 39 top:41
+select pg_visibility_map('test_index');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 1ed1d97727ade512
+@c088660b1d8f9a7f sql 47 top:42
+select pg_visibility_map_summary('test_index');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 44d12ab775de5045
+@f2f8459b244225fa sql 37 top:43
+select pg_check_frozen('test_index');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 85dfd1aace0939ef
+@a5ea4a585dd97321 sql 48 top:44
+select pg_truncate_visibility_map('test_index');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 15ec6aa416780f15
+@aa5e4e02b11238a3 sql 34 top:45
+create view test_view as select 1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|33
+~lex 3809f830cfe028e7
+@546c5f9632fdff92 sql 37 top:46
+select pg_visibility('test_view', 0);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 47ea9ecad7fdd891
+@52a9e11fc60d716f sql 38 top:47
+select pg_visibility_map('test_view');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b03d1cf05ccff544
+@493fb29bcda7d3ec sql 46 top:48
+select pg_visibility_map_summary('test_view');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 1e5dc908dbd89670
+@0d5bf37f784bd41c sql 36 top:49
+select pg_check_frozen('test_view');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6bee86963c507eed
+@803da70ff9faba13 sql 47 top:50
+select pg_truncate_visibility_map('test_view');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 0b58cef4165c8802
+@759c843c1551a230 sql 30 top:51
+create sequence test_sequence;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|29
+~lex 603ef994074c0c62
+@289ca2eeb7bdae1c sql 41 top:52
+select pg_visibility('test_sequence', 0);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 9da5881159e5e30a
+@4df0da9aa3973f67 sql 42 top:53
+select pg_visibility_map('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f10c134064f0ec3f
+@e2b11b5717a105a8 sql 50 top:54
+select pg_visibility_map_summary('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex f08369a3c8d62e7c
+@e6cae514dca93964 sql 40 top:55
+select pg_check_frozen('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8a32bebe49dcb0b7
+@41da4c6391014427 sql 51 top:56
+select pg_truncate_visibility_map('test_sequence');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 03b9ae5867e2d01e
+@5dbcf7c15b8a9ec1 sql 34 top:57
+create foreign data wrapper dummy;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|33
+~lex 5344a95323936c72
+@b2fb56ad36e72b48 sql 54 top:58
+create server dummy_server foreign data wrapper dummy;
+=ok
+~by pg
+~stmts CREATE SERVER|0|53
+~lex 97b6aeedf8a0b888
+@6bc0afed09791d2c sql 63 top:59
+create foreign table test_foreign_table () server dummy_server;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|62
+~lex 9bf011dd6251c3b4
+@38750fca1ea53cba sql 46 top:60
+select pg_visibility('test_foreign_table', 0);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 6b2717f07c9e37ca
+@ebfb4c525112a417 sql 47 top:61
+select pg_visibility_map('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7f636e46f80a56e2
+@5fe3de38356afd49 sql 55 top:62
+select pg_visibility_map_summary('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 69f8398ab2e68deb
+@a1e3dbac06746d36 sql 45 top:63
+select pg_check_frozen('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 56eeca87f5f00195
+@29a8a1f9ea57664f sql 56 top:64
+select pg_truncate_visibility_map('test_foreign_table');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 6b718e1656534ce7
+@5a897326a5fa33ac sql 43 top:65
+create table regular_table (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex ac139d495c156f37
+@87e215788e1d9f00 sql 62 top:66
+alter table regular_table alter column b set storage external;
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex e1b9d0e7f43b9f83
+@c047845e79dcb049 sql 84 top:67
+insert into regular_table values (1, repeat('one', 1000)), (2, repeat('two', 1000));
+=ok
+~by pg
+~stmts INSERT|0|83
+~lex 32ff7886c277097f
+@9ade88600daa0c5c sql 45 top:68
+vacuum (disable_page_skipping) regular_table;
+=ok
+~by pg
+~stmts VACUUM|0|44
+~lex f0c976b22c94cbf2
+@92778fd07cfba5c1 sql 56 top:69
+select count(*) > 0 from pg_visibility('regular_table');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 4210f8fff1f02a9c
+@c512d7038b2bd2e0 sql 109 top:70
+select count(*) > 0 from pg_visibility((select reltoastrelid from pg_class where relname = 'regular_table'));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 8c291efb0526a094
+@121d54549402dad7 sql 23 top:71
+truncate regular_table;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|22
+~lex 78751e474178f5ba
+@14ef17514e6dbfe0 sql 80 top:74
+create materialized view matview_visibility_test as select * from regular_table;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|79
+~lex 3321adfac37358f1
+@cf96cf3143f6bd42 sql 55 top:75
+vacuum (disable_page_skipping) matview_visibility_test;
+=ok
+~by pg
+~stmts VACUUM|0|54
+~lex 1bc2b28fbf4260ce
+@7a12519a46420ff3 sql 66 top:76
+select count(*) > 0 from pg_visibility('matview_visibility_test');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 639ec8fadf8eff95
+@a36538e8bde7e6bc sql 42 top:77
+insert into regular_table values (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 6a686053bab8c822
+@ba57707fedf601e5 sql 50 top:78
+refresh materialized view matview_visibility_test;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|49
+~lex 692f8c375dc45f97
+@89965abb68760606 sql 38 top:80
+insert into test_partition values (1);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex fe30fb821dc00431
+@81a4a9379451d9cb sql 46 top:81
+vacuum (disable_page_skipping) test_partition;
+=ok
+~by pg
+~stmts VACUUM|0|45
+~lex da3277e736ee76de
+@c037daa9ad2c0fad sql 60 top:82
+select count(*) > 0 from pg_visibility('test_partition', 0);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex ebdbe510fc25afef
+@b645f8ee9cf9c5c7 sql 61 top:83
+select count(*) > 0 from pg_visibility_map('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 8aaba037a5755001
+@31bdd14366c53289 sql 69 top:84
+select count(*) > 0 from pg_visibility_map_summary('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 701ee3b74b1fd6b0
+@da4c50140dc574ff sql 48 top:85
+select * from pg_check_frozen('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 3eabff5798900a09
+@488e91741429327a sql 52 top:86
+select pg_truncate_visibility_map('test_partition');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e7534435da206b5a
+@65253527882b6028 sql 50 top:87
+create temp table test_vac_unmodified_heap(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex ffd4fd52f2c68fd7
+@2512c38c263477f0 sql 48 top:88
+insert into test_vac_unmodified_heap values (1);
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex dc20d5e863e38309
+@bc3636a8ec0c3732 sql 41 top:89
+vacuum (freeze) test_vac_unmodified_heap;
+=ok
+~by pg
+~stmts VACUUM|0|40
+~lex b5dada83bc9bc63e
+@bfd6480c5fee9a04 sql 61 top:90
+select pg_visibility_map_summary('test_vac_unmodified_heap');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 35a6ebe863a8dea4
+@36ec793b2865c15e sql 11 top:91
+checkpoint;
+=ok
+~by pg
+~stmts CHECKPOINT|0|10
+~lex f2223542adf4b454
+@318988779cd054aa sql 62 top:92
+select pg_truncate_visibility_map('test_vac_unmodified_heap');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 10150e86e0aaee11
+@b2577f41b45e86e4 sql 105 top:94
+SELECT (flags & x'0004'::int) <> 0
+        FROM page_header(get_raw_page('test_vac_unmodified_heap', 0));
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 9369d3669d55b883
+@022c1e110fa95040 sql 32 top:95
+vacuum test_vac_unmodified_heap;
+=ok
+~by pg
+~stmts VACUUM|0|31
+~lex 68b8fd1422d0995a
+@a69f012cb71b1cdd sql 74 top:97
+create temp table test_on_access_vm(a int, b text) with (fillfactor = 90);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex a5cb83f64c1e2908
+@367b1b95cf95ea51 sql 89 top:98
+insert into test_on_access_vm select g, repeat('x', 99)
+  from generate_series(1, 500) g;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 3909455f8c2b5c2c
+@504c2bd4cfcca8d6 sql 52 top:99
+update test_on_access_vm set b = b where a % 20 = 0;
+=ok
+~by pg
+~stmts UPDATE|0|51
+~lex 1226b7c3515ec5d7
+@69966db81f9ff351 sql 54 top:100
+select pg_visibility_map_summary('test_on_access_vm');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f6c007757d4fe1f2
+@c19702041c81f488 sql 39 top:101
+select count(*) from test_on_access_vm;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 32bf539eb8788b43
+@3f4730354bc51672 sql 52 top:103
+select * from pg_check_visible('test_on_access_vm');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9139344bc61c30ef
+@d7587843322036bf sql 63 top:104
+create temp table test_on_access_vm_insert_only(a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex d0699592498fd6d0
+@2fae46cab6eb8db1 sql 101 top:105
+insert into test_on_access_vm_insert_only select g, repeat('x', 99)
+  from generate_series(1, 500) g;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex a01a9b7862609f0b
+@154ce730b4c57d7a sql 66 top:106
+select pg_visibility_map_summary('test_on_access_vm_insert_only');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 155f8234c26592a3
+@e5bc72efaee978f4 sql 51 top:107
+select count(*) from test_on_access_vm_insert_only;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex fe112a4eb91f8193
+@038cde706dbac8f1 sql 64 top:109
+select * from pg_check_visible('test_on_access_vm_insert_only');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ec92f3de54b497ff
+@911e956037e06ed2 sql 81 top:110
+create temp table test_on_access_vm_modify(a int, b text) with (fillfactor = 90);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 29ef4b25f74276b0
+@11afe1a1e76c3075 sql 96 top:111
+insert into test_on_access_vm_modify select g, repeat('x', 99)
+  from generate_series(1, 500) g;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex c175f2c44e0d537f
+@58dd78461ca5f078 sql 59 top:112
+update test_on_access_vm_modify set b = b where a % 20 = 0;
+=ok
+~by pg
+~stmts UPDATE|0|58
+~lex 99b98243a0f32b3e
+@75e157d098dc9e3d sql 55 top:113
+update test_on_access_vm_modify set b = b where a = -1;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex 526934174de1a34e
+@114a5f0a7584978c sql 61 top:114
+select pg_visibility_map_summary('test_on_access_vm_modify');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex f3f824cdf8cc0c6c
+@278b982e2cba84c7 sql 46 top:115
+create table copyfreeze (a int, b char(1500));
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 629249f5fb235410
+@d42c54c740569797 sql 20 top:117
+truncate copyfreeze;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|19
+~lex 76461f90bdcb9fe8
+@e20edb602d378ea2 sql 34 top:118
+copy copyfreeze from stdin freeze;
+=ok
+~by pg
+~stmts COPY|0|33
+~lex c9c1efa3d0062c46
+@d40f644a113a0a92 sql 46 top:120
+select * from pg_visibility_map('copyfreeze');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 50fc931c65e669e9
+@5c9e868a8c4e30ad sql 44 top:121
+select * from pg_check_frozen('copyfreeze');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 3bcbe13c5c20b489
+@e06ddd90bb334521 sql 27 top:124
+copy copyfreeze from stdin;
+=ok
+~by pg
+~stmts COPY|0|26
+~lex 7300693d10ac095f
+@f7311052cf95c2b9 sql 20 top:138
+drop view test_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|19
+~lex 369d9f0b9f29f8f5
+@e93cb0de237b1bad sql 38 top:140
+drop foreign table test_foreign_table;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|37
+~lex 7841877b4eb5290c
+@53847cbfefa2e2ff sql 25 top:141
+drop server dummy_server;
+=ok
+~by pg
+~stmts DROP SERVER|0|24
+~lex 24194cf25a560f5c
+@19eae8b0b08996c2 sql 32 top:142
+drop foreign data wrapper dummy;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|31
+~lex 429d3d6168383952
+@36a41bd901dae8e8 sql 47 top:143
+drop materialized view matview_visibility_test;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|46
+~lex 97d87a0ecd9557ae
+@d88378306c99fad1 sql 25 top:144
+drop table regular_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 44de4759a364d14a
+@6bc378ba10531925 sql 22 top:145
+drop table copyfreeze;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 1d7a537d3bc06939

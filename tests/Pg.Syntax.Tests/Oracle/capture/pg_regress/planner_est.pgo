@@ -1,0 +1,385 @@
+#pgo v1 source=capture:pg_regress/planner_est
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@74224d090067c975 sql 1022 top:1
+CREATE FUNCTION explain_mask_costs(query text, do_analyze bool,
+    hide_costs bool, hide_row_est bool, hide_width bool) RETURNS setof text
+LANGUAGE plpgsql AS
+$$
+DECLARE
+    ln text;
+    analyze_str text;
+BEGIN
+    IF do_analyze = true THEN
+        analyze_str := 'on';
+    ELSE
+        analyze_str := 'off';
+    END IF;
+
+    -- avoid jit related output by disabling it
+    SET LOCAL jit = 0;
+
+    FOR ln IN
+        EXECUTE format('explain (analyze %s, costs on, summary off, timing off, buffers off) %s',
+            analyze_str, query)
+    LOOP
+        IF hide_costs = true THEN
+            ln := regexp_replace(ln, 'cost=\d+\.\d\d\.\.\d+\.\d\d', 'cost=N..N');
+        END IF;
+
+        IF hide_row_est = true THEN
+            -- don't use 'g' so that we leave the actual rows intact
+            ln := regexp_replace(ln, 'rows=\d+', 'rows=N');
+        END IF;
+
+        IF hide_width = true THEN
+            ln := regexp_replace(ln, 'width=\d+', 'width=N');
+        END IF;
+
+        RETURN NEXT ln;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1021
+~lex 88dd7535379aba03
+@e7d6bf50d0d1354e expr 17 nested:4
+do_analyze = true
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex d3ef4789af8a3e96
+@8ec33d9d29782165 assign1 19 nested:5
+analyze_str := 'on'
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 85da93a28598753e
+@a3557660b07711e8 assign1 20 nested:6
+analyze_str := 'off'
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 7c1a09d05bdbd92e
+@93e81084c286e831 sql 17 nested:7
+SET LOCAL jit = 0
+=ok
+~by pg
+~stmts SET|0|17
+~lex cdcb1ae93e6144d5
+@539dc2bffd448a3c expr 113 nested:8
+format('explain (analyze %s, costs on, summary off, timing off, buffers off) %s',
+            analyze_str, query)
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex e349485c9ea13353
+@65c64f3c46242498 expr 17 nested:9
+hide_costs = true
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 6b532a0a97b681b0
+@9ca334b0488918e4 assign1 68 nested:10
+ln := regexp_replace(ln, 'cost=\d+\.\d\d\.\.\d+\.\d\d', 'cost=N..N')
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex a4f3b84edfe50698
+@76561dda80550eda expr 19 nested:11
+hide_row_est = true
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 97c839467e782bcf
+@c2b6fc07fecd3b8d assign1 46 nested:12
+ln := regexp_replace(ln, 'rows=\d+', 'rows=N')
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 115d67ab411988d5
+@9aedead503412cbb expr 17 nested:13
+hide_width = true
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 15cb8d0ee3982d02
+@b5fac8953d6059d1 assign1 48 nested:14
+ln := regexp_replace(ln, 'width=\d+', 'width=N')
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex fe18fc87acb2adba
+@6dcb2600b90e7578 sql 163 top:15
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex af249ee63006dc61
+@e2bd7a8ff613c286 sql 175 nested:22
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex be2a193edc1b0dbb
+@4f36ac0cfb984e1d sql 159 top:28
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMP '2024-02-01', TIMESTAMP '2024-03-01', INTERVAL '1 day') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex a47c1c988468e7c5
+@121effcec7478eaa sql 171 nested:29
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMP '2024-02-01', TIMESTAMP '2024-03-01', INTERVAL '1 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|170
+~lex 618c1115e811fcd5
+@28a564a7abe80dcd sql 170 top:30
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day', 'UTC') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 7fd577936af11dff
+@86d2f74f04a7aea4 sql 182 nested:31
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day', 'UTC') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex 5ec12af4731cc2aa
+@064d59e9c9749783 sql 163 top:32
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '7 day') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 2a2e14f1a66da130
+@e4959d1818ba60ec sql 175 nested:33
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '7 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex f67ab26c6ef325a9
+@af7bb42d856c9196 sql 164 top:34
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '-1 day') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 41a4ebb8acf33e83
+@3d3659de67e87b04 sql 176 nested:35
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '-1 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|175
+~lex 1d97f5765374cbca
+@cbd9bfebc634854a sql 163 top:36
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '1 day') g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 9c1f934e1ddefe0e
+@4a361f61b8e3f407 sql 175 nested:37
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '1 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex ec89f4f1bd77e537
+@04e8c4d437426131 sql 161 top:38
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(TIMESTAMPTZ '-infinity', TIMESTAMPTZ 'infinity', INTERVAL '1 day') g(s);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex 76baa101a5f6c3fc
+@d14835d59f3067ce sql 173 nested:40
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(TIMESTAMPTZ '-infinity', TIMESTAMPTZ 'infinity', INTERVAL '1 day') g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|172
+~lex b14de08e24e1adef
+@b5f4bf1eccbc36fe sql 105 top:41
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '0 day') g(s);
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 9ec7507d1d8df6fa
+@c1a742ea54ff8237 sql 104 top:42
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(1.0, 25.0) g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex f6ccd92204ece436
+@e6ac5d3428b33d66 sql 116 nested:43
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(1.0, 25.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex d4d28f3bfab3dfbe
+@9208d818ab56f5b7 sql 109 top:44
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(1.0, 25.0, 2.0) g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex a73cbccdf87e7c34
+@4603061e5e8bd112 sql 121 nested:45
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(1.0, 25.0, 2.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 1162d62b2c7eb6d1
+@2431ac49c54a585f sql 110 top:46
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(25.0, 1.0, -1.0) g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex ccc22ade7d89187e
+@332b6f4c05b8a61b sql 122 nested:47
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(25.0, 1.0, -1.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 225a678cfa080203
+@c0df5cc4c9cb48f7 sql 109 top:48
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(25.0, 1.0, 1.0) g(s);$$,
+true, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 3b57d00abf01dd2d
+@c0e6891420b80fb9 sql 121 nested:49
+explain (analyze on, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(25.0, 1.0, 1.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex a436169a84d33812
+@3ac5d78056dc9b78 sql 142 top:50
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series('-infinity'::NUMERIC, 'infinity'::NUMERIC, 1.0) g(s);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 2514949c7cba91f8
+@c95ea2d9c0f67343 sql 154 nested:51
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series('-infinity'::NUMERIC, 'infinity'::NUMERIC, 1.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|153
+~lex e9f90d5be7306ea5
+@babf524e9a15040a sql 121 top:52
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(1.0, 25.0, 'NaN'::NUMERIC) g(s);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 5bcf678c7879a104
+@591a77b0c72eed6b sql 133 nested:53
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(1.0, 25.0, 'NaN'::NUMERIC) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 1a3ea51582c32361
+@87700f7a7edec70b sql 110 top:54
+SELECT explain_mask_costs($$
+SELECT * FROM generate_series(25.0, 2.0, 0.0) g(s);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex c41a32607d92ada2
+@889a34ed4048bcd7 sql 122 nested:55
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM generate_series(25.0, 2.0, 0.0) g(s);
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex bc31c01215afb052
+@249679aa68ef48a3 sql 124 top:56
+SELECT explain_mask_costs($$
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 99, NULL]);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex c7e03654974dee8e
+@995d7de71b215328 sql 136 nested:57
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 99, NULL]);
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 587f6b3f63808ea2
+@a31e899f435f359c sql 137 top:58
+SELECT explain_mask_costs($$
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 98, (SELECT 99), NULL]);$$,
+false, true, false, true);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 3d64fba30277ccd6
+@b7847a72feead376 sql 149 nested:59
+explain (analyze off, costs on, summary off, timing off, buffers off) 
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 98, (SELECT 99), NULL]);
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex 3227141e1b3c093e
+@5944ae99211c67f3 sql 88 top:60
+CREATE TEMP TABLE char_table_1 AS
+  SELECT i::"char" AS c FROM generate_series(64,96) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|87
+~lex f4ac22da81982a31
+@ce5285d0e3786ed1 sql 21 top:61
+ANALYZE char_table_1;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex 891b653385c5b990
+@c5e767cad232a650 sql 61 top:62
+EXPLAIN (COSTS OFF) SELECT * FROM char_table_1 WHERE c < 'Q';
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex a941861bc616f8b9
+@9bd382091f1a4193 sql 63 top:63
+DROP FUNCTION explain_mask_costs(text, bool, bool, bool, bool);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|62
+~lex 02f7d8b11fd8842b

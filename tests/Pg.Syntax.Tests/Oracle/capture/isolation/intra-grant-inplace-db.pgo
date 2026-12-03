@@ -1,0 +1,69 @@
+#pgo v1 source=capture:isolation/intra-grant-inplace-db
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2beebb5354a70ed7 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176309,176310,176311}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 41388c12cb7c80c9
+@e377c3ba2f8790c5 sql 36 control connection top:2
+
+	CREATE ROLE regress_temp_grantee;
+
+=ok
+~by pg
+~stmts CREATE ROLE|2|34
+~lex a87ed7b3b065acb1
+@4b661cc2caec18a8 sql 106 control connection top:3
+
+	REVOKE ALL ON DATABASE isolation_regression FROM regress_temp_grantee;
+	DROP ROLE regress_temp_grantee;
+
+=ok
+~by pg
+~stmts REVOKE|2|71;DROP ROLE|74|104
+~lex 5ea56ccfa14e5ce9
+@0ce893690180f64a sql 71 s1 top:2
+
+	GRANT TEMP ON DATABASE isolation_regression TO regress_temp_grantee;
+
+=ok
+~by pg
+~stmts GRANT|2|69
+~lex fdafcf13e66e2c35
+@fdb972b9dbfc9a92 sql 16 s2 top:1
+VACUUM (FREEZE);
+=ok
+~by pg
+~stmts VACUUM|0|15
+~lex abd2903d9ebec851
+@a274eb367aee230c sql 44 s3 top:1
+
+	CREATE TEMP TABLE frozen_witness (x xid);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|42
+~lex 0c20a9506fc59dee
+@b318e130336c311c sql 100 s3 top:2
+
+	INSERT INTO frozen_witness
+	SELECT datfrozenxid FROM pg_database WHERE datname = current_catalog;
+
+=ok
+~by pg
+~stmts INSERT|2|98
+~lex 28c5b7af781af72d
+@3e4d38c10a25cd43 sql 153 s3 top:4
+
+	SELECT 'datfrozenxid retreated'
+	FROM pg_database
+	WHERE datname = current_catalog
+		AND age(datfrozenxid) > (SELECT min(age(x)) FROM frozen_witness);
+
+=ok
+~by pg
+~stmts SELECT|2|151
+~lex 53babb4dd634dabd

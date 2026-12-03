@@ -1,0 +1,127 @@
+#pgo v1 source=capture:isolation/partition-key-update-1
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@caf9ffc6f63212b6 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176757,176758}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 17c0964f92c2c60b
+@0103bea523627ad2 sql 1339 control connection top:2
+
+  --
+  -- Setup to test an error from ExecUpdate and ExecDelete.
+  --
+  CREATE TABLE foo (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE foo1 PARTITION OF foo FOR VALUES IN (1);
+  CREATE TABLE foo2 PARTITION OF foo FOR VALUES IN (2);
+  INSERT INTO foo VALUES (1, 'ABC');
+
+  --
+  -- Setup to test an error from GetTupleForTrigger
+  --
+  CREATE TABLE footrg (a int, b text) PARTITION BY LIST(a);
+  CREATE TABLE footrg1 PARTITION OF footrg FOR VALUES IN (1);
+  CREATE TABLE footrg2 PARTITION OF footrg FOR VALUES IN (2);
+  INSERT INTO footrg VALUES (1, 'ABC');
+  CREATE FUNCTION func_footrg_mod_a() RETURNS TRIGGER AS $$
+    BEGIN
+	  NEW.a = 2; -- This is changing partition key column.
+   RETURN NEW;
+  END $$ LANGUAGE PLPGSQL;
+  CREATE TRIGGER footrg_mod_a BEFORE UPDATE ON footrg1
+   FOR EACH ROW EXECUTE PROCEDURE func_footrg_mod_a();
+
+  --
+  -- Setup to test an error from ExecLockRows
+  --
+  CREATE TABLE foo_range_parted (a int, b text) PARTITION BY RANGE(a);
+  CREATE TABLE foo_range_parted1 PARTITION OF foo_range_parted FOR VALUES FROM (1) TO (10);
+  CREATE TABLE foo_range_parted2 PARTITION OF foo_range_parted FOR VALUES FROM (10) TO (20);
+  INSERT INTO foo_range_parted VALUES(7, 'ABC');
+  CREATE UNIQUE INDEX foo_range_parted1_a_unique ON foo_range_parted1 (a);
+  CREATE TABLE bar (a int REFERENCES foo_range_parted1(a));
+
+=ok
+~by pg
+~stmts CREATE TABLE|73|126;CREATE TABLE|130|182;CREATE TABLE|186|238;INSERT|242|275;CREATE TABLE|342|398;CREATE TABLE|402|460;CREATE TABLE|464|522;INSERT|526|562;CREATE FUNCTION|566|730;CREATE TRIGGER|734|840;CREATE TABLE|901|968;CREATE TABLE|972|1060;CREATE TABLE|1064|1153;INSERT|1157|1202;CREATE INDEX|1206|1277;CREATE TABLE|1281|1337
+~lex 1086a09e3aa94858
+@677638182c97d5fb assign2 9 control connection nested:3
+NEW.a = 2
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 4403888e52d75841
+@e183919ebdce8fa9 sql 153 control connection top:4
+
+  DROP TABLE foo;
+  DROP TRIGGER footrg_mod_a ON footrg1;
+  DROP FUNCTION func_footrg_mod_a();
+  DROP TABLE footrg;
+  DROP TABLE bar, foo_range_parted;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|17;DROP TRIGGER|21|57;DROP FUNCTION|61|94;DROP TABLE|98|115;DROP TABLE|119|151
+~lex cd0f93419aaf864b
+@ecadc056e4c17c0e sql 29 s1 top:2
+UPDATE foo SET a=2 WHERE a=1;
+=ok
+~by pg
+~stmts UPDATE|0|28
+~lex 6d945a7dd8bea755
+@66d028a175f34dba sql 36 s1 top:14
+UPDATE footrg SET b='EFG' WHERE a=1;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex 47863a39ecc3d450
+@62daca38c45b78d0 sql 43 s1 top:25
+UPDATE foo_range_parted SET a=11 WHERE a=7;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 60a0b3afae8fd056
+@546e19a4214958f5 sql 104 s1 nested:26
+SELECT 1 FROM ONLY "public"."foo_range_parted1" x WHERE "a" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex df96f4e63cc2d29a
+@b89362fe89c20225 sql 90 s1 nested:27
+SELECT 1 FROM ONLY "public"."bar" x WHERE $1 OPERATOR(pg_catalog.=) "a" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 1c36e23900309617
+@8d619d7d2c20c198 sql 46 s1 top:35
+UPDATE foo_range_parted SET b='XYZ' WHERE a=7;
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 2d8c9ffbd073f00e
+@e04cad836c5c4c0c sql 26 s2 top:2
+DELETE FROM foo WHERE a=1;
+=ok
+~by pg
+~stmts DELETE|0|25
+~lex 8a403d51c6d376a0
+@d93d97aa1f5fc125 sql 33 s2 top:8
+UPDATE foo SET b='EFG' WHERE a=1;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex de4f22755ae77d80
+@2e321475a9da3574 sql 36 s2 top:14
+UPDATE footrg SET b='XYZ' WHERE a=1;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex abbfcd464943375c
+@8850126afc2d00bc sql 26 s2 top:24
+INSERT INTO bar VALUES(7);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 2222d67703d440f5

@@ -1,0 +1,1759 @@
+#pgo v1 source=capture:pg_regress/dblink
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e6d0dd93a24fe1c8 sql 24 top:1
+CREATE EXTENSION dblink;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|23
+~lex d6683dc38e0cc87b
+@7a720931a9c06ef3 sql 6544 nested:2
+/* contrib/dblink/dblink--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- dblink_connect now restricts non-superusers to password
+-- authenticated connections
+CREATE FUNCTION dblink_connect (text)
+RETURNS text
+AS '$libdir/dblink','dblink_connect'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_connect (text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_connect'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+-- dblink_connect_u allows non-superusers to use
+-- non-password authenticated connections, but initially
+-- privileges are revoked from public
+CREATE FUNCTION dblink_connect_u (text)
+RETURNS text
+AS '$libdir/dblink','dblink_connect'
+LANGUAGE C STRICT PARALLEL RESTRICTED SECURITY DEFINER;
+
+CREATE FUNCTION dblink_connect_u (text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_connect'
+LANGUAGE C STRICT PARALLEL RESTRICTED SECURITY DEFINER;
+
+REVOKE ALL ON FUNCTION dblink_connect_u (text) FROM public;
+REVOKE ALL ON FUNCTION dblink_connect_u (text, text) FROM public;
+
+CREATE FUNCTION dblink_disconnect ()
+RETURNS text
+AS '$libdir/dblink','dblink_disconnect'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_disconnect (text)
+RETURNS text
+AS '$libdir/dblink','dblink_disconnect'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_open (text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_open'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_open (text, text, boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_open'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_open (text, text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_open'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_open (text, text, text, boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_open'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_fetch (text, int)
+RETURNS setof record
+AS '$libdir/dblink','dblink_fetch'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_fetch (text, int, boolean)
+RETURNS setof record
+AS '$libdir/dblink','dblink_fetch'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_fetch (text, text, int)
+RETURNS setof record
+AS '$libdir/dblink','dblink_fetch'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_fetch (text, text, int, boolean)
+RETURNS setof record
+AS '$libdir/dblink','dblink_fetch'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_close (text)
+RETURNS text
+AS '$libdir/dblink','dblink_close'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_close (text, boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_close'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_close (text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_close'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_close (text, text, boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_close'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink (text, text)
+RETURNS setof record
+AS '$libdir/dblink','dblink_record'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink (text, text, boolean)
+RETURNS setof record
+AS '$libdir/dblink','dblink_record'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink (text)
+RETURNS setof record
+AS '$libdir/dblink','dblink_record'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink (text, boolean)
+RETURNS setof record
+AS '$libdir/dblink','dblink_record'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_exec (text, text)
+RETURNS text
+AS '$libdir/dblink','dblink_exec'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_exec (text, text, boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_exec'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_exec (text)
+RETURNS text
+AS '$libdir/dblink','dblink_exec'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_exec (text,boolean)
+RETURNS text
+AS '$libdir/dblink','dblink_exec'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE TYPE dblink_pkey_results AS (position int, colname text);
+
+CREATE FUNCTION dblink_get_pkey (text)
+RETURNS setof dblink_pkey_results
+AS '$libdir/dblink','dblink_get_pkey'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_build_sql_insert (text, int2vector, int, _text, _text)
+RETURNS text
+AS '$libdir/dblink','dblink_build_sql_insert'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_build_sql_delete (text, int2vector, int, _text)
+RETURNS text
+AS '$libdir/dblink','dblink_build_sql_delete'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_build_sql_update (text, int2vector, int, _text, _text)
+RETURNS text
+AS '$libdir/dblink','dblink_build_sql_update'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_current_query ()
+RETURNS text
+AS '$libdir/dblink','dblink_current_query'
+LANGUAGE C PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_send_query(text, text)
+RETURNS int4
+AS '$libdir/dblink', 'dblink_send_query'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_is_busy(text)
+RETURNS int4
+AS '$libdir/dblink', 'dblink_is_busy'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_get_result(text)
+RETURNS SETOF record
+AS '$libdir/dblink', 'dblink_get_result'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_get_result(text, bool)
+RETURNS SETOF record
+AS '$libdir/dblink', 'dblink_get_result'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_get_connections()
+RETURNS text[]
+AS '$libdir/dblink', 'dblink_get_connections'
+LANGUAGE C PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_cancel_query(text)
+RETURNS text
+AS '$libdir/dblink', 'dblink_cancel_query'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_error_message(text)
+RETURNS text
+AS '$libdir/dblink', 'dblink_error_message'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_get_notify(
+    OUT notify_name TEXT,
+    OUT be_pid INT4,
+    OUT extra TEXT
+)
+RETURNS setof record
+AS '$libdir/dblink', 'dblink_get_notify'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION dblink_get_notify(
+    conname TEXT,
+    OUT notify_name TEXT,
+    OUT be_pid INT4,
+    OUT extra TEXT
+)
+RETURNS setof record
+AS '$libdir/dblink', 'dblink_get_notify'
+LANGUAGE C STRICT PARALLEL RESTRICTED;
+
+/* New stuff in 1.1 begins here */
+
+CREATE FUNCTION dblink_fdw_validator(
+    options text[],
+    catalog oid
+)
+RETURNS void
+AS '$libdir/dblink', 'dblink_fdw_validator'
+LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE FOREIGN DATA WRAPPER dblink_fdw VALIDATOR dblink_fdw_validator;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|203|328;CREATE FUNCTION|331|462;CREATE FUNCTION|609|753;CREATE FUNCTION|756|906;REVOKE|909|967;REVOKE|969|1033;CREATE FUNCTION|1036|1163;CREATE FUNCTION|1166|1297;CREATE FUNCTION|1300|1425;CREATE FUNCTION|1428|1562;CREATE FUNCTION|1565|1696;CREATE FUNCTION|1699|1839;CREATE FUNCTION|1842|1976;CREATE FUNCTION|1979|2122;CREATE FUNCTION|2125|2265;CREATE FUNCTION|2268|2417;CREATE FUNCTION|2420|2541;CREATE FUNCTION|2544|2674;CREATE FUNCTION|2677|2804;CREATE FUNCTION|2807|2943;CREATE FUNCTION|2946|3076;CREATE FUNCTION|3079|3218;CREATE FUNCTION|3221|3345;CREATE FUNCTION|3348|3481;CREATE FUNCTION|3484|3609;CREATE FUNCTION|3612|3746;CREATE FUNCTION|3749|3868;CREATE FUNCTION|3871|3998;CREATE TYPE|4001|4064;CREATE FUNCTION|4067|4215;CREATE FUNCTION|4218|4392;CREATE FUNCTION|4395|4562;CREATE FUNCTION|4565|4739;CREATE FUNCTION|4742|4868;CREATE FUNCTION|4871|5008;CREATE FUNCTION|5011|5136;CREATE FUNCTION|5139|5278;CREATE FUNCTION|5281|5426;CREATE FUNCTION|5429|5561;CREATE FUNCTION|5564|5699;CREATE FUNCTION|5702|5839;CREATE FUNCTION|5842|6044;CREATE FUNCTION|6047|6267;CREATE FUNCTION|6306|6470;CREATE FOREIGN DATA WRAPPER|6473|6542
+~lex f558612bf50d8255
+@70fbfe96c149698b sql 130 top:3
+CREATE FUNCTION setenv(text, text)
+   RETURNS void
+   AS '/pg/src/test/regress/regress.so', 'regress_setenv'
+   LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|129
+~lex d2f8fb55737750b3
+@01483da2086da115 sql 107 top:4
+CREATE FUNCTION wait_pid(int)
+   RETURNS void
+   AS '/pg/src/test/regress/regress.so'
+   LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex ea825f60b267d54d
+@92ab599907c0a6ba sql 139 top:5
+CREATE FUNCTION set_pgservicefile(text) RETURNS void LANGUAGE SQL
+    AS 'SELECT setenv(''PGSERVICEFILE'', ''/pg/contrib/dblink/'' || $1)';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex 320c165f33e1334f
+@dbcc98b159738645 sql 66 top:7
+CREATE TABLE foo(f1 int, f2 text, f3 text[], primary key (f1,f2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex fd9ddf40b6638eb6
+@977f794e00377356 sql 50 top:8
+INSERT INTO foo VALUES (0,'a','{"a0","b0","c0"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 8af0dc0787e4784d
+@d6e25fd415dbcc29 sql 50 top:9
+INSERT INTO foo VALUES (1,'b','{"a1","b1","c1"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 253c01d67d3c21a8
+@a1eca0e5540d2ade sql 50 top:10
+INSERT INTO foo VALUES (2,'c','{"a2","b2","c2"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 2a6144b2b3043381
+@073e0d9983984ddc sql 50 top:11
+INSERT INTO foo VALUES (3,'d','{"a3","b3","c3"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex db4f7b41e3d495da
+@81e10bddf72424db sql 50 top:12
+INSERT INTO foo VALUES (4,'e','{"a4","b4","c4"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 09085290056bcc68
+@48a758b451e16957 sql 50 top:13
+INSERT INTO foo VALUES (5,'f','{"a5","b5","c5"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex ce5045349bebe62b
+@9c05eb46598ca09d sql 50 top:14
+INSERT INTO foo VALUES (6,'g','{"a6","b6","c6"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex b777f46ced3682a6
+@5716072b159caf1f sql 50 top:15
+INSERT INTO foo VALUES (7,'h','{"a7","b7","c7"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex bd10dc6df17b0839
+@180deafb9e605544 sql 50 top:16
+INSERT INTO foo VALUES (8,'i','{"a8","b8","c8"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 5f583bb8c517c39e
+@ae5fc28a13321479 sql 50 top:17
+INSERT INTO foo VALUES (9,'j','{"a9","b9","c9"}');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 101c55b4a9e3648a
+@aed7769d250444f4 sql 37 top:18
+SELECT *
+FROM dblink_get_pkey('foo');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 6aae7f818cf237ab
+@e22dda70f02534e6 sql 75 top:19
+SELECT dblink_build_sql_insert('foo','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 8c3466c75b969417
+@c469b8d70e5a0669 sql 54 nested:20
+SELECT f1, f2, f3 FROM foo WHERE f1 = '0' AND f2 = 'a'
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 17e744d744b011ae
+@c6467c379e013cbf sql 110 top:21
+SELECT dblink_build_sql_insert('foo','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}','{"99", "xyz", "{za0,zb0,zc0}"}');
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 8b2a31664034d5c4
+@6604471126752c86 sql 75 top:22
+SELECT dblink_build_sql_update('foo','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex a933119c6079b0a2
+@d6b8270d59495099 sql 110 top:24
+SELECT dblink_build_sql_update('foo','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}','{"99", "xyz", "{za0,zb0,zc0}"}');
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 85360ae255fb8b91
+@f0e308adcf64de6f sql 59 top:25
+SELECT dblink_build_sql_delete('foo','1 2',2,'{"0", "a"}');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 0a83d6d9e5ff2410
+@7605b8aea90676e3 sql 77 top:26
+SELECT dblink_build_sql_delete('foo','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 34a4a88b68307ad2
+@7d021682130f9f38 sql 81 top:27
+CREATE TABLE foo_1(f1 int, f2 text, f3 text[], primary key (f1,f2) include (f3));
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 16dd6c6c5d348750
+@7e3ab5a5783ac5de sql 52 top:28
+INSERT INTO foo_1 VALUES (0,'a','{"a0","b0","c0"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex beba0b16b594c5aa
+@bd8dc35fdb276826 sql 52 top:29
+INSERT INTO foo_1 VALUES (1,'b','{"a1","b1","c1"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex d03bb25a492ef4d0
+@656ad5490ae5a8e3 sql 52 top:30
+INSERT INTO foo_1 VALUES (2,'c','{"a2","b2","c2"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 61ae6a0d1ce0c0fe
+@e3e21d9155eddecf sql 52 top:31
+INSERT INTO foo_1 VALUES (3,'d','{"a3","b3","c3"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex ab77c50bd0f4fe2d
+@e8329d9b063ec5e6 sql 52 top:32
+INSERT INTO foo_1 VALUES (4,'e','{"a4","b4","c4"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex deead70c6244f4ff
+@5e8c28c7e7a175b1 sql 52 top:33
+INSERT INTO foo_1 VALUES (5,'f','{"a5","b5","c5"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 447579f5aaf24667
+@4b358bd353ca84b5 sql 52 top:34
+INSERT INTO foo_1 VALUES (6,'g','{"a6","b6","c6"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 4afaf6d2392a2aac
+@ba13de18646b51c4 sql 52 top:35
+INSERT INTO foo_1 VALUES (7,'h','{"a7","b7","c7"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex c00d26370347b702
+@bdc3339bd29310e2 sql 52 top:36
+INSERT INTO foo_1 VALUES (8,'i','{"a8","b8","c8"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 09d6d095753b897e
+@0b93b25f07681380 sql 52 top:37
+INSERT INTO foo_1 VALUES (9,'j','{"a9","b9","c9"}');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex baaa0bae9449aaa7
+@186162be5781b0a1 sql 39 top:38
+SELECT *
+FROM dblink_get_pkey('foo_1');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6da4fe90169fdc0e
+@90d61aac43377095 sql 77 top:39
+SELECT dblink_build_sql_insert('foo_1','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 19f12a6a49dcb3e8
+@6190074ca5f20516 sql 56 nested:40
+SELECT f1, f2, f3 FROM foo_1 WHERE f1 = '0' AND f2 = 'a'
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 436e5240c64f4c99
+@36399587849aa378 sql 112 top:41
+SELECT dblink_build_sql_insert('foo_1','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}','{"99", "xyz", "{za0,zb0,zc0}"}');
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex b6dbc74093c7052b
+@c8d5776b1a37722f sql 77 top:42
+SELECT dblink_build_sql_update('foo_1','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 9921a4dd253a00f0
+@78eff4616464bcc5 sql 112 top:44
+SELECT dblink_build_sql_update('foo_1','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}','{"99", "xyz", "{za0,zb0,zc0}"}');
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 6fe9fac41e3c6d2f
+@9eedc8769a76d64e sql 61 top:45
+SELECT dblink_build_sql_delete('foo_1','1 2',2,'{"0", "a"}');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex d3c51cc958f792e9
+@01ae1ddeec0e2058 sql 79 top:46
+SELECT dblink_build_sql_delete('foo_1','1 2 3 4',4,'{"0", "a", "{a0,b0,c0}"}');
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 322d49a8e6cd2aad
+@35679c26f7a42c09 sql 17 top:47
+DROP TABLE foo_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 6c69f44c5d3313ac
+@69fe2e1bc1e8e174 sql 25 top:48
+CREATE SCHEMA "MySchema";
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|24
+~lex d71bfa311e2a2e39
+@8ecc45b1d3e124fa sql 79 top:49
+CREATE TABLE "MySchema"."Foo"(f1 int, f2 text, f3 text[], primary key (f1,f2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex cd4c9eba502ab935
+@c5453ace8b2ca948 sql 63 top:50
+INSERT INTO "MySchema"."Foo" VALUES (0,'a','{"a0","b0","c0"}');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 01f903652bdb5cd6
+@ead4520b70bcddbf sql 50 top:51
+SELECT *
+FROM dblink_get_pkey('"MySchema"."Foo"');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 15f2b8e0f3b80dc0
+@dcfdeff64337e31b sql 88 top:52
+SELECT dblink_build_sql_insert('"MySchema"."Foo"','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 95cc059123e683ad
+@816a8d50f99ddce9 sql 67 nested:53
+SELECT f1, f2, f3 FROM "MySchema"."Foo" WHERE f1 = '0' AND f2 = 'a'
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 449b373c447fdbac
+@a77b3a59c501c3a8 sql 88 top:54
+SELECT dblink_build_sql_update('"MySchema"."Foo"','1 2',2,'{"0", "a"}','{"99", "xyz"}');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex a1062114e3bc7887
+@06d8d82729658dd1 sql 72 top:56
+SELECT dblink_build_sql_delete('"MySchema"."Foo"','1 2',2,'{"0", "a"}');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex ead348e08c0723b3
+@e48baa622f3825ae sql 163 top:57
+CREATE FUNCTION connection_parameters() RETURNS text LANGUAGE SQL AS $f$
+       SELECT $$dbname='$$||current_database()||$$' port=$$||current_setting('port');
+$f$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex 36a73a54eb1a4546
+@e43c1b38e3c8c64b sql 110 top:59
+SELECT *
+FROM dblink(connection_parameters(),'SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE t.a > 7;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex af196ba7c470253f
+@2aa6a5e306a346cd sql 86 top:61
+SELECT *
+FROM dblink('SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE t.a > 7;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex f75cf1198fdeee75
+@de16af1a879c663b sql 132 top:62
+SELECT *
+FROM dblink(connection_parameters() || ' sslkeylogfile=./noexist/log', 'SELECT * FROM foo')
+	AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 604de1a50fe6dc83
+@177b2e3a211b9b66 sql 106 top:64
+SELECT dblink_exec(connection_parameters() || ' sslkeylogfile=./noexist/log', 'CREATE TABLE foo2(a int)');
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex fadf78596d70d3c4
+@ab5f828745a4effd sql 81 top:66
+SELECT dblink_connect(connection_parameters() || ' sslkeylogfile=./noexist/log');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex c2fb2c00a42a8856
+@6879d329476ecfa5 sql 74 top:68
+SELECT dblink_connect(connection_parameters() || ' oauth_client_id=abcd');
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ba0ac7c1c28b6328
+@1994f24057b2ce44 sql 600 top:70
+DO $pl$
+DECLARE
+	detail text;
+BEGIN
+	PERFORM wait_pid(crash_pid)
+	FROM dblink(connection_parameters(), $$
+		SELECT pg_backend_pid() FROM dblink(
+			'service=test_ldap '||connection_parameters(),
+			-- This string concatenation is a hack to shoehorn a
+			-- set_pgservicefile call into the SQL statement.
+			'SELECT 1' || set_pgservicefile('pg_service.conf')
+		) t(c int)
+	$$) AS t(crash_pid int);
+EXCEPTION WHEN OTHERS THEN
+	GET STACKED DIAGNOSTICS detail = PG_EXCEPTION_DETAIL;
+	-- Expected error in a non-LDAP build.
+	IF NOT detail LIKE 'syntax error in service file%' THEN RAISE; END IF;
+END
+$pl$;
+=ok
+~by pg
+~stmts DO|0|599
+~lex c16a854e79823a69
+@7f753f6255071907 sql 357 nested:72
+SELECT wait_pid(crash_pid)
+	FROM dblink(connection_parameters(), $$
+		SELECT pg_backend_pid() FROM dblink(
+			'service=test_ldap '||connection_parameters(),
+			-- This string concatenation is a hack to shoehorn a
+			-- set_pgservicefile call into the SQL statement.
+			'SELECT 1' || set_pgservicefile('pg_service.conf')
+		) t(c int)
+	$$) AS t(crash_pid int)
+=ok
+~by pg
+~stmts SELECT|0|357
+~lex 2b9db023019e1c75
+@25cf2b239f9f413d expr 47 nested:73
+NOT detail LIKE 'syntax error in service file%'
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex cfed7c5e66eda38e
+@8e5761e66acd7b0a sql 47 top:77
+SELECT dblink_connect(connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 1d8c3e3876b71117
+@ef775b6e83d53e8f sql 66 top:80
+SELECT dblink_open('rmt_foo_cursor','SELECT * FROM foobar',false);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex eb081c27b0488035
+@78be66623540dd11 sql 28 top:81
+SELECT dblink_exec('ABORT');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex ba8ee66933d3889f
+@6bb5291cf93c232b sql 57 top:82
+SELECT dblink_open('rmt_foo_cursor','SELECT * FROM foo');
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4b1a30cc54f471aa
+@33909a71cad17072 sql 44 top:83
+SELECT dblink_close('rmt_foo_cursor',false);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex dc60fe0e5e852089
+@89edff673471036f sql 77 top:85
+SELECT *
+FROM dblink_fetch('rmt_foo_cursor',4) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 3a34aa72a50a0acc
+@32d80e56d78d53ab sql 86 top:88
+SELECT *
+FROM dblink_fetch('rmt_foobar_cursor',4,false) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 4b20038b235476c4
+@ee49bab529169f73 sql 47 top:90
+SELECT dblink_close('rmt_foobar_cursor',false);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 936d84c03d907d74
+@828e66496bdaecef sql 83 top:92
+SELECT *
+FROM dblink_fetch('rmt_foo_cursor',4,false) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex b44d914129214eea
+@73f7f418563cccc7 sql 27 top:93
+SELECT dblink_disconnect();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex e4e60569ff585f2f
+@39609219e2d7234c sql 115 top:95
+SELECT substr(dblink_exec(connection_parameters(),'INSERT INTO foo VALUES(10,''k'',''{"a10","b10","c10"}'')'),1,6);
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 186eac275e36158d
+@17cce1382cd3734e sql 91 top:99
+SELECT substr(dblink_exec('INSERT INTO foo VALUES(11,''l'',''{"a11","b11","c11"}'')'),1,6);
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 5f8baf175bee2245
+@62b04052ac06f624 sql 72 top:100
+SELECT *
+FROM dblink('SELECT * FROM foo') AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 2a04aeabfd0fc59c
+@17ab6d6761276458 sql 81 top:101
+SELECT *
+FROM dblink('SELECT * FROM foobar',false) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 0f06a473b29d4365
+@35bc0d8ae9b8efe2 sql 67 top:102
+SELECT dblink_exec('UPDATE foo SET f3[2] = ''b99'' WHERE f1 = 11');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 72fc3f59095c3484
+@9a20e6e8f638112c sql 85 top:103
+SELECT *
+FROM dblink('SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE a = 11;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex bd84c226ff1cda23
+@b43b94ef0c09a4f7 sql 76 top:104
+SELECT dblink_exec('UPDATE foobar SET f3[2] = ''b99'' WHERE f1 = 11',false);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 7a5c60fdb84e14ec
+@8e41ab451590c8a6 sql 52 top:105
+SELECT dblink_exec('DELETE FROM foo WHERE f1 = 11');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 516681d0279c1f38
+@196ebd235320c5dd sql 95 top:108
+SELECT *
+FROM dblink('myconn','SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE t.a > 7;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex c6d87db5660c0cee
+@fec587411bf33858 sql 56 top:109
+SELECT dblink_connect('myconn',connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 8e6f647c31ebb512
+@11f1e5fde2e6cb58 sql 104 top:112
+SELECT *
+FROM dblink('myconn','SELECT * FROM foobar',false) AS t(a int, b text, c text[])
+WHERE t.a > 7;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 69c491b652f764a0
+@12fb22f2325fa866 sql 57 top:115
+SELECT dblink_connect('myconn2',connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 6eb12d7774a2b11d
+@bf596cc560d94a63 sql 96 top:117
+SELECT *
+FROM dblink('myconn2','SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE t.a > 7;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 01e869606d76b1dc
+@76d0d1aae656a6a6 sql 36 top:118
+SELECT dblink_disconnect('myconn2');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 13c4451e16264ed0
+@01df6f7893a9dfc2 sql 75 top:119
+SELECT dblink_open('myconn','rmt_foo_cursor','SELECT * FROM foobar',false);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 35b5b0b51906515b
+@b00ceeb3d0bf0800 sql 37 top:120
+SELECT dblink_exec('myconn','ABORT');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 25f696263f8a400a
+@d2c5f0ec1e8391e4 sql 37 top:121
+SELECT dblink_exec('myconn','BEGIN');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex a360149b79571b41
+@a2874eebc389281a sql 66 top:122
+SELECT dblink_open('myconn','rmt_foo_cursor','SELECT * FROM foo');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex dd57d8d11cd3ebf5
+@ef43586c8f85c4d0 sql 47 top:123
+SELECT dblink_close('myconn','rmt_foo_cursor');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2ffbdab4e60635d9
+@e934ddc2a9cf89c0 sql 78 top:124
+SELECT dblink_exec('myconn','DECLARE xact_test CURSOR FOR SELECT * FROM foo');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 59d2a36aa7866cef
+@a1e3524e5ac9deef sql 38 top:125
+SELECT dblink_exec('myconn','COMMIT');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 5617b49715f02e82
+@5e5073c904a5238d sql 67 top:127
+SELECT dblink_open('myconn','rmt_foo_cursor2','SELECT * FROM foo');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 1a3efdac02236569
+@26716b50703d46dc sql 48 top:128
+SELECT dblink_close('myconn','rmt_foo_cursor2');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 034a643eb299d23d
+@eb2f3ee3581d7ec4 sql 86 top:134
+SELECT *
+FROM dblink_fetch('myconn','rmt_foo_cursor',4) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 8f3f4d14ecb5aca8
+@e0c05044d385b479 sql 95 top:137
+SELECT *
+FROM dblink_fetch('myconn','rmt_foobar_cursor',4,false) AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 220dbb9173a09020
+@35dd1a6c010ea3f7 sql 35 top:140
+SELECT dblink_disconnect('myconn');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 01b137d61d2dc560
+@79265cf44096477b sql 100 top:144
+SELECT substr(dblink_exec('myconn','INSERT INTO foo VALUES(11,''l'',''{"a11","b11","c11"}'')'),1,6);
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 7e5923764f2238a0
+@b57db32791b38aa7 sql 81 top:145
+SELECT *
+FROM dblink('myconn','SELECT * FROM foo') AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a3a8fab0a66b3751
+@8a4486608e89d9db sql 76 top:146
+SELECT dblink_exec('myconn','UPDATE foo SET f3[2] = ''b99'' WHERE f1 = 11');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex a23dc362eae85749
+@93c1d234ad941f34 sql 94 top:147
+SELECT *
+FROM dblink('myconn','SELECT * FROM foo') AS t(a int, b text, c text[])
+WHERE a = 11;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex beba85917d037582
+@4222f09011f63242 sql 61 top:148
+SELECT dblink_exec('myconn','DELETE FROM foo WHERE f1 = 11');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex d4e4bfbccf78a1e0
+@64f8478982c4c28d sql 1132 top:152
+CREATE FUNCTION inuse_action(text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  CASE $1
+    WHEN 'close' THEN
+      PERFORM dblink_disconnect('myconn');
+    WHEN 'close_other' THEN
+      PERFORM dblink_disconnect('myconn2');
+    WHEN 'close_unnamed' THEN
+      PERFORM dblink_disconnect();
+    WHEN 'replace_unnamed' THEN
+      PERFORM dblink_connect(connection_parameters());
+    WHEN 'nested_query' THEN
+      PERFORM * FROM dblink('myconn','SELECT 1') AS q(z text);
+    WHEN 'nested_get_result' THEN
+      PERFORM * FROM dblink_get_result('myconn') AS q(z text);
+    WHEN 'nested_is_busy' THEN
+      PERFORM dblink_is_busy('myconn');
+    WHEN 'nested' THEN
+      -- a refused nested call must not clear the outer call's mark
+      BEGIN
+        PERFORM * FROM dblink('myconn','SELECT 1') AS q(z text);
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
+      PERFORM dblink_disconnect('myconn');
+    WHEN 'raise' THEN
+      BEGIN
+        PERFORM dblink_disconnect('myconn');
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
+      RAISE EXCEPTION 'error during row conversion';
+  END CASE;
+  RETURN true;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1131
+~lex 15572301b211624b
+@6eee286b6a26308a expr 7 nested:154
+'close'
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 26382a7df77760af
+@a730a6b07fa435e1 sql 34 nested:155
+SELECT dblink_disconnect('myconn')
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0c0e529ad2b8dcf7
+@3422cdb0a92d649f expr 13 nested:156
+'close_other'
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex e9cec6916328914d
+@df62bc44fbcf1715 sql 35 nested:157
+SELECT dblink_disconnect('myconn2')
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex a7c6d538ae78d175
+@1e2c26778087adb6 expr 15 nested:158
+'close_unnamed'
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 174f0da002375b69
+@f9727d426be22a6e sql 26 nested:159
+SELECT dblink_disconnect()
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 58aa5a4e6cd948d4
+@a1e6bdfe24d283b1 expr 17 nested:160
+'replace_unnamed'
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex bd3820c2772a34da
+@b3218093ff807111 sql 46 nested:161
+SELECT dblink_connect(connection_parameters())
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex c8562c1fc070eea8
+@bc60a00ee4a66f5f expr 14 nested:162
+'nested_query'
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 76022b08b5e61a78
+@a5ef9b2446bd43ad sql 54 nested:163
+SELECT * FROM dblink('myconn','SELECT 1') AS q(z text)
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 992577b215c43b3f
+@11526172878f4173 expr 19 nested:164
+'nested_get_result'
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 45ea0a497b146313
+@a7cf5ec3152f6ab9 sql 54 nested:165
+SELECT * FROM dblink_get_result('myconn') AS q(z text)
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 8bda4287c43dab97
+@9eeb35c59139f903 expr 16 nested:166
+'nested_is_busy'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex cb730ae2b1c38220
+@c41de6cedde14f5d sql 31 nested:167
+SELECT dblink_is_busy('myconn')
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 430239e09dd5e06f
+@ca944302f0ef7bea expr 8 nested:168
+'nested'
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex b10887068bb9aca6
+@edb6cfcb6dbfcb7b expr 7 nested:171
+'raise'
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex e6509db6ae227114
+@642048d88107ffb8 sql 63 top:174
+CREATE DOMAIN inuse_domain AS text CHECK (inuse_action(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|62
+~lex c8fee087fbcb11c7
+@59ce69468f6c3858 sql 71 top:181
+SELECT * FROM dblink('myconn',$$SELECT 'close'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 42e689611f439667
+@c9545caef19f40e9 expr 35 nested:183
+"__Case__Variable_6__" IN ('close')
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 68a475538014a42a
+@8a82669011066dba sql 54 top:185
+SELECT * FROM dblink('myconn','SELECT 1') AS t(x int);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex fb4effe41ac45c93
+@09206e32c28aa114 sql 71 top:186
+SELECT * FROM dblink('myconn',$$SELECT 'raise'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex f232f26792d21c09
+@0015b4869396aa08 expr 41 nested:187
+"__Case__Variable_6__" IN ('close_other')
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 4d3b84f925bb6a82
+@60db650ba3d976e9 expr 43 nested:188
+"__Case__Variable_6__" IN ('close_unnamed')
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 0fb4c642ea19b052
+@3fa9b3d476f15aa4 expr 45 nested:189
+"__Case__Variable_6__" IN ('replace_unnamed')
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex ae84ebcc16d2cdf3
+@5a63c2169f74286f expr 42 nested:190
+"__Case__Variable_6__" IN ('nested_query')
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 25a5ac1e40a88de5
+@0bfb5e0bbf931c54 expr 47 nested:191
+"__Case__Variable_6__" IN ('nested_get_result')
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex cc211ccf130adc68
+@4675d18ca481dceb expr 44 nested:192
+"__Case__Variable_6__" IN ('nested_is_busy')
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4da58f96a014cbd3
+@e09b83796bf3e423 expr 36 nested:193
+"__Case__Variable_6__" IN ('nested')
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 76ed8a1dfc2e6516
+@f54a152f8fe6f34a expr 35 nested:194
+"__Case__Variable_6__" IN ('raise')
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 52c906f41614c56c
+@d5ad7beb84e7cbb0 sql 78 top:197
+SELECT * FROM dblink('myconn',$$SELECT 'nested_query'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c84fd064c85ac8f6
+@8c0138cd550f291d sql 83 top:199
+SELECT * FROM dblink('myconn',$$SELECT 'nested_get_result'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex a3e9e130c853a5ec
+@b1d965a80b7804f0 sql 80 top:201
+SELECT * FROM dblink('myconn',$$SELECT 'nested_is_busy'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 0f570726c05213d5
+@3154fc817bbce66a sql 72 top:204
+SELECT * FROM dblink('myconn',$$SELECT 'nested'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fbfc1c59db1082e5
+@7e1c95bdf48bf804 sql 63 top:208
+SELECT dblink_open('myconn','inuse_cursor',$$SELECT 'close'$$);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 49a49ef2e2842b98
+@0f9cb5f40144833e sql 75 top:209
+SELECT * FROM dblink_fetch('myconn','inuse_cursor',1) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex f62717b474c316d2
+@372f5967acc8e537 sql 45 top:210
+SELECT dblink_close('myconn','inuse_cursor');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex fd8c549df646d90b
+@aa60b833b46849b4 sql 70 top:211
+SELECT * FROM dblink($$SELECT 'close_unnamed'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex ac97599e16904dd6
+@3fed2d16ce7249e8 sql 72 top:213
+SELECT * FROM dblink($$SELECT 'replace_unnamed'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 37f37aab0b292d76
+@72f4953a7623425f sql 77 top:216
+SELECT * FROM dblink('myconn',$$SELECT 'close_other'$$) AS t(x inuse_domain);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 08dcc6d1e2177cb0
+@76e69cf30623d4fd sql 25 top:221
+DROP DOMAIN inuse_domain;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|24
+~lex 42d4abf570bc55a1
+@3ee00ef9d770701a sql 33 top:222
+DROP FUNCTION inuse_action(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex a8054a838cec5432
+@a573c8e2827cb1da sql 57 top:223
+SELECT dblink_connect('dtest1', connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2ee23ff6ec9ba796
+@e321f2f7160bd9f4 sql 83 top:225
+SELECT * from
+ dblink_send_query('dtest1', 'select * from foo where f1 < 3') as t1;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex d5f624437a5b4db8
+@c22b0552fb822815 sql 57 top:226
+SELECT dblink_connect('dtest2', connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 9babac77201d1dec
+@0a058c1617cfe13a sql 94 top:228
+SELECT * from
+ dblink_send_query('dtest2', 'select * from foo where f1 > 2 and f1 < 7') as t1;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 23007a69121f9a29
+@3c7f92a674c1a07a sql 57 top:229
+SELECT dblink_connect('dtest3', connection_parameters());
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 685bc5ac312792d0
+@a80762065e4a8438 sql 83 top:231
+SELECT * from
+ dblink_send_query('dtest3', 'select * from foo where f1 > 6') as t1;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex c8b3a26209efb3c3
+@db082883883dedda sql 291 top:232
+CREATE TEMPORARY TABLE result AS
+(SELECT * from dblink_get_result('dtest1') as t1(f1 int, f2 text, f3 text[]))
+UNION
+(SELECT * from dblink_get_result('dtest2') as t2(f1 int, f2 text, f3 text[]))
+UNION
+(SELECT * from dblink_get_result('dtest3') as t3(f1 int, f2 text, f3 text[]))
+ORDER by f1;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|290
+~lex 09a45b737347142d
+@16e55cc7e0389ad9 sql 174 top:233
+create function unnest(anyarray) returns setof anyelement
+language sql strict immutable as $$
+select $1[i] from generate_series(array_lower($1,1), array_upper($1,1)) as i
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|173
+~lex 645880062a039090
+@71f5735cc0b03996 sql 78 nested:234
+
+select $1[i] from generate_series(array_lower($1,1), array_upper($1,1)) as i
+
+=ok
+~by pg
+~stmts SELECT|1|78
+~lex f4b075147f016671
+@a8e961cd54f4e17b sql 58 top:235
+SELECT * FROM unnest(dblink_get_connections()) ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b250b0f6e2351419
+@b33be61e0e6d6acc sql 32 top:236
+SELECT dblink_is_busy('dtest1');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2017ac8cad2fec70
+@d6024d27930113bc sql 35 top:237
+SELECT dblink_disconnect('dtest1');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex f11d0d605486d2b6
+@b30654ecc87bda58 sql 35 top:238
+SELECT dblink_disconnect('dtest2');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex cd13067143c02507
+@29f9216d5a44b0db sql 35 top:239
+SELECT dblink_disconnect('dtest3');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 5b80f269d8fbec7f
+@8ece22fa11c9d06d sql 21 top:240
+SELECT * from result;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 81f8682c589f0509
+@74cb43053f19f451 sql 37 top:244
+SELECT dblink_cancel_query('dtest1');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex daab215619211202
+@94ff09564c1885e7 sql 38 top:245
+SELECT dblink_error_message('dtest1');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b34a3dc161aad3f2
+@2d66362023b45e70 sql 32 top:247
+CREATE ROLE regress_dblink_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex be05ddf1d9dd5c4a
+@eec3b9bd88725698 sql 236 top:248
+DO $d$
+    BEGIN
+        EXECUTE $$CREATE SERVER fdtest FOREIGN DATA WRAPPER dblink_fdw
+            OPTIONS (dbname '$$||current_database()||$$',
+                     port '$$||current_setting('port')||$$'
+            )$$;
+    END;
+$d$;
+=ok
+~by pg
+~stmts DO|0|235
+~lex ec46271783b6b4f5
+@e46f384c9ddeb35d expr 188 nested:249
+$$CREATE SERVER fdtest FOREIGN DATA WRAPPER dblink_fdw
+            OPTIONS (dbname '$$||current_database()||$$',
+                     port '$$||current_setting('port')||$$'
+            )$$
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 5ed9ec161646346d
+@d1b9c7938de64b90 sql 150 nested:251
+CREATE SERVER fdtest FOREIGN DATA WRAPPER dblink_fdw
+            OPTIONS (dbname 'contrib_regression',
+                     port '54320'
+            )
+=ok
+~by pg
+~stmts CREATE SERVER|0|150
+~lex 24cf2f8d6f51852f
+@055f630bf704ebff sql 76 top:252
+CREATE USER MAPPING FOR public SERVER fdtest
+  OPTIONS (server 'localhost');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|75
+~lex b8c551ce607fd4fa
+@3588244e1479b263 sql 71 top:253
+CREATE USER MAPPING FOR public SERVER fdtest OPTIONS (user 'postgres');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|70
+~lex 47a7c6d4a24c75b0
+@ca2c64705233261c sql 69 top:254
+ALTER SERVER fdtest OPTIONS (ADD oauth_issuer 'https://example.com');
+=ok
+~by pg
+~stmts ALTER SERVER|0|68
+~lex 6a7aed6a410567a6
+@18c79b5031db3b41 sql 57 top:255
+ALTER SERVER fdtest OPTIONS (ADD oauth_client_id 'myID');
+=ok
+~by pg
+~stmts ALTER SERVER|0|56
+~lex 1d61dd1c0c9e460e
+@edd5bd53ffba35dc sql 94 top:256
+ALTER USER MAPPING FOR public SERVER fdtest
+	OPTIONS (ADD oauth_issuer 'https://example.com');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|93
+~lex b87589a3da6f9b0e
+@81679f7efa8b7703 sql 82 top:257
+ALTER USER MAPPING FOR public SERVER fdtest
+	OPTIONS (ADD oauth_client_id 'myID');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|81
+~lex f2907c221dcad786
+@5f4e7680e944623b sql 64 top:258
+ALTER SERVER fdtest OPTIONS (ADD sslkeylogfile './noexist/log');
+=ok
+~by pg
+~stmts ALTER SERVER|0|63
+~lex ef29ecb34376d916
+@8aaef02f92307853 sql 89 top:259
+ALTER USER MAPPING FOR public SERVER fdtest
+	OPTIONS (ADD sslkeylogfile './noexist/log');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|88
+~lex 579f8a7ae08857c3
+@ed8e44fd0b07a86b sql 60 top:260
+GRANT USAGE ON FOREIGN SERVER fdtest TO regress_dblink_user;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex aaf2ae8933dadf56
+@0c32f930581cd871 sql 78 top:261
+GRANT EXECUTE ON FUNCTION dblink_connect_u(text, text) TO regress_dblink_user;
+=ok
+~by pg
+~stmts GRANT|0|77
+~lex 53c4477ecd380466
+@30709b00c1a83e8d sql 46 top:262
+SET SESSION AUTHORIZATION regress_dblink_user;
+=ok
+~by pg
+~stmts SET|0|45
+~lex 06e192b93bc61f47
+@e7ca2fff8e3b4e73 sql 42 top:263
+SELECT dblink_connect('myconn', 'fdtest');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 659c7297a7084043
+@5cbd81a9d00ab8d7 sql 44 top:264
+SELECT dblink_connect_u('myconn', 'fdtest');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a277e263584e1b95
+@854f395506c97e1e sql 81 top:265
+SELECT * FROM dblink('myconn','SELECT * FROM foo') AS t(a int, b text, c text[]);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a3a8fab0a66b3751
+@3b9f8998d359f6d2 sql 95 top:266
+SELECT dblink_connect_u('failconn', connection_parameters() || ' sslkeylogfile=./noexist/log');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 2f908b5d4fe35f07
+@cdf4a0ff5043e434 sql 63 top:268
+REVOKE USAGE ON FOREIGN SERVER fdtest FROM regress_dblink_user;
+=ok
+~by pg
+~stmts REVOKE|0|62
+~lex f023c11c64950459
+@ae8d3418740268ba sql 81 top:269
+REVOKE EXECUTE ON FUNCTION dblink_connect_u(text, text) FROM regress_dblink_user;
+=ok
+~by pg
+~stmts REVOKE|0|80
+~lex 9a3af45a311a5f1f
+@8c7bf4a681ad9ae7 sql 30 top:270
+DROP USER regress_dblink_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex 499b4456ef5a285c
+@7fc251b7c0a22f71 sql 43 top:271
+DROP USER MAPPING FOR public SERVER fdtest;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|42
+~lex e8ee4932a7dcae99
+@2311e069d66bc399 sql 19 top:272
+DROP SERVER fdtest;
+=ok
+~by pg
+~stmts DROP SERVER|0|18
+~lex 43b00e50cb9b57f8
+@1f1f82b63533f6ab sql 66 top:273
+ALTER FOREIGN DATA WRAPPER dblink_fdw OPTIONS (nonexistent 'fdw');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|65
+~lex e170f3d5fa85092f
+@1dd15a163c546122 sql 40 top:281
+SELECT dblink_exec('LISTEN regression');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d5d58db6726ca36e
+@1789bc57854f097a sql 36 top:282
+SELECT dblink_exec('LISTEN foobar');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex dbadced4a278c8b4
+@6125b6e51bba9aa3 sql 40 top:283
+SELECT dblink_exec('NOTIFY regression');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 14fe772b3cd84977
+@5023be1ef86df6dc sql 36 top:284
+SELECT dblink_exec('NOTIFY foobar');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 27df229fc1f850ca
+@2ea1bf37ba5cda89 sql 153 top:285
+SELECT notify_name, be_pid = (select t.be_pid from dblink('select pg_backend_pid()') as t(be_pid int)) AS is_self_notify, extra from dblink_get_notify();
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex a8a9ce8b213f3580
+@81abee1fdff7d797 sql 34 top:286
+SELECT * from dblink_get_notify();
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 3b2d06c7b4d20675
+@94dee1f662b7ad9f sql 155 top:288
+CREATE TEMP TABLE test_dropped
+(
+	col1 INT NOT NULL DEFAULT 111,
+	id SERIAL PRIMARY KEY,
+	col2 INT NOT NULL DEFAULT 112,
+	col2b INT NOT NULL DEFAULT 113
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|154
+~lex 1c5c5a410c96d22b
+@90367408a910ef39 sql 41 top:289
+INSERT INTO test_dropped VALUES(default);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 715de8027367b236
+@952e7a6891784d69 sql 157 top:290
+ALTER TABLE test_dropped
+	DROP COLUMN col1,
+	DROP COLUMN col2,
+	ADD COLUMN col3 VARCHAR(10) NOT NULL DEFAULT 'foo',
+	ADD COLUMN col4 INT NOT NULL DEFAULT 42;
+=ok
+~by pg
+~stmts ALTER TABLE|0|156
+~lex 81b52256ab578e52
+@dbc0f9f26001d48e sql 122 top:291
+SELECT dblink_build_sql_insert('test_dropped', '1', 1,
+                               ARRAY['1'::TEXT], ARRAY['2'::TEXT]);
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 70fa04105515bd2f
+@234442bd0e3ef384 sql 73 nested:292
+SELECT NULL, id, NULL, col2b, col3, col4 FROM test_dropped WHERE id = '1'
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 87c60e99fd919ae1
+@2e5c6cb92301945d sql 122 top:293
+SELECT dblink_build_sql_update('test_dropped', '1', 1,
+                               ARRAY['1'::TEXT], ARRAY['2'::TEXT]);
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex ab9414bbba316097
+@806690bfb359015b sql 104 top:295
+SELECT dblink_build_sql_delete('test_dropped', '1', 1,
+                               ARRAY['2'::TEXT]);
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 96ac7ed49dd0a14c
+@ab39e2b72b3d0cfa sql 29 top:297
+SET intervalstyle = postgres;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 0c89b8df75c2b1c7
+@8f348e3518856075 sql 19 top:298
+SET timezone = UTC;
+=ok
+~by pg
+~stmts SET|0|18
+~lex 253a7d5983e35426
+@0375783da09f50d3 sql 61 top:301
+SELECT dblink_exec('myconn', 'SET datestyle = GERMAN, DMY;');
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex b5ff36a599b09fae
+@6fc9e90719fc4717 sql 114 top:302
+SELECT *
+FROM dblink('myconn',
+    'SELECT * FROM (VALUES (''12.03.2013 00:00:00+00'')) t')
+  AS t(a timestamptz);
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 387365510ccdb225
+@26a414611694a26a sql 162 top:303
+SELECT *
+FROM dblink('myconn',
+    'SELECT * FROM
+     (VALUES (''12.03.2013 00:00:00+00''),
+             (''12.03.2013 00:00:00+00'')) t')
+  AS t(a timestamptz);
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex ad6d578f683703bb
+@d7535ce1a89747ef sql 108 top:304
+SELECT *
+FROM dblink_send_query('myconn',
+    'SELECT * FROM
+     (VALUES (''12.03.2013 00:00:00+00'')) t');
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex d35b961ce16885c1
+@28e97143698bc557 sql 171 top:305
+CREATE TEMPORARY TABLE result AS
+(SELECT * from dblink_get_result('myconn') as t(t timestamptz))
+UNION ALL
+(SELECT * from dblink_get_result('myconn') as t(t timestamptz));
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|170
+~lex 6b5c2dbbb2ffcc4f
+@26691a5cb6b893fb sql 21 top:306
+SELECT * FROM result;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 81f8682c589f0509
+@17788a74fa4aa6de sql 18 top:307
+DROP TABLE result;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex d31eac3a9176e0c1
+@72d269feffa5b000 sql 151 top:308
+SELECT *
+FROM dblink_send_query('myconn',
+    'SELECT * FROM
+     (VALUES (''12.03.2013 00:00:00+00''),
+             (''12.03.2013 00:00:00+00'')) t');
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex fce6b83c5501221b
+@53f8f8c9ce903ea7 sql 245 top:309
+CREATE TEMPORARY TABLE result AS
+(SELECT * from dblink_get_result('myconn') as t(t timestamptz))
+UNION ALL
+(SELECT * from dblink_get_result('myconn') as t(t timestamptz))
+UNION ALL
+(SELECT * from dblink_get_result('myconn') as t(t timestamptz));
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|244
+~lex 4d00b623074b6e37
+@9dbf8ea26bf1cab8 sql 66 top:312
+SELECT dblink_exec('myconn', 'SET intervalstyle = sql_standard;');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 4f5eccd484c6cd71
+@38196f8e3426519e sql 99 top:313
+SELECT *
+FROM dblink('myconn',
+    'SELECT * FROM (VALUES (''-1 2:03:04'')) i')
+  AS i(i interval);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 9250a272ff3c4cf6
+@05041c95b4199587 sql 46 top:314
+CREATE TEMPORARY TABLE result (t timestamptz);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 96628c6c13ba9c2d
+@9262d57bd36d7ddd sql 58 top:315
+SELECT dblink_exec('myconn', 'SET datestyle = ISO, MDY;');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b51102db40a80423
+@8f53299bfacaa83e sql 149 top:316
+INSERT INTO result
+  SELECT *
+  FROM dblink('myconn',
+              'SELECT * FROM (VALUES (''03.12.2013 00:00:00+00'')) t')
+    AS t(a timestamptz);
+=ok
+~by pg
+~stmts INSERT|0|148
+~lex 2004bdb627cc5b5a
+@0fa996d59ea1b1b1 sql 149 top:318
+INSERT INTO result
+  SELECT *
+  FROM dblink('myconn',
+              'SELECT * FROM (VALUES (''12.03.2013 00:00:00+00'')) t')
+    AS t(a timestamptz);
+=ok
+~by pg
+~stmts INSERT|0|148
+~lex 432781ebfc09ea50
+@3171414768fffe4c sql 115 top:321
+SELECT dblink_open('myconn','error_cursor',
+       'SELECT * FROM (VALUES (''1''), (''not an int'')) AS t(text);');
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex d7d1fcd649da613f
+@b64182dc844b67d1 sql 67 top:322
+SELECT *
+FROM dblink_fetch('myconn','error_cursor', 1) AS t(i int);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 7f98f15c1ce2cadb
+@eba3441dbf0c192a sql 15 top:324
+SHOW datestyle;
+=ok
+~by pg
+~stmts SHOW|0|14
+~lex ed06e39f6c72ca91
+@83b964bf12961262 sql 19 top:325
+SHOW intervalstyle;
+=ok
+~by pg
+~stmts SHOW|0|18
+~lex 8aae41c851670e68
+@8dbf727873761ec1 sql 80 top:326
+ALTER FOREIGN DATA WRAPPER dblink_fdw OPTIONS(add use_scram_passthrough 'true');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|79
+~lex b0a50bed635b0a57
+@1453b4ba74f45627 sql 20 top:329
+RESET intervalstyle;
+=ok
+~by pg
+~stmts RESET|0|19
+~lex f9d1b6301e0edebd
+@0dd1ac784b013ae4 sql 15 top:330
+RESET timezone;
+=ok
+~by pg
+~stmts RESET|0|14
+~lex 1db6d0079f813d12

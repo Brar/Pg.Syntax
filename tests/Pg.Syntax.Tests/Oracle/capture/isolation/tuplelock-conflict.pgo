@@ -1,0 +1,34 @@
+#pgo v1 source=capture:isolation/tuplelock-conflict
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f1934d24b15eb9ae sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176511,176512}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 37088dfa3a50a03c
+@72acf03edeeb56e0 sql 141 control connection top:2
+
+	DROP TABLE IF EXISTS multixact_conflict;
+	CREATE TABLE multixact_conflict (a int primary key);
+	INSERT INTO multixact_conflict VALUES (1);
+
+=ok
+~by pg
+~stmts DROP TABLE|2|41;CREATE TABLE|44|95;INSERT|98|139
+~lex a099b29ef25b9953
+@96d1bc32d4083973 sql 33 control connection top:3
+
+	DROP TABLE multixact_conflict;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|31
+~lex 81e475ae4cda084a
+@05da1b11fa1f662c sql 62 s1 top:2
+SELECT * FROM multixact_conflict FOR KEY SHARE; SAVEPOINT foo;
+=ok
+~by pg
+~stmts SELECT|0|46;SAVEPOINT|48|61
+~lex b9ac471664015f80

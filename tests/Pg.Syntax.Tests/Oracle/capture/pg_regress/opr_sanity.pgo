@@ -1,0 +1,1630 @@
+#pgo v1 source=capture:pg_regress/opr_sanity
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f2ab1a93764ab914 sql 562 top:1
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prolang = 0 OR p1.prorettype = 0 OR
+       p1.pronargs < 0 OR
+       p1.pronargdefaults < 0 OR
+       p1.pronargdefaults > p1.pronargs OR
+       array_lower(p1.proargtypes, 1) != 0 OR
+       array_upper(p1.proargtypes, 1) != p1.pronargs-1 OR
+       0::oid = ANY (p1.proargtypes) OR
+       procost <= 0 OR
+       CASE WHEN proretset THEN prorows <= 0 ELSE prorows != 0 END OR
+       prokind NOT IN ('f', 'a', 'w', 'p') OR
+       provolatile NOT IN ('i', 's', 'v') OR
+       proparallel NOT IN ('s', 'r', 'u');
+=ok
+~by pg
+~stmts SELECT|0|561
+~lex c8881d96613eaad0 3da997c56fafd080
+@63981529022d4f6d sql 66 top:2
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE prosrc IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d24957c80a15e058
+@5426607c1f4e3433 sql 104 top:3
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE (prosrc = '' OR prosrc = '-') AND prosqlbody IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 8b126498b8f58bcc
+@ac8f967b7e58bd64 sql 80 top:4
+SELECT p1.oid, p1.proname
+FROM pg_proc AS p1
+WHERE proretset AND prokind != 'f';
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex e9684732296f9e67
+@7ee58e14791b2d42 sql 72 top:5
+SELECT p1.oid, p1.proname
+FROM pg_proc AS p1
+WHERE prosecdef
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 190f1f6fc44acaf9
+@ef51d8edc275d573 sql 106 top:6
+SELECT p1.oid, p1.proname
+FROM pg_proc AS p1
+WHERE (pronargdefaults <> 0) != (proargdefaults IS NOT NULL);
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 51b599cf3d650bcd
+@9945a73e1bff808d sql 116 top:7
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE prolang = 13 AND (probin IS NULL OR probin = '' OR probin = '-');
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex f10ac147c5c20c1a
+@e9a0eb50d0c66034 sql 88 top:8
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE prolang != 13 AND probin IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex ce9da31c721ff435
+@c2d6b77e7a01690d sql 209 top:9
+SELECT p1.oid, p1.proname, p2.oid, p2.proname
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.proname = p2.proname AND
+    p1.pronargs = p2.pronargs AND
+    p1.proargtypes = p2.proargtypes;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 93aa10086a0ea5bf
+@79e5d1a49f3fd0e1 sql 527 top:10
+SELECT p1.oid, p1.proname, p2.oid, p2.proname
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid < p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    (p1.prokind != 'a' OR p2.prokind != 'a') AND
+    (p1.prolang != p2.prolang OR
+     p1.prokind != p2.prokind OR
+     p1.prosecdef != p2.prosecdef OR
+     p1.proleakproof != p2.proleakproof OR
+     p1.proisstrict != p2.proisstrict OR
+     p1.proretset != p2.proretset OR
+     p1.provolatile != p2.provolatile OR
+     p1.pronargs != p2.pronargs);
+=ok
+~by pg
+~stmts SELECT|0|526
+~lex 086ee3f8a84ff73b
+@9b49324a18777ad4 sql 510 top:11
+SELECT DISTINCT p1.prorettype::regtype, p2.prorettype::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    p1.prosrc NOT LIKE E'range\\_constructor_' AND
+    p2.prosrc NOT LIKE E'range\\_constructor_' AND
+    p1.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    p2.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    (p1.prorettype < p2.prorettype)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|509
+~lex 213125e5c762c4c2 d5eb03624bbf2b21
+@5d024b25bc154b54 sql 526 top:12
+SELECT DISTINCT p1.proargtypes[0]::regtype, p2.proargtypes[0]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    p1.prosrc NOT LIKE E'range\\_constructor_' AND
+    p2.prosrc NOT LIKE E'range\\_constructor_' AND
+    p1.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    p2.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    (p1.proargtypes[0] < p2.proargtypes[0])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|525
+~lex cdda878a0d3446de 0cd4e1a674c4d08c
+@964a6d717507a572 sql 526 top:13
+SELECT DISTINCT p1.proargtypes[1]::regtype, p2.proargtypes[1]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    p1.prosrc NOT LIKE E'range\\_constructor_' AND
+    p2.prosrc NOT LIKE E'range\\_constructor_' AND
+    p1.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    p2.prosrc NOT LIKE E'multirange\\_constructor_' AND
+    (p1.proargtypes[1] < p2.proargtypes[1])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|525
+~lex 61a3dc2a6289f1d1 ed0e5c55a14e41bc
+@dc56f351fcf32420 sql 312 top:14
+SELECT DISTINCT p1.proargtypes[2]::regtype, p2.proargtypes[2]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[2] < p2.proargtypes[2])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex 8ddf6350130d23a9
+@e53a1da089c6d2d1 sql 312 top:15
+SELECT DISTINCT p1.proargtypes[3]::regtype, p2.proargtypes[3]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[3] < p2.proargtypes[3])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex 334d8aa622223482
+@ae69649ad7720690 sql 312 top:16
+SELECT DISTINCT p1.proargtypes[4]::regtype, p2.proargtypes[4]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[4] < p2.proargtypes[4])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex 5e8eee3a12658c64
+@e91b5a175bab3518 sql 312 top:17
+SELECT DISTINCT p1.proargtypes[5]::regtype, p2.proargtypes[5]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[5] < p2.proargtypes[5])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex 2df46505030ce752
+@2c27fea8a1b05f7b sql 312 top:18
+SELECT DISTINCT p1.proargtypes[6]::regtype, p2.proargtypes[6]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[6] < p2.proargtypes[6])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex d97d27ef5ef234ae
+@8a0c4d56454acc75 sql 312 top:19
+SELECT DISTINCT p1.proargtypes[7]::regtype, p2.proargtypes[7]::regtype
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid != p2.oid AND
+    p1.prosrc = p2.prosrc AND
+    p1.prolang = 12 AND p2.prolang = 12 AND
+    p1.prokind != 'a' AND p2.prokind != 'a' AND
+    (p1.proargtypes[7] < p2.proargtypes[7])
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex f286bee7c547add6
+@a91bda4e1708b430 sql 142 top:20
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prorettype = 'internal'::regtype AND NOT
+    'internal'::regtype = ANY (p1.proargtypes);
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex d96ef1951395bd98
+@e49ed05c27c54540 type 8 nested:21
+internal
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 68dd766bf82c252e
+@6f9d190a9a7dd555 sql 500 top:23
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prorettype IN
+    ('anyelement'::regtype, 'anyarray'::regtype, 'anynonarray'::regtype,
+     'anyenum'::regtype)
+  AND NOT
+    ('anyelement'::regtype = ANY (p1.proargtypes) OR
+     'anyarray'::regtype = ANY (p1.proargtypes) OR
+     'anynonarray'::regtype = ANY (p1.proargtypes) OR
+     'anyenum'::regtype = ANY (p1.proargtypes) OR
+     'anyrange'::regtype = ANY (p1.proargtypes) OR
+     'anymultirange'::regtype = ANY (p1.proargtypes))
+ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|499
+~lex f2f24d4edd3fb524
+@0ec7ba0dd2d1105c type 10 nested:24
+anyelement
+=ok
+~by pg
+~stmts TYPENAME|0|10
+~lex 0900f1910ac65a7b
+@7155cfa69ad9b488 type 8 nested:25
+anyarray
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 9d20096c20ddda4c
+@d3924b6e82fd42de type 11 nested:26
+anynonarray
+=ok
+~by pg
+~stmts TYPENAME|0|11
+~lex d1ddbe12ef2dd43d
+@e688f9d9c3062948 type 7 nested:27
+anyenum
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 8b0537031da7add2
+@c312dea38a5a2dc4 type 8 nested:32
+anyrange
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 090eb1dde3afa847
+@9a3f844fb46cc81a type 13 nested:33
+anymultirange
+=ok
+~by pg
+~stmts TYPENAME|0|13
+~lex a9c5fb1aa6de2ae1
+@ebbd4da3280538fc sql 243 top:34
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prorettype IN ('anyrange'::regtype, 'anymultirange'::regtype)
+  AND NOT
+    ('anyrange'::regtype = ANY (p1.proargtypes) OR
+      'anymultirange'::regtype = ANY (p1.proargtypes))
+ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|242
+~lex 2a4b48e7a5eb95e6
+@eb20a5889eacc721 sql 430 top:39
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prorettype IN
+    ('anycompatible'::regtype, 'anycompatiblearray'::regtype,
+     'anycompatiblenonarray'::regtype)
+  AND NOT
+    ('anycompatible'::regtype = ANY (p1.proargtypes) OR
+     'anycompatiblearray'::regtype = ANY (p1.proargtypes) OR
+     'anycompatiblenonarray'::regtype = ANY (p1.proargtypes) OR
+     'anycompatiblerange'::regtype = ANY (p1.proargtypes))
+ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|429
+~lex 95aba38154eb6133
+@ceb9508bc6a61f1c type 13 nested:40
+anycompatible
+=ok
+~by pg
+~stmts TYPENAME|0|13
+~lex 051745b22687ffab
+@aae1cb2077cb76f6 type 18 nested:41
+anycompatiblearray
+=ok
+~by pg
+~stmts TYPENAME|0|18
+~lex f472c16766ffe529
+@003a1cb27fe8a4d5 type 21 nested:42
+anycompatiblenonarray
+=ok
+~by pg
+~stmts TYPENAME|0|21
+~lex 6f5f15685fd46b11
+@37e6dec056bfba85 type 18 nested:46
+anycompatiblerange
+=ok
+~by pg
+~stmts TYPENAME|0|18
+~lex 24600832e597b369
+@20489fe6e03df6a2 sql 176 top:47
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE p1.prorettype = 'anycompatiblerange'::regtype
+  AND NOT
+     'anycompatiblerange'::regtype = ANY (p1.proargtypes)
+ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 8ff8349d7de3e07b
+@88c1a616b06531bc sql 293 top:50
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE 'cstring'::regtype = ANY (p1.proargtypes)
+    AND NOT EXISTS(SELECT 1 FROM pg_type WHERE typinput = p1.oid)
+    AND NOT EXISTS(SELECT 1 FROM pg_conversion WHERE conproc = p1.oid)
+    AND p1.oid != 'shell_in(cstring)'::regprocedure
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|292
+~lex 14a9fbe6c673b1f2
+@27ea68560c7cc49a type 7 nested:51
+cstring
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 33c2ceb5e76f3994
+@31905b531660950d sql 282 top:53
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE  p1.prorettype = 'cstring'::regtype
+    AND NOT EXISTS(SELECT 1 FROM pg_type WHERE typoutput = p1.oid)
+    AND NOT EXISTS(SELECT 1 FROM pg_type WHERE typmodout = p1.oid)
+    AND p1.oid != 'shell_out(void)'::regprocedure
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex aa913a1c1cea35d6
+@daa09d113d3909f4 type 4 nested:55
+void
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex 04c08aad1811b417
+@6574076a2d1002ca sql 147 top:56
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proallargtypes IS NOT NULL AND
+    array_length(proallargtypes,1) < array_length(proargtypes,1);
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 4bfcf426a584d414
+@fc2ced662abf4aa1 sql 141 top:57
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proargmodes IS NOT NULL AND
+    array_length(proargmodes,1) < array_length(proargtypes,1);
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex e733600fa75129f8
+@ce8b24a84f2b8bff sql 141 top:58
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proargnames IS NOT NULL AND
+    array_length(proargnames,1) < array_length(proargtypes,1);
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 7e90480956950dbd
+@b6a3724e041d04e1 sql 176 top:59
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proallargtypes IS NOT NULL AND proargmodes IS NOT NULL AND
+    array_length(proallargtypes,1) <> array_length(proargmodes,1);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 61263fcf2ab4ad07
+@ce1d8665cd0b640c sql 176 top:60
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proallargtypes IS NOT NULL AND proargnames IS NOT NULL AND
+    array_length(proallargtypes,1) <> array_length(proargnames,1);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex f6b629b4622fd712
+@298786cf01258b21 sql 170 top:61
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1
+WHERE proargmodes IS NOT NULL AND proargnames IS NOT NULL AND
+    array_length(proargmodes,1) <> array_length(proargnames,1);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 633fcb4a24da7dab
+@8f43360abcf90687 sql 347 top:62
+SELECT p1.oid, p1.proname, p1.proargtypes, p1.proallargtypes, p1.proargmodes
+FROM pg_proc as p1
+WHERE proallargtypes IS NOT NULL AND
+  ARRAY(SELECT unnest(proargtypes)) <>
+  ARRAY(SELECT proallargtypes[i]
+        FROM generate_series(1, array_length(proallargtypes, 1)) g(i)
+        WHERE proargmodes IS NULL OR proargmodes[i] IN ('i', 'b', 'v'));
+=ok
+~by pg
+~stmts SELECT|0|346
+~lex 6fefc380f91891d1
+@68b32b36cc9b6fa5 sql 465 top:63
+SELECT oid::regprocedure, provariadic::regtype, proargtypes::regtype[]
+FROM pg_proc
+WHERE provariadic != 0
+AND case proargtypes[array_length(proargtypes, 1)-1]
+	WHEN '"any"'::regtype THEN '"any"'::regtype
+	WHEN 'anyarray'::regtype THEN 'anyelement'::regtype
+	WHEN 'anycompatiblearray'::regtype THEN 'anycompatible'::regtype
+	ELSE (SELECT t.oid
+		  FROM pg_type t
+		  WHERE t.typarray = proargtypes[array_length(proargtypes, 1)-1])
+	END IS DISTINCT FROM provariadic;
+=ok
+~by pg
+~stmts SELECT|0|464
+~lex 048f5789024584a5
+@4af291d2ed35af46 type 5 nested:64
+"any"
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex e7cfea4633706b00
+@0208cd6a5e6cd1ac sql 167 top:70
+SELECT oid::regprocedure, proargmodes, provariadic
+FROM pg_proc
+WHERE (proargmodes IS NOT NULL AND 'v' = any(proargmodes))
+    IS DISTINCT FROM
+    (provariadic != 0);
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex a156fa00f94cfe29
+@1495f0b3e01c2634 sql 241 top:71
+SELECT p1.oid, p1.proname, p2.oid, p2.proname
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p2.oid = p1.prosupport AND
+    (p2.prorettype != 'internal'::regtype OR p2.proretset OR p2.pronargs != 1
+     OR p2.proargtypes[0] != 'internal'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 590aef6a91e6a244
+@bfd9ee6289e483d1 sql 193 top:74
+SELECT p1.oid, p1.proname
+FROM pg_proc as p1 LEFT JOIN pg_description as d
+     ON p1.tableoid = d.classoid and p1.oid = d.objoid and d.objsubid = 0
+WHERE d.classoid IS NULL AND p1.oid <= 9999;
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 56a310114a6ae346
+@39cbf189a2cfe76b sql 152 top:75
+SELECT p1.oid::regprocedure
+FROM pg_proc p1 JOIN pg_namespace pn
+     ON pronamespace = pn.oid
+WHERE nspname = 'pg_catalog' AND proleakproof
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex c7219071c4943955
+@0ad0062fb183564f sql 169 top:76
+SELECT p1.oid::regprocedure
+FROM pg_proc p1 JOIN pg_namespace pn
+     ON pronamespace = pn.oid
+WHERE nspname = 'pg_catalog' AND proleakproof AND pronargs = 0
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 64ed6529a902846d
+@522ae581d754b683 sql 374 top:77
+select proname, oid from pg_catalog.pg_proc
+where proname in (
+  'lo_open',
+  'lo_close',
+  'lo_creat',
+  'lo_create',
+  'lo_unlink',
+  'lo_lseek',
+  'lo_lseek64',
+  'lo_tell',
+  'lo_tell64',
+  'lo_truncate',
+  'lo_truncate64',
+  'loread',
+  'lowrite')
+and pronamespace = (select oid from pg_catalog.pg_namespace
+                    where nspname = 'pg_catalog')
+order by 1;
+=ok
+~by pg
+~stmts SELECT|0|373
+~lex d27ea5be3c91ae0a
+@c30cb6fec7bb6c9e sql 91 top:78
+SELECT p1.oid, p1.proname
+FROM pg_proc AS p1
+WHERE provolatile = 'i' AND proparallel = 'u';
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 436b0aa9f93af1ce
+@e21cb72bb28ad650 sql 142 top:79
+SELECT *
+FROM pg_cast c
+WHERE castsource = 0 OR casttarget = 0 OR castcontext NOT IN ('e', 'a', 'i')
+    OR castmethod NOT IN ('f', 'b' ,'i');
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex a49c451bb8cd2782 fdaea7c9dea22fde
+@f25c4addc14b28da sql 117 top:80
+SELECT *
+FROM pg_cast c
+WHERE (castmethod = 'f' AND castfunc = 0)
+   OR (castmethod IN ('b', 'i') AND castfunc <> 0);
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 0760af924f0aaa1c
+@6a724b53a453c4bf sql 71 top:81
+SELECT *
+FROM pg_cast c
+WHERE castsource = casttarget AND castfunc = 0;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex a9b23422bac99fde
+@2c668e61499c69d6 sql 109 top:82
+SELECT c.*
+FROM pg_cast c, pg_proc p
+WHERE c.castfunc = p.oid AND p.pronargs < 2 AND castsource = casttarget;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 2aa4586ae16634d5
+@fa780ab4b2a294a5 sql 335 top:83
+SELECT c.*
+FROM pg_cast c, pg_proc p
+WHERE c.castfunc = p.oid AND
+    (p.pronargs < 1 OR p.pronargs > 3
+     OR NOT (binary_coercible(c.castsource, p.proargtypes[0])
+             OR (c.castsource = 'character'::regtype AND
+                 p.proargtypes[0] = 'text'::regtype))
+     OR NOT binary_coercible(p.prorettype, c.casttarget));
+=ok
+~by pg
+~stmts SELECT|0|334
+~lex 377962c9326e0b7d
+@b982fbfc0665b779 type 9 nested:84
+character
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 7dfcf92db30c1441
+@efd47f06a05bee36 sql 194 top:86
+SELECT c.*
+FROM pg_cast c, pg_proc p
+WHERE c.castfunc = p.oid AND
+    ((p.pronargs > 1 AND p.proargtypes[1] != 'int4'::regtype) OR
+     (p.pronargs > 2 AND p.proargtypes[2] != 'bool'::regtype));
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 2e57e4a11c34ebe5
+@d0684c877166a8fc sql 301 top:89
+SELECT castsource::regtype, casttarget::regtype, castfunc, castcontext
+FROM pg_cast c
+WHERE c.castmethod = 'b' AND
+    NOT EXISTS (SELECT 1 FROM pg_cast k
+                WHERE k.castmethod = 'b' AND
+                    k.castsource = c.casttarget AND
+                    k.casttarget = c.castsource);
+=ok
+~by pg
+~stmts SELECT|0|300
+~lex a5f8d3b6b54a89e6
+@e6530ada4f7279e0 sql 163 top:90
+SELECT c.oid, c.conname
+FROM pg_conversion as c
+WHERE c.conproc = 0 OR
+    pg_encoding_to_char(conforencoding) = '' OR
+    pg_encoding_to_char(contoencoding) = '';
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 9f4d3150c559ba7e
+@72c4fda7bebbe7c6 sql 450 top:91
+SELECT p.oid, p.proname, c.oid, c.conname
+FROM pg_proc p, pg_conversion c
+WHERE p.oid = c.conproc AND
+    (p.prorettype != 'int4'::regtype OR p.proretset OR
+     p.pronargs != 6 OR
+     p.proargtypes[0] != 'int4'::regtype OR
+     p.proargtypes[1] != 'int4'::regtype OR
+     p.proargtypes[2] != 'cstring'::regtype OR
+     p.proargtypes[3] != 'internal'::regtype OR
+     p.proargtypes[4] != 'int4'::regtype OR
+     p.proargtypes[5] != 'bool'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|449
+~lex 81f6e5bab9cb3ed4
+@fc5c15a3706eb886 sql 189 top:99
+SELECT c.oid, c.conname
+FROM pg_conversion as c
+WHERE condefault AND
+    convert('ABC'::bytea, pg_encoding_to_char(conforencoding),
+            pg_encoding_to_char(contoencoding)) != 'ABC';
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 1e4478deaee1f3a5
+@76859c0672b0b613 sql 139 top:100
+SELECT o1.oid, o1.oprname
+FROM pg_operator as o1
+WHERE (o1.oprkind != 'b' AND o1.oprkind != 'l') OR
+    o1.oprresult = 0 OR o1.oprcode = 0;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 27a6222c488af331
+@5cfd359da808dab8 sql 163 top:101
+SELECT o1.oid, o1.oprname
+FROM pg_operator as o1
+WHERE (o1.oprleft = 0 and o1.oprkind != 'l') OR
+    (o1.oprleft != 0 and o1.oprkind = 'l') OR
+    o1.oprright = 0;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex b9da42218fcfbba9
+@8646a97c8e322c9c sql 241 top:102
+SELECT o1.oid, o1.oprcode, o2.oid, o2.oprcode
+FROM pg_operator AS o1, pg_operator AS o2
+WHERE o1.oid != o2.oid AND
+    o1.oprname = o2.oprname AND
+    o1.oprkind = o2.oprkind AND
+    o1.oprleft = o2.oprleft AND
+    o1.oprright = o2.oprright;
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 6de06d5624e132de
+@d12b2b5940112ea5 sql 274 top:103
+SELECT o1.oid, o1.oprcode, o2.oid, o2.oprcode
+FROM pg_operator AS o1, pg_operator AS o2
+WHERE o1.oprcom = o2.oid AND
+    (o1.oprkind != 'b' OR
+     o1.oprleft != o2.oprright OR
+     o1.oprright != o2.oprleft OR
+     o1.oprresult != o2.oprresult OR
+     o1.oid != o2.oprcom);
+=ok
+~by pg
+~stmts SELECT|0|273
+~lex a70392434f8f1584
+@45161c01136ed728 sql 354 top:104
+SELECT o1.oid, o1.oprcode, o2.oid, o2.oprcode
+FROM pg_operator AS o1, pg_operator AS o2
+WHERE o1.oprnegate = o2.oid AND
+    (o1.oprkind != o2.oprkind OR
+     o1.oprleft != o2.oprleft OR
+     o1.oprright != o2.oprright OR
+     o1.oprresult != 'bool'::regtype OR
+     o2.oprresult != 'bool'::regtype OR
+     o1.oid != o2.oprnegate OR
+     o1.oid = o2.oid);
+=ok
+~by pg
+~stmts SELECT|0|353
+~lex ce3a794b116e3e0a
+@15a30f582339236e sql 157 top:107
+SELECT DISTINCT o1.oprname AS op1, o2.oprname AS op2
+FROM pg_operator o1, pg_operator o2
+WHERE o1.oprcom = o2.oid AND o1.oprname <= o2.oprname
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 635db8d495bb70a1
+@cb6af1036d347ffa sql 160 top:108
+SELECT DISTINCT o1.oprname AS op1, o2.oprname AS op2
+FROM pg_operator o1, pg_operator o2
+WHERE o1.oprnegate = o2.oid AND o1.oprname <= o2.oprname
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex b5f0380a6e306605
+@2ad6ae97d04dacd2 sql 174 top:109
+SELECT o1.oid, o1.oprname FROM pg_operator AS o1
+WHERE (o1.oprcanmerge OR o1.oprcanhash) AND NOT
+    (o1.oprkind = 'b' AND o1.oprresult = 'bool'::regtype AND o1.oprcom != 0);
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex b91a43123b2c48b6
+@1d89edebf86bab7d sql 195 top:111
+SELECT o1.oid, o1.oprname, o2.oid, o2.oprname
+FROM pg_operator AS o1, pg_operator AS o2
+WHERE o1.oprcom = o2.oid AND
+    (o1.oprcanmerge != o2.oprcanmerge OR
+     o1.oprcanhash != o2.oprcanhash);
+=ok
+~by pg
+~stmts SELECT|0|194
+~lex e29df33773827d4d
+@33c418d55fbb767d sql 231 top:112
+SELECT o1.oid, o1.oprname
+FROM pg_operator AS o1
+WHERE o1.oprcanmerge AND NOT EXISTS
+  (SELECT 1 FROM pg_amop
+   WHERE amopmethod = (SELECT oid FROM pg_am WHERE amname = 'btree') AND
+         amopopr = o1.oid AND amopstrategy = 3);
+=ok
+~by pg
+~stmts SELECT|0|230
+~lex c77988a1c3e2f2dc
+@c4e0561f87eaf387 sql 211 top:113
+SELECT o1.oid, o1.oprname, p.amopfamily
+FROM pg_operator AS o1, pg_amop p
+WHERE amopopr = o1.oid
+  AND amopmethod = (SELECT oid FROM pg_am WHERE amname = 'btree')
+  AND amopstrategy = 3
+  AND NOT o1.oprcanmerge;
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 9d178b81b1e012fe
+@446aec5e5d452ca3 sql 229 top:114
+SELECT o1.oid, o1.oprname
+FROM pg_operator AS o1
+WHERE o1.oprcanhash AND NOT EXISTS
+  (SELECT 1 FROM pg_amop
+   WHERE amopmethod = (SELECT oid FROM pg_am WHERE amname = 'hash') AND
+         amopopr = o1.oid AND amopstrategy = 1);
+=ok
+~by pg
+~stmts SELECT|0|228
+~lex 15803052ef6a5c8d
+@27341bdeffcc517d sql 186 top:115
+SELECT o1.oid, o1.oprname, p.amopfamily
+FROM pg_operator AS o1, pg_amop p
+WHERE amopopr = o1.oid
+  AND amopmethod = (SELECT oid FROM pg_am WHERE amname = 'hash')
+  AND NOT o1.oprcanhash;
+=ok
+~by pg
+~stmts SELECT|0|185
+~lex bd59b0d32bcf8f9a
+@e213ceb0de026637 sql 341 top:116
+SELECT o1.oid, o1.oprname, p1.oid, p1.proname
+FROM pg_operator AS o1, pg_proc AS p1
+WHERE o1.oprcode = p1.oid AND
+    o1.oprkind = 'b' AND
+    (p1.pronargs != 2
+     OR NOT binary_coercible(p1.prorettype, o1.oprresult)
+     OR NOT binary_coercible(o1.oprleft, p1.proargtypes[0])
+     OR NOT binary_coercible(o1.oprright, p1.proargtypes[1]));
+=ok
+~by pg
+~stmts SELECT|0|340
+~lex fa5f9b4824a235cb
+@13e06db1c4bfa558 sql 305 top:117
+SELECT o1.oid, o1.oprname, p1.oid, p1.proname
+FROM pg_operator AS o1, pg_proc AS p1
+WHERE o1.oprcode = p1.oid AND
+    o1.oprkind = 'l' AND
+    (p1.pronargs != 1
+     OR NOT binary_coercible(p1.prorettype, o1.oprresult)
+     OR NOT binary_coercible(o1.oprright, p1.proargtypes[0])
+     OR o1.oprleft != 0);
+=ok
+~by pg
+~stmts SELECT|0|304
+~lex 9f3b66b553246053
+@14a75267d76d5264 sql 181 top:118
+SELECT o1.oid, o1.oprname, p1.oid, p1.proname
+FROM pg_operator AS o1, pg_proc AS p1
+WHERE o1.oprcode = p1.oid AND
+    (o1.oprcanmerge OR o1.oprcanhash) AND
+    p1.provolatile = 'v';
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex 0d269ec6f749c193
+@49c3dda9f0e7d470 sql 423 top:119
+SELECT o1.oid, o1.oprname, p2.oid, p2.proname
+FROM pg_operator AS o1, pg_proc AS p2
+WHERE o1.oprrest = p2.oid AND
+    (o1.oprresult != 'bool'::regtype OR
+     p2.prorettype != 'float8'::regtype OR p2.proretset OR
+     p2.pronargs != 4 OR
+     p2.proargtypes[0] != 'internal'::regtype OR
+     p2.proargtypes[1] != 'oid'::regtype OR
+     p2.proargtypes[2] != 'internal'::regtype OR
+     p2.proargtypes[3] != 'int4'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|422
+~lex b57c543198789975
+@4e3c41d211860c61 sql 493 top:126
+SELECT o1.oid, o1.oprname, p2.oid, p2.proname
+FROM pg_operator AS o1, pg_proc AS p2
+WHERE o1.oprjoin = p2.oid AND
+    (o1.oprkind != 'b' OR o1.oprresult != 'bool'::regtype OR
+     p2.prorettype != 'float8'::regtype OR p2.proretset OR
+     p2.pronargs != 5 OR
+     p2.proargtypes[0] != 'internal'::regtype OR
+     p2.proargtypes[1] != 'oid'::regtype OR
+     p2.proargtypes[2] != 'internal'::regtype OR
+     p2.proargtypes[3] != 'int2'::regtype OR
+     p2.proargtypes[4] != 'internal'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|492
+~lex 718347ace80b6acb
+@9ae5b5d278cb3c91 sql 197 top:134
+SELECT o1.oid, o1.oprname
+FROM pg_operator as o1 LEFT JOIN pg_description as d
+     ON o1.tableoid = d.classoid and o1.oid = d.objoid and d.objsubid = 0
+WHERE d.classoid IS NULL AND o1.oid <= 9999;
+=ok
+~by pg
+~stmts SELECT|0|196
+~lex e033b9b3c0aea670
+@c326d672e0d8dc96 sql 660 top:135
+WITH funcdescs AS (
+  SELECT p.oid as p_oid, proname, o.oid as o_oid,
+    pd.description as prodesc,
+    'implementation of ' || oprname || ' operator' as expecteddesc,
+    od.description as oprdesc
+  FROM pg_proc p JOIN pg_operator o ON oprcode = p.oid
+       LEFT JOIN pg_description pd ON
+         (pd.objoid = p.oid and pd.classoid = p.tableoid and pd.objsubid = 0)
+       LEFT JOIN pg_description od ON
+         (od.objoid = o.oid and od.classoid = o.tableoid and od.objsubid = 0)
+  WHERE o.oid <= 9999
+)
+SELECT * FROM funcdescs
+  WHERE prodesc IS DISTINCT FROM expecteddesc
+    AND oprdesc NOT LIKE 'deprecated%'
+    AND prodesc IS DISTINCT FROM oprdesc;
+=ok
+~by pg
+~stmts SELECT|0|659
+~lex 596813cd420485cf 67b0088eef50adc3
+@2b7a01e6be1c9275 sql 652 top:136
+WITH funcdescs AS (
+  SELECT p.oid as p_oid, proname, o.oid as o_oid,
+    pd.description as prodesc,
+    'implementation of ' || oprname || ' operator' as expecteddesc,
+    od.description as oprdesc
+  FROM pg_proc p JOIN pg_operator o ON oprcode = p.oid
+       LEFT JOIN pg_description pd ON
+         (pd.objoid = p.oid and pd.classoid = p.tableoid and pd.objsubid = 0)
+       LEFT JOIN pg_description od ON
+         (od.objoid = o.oid and od.classoid = o.tableoid and od.objsubid = 0)
+  WHERE o.oid <= 9999
+)
+SELECT p_oid, proname, prodesc FROM funcdescs
+  WHERE prodesc IS DISTINCT FROM expecteddesc
+    AND oprdesc NOT LIKE 'deprecated%'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|651
+~lex 6356020f5fa20a40 7ddcf20c4701aab8
+@8912d271b6cfbd00 sql 277 top:137
+SELECT o1.oid, o1.oprcode, o2.oid, o2.oprcode
+FROM pg_operator AS o1, pg_operator AS o2, pg_proc AS p1, pg_proc AS p2
+WHERE o1.oprcom = o2.oid AND p1.oid = o1.oprcode AND p2.oid = o2.oprcode AND
+    (p1.provolatile != p2.provolatile OR
+     p1.proleakproof != p2.proleakproof);
+=ok
+~by pg
+~stmts SELECT|0|276
+~lex 29788dc92ebb61cc
+@0b92c1a6ab8312bb sql 280 top:138
+SELECT o1.oid, o1.oprcode, o2.oid, o2.oprcode
+FROM pg_operator AS o1, pg_operator AS o2, pg_proc AS p1, pg_proc AS p2
+WHERE o1.oprnegate = o2.oid AND p1.oid = o1.oprcode AND p2.oid = o2.oprcode AND
+    (p1.provolatile != p2.provolatile OR
+     p1.proleakproof != p2.proleakproof);
+=ok
+~by pg
+~stmts SELECT|0|279
+~lex 2583e7493457176f
+@873f0b147fa88cb2 sql 625 top:139
+SELECT pp.oid::regprocedure as proc, pp.provolatile as vp, pp.proleakproof as lp,
+       po.oid::regprocedure as opr, po.provolatile as vo, po.proleakproof as lo
+FROM pg_proc pp, pg_proc po, pg_operator o, pg_amproc ap, pg_amop ao
+WHERE pp.oid = ap.amproc AND po.oid = o.oprcode AND o.oid = ao.amopopr AND
+    ao.amopmethod = (SELECT oid FROM pg_am WHERE amname = 'btree') AND
+    ao.amopfamily = ap.amprocfamily AND
+    ao.amoplefttype = ap.amproclefttype AND
+    ao.amoprighttype = ap.amprocrighttype AND
+    ap.amprocnum = 1 AND
+    (pp.provolatile != po.provolatile OR
+     pp.proleakproof != po.proleakproof)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|624
+~lex 3012d4208ee95ade
+@319e4a2fa5bee3d5 sql 338 top:140
+SELECT ctid, aggfnoid::oid
+FROM pg_aggregate as a
+WHERE aggfnoid = 0 OR aggtransfn = 0 OR
+    aggkind NOT IN ('n', 'o', 'h') OR
+    aggnumdirectargs < 0 OR
+    (aggkind = 'n' AND aggnumdirectargs > 0) OR
+    aggfinalmodify NOT IN ('r', 's', 'w') OR
+    aggmfinalmodify NOT IN ('r', 's', 'w') OR
+    aggtranstype = 0 OR aggmtransspace < 0;
+=ok
+~by pg
+~stmts SELECT|0|337
+~lex b56f5a32dc64f252 65223717acd8fef7
+@5535eb19f7624c37 sql 173 top:141
+SELECT a.aggfnoid::oid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggfnoid = p.oid AND
+    (p.prokind != 'a' OR p.proretset OR p.pronargs < a.aggnumdirectargs);
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 60a8815dc097c9d4
+@13a78209f3a72634 sql 135 top:142
+SELECT oid, proname
+FROM pg_proc as p
+WHERE p.prokind = 'a' AND
+    NOT EXISTS (SELECT 1 FROM pg_aggregate a WHERE a.aggfnoid = p.oid);
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 0092389954359ec4
+@c590002637c57b10 sql 156 top:143
+SELECT a.aggfnoid::oid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggfnoid = p.oid AND
+    a.aggfinalfn = 0 AND p.prorettype != a.aggtranstype;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 64a3b15f64c062f8
+@c619849d87a152e3 sql 963 top:144
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggtransfn = ptr.oid AND
+    (ptr.proretset
+     OR NOT (ptr.pronargs =
+             CASE WHEN a.aggkind = 'n' THEN p.pronargs + 1
+             ELSE greatest(p.pronargs - a.aggnumdirectargs, 1) + 1 END)
+     OR NOT binary_coercible(ptr.prorettype, a.aggtranstype)
+     OR NOT binary_coercible(a.aggtranstype, ptr.proargtypes[0])
+     OR (p.pronargs > 0 AND
+         NOT binary_coercible(p.proargtypes[0], ptr.proargtypes[1]))
+     OR (p.pronargs > 1 AND
+         NOT binary_coercible(p.proargtypes[1], ptr.proargtypes[2]))
+     OR (p.pronargs > 2 AND
+         NOT binary_coercible(p.proargtypes[2], ptr.proargtypes[3]))
+     OR (p.pronargs > 3 AND
+         NOT binary_coercible(p.proargtypes[3], ptr.proargtypes[4]))
+     -- we could carry the check further, but 4 args is enough for now
+     OR (p.pronargs > 4)
+    );
+=ok
+~by pg
+~stmts SELECT|0|962
+~lex 0228796cad43280f
+@4f69f1c60c1b27f0 sql 841 top:145
+SELECT a.aggfnoid::oid, p.proname, pfn.oid, pfn.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS pfn
+WHERE a.aggfnoid = p.oid AND
+    a.aggfinalfn = pfn.oid AND
+    (pfn.proretset OR
+     NOT binary_coercible(pfn.prorettype, p.prorettype) OR
+     NOT binary_coercible(a.aggtranstype, pfn.proargtypes[0]) OR
+     CASE WHEN a.aggfinalextra THEN pfn.pronargs != p.pronargs + 1
+          ELSE pfn.pronargs != a.aggnumdirectargs + 1 END
+     OR (pfn.pronargs > 1 AND
+         NOT binary_coercible(p.proargtypes[0], pfn.proargtypes[1]))
+     OR (pfn.pronargs > 2 AND
+         NOT binary_coercible(p.proargtypes[1], pfn.proargtypes[2]))
+     OR (pfn.pronargs > 3 AND
+         NOT binary_coercible(p.proargtypes[2], pfn.proargtypes[3]))
+     -- we could carry the check further, but 4 args is enough for now
+     OR (pfn.pronargs > 4)
+    );
+=ok
+~by pg
+~stmts SELECT|0|840
+~lex 22a2102b7db1da8d
+@35b172768b491e73 sql 277 top:146
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggtransfn = ptr.oid AND ptr.proisstrict AND
+    a.agginitval IS NULL AND
+    NOT binary_coercible(p.proargtypes[0], a.aggtranstype);
+=ok
+~by pg
+~stmts SELECT|0|276
+~lex 82bde525cb2053a5
+@6fa6e07970ad40ca sql 123 top:147
+SELECT ctid, aggfnoid::oid
+FROM pg_aggregate as a
+WHERE aggmtranstype != 0 AND
+    (aggmtransfn = 0 OR aggminvtransfn = 0);
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 64dab7d835d0110f
+@3f8691a6e3c3ac08 sql 199 top:148
+SELECT ctid, aggfnoid::oid
+FROM pg_aggregate as a
+WHERE aggmtranstype = 0 AND
+    (aggmtransfn != 0 OR aggminvtransfn != 0 OR aggmfinalfn != 0 OR
+     aggmtransspace != 0 OR aggminitval IS NOT NULL);
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 3d6bc377413f6208
+@bb7094d4e981d177 sql 185 top:149
+SELECT a.aggfnoid::oid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggfnoid = p.oid AND
+    a.aggmtransfn != 0 AND
+    a.aggmfinalfn = 0 AND p.prorettype != a.aggmtranstype;
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex 962339bb6b86473a
+@b0ce7d8604e411da sql 869 top:150
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggmtransfn = ptr.oid AND
+    (ptr.proretset
+     OR NOT (ptr.pronargs =
+             CASE WHEN a.aggkind = 'n' THEN p.pronargs + 1
+             ELSE greatest(p.pronargs - a.aggnumdirectargs, 1) + 1 END)
+     OR NOT binary_coercible(ptr.prorettype, a.aggmtranstype)
+     OR NOT binary_coercible(a.aggmtranstype, ptr.proargtypes[0])
+     OR (p.pronargs > 0 AND
+         NOT binary_coercible(p.proargtypes[0], ptr.proargtypes[1]))
+     OR (p.pronargs > 1 AND
+         NOT binary_coercible(p.proargtypes[1], ptr.proargtypes[2]))
+     OR (p.pronargs > 2 AND
+         NOT binary_coercible(p.proargtypes[2], ptr.proargtypes[3]))
+     -- we could carry the check further, but 3 args is enough for now
+     OR (p.pronargs > 3)
+    );
+=ok
+~by pg
+~stmts SELECT|0|868
+~lex 71838562e7fbab1a
+@5b1c3081dcf1d16e sql 872 top:151
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggminvtransfn = ptr.oid AND
+    (ptr.proretset
+     OR NOT (ptr.pronargs =
+             CASE WHEN a.aggkind = 'n' THEN p.pronargs + 1
+             ELSE greatest(p.pronargs - a.aggnumdirectargs, 1) + 1 END)
+     OR NOT binary_coercible(ptr.prorettype, a.aggmtranstype)
+     OR NOT binary_coercible(a.aggmtranstype, ptr.proargtypes[0])
+     OR (p.pronargs > 0 AND
+         NOT binary_coercible(p.proargtypes[0], ptr.proargtypes[1]))
+     OR (p.pronargs > 1 AND
+         NOT binary_coercible(p.proargtypes[1], ptr.proargtypes[2]))
+     OR (p.pronargs > 2 AND
+         NOT binary_coercible(p.proargtypes[2], ptr.proargtypes[3]))
+     -- we could carry the check further, but 3 args is enough for now
+     OR (p.pronargs > 3)
+    );
+=ok
+~by pg
+~stmts SELECT|0|871
+~lex ee2df8c3d1ffc2e7
+@599b19cf5f770e76 sql 844 top:152
+SELECT a.aggfnoid::oid, p.proname, pfn.oid, pfn.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS pfn
+WHERE a.aggfnoid = p.oid AND
+    a.aggmfinalfn = pfn.oid AND
+    (pfn.proretset OR
+     NOT binary_coercible(pfn.prorettype, p.prorettype) OR
+     NOT binary_coercible(a.aggmtranstype, pfn.proargtypes[0]) OR
+     CASE WHEN a.aggmfinalextra THEN pfn.pronargs != p.pronargs + 1
+          ELSE pfn.pronargs != a.aggnumdirectargs + 1 END
+     OR (pfn.pronargs > 1 AND
+         NOT binary_coercible(p.proargtypes[0], pfn.proargtypes[1]))
+     OR (pfn.pronargs > 2 AND
+         NOT binary_coercible(p.proargtypes[1], pfn.proargtypes[2]))
+     OR (pfn.pronargs > 3 AND
+         NOT binary_coercible(p.proargtypes[2], pfn.proargtypes[3]))
+     -- we could carry the check further, but 4 args is enough for now
+     OR (pfn.pronargs > 4)
+    );
+=ok
+~by pg
+~stmts SELECT|0|843
+~lex 6acb5441c1350caa
+@ecaccb16782f0b8e sql 280 top:153
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggmtransfn = ptr.oid AND ptr.proisstrict AND
+    a.aggminitval IS NULL AND
+    NOT binary_coercible(p.proargtypes[0], a.aggmtranstype);
+=ok
+~by pg
+~stmts SELECT|0|279
+~lex d368eca64d5df446
+@479107d99a71612c sql 287 top:154
+SELECT a.aggfnoid::oid, p.proname, ptr.oid, ptr.proname, iptr.oid, iptr.proname
+FROM pg_aggregate AS a, pg_proc AS p, pg_proc AS ptr, pg_proc AS iptr
+WHERE a.aggfnoid = p.oid AND
+    a.aggmtransfn = ptr.oid AND
+    a.aggminvtransfn = iptr.oid AND
+    ptr.proisstrict != iptr.proisstrict;
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex cac5edd54f296ab6
+@e4372d58cce780f1 sql 266 top:155
+SELECT a.aggfnoid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggcombinefn = p.oid AND
+    (p.pronargs != 2 OR
+     p.prorettype != p.proargtypes[0] OR
+     p.prorettype != p.proargtypes[1] OR
+     NOT binary_coercible(a.aggtranstype, p.proargtypes[0]));
+=ok
+~by pg
+~stmts SELECT|0|265
+~lex 4c953472487b3fe1
+@1fc753caff11a459 sql 158 top:156
+SELECT a.aggfnoid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggcombinefn = p.oid AND
+    a.aggtranstype = 'internal'::regtype AND p.proisstrict;
+=ok
+~by pg
+~stmts SELECT|0|157
+~lex e1fbdb1647760557
+@8484e4012c2d5d5c sql 234 top:158
+SELECT aggfnoid, aggtranstype, aggserialfn, aggdeserialfn
+FROM pg_aggregate
+WHERE (aggserialfn != 0 OR aggdeserialfn != 0)
+  AND (aggtranstype != 'internal'::regtype OR aggcombinefn = 0 OR
+       aggserialfn = 0 OR aggdeserialfn = 0);
+=ok
+~by pg
+~stmts SELECT|0|233
+~lex deb9fafa861ff139
+@751e5c2017ae0e26 sql 230 top:160
+SELECT a.aggfnoid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggserialfn = p.oid AND
+    (p.prorettype != 'bytea'::regtype OR p.pronargs != 1 OR
+     p.proargtypes[0] != 'internal'::regtype OR
+     NOT p.proisstrict);
+=ok
+~by pg
+~stmts SELECT|0|229
+~lex 9b34778721655663
+@8a02b0ca4e2dfce7 sql 280 top:163
+SELECT a.aggfnoid, p.proname
+FROM pg_aggregate as a, pg_proc as p
+WHERE a.aggdeserialfn = p.oid AND
+    (p.prorettype != 'internal'::regtype OR p.pronargs != 2 OR
+     p.proargtypes[0] != 'bytea'::regtype OR
+     p.proargtypes[1] != 'internal'::regtype OR
+     NOT p.proisstrict);
+=ok
+~by pg
+~stmts SELECT|0|279
+~lex 2ceeb5db60c760c3
+@9d3055471490cfd1 sql 359 top:167
+SELECT a.aggfnoid, a.aggcombinefn, a.aggserialfn, a.aggdeserialfn,
+       b.aggfnoid, b.aggcombinefn, b.aggserialfn, b.aggdeserialfn
+FROM
+    pg_aggregate a, pg_aggregate b
+WHERE
+    a.aggfnoid < b.aggfnoid AND a.aggtransfn = b.aggtransfn AND
+    (a.aggcombinefn != b.aggcombinefn OR a.aggserialfn != b.aggserialfn
+     OR a.aggdeserialfn != b.aggdeserialfn);
+=ok
+~by pg
+~stmts SELECT|0|358
+~lex 24544bff1b80cbd4
+@0483f50b8205f1af sql 151 top:168
+SELECT DISTINCT proname, oprname
+FROM pg_operator AS o, pg_aggregate AS a, pg_proc AS p
+WHERE a.aggfnoid = p.oid AND a.aggsortop = o.oid
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex d9639fd4358d1fe6
+@286812538dec4bd8 sql 262 top:169
+SELECT a.aggfnoid::oid, o.oid
+FROM pg_operator AS o, pg_aggregate AS a, pg_proc AS p
+WHERE a.aggfnoid = p.oid AND a.aggsortop = o.oid AND
+    (oprkind != 'b' OR oprresult != 'boolean'::regtype
+     OR oprleft != p.proargtypes[0] OR oprright != p.proargtypes[0]);
+=ok
+~by pg
+~stmts SELECT|0|261
+~lex 7cab8b994334fec2
+@83ac81fd459edeac sql 400 top:171
+SELECT a.aggfnoid::oid, o.oid
+FROM pg_operator AS o, pg_aggregate AS a, pg_proc AS p
+WHERE a.aggfnoid = p.oid AND a.aggsortop = o.oid AND
+    NOT EXISTS(SELECT 1 FROM pg_amop
+               WHERE amopmethod = (SELECT oid FROM pg_am WHERE amname = 'btree')
+                     AND amopopr = o.oid
+                     AND amoplefttype = o.oprleft
+                     AND amoprighttype = o.oprright);
+=ok
+~by pg
+~stmts SELECT|0|399
+~lex 60f284f2d567ca1b
+@1003f306ff78f04b sql 277 top:172
+SELECT DISTINCT proname, oprname, amopstrategy
+FROM pg_operator AS o, pg_aggregate AS a, pg_proc AS p,
+     pg_amop as ao
+WHERE a.aggfnoid = p.oid AND a.aggsortop = o.oid AND
+    amopopr = o.oid AND
+    amopmethod = (SELECT oid FROM pg_am WHERE amname = 'btree')
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|276
+~lex 09ce38b74fc28627
+@a6cd15bdceb4ad1d sql 256 top:173
+SELECT p1.oid::regprocedure, p2.oid::regprocedure
+FROM pg_proc AS p1, pg_proc AS p2
+WHERE p1.oid < p2.oid AND p1.proname = p2.proname AND
+    p1.prokind = 'a' AND p2.prokind = 'a' AND
+    array_dims(p1.proargtypes) != array_dims(p2.proargtypes)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|255
+~lex 8f56802f83acc093
+@6399a7ede669e09f sql 89 top:174
+SELECT oid, proname
+FROM pg_proc AS p
+WHERE prokind = 'a' AND proargdefaults IS NOT NULL;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex a2d742df21e84c10
+@34b1d3d649c1388a sql 146 top:175
+SELECT p.oid, proname
+FROM pg_proc AS p JOIN pg_aggregate AS a ON a.aggfnoid = p.oid
+WHERE prokind = 'a' AND provariadic != 0 AND a.aggkind = 'n';
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 971a7d96337f3938
+@05d6c501bf3e3248 sql 79 top:176
+SELECT f.oid
+FROM pg_opfamily as f
+WHERE f.opfmethod = 0 OR f.opfnamespace = 0;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex e0c3522857c36cf0
+@6eb7da8112035824 sql 107 top:177
+SELECT oid, opfname FROM pg_opfamily f
+WHERE NOT EXISTS (SELECT 1 FROM pg_opclass WHERE opcfamily = f.oid);
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 50306e9218cf9468
+@15b819df0ab4bd62 sql 126 top:178
+SELECT c1.oid
+FROM pg_opclass AS c1
+WHERE c1.opcmethod = 0 OR c1.opcnamespace = 0 OR c1.opcfamily = 0
+    OR c1.opcintype = 0;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 99fcebe97646fd8b
+@eda7b13e13418fef sql 124 top:179
+SELECT c1.oid, f1.oid
+FROM pg_opclass AS c1, pg_opfamily AS f1
+WHERE c1.opcfamily = f1.oid AND c1.opcmethod != f1.opfmethod;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex ba814fed15bbaff8
+@e25b2699f9854b7c sql 193 top:180
+SELECT c1.oid, c2.oid
+FROM pg_opclass AS c1, pg_opclass AS c2
+WHERE c1.oid != c2.oid AND
+    c1.opcmethod = c2.opcmethod AND c1.opcintype = c2.opcintype AND
+    c1.opcdefault AND c2.opcdefault;
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 97fe7c681f935aa4
+@6b8bf2b33f8bf4d0 sql 62 top:181
+SELECT oid, opcname FROM pg_opclass WHERE NOT amvalidate(oid);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 74a7d4098f3f15cf
+@dd48ae345f4911cb sql 65 top:182
+SELECT a1.oid, a1.amname
+FROM pg_am AS a1
+WHERE a1.amhandler = 0;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4f21fb69ab8fe522
+@dd8ee54f7d2ff8bb sql 275 top:183
+SELECT a1.oid, a1.amname, p1.oid, p1.proname
+FROM pg_am AS a1, pg_proc AS p1
+WHERE p1.oid = a1.amhandler AND a1.amtype = 'i' AND
+    (p1.prorettype != 'index_am_handler'::regtype
+     OR p1.proretset
+     OR p1.pronargs != 1
+     OR p1.proargtypes[0] != 'internal'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|274
+~lex f12e7b6410027eae
+@7969a967f33b7768 type 16 nested:184
+index_am_handler
+=ok
+~by pg
+~stmts TYPENAME|0|16
+~lex f67d99b5fe7ea45e
+@edaa95450a5887bd sql 275 top:186
+SELECT a1.oid, a1.amname, p1.oid, p1.proname
+FROM pg_am AS a1, pg_proc AS p1
+WHERE p1.oid = a1.amhandler AND a1.amtype = 't' AND
+    (p1.prorettype != 'table_am_handler'::regtype
+     OR p1.proretset
+     OR p1.pronargs != 1
+     OR p1.proargtypes[0] != 'internal'::regtype);
+=ok
+~by pg
+~stmts SELECT|0|274
+~lex b6ece7e1b0d36097
+@97ea8cce9530797e type 16 nested:187
+table_am_handler
+=ok
+~by pg
+~stmts TYPENAME|0|16
+~lex 5c95dd4913d5353a
+@16865504c4192661 sql 194 top:189
+SELECT a1.amopfamily, a1.amopstrategy
+FROM pg_amop as a1
+WHERE a1.amopfamily = 0 OR a1.amoplefttype = 0 OR a1.amoprighttype = 0
+    OR a1.amopopr = 0 OR a1.amopmethod = 0 OR a1.amopstrategy < 1;
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 818d77d6d8e488d2
+@5e0853aa6e80f14d sql 182 top:190
+SELECT a1.amopfamily, a1.amopstrategy
+FROM pg_amop as a1
+WHERE NOT ((a1.amoppurpose = 's' AND a1.amopsortfamily = 0) OR
+           (a1.amoppurpose = 'o' AND a1.amopsortfamily <> 0));
+=ok
+~by pg
+~stmts SELECT|0|181
+~lex 7228457e6d9edb05
+@2a4648c9cb20f1f1 sql 123 top:191
+SELECT a1.oid, f1.oid
+FROM pg_amop AS a1, pg_opfamily AS f1
+WHERE a1.amopfamily = f1.oid AND a1.amopmethod != f1.opfmethod;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex d65d7ceb79018972
+@6f14e3f7c7713216 sql 128 top:192
+SELECT DISTINCT amopmethod, amopstrategy, oprname
+FROM pg_amop a1 LEFT JOIN pg_operator o1 ON amopopr = o1.oid
+ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 5e67b0cd79b131e3
+@828b7ce5d9d7f875 sql 185 top:193
+SELECT a1.amopfamily, a1.amopopr, o1.oid, o1.oprname
+FROM pg_amop AS a1, pg_operator AS o1
+WHERE a1.amopopr = o1.oid AND a1.amoppurpose = 's' AND
+    (o1.oprrest = 0 OR o1.oprjoin = 0);
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex e0ea29105ac5e1b8
+@43c3d4d350d2a916 sql 223 top:194
+SELECT c1.opcname, c1.opcfamily
+FROM pg_opclass AS c1
+WHERE NOT EXISTS(SELECT 1 FROM pg_amop AS a1
+                 WHERE a1.amopfamily = c1.opcfamily
+                   AND binary_coercible(c1.opcintype, a1.amoplefttype));
+=ok
+~by pg
+~stmts SELECT|0|222
+~lex d97db7cc2d9f4ac7
+@f14777a59882c3b5 sql 241 top:195
+SELECT a1.amopfamily, a1.amopstrategy, a1.amopopr
+FROM pg_amop AS a1
+WHERE NOT EXISTS(SELECT 1 FROM pg_opclass AS c1
+                 WHERE c1.opcfamily = a1.amopfamily
+                   AND binary_coercible(c1.opcintype, a1.amoplefttype));
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex e59cc618a2bb8d23
+@284112a5b1eed4f4 sql 232 top:196
+SELECT a1.amopfamily, a1.amopopr, o1.oprname, p1.prosrc
+FROM pg_amop AS a1, pg_operator AS o1, pg_proc AS p1
+WHERE a1.amopopr = o1.oid AND o1.oprcode = p1.oid AND
+    a1.amoplefttype = a1.amoprighttype AND
+    p1.provolatile != 'i';
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex da2c6b0ae8a32efb
+@c3dafbe0237bcec3 sql 232 top:197
+SELECT a1.amopfamily, a1.amopopr, o1.oprname, p1.prosrc
+FROM pg_amop AS a1, pg_operator AS o1, pg_proc AS p1
+WHERE a1.amopopr = o1.oid AND o1.oprcode = p1.oid AND
+    a1.amoplefttype != a1.amoprighttype AND
+    p1.provolatile = 'v';
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex 037d6e98fdc811a3
+@22746460f82721fb sql 176 top:198
+SELECT a1.amprocfamily, a1.amprocnum
+FROM pg_amproc as a1
+WHERE a1.amprocfamily = 0 OR a1.amproclefttype = 0 OR a1.amprocrighttype = 0
+    OR a1.amprocnum < 0 OR a1.amproc = 0;
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 26e274e5386e0d32
+@2be23687f663069c sql 183 top:199
+SELECT a1.amprocfamily, a1.amproc, p1.prosrc
+FROM pg_amproc AS a1, pg_proc AS p1
+WHERE a1.amproc = p1.oid AND
+    a1.amproclefttype = a1.amprocrighttype AND
+    p1.provolatile != 'i';
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex cf6777367af02a5e
+@b013a0bc06ad2564 sql 183 top:200
+SELECT a1.amprocfamily, a1.amproc, p1.prosrc
+FROM pg_amproc AS a1, pg_proc AS p1
+WHERE a1.amproc = p1.oid AND
+    a1.amproclefttype != a1.amprocrighttype AND
+    p1.provolatile = 'v';
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex 488983ea7f2b82eb
+@24ecc4a75158554b sql 480 top:201
+SELECT amp.amproc::regproc AS proc, opf.opfname AS opfamily_name,
+       opc.opcname AS opclass_name, opc.opcintype::regtype AS opcintype
+FROM pg_am AS am
+JOIN pg_opclass AS opc ON opc.opcmethod = am.oid
+JOIN pg_opfamily AS opf ON opc.opcfamily = opf.oid
+LEFT JOIN pg_amproc AS amp ON amp.amprocfamily = opf.oid AND
+    amp.amproclefttype = opc.opcintype AND amp.amprocnum = 4
+WHERE am.amname = 'btree' AND
+    amp.amproc IS DISTINCT FROM 'btequalimage'::regproc
+ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|479
+~lex 097bfd6f8b9a523c
+@062ed29783a59f25 sql 119 top:202
+SELECT indexrelid, indrelid
+FROM pg_index
+WHERE indexrelid = 0 OR indrelid = 0 OR
+      indnatts <= 0 OR indnatts > 32;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 7693a312331555af
+@51029c99084bf5f3 sql 363 top:203
+SELECT indexrelid, indrelid
+FROM pg_index
+WHERE array_lower(indkey, 1) != 0 OR array_upper(indkey, 1) != indnatts-1 OR
+    array_lower(indclass, 1) != 0 OR array_upper(indclass, 1) != indnatts-1 OR
+    array_lower(indcollation, 1) != 0 OR array_upper(indcollation, 1) != indnatts-1 OR
+    array_lower(indoption, 1) != 0 OR array_upper(indoption, 1) != indnatts-1;
+=ok
+~by pg
+~stmts SELECT|0|362
+~lex e9bfa4c26d4337fa
+@421ce17fb98f566e sql 431 top:204
+SELECT indexrelid::regclass, indrelid::regclass, attname, atttypid::regtype, opcname
+FROM (SELECT indexrelid, indrelid, unnest(indkey) as ikey,
+             unnest(indclass) as iclass, unnest(indcollation) as icoll
+      FROM pg_index) ss,
+      pg_attribute a,
+      pg_opclass opc
+WHERE a.attrelid = indrelid AND a.attnum = ikey AND opc.oid = iclass AND
+      (NOT binary_coercible(atttypid, opcintype) OR icoll != attcollation);
+=ok
+~by pg
+~stmts SELECT|0|430
+~lex 4e81a7eda4105ce3
+@c75c5122b4705529 sql 451 top:205
+SELECT indexrelid::regclass, indrelid::regclass, attname, atttypid::regtype, opcname
+FROM (SELECT indexrelid, indrelid, unnest(indkey) as ikey,
+             unnest(indclass) as iclass, unnest(indcollation) as icoll
+      FROM pg_index
+      WHERE indrelid < 16384) ss,
+      pg_attribute a,
+      pg_opclass opc
+WHERE a.attrelid = indrelid AND a.attnum = ikey AND opc.oid = iclass AND
+      (opcintype != atttypid OR icoll != attcollation)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|450
+~lex 9211576e95590825
+@9eb44545e50cbe44 sql 279 top:206
+SELECT relname, attname, attcollation
+FROM pg_class c, pg_attribute a
+WHERE c.oid = attrelid AND c.oid < 16384 AND
+    c.relkind != 'v' AND  -- we don't care about columns in views
+    attcollation != 0 AND
+    attcollation != (SELECT oid FROM pg_collation WHERE collname = 'C');
+=ok
+~by pg
+~stmts SELECT|0|278
+~lex 396024365292e3d5
+@f31ad860f80a4eef sql 308 top:207
+SELECT indexrelid::regclass, indrelid::regclass, iclass, icoll
+FROM (SELECT indexrelid, indrelid,
+             unnest(indclass) as iclass, unnest(indcollation) as icoll
+      FROM pg_index
+      WHERE indrelid < 16384) ss
+WHERE icoll != 0 AND
+    icoll != (SELECT oid FROM pg_collation WHERE collname = 'C');
+=ok
+~by pg
+~stmts SELECT|0|307
+~lex ebcb27a5d0adfce2

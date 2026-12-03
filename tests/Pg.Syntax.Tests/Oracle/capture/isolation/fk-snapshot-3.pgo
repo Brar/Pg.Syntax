@@ -1,0 +1,65 @@
+#pgo v1 source=capture:isolation/fk-snapshot-3
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@de353203a9ac6c3b sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176220,176221}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex a024f6828335f54b
+@5f518ce159338a56 sql 353 control connection top:2
+
+  CREATE TABLE parent (
+	id int4range NOT NULL,
+	valid_at daterange NOT NULL,
+	PRIMARY KEY (id, valid_at WITHOUT OVERLAPS));
+  CREATE TABLE child (
+	id int4range NOT NULL,
+	valid_at daterange NOT NULL,
+	parent_id int4range,
+	FOREIGN KEY (parent_id, PERIOD valid_at) REFERENCES parent);
+  INSERT INTO parent VALUES ('[1,2)', '[2020-01-01,2030-01-01)');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|124;CREATE TABLE|128|285;INSERT|289|351
+~lex 2c6f15cf2da0b06f
+@3a4ae4f0187790f6 sql 38 s1 top:2
+DELETE FROM parent WHERE id = '[1,2)';
+=ok
+~by pg
+~stmts DELETE|0|37
+~lex 0224aff3775b0f2c
+@6547dc3d10315e3f sql 658 s1 nested:3
+SELECT 1 FROM ONLY "public"."child" x WHERE $1::pg_catalog.anyrange OPERATOR(pg_catalog.=) "parent_id"::pg_catalog.anyrange AND $2::pg_catalog.anyrange OPERATOR(pg_catalog.&&) "valid_at"::pg_catalog.anyrange AND NOT coalesce(  (  "valid_at"::pg_catalog.anyrange OPERATOR(pg_catalog.*) $2::pg_catalog.anyrange)::pg_catalog.anyrange OPERATOR(pg_catalog.<@) (SELECT pg_catalog.range_agg(r) FROM (SELECT y."valid_at" r FROM ONLY "public"."parent" y WHERE $1::pg_catalog.anyrange OPERATOR(pg_catalog.=) "id"::pg_catalog.anyrange AND $2::pg_catalog.anyrange OPERATOR(pg_catalog.&&) "valid_at"::pg_catalog.anyrange FOR KEY SHARE OF y) y2), false) FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|658
+~lex 06c8d0fb1c2259f3
+@5274563fd841a0ac sql 74 s1 top:26
+UPDATE parent SET valid_at = '[2020-01-01,2026-01-01)' WHERE id = '[1,2)';
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex 0ea4c109ffdf443b
+@26cde4ea450ab395 sql 74 s1 top:50
+UPDATE parent SET valid_at = '[2020-01-01,2024-01-01)' WHERE id = '[1,2)';
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex bb746ecf8e37f5a9
+@98eaa138dd1e8336 sql 75 s2 top:2
+
+  INSERT INTO child VALUES ('[1,2)', '[2020-01-01,2025-01-01)', '[1,2)');
+
+=ok
+~by pg
+~stmts INSERT|3|73
+~lex a369f1618bec8fa9
+@710e8be08da4044c sql 337 s2 nested:3
+SELECT 1 FROM (SELECT "valid_at" AS r FROM ONLY "public"."parent" x WHERE "id"::pg_catalog.anyrange OPERATOR(pg_catalog.=) $1::pg_catalog.anyrange AND "valid_at"::pg_catalog.anyrange OPERATOR(pg_catalog.&&) $2::pg_catalog.anyrange FOR KEY SHARE OF x) x1 HAVING   $2::pg_catalog.anyrange OPERATOR(pg_catalog.<@) pg_catalog.range_agg(x1.r)
+=ok
+~by pg
+~stmts SELECT|0|337
+~lex 5126b22d77262891

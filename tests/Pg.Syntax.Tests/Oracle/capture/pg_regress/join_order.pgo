@@ -1,0 +1,214 @@
+#pgo v1 source=capture:pg_regress/join_order
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3aab1ff205de6502 sql 102 top:3
+CREATE TABLE jo_dim1 (id integer primary key, dim1 text, val1 int)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex 1bbaf71386a8709c
+@513aea9ec140ac9e sql 119 top:4
+INSERT INTO jo_dim1 (id, dim1, val1)
+	SELECT g, 'some filler text ' || g, (g % 3) + 1
+	  FROM generate_series(1,100) g;
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex 099cadc391250a7f
+@d96eb4aedd65beee sql 23 top:6
+VACUUM ANALYZE jo_dim1;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex d40e22db1fe7ccfa
+@09e138c037b037db sql 102 top:7
+CREATE TABLE jo_dim2 (id integer primary key, dim2 text, val2 int)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex f0fa88986a94bcaa
+@3a3327fdc520d80a sql 121 top:8
+INSERT INTO jo_dim2 (id, dim2, val2)
+	SELECT g, 'some filler text ' || g, (g % 53) + 1
+	  FROM generate_series(1,1000) g;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex a1b1b6a0562e33d9
+@89b1f409379ca9e8 sql 23 top:10
+VACUUM ANALYZE jo_dim2;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex a0b57f9c3e8eef64
+@8c8129d9a1123c75 sql 181 top:11
+CREATE TABLE jo_fact (
+	id int primary key,
+	dim1_id integer not null references jo_dim1 (id),
+	dim2_id integer not null references jo_dim2 (id)
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|180
+~lex 188a50a60079f66a
+@7f82f480d5eeee1b sql 85 top:12
+INSERT INTO jo_fact
+	SELECT g, (g%100)+1, (g%100)+1 FROM generate_series(1,100000) g;
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 79d96b3f5367fe8c
+@2e5b4c9fe583dce1 sql 23 top:13
+VACUUM ANALYZE jo_fact;
+=ok
+~by pg
+~stmts VACUUM|0|22
+~lex 68f60f3f3aeda52f
+@ea3633a875b90e3e sql 172 top:14
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM jo_fact f
+	LEFT JOIN jo_dim1 d1 ON f.dim1_id = d1.id
+	LEFT JOIN jo_dim2 d2 ON f.dim2_id = d2.id
+	WHERE val1 = 1 AND val2 = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex c54918c182d33fc4
+@c9e4a97590ed51f2 sql 56 top:16
+SET LOCAL pg_plan_advice.advice = 'join_order(f d1 d2)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 2c4e7f6be84d2512
+@17a6007b8a9f5610 sql 56 top:18
+SET LOCAL pg_plan_advice.advice = 'join_order(f d2 d1)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 74bccc2af8045f94
+@436a178cef00de61 sql 56 top:20
+SET LOCAL pg_plan_advice.advice = 'join_order(d1 f d2)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex bdde0feb3533ca41
+@5b174acbd7e6e5fb sql 58 top:22
+SET LOCAL pg_plan_advice.advice = 'join_order(f (d1 d2))';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 08c38d453c5bb285
+@003d5a4970ac423d sql 58 top:24
+SET LOCAL pg_plan_advice.advice = 'join_order(f {d1 d2})';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 93bd285be08d4948
+@48e7e7b4fc8fe9fb sql 58 top:28
+SET LOCAL pg_plan_advice.advice = 'join_order((f d1) d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 1da1b1b27a704908
+@9bb4ff7d9e9cda97 sql 58 top:30
+SET LOCAL pg_plan_advice.advice = 'join_order({f d1} d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex adfa97333cd0f262
+@d8ba21d3dc098f68 sql 58 top:34
+SET LOCAL pg_plan_advice.advice = 'join_order((f d1 d2))';
+=ok
+~by pg
+~stmts SET|0|57
+~lex bc4c16c2fa5db0a1
+@bfc89f2b6efd8217 sql 58 top:36
+SET LOCAL pg_plan_advice.advice = 'join_order({f d1 d2})';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 5fc00c0488d6de28
+@39bdcb9981e728e9 sql 58 top:40
+SET LOCAL pg_plan_advice.advice = 'join_order((f) d1 d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex d0729ede2665049a
+@803c3a7178ea07df sql 58 top:42
+SET LOCAL pg_plan_advice.advice = 'join_order({f} d1 d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 171bafa4968a6a6a
+@b70ca855cdcae795 sql 58 top:44
+SET LOCAL pg_plan_advice.advice = 'join_order(f (d1) d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex 97d50f1bc09a73b9
+@5cfcb655c025363c sql 58 top:46
+SET LOCAL pg_plan_advice.advice = 'join_order(f {d1} d2)';
+=ok
+~by pg
+~stmts SET|0|57
+~lex b978363ba3b24186
+@ea06d4edb0f3dd75 sql 60 top:48
+SET LOCAL pg_plan_advice.advice = 'join_order(f ({d1 d2}))';
+=ok
+~by pg
+~stmts SET|0|59
+~lex 4d078aa1f41c84c9
+@4d071fbe6a5f4ca3 sql 51 top:52
+SET LOCAL pg_plan_advice.advice = 'join_order(d2)';
+=ok
+~by pg
+~stmts SET|0|50
+~lex 4f36b3af3f5e1b1a
+@4ab9f610d0fe325f sql 54 top:54
+SET LOCAL pg_plan_advice.advice = 'join_order(d2 d1)';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 340395d9a3e35a14
+@447c64351ea809e8 sql 66 top:58
+SET LOCAL pg_plan_advice.advice = 'join_order(f/public.d1 d1 d2)';
+=ok
+~by pg
+~stmts SET|0|65
+~lex f043d642bd7fed3b
+@e296970d9e6fb0c5 sql 68 top:60
+SET LOCAL pg_plan_advice.advice = 'join_order(f/public.d1 (d1 d2))';
+=ok
+~by pg
+~stmts SET|0|67
+~lex 695d490372c6ba0c
+@6a9d6f8289327e54 sql 175 top:63
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM jo_dim1 d1
+	INNER JOIN (jo_fact f FULL JOIN jo_dim2 d2 ON f.dim2_id + 0 = d2.id + 0)
+	ON d1.id = f.dim1_id OR f.dim1_id IS NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex 8dafc626e50f06fe
+@7f135fab15a09aa3 sql 56 top:69
+SET LOCAL pg_plan_advice.advice = 'join_order(d2 f d1)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 8795a95170759774
+@2ed3c5ff835ea539 sql 65 top:73
+SET LOCAL pg_plan_advice.advice = 'join_order(f) join_order(d1)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex 3b0a67c2f8e8c444
+@a7e923716620bc4f sql 65 top:75
+SET LOCAL pg_plan_advice.advice = 'join_order(d1) hash_join(d1)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex eaa7f468b1061da7

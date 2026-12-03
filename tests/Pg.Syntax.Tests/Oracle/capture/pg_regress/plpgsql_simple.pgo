@@ -1,0 +1,276 @@
+#pgo v1 source=capture:pg_regress/plpgsql_simple
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@16cc7cd3747eb45e sql 71 top:1
+create function simplesql(int) returns int language sql
+as 'select $1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|70
+~lex 01304b68039cc328
+@0ec4b09e835eeb2b sql 312 top:3
+create function simplecaller() returns int language plpgsql
+as $$
+declare
+  sum int := 0;
+begin
+  for n in 1..10 loop
+    sum := sum + simplesql(n);
+    if n = 5 then
+      create or replace function simplesql(int) returns int language sql
+      as 'select $1 + 100';
+    end if;
+  end loop;
+  return sum;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|311
+~lex 18f1bf191dec05a9
+@31e913f42410be48 assign1 25 nested:8
+sum := sum + simplesql(n)
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 09b2d4d5ca37e1e9
+@fb5a30f7cb1ae58c expr 5 nested:9
+n = 5
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 079c9d531a4eceb5
+@6dd7913d04284409 sql 93 nested:10
+create or replace function simplesql(int) returns int language sql
+      as 'select $1 + 100'
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex 4f7860a7a4cb6455
+@e69ee02f0e349fe2 sql 22 top:11
+select simplecaller();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 5a4a785b054984ca
+@395a8e954b50539c sql 15 nested:19
+select $1 + 100
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 0a13da68379e9a6e
+@e50e2c5ed53ea6a2 sql 22 top:21
+create schema simple1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|21
+~lex 69905014caabeaf2
+@91b73d8b16e085f9 sql 99 top:22
+create function simple1.simpletarget(int) returns int language plpgsql
+as $$begin return $1; end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|98
+~lex 4d4bcdad17bddbd8
+@85078c94425ba5d0 sql 97 top:23
+create function simpletarget(int) returns int language plpgsql
+as $$begin return $1 + 100; end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex 77e8fedeb00f959f
+@10ddc21a80bb0719 expr 8 nested:24
+$1 + 100
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 47d37938b346804b
+@6627c20772aec426 sql 266 top:25
+create or replace function simplecaller() returns int language plpgsql
+as $$
+declare
+  sum int := 0;
+begin
+  for n in 1..10 loop
+    sum := sum + simpletarget(n);
+    if n = 5 then
+      set local search_path = 'simple1';
+    end if;
+  end loop;
+  return sum;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|265
+~lex ec70ac4b85daae22
+@1bfdfa3ad5d97c24 assign1 28 nested:30
+sum := sum + simpletarget(n)
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 247e45006042803a
+@73de092465a3cd5f sql 33 nested:32
+set local search_path = 'simple1'
+=ok
+~by pg
+~stmts SET|0|33
+~lex aebdeaccd87acf0c
+@59ad065a00c192f5 sql 51 top:41
+alter function simple1.simpletarget(int) immutable;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex 6970136edf2bde3c
+@ca980b9a599a30cc sql 43 top:42
+alter function simpletarget(int) immutable;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex e7d99194b2963da3
+@a485cfe8131fa8a4 sql 73 top:54
+create function simplesql() returns int language sql
+as $$select 1 / 0$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|72
+~lex db83bf3fc5627e8c
+@cfb3da15741e8847 sql 12 nested:55
+select 1 / 0
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 9cb2c7f31e17ee04
+@1b631097f650b705 sql 145 top:56
+create or replace function simplecaller() returns int language plpgsql
+as $$
+declare x int;
+begin
+  select simplesql() into x;
+  return x;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex 1cdbc6be6b2b1ef2
+@6d6dbcb10ae3a214 sql 18 nested:58
+select simplesql()
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 365cc51f86b2fd05
+@3b4a9f1e8db865cc sql 84 top:62
+create or replace function simplesql() returns int language sql
+as $$select 2 + 2$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|83
+~lex 3f9774158cdb884c
+@b12c556932d4f9a9 sql 12 nested:63
+select 2 + 2
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 9d74b4012efdb85f
+@e659fbe1e8811d70 sql 136 top:66
+create or replace function simplecaller() returns int language plpgsql
+as $$
+declare x int;
+begin
+  x := simplesql();
+  return x;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex 869621f2df460b52
+@818d1c86a8bb7b95 assign1 16 nested:68
+x := simplesql()
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 76c3199559a90a91
+@696222f7e7e1c717 sql 26 top:72
+drop function simplesql();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex d2e6042dde8a6c7f
+@118c9429053cc391 sql 81 top:73
+create function simplesql() returns setof int language sql
+as $$select 22 + 22$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|80
+~lex 104c8e9b9891c6e2
+@7e9ebe29e65a19fb sql 14 nested:74
+select 22 + 22
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 7c700bc4daf9efa0
+@838a3038bfe549c3 sql 155 top:78
+do $$
+declare
+ p_CurData refcursor;
+ val int;
+begin
+ open p_CurData scroll for select 42;
+ fetch p_CurData into val;
+ raise notice 'val = %', val;
+end; $$;
+=ok
+~by pg
+~stmts DO|0|154
+~lex 4349f7a0cf3b4905
+@9579bdff02a31c02 sql 9 nested:81
+select 42
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 0bf8adfc4844df46
+@6a1ca2567a751d81 expr 3 nested:82
+val
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex bd16400581a1c1e1
+@637976764391a0c2 sql 145 top:85
+do $$
+declare x bigint := 2^30; y int;
+begin
+  -- overflow during assignment step does not get an extra context line
+  select x*x into y;
+end $$;
+=ok
+~by pg
+~stmts DO|0|144
+~lex 35f0f9b15e5479a9
+@9d755ac3e6874b08 expr 4 nested:87
+2^30
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 99e217ed93d828d8
+@fef9372c68c73ce9 sql 10 nested:89
+select x*x
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex e6f5b420028f0554
+@b48ce618749c2f3a sql 154 top:92
+do $$
+declare x bigint := 2^30; y int;
+begin
+  -- overflow during expression evaluation step does get an extra context line
+  select x*x*x into y;
+end $$;
+=ok
+~by pg
+~stmts DO|0|153
+~lex 89ea60077b527699
+@00d3da808838d90c sql 12 nested:96
+select x*x*x
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex dbc5bb7532029fc2

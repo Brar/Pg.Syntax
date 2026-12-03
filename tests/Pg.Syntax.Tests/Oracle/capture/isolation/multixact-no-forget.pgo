@@ -1,0 +1,60 @@
+#pgo v1 source=capture:isolation/multixact-no-forget
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3e9df42385f8511d sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176453,176454,176455}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 8078f4747bf065dc
+@17270dc88ba90ffd sql 85 control connection top:2
+
+  CREATE TABLE dont_forget (
+	value	int
+  );
+
+  INSERT INTO dont_forget VALUES (1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|44;INSERT|49|83
+~lex d30616e9707df0fc
+@7633724a5fbe0d4b sql 27 control connection top:3
+
+  DROP TABLE dont_forget;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|25
+~lex 0d0fe4c325bee76d
+@4d514836eb2a94bb sql 76 s1 top:2
+SELECT current_setting('default_transaction_isolation') <> 'read committed';
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 23b37f29d75ac97d
+@39ff9037199ef122 sql 40 s1 top:5
+SELECT * FROM dont_forget FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 96355af468409612
+@8162d2f56fa8b646 sql 33 s2 top:4
+UPDATE dont_forget SET value = 2;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex 7f41151a01090bec
+@9d646fe1cc9fcd6d sql 44 s3 top:4
+SELECT * FROM dont_forget FOR NO KEY UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a33d9450a0cf13ad
+@fcafd3c5cb4f6a4b sql 37 s3 top:7
+SELECT * FROM dont_forget FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 579b952d0783b40c

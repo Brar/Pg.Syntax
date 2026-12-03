@@ -1,0 +1,1489 @@
+#pgo v1 source=capture:pg_regress/groupingsets
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@81272adfd1a98c30 sql 173 top:1
+create temp view gstest1(a,b,v)
+  as values (1,1,10),(1,1,11),(1,2,12),(1,2,13),(1,3,14),
+            (2,3,15),
+            (3,3,16),(3,4,17),
+            (4,1,18),(4,1,19);
+=ok
+~by pg
+~stmts CREATE VIEW|0|172
+~lex a76fd4265ab2f9fc
+@fa99fb726d30524d sql 142 top:2
+create temp table gstest2 (a integer, b integer, c integer, d integer,
+                           e integer, f integer, g integer, h integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|141
+~lex f0ef1fc21cbeb19f
+@5f93c8f8488b6861 sql 24 top:3
+copy gstest2 from stdin;
+=ok
+~by pg
+~stmts COPY|0|23
+~lex 6872cab055109eab
+@2573fa90194092f4 sql 71 top:4
+create temp table gstest3 (a integer, b integer, c integer, d integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 9aa7c442452d7249
+@268a654256c13f19 sql 24 top:5
+copy gstest3 from stdin;
+=ok
+~by pg
+~stmts COPY|0|23
+~lex 154ca4ef014032c7
+@722d57bee3845343 sql 40 top:6
+alter table gstest3 add primary key (a);
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex 995a68bc4410ed45
+@7a49e49b65ba511f sql 118 top:7
+create temp table gstest4(id integer, v integer,
+                          unhashable_col bit(4), unsortable_col xid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|117
+~lex 4df6f04b0a41f49d
+@39a7e165ac79b6c0 sql 204 top:8
+insert into gstest4
+values (1,1,b'0000','1'), (2,2,b'0001','1'),
+       (3,4,b'0010','2'), (4,8,b'0011','2'),
+       (5,16,b'0000','2'), (6,32,b'0001','2'),
+       (7,64,b'0010','1'), (8,128,b'0011','1');
+=ok
+~by pg
+~stmts INSERT|0|203
+~lex 55b21fd25e92b797
+@9834b5a13ffcdc02 sql 65 top:9
+create temp table gstest_empty (a integer, b integer, v integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 37c556c58caaa384
+@4c194687eac5af33 sql 203 top:10
+create function gstest_data(v integer, out a integer, out b integer)
+  returns setof record
+  as $f$
+    begin
+      return query select v, i from generate_series(1,3) i;
+    end;
+  $f$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|202
+~lex f310d06b8f59c1b8
+@ea7c00340547e7fe sql 39 nested:11
+select v, i from generate_series(1,3) i
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f73b6e32ded6985d
+@d7e5f78ad4136c66 sql 90 top:13
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 2609078c997cb38d
+@24eb42abc6a312d3 sql 103 top:14
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by a,b;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex d3af13768e8b86ae
+@dcab9d0a7ee7e3b3 sql 109 top:15
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by b desc, a;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex d57c6fce7e6781b0
+@0df1b1f9dddee244 sql 127 top:16
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by coalesce(a,0)+coalesce(b,0);
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 5348a46b45e21549
+@98a390ea93a3bbd9 sql 264 top:17
+select a, b, grouping(a,b),
+       array_agg(v order by v),
+       string_agg(v::text, ':' order by v desc),
+       percentile_disc(0.5) within group (order by v),
+       rank(1,2,12) within group (order by a,b,v)
+  from gstest1 group by rollup (a,b) order by a,b;
+=ok
+~by pg
+~stmts SELECT|0|263
+~lex 85b60b6e16bc1567
+@94a82a57e458d207 sql 228 top:18
+select grouping(a), a, array_agg(b),
+       rank(a) within group (order by b nulls first),
+       rank(a) within group (order by b nulls last)
+  from (values (1,1),(1,4),(1,5),(3,1),(3,2)) v(a,b)
+ group by rollup (a) order by a;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex 7a97806d6d3958e4 1d6fd2b068b73be7
+@31f3981b6bff00b9 sql 118 top:19
+select a, b, sum(c), sum(sum(c)) over (order by a,b) as rsum
+  from gstest2 group by rollup (a,b) order by rsum, a, b;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 0c63bcfd2acd0ce4
+@d94b25208bc8e97d sql 112 top:20
+select sum(c) from gstest2
+  group by grouping sets((), grouping sets((), grouping sets(())))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 1eab4a68efb9c341
+@575289e8b95d37f4 sql 118 top:21
+select sum(c) from gstest2
+  group by grouping sets((), grouping sets((), grouping sets(((a, b)))))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex d01a7c95ad907bd6
+@c165ab736e0c96f5 sql 120 top:22
+select sum(c) from gstest2
+  group by grouping sets(grouping sets(rollup(c), grouping sets(cube(c))))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 9015df566792eec3
+@70501dbbf55176de sql 100 top:23
+select sum(c) from gstest2
+  group by grouping sets(a, grouping sets(a, cube(b)))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 031245e37ff2753e
+@28c078d0df6e5e1b sql 95 top:24
+select sum(c) from gstest2
+  group by grouping sets(grouping sets((a, (b))))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 20c6acafb0a50cb7
+@274f4d0698710b9d sql 93 top:25
+select sum(c) from gstest2
+  group by grouping sets(grouping sets((a, b)))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex d2c3f47bf3889f52
+@a53fbfa450775ddf sql 109 top:26
+select sum(c) from gstest2
+  group by grouping sets(grouping sets(a, grouping sets(a), a))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex ab38297e53ee2688
+@ef2a54c6e234066d sql 160 top:27
+select sum(c) from gstest2
+  group by grouping sets(grouping sets(a, grouping sets(a, grouping sets(a), ((a)), a, grouping sets(a), (a)), a))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex fcc1fddac3555a4b
+@134771e3413a8c0a sql 109 top:28
+select sum(c) from gstest2
+  group by grouping sets((a,(a,b)), grouping sets((a,(a,b)),a))
+  order by 1 desc;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 21345426e72d5934
+@e6168015480cb9ed sql 81 top:29
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),a);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 6b4ef3c2fae67b28
+@c65ac25e0dea6723 sql 82 top:30
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),());
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 6e25ee7da7058376
+@af3a992c2808803e sql 88 top:31
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),(),(),());
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 5ff25fde75f189f8
+@fbb44154ba7bc192 sql 76 top:32
+select sum(v), count(*) from gstest_empty group by grouping sets ((),(),());
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 3b670187f099d944
+@731c4c8ecf914d29 sql 118 top:33
+select t1.a, t2.b, sum(t1.v), count(*) from gstest_empty t1, gstest_empty t2
+ group by grouping sets ((t1.a,t2.b),());
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 6f63fe30a362b346
+@e86657c6b962624a sql 135 top:34
+select t1.a, t2.b, grouping(t1.a, t2.b), sum(t1.v), max(t2.a)
+  from gstest1 t1, gstest2 t2
+ group by grouping sets ((t1.a, t2.b), ());
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 76deae7bac4129e0
+@5beaf38091b8b682 sql 154 top:35
+select t1.a, t2.b, grouping(t1.a, t2.b), sum(t1.v), max(t2.a)
+  from gstest1 t1 join gstest2 t2 on (t1.a=t2.a)
+ group by grouping sets ((t1.a, t2.b), ());
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 4957593cc92f7540
+@1e9844dad1307be0 sql 133 top:36
+select a, b, grouping(a, b), sum(t1.v), max(t2.c)
+  from gstest1 t1 join gstest2 t2 using (a,b)
+ group by grouping sets ((a, b), ());
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 5f13222d8db13afd
+@c6e8d9edfeb21255 sql 138 top:37
+select a, b, grouping(a, b), sum(t1.v), max(t2.c)
+  from gstest1 t1 full join gstest2 t2 using (a,b)
+ group by grouping sets ((a, b), ());
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex b7b30cb160aff49c
+@56790015c27b1d2b sql 211 top:38
+select (select a),
+       (select b),
+       (select grouping(a, b)),
+       (select sum(t1.v)),
+       (select max(t2.c))
+  from gstest1 t1 full join gstest2 t2 using (a,b)
+ group by grouping sets ((a, b), ());
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex dcbff833f42420bb
+@6cf6f153b7ae2680 sql 83 top:39
+select a, d, grouping(a,b,c)
+  from gstest3
+ group by grouping sets ((a,b), (a,c));
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex eed58b12502e74da
+@380e3d19380bee73 sql 115 top:40
+explain (costs off)
+select g as alias1, g as alias2
+  from generate_series(1,3) g
+ group by alias1, rollup(alias2);
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex 6c8087ff8b888a96
+@14c60aa0b3fe83bb sql 95 top:41
+select g as alias1, g as alias2
+  from generate_series(1,3) g
+ group by alias1, rollup(alias2);
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex b122c346db797b46
+@ef9417694edbf990 sql 129 top:42
+select four, x
+  from (select four, ten, 'foo'::text as x from tenk1) as t
+  group by grouping sets (four, x)
+  having x = 'foo';
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 22b12016833ce08e
+@3bf0188ce9437388 sql 133 top:43
+select four, x || 'x'
+  from (select four, ten, 'foo'::text as x from tenk1) as t
+  group by grouping sets (four, x)
+  order by four;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex bdac22d975340873
+@23ffe58c4c4fe8e6 sql 96 top:44
+select (x+y)*1, sum(z)
+ from (select 1 as x, 2 as y, 3 as z) s
+ group by grouping sets (x+y, x);
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex b6901bf8662b9738
+@2b14c181f5179837 sql 131 top:45
+select x, not x as not_x, q2 from
+  (select *, q1 = 1 as x from int8_tbl i1) as t
+  group by grouping sets(x, q2)
+  order by x, q2;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 953ab49ab2eb557d
+@8fcb62a117b4abc4 sql 132 top:46
+select x, y
+  from (select four as x, four as y from tenk1) as t
+  group by grouping sets (x, y)
+  having y is null
+  order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 9312e045cb409974
+@17211e339605eb82 sql 120 top:47
+select x, y || 'y'
+  from (select four as x, four as y from tenk1) as t
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex c9233e14ae4a929f
+@2f98d0a9fd79e3fd sql 34 top:50
+set local enable_bitmapscan = off;
+=ok
+~by pg
+~stmts SET|0|33
+~lex ebc1eff5228be833
+@58c0a6f278ba52c4 sql 153 top:51
+explain (costs off)
+select x, y
+  from (select unique1 as x, unique2 as y from tenk1) as t
+  where x = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|152
+~lex 384ceb570612f178
+@2123a8dd798a6384 sql 133 top:52
+select x, y
+  from (select unique1 as x, unique2 as y from tenk1) as t
+  where x = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 74dd34e16af2bce0
+@ed5d6bad06174dcc sql 167 top:53
+explain (costs off)
+select x, y
+  from (select unique1::oid as x, unique2 as y from tenk1) as t
+  where x::integer = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 19bf55e3ab8beb65
+@bc8bc5d67007791e sql 147 top:54
+select x, y
+  from (select unique1::oid as x, unique2 as y from tenk1) as t
+  where x::integer = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 9185bb0af852ad41
+@eb48f785cf72ae1b sql 172 top:55
+explain (costs off)
+select x, y
+  from (select t1.unique1 as x, t1.unique2 as y from tenk1 t1, tenk1 t2) as t
+  where x = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex ec925276704369dc
+@621cae904e868a2d sql 152 top:56
+select x, y
+  from (select t1.unique1 as x, t1.unique2 as y from tenk1 t1, tenk1 t2) as t
+  where x = 1
+  group by grouping sets (x, y)
+  order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 912c8f8b1f40c37c
+@438c5dd7f84d9196 sql 154 top:58
+explain (verbose, costs off)
+select * from (
+  select 1 as x, q1, sum(q2)
+  from int8_tbl i1
+  group by grouping sets(1, 2)
+) ss
+where x = 1 and q1 = 123;
+=ok
+~by pg
+~stmts EXPLAIN|0|153
+~lex ac044f2638d03ec6
+@c2f81376ae59768f sql 125 top:59
+select * from (
+  select 1 as x, q1, sum(q2)
+  from int8_tbl i1
+  group by grouping sets(1, 2)
+) ss
+where x = 1 and q1 = 123;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 698c0a65ae003ae2
+@94c1568a7912752d sql 133 top:60
+explain (verbose, costs off)
+select grouping(ss.x)
+from int8_tbl i1
+cross join lateral (select (select i1.q1) as x) ss
+group by ss.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 3763c687e9488cd1
+@623f84feacede7f6 sql 104 top:61
+select grouping(ss.x)
+from int8_tbl i1
+cross join lateral (select (select i1.q1) as x) ss
+group by ss.x;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 4051cd3bd117837c
+@6bcd75bfba190a79 sql 142 top:62
+explain (verbose, costs off)
+select (select grouping(ss.x))
+from int8_tbl i1
+cross join lateral (select (select i1.q1) as x) ss
+group by ss.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex fd8da930bcb7df0a
+@292aea046de11736 sql 113 top:63
+select (select grouping(ss.x))
+from int8_tbl i1
+cross join lateral (select (select i1.q1) as x) ss
+group by ss.x;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 0ab4525754ccf686
+@1d336af87db295a8 sql 92 top:64
+select a, b, sum(v.x)
+  from (values (1),(2)) v(x), gstest_data(v.x)
+ group by rollup (a,b);
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 18c3bd4b88e86982
+@d35bef4a4f47494f sql 124 top:66
+select *
+  from (values (1),(2)) v(x),
+       lateral (select a, b, sum(v.x) from gstest_data(v.x) group by rollup (a,b)) s;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex e1ae0354cab46505
+@2a028c2eae88b1e7 sql 65 top:67
+explain (costs off)
+  select min(unique1) from tenk1 GROUP BY ();
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex b2d7a9699d4eef1a
+@60f0f0544d25dfa8 sql 127 top:68
+CREATE VIEW gstest_view AS select a, b, grouping(a,b), sum(c), count(*), max(c)
+  from gstest2 group by rollup ((a,b,c),(c,d));
+=ok
+~by pg
+~stmts CREATE VIEW|0|126
+~lex b68613d43c6464f2
+@df827b8aad2e1720 sql 53 top:69
+select pg_get_viewdef('gstest_view'::regclass, true);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 262bae69fcd9ec42
+@83fedc5b1af8b77b sql 153 top:71
+select(select (select grouping(a,b) from (values (1)) v2(c)) from (values (1,2)) v1(a,b) group by (a,b)) from (values(6,7)) v3(e,f) GROUP BY ROLLUP(e,f);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 93b706094084d06b
+@0a4acb1b5ad0c007 sql 153 top:72
+select(select (select grouping(e,f) from (values (1)) v2(c)) from (values (1,2)) v1(a,b) group by (a,b)) from (values(6,7)) v3(e,f) GROUP BY ROLLUP(e,f);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 9f121ce53e3271b8
+@ebc31bd4ec578f81 sql 162 top:73
+select(select (select grouping(c) from (values (1)) v2(c) GROUP BY c) from (values (1,2)) v1(a,b) group by (a,b)) from (values(6,7)) v3(e,f) GROUP BY ROLLUP(e,f);
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 8bd15754500edb76
+@3f0fec5bba4c7223 sql 71 top:74
+select a, b, c, d from gstest2 group by rollup(a,b),grouping sets(c,d);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 7a6aa9f4445230d6
+@21ea6d1b24fb6470 sql 76 top:75
+select a, b from (values (1,2),(2,3)) v(a,b) group by a,b, grouping sets(a);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 669c1bf01b125e2a
+@2befef1f81743a88 sql 132 top:76
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by grouping sets ((a,b),(a+1,b+1),(a+2,b+2)) order by 3,6;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 6d9388035d3d0ab5
+@b82e675c444195ef sql 161 top:77
+select(select (select grouping(a,b) from (values (1)) v2(c)) from (values (1,2)) v1(a,b) group by (a,b)) from (values(6,7)) v3(e,f) GROUP BY ROLLUP((e+1),(f+1));
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex 6fb5ff93fed80cb3
+@f2be3b5f00d8b7ac sql 180 top:78
+select(select (select grouping(a,b) from (values (1)) v2(c)) from (values (1,2)) v1(a,b) group by (a,b)) from (values(6,7)) v3(e,f) GROUP BY CUBE((e+1),(f+1)) ORDER BY (e+1),(f+1);
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 56b0f090eb2c3d7e
+@12dc11ee81c4cb8f sql 116 top:79
+select a, b, sum(c), sum(sum(c)) over (order by a,b) as rsum
+  from gstest2 group by cube (a,b) order by rsum, a, b;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 9af057f1861b6f77
+@b89f399a352b17e8 sql 155 top:80
+select a, b, sum(c) from (values (1,1,10),(1,1,11),(1,2,12),(1,2,13),(1,3,14),(2,3,15),(3,3,16),(3,4,17),(4,1,18),(4,1,19)) v(a,b,c) group by rollup (a,b);
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 758b81abd6906afb
+@5cb874560aad4799 sql 103 top:81
+select a, b, sum(v.x)
+  from (values (1),(2)) v(x), gstest_data(v.x)
+ group by cube (a,b) order by a,b;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex ca6b718ed8b9d4ba
+@a285449069ceab18 sql 93 top:82
+explain (costs off)
+select * from gstest1 group by grouping sets((a,b,v),(v)) order by v,b,a;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 53b51345a0c336f2
+@9fec1f098eec439c sql 69 top:83
+select (select grouping(a,b) from gstest2) from gstest2 group by a,b;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 00b5dbd0c373c584
+@35a188e92fb82893 sql 82 top:84
+select a, b, sum(c), count(*) from gstest2 group by grouping sets (rollup(a,b),a);
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 017560a88f4f91c2
+@82596739468e4cd2 sql 157 top:85
+select ten, sum(distinct four) from onek a
+group by grouping sets((ten,four),(ten))
+having exists (select 1 from onek b where sum(distinct a.four) = b.four);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 23ba2bdb6a0b8bfe
+@2ac17edf546a1b19 sql 61 top:86
+select a,count(*) from gstest2 group by rollup(a) order by a;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e24087811fc7c6b0
+@a088323909cb48e3 sql 89 top:87
+select a,count(*) from gstest2 group by rollup(a) having a is distinct from 1 order by a;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex c57515925654bcf9
+@dcc986ca45dc8a1a sql 111 top:88
+explain (costs off)
+  select a,count(*) from gstest2 group by rollup(a) having a is distinct from 1 order by a;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex a19b1ee9148a8424
+@07c1a77132759850 sql 115 top:89
+select v.c, (select count(*) from gstest2 group by () having v.c)
+  from (values (false),(true)) v(c) order by v.c;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 6935583e122f468a
+@005e20c279e6c394 sql 139 top:90
+explain (costs off)
+  select v.c, (select count(*) from gstest2 group by () having v.c)
+    from (values (false),(true)) v(c) order by v.c;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 9d72c15aa0b8fa28
+@d88f81d543e79670 sql 115 top:91
+explain (costs off)
+select a, b, count(*) from gstest2 group by grouping sets ((a, b), (a)) having a > 1 and b > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex eecd2b7174625110
+@d9666c6b9704ab66 sql 95 top:92
+select a, b, count(*) from gstest2 group by grouping sets ((a, b), (a)) having a > 1 and b > 1;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 9a73336de99ef981
+@d411fc295c4142ac sql 90 top:93
+explain (costs off)
+select a, b, count(*) from gstest2 group by rollup(a), b having b > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex 739d55b06afc847c
+@31a86893fc54058b sql 70 top:94
+select a, b, count(*) from gstest2 group by rollup(a), b having b > 1;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e52fdc5c6794e130
+@adfb468524285185 sql 90 top:95
+explain (costs off)
+select count(*) from gstest2 group by grouping sets (()) having false;
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex 3bb5c930c4eecaae
+@88a1f5e9016ac3c8 sql 70 top:96
+select count(*) from gstest2 group by grouping sets (()) having false;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 3cb424f46221d7fa
+@325b6727b9ec9f55 sql 98 top:97
+explain (costs off)
+select a, count(*) from gstest2 group by grouping sets ((a), ()) having false;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 1761036f9a2fbe16
+@3ce6e2d1b501b2a8 sql 78 top:98
+select a, count(*) from gstest2 group by grouping sets ((a), ()) having false;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 2ac3c4c7287db073
+@7d423b3aeea1dc6d sql 102 top:99
+explain (costs off)
+select a, b, count(*) from gstest2 group by grouping sets ((a), (b)) having false;
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex 1433f871ad5e992f
+@4b8ade94e98486a3 sql 82 top:100
+select a, b, count(*) from gstest2 group by grouping sets ((a), (b)) having false;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 5cf533bd0aa7fcb5
+@d3f3b6cb5bb01a89 sql 103 top:101
+select ten, grouping(ten) from onek
+group by grouping sets(ten) having grouping(ten) >= 0
+order by 2,1;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 9b62f131c074bd68
+@5a5074cccef6b7e7 sql 108 top:102
+select ten, grouping(ten) from onek
+group by grouping sets(ten, four) having grouping(ten) > 0
+order by 2,1;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 4d968c64a6ce24b2
+@4653bd9765d4885b sql 95 top:103
+select ten, grouping(ten) from onek
+group by rollup(ten) having grouping(ten) > 0
+order by 2,1;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 37f05f8c363d11fb
+@0b9171edde4f9390 sql 93 top:104
+select ten, grouping(ten) from onek
+group by cube(ten) having grouping(ten) > 0
+order by 2,1;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 7deeb034853e7e9e
+@9da3c8e162ec5ff9 sql 90 top:105
+select ten, grouping(ten) from onek
+group by (ten) having grouping(ten) >= 0
+order by 2,1;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 8803ded742655358
+@ad85b378e1b674cf sql 98 top:106
+select ten, sum(distinct four) filter (where four::text ~ '123') from onek a
+group by rollup(ten);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex bfeb8baba456ca66
+@03c2afae887c1dd3 sql 154 top:107
+select * from (values (1),(2)) v(a) left join lateral (select v.a, four, ten, count(*) from onek group by cube(four,ten)) s on true order by v.a,four,ten;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 67bca7e1bbdca83c
+@27849b2b45085076 sql 150 top:108
+select array(select row(v.a,s1.*) from (select two,four, count(*) from onek group by cube(two,four) order by two,four) s1) from (values (1),(2)) v(a);
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 249c3fec2ad5c677
+@73a6deb8dc812b13 sql 70 top:109
+select sum(ten) from onek group by two, rollup(four::text) order by 1;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 39ece3f39c9317c5
+@2dd11fe4ee73483f sql 70 top:110
+select sum(ten) from onek group by rollup(four::text), two order by 1;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex b9c4a1e2cea1d162
+@ac64adc2466e6b76 sql 76 top:112
+select count(*) from gstest4 group by rollup(unhashable_col,unsortable_col);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 3f8146f100f71e47
+@5d5cbdcacd9c09b5 sql 94 top:113
+select array_agg(v order by v) from gstest4 group by grouping sets ((id,unsortable_col),(id));
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 06c6d9fbba530e92
+@7185838ad56fbff1 sql 116 top:114
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by grouping sets ((a),(b)) order by 3,1,2;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex bb90acd8b47d40c1
+@8260ecac365586e6 sql 136 top:115
+explain (costs off) select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by grouping sets ((a),(b)) order by 3,1,2;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 5c5ab6c53ed93d8e
+@c09351f316ed45e7 sql 102 top:116
+select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by cube(a,b) order by 3,1,2;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 4432a21f15db41ef
+@dc63882bd315e14e sql 122 top:117
+explain (costs off) select a, b, grouping(a,b), sum(v), count(*), max(v)
+  from gstest1 group by cube(a,b) order by 3,1,2;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 16f4f7df7de7e029
+@e2e7740dee7ca94a sql 110 top:118
+explain (costs off)
+  select a, b, grouping(a,b), array_agg(v order by v)
+    from gstest1 group by cube(a,b);
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 2c485add17712f37
+@9c1febe537f612d9 sql 138 top:119
+select unsortable_col, count(*)
+  from gstest4 group by grouping sets ((unsortable_col),(unsortable_col))
+  order by unsortable_col::text;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 338bbb2605667e19
+@4a91887ac5cae856 sql 201 top:120
+select unhashable_col, unsortable_col,
+       grouping(unhashable_col, unsortable_col),
+       count(*), sum(v)
+  from gstest4 group by grouping sets ((unhashable_col),(unsortable_col))
+ order by 3, 5;
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 9ac8230cf3c3ddb0
+@e21c1f2c19c716fe sql 230 top:121
+explain (costs off)
+  select unhashable_col, unsortable_col,
+         grouping(unhashable_col, unsortable_col),
+         count(*), sum(v)
+    from gstest4 group by grouping sets ((unhashable_col),(unsortable_col))
+   order by 3,5;
+=ok
+~by pg
+~stmts EXPLAIN|0|229
+~lex 0285416051bd247e
+@8af923bc614ee13c sql 204 top:122
+select unhashable_col, unsortable_col,
+       grouping(unhashable_col, unsortable_col),
+       count(*), sum(v)
+  from gstest4 group by grouping sets ((v,unhashable_col),(v,unsortable_col))
+ order by 3,5;
+=ok
+~by pg
+~stmts SELECT|0|203
+~lex 639892b5139760f8
+@b7a6ca5e36418d90 sql 234 top:123
+explain (costs off)
+  select unhashable_col, unsortable_col,
+         grouping(unhashable_col, unsortable_col),
+         count(*), sum(v)
+    from gstest4 group by grouping sets ((v,unhashable_col),(v,unsortable_col))
+   order by 3,5;
+=ok
+~by pg
+~stmts EXPLAIN|0|233
+~lex e511049bd5f681e4
+@076cdcefb2cf3e3c sql 103 top:125
+explain (costs off)
+  select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),a);
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 65972269580d2804
+@ce36bbfd17996006 sql 110 top:128
+explain (costs off)
+  select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),(),(),());
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex efb6319a9b394c9c
+@e11e9339cd25eaed sql 98 top:130
+explain (costs off)
+  select sum(v), count(*) from gstest_empty group by grouping sets ((),(),());
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex 17ed2023885f48f1
+@9351c9c57f13eeaa sql 109 top:132
+explain (costs off)
+  select a, d, grouping(a,b,c)
+    from gstest3
+   group by grouping sets ((a,b), (a,c));
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 0a3e4758ccf5d4e1
+@da7f7d47e8cf7949 sql 117 top:133
+select a, b, sum(v.x)
+  from (values (1),(2)) v(x), gstest_data(v.x)
+ group by grouping sets (a,b)
+ order by 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 7c34eb6ae780c71e
+@fa1e24ddbb21c35e sql 145 top:134
+explain (costs off)
+  select a, b, sum(v.x)
+    from (values (1),(2)) v(x), gstest_data(v.x)
+   group by grouping sets (a,b)
+   order by 3, 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|144
+~lex ffc933fa5326ebcd
+@85a7eb85aa1ab855 sql 131 top:135
+select *
+  from (values (1),(2)) v(x),
+       lateral (select a, b, sum(v.x) from gstest_data(v.x) group by grouping sets (a,b)) s;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 5e5887d29980d697
+@e0f89af6bf6ddb36 sql 157 top:136
+explain (costs off)
+  select *
+    from (values (1),(2)) v(x),
+         lateral (select a, b, sum(v.x) from gstest_data(v.x) group by grouping sets (a,b)) s;
+=ok
+~by pg
+~stmts EXPLAIN|0|156
+~lex f9b2747754e7d421
+@f62842a796af31f8 sql 156 top:138
+explain (costs off)
+  select a, b, grouping(a,b), sum(v), count(*), max(v)
+    from gstest1 group by grouping sets ((a,b),(a+1,b+1),(a+2,b+2)) order by 3,6;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 452f845e94c936d5
+@e008ee32465bc928 sql 140 top:140
+explain (costs off)
+  select a, b, sum(c), sum(sum(c)) over (order by a,b) as rsum
+    from gstest2 group by cube (a,b) order by rsum, a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex a4cbba706c30ef36
+@bb0bb70bf7537b71 sql 129 top:142
+explain (costs off)
+  select a, b, sum(v.x)
+    from (values (1),(2)) v(x), gstest_data(v.x)
+   group by cube (a,b) order by a,b;
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex e5885ed29c043e2e
+@f457ab2d83973594 sql 33 top:144
+SET LOCAL enable_hashagg = false;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 602ec419e3e4856a
+@f6844f4356fdecf0 sql 117 top:145
+EXPLAIN (COSTS OFF) SELECT a, b, count(*), max(a), max(b) FROM gstest3 GROUP BY GROUPING SETS(a, b,()) ORDER BY a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 6818b3c49879cd2e
+@c4afa30d09c4cd34 sql 97 top:146
+SELECT a, b, count(*), max(a), max(b) FROM gstest3 GROUP BY GROUPING SETS(a, b,()) ORDER BY a, b;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex f42159722bfb43e3
+@bb07310db8634af3 sql 39 top:152
+insert into gstest3 values(3,4,null,5);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex c3cb5f6befbe9339
+@565c856beb1eb769 sql 101 top:154
+select b, c, d, grouping(b, c) AS g from gstest3 where a = 3 group by grouping sets ((a, b), (a, c));
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 4271bbc8c665bdbc
+@1a0c6d5b1a3fdd2c sql 163 top:158
+select * from (values (1),(2)) v(a) left join lateral (select v.a, four, ten, count(*) from onek group by grouping sets(four,ten)) s on true order by v.a,four,ten;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 638e8f6711afb8b3
+@9c8d57df82e04e7d sql 159 top:159
+select array(select row(v.a,s1.*) from (select two,four, count(*) from onek group by grouping sets(two,four) order by two,four) s1) from (values (1),(2)) v(a);
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 5621ee85a886790a
+@9707772c07be9bf0 sql 29 top:160
+set enable_indexscan = false;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 0aed7ec5dd1c8775
+@879d931961d00a0c sql 30 top:161
+set hash_mem_multiplier = 1.0;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 11984f8aeb02567f
+@de6dd160462d18de sql 22 top:162
+set work_mem = '64kB';
+=ok
+~by pg
+~stmts SET|0|21
+~lex 64acb5b81b7b3592
+@31fa61162ff5081d sql 254 top:163
+explain (costs off)
+  select unique1,
+         count(two), count(four), count(ten),
+         count(hundred), count(thousand), count(twothousand),
+         count(*)
+    from tenk1 group by grouping sets (unique1,twothousand,thousand,hundred,ten,four,two);
+=ok
+~by pg
+~stmts EXPLAIN|0|253
+~lex 59d649b5369a6f88
+@6e787f428beef340 sql 233 top:164
+explain (costs off)
+  select unique1,
+         count(two), count(four), count(ten),
+         count(hundred), count(thousand), count(twothousand),
+         count(*)
+    from tenk1 group by grouping sets (unique1,hundred,ten,four,two);
+=ok
+~by pg
+~stmts EXPLAIN|0|232
+~lex 237d64c72d8430b7
+@b96be0d2740f14e7 sql 23 top:165
+set work_mem = '384kB';
+=ok
+~by pg
+~stmts SET|0|22
+~lex 2ca4ecc8d320fe0b
+@8be7903db3fe336e sql 162 top:167
+select v||'a', case grouping(v||'a') when 1 then 1 else 0 end, count(*)
+  from unnest(array[1,1], array['a','b']) u(i,v)
+ group by rollup(i, v||'a') order by 1,3;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 1148c4bdf25242b5
+@4f1448e62d7943c2 sql 164 top:168
+select v||'a', case when grouping(v||'a') = 1 then 1 else 0 end, count(*)
+  from unnest(array[1,1], array['a','b']) u(i,v)
+ group by rollup(i, v||'a') order by 1,3;
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 3849f70c6546b4ff
+@fb2e6851937d2241 sql 37 top:169
+create table bug_16784(i int, j int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 382b82fa73cb7c8b
+@a9c01e2c3442e48d sql 18 top:170
+analyze bug_16784;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex b423ad176c88c57b
+@9ab0799b82cb24fa sql 57 top:171
+alter table bug_16784 set (autovacuum_enabled = 'false');
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex 56693199de4f69e9
+@fd3e0d4aba02eaac sql 61 top:172
+update pg_class set reltuples = 10 where relname='bug_16784';
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 991b70ced66de334
+@f6aae1eb1163c38f sql 66 top:173
+insert into bug_16784 select g/10, g from generate_series(1,40) g;
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 1ed91044b2f2d488
+@ea5dcd1fc3dc0057 sql 146 top:176
+select * from
+  (values (1),(2)) v(a),
+  lateral (select a, i, j, count(*) from
+             bug_16784 group by cube(i,j)) s
+  order by v.a, i, j;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex ccac338dd1bb218d
+@ce208cd8746923cf sql 114 top:177
+create table gs_data_1 as
+select g%1000 as g1000, g%100 as g100, g%10 as g10, g
+   from generate_series(0,1999) g;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|113
+~lex a1af4826153bfcdb
+@36d972ad7934015f sql 18 top:178
+analyze gs_data_1;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 7004f350db67c2d9
+@2baf369a681f0dd4 sql 57 top:179
+alter table gs_data_1 set (autovacuum_enabled = 'false');
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex 06f0c2bc7a3b346d
+@c8239fa3b6590d86 sql 61 top:180
+update pg_class set reltuples = 10 where relname='gs_data_1';
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 2a98a42312ac298d
+@cc46c6d93207f1db sql 125 top:185
+explain (costs off)
+select g100, g10, sum(g::numeric), count(*), max(g::text)
+from gs_data_1 group by cube (g1000, g100,g10);
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex af03d0645c2e4901
+@ae198cdfe4197341 sql 132 top:186
+create table gs_group_1 as
+select g100, g10, sum(g::numeric), count(*), max(g::text)
+from gs_data_1 group by cube (g1000, g100,g10);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|131
+~lex 8e15fd2f4b87e232
+@5bcf5e4d728f7c18 sql 131 top:190
+create table gs_hash_1 as
+select g100, g10, sum(g::numeric), count(*), max(g::text)
+from gs_data_1 group by cube (g1000, g100,g10);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|130
+~lex 00b02ec6f6c34125
+@455e488457f337e1 sql 35 top:193
+set hash_mem_multiplier to default;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 6242be2b4a203f79
+@c99894246cff7768 sql 128 top:194
+(select * from gs_hash_1 except select * from gs_group_1)
+  union all
+(select * from gs_group_1 except select * from gs_hash_1);
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 4491ec68f3608a72
+@061c9fe49d76bd12 sql 22 top:195
+drop table gs_group_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 5a71158989f1c5ce
+@b1e920c33b62f4c4 sql 21 top:196
+drop table gs_hash_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex db0453f58bf9f667
+@e145164f9926f517 sql 136 top:197
+select a, b, c
+from (values (1, 2, 3), (4, null, 6), (7, 8, 9)) as t (a, b, c)
+group by all rollup(a, b), rollup(a, c)
+order by a, b, c;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex fd72645f8e513659
+@fba4b97b8a3fa0d6 sql 132 top:198
+select a, b, c
+from (values (1, 2, 3), (4, null, 6), (7, 8, 9)) as t (a, b, c)
+group by rollup(a, b), rollup(a, c)
+order by a, b, c;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 5f8748cf53da4f56
+@9c9966047e281ce3 sql 141 top:199
+select a, b, c
+from (values (1, 2, 3), (4, null, 6), (7, 8, 9)) as t (a, b, c)
+group by distinct rollup(a, b), rollup(a, c)
+order by a, b, c;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 7720b2ea66d35c9a
+@5d962813f8d5d21d sql 141 top:200
+select distinct a, b, c
+from (values (1, 2, 3), (4, null, 6), (7, 8, 9)) as t (a, b, c)
+group by rollup(a, b), rollup(a, c)
+order by a, b, c;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 0244e4b26918ff61
+@419fedff52ea52a2 sql 100 top:201
+explain (costs off)
+select (select grouping(v1)) from (values ((select 1))) v(v1) group by cube(v1);
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex a3a389bad9d8aaed
+@05e566b094230405 sql 80 top:202
+select (select grouping(v1)) from (values ((select 1))) v(v1) group by cube(v1);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 0ea43164dde6d585
+@6fe01d2d7984a54e sql 94 top:203
+explain (costs off)
+select (select grouping(v1)) from (values ((select 1))) v(v1) group by v1;
+=ok
+~by pg
+~stmts EXPLAIN|0|93
+~lex 2041bec5501f723f
+@4eb8df9c2227aaaf sql 74 top:204
+select (select grouping(v1)) from (values ((select 1))) v(v1) group by v1;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex c5d18ccb23d3967e
+@d2ddcf71bdfeecef sql 61 top:205
+create temp table gstest5(id integer primary key, v integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex b7dc0c309925fc51
+@d5eba11ae56d4711 sql 59 top:206
+insert into gstest5 select i, i from generate_series(1,5)i;
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex f8e050d65c194176
+@e8a5835f8ba8ca62 sql 393 top:207
+explain (verbose, costs off)
+select grouping((select t1.v from gstest5 t2 where id = t1.id)),
+       (select t1.v from gstest5 t2 where id = t1.id) as s
+from gstest5 t1
+group by grouping sets(v, s)
+order by case when grouping((select t1.v from gstest5 t2 where id = t1.id)) = 0
+              then (select t1.v from gstest5 t2 where id = t1.id)
+              else null end
+         nulls first;
+=ok
+~by pg
+~stmts EXPLAIN|0|392
+~lex f8df2d44e6cff278 6d24d3832ce57097
+@138a69c5374b0a61 sql 364 top:208
+select grouping((select t1.v from gstest5 t2 where id = t1.id)),
+       (select t1.v from gstest5 t2 where id = t1.id) as s
+from gstest5 t1
+group by grouping sets(v, s)
+order by case when grouping((select t1.v from gstest5 t2 where id = t1.id)) = 0
+              then (select t1.v from gstest5 t2 where id = t1.id)
+              else null end
+         nulls first;
+=ok
+~by pg
+~stmts SELECT|0|363
+~lex 404871244282a378 db38011375cd0522
+@0e7396dbaee6d6ae sql 395 top:209
+explain (verbose, costs off)
+select grouping((select t1.v from gstest5 t2 where id = t1.id)),
+       (select t1.v from gstest5 t2 where id = t1.id) as s,
+       case when grouping((select t1.v from gstest5 t2 where id = t1.id)) = 0
+            then (select t1.v from gstest5 t2 where id = t1.id)
+            else null end as o
+from gstest5 t1
+group by grouping sets(v, s)
+order by o nulls first;
+=ok
+~by pg
+~stmts EXPLAIN|0|394
+~lex ef7b6f3db2186685 02114cb1795e779f
+@309865dee2d30696 sql 366 top:210
+select grouping((select t1.v from gstest5 t2 where id = t1.id)),
+       (select t1.v from gstest5 t2 where id = t1.id) as s,
+       case when grouping((select t1.v from gstest5 t2 where id = t1.id)) = 0
+            then (select t1.v from gstest5 t2 where id = t1.id)
+            else null end as o
+from gstest5 t1
+group by grouping sets(v, s)
+order by o nulls first;
+=ok
+~by pg
+~stmts SELECT|0|365
+~lex 8f47467ff3c87b8e 62b1a93f5c25f8e3
+@e294f9821f22a647 sql 128 top:211
+explain (costs off)
+select a < b and b < 3 from (values (1, 2)) t(a, b) group by rollup(a < b and b < 3) having a < b and b < 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|127
+~lex dd9e2ffd406dbefe
+@1adea6befb49d790 sql 108 top:212
+select a < b and b < 3 from (values (1, 2)) t(a, b) group by rollup(a < b and b < 3) having a < b and b < 3;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex bbe7c120dfc13ccd
+@efd3ce81a1b026ac sql 98 top:213
+explain (costs off)
+select not a from (values(true)) t(a) group by rollup(not a) having not not a;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex bd8b1a3367792cd3
+@3aed831a864eb00e sql 78 top:214
+select not a from (values(true)) t(a) group by rollup(not a) having not not a;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex eb811b956244ec5e
+@a1808c1868560ad0 sql 154 top:215
+explain (costs off)
+select distinct on (a, b) a, b
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a))
+order by a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|153
+~lex dc6583c4d49c512f
+@13820cd3935eb507 sql 134 top:216
+select distinct on (a, b) a, b
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a))
+order by a, b;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 2fbd79fd7022693c
+@f0a7208e8a5743fa sql 164 top:217
+explain (costs off)
+select distinct on (a, b+1) a, b+1
+from (values (1, 0), (2, 1)) as t (a, b) where a = b+1
+group by grouping sets((a, b+1), (a))
+order by a, b+1;
+=ok
+~by pg
+~stmts EXPLAIN|0|163
+~lex e9073b847b08680e
+@6073f908872287e1 sql 144 top:218
+select distinct on (a, b+1) a, b+1
+from (values (1, 0), (2, 1)) as t (a, b) where a = b+1
+group by grouping sets((a, b+1), (a))
+order by a, b+1;
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 9e7a66c765039b24
+@5d6c594f07711e39 sql 147 top:219
+explain (costs off)
+select a, b
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a))
+order by a, b nulls first;
+=ok
+~by pg
+~stmts EXPLAIN|0|146
+~lex 091e690cd0cbde0a 310a0c6d3e5c0087
+@aa1d4356f292b806 sql 127 top:220
+select a, b
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a))
+order by a, b nulls first;
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex dae84c950cb6aede c7fc2edef291bb9f
+@3c30c963db1580c3 sql 82 top:221
+explain (costs off)
+select 1 as one group by rollup(one) order by one nulls first;
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex dd068d0211d45228 e92ff23020f29be1
+@73001cfc812c1fb5 sql 62 top:222
+select 1 as one group by rollup(one) order by one nulls first;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 64b27a444af016c7 2a36c7eed75a33d3
+@ed61fcfe2a242b80 sql 168 top:223
+explain (costs off)
+select a, b, row_number() over (order by a, b nulls first)
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a));
+=ok
+~by pg
+~stmts EXPLAIN|0|167
+~lex 997c46a58e0a25b9 58f77bf2cdbe4dd9
+@287c28c22ef986e5 sql 148 top:224
+select a, b, row_number() over (order by a, b nulls first)
+from (values (1, 1), (2, 2)) as t (a, b) where a = b
+group by grouping sets((a, b), (a));
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 720bedaf704663d9 4c5b8bca685212e0
+@fba73f9b698e2ce8 sql 134 top:225
+explain (verbose, costs off)
+select generate_series(1, a) as g
+from (values (1, 1), (2, 2)) as t (a, b)
+group by rollup(g)
+order by 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex c5cd4921b2c26b12
+@8e769f21901e1a1b sql 105 top:226
+select generate_series(1, a) as g
+from (values (1, 1), (2, 2)) as t (a, b)
+group by rollup(g)
+order by 1;
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex ff1799f65dbb8949
+@c30c790eb1b7ca98 sql 152 top:227
+explain (verbose, costs off)
+select generate_series(1, a) as g, a+b as ab
+from (values (1, 1), (2, 2)) as t (a, b)
+group by rollup(a, ab)
+order by 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 472e433dfa3ffdda
+@103d807ec5f50bca sql 123 top:228
+select generate_series(1, a) as g, a+b as ab
+from (values (1, 1), (2, 2)) as t (a, b)
+group by rollup(a, ab)
+order by 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex cf4b496d1c1828ba

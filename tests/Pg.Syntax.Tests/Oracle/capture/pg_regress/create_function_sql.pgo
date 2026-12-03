@@ -1,0 +1,1445 @@
+#pgo v1 source=capture:pg_regress/create_function_sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cd64243a277eda77 sql 32 top:1
+CREATE USER regress_unpriv_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex 84d9d4f77cc34743
+@8aaefd6dc24c123b sql 29 top:2
+CREATE SCHEMA temp_func_test;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 07e72fe090273312
+@7449c7367ed063bc sql 45 top:3
+GRANT ALL ON SCHEMA temp_func_test TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex b4370b4fff3359a0
+@940ea581f3e8797f sql 42 top:4
+SET search_path TO temp_func_test, public;
+=ok
+~by pg
+~stmts SET|0|41
+~lex 4a80038842520bb9
+@9cfa839a3a4443a2 sql 126 top:5
+CREATE FUNCTION functest_A_1(text, date) RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT $1 = ''abcd'' AND $2 > ''2001-01-01''';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex 1de2cd5ccd5b6c6f
+@29fec37170ce7c85 sql 40 nested:6
+SELECT $1 = 'abcd' AND $2 > '2001-01-01'
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 191a19a6970a74cc
+@307865bfc36d6860 sql 94 top:7
+CREATE FUNCTION functest_A_2(text[]) RETURNS int LANGUAGE 'sql'
+       AS 'SELECT $1[1]::int';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex 99fa276c7485b22d
+@a19ea6ce91b284c7 sql 17 nested:8
+SELECT $1[1]::int
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex aff2c9a29b2dce25
+@e686e15545d4f7a9 sql 84 top:9
+CREATE FUNCTION functest_A_3() RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT false';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|83
+~lex f38db646b86725d2
+@646cc81aaba0b88c sql 228 top:11
+SELECT proname, prorettype::regtype, proargtypes::regtype[] FROM pg_proc
+       WHERE oid in ('functest_A_1'::regproc,
+                     'functest_A_2'::regproc,
+                     'functest_A_3'::regproc) ORDER BY proname;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex 482cc716b29cb046
+@194b6fe4fdb0d7de sql 42 top:12
+SELECT functest_A_1('abcd', '2020-01-01');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 97e0cf041a623c77
+@856f2b9a2ecf19fb sql 42 top:14
+SELECT functest_A_2(ARRAY['1', '2', '3']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b072d9c0df16daa2
+@ac4244234843cdcd sql 22 top:16
+SELECT functest_A_3();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex a85ae8d862bc7fe9
+@e66af094d3ce895c sql 86 top:18
+CREATE FUNCTION functest_A_4(x "any") RETURNS int LANGUAGE 'sql'
+       AS 'SELECT 1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|85
+~lex 0182a0d6b2310f1f
+@10d8dfca97329c22 sql 92 top:19
+CREATE FUNCTION functest_A_5(OUT a "any", OUT b int) LANGUAGE 'sql'
+       AS 'SELECT 1, 2';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|91
+~lex e6bf2b4a9e6b1540
+@6cba9e3edad81859 sql 100 top:20
+CREATE FUNCTION functest_A_6() RETURNS TABLE(a "any", b int) LANGUAGE 'sql'
+       AS 'SELECT 1, 2';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 29f503b402ed668d
+@741ff707c01bede7 sql 32 top:21
+SET check_function_bodies = off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 21db689be0262d4b
+@d1f8e876d1bfd1f3 sql 98 top:22
+CREATE FUNCTION functest_A_7(OUT a cstring, OUT b int) LANGUAGE 'sql'
+       AS 'SELECT ''x'', 2';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex b55804e6092888fc
+@a651628f6bba1b0d sql 28 top:23
+RESET check_function_bodies;
+=ok
+~by pg
+~stmts RESET|0|27
+~lex ad36a5dbe96fa7cd
+@53b30c4b3474f171 sql 112 top:24
+CREATE FUNCTION functest_A_8(x anyelement, OUT a anyelement, OUT b int)
+       LANGUAGE 'sql' AS 'SELECT $1, 2';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 2cf37294a2ef5c19
+@4a6a52b180b59d4f sql 12 nested:25
+SELECT $1, 2
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 85dc345e0d8bc705
+@0254243013eb9d28 sql 31 top:26
+SELECT * FROM functest_A_8(42);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 5981c6d416c5123e
+@6366cdcdbf6a52a2 sql 101 top:28
+CREATE FUNCTION functest_A_9(OUT a record, OUT b int) LANGUAGE 'sql'
+       AS 'SELECT ROW(1, 2), 3';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex aaf8c7363c088420
+@5837205c29bdb48a sql 19 nested:29
+SELECT ROW(1, 2), 3
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 5f4edcbf198bbb55
+@3340b238919232bd sql 29 top:30
+SELECT * FROM functest_A_9();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 255d59837881c8f2
+@aa706adcd1879b66 sql 111 top:32
+CREATE FUNCTION functest_A_10(OUT a record[], OUT b int) LANGUAGE 'sql'
+       AS 'SELECT ARRAY[ROW(1, 2)], 3';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|110
+~lex 27225c54b4c0160b
+@bad6b08554f2aedc sql 26 nested:33
+SELECT ARRAY[ROW(1, 2)], 3
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 7c526378c2e5c0f9
+@58d60f7413f98324 sql 30 top:34
+SELECT * FROM functest_A_10();
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 3c5075dec5f3b5ea
+@11f4460850430320 sql 88 top:36
+CREATE FUNCTION functest_A_11(x record) RETURNS int LANGUAGE 'sql'
+       AS 'SELECT 1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 26176bad79354fa0
+@52352454d5360211 sql 88 top:37
+CREATE FUNCTION functest_B_1(int) RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT $1 > 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 8c0d729803afc520
+@80604d9b73e3d662 sql 13 nested:38
+SELECT $1 > 0
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 26d2374de33eec6d
+@d880aff33b23b509 sql 98 top:39
+CREATE FUNCTION functest_B_2(int) RETURNS bool LANGUAGE 'sql'
+       IMMUTABLE AS 'SELECT $1 > 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex 155e30f32c38251b
+@a9e8907190b04940 sql 95 top:41
+CREATE FUNCTION functest_B_3(int) RETURNS bool LANGUAGE 'sql'
+       STABLE AS 'SELECT $1 = 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|94
+~lex 41c66c88041aa34b
+@00a8083869a245eb sql 13 nested:42
+SELECT $1 = 0
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 31ee854737102922
+@aea08fab8f655255 sql 97 top:43
+CREATE FUNCTION functest_B_4(int) RETURNS bool LANGUAGE 'sql'
+       VOLATILE AS 'SELECT $1 < 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex f096324aa0801fcf
+@dadcee196a9855bb sql 13 nested:44
+SELECT $1 < 0
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 9335f9bc4e79e5ec
+@3ded8cf5a7614b96 sql 228 top:45
+SELECT proname, provolatile FROM pg_proc
+       WHERE oid in ('functest_B_1'::regproc,
+                     'functest_B_2'::regproc,
+                     'functest_B_3'::regproc,
+		     'functest_B_4'::regproc) ORDER BY proname;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex 2ac0ec8362147c32
+@3fa4447208e1ed99 sql 42 top:46
+ALTER FUNCTION functest_B_2(int) VOLATILE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex 974af597cba76555
+@3d5555709eb96cf6 sql 42 top:47
+ALTER FUNCTION functest_B_3(int) COST 100;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex eb66cbc4ebd0c900
+@a471ad121972c4c4 sql 88 top:49
+CREATE FUNCTION functest_C_1(int) RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT $1 > 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 589fe0255b41e13d
+@5213ea13ccedbf4a sql 105 top:51
+CREATE FUNCTION functest_C_2(int) RETURNS bool LANGUAGE 'sql'
+       SECURITY DEFINER AS 'SELECT $1 = 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 198ca18338bb2015
+@c8795ea7501afef6 sql 105 top:53
+CREATE FUNCTION functest_C_3(int) RETURNS bool LANGUAGE 'sql'
+       SECURITY INVOKER AS 'SELECT $1 < 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 1f08f2440e2ecaa1
+@f0e0a7f6dd2cd63b sql 194 top:55
+SELECT proname, prosecdef FROM pg_proc
+       WHERE oid in ('functest_C_1'::regproc,
+                     'functest_C_2'::regproc,
+                     'functest_C_3'::regproc) ORDER BY proname;
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 3518d1f22bc2b6a3
+@d8ef4199616e1518 sql 43 top:56
+ALTER FUNCTION functest_C_1(int) IMMUTABLE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex fd44495a4a2e6814
+@b4bcadbb03a2e142 sql 50 top:57
+ALTER FUNCTION functest_C_2(int) SECURITY INVOKER;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex efbd0d8ca09111ec
+@24f69766077f1311 sql 50 top:58
+ALTER FUNCTION functest_C_3(int) SECURITY DEFINER;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex e0fc1b5919cf104f
+@5fa938018c1cf2e8 sql 90 top:60
+CREATE FUNCTION functest_E_1(int) RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT $1 > 100';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|89
+~lex 3149ebe63f83e1f3
+@bc3b74aaded25fd4 sql 15 nested:61
+SELECT $1 > 100
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex d2968125ac1148f3
+@84c38a40a81fb932 sql 100 top:62
+CREATE FUNCTION functest_E_2(int) RETURNS bool LANGUAGE 'sql'
+       LEAKPROOF AS 'SELECT $1 > 100';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 03bf33ef6d44786e
+@53237a7b40e60931 sql 151 top:64
+SELECT proname, proleakproof FROM pg_proc
+       WHERE oid in ('functest_E_1'::regproc,
+                     'functest_E_2'::regproc) ORDER BY proname;
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex 39705e75765a95e1
+@4b56eb0a54f152c9 sql 43 top:65
+ALTER FUNCTION functest_E_1(int) LEAKPROOF;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 620116b69da24b56
+@6cc08c1ca2adc611 sql 40 top:66
+ALTER FUNCTION functest_E_2(int) STABLE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|39
+~lex 62a191b2203350e5
+@3d7eb4f5508d53a9 sql 47 top:68
+ALTER FUNCTION functest_E_2(int) NOT LEAKPROOF;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 9b70c92ae213b434
+@e29dd6b3c64ba983 sql 62 top:70
+ALTER FUNCTION functest_E_1(int) OWNER TO regress_unpriv_user;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex 07070ba0c3da36ec
+@8a3862d81d3fdd65 sql 62 top:71
+ALTER FUNCTION functest_E_2(int) OWNER TO regress_unpriv_user;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex cd61fac09a55974e
+@6cde262bde7ecc05 sql 46 top:72
+SET SESSION AUTHORIZATION regress_unpriv_user;
+=ok
+~by pg
+~stmts SET|0|45
+~lex 735c5363223f535d
+@fb8e7626cf4428f1 sql 47 top:74
+ALTER FUNCTION functest_E_1(int) NOT LEAKPROOF;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|46
+~lex 3891e063e4358422
+@b5ab9984db3c3297 sql 43 top:75
+ALTER FUNCTION functest_E_2(int) LEAKPROOF;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 07c694558aebe715
+@7f763211fa33d84d sql 100 top:76
+CREATE FUNCTION functest_E_3(int) RETURNS bool LANGUAGE 'sql'
+       LEAKPROOF AS 'SELECT $1 < 200';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 34e6fb4ce05d3de5
+@f9bf5130c2eb760a sql 89 top:78
+CREATE FUNCTION functest_F_1(int) RETURNS bool LANGUAGE 'sql'
+       AS 'SELECT $1 > 50';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|88
+~lex ed30f3e4e3961238
+@904cc18818ca0ecb sql 14 nested:79
+SELECT $1 > 50
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 7f08f71e7880753e
+@af6f75e6dcb28618 sql 110 top:80
+CREATE FUNCTION functest_F_2(int) RETURNS bool LANGUAGE 'sql'
+       CALLED ON NULL INPUT AS 'SELECT $1 = 50';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 14aa0610170c4b60
+@e0dd35621ebe1432 sql 14 nested:81
+SELECT $1 = 50
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex ae228defafa6b68a
+@5bdc692cca1dae09 sql 116 top:82
+CREATE FUNCTION functest_F_3(int) RETURNS bool LANGUAGE 'sql'
+       RETURNS NULL ON NULL INPUT AS 'SELECT $1 < 50';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex f51b31e5bc08a8fe
+@c647c3b94247e35c sql 14 nested:83
+SELECT $1 < 50
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 486ce965fb543014
+@7bc85b91a720c54e sql 96 top:84
+CREATE FUNCTION functest_F_4(int) RETURNS bool LANGUAGE 'sql'
+       STRICT AS 'SELECT $1 = 50';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|95
+~lex 6dfc8629aa8c4cb6
+@0aec37b7a5ed566a sql 242 top:86
+SELECT proname, proisstrict FROM pg_proc
+       WHERE oid in ('functest_F_1'::regproc,
+                     'functest_F_2'::regproc,
+                     'functest_F_3'::regproc,
+                     'functest_F_4'::regproc) ORDER BY proname;
+=ok
+~by pg
+~stmts SELECT|0|241
+~lex 2f9bf30ad68fc55e
+@fbf282fdd12007e6 sql 43 top:87
+ALTER FUNCTION functest_F_1(int) IMMUTABLE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 03f4860dd548f76e
+@5aaea30ae3a0f117 sql 40 top:88
+ALTER FUNCTION functest_F_2(int) STRICT;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|39
+~lex ad58a868ddeb54f0
+@f5dbfb67babcf0b4 sql 54 top:89
+ALTER FUNCTION functest_F_3(int) CALLED ON NULL INPUT;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex fdd02d12116f8e2e
+@254618954551f598 sql 51 top:91
+SELECT pg_get_functiondef('functest_A_1'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 5fd0d33854d31bf6
+@8b1d39438b09aafc sql 51 top:92
+SELECT pg_get_functiondef('functest_B_3'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 0c27fd835d8604ca
+@206403f67a8d5647 sql 51 top:93
+SELECT pg_get_functiondef('functest_C_3'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex ca138d8b42bbe6b5
+@b1d27ab2d16d7701 sql 51 top:94
+SELECT pg_get_functiondef('functest_F_2'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f34c69d94bebb32a
+@9224ce14a1c8c779 sql 121 top:95
+CREATE FUNCTION functest_S_1(a text, b date) RETURNS boolean
+    LANGUAGE SQL
+    RETURN a = 'abcd' AND b > '2001-01-01';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|120
+~lex aed3ff83c9535f59
+@2219f1ea8ae9bb6b sql 72 top:96
+CREATE FUNCTION functest_S_2(a text[]) RETURNS int
+    RETURN a[1]::int;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|71
+~lex f56c2a06c9df29d4
+@807c896ad3caed4a sql 64 top:97
+CREATE FUNCTION functest_S_3() RETURNS boolean
+    RETURN false;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|63
+~lex b7b553a959b52a88
+@756fa0cd64b32b41 sql 98 top:98
+CREATE FUNCTION functest_S_3a() RETURNS boolean
+    BEGIN ATOMIC
+        ;;RETURN false;;
+    END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex 39c27adc2e10dba4
+@6ab957686202bc62 sql 152 top:99
+CREATE FUNCTION functest_S_10(a text, b date) RETURNS boolean
+    LANGUAGE SQL
+    BEGIN ATOMIC
+        SELECT a = 'abcd' AND b > '2001-01-01';
+    END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex 830e66aea66d5e7c
+@57b672ca5d6c6be3 sql 113 top:100
+CREATE FUNCTION functest_S_13() RETURNS boolean
+    BEGIN ATOMIC
+        SELECT 1;
+        SELECT false;
+    END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|112
+~lex 8df790285f690840
+@5db9661df09e3192 sql 31 top:101
+CREATE TABLE functest1 (i int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex e770dc2753c8bf9b
+@2446df7fa45df463 sql 144 top:102
+CREATE FUNCTION functest_S_16(a int, b int) RETURNS void
+    LANGUAGE SQL
+    BEGIN ATOMIC
+        INSERT INTO functest1 SELECT a + $2;
+    END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex cc557f4b2d1d7cc6
+@9729002ce2674733 sql 110 top:103
+CREATE FUNCTION functest_S_xxx(x int) RETURNS int
+    LANGUAGE SQL
+    AS $$ SELECT x * 2 $$
+    RETURN x * 3;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 7e7814edb023583a
+@e4832c605e9b3d13 sql 94 top:104
+CREATE FUNCTION functest_S_xx(x anyarray) RETURNS anyelement
+    LANGUAGE SQL
+    RETURN x[1];
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex ecd92f58233c1d8a
+@9d6d3a2ce9b07d93 sql 88 top:105
+CREATE FUNCTION functest_S_xx(x date) RETURNS boolean
+    LANGUAGE SQL
+    RETURN x > 1;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|87
+~lex 52169bb059fe4f2f
+@48cbd3b0468a8a90 sql 140 top:106
+CREATE FUNCTION functest_S_15(x int) RETURNS boolean
+LANGUAGE SQL
+BEGIN ATOMIC
+    select case when x % 2 = 0 then true else false end;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex 6105f489e74f8020
+@c461e7633e2552d0 sql 42 top:107
+SELECT functest_S_1('abcd', '2020-01-01');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 4af620a1dd9e9b37
+@6c11f00072582458 sql 42 top:108
+SELECT functest_S_2(ARRAY['1', '2', '3']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 519b592a1f011838
+@5b76f7e1d67ddc66 sql 22 top:109
+SELECT functest_S_3();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 1906206480a01621
+@94df7b36f51cf90d sql 43 top:110
+SELECT functest_S_10('abcd', '2020-01-01');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a644297ddd5102a2
+@a71f163bfc117cce sql 23 top:111
+SELECT functest_S_13();
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 92a922bb9bef5d7e
+@3b9572c2204d73ce sql 51 top:112
+SELECT pg_get_functiondef('functest_S_1'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 2c3ff6c96b447f08
+@2bcc2391887a7979 sql 51 top:113
+SELECT pg_get_functiondef('functest_S_2'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex c4b0c84ed22422c8
+@81a04c639b809ab0 sql 51 top:114
+SELECT pg_get_functiondef('functest_S_3'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 89132cb746b5f5ec
+@67598192908e2a20 sql 52 top:115
+SELECT pg_get_functiondef('functest_S_3a'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex f1a801c2f97ca130
+@7561a458228a4b9f sql 52 top:116
+SELECT pg_get_functiondef('functest_S_10'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0d1eb945a0fe0399
+@f6ab520b2e1394f5 sql 52 top:117
+SELECT pg_get_functiondef('functest_S_13'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 2726c9dc0c2d793e
+@c78f018a796a14d1 sql 52 top:118
+SELECT pg_get_functiondef('functest_S_15'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 70a76041536a3d35
+@d1d8e9a591edc4fd sql 52 top:119
+SELECT pg_get_functiondef('functest_S_16'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 9d9e4112eedc8135
+@cdff7f39e5619310 sql 29 top:120
+DROP TABLE functest1 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 1efdef05247b1d9b
+@eb2beded7cff07bb sql 109 top:121
+CREATE FUNCTION functest_out_point(OUT p point, x float8, y float8)
+LANGUAGE sql AS $$ select point(x,y); $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 07bacc1127ac4df2
+@7c5daad9eb4bf265 sql 20 nested:122
+ select point(x,y); 
+=ok
+~by pg
+~stmts SELECT|1|18
+~lex 41106184dfe1cc4f
+@8ed066b9f3348101 sql 33 top:123
+SELECT functest_out_point(11,22);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 6d67ce3fdd3cc956
+@6727aa4f4989d5c0 sql 109 top:125
+CREATE FUNCTION functest_out_point2(OUT p point, float8, y float8)
+LANGUAGE sql AS $$ select point($1,y); $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 3449bf9dffaad63e
+@cafdcf2e6abf316c sql 21 nested:126
+ select point($1,y); 
+=ok
+~by pg
+~stmts SELECT|1|19
+~lex a22aa985ebaf2b91
+@a9bb275a98c6d10b sql 34 top:127
+SELECT functest_out_point2(11,22);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 9586dd7b7a7b2432
+@879e8ea96b7b660d sql 108 top:129
+CREATE FUNCTION functest_out_point_sql(OUT p point, x float8, y float8)
+BEGIN ATOMIC SELECT point(x,y); END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 955ab0b3285202c2
+@3c7fa7054d62f2b3 sql 37 top:130
+SELECT functest_out_point_sql(11,22);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 4ffe4ac06ffe28d0
+@fa984e03b0196136 sql 61 top:131
+SELECT pg_get_functiondef('functest_out_point_sql'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex e22a7900e3044d53
+@6675e38b50f0cc9b sql 108 top:132
+CREATE FUNCTION functest_out_point2_sql(OUT p point, float8, y float8)
+BEGIN ATOMIC SELECT point($1,y); END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex 90c2c0bf89fc5013
+@e732a8bcf931f1b7 sql 38 top:133
+SELECT functest_out_point2_sql(11,22);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 88c86d4f50578ee7
+@497b803d34ceb615 sql 62 top:134
+SELECT pg_get_functiondef('functest_out_point2_sql'::regproc);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 22cd27d125317ce4
+@086e12a8311cab4e sql 109 top:135
+CREATE FUNCTION functest_out_error(OUT p point, x float8, y float8)
+LANGUAGE sql AS $$ select point(p,x); $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 7b15c9662eb56f94
+@0e6cf79b34f37b7a sql 20 nested:136
+ select point(p,x); 
+=ok
+~by pg
+~stmts SELECT|1|18
+~lex 332a168c1739f22b
+@0fc41ce751edaef7 sql 108 top:137
+CREATE FUNCTION functest_out_error_sql(OUT p point, x float8, y float8)
+BEGIN ATOMIC SELECT point(p,x); END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex daa0c8e7bc8eed2d
+@d4c79ebe9273daa5 sql 31 top:138
+CREATE TABLE functest3 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 8dca5fcad6d5d6ef
+@a7fdd6c0748e034a sql 38 top:139
+INSERT INTO functest3 VALUES (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex f510549e0049f4d3
+@dea0ebeed0be972f sql 50 top:140
+CREATE VIEW functestv3 AS SELECT * FROM functest3;
+=ok
+~by pg
+~stmts CREATE VIEW|0|49
+~lex 5ff141824ca92072
+@b2eb6f10dc3c6eeb sql 92 top:141
+CREATE FUNCTION functest_S_14() RETURNS bigint
+    RETURN (SELECT count(*) FROM functestv3);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|91
+~lex 67c1dd49d350703a
+@99fa3a18b5b9b51b sql 23 top:142
+SELECT functest_S_14();
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 559738251eebac2c
+@c3e299df0caec8df sql 29 top:143
+DROP TABLE functest3 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex c06b8c126bae62f1
+@c75119eb9edcc4d8 sql 31 top:144
+CREATE TEMP SEQUENCE mytempseq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|30
+~lex a72c894329c11179
+@6316f47ce9d611f4 sql 79 top:145
+CREATE FUNCTION functest_tempseq() RETURNS int
+    RETURN nextval('mytempseq');
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|78
+~lex 51a0bab32f571d32
+@b1ebcc3be88dd93d sql 13 top:146
+DISCARD TEMP;
+=ok
+~by pg
+~stmts DISCARD TEMP|0|12
+~lex 1375aa5bb2e43ec2
+@609ebbd083be08e2 sql 133 top:147
+CREATE FUNCTION functest_IS_1(a int, b int default 1, c text default 'foo')
+    RETURNS int
+    LANGUAGE SQL
+    AS 'SELECT $1 + $2';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|132
+~lex d0392addcaf2c336
+@2a4779ecbdd0e38c sql 14 nested:148
+SELECT $1 + $2
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex bfcccd4629698c1f
+@cb761c6529f03150 sql 110 top:149
+CREATE FUNCTION functest_IS_2(out a int, b int default 1)
+    RETURNS int
+    LANGUAGE SQL
+    AS 'SELECT $1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex f9134ef85edb6fc4
+@f2ef8ffcbdacbdce sql 9 nested:150
+SELECT $1
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 75cece29c310e301
+@a88dc4e9527c9f0f sql 110 top:151
+CREATE FUNCTION functest_IS_3(a int default 1, out b int)
+    RETURNS int
+    LANGUAGE SQL
+    AS 'SELECT $1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex d60cb0574b480add
+@b63e2ae73d77a88c sql 281 top:153
+SELECT routine_name, ordinal_position, parameter_name, parameter_default
+    FROM information_schema.parameters JOIN information_schema.routines USING (specific_schema, specific_name)
+    WHERE routine_schema = 'temp_func_test' AND routine_name ~ '^functest_is_'
+    ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|280
+~lex fb11edbeab9bdc56
+@c3003f5b777e9074 sql 51 nested:154
+SELECT * FROM pg_catalog.unnest($1) WITH ORDINALITY
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0c291dbe4d0da6cb a286aa86a6c49377
+@4639f2ff46846523 sql 84 top:155
+DROP FUNCTION functest_IS_1(int, int, text), functest_IS_2(int), functest_IS_3(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|83
+~lex cc9fe07f474d5461
+@1c587c5ab8fa0e30 sql 72 top:156
+CREATE FUNCTION functest_IS_4a() RETURNS int LANGUAGE SQL AS 'SELECT 1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|71
+~lex 4706cab40faed3d6
+@1cb70d7323c736ad sql 102 top:158
+CREATE FUNCTION functest_IS_4b(x int DEFAULT functest_IS_4a()) RETURNS int LANGUAGE SQL AS 'SELECT x';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex cecd39a622dc9e51
+@66f21d559636ff58 sql 8 nested:159
+SELECT x
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 41341c4a85823e05
+@2ef42296c06c793a sql 26 top:160
+CREATE SEQUENCE functest1;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|25
+~lex 4fe388c3346f2365
+@93741f2c635a899a sql 117 top:161
+CREATE FUNCTION functest_IS_5(x int DEFAULT nextval('functest1'))
+    RETURNS int
+    LANGUAGE SQL
+    AS 'SELECT x';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex 5f1105080bca8740
+@ea9711c8ba08f8fb sql 97 top:163
+CREATE FUNCTION functest_IS_6()
+    RETURNS int
+    LANGUAGE SQL
+    RETURN nextval('functest1');
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|96
+~lex 261b438a0a08a50d
+@2e7cd86a53ffa23f sql 38 top:164
+CREATE TABLE functest2 (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 0ff2919b3a2268d3
+@268ab0a6fc2b3fc1 sql 109 top:165
+CREATE FUNCTION functest_IS_7()
+    RETURNS int
+    LANGUAGE SQL
+    RETURN (SELECT count(a) FROM functest2);
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 80734dfcfa2cddc2
+@cbf3b8180b27293f sql 367 top:166
+SELECT r0.routine_name, r1.routine_name
+  FROM information_schema.routine_routine_usage rru
+       JOIN information_schema.routines r0 ON r0.specific_name = rru.specific_name
+       JOIN information_schema.routines r1 ON r1.specific_name = rru.routine_name
+  WHERE r0.routine_schema = 'temp_func_test' AND
+        r1.routine_schema = 'temp_func_test'
+  ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|366
+~lex 49aa84ffe6d6d9d3
+@63fb37751908d67f sql 140 top:167
+SELECT routine_name, sequence_name FROM information_schema.routine_sequence_usage
+  WHERE routine_schema = 'temp_func_test'
+  ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex cc9fac1d04de7c95
+@9e2ee577b07b2a30 sql 148 top:168
+SELECT routine_name, table_name, column_name FROM information_schema.routine_column_usage
+  WHERE routine_schema = 'temp_func_test'
+  ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 6ec19a8fb5a45937
+@1715482fcfdd784a sql 134 top:169
+SELECT routine_name, table_name FROM information_schema.routine_table_usage
+  WHERE routine_schema = 'temp_func_test'
+  ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 37ebc22832f56c2f
+@1a9f4997db5cc420 sql 37 top:170
+DROP FUNCTION functest_IS_4a CASCADE;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|36
+~lex e230596cecea021e
+@8cb4dbf480d0cc33 sql 32 top:171
+DROP SEQUENCE functest1 CASCADE;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|31
+~lex 562ecec0c3a7079c
+@f1b4d967a3d41c47 sql 29 top:172
+DROP TABLE functest2 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 6f1bba2695adab4d
+@cec9c709b7f1d7fe sql 101 top:173
+CREATE FUNCTION functest_B_2(bigint) RETURNS bool LANGUAGE 'sql'
+       IMMUTABLE AS 'SELECT $1 > 0';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex 0d7650f2ae3e9e13
+@234b27138c6e64ee sql 27 top:175
+DROP FUNCTION functest_b_1;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex 40a652267bdf4f36
+@ee4ee45b4544603e sql 27 top:177
+DROP FUNCTION functest_b_2;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|26
+~lex 08697e7879999973
+@fad321e74cd49683 sql 73 top:178
+CREATE FUNCTION functest1(a int) RETURNS int LANGUAGE SQL AS 'SELECT $1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|72
+~lex 03860c70a7be0acb
+@c78a269712ca0b00 sql 91 top:180
+CREATE OR REPLACE FUNCTION functest1(a int) RETURNS int LANGUAGE SQL WINDOW AS 'SELECT $1';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|90
+~lex 552ea52b9eb27be3
+@90eead2036f048e2 sql 73 top:181
+CREATE OR REPLACE PROCEDURE functest1(a int) LANGUAGE SQL AS 'SELECT $1';
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|72
+~lex 3691b3ff2fdb8a24
+@41c8680c0210384c sql 31 top:182
+DROP FUNCTION functest1(a int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex 583b88ef7f2c461b
+@802e66498d7edfef sql 112 top:183
+CREATE FUNCTION functest_srf0() RETURNS SETOF int
+LANGUAGE SQL
+AS $$ SELECT i FROM generate_series(1, 100) i $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 717da268700474c7
+@f4c586b0432a85e6 sql 41 nested:184
+ SELECT i FROM generate_series(1, 100) i 
+=ok
+~by pg
+~stmts SELECT|1|41
+~lex 470725e5d12bb849
+@02de803ca77cc6d7 sql 31 top:185
+SELECT functest_srf0() LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex f0c7b23fff4a059c
+@32d036e5d037ada7 sql 43 top:188
+INSERT INTO functest3 VALUES (1), (2), (3);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex d946c14fffaeeeb0
+@7056c4a7633a90fe sql 106 top:189
+CREATE FUNCTION functest_sri1() RETURNS SETOF int
+LANGUAGE SQL
+STABLE
+AS '
+    SELECT * FROM functest3;
+';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex 181109a1245f081c
+@fbccc5725d2c7484 sql 30 nested:190
+
+    SELECT * FROM functest3;
+
+=ok
+~by pg
+~stmts SELECT|5|28
+~lex 7836be8cb81e559b
+@2a90de2544be0c00 sql 30 top:191
+SELECT * FROM functest_sri1();
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 7e518da51827fb17
+@b9175b1bd1baa2d1 sql 59 top:193
+EXPLAIN (verbose, costs off) SELECT * FROM functest_sri1();
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex d0f54990fb306f28
+@c1dfc29b618f610d sql 116 top:195
+CREATE FUNCTION functest_sri2() RETURNS SETOF int
+LANGUAGE SQL
+STABLE
+BEGIN ATOMIC
+    SELECT * FROM functest3;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 7f0b0fd9c5adcead
+@a44c80ae09902e05 sql 30 top:196
+SELECT * FROM functest_sri2();
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex ac2496fc63c5f424
+@3a60e8b14dd1c080 sql 59 top:197
+EXPLAIN (verbose, costs off) SELECT * FROM functest_sri2();
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 0d2e4879edb65efe
+@1acf77d7d943b491 sql 81 top:199
+CREATE FUNCTION voidtest1(a int) RETURNS VOID LANGUAGE SQL AS
+$$ SELECT a + 1 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|80
+~lex faa11eb49b34cecd
+@4a463937cda86b28 sql 14 nested:200
+ SELECT a + 1 
+=ok
+~by pg
+~stmts SELECT|1|14
+~lex 4c7938bde514875e
+@5d10439381c8ef50 sql 21 top:201
+SELECT voidtest1(42);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex f83be756fa1ec830
+@a2f419d6af783c86 sql 99 top:204
+CREATE FUNCTION voidtest2(a int, b int) RETURNS VOID LANGUAGE SQL AS
+$$ SELECT voidtest1(a + b) $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|98
+~lex 8db3a2c12ef0ec34
+@4115aef0e36e242a sql 25 nested:205
+ SELECT voidtest1(a + b) 
+=ok
+~by pg
+~stmts SELECT|1|25
+~lex 03ba052ad715986a
+@6a01c2239dd7401d sql 24 top:206
+SELECT voidtest2(11,22);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e9f07f43d621b9db
+@f601b8cbd98b0578 sql 53 top:209
+EXPLAIN (verbose, costs off) SELECT voidtest2(11,22);
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 82b4a3345094b481
+@90d2fa2b5c064268 sql 36 top:212
+CREATE TEMP TABLE sometable(f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 217f506edcfacd5e
+@90522050ff36ed77 sql 104 top:213
+CREATE FUNCTION voidtest3(a int) RETURNS VOID LANGUAGE SQL AS
+$$ INSERT INTO sometable VALUES(a + 1) $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|103
+~lex 75cc755fbdb24e8f
+@76876877364ef06a sql 37 nested:214
+ INSERT INTO sometable VALUES(a + 1) 
+=ok
+~by pg
+~stmts INSERT|1|37
+~lex 40bebac2031f79e4
+@950552d46881725d sql 21 top:215
+SELECT voidtest3(17);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 5703c0b11032696f
+@b6dc815ed3f1fd38 sql 117 top:218
+CREATE FUNCTION voidtest4(a int) RETURNS VOID LANGUAGE SQL AS
+$$ INSERT INTO sometable VALUES(a - 1) RETURNING f1 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex ea29debfa19e20de
+@568b57b783f32812 sql 50 nested:219
+ INSERT INTO sometable VALUES(a - 1) RETURNING f1 
+=ok
+~by pg
+~stmts INSERT|1|50
+~lex 3b7f7d09950cc820
+@41bb9cedf782189c sql 21 top:220
+SELECT voidtest4(39);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex fdbaa9c447ca6e49
+@7a7ea457aa8d6fe5 sql 16 top:223
+TABLE sometable;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 89e3f1c6389a2cae
+@0b11f4c11c967cc3 sql 110 top:224
+CREATE FUNCTION voidtest5(a int) RETURNS SETOF VOID LANGUAGE SQL AS
+$$ SELECT generate_series(1, a) $$ STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 0b28c54bae160718
+@89d4f910874f6f1d sql 30 nested:225
+ SELECT generate_series(1, a) 
+=ok
+~by pg
+~stmts SELECT|1|30
+~lex 409d4df10c51c2d4
+@982ba069069c0d0b sql 27 top:226
+SELECT * FROM voidtest5(3);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex dc2beff94ceed3d1
+@73c7ae84b605d2ac sql 33 top:228
+SET check_function_bodies TO off;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 1b550a7ddd883890
+@dc364148f394319b sql 142 top:229
+CREATE FUNCTION create_and_insert() RETURNS VOID LANGUAGE sql AS $$
+  create table ddl_test (f1 int);
+  insert into ddl_test values (1.2);
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 38ee292733c7b4f6
+@01823d56c64a3aad sql 27 top:230
+SELECT create_and_insert();
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex abab27356784dee8
+@892d129a2cee3d04 sql 72 nested:231
+
+  create table ddl_test (f1 int);
+  insert into ddl_test values (1.2);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|33;INSERT|37|70
+~lex e701ee69280b8548
+@9ff7a53c84dbe5b3 sql 15 top:233
+TABLE ddl_test;
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 88e60b5d8adfaf38
+@f7de14359a8f261a sql 160 top:234
+CREATE FUNCTION alter_and_insert() RETURNS VOID LANGUAGE sql AS $$
+  alter table ddl_test alter column f1 type numeric;
+  insert into ddl_test values (1.2);
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 0a180c800aa1c58d
+@9dd4e6b06e05cb66 sql 26 top:235
+SELECT alter_and_insert();
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex f8983a190616d6d4
+@9a1397fade841e0a sql 91 nested:236
+
+  alter table ddl_test alter column f1 type numeric;
+  insert into ddl_test values (1.2);
+
+=ok
+~by pg
+~stmts ALTER TABLE|3|52;INSERT|56|89
+~lex 2eb6180453633525
+@818ac8b161e292bb sql 159 top:240
+CREATE FUNCTION double_append(anyarray, anyelement) RETURNS SETOF anyarray
+LANGUAGE SQL IMMUTABLE AS
+$$ SELECT array_append($1, $2) || array_append($1, $2) $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex 95a79e8bd4444437
+@12d8a7d31554ad19 sql 53 nested:241
+ SELECT array_append($1, $2) || array_append($1, $2) 
+=ok
+~by pg
+~stmts SELECT|1|53
+~lex 1fe401c8b613787f
+@ec1f6f33c1c7dfc6 sql 98 top:242
+SELECT double_append(array_append(ARRAY[q1], q2), q3)
+  FROM (VALUES(1,2,3), (4,5,6)) v(q1,q2,q3);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 27652f176edbc717
+@4096afdd3494d42a sql 163 top:244
+CREATE FUNCTION part_hashint4_error(value int4, seed int8) RETURNS int8
+LANGUAGE SQL STRICT IMMUTABLE PARALLEL SAFE AS
+$$ SELECT value + seed + random()::int/0 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex b144d55af5e652fc
+@5befee581685b4e8 sql 39 nested:245
+ SELECT value + seed + random()::int/0 
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex 8063d3c857369dc3
+@f09b8a6dbc97c28f sql 118 top:246
+CREATE OPERATOR CLASS part_test_int4_ops_bad FOR TYPE int4 USING hash AS
+  FUNCTION 2 part_hashint4_error(int4, int8);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|117
+~lex 0b16f41448215784
+@5f3f58f7b56c3fae sql 68 top:247
+CREATE TABLE pt(i int) PARTITION BY hash (i part_test_int4_ops_bad);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex c70d0fbfadcbd30d
+@18f5055d26506df7 sql 73 top:248
+CREATE TABLE p1 PARTITION OF pt FOR VALUES WITH (modulus 4, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex eefe0ab376818cc0
+@e4179f1b9300a30d sql 26 top:249
+INSERT INTO pt VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 015af1b7d6609475
+@0d63407b2d56fa5f sql 89 top:252
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS 'SELECT ''not an integer'';';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|88
+~lex 53b3881380d72c8e
+@8cbe51cd353ab760 sql 24 nested:253
+SELECT 'not an integer';
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 2c8f2cde76748332
+@98e53715a3616a3e sql 75 top:254
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS 'not even SQL';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|74
+~lex 96639e90bafe4633
+@4bcc2d1c3164e973 sql 12 nested:255
+not even SQL
+=err 42601 1 syntax error at or near "not"
+~by pg
+~lex 2ddf0c06c044bb60
+~src scanner_yyerror
+@20af3fbe1674cb61 sql 78 top:256
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS 'SELECT 1, 2, 3;';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|77
+~lex 86b82403ccd1268a
+@82cdf75333b01b67 sql 15 nested:257
+SELECT 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 98daf9c12c69b8d3
+@64ef445e65a94f29 sql 73 top:258
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS 'SELECT $2;';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|72
+~lex ed359cd93dba2310
+@a2798a84c6a72b8f sql 10 nested:259
+SELECT $2;
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex d13f5af781d80e1a
+@394f4ace8a98150c sql 69 top:260
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS 'a', 'b';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|68
+~lex 845a6e7f348f9f35
+@76adac74beacecde sql 63 top:261
+CREATE FUNCTION test1 (int) RETURNS int LANGUAGE SQL
+    AS '';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|62
+~lex c34b7bc9ce548b9b
+@34c6a818ecbb163d sql 75 top:264
+CREATE FUNCTION test1 (anyelement) RETURNS anyarray LANGUAGE SQL
+    AS '';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|74
+~lex 1e02fd9d0a71cd45
+@ee23d061a543b6a6 sql 16 top:265
+SELECT test1(0);
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 86a562dad960f314
+@593ee0cd4dbb20b4 sql 35 top:269
+DROP SCHEMA temp_func_test CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|34
+~lex 07a469270c33797a
+@ed2807bbc0e40944 sql 30 top:270
+DROP USER regress_unpriv_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex d2e5455119dd4e01

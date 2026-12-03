@@ -1,0 +1,45 @@
+#pgo v1 source=capture:isolation/insert-conflict-do-update-2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f5c40162077d1fed sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176360,176361}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 5d41543f5bbede2a
+@63ae0debd78492f4 sql 121 control connection top:2
+
+  CREATE TABLE upsert (key text not null, payload text);
+  CREATE UNIQUE INDEX ON upsert(lower(key)) INCLUDE (payload);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|56;CREATE INDEX|60|119
+~lex dadd4ef135f3f233
+@62cee1b3ca93d906 sql 22 control connection top:3
+
+  DROP TABLE upsert;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20
+~lex 3f385970b01e642e
+@4fde10f05d08d23f sql 170 s1 top:2
+INSERT INTO upsert(key, payload) VALUES('FooFoo', 'insert1') ON CONFLICT (lower(key)) DO UPDATE set key = EXCLUDED.key, payload = upsert.payload || ' updated by insert1';
+=ok
+~by pg
+~stmts INSERT|0|169
+~lex 5def91e4811d866b
+@ae5ad348b334898d sql 170 s2 top:2
+INSERT INTO upsert(key, payload) VALUES('FOOFOO', 'insert2') ON CONFLICT (lower(key)) DO UPDATE set key = EXCLUDED.key, payload = upsert.payload || ' updated by insert2';
+=ok
+~by pg
+~stmts INSERT|0|169
+~lex 30fa1095e94a4847
+@4cfa1f68dcd7639b sql 21 s2 top:3
+SELECT * FROM upsert;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 3503e26299ce52be

@@ -1,0 +1,223 @@
+#pgo v1 source=pg:doc/src/sgml/hstore.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2551c4250352e7ed sql 27 hstore.sgml:52
+SELECT 'a=>1,a=>2'::hstore;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex d2d97bcbcfa622e3
+@e57fbad27860f2ce sql 27 hstore.sgml:53
+hstore
+----------
+ "a"=>"1"
+=err 42601 1 syntax error at or near "hstore"
+~by pg
+~lex 2cf8e4aaf9a08713
+~src scanner_yyerror
+@ce83cb75470fe399 sql 32 hstore.sgml:713
+CREATE TABLE mytable (h hstore);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 9c4b2b60707f964f
+@096b350d77e53aa1 sql 42 hstore.sgml:714
+INSERT INTO mytable VALUES ('a=>b, c=>d');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 5c774494d17a8b83
+@4559ee984d10225f sql 27 hstore.sgml:715
+SELECT h['a'] FROM mytable;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex ada759903a916ef0
+@ba7ca83492915a65 sql 51 hstore.sgml:716
+h
+---
+ b
+(1 row)
+UPDATE mytable SET h['c'] = 'new';
+=err 42601 1 syntax error at or near "h"
+~by pg
+~lex 6ac606b829fb9b7f
+~src scanner_yyerror
+@de8e84a0922efceb sql 22 hstore.sgml:722
+SELECT h FROM mytable;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 9c47063bad46aa70
+@f126e610332eb83a sql 54 hstore.sgml:723
+h
+----------------------
+ "a"=>"b", "c"=>"new"
+(1 row)
+=err 42601 1 syntax error at or near "h"
+~by pg
+~lex 5cd9b16b08b76b20
+~src scanner_yyerror
+@e8fe49a820cb2043 sql 47 hstore.sgml:747
+CREATE INDEX hidx ON testhstore USING GIST (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex 3fff7200a58a4f1b
+@ce6947117a2a8d3e sql 46 hstore.sgml:749
+CREATE INDEX hidx ON testhstore USING GIN (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|45
+~lex 40425d698e23f60d
+@6de6a5c43e764e8d sql 74 hstore.sgml:765
+CREATE INDEX hidx ON testhstore USING GIST (h gist_hstore_ops(siglen=32));
+=ok
+~by pg
+~stmts CREATE INDEX|0|73
+~lex 6629a232d7dd23b4
+@7487eea6044bf56f sql 48 hstore.sgml:779
+CREATE INDEX hidx ON testhstore USING BTREE (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex f4e693ff7a2a46ad
+@5d09811ad8b04548 sql 47 hstore.sgml:781
+CREATE INDEX hidx ON testhstore USING HASH (h);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex 89dcdc832ea2fffe
+@e8d8eb59f4979f03 sql 28 hstore.sgml:791
+UPDATE tab SET h['c'] = '3';
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex b059f8992b7b7117
+@1e02dd552e7df256 sql 41 hstore.sgml:795
+UPDATE tab SET h = h || hstore('c', '3');
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 51f08ae820c7d26b
+@1f07a28f686207ca sql 67 hstore.sgml:800
+UPDATE tab SET h = h || hstore(ARRAY['q', 'w'], ARRAY['11', '12']);
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 1beb030a0bcac956
+@17e8f54d3a706e5f sql 35 hstore.sgml:807
+UPDATE tab SET h = delete(h, 'k1');
+=ok
+~by pg
+~stmts UPDATE|0|34
+~lex 098c20a93a2e8be5
+@a0156ecff401d096 sql 55 hstore.sgml:814
+CREATE TABLE test (col1 integer, col2 text, col3 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 1cbb02445ab8cd6c
+@62235db86ae13ab5 sql 44 hstore.sgml:815
+INSERT INTO test VALUES (123, 'foo', 'bar');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex e96b3902b962ec9c
+@f1bf152dd42ccc19 sql 32 hstore.sgml:817
+SELECT hstore(t) FROM test AS t;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex c1ad69b5738a4918
+@01c2b44e4d598032 sql 105 hstore.sgml:818
+hstore
+---------------------------------------------
+ "col1"=>"123", "col2"=>"foo", "col3"=>"bar"
+(1 row)
+=err 42601 1 syntax error at or near "hstore"
+~by pg
+~lex 7696e8be99cb8f06
+~src scanner_yyerror
+@6102918ead31d89c sql 104 hstore.sgml:830
+SELECT * FROM populate_record(null::test,
+                              '"col1"=>"456", "col2"=>"zzz"');
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 47e33b78c7ab5ec6
+@0ea251b16f14fac3 sql 62 hstore.sgml:832
+col1 | col2 | col3
+------+------+------
+  456 | zzz  |
+(1 row)
+=err 42601 1 syntax error at or near "col1"
+~by pg
+~lex b0fc7169668c3a30
+~src scanner_yyerror
+@073a52ee4a04de6b sql 67 hstore.sgml:845
+SELECT (r).* FROM (SELECT t #= '"col3"=>"baz"' AS r FROM test t) s;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex a6ff406e94a5ff1d
+@1d7f39f3543a07b5 sql 66 hstore.sgml:846
+col1 | col2 | col3
+------+------+------
+  123 | foo  | baz
+(1 row)
+=err 42601 1 syntax error at or near "col1"
+~by pg
+~lex 9c0f0baa7ca2ac32
+~src scanner_yyerror
+@34529c93613c4401 sql 46 hstore.sgml:867
+SELECT * FROM each('aaa=>bq, b=>NULL, ""=>1');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 117fb4ef4ba664a7
+@3d2bb02135e14402 sql 75 hstore.sgml:874
+CREATE TABLE stat AS SELECT (each(h)).key, (each(h)).value FROM testhstore;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|74
+~lex 61e044a8ddb68ec7
+@077a2d0228363d95 sql 117 hstore.sgml:881
+SELECT key, count(*) FROM
+  (SELECT (each(h)).key FROM testhstore) AS stat
+  GROUP BY key
+  ORDER BY count DESC, key;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 0e651d3f615a188b
+@162245d724f70fd8 sql 225 hstore.sgml:885
+key    | count
+-----------+-------
+ line      |   883
+ query     |   207
+ pos       |   203
+ node      |   202
+ space     |   197
+ status    |   195
+ public    |   194
+ title     |   190
+ org       |   189
+...................
+=err 42601 1 syntax error at or near "key"
+~by pg
+~lex 2caece0431c8d5f3
+~src scanner_yyerror
+@f88ac30fd65ad967 sql 49 hstore.sgml:918
+UPDATE tablename SET hstorecol = hstorecol || '';
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex 5d9e3ce522ce2670
+@480fed0746e38fbb sql 72 hstore.sgml:925
+ALTER TABLE tablename ALTER hstorecol TYPE hstore USING hstorecol || '';
+=ok
+~by pg
+~stmts ALTER TABLE|0|71
+~lex c34e7925d323810b

@@ -1,0 +1,90 @@
+#pgo v1 source=capture:isolation/insert-conflict-serializable
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2626867f42698694 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176391,176392}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex f5911a5aff00e448
+@2c7701fbfdc58274 sql 142 control connection top:2
+
+  CREATE TABLE ioc_a (key int PRIMARY KEY, val int);
+  CREATE TABLE ioc_b (key int PRIMARY KEY, val int);
+  INSERT INTO ioc_a VALUES (1, 0);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|52;CREATE TABLE|56|105;INSERT|109|140
+~lex d4e0b3a20b1e2df5
+@4c1f23ac439fc9e9 sql 28 control connection top:3
+
+  DROP TABLE ioc_a, ioc_b;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|26
+~lex e9c2412b33978993
+@0e96a5af0c40fc5f sql 39 s1 top:1
+
+  BEGIN ISOLATION LEVEL SERIALIZABLE;
+
+=ok
+~by pg
+~stmts BEGIN|3|37
+~lex bdc7cf55f9e64d3f
+@65c40bc58a83cca0 sql 62 s1 top:2
+INSERT INTO ioc_a VALUES (1, 99) ON CONFLICT (key) DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex d1639f3b663d6a5a
+@4761d2151f63ff4c sql 33 s1 top:3
+INSERT INTO ioc_b VALUES (1, 10);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 7275db836bf37739
+@b708841fe0cc0c6d sql 96 s1 top:10
+INSERT INTO ioc_a VALUES (1, 99) ON CONFLICT (key) DO UPDATE SET val = 99 WHERE ioc_a.val > 100;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 170e4c1ea8b35e7a
+@72fc126150e95153 sql 75 s1 top:14
+INSERT INTO ioc_a VALUES (1, 99) ON CONFLICT (key) DO SELECT RETURNING val;
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex ef6672fe7dec6291
+@cef9a5a490e6d05b sql 89 s1 top:18
+INSERT INTO ioc_a VALUES (1, 99) ON CONFLICT (key) DO SELECT FOR KEY SHARE RETURNING val;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 12eefa792120cd04
+@f58be15f3150bcfb sql 97 s1 top:22
+INSERT INTO ioc_a VALUES (1, 99) ON CONFLICT (key) DO SELECT WHERE ioc_a.val > 100 RETURNING val;
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex 822b4d712e2ab031
+@6f101b153ff17155 sql 27 s2 top:2
+SELECT count(*) FROM ioc_b;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex b19ea226da41ffba
+@bef72f034a29bf4f sql 32 s2 top:3
+DELETE FROM ioc_a WHERE key = 1;
+=ok
+~by pg
+~stmts DELETE|0|31
+~lex 9efb3eeec6cff2f2
+@90235e705ab4dda3 sql 39 s2 top:7
+UPDATE ioc_a SET val = 1 WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex 1ef7b4c2230abcd5

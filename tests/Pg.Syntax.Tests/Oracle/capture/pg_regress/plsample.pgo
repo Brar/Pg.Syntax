@@ -1,0 +1,111 @@
+#pgo v1 source=capture:pg_regress/plsample
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ced05dbe80acb33c sql 26 top:1
+CREATE EXTENSION plsample;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|25
+~lex a882c84d406a913b
+@6c297d10b79840c4 sql 406 nested:2
+/* src/test/modules/plsample/plsample--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION plsample_call_handler() RETURNS language_handler
+  AS '$libdir/plsample' LANGUAGE C;
+
+CREATE TRUSTED LANGUAGE plsample
+  HANDLER plsample_call_handler;
+
+ALTER LANGUAGE plsample OWNER TO postgres;
+
+COMMENT ON LANGUAGE plsample IS 'PL/Sample procedural language';
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|128|227;CREATE LANGUAGE|230|294;ALTER LANGUAGE|297|338;COMMENT|341|404
+~lex 3cceb45a2e1582db
+@0a9593b57685d66b sql 150 top:3
+CREATE FUNCTION plsample_result_text(a1 numeric, a2 text, a3 integer[])
+RETURNS TEXT
+AS $$
+  Example of source with text result.
+$$ LANGUAGE plsample;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|149
+~lex df103c2a968db34f
+@9f3f9c9385c14765 sql 54 top:4
+SELECT plsample_result_text(1.23, 'abc', '{4, 5, 6}');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 62d782eb78f42950
+@016a504f86a99919 sql 126 top:5
+CREATE FUNCTION plsample_result_void(a1 text[])
+RETURNS VOID
+AS $$
+  Example of source with void result.
+$$ LANGUAGE plsample;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex d4d67702e791093e
+@7560619611b6b67a sql 48 top:6
+SELECT plsample_result_void('{foo, bar, hoge}');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex c5f3184567d381ac
+@7d170ad09f44416b sql 190 top:7
+CREATE FUNCTION my_trigger_func() RETURNS trigger AS $$
+if TD_event == "INSERT"
+    return TD_NEW
+elseif TD_event == "UPDATE"
+    return TD_NEW
+else
+    return "OK"
+end
+$$ language plsample;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|189
+~lex ac34011e499dfece
+@45669d9912473c94 sql 54 top:8
+CREATE TABLE my_table (num integer, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 1702d34aa2f4c003
+@b25d486179bfa474 sql 122 top:9
+CREATE TRIGGER my_trigger_func BEFORE INSERT OR UPDATE ON my_table
+       FOR EACH ROW EXECUTE FUNCTION my_trigger_func();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|121
+~lex 0eaba1b926351967
+@5421c1015b5ba564 sql 123 top:10
+CREATE TRIGGER my_trigger_func2 AFTER INSERT OR UPDATE ON my_table
+       FOR EACH ROW EXECUTE FUNCTION my_trigger_func(8);
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|122
+~lex 526c25d6527bde8f
+@363d93f40130fab0 sql 60 top:11
+INSERT INTO my_table (num, description)
+VALUES (1, 'first');
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex c1dfb2b325a60060
+@44381af5fccef2bb sql 71 top:12
+UPDATE my_table
+SET description = 'first, modified once'
+WHERE num = 1;
+=ok
+~by pg
+~stmts UPDATE|0|70
+~lex c135c6a12c0392a6

@@ -1,0 +1,232 @@
+#pgo v1 source=capture:pg_regress/plpgsql_misc
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7b8fbe9471ea8cd8 sql 271 top:1
+do
+$$
+  declare procedure int;  -- check we still recognize non-keywords as vars
+  begin
+  create function test1() returns int
+    begin atomic
+      select 2 + 2;
+    end;
+  create or replace procedure test2(x int)
+    begin atomic
+      select x + 2;
+    end;
+  end
+$$;
+=ok
+~by pg
+~stmts DO|0|270
+~lex 466684c323e7ecad
+@4783f07e26e56ae9 sql 80 nested:3
+create function test1() returns int
+    begin atomic
+      select 2 + 2;
+    end
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|80
+~lex 525f77d0bf6a7e08
+@9f316c7f1e0fc68f sql 85 nested:4
+create or replace procedure test2(x int)
+    begin atomic
+      select x + 2;
+    end
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|85
+~lex bb6c9b09da250c6b
+@69ab6ddb6926f133 sql 75 top:7
+/* Get function's OID */
+SELECT 'test1'::pg_catalog.regproc::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|75
+~lex 6ef35104dbcf6c91
+@bd674da502d6a67d sql 76 top:8
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(236879)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex 080b075e784030f3
+@6f8a43e14c8244dd sql 75 top:9
+/* Get function's OID */
+SELECT 'test2'::pg_catalog.regproc::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|75
+~lex 246988c8ea35907b
+@d6148368c4f5247d sql 76 top:10
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(236880)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex cb54d8fa5088f327
+@5a229d5465bf386d sql 32 top:11
+create table misc_table(f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex fabfeb6b73872ae1
+@0d71aa25aec24700 sql 39 top:12
+do $$ declare x foo%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|38
+~lex 5e74022bf36d20fa
+@5d13f74f7dadd8eb sql 42 top:13
+do $$ declare x notice%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|41
+~lex 66dd4be64a0cf901
+@7c97dbd3c67c3819 sql 43 top:14
+do $$ declare x foo.bar%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|42
+~lex 858026b6b0b9d59e
+@7c6841c4eb711fef sql 47 top:15
+do $$ declare x foo.bar.baz%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|46
+~lex da30439911404ec0
+@2ae6487eca683b83 sql 50 top:16
+do $$ declare x public.foo.bar%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|49
+~lex 238c6b395dab7aea
+@b377cb15c3e74cb4 sql 57 top:17
+do $$ declare x public.misc_table.zed%type; begin end $$;
+=ok
+~by pg
+~stmts DO|0|56
+~lex 25e2bb34305c04e2
+@19c118dc37260140 sql 42 top:18
+do $$ declare x foo%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|41
+~lex 537d2c60132cf9b9
+@171fdbc727924b27 sql 45 top:19
+do $$ declare x notice%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|44
+~lex 4fc1c34970d2e6ed
+@526b85186c3b728c sql 46 top:20
+do $$ declare x foo.bar%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|45
+~lex 4a82d571be1425e2
+@782ff893155f9b79 sql 50 top:21
+do $$ declare x foo.bar.baz%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|49
+~lex 5e1a703f84c46c3c
+@7ac93be87dec648a sql 49 top:22
+do $$ declare x public.foo%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|48
+~lex e1506b478a0e478f
+@cf6b42a065b29645 sql 56 top:23
+do $$ declare x public.misc_table%rowtype; begin end $$;
+=ok
+~by pg
+~stmts DO|0|55
+~lex a4a4d2a0af00f0c8
+@3a5070e69af73719 sql 180 top:24
+do $$
+declare
+  execute int;
+  r record;
+begin
+  execute := 10;
+  raise notice 'execute = %', execute;
+  select 1 as strict into r;
+  raise notice 'r.strict = %', r.strict;
+end $$;
+=ok
+~by pg
+~stmts DO|0|179
+~lex ed15efd6e248630b
+@ec41dabd37509a8f assign1 13 nested:27
+execute := 10
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 4d227220bc709a04
+@c93d85f129c57570 expr 7 nested:28
+execute
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex c17514b47b9c0fa0
+@847cda539d671674 sql 18 nested:29
+select 1 as strict
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex a7971f8d3863b021
+@5483b8055d962dcc expr 8 nested:30
+r.strict
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 8f1e1994fdb1473d
+@1880056984eab2bb sql 159 top:35
+do $$ declare r record;
+begin
+  select 1 as x, 2 as foreach into r;
+  raise notice 'r.x = %', r.x;
+  raise notice 'r.foreach = %', r.foreach;  -- fails
+end $$;
+=ok
+~by pg
+~stmts DO|0|158
+~lex 49a014a3e5398d23
+@f0313f7580a65a0b sql 27 nested:37
+select 1 as x, 2 as foreach
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 5776e57c32a27c23
+@634ef81ddf7d2179 expr 3 nested:38
+r.x
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 139aeb0510d69940
+@383b244f6946d23e expr 9 nested:39
+r.foreach
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 0a6612b906647387
+@d160054974586b6b sql 160 top:43
+do $$ declare r record;
+begin
+  select 1 as x, 2 as foreach into r;
+  raise notice 'r.x = %', r.x;
+  raise notice 'r."foreach" = %', r."foreach";  -- ok
+end $$;
+=ok
+~by pg
+~stmts DO|0|159
+~lex 761c3313bce930cf
+@c55552fd097d047e expr 11 nested:47
+r."foreach"
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 11dbbf11fd9ff622

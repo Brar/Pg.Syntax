@@ -1,0 +1,636 @@
+#pgo v1 source=capture:pg_regress/random
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@afefb2acd3661e86 sql 108 top:1
+SELECT r, count(*)
+FROM (SELECT random() r FROM generate_series(1, 1000)) ss
+GROUP BY r HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex d090759986c427df
+@e26deb01190dca35 sql 241 top:2
+SELECT count(*) FILTER (WHERE r < 0 OR r >= 1) AS out_of_range,
+       (count(*) FILTER (WHERE r < 0.01)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 0.99)) > 0 AS has_large
+FROM (SELECT random() r FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 1cf7a96473066cc1
+@cb71eef6d9573d41 sql 488 top:3
+CREATE FUNCTION ks_test_uniform_random()
+RETURNS boolean AS
+$$
+DECLARE
+  n int := 1000;        -- Number of samples
+  c float8 := 1.94947;  -- Critical value for 99.9% confidence
+  ok boolean;
+BEGIN
+  ok := (
+    WITH samples AS (
+      SELECT random() r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  );
+  RETURN ok;
+END
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|487
+~lex 5cc8b636499cb84c
+@b6f2b3f8f2a682fa expr 4 nested:5
+1000
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 01e58baab99bcf39
+@bbf48d744c4347ad type 7 nested:6
+float8 
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex e7eb6febaa3a0865
+@127602b289a3b1ee expr 7 nested:7
+1.94947
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex f95e4b93603be798
+@a5ce79372aa0c2e6 assign1 248 nested:9
+ok := (
+    WITH samples AS (
+      SELECT random() r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  )
+=ok
+~by pg
+~stmts SELECT|0|248
+~lex ffa09b6249349a22
+@b4f945f526344e61 sql 113 top:10
+SELECT ks_test_uniform_random() OR
+       ks_test_uniform_random() OR
+       ks_test_uniform_random() AS uniform;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 274f61f31a17c5f9
+@c7f13eb6aaa1c8a5 sql 115 top:14
+SELECT r, count(*)
+FROM (SELECT random_normal() r FROM generate_series(1, 1000)) ss
+GROUP BY r HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 3bea9c818af40b8f
+@93d229f11974e96d sql 99 top:15
+SELECT r, count(*)
+FROM (SELECT random_normal(10, 0) r FROM generate_series(1, 100)) ss
+GROUP BY r;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 713331372c32c937
+@4947f38c2ef97b44 sql 100 top:16
+SELECT r, count(*)
+FROM (SELECT random_normal(-10, 0) r FROM generate_series(1, 100)) ss
+GROUP BY r;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex d18504525cd70d54
+@9c6ad4dc384716a7 sql 519 top:17
+CREATE FUNCTION ks_test_normal_random()
+RETURNS boolean AS
+$$
+DECLARE
+  n int := 1000;        -- Number of samples
+  c float8 := 1.94947;  -- Critical value for 99.9% confidence
+  ok boolean;
+BEGIN
+  ok := (
+    WITH samples AS (
+      SELECT random_normal() r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs((1+erf(r/sqrt(2)))/2 - i/n)) < c / sqrt(n)
+    FROM indexed_samples
+  );
+  RETURN ok;
+END
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|518
+~lex 573fe86e441b5290
+@6b2120d89822e1a9 assign1 280 nested:23
+ok := (
+    WITH samples AS (
+      SELECT random_normal() r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs((1+erf(r/sqrt(2)))/2 - i/n)) < c / sqrt(n)
+    FROM indexed_samples
+  )
+=ok
+~by pg
+~stmts SELECT|0|280
+~lex 4def092889073d6b
+@905c781f7e4a699f sql 118 top:24
+SELECT ks_test_normal_random() OR
+       ks_test_normal_random() OR
+       ks_test_normal_random() AS standard_normal;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 52966961cc3ef55d
+@ab8dcfd631ecc2aa sql 20 top:28
+SELECT random(1, 0);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex b102b4137e1d6dd2
+@6fc9df253b59dcbd sql 44 top:29
+SELECT random(1000000000001, 1000000000000);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 1b816b9876032509
+@affa8492ed3efe66 sql 26 top:30
+SELECT random(-2.0, -3.0);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 9e80f59a564567af
+@a322b77eb857fd15 sql 34 top:31
+SELECT random('NaN'::numeric, 10);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 0740318e066cba19
+@caa442b0fe10827e sql 34 top:32
+SELECT random('-Inf'::numeric, 0);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex b1508004a74fff7e
+@788303cf941767de sql 33 top:33
+SELECT random(0, 'NaN'::numeric);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex f3ef0947f4471170
+@5a070eceb9023772 sql 33 top:34
+SELECT random(0, 'Inf'::numeric);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 064f1d15bfbf8afb
+@2e65f297cc5149cc sql 24 top:35
+SELECT random(101, 101);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e55b66cc5ce66391
+@7762930498225996 sql 44 top:36
+SELECT random(1000000000001, 1000000000001);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex f20e9ac380030f23
+@edc8a711f1615f08 sql 26 top:37
+SELECT random(3.14, 3.14);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 27663ec082bf5409
+@7c63cfd2fcb4475f sql 137 top:38
+SELECT r, count(*)
+FROM (SELECT random(-2147483648, 2147483647) r
+      FROM generate_series(1, 1000)) ss
+GROUP BY r HAVING count(*) > 2;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex fbb47e306dff3788
+@1ac626225445e904 sql 162 top:39
+SELECT r, count(*)
+FROM (SELECT random_normal(-9223372036854775808, 9223372036854775807) r
+      FROM generate_series(1, 1000)) ss
+GROUP BY r HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 94e37be1b627fddb
+@654948898b067d72 sql 133 top:40
+SELECT r, count(*)
+FROM (SELECT random_normal(0, 1 - 1e-15) r
+      FROM generate_series(1, 1000)) ss
+GROUP BY r HAVING count(*) > 1;
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex a13ada0b20679b4e
+@065f74cfd7f5e735 sql 213 top:41
+SELECT (count(*) FILTER (WHERE r < -2104533975)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 2104533974)) > 0 AS has_large
+FROM (SELECT random(-2147483648, 2147483647) r FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 41f10bf2d5e7fdc2
+@6a7498968f60ed41 sql 295 top:42
+SELECT count(*) FILTER (WHERE r < -1500000000 OR r > 1500000000) AS out_of_range,
+       (count(*) FILTER (WHERE r < -1470000000)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 1470000000)) > 0 AS has_large
+FROM (SELECT random(-1500000000, 1500000000) r FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|294
+~lex 937730e276e2f056
+@a6e602676f9de499 sql 255 top:43
+SELECT (count(*) FILTER (WHERE r < -9038904596117680292)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 9038904596117680291)) > 0 AS has_large
+FROM (SELECT random(-9223372036854775808, 9223372036854775807) r
+      FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|254
+~lex 1a7cf9a56f2baace
+@3486d4da6c6373a5 sql 337 top:44
+SELECT count(*) FILTER (WHERE r < -1500000000000000 OR r > 1500000000000000) AS out_of_range,
+       (count(*) FILTER (WHERE r < -1470000000000000)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 1470000000000000)) > 0 AS has_large
+FROM (SELECT random(-1500000000000000, 1500000000000000) r
+      FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|336
+~lex 0742332247480cff
+@2b97681b11f15b5f sql 289 top:45
+SELECT count(*) FILTER (WHERE r < -1.5 OR r > 1.5) AS out_of_range,
+       (count(*) FILTER (WHERE r < -1.47)) > 0 AS has_small,
+       (count(*) FILTER (WHERE r > 1.47)) > 0 AS has_large
+FROM (SELECT random(-1.500000000000000, 1.500000000000000) r
+      FROM generate_series(1, 2000)) ss;
+=ok
+~by pg
+~stmts SELECT|0|288
+~lex 92cc61433e5024e8
+@35b240c758300c3d sql 106 top:46
+SELECT min(r), max(r), count(r) FROM (
+  SELECT DISTINCT random(-50, 49) r FROM generate_series(1, 2500));
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 2f805aec71e3f32a
+@b905d4a204133fc9 sql 127 top:47
+SELECT min(r), max(r), count(r) FROM (
+  SELECT DISTINCT random(123000000000, 123000000099) r
+  FROM generate_series(1, 2500));
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 99179db8f7b8d83b
+@927211e00185aec5 sql 109 top:48
+SELECT min(r), max(r), count(r) FROM (
+  SELECT DISTINCT random(-0.5, 0.49) r FROM generate_series(1, 2500));
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 2c4be2ebb53c9cbf
+@42e8b483d610b33d sql 522 top:49
+CREATE FUNCTION ks_test_uniform_random_int_in_range()
+RETURNS boolean AS
+$$
+DECLARE
+  n int := 1000;        -- Number of samples
+  c float8 := 1.94947;  -- Critical value for 99.9% confidence
+  ok boolean;
+BEGIN
+  ok := (
+    WITH samples AS (
+      SELECT random(0, 999999) / 1000000.0 r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  );
+  RETURN ok;
+END
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|521
+~lex f1df38cf5ef1bc8e
+@320b62a947e290a1 assign1 269 nested:55
+ok := (
+    WITH samples AS (
+      SELECT random(0, 999999) / 1000000.0 r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  )
+=ok
+~by pg
+~stmts SELECT|0|269
+~lex 3dc9565ae3588a77
+@ff5e2333ee42e4fc sql 156 top:56
+SELECT ks_test_uniform_random_int_in_range() OR
+       ks_test_uniform_random_int_in_range() OR
+       ks_test_uniform_random_int_in_range() AS uniform_int;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 59740b2fdeca3f39
+@04c71e1238029c75 sql 537 top:60
+CREATE FUNCTION ks_test_uniform_random_bigint_in_range()
+RETURNS boolean AS
+$$
+DECLARE
+  n int := 1000;        -- Number of samples
+  c float8 := 1.94947;  -- Critical value for 99.9% confidence
+  ok boolean;
+BEGIN
+  ok := (
+    WITH samples AS (
+      SELECT random(0, 999999999999) / 1000000000000.0 r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  );
+  RETURN ok;
+END
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|536
+~lex b7669ec4cb1bbfca
+@7cc62fbd606becb2 assign1 281 nested:66
+ok := (
+    WITH samples AS (
+      SELECT random(0, 999999999999) / 1000000000000.0 r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  )
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex 018c9823605d8b5c
+@de3b4b379c2e10d6 sql 168 top:67
+SELECT ks_test_uniform_random_bigint_in_range() OR
+       ks_test_uniform_random_bigint_in_range() OR
+       ks_test_uniform_random_bigint_in_range() AS uniform_bigint;
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex 33b5cad5eb3d9cf1
+@e5ea102df271e63d sql 516 top:71
+CREATE FUNCTION ks_test_uniform_random_numeric_in_range()
+RETURNS boolean AS
+$$
+DECLARE
+  n int := 1000;        -- Number of samples
+  c float8 := 1.94947;  -- Critical value for 99.9% confidence
+  ok boolean;
+BEGIN
+  ok := (
+    WITH samples AS (
+      SELECT random(0, 0.999999) r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  );
+  RETURN ok;
+END
+$$
+LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|515
+~lex b7803aebed5ce337
+@09881d48dffdf560 assign1 259 nested:77
+ok := (
+    WITH samples AS (
+      SELECT random(0, 0.999999) r FROM generate_series(1, n) ORDER BY 1
+    ), indexed_samples AS (
+      SELECT (row_number() OVER())-1.0 i, r FROM samples
+    )
+    SELECT max(abs(i/n-r)) < c / sqrt(n) FROM indexed_samples
+  )
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex ac8b390dca52c1f6
+@e3ceee1d96c7f8f9 sql 172 top:78
+SELECT ks_test_uniform_random_numeric_in_range() OR
+       ks_test_uniform_random_numeric_in_range() OR
+       ks_test_uniform_random_numeric_in_range() AS uniform_numeric;
+=ok
+~by pg
+~stmts SELECT|0|171
+~lex 2f52d68ab4acb96a
+@801d24af2f4c55e4 sql 20 top:82
+SELECT setseed(0.5);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 8020d86fb190dd2c
+@14a9c99b809c8ba3 sql 44 top:83
+SELECT random() FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 014cb3902ae8e23e
+@0b94692f10aa4eb5 sql 51 top:85
+SELECT random_normal() FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 4b6800f75b7b8fff
+@0f625b370a87885e sql 77 top:86
+SELECT random_normal(mean => 1, stddev => 0.1) r FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 040bf35fe6081773
+@05b57953b2237711 sql 48 top:87
+SELECT random(1, 6) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex d16bdc681befdc08
+@52157750ecf91684 sql 67 top:88
+SELECT random(-2147483648, 2147483647) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 17260775dac13019
+@cfbc800f907fc8ae sql 85 top:89
+SELECT random(-9223372036854775808, 9223372036854775807) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex bdc22be1ed00dc01
+@d8d83a35993dbd14 sql 55 top:90
+SELECT random(-1e30, 1e30) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 5b28e7f7a54a4991
+@1a7b38b36549668b sql 53 top:91
+SELECT random(-0.4, 0.4) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a991f283f9885368
+@ad65913f97641f48 sql 56 top:92
+SELECT random(0, 1 - 1e-30) FROM generate_series(1, 10);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex b20d32461ac4c7a8
+@17c08af57d248a2a sql 84 top:93
+SELECT n, random(0, trim_scale(abs(1 - 10.0^(-n)))) FROM generate_series(-20, 20) n;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 1c29f2985c4a2ddd
+@73639147aa45a2ce sql 83 top:94
+SELECT random('1979-02-08'::date,'2025-07-03'::date) AS random_date_multiple_years;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 4dc628dcc0539170
+@8990e5e4e2cbc7b4 sql 91 top:95
+SELECT random('4714-11-24 BC'::date,'5874897-12-31 AD'::date) AS random_date_maximum_range;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 540fb7e87d78264c
+@9323f23bc11d01fe sql 80 top:96
+SELECT random('1979-02-08'::date,'1979-02-08'::date) AS random_date_empty_range;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 58ed1d3170f03ada
+@51fe445a2e6a796e sql 54 top:97
+SELECT random('2024-12-31'::date, '2024-01-01'::date);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 4298ecbdc965ca38
+@60bd8ce59632b781 sql 53 top:98
+SELECT random('-infinity'::date, '2024-01-01'::date);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 417a2977d6eaf175
+@927d39b4bb2f6396 sql 52 top:99
+SELECT random('2024-12-31'::date, 'infinity'::date);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 87696c134313b300
+@11156c1022873c77 sql 98 top:100
+SELECT random('1979-02-08'::timestamp,'2025-07-03'::timestamp) AS random_timestamp_multiple_years;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 69d1f6b07583a496
+@7265c51053ace259 sql 118 top:101
+SELECT random('4714-11-24 BC'::timestamp,'294276-12-31 23:59:59.999999'::timestamp) AS random_timestamp_maximum_range;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 3a8f2f901b2da8be
+@ad11e92f966f1cbc sql 119 top:102
+SELECT random('2024-07-01 12:00:00.000001'::timestamp, '2024-07-01 12:00:00.999999'::timestamp) AS random_narrow_range;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 5048f01a9b56bb37
+@613e1a858d4d90e9 sql 95 top:103
+SELECT random('1979-02-08'::timestamp,'1979-02-08'::timestamp) AS random_timestamp_empty_range;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 1a5689670261e2ba
+@d6a416afe84d40f1 sql 64 top:104
+SELECT random('2024-12-31'::timestamp, '2024-01-01'::timestamp);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 20de2e46631fc7cd
+@05c37e752acacb99 sql 63 top:105
+SELECT random('-infinity'::timestamp, '2024-01-01'::timestamp);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 9932d5e5d4bd0ab3
+@a1ee3c9f4feaa019 sql 62 top:106
+SELECT random('2024-12-31'::timestamp, 'infinity'::timestamp);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 817fbb71660748d3
+@dbb25422d14b43ca sql 112 top:107
+SELECT random('1979-02-08 +01'::timestamptz,'2025-07-03 +02'::timestamptz) AS random_timestamptz_multiple_years;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex eeafb9331546896a
+@03d3ea3b944f4662 sql 132 top:108
+SELECT random('4714-11-24 BC +00'::timestamptz,'294276-12-31 23:59:59.999999 +00'::timestamptz) AS random_timestamptz_maximum_range;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex c8fd9aa5b69962e4
+@2e24c6148c7c26bf sql 143 top:109
+SELECT random('2024-07-01 12:00:00.000001 +04'::timestamptz, '2024-07-01 12:00:00.999999 +04'::timestamptz) AS random_timestamptz_narrow_range;
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 37b8f9eb42ad02bf
+@3bbaee7de9e53183 sql 109 top:110
+SELECT random('1979-02-08 +05'::timestamptz,'1979-02-08 +05'::timestamptz) AS random_timestamptz_empty_range;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex b781730447f29d87
+@2e1685733e215759 sql 76 top:111
+SELECT random('2024-01-01 +06'::timestamptz, '2024-01-01 +07'::timestamptz);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex d5d3383661f0668d
+@59c75a45f2c0494a sql 71 top:112
+SELECT random('-infinity'::timestamptz, '2024-01-01 +07'::timestamptz);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d7d9c419fa937745
+@2c0fd41951322a90 sql 70 top:113
+SELECT random('2024-01-01 +06'::timestamptz, 'infinity'::timestamptz);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 0c22d50dbfe1e007

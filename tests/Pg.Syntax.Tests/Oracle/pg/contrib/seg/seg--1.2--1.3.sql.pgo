@@ -1,0 +1,81 @@
+#pgo v1 source=pg:contrib/seg/seg--1.2--1.3.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c32450511a08af35 sql 1367 seg--1.2--1.3.sql:15
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.gseg_compress(internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i';
+
+UPDATE pg_catalog.pg_depend
+SET deptype = 'a'
+WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+  AND objid =
+    (SELECT objid
+     FROM pg_catalog.pg_depend
+     WHERE classid = 'pg_catalog.pg_amproc'::pg_catalog.regclass
+       AND refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+       AND (refobjid = (my_schema || '.gseg_decompress(internal)')::pg_catalog.regprocedure))
+  AND refclassid = 'pg_catalog.pg_opclass'::pg_catalog.regclass
+  AND deptype = 'i';
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1366
+~lex 9ed81f7267f60ed7
+@08bf30adf79fb0e6 sql 68 seg--1.2--1.3.sql:52
+ALTER OPERATOR FAMILY gist_seg_ops USING gist drop function 3 (seg);
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|0|67
+~lex 6c8c11bd5ec3a65f
+@8574342b6a519f53 sql 69 seg--1.2--1.3.sql:53
+ALTER EXTENSION seg DROP function gseg_compress(pg_catalog.internal);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|68
+~lex 3e01d552db12ef17
+@a88af1072a4ae850 sql 49 seg--1.2--1.3.sql:54
+DROP function gseg_compress(pg_catalog.internal);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|48
+~lex 38336634e4d3201e
+@2ab99be647bd1093 sql 68 seg--1.2--1.3.sql:56
+ALTER OPERATOR FAMILY gist_seg_ops USING gist drop function 4 (seg);
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|0|67
+~lex 94d7b8994725443b
+@587725fa0083e126 sql 71 seg--1.2--1.3.sql:57
+ALTER EXTENSION seg DROP function gseg_decompress(pg_catalog.internal);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|70
+~lex d392845facfaa8a5
+@e973e9a6f6fb9945 sql 51 seg--1.2--1.3.sql:58
+DROP function gseg_decompress(pg_catalog.internal);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|50
+~lex d5069038a06c6f64

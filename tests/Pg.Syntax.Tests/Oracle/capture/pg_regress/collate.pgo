@@ -1,0 +1,969 @@
+#pgo v1 source=capture:pg_regress/collate
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f992eb248c3be6cb sql 681 top:1
+/*
+ * This test is intended to pass on all platforms supported by Postgres.
+ * We can therefore only assume that the default, C, and POSIX collations
+ * are available --- and since the regression tests are often run in a
+ * C-locale database, these may well all have the same behavior.  But
+ * fortunately, the system doesn't know that and will treat them as
+ * incompatible collations.  It is therefore at least possible to test
+ * parser behaviors such as collation conflict resolution.  This test will,
+ * however, be more revealing when run in a database with non-C locale,
+ * since any departure from C sorting behavior will show as a failure.
+ */
+CREATE SCHEMA collate_tests;
+=ok
+~by pg
+~stmts CREATE SCHEMA|653|680
+~lex 39f20b28ea8bd7ac
+@a5f01f8c26b69506 sql 74 top:3
+CREATE TABLE collate_test1 (
+    a int,
+    b text COLLATE "C" NOT NULL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex c6257348d376c949
+@1e169b802b52a168 sql 532 top:5
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185328';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 17746d93cbfc7343
+@db0bed1fb6e5aadb sql 634 top:6
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185328' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex d56facbbb52cd115
+@83481729b1c1133e sql 306 top:7
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185328' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex d083a45af1655f5b
+@bb1fd669b8701556 sql 403 top:8
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185328')
+                     UNION ALL VALUES ('185328'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 64fc6abe21a0a4eb
+@608452dfa677fad1 sql 580 top:9
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185328' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex a6d5a62561e6a1bc
+@589109479e88c8f0 sql 429 top:10
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185328'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex e79bae9cecbeca99
+@eb542d26fc3bc36e sql 1293 top:11
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185328' and pg_catalog.pg_relation_is_publishable('185328')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185328'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185328')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185328' OR pr.prrelid = pg_catalog.pg_partition_root('185328')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex ef6c28fccdd097a6
+@46da4f08f9ace08b sql 267 top:12
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185328' OR pr.prrelid = pg_catalog.pg_partition_root('185328'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 146648be075f848c
+@2ce43c0be07889ab sql 237 top:13
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185328'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 9e0a57df1f4a8bf5
+@2cdcf1cb88111ce7 sql 350 top:14
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185328'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex dcb08ed6458792a0
+@8b6013e5aba996fb sql 69 top:15
+CREATE TABLE collate_test_fail (
+    a int COLLATE "C",
+    b text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 6d21785a38155dba
+@11df24ac51f5e2e0 sql 532 top:18
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '185416';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex a5d2f60690b42897
+@a33e64d0a7c0e6f7 sql 634 top:19
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '185416' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 307e802fd1b4ebdb
+@4e387af22805d7f7 sql 306 top:20
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '185416' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 25274264bbe6a0e6
+@54dc4a9567b8fc0f sql 403 top:21
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('185416')
+                     UNION ALL VALUES ('185416'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 6871f210fe04505d
+@ca1337787035330f sql 580 top:22
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '185416' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 4ab161fc3cfde125
+@1a00a66f7d308030 sql 429 top:23
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '185416'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 27457fd762ce2d6f
+@2b732fd34cb75317 sql 1293 top:24
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='185416' and pg_catalog.pg_relation_is_publishable('185416')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '185416'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('185416')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '185416' OR pr.prrelid = pg_catalog.pg_partition_root('185416')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex a88bd56bb85c5047
+@d51e64025c727a0d sql 267 top:25
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '185416' OR pr.prrelid = pg_catalog.pg_partition_root('185416'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 88b5cc57b3ce8eb8
+@e5fa960e8e311247 sql 237 top:26
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '185416'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 74cf0d23264a952f
+@40bff38196bb0637 sql 350 top:27
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '185416'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex eaeaf99aae19acce
+@05968520431aec02 sql 69 top:28
+CREATE TABLE collate_test2 (
+    a int,
+    b text COLLATE "POSIX"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex e71423a7da17550d
+@ad69240010f2403b sql 80 top:29
+INSERT INTO collate_test1 VALUES (1, 'abc'), (2, 'Abc'), (3, 'bbc'), (4, 'ABD');
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 06717857e59c5c8b
+@22291b9ecbcc9a7b sql 57 top:31
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'abc';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 44f30851e35511c7
+@d82fd28e62e41fc2 sql 57 top:32
+SELECT * FROM collate_test1 WHERE b >= 'abc' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex df7b899ef0d3c1d1
+@f57ffb822af811ca sql 69 top:33
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'abc' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 2dd177f754acedc1
+@011aeff5fa6cd00e sql 73 top:34
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc' COLLATE "POSIX";
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 751d28ad7be3bc09
+@3a9982c5ffbe5602 sql 51 top:35
+CREATE DOMAIN testdomain_p AS text COLLATE "POSIX";
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|50
+~lex 114500a2bef65c5e
+@fc653b79de89e418 sql 50 top:36
+CREATE DOMAIN testdomain_i AS int COLLATE "POSIX";
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|49
+~lex b18f257e88279cfe
+@11118797c72eeea8 sql 61 top:37
+CREATE TABLE collate_test4 (
+    a int,
+    b testdomain_p
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 6d98c866af2df38d
+@b570fed57c97c3a1 sql 73 top:40
+CREATE TABLE collate_test5 (
+    a int,
+    b testdomain_p COLLATE "C"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 8a2d3cbe11d357e8
+@9362ff54885cc739 sql 55 top:48
+SELECT 'bbc' COLLATE "C" > 'Abc' COLLATE "C" AS "true";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a7d339faef64686c
+@e3081269e5e4ed76 sql 64 top:49
+SELECT 'bbc' COLLATE "POSIX" < 'Abc' COLLATE "POSIX" AS "false";
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex dcdad3b630f33752
+@e36d382210a412e7 sql 94 top:50
+CREATE TABLE collate_test10 (
+    a int,
+    x text COLLATE "C",
+    y text COLLATE "POSIX"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 7e36b26c8cf07f2c
+@6f7a158e96dfae7a sql 82 top:55
+CREATE VIEW collview1 AS SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc';
+=ok
+~by pg
+~stmts CREATE VIEW|0|81
+~lex 6847f77cb55a5be5
+@a5eb1230835de129 sql 87 top:57
+CREATE VIEW collview3 AS SELECT a, lower((x || x) COLLATE "POSIX") FROM collate_test10;
+=ok
+~by pg
+~stmts CREATE VIEW|0|86
+~lex 7696589d65deaff3
+@5586bf26f24e174b sql 56 top:74
+SELECT a, b::testdomain_p FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex a8294707d1f5d67d
+@c6f8614be83946d3 sql 72 top:80
+SELECT string_agg(x COLLATE "C", y COLLATE "POSIX") FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 7e44a00d6de03dbf
+@9c127ea954ab73b2 sql 79 top:81
+SELECT array_agg(x COLLATE "C" ORDER BY y COLLATE "POSIX") FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex b3ada477502869cb
+@f7c034e5a8ff8f0e sql 82 top:82
+SELECT array_agg(a ORDER BY x COLLATE "C", y COLLATE "POSIX") FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 6f834e58f45e22a9
+@53298cbe2209c60f sql 54 top:83
+SELECT array_agg(a ORDER BY x||y) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex e97b9871bdbb1d3e
+@ad21f171b1aee6a5 sql 107 top:86
+SELECT a, b FROM collate_test2 WHERE a < 4 INTERSECT SELECT a, b FROM collate_test2 WHERE a > 1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex e29d1bc0a213d245
+@6875361c47d92d08 sql 92 top:87
+SELECT a, b FROM collate_test2 EXCEPT SELECT a, b FROM collate_test2 WHERE a < 2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex ba46c1fbce39e61e
+@9c238b768ad15a9b sql 83 top:88
+SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 651fb6ef4acc7644
+@9b99eed51df924eb sql 72 top:89
+SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test2;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fbd6d3433d257d74
+@baedf967dd7b5dce sql 79 top:90
+SELECT a, b FROM collate_test1 UNION SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex d510ac9dd931787c
+@681159926cf3c40c sql 91 top:91
+SELECT a, b COLLATE "C" FROM collate_test1 UNION SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 02ffb39e6d74cde3
+@6623005a335c7c17 sql 83 top:92
+SELECT a, b FROM collate_test1 INTERSECT SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex a23a3afe323a2e1e
+@607aea376975a7c8 sql 80 top:93
+SELECT a, b FROM collate_test1 EXCEPT SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 7aafdddae7ab9b48
+@8dfd258c6ad57f08 sql 95 top:94
+CREATE TABLE test_u AS SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test2;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|94
+~lex 97405982ba5a9ed4
+@c119516a69a10410 sql 179 top:98
+WITH RECURSIVE foo(x) AS
+   (SELECT x FROM (VALUES('a' COLLATE "C"),('b')) t(x)
+   UNION ALL
+   SELECT (x || 'c') COLLATE "POSIX" FROM foo WHERE length(x) < 10)
+SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex dc905979b9b8083e
+@2139f57bf37ddd6d sql 83 top:99
+SELECT a, b, a < b as lt FROM
+  (VALUES ('a', 'B'), ('A', 'b' COLLATE "C")) v(a,b);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex e7a40d4ebf8ad438
+@c9b39bb7e0053e4c sql 83 top:100
+SELECT * FROM collate_test10 WHERE (x, y) NOT IN (SELECT y, x FROM collate_test10);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex a12cd3819c8393be 7747340c44a25421
+@c28015ce8219d5f6 sql 111 top:101
+SELECT * FROM collate_test10 WHERE (x COLLATE "POSIX", y COLLATE "C") NOT IN (SELECT y, x FROM collate_test10);
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 3fc2435bbfbbef7c 12f1136ee76444ca
+@0792cd8846bd6209 sql 111 top:102
+SELECT * FROM collate_test10 WHERE (x, y) NOT IN (SELECT y COLLATE "C", x COLLATE "POSIX" FROM collate_test10);
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex ef67629be3097efd 5a69eb620be61c01
+@22b6e4b21d72b139 sql 80 top:106
+CREATE FUNCTION vc (text) RETURNS text LANGUAGE sql
+    AS 'select $1::varchar';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|79
+~lex f46a60b2b08707cb
+@2503bc27adb0b801 sql 18 nested:107
+select $1::varchar
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 2419d4eef8cefd05
+@ebca0065201b04de sql 49 top:108
+SELECT a, b FROM collate_test1 ORDER BY a, vc(b);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex c7f2f55a86056b8e
+@f905dd329922d7d1 sql 69 top:119
+CREATE INDEX collate_test1_idx2 ON collate_test1 (b COLLATE "POSIX");
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 6189b3ffc7025102
+@4352c702f230e9ef sql 71 top:120
+CREATE INDEX collate_test1_idx3 ON collate_test1 ((b COLLATE "POSIX"));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex dc2d36c00ccdb8f0
+@350c683fc7119ef9 sql 69 top:122
+CREATE INDEX collate_test1_idx5 ON collate_test1 (a COLLATE "POSIX");
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex b452e1e4db7cbd09
+@e55af8347b7bb52b sql 71 top:123
+CREATE INDEX collate_test1_idx6 ON collate_test1 ((a COLLATE "POSIX"));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex 9f9867a352342f82
+@2de52329d3060bdb sql 24 top:125
+SET enable_seqscan TO 0;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 130007774e40d744
+@862d9fb26b468274 sql 25 top:126
+SET enable_hashjoin TO 0;
+=ok
+~by pg
+~stmts SET|0|24
+~lex d847b801bc6196a3
+@48863c76c436e9ec sql 25 top:127
+SET enable_nestloop TO 0;
+=ok
+~by pg
+~stmts SET|0|24
+~lex b48e6b434e7f3661
+@1e85a7fe1304d0ed sql 62 top:128
+CREATE TABLE collate_test20 (f1 text COLLATE "C" PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 79df46cf803c71ab
+@1b6f0e6978534be3 sql 51 top:129
+INSERT INTO collate_test20 VALUES ('foo'), ('bar');
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 9697610d59531aaf
+@65feda7ed6e9ea31 sql 80 top:130
+CREATE TABLE collate_test21 (f2 text COLLATE "POSIX" REFERENCES collate_test20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 65ba69e45e8447ae
+@2042150091fdc5cd sql 51 top:131
+INSERT INTO collate_test21 VALUES ('foo'), ('bar');
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 4daf8995fb8bbaec
+@7e1103fea575ac72 sql 42 top:132
+INSERT INTO collate_test21 VALUES ('baz');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 0cc0e6f0c8dbb457
+@d229d44aec533351 sql 54 top:133
+CREATE TABLE collate_test22 (f2 text COLLATE "POSIX");
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 9bbe896e046276dd
+@2c6ff7039f29584e sql 60 top:134
+INSERT INTO collate_test22 VALUES ('foo'), ('bar'), ('baz');
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 72b73bbaab168c87
+@9baa1d140be3036e sql 74 top:135
+ALTER TABLE collate_test22 ADD FOREIGN KEY (f2) REFERENCES collate_test20;
+=ok
+~by pg
+~stmts ALTER TABLE|0|73
+~lex 5a8d24c230521f2d
+@2d2e53c0122c14ef sql 235 nested:136
+SELECT fk."f2" FROM ONLY "collate_tests"."collate_test22" fk LEFT OUTER JOIN ONLY "collate_tests"."collate_test20" pk ON ( pk."f1" OPERATOR(pg_catalog.=) fk."f2" COLLATE "pg_catalog"."C") WHERE pk."f1" IS NULL AND (fk."f2" IS NOT NULL)
+=ok
+~by pg
+~stmts SELECT|0|235
+~lex 46526d9cb6f898c8
+@0a20960bac008eae sql 44 top:137
+DELETE FROM collate_test22 WHERE f2 = 'baz';
+=ok
+~by pg
+~stmts DELETE|0|43
+~lex f75689a24cf19e24
+@2f24155fa208af47 sql 65 top:143
+EXPLAIN (COSTS OFF)
+  SELECT * FROM collate_test10 ORDER BY x, y;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex ea3b16ad60aea713
+@74db89b7816078b2 sql 98 top:144
+EXPLAIN (COSTS OFF)
+  SELECT * FROM collate_test10 ORDER BY x DESC, y COLLATE "C" ASC NULLS FIRST;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex b39f253709840b2b 244c6a11bf4a5f2b
+@ac85ef9701565039 sql 64 top:145
+CREATE COLLATION builtin_c ( PROVIDER = builtin, LOCALE = "C" );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|63
+~lex bf9403e7743c5926
+@cfe98d224c416854 sql 57 top:146
+SELECT b FROM collate_test1 ORDER BY b COLLATE builtin_c;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex fc90189783f0b9de
+@dae60d03fde8b72e sql 49 top:147
+CREATE COLLATION builtin2 ( PROVIDER = builtin );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|48
+~lex ba8a8ab21fe84331
+@519811231b6f1e4d sql 67 top:148
+CREATE COLLATION builtin2 ( PROVIDER = builtin, LOCALE = "en_US" );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|66
+~lex 03dade6b49f4aff0
+@0afd33df72ea326a sql 83 top:149
+CREATE COLLATION builtin2 ( PROVIDER = builtin, LC_CTYPE = "C", LC_COLLATE = "C" );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|82
+~lex 97cb1cb991db77c6
+@f556b67dff4ca874 sql 34 top:150
+CREATE COLLATION mycoll1 FROM "C";
+=ok
+~by pg
+~stmts CREATE COLLATION|0|33
+~lex 34d5ac31f7923341
+@df80a965660eeb1f sql 70 top:151
+CREATE COLLATION mycoll2 ( LC_COLLATE = "POSIX", LC_CTYPE = "POSIX" );
+=ok
+~by pg
+~stmts CREATE COLLATION|0|69
+~lex dd370537cbb7b94e
+@2c0918c381ebc2c9 sql 40 top:152
+CREATE COLLATION mycoll3 FROM "default";
+=ok
+~by pg
+~stmts CREATE COLLATION|0|39
+~lex bde2f2398f170bd2
+@6181ed9353231d62 sql 23 top:153
+DROP COLLATION mycoll1;
+=ok
+~by pg
+~stmts DROP COLLATION|0|22
+~lex 9adbbb49e9e18cc7
+@c8380f2fef4a9e11 sql 54 top:154
+CREATE TABLE collate_test23 (f1 text collate mycoll2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 7e9adacea4cb7eec
+@5d756bb5b4e4b558 sql 23 top:155
+DROP COLLATION mycoll2;
+=ok
+~by pg
+~stmts DROP COLLATION|0|22
+~lex 2cbb4be2a38bd47c
+@b0a7dd4e71a7854b sql 74 top:156
+CREATE COLLATION case_coll ("Lc_Collate" = "POSIX", "Lc_Ctype" = "POSIX");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|73
+~lex 4dd51b0bcc9470ee
+@56b398a2c5f3c318 sql 43 top:157
+CREATE TEMP TABLE vctable (f1 varchar(25));
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 3d141d249587d5a4
+@93acf0e51b5889d4 sql 47 top:158
+INSERT INTO vctable VALUES ('foo' COLLATE "C");
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex a1d69f959cb58a22
+@fceab9f5344b84d2 sql 29 top:159
+SELECT collation for ('foo');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex b2f1c9ff397138ab
+@ad2297dd131cefd5 sql 35 top:160
+SELECT collation for ('foo'::text);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex fcac5225959b1e68
+@33ef0b0140bee80d sql 61 top:161
+SELECT collation for ((SELECT a FROM collate_test1 LIMIT 1));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 9f0b375fe8554c97
+@9b6bf5d8351b19bb sql 61 top:162
+SELECT collation for ((SELECT b FROM collate_test1 LIMIT 1));
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex cf7c5de55af2e0e4
+@9136cd0b770f7b31 sql 97 top:163
+CREATE VIEW collate_on_int AS
+SELECT c1+1 AS c1p FROM
+  (SELECT ('4' COLLATE "C")::INT AS c1) ss;
+=ok
+~by pg
+~stmts CREATE VIEW|0|96
+~lex e222bbbdc15e040a
+@19e5a635dda3496d sql 319 top:164
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(collate_on_int)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|318
+~lex b906f90b434a0ceb
+@277b5a31a86a2732 sql 648 top:165
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186059';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 18fe6513b9aa0ebf
+@b9b7abf923184ec5 sql 702 top:166
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186059' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 4db39cac54d51dac
+@1668575dc3e60eb1 sql 93 top:167
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('186059'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex c57196348d14eef9
+@e7b64b639802fc44 sql 208 top:168
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '186059' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex a4328362de30f0c2
+@66d68f514022e839 sql 98 top:169
+CREATE COLLATION coll_dup_chk (LC_COLLATE = "POSIX", LC_COLLATE = "NONSENSE", LC_CTYPE = "POSIX");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|97
+~lex b676d9898d6d15c1
+@3ca4219b910d6062 sql 96 top:170
+CREATE COLLATION coll_dup_chk (LC_CTYPE = "POSIX", LC_CTYPE = "NONSENSE", LC_COLLATE = "POSIX");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|95
+~lex 9350e9951f6c2f60
+@50f85ce3aed02faf sql 110 top:171
+CREATE COLLATION coll_dup_chk (PROVIDER = icu, PROVIDER = NONSENSE, LC_COLLATE = "POSIX", LC_CTYPE = "POSIX");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|109
+~lex b448154cc605c488
+@9bc3a610971611d9 sql 67 top:172
+CREATE COLLATION case_sensitive (LOCALE = '', LOCALE = "NONSENSE");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|66
+~lex 30e2e7374d9a9dce
+@26b821dfc5731055 sql 92 top:173
+CREATE COLLATION coll_dup_chk (DETERMINISTIC = TRUE, DETERMINISTIC = NONSENSE, LOCALE = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|91
+~lex bd4875421c4b31d7
+@e659eecd463ee1ae sql 81 top:174
+CREATE COLLATION coll_dup_chk (VERSION = '1', VERSION = "NONSENSE", LOCALE = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|80
+~lex 789f9350e2b65f84
+@e75557b1507ca0f4 sql 86 top:175
+CREATE COLLATION coll_dup_chk (LC_COLLATE = "POSIX", LC_CTYPE = "POSIX", LOCALE = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|85
+~lex 939c72995c524d85
+@d2f28db483551572 sql 66 top:176
+CREATE COLLATION coll_dup_chk (LC_COLLATE = "POSIX", LOCALE = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|65
+~lex 5faf12a112ff3fe7
+@83b81056ef2adbc7 sql 64 top:177
+CREATE COLLATION coll_dup_chk (LC_CTYPE = "POSIX", LOCALE = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|63
+~lex 7e254372366f1ec0
+@3e6f0f3b6177dea5 sql 58 top:178
+CREATE COLLATION coll_dup_chk (FROM = "C", VERSION = "1");
+=ok
+~by pg
+~stmts CREATE COLLATION|0|57
+~lex 7b78faece7137517
+@211a58ed63c6ed59 sql 88 top:179
+EXPLAIN (COSTS OFF)
+SELECT * FROM pg_class WHERE relname ~ '^pg_class$' COLLATE "POSIX";
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex da06ab352b781b9c
+@6c543f113aab3156 sql 90 top:180
+EXPLAIN (COSTS OFF)
+SELECT * FROM pg_class WHERE relname LIKE 'pg\_class' COLLATE "POSIX";
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex bbd3597fd93ddf14

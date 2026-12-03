@@ -1,0 +1,90 @@
+#pgo v1 source=capture:isolation/eval-plan-qual-dropped-column
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c6172e3efcf6db5d sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176260,176261}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 22aca8d596bf28f7
+@e26c93a4a4717092 sql 814 control connection top:2
+
+  CREATE TYPE epq_row AS (gone int, wide bigint, varlen text, id int, v int);
+  ALTER TYPE epq_row DROP ATTRIBUTE gone;
+  ALTER TYPE epq_row DROP ATTRIBUTE wide;
+  ALTER TYPE epq_row DROP ATTRIBUTE varlen;
+  CREATE TYPE epq_enum AS ENUM ('x');
+  CREATE FUNCTION epq_cast(epq_enum) RETURNS int
+    LANGUAGE plpgsql VOLATILE AS $$BEGIN RETURN 42; END$$;
+  CREATE CAST (epq_enum AS int) WITH FUNCTION epq_cast(epq_enum) AS ASSIGNMENT;
+
+  -- ORDER BY prevents coercion of v in place.  The volatile cast in the
+  -- return-coercion projection then keeps that subquery from being pulled up.
+  CREATE FUNCTION epq_function() RETURNS SETOF epq_row
+    LANGUAGE sql STABLE AS
+    $$SELECT 1 AS id, 'x'::epq_enum AS v ORDER BY 2$$;
+  CREATE TABLE epq_lock (id int PRIMARY KEY, n int);
+  INSERT INTO epq_lock VALUES (1, 0);
+
+=ok
+~by pg
+~stmts CREATE TYPE|3|77;ALTER TYPE|81|119;ALTER TYPE|123|161;ALTER TYPE|165|205;CREATE TYPE|209|243;CREATE FUNCTION|247|351;CREATE CAST|355|431;CREATE FUNCTION|588|721;CREATE TABLE|725|774;INSERT|778|812
+~lex 9ad9280fea2d8545
+@f1c5193ec5dbc0e5 expr 2 control connection nested:3
+42
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex fe595aec26e57870
+@4062ec8c18fdd1d7 sql 45 control connection nested:4
+SELECT 1 AS id, 'x'::epq_enum AS v ORDER BY 2
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 44fbb8b8418baaef
+@7d9e9f0780833148 sql 154 control connection top:5
+
+  DROP TABLE epq_lock;
+  DROP FUNCTION epq_function();
+  DROP CAST (epq_enum AS int);
+  DROP FUNCTION epq_cast(epq_enum);
+  DROP TYPE epq_enum, epq_row;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|22;DROP FUNCTION|26|54;DROP CAST|58|85;DROP FUNCTION|89|121;DROP TYPE|125|152
+~lex cea5e3ded70d5059
+@11b9846e24dc3de3 sql 53 s1 top:1
+SET default_transaction_isolation = 'read committed';
+=ok
+~by pg
+~stmts SET|0|52
+~lex e5906dadd3912611
+@cec152a81bcc80e2 sql 43 s1 top:3
+UPDATE epq_lock SET n = n + 1 WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 1be36e9f721c8291
+@3bbd1a48c0d5f30c sql 94 s2 top:2
+
+  SELECT t.id, s.v
+  FROM epq_lock t JOIN epq_function() s ON s.id = t.id
+  FOR UPDATE OF t;
+
+=ok
+~by pg
+~stmts SELECT|3|92
+~lex 6676b5e91fdcd6e4
+@6ad1d6bc4d3e540f sql 116 s2 top:6
+
+  EXPLAIN (COSTS OFF)
+  SELECT t.id, s.v
+  FROM epq_lock t JOIN epq_function() s ON s.id = t.id
+  FOR UPDATE OF t;
+
+=ok
+~by pg
+~stmts EXPLAIN|3|114
+~lex 61569c314b6e6803

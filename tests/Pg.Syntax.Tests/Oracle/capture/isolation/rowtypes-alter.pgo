@@ -1,0 +1,251 @@
+#pgo v1 source=capture:isolation/rowtypes-alter
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@69b1b0b320ba9bd0 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176660,176661,176662}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 9427088d6db85b1a
+@c2513257ee54cf80 sql 909 control connection top:2
+
+    CREATE TABLE rta_tab (a int, b bytea);
+    CREATE TYPE rta_type AS (a int, b bytea);
+    CREATE TABLE rta_lockme ();
+
+    -- Blocks until s2 releases its advisory lock, then processes the
+    -- invalidations s2 sent meanwhile.
+    CREATE FUNCTION rta_wait() RETURNS void LANGUAGE plpgsql AS $$
+    BEGIN
+        PERFORM pg_advisory_xact_lock(1);
+        LOCK rta_lockme;
+    END;
+    $$;
+
+    CREATE TABLE rta_ptab (id int, b bytea);
+    INSERT INTO rta_ptab SELECT g, '\x4649584d45' FROM generate_series(1, 10) g;
+
+    -- Like rta_wait(), then reads r.  Runs in the leader.  Reading rta_lockme
+    -- takes the lock, as LOCK isn't allowed during a parallel operation.
+    CREATE FUNCTION rta_wait_read(r rta_type) RETURNS text LANGUAGE plpgsql
+      PARALLEL RESTRICTED AS $$
+    BEGIN
+        PERFORM pg_advisory_xact_lock(1);
+        PERFORM FROM rta_lockme;
+        RETURN r::text;
+    END;
+    $$;
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|42;CREATE TYPE|48|88;CREATE TABLE|94|120;CREATE FUNCTION|237|392;CREATE TABLE|399|438;INSERT|444|519;CREATE FUNCTION|679|907
+~lex 7fb91db8166c5e1c
+@60b19269cbd4df97 sql 31 control connection nested:3
+SELECT pg_advisory_xact_lock(1)
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 74fa0b530b735bf9
+@82b721cfe16cdd76 sql 22 control connection nested:6
+SELECT FROM rta_lockme
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9b273048a917f01a
+@044b373e159e86d4 expr 7 control connection nested:7
+r::text
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 00b7a11c99689c2d
+@cac987e289914049 sql 126 control connection top:8
+
+    DROP FUNCTION rta_wait(), rta_wait_read(rta_type);
+    DROP TABLE rta_tab, rta_lockme, rta_ptab;
+    DROP TYPE rta_type;
+
+=ok
+~by pg
+~stmts DROP FUNCTION|5|54;DROP TABLE|60|100;DROP TYPE|106|124
+~lex 48951be902e1a681
+@32c1ddf67d2feb8b sql 29 s1 top:1
+SET debug_discard_caches = 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 690f7e3f7ef771d1
+@0a2676af3b27abe5 sql 135 s1 top:2
+
+    PREPARE rta_tab_const AS SELECT '(1,\\x4649584d45)'::rta_tab;
+    PREPARE rta_type_const AS SELECT '(1,\\x4649584d45)'::rta_type;
+
+=ok
+~by pg
+~stmts PREPARE|5|65;PREPARE|71|133
+~lex 521659669db4dff0
+@694105a711339574 sql 22 s1 top:3
+EXECUTE rta_tab_const;
+=ok
+~by pg
+~stmts EXECUTE|0|21
+~lex 5a9d56702640591c
+@5c527330c2eb172d sql 23 s1 top:4
+EXECUTE rta_type_const;
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex 7c5de9b75073d457
+@e0deceaca24a329e sql 26 s1 top:7
+DEALLOCATE ALL; CLOSE ALL;
+=ok
+~by pg
+~stmts DEALLOCATE ALL|0|14;CLOSE CURSOR ALL|16|25
+~lex 588fd4a59b5e423c
+@d49b4733fa126b7d sql 100 s1 top:10
+
+    DECLARE rta_cur CURSOR FOR
+    SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3);
+
+=ok
+~by pg
+~stmts DECLARE CURSOR|5|98
+~lex c40a62fe61349948
+@64cdf0d9f84ab889 sql 24 s1 top:11
+FETCH NEXT FROM rta_cur;
+=ok
+~by pg
+~stmts FETCH|0|23
+~lex 69f14449ba625037
+@95cc3a5fc597fc04 sql 16 s1 top:12
+LOCK rta_lockme;
+=ok
+~by pg
+~stmts LOCK TABLE|0|15
+~lex 10f4af1362cdff4c
+@7069899403ad9b2d sql 111 s1 top:17
+
+    DECLARE rta_hold CURSOR WITH HOLD FOR
+    SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3);
+
+=ok
+~by pg
+~stmts DECLARE CURSOR|5|109
+~lex 7e9db9b44a6a8d20
+@7759f4d1edacbe78 sql 25 s1 top:18
+FETCH NEXT FROM rta_hold;
+=ok
+~by pg
+~stmts FETCH|0|24
+~lex 122643fef90ab6db
+@b64432adaa4caa4e sql 188 s1 top:22
+
+    DO $$
+    DECLARE
+        v rta_tab;
+    BEGIN
+        v := '(1,\\x4649584d45)'::rta_tab;
+        COMMIT;
+        PERFORM rta_wait();
+        RAISE NOTICE 'v: %', v;
+    END;
+    $$;
+
+=ok
+~by pg
+~stmts DO|5|186
+~lex 97244afb2cb3c42e
+@385a7fed7a5bf434 type 7 s1 nested:23
+rta_tab
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex d8090e764934d41d
+@f3460cddcf1b3885 assign1 33 s1 nested:24
+v := '(1,\\x4649584d45)'::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 27dc2c7a1cee4b0d
+@af5b3790ba3e6215 sql 17 s1 nested:25
+SELECT rta_wait()
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex d735024d6f50f5e9
+@61556207a689236d expr 1 s1 nested:26
+v
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 211fcfd68eb51ce0
+@93b503d3dbaf8c32 sql 105 s1 top:34
+
+    SELECT x::text, rta_wait(), x::text
+    FROM (SELECT '(1,\\x4649584d45)'::rta_tab AS x OFFSET 0) s;
+
+=ok
+~by pg
+~stmts SELECT|5|103
+~lex 20f7c072f22715d8
+@5513cc06b6c8f43c sql 45 s2 top:1
+ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 0754e073394a0daa
+@e741b2ea15be4af8 sql 48 s2 top:2
+ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|47
+~lex 731b0fe54eed4ecd
+@3db1d22e38f94fe4 sql 27 s2 top:5
+SELECT pg_advisory_lock(1);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 681bd8f2d005e01b
+@6f3a2dcd5f26ba7e sql 29 s2 top:7
+SELECT pg_advisory_unlock(1);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 29a44ab1133174a1
+@7aae1b9b85858aec sql 46 s2 top:11
+ALTER TABLE rta_tab ALTER COLUMN b TYPE bytea;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 9656c903ce04e949
+@3076e297034c0140 sql 233 s3 top:1
+
+    SET parallel_setup_cost = 0;
+    SET parallel_tuple_cost = 0;
+    SET min_parallel_table_scan_size = 0;
+    SET max_parallel_workers_per_gather = 2;
+    SET max_parallel_workers = 1;
+    SET parallel_leader_participation = off;
+
+=ok
+~by pg
+~stmts SET|5|32;SET|38|65;SET|71|107;SET|113|152;SET|158|186;SET|192|231
+~lex 8bcc22c3d4178d91
+@edbf083a0239ada8 sql 141 s3 top:8
+
+    EXPLAIN (COSTS OFF, VERBOSE) SELECT rta_wait_read(r)
+    FROM (SELECT ROW(id, b)::rta_type AS r FROM rta_ptab WHERE id = 1 OFFSET 0) s;
+
+=ok
+~by pg
+~stmts EXPLAIN|5|139
+~lex 81ba749ebac5a3ad
+@a63fd6e771d3f5e5 sql 112 s3 top:9
+
+    SELECT rta_wait_read(r)
+    FROM (SELECT ROW(id, b)::rta_type AS r FROM rta_ptab WHERE id = 1 OFFSET 0) s;
+
+=ok
+~by pg
+~stmts SELECT|5|110
+~lex f19ba76caef323af

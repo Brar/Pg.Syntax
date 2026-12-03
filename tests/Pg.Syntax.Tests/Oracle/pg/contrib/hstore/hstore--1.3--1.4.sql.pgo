@@ -1,0 +1,488 @@
+#pgo v1 source=pg:contrib/hstore/hstore--1.3--1.4.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@291534e8dd977f59 sql 5235 hstore--1.3--1.4.sql:1 script
+/* contrib/hstore/hstore--1.3--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('ghstore_same(internal,internal,internal)', '{SCH.ghstore,SCH.ghstore,internal}'),
+('ghstore_consistent(internal,internal,int4,oid,internal)', '{internal,SCH.hstore,int2,oid,internal}'),
+('gin_extract_hstore(internal,internal)', '{SCH.hstore,internal}'),
+('gin_extract_hstore_query(internal,internal,int2,internal,internal)', '{SCH.hstore,internal,int2,internal,internal}'),
+('gin_consistent_hstore(internal,int2,internal,int4,internal,internal)', '{internal,int2,SCH.hstore,int4,internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ghstore')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure((my_schema || '.ghstore_union(internal,internal)'));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION hstore_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION hstore_out(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_recv(internal) PARALLEL SAFE;
+ALTER FUNCTION hstore_send(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_version_diag(hstore) PARALLEL SAFE;
+ALTER FUNCTION fetchval(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION slice_array(hstore, text[]) PARALLEL SAFE;
+ALTER FUNCTION slice(hstore, text[]) PARALLEL SAFE;
+ALTER FUNCTION isexists(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION exist(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION exists_any(hstore, text[]) PARALLEL SAFE;
+ALTER FUNCTION exists_all(hstore, text[]) PARALLEL SAFE;
+ALTER FUNCTION isdefined(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION defined(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION delete(hstore, text) PARALLEL SAFE;
+ALTER FUNCTION delete(hstore, text[]) PARALLEL SAFE;
+ALTER FUNCTION delete(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hs_concat(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hs_contains(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hs_contained(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION tconvert(text, text) PARALLEL SAFE;
+ALTER FUNCTION hstore(text, text) PARALLEL SAFE;
+ALTER FUNCTION hstore(text[], text[]) PARALLEL SAFE;
+ALTER FUNCTION hstore(text[]) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_json(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_json_loose(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_jsonb(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_jsonb_loose(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore(record) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_array(hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_to_matrix(hstore) PARALLEL SAFE;
+ALTER FUNCTION akeys(hstore) PARALLEL SAFE;
+ALTER FUNCTION avals(hstore) PARALLEL SAFE;
+ALTER FUNCTION skeys(hstore) PARALLEL SAFE;
+ALTER FUNCTION svals(hstore) PARALLEL SAFE;
+ALTER FUNCTION each(hstore) PARALLEL SAFE;
+ALTER FUNCTION populate_record(anyelement, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_eq(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_ne(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_gt(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_ge(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_lt(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_le(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_cmp(hstore, hstore) PARALLEL SAFE;
+ALTER FUNCTION hstore_hash(hstore) PARALLEL SAFE;
+ALTER FUNCTION ghstore_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION ghstore_out(ghstore) PARALLEL SAFE;
+ALTER FUNCTION ghstore_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_same(ghstore, ghstore, internal) PARALLEL SAFE;
+ALTER FUNCTION ghstore_consistent(internal, hstore, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_extract_hstore(hstore, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_extract_hstore_query(hstore, internal, int2, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION gin_consistent_hstore(internal, int2, hstore, int4, internal, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|389|1996;ALTER FUNCTION|1999|2046;ALTER FUNCTION|2048|2095;ALTER FUNCTION|2097|2147;ALTER FUNCTION|2149|2197;ALTER FUNCTION|2199|2255;ALTER FUNCTION|2257|2308;ALTER FUNCTION|2310|2366;ALTER FUNCTION|2368|2418;ALTER FUNCTION|2420|2471;ALTER FUNCTION|2473|2521;ALTER FUNCTION|2523|2578;ALTER FUNCTION|2580|2635;ALTER FUNCTION|2637|2689;ALTER FUNCTION|2691|2741;ALTER FUNCTION|2743|2792;ALTER FUNCTION|2794|2845;ALTER FUNCTION|2847|2898;ALTER FUNCTION|2900|2954;ALTER FUNCTION|2956|3012;ALTER FUNCTION|3014|3071;ALTER FUNCTION|3073|3122;ALTER FUNCTION|3124|3171;ALTER FUNCTION|3173|3224;ALTER FUNCTION|3226|3269;ALTER FUNCTION|3271|3322;ALTER FUNCTION|3324|3381;ALTER FUNCTION|3383|3435;ALTER FUNCTION|3437|3495;ALTER FUNCTION|3497|3540;ALTER FUNCTION|3542|3594;ALTER FUNCTION|3596|3649;ALTER FUNCTION|3651|3693;ALTER FUNCTION|3695|3737;ALTER FUNCTION|3739|3781;ALTER FUNCTION|3783|3825;ALTER FUNCTION|3827|3868;ALTER FUNCTION|3870|3934;ALTER FUNCTION|3936|3990;ALTER FUNCTION|3992|4046;ALTER FUNCTION|4048|4102;ALTER FUNCTION|4104|4158;ALTER FUNCTION|4160|4214;ALTER FUNCTION|4216|4270;ALTER FUNCTION|4272|4327;ALTER FUNCTION|4329|4377;ALTER FUNCTION|4379|4427;ALTER FUNCTION|4429|4478;ALTER FUNCTION|4480|4535;ALTER FUNCTION|4537|4594;ALTER FUNCTION|4596|4670;ALTER FUNCTION|4672|4738;ALTER FUNCTION|4740|4802;ALTER FUNCTION|4804|4873;ALTER FUNCTION|4875|4965;ALTER FUNCTION|4967|5032;ALTER FUNCTION|5034|5131;ALTER FUNCTION|5133|5233
+~lex e4df59ff6296aab5
+@c69581305f4a9413 sql 1608 hstore--1.3--1.4.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('ghstore_same(internal,internal,internal)', '{SCH.ghstore,SCH.ghstore,internal}'),
+('ghstore_consistent(internal,internal,int4,oid,internal)', '{internal,SCH.hstore,int2,oid,internal}'),
+('gin_extract_hstore(internal,internal)', '{SCH.hstore,internal}'),
+('gin_extract_hstore_query(internal,internal,int2,internal,internal)', '{SCH.hstore,internal,int2,internal,internal}'),
+('gin_consistent_hstore(internal,int2,internal,int4,internal,internal)', '{internal,int2,SCH.hstore,int4,internal,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+UPDATE pg_catalog.pg_proc SET
+  prorettype = (my_schema || '.ghstore')::pg_catalog.regtype
+WHERE oid = pg_catalog.to_regprocedure((my_schema || '.ghstore_union(internal,internal)'));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1607
+~lex 8068224948e92c40
+@3bdd30932a74417a sql 48 hstore--1.3--1.4.sql:43
+ALTER FUNCTION hstore_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 9bfeca8053eac448
+@6d590b47ea175963 sql 48 hstore--1.3--1.4.sql:44
+ALTER FUNCTION hstore_out(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex c130e1e96d434722
+@e2b2a8ad3d1ebf27 sql 51 hstore--1.3--1.4.sql:45
+ALTER FUNCTION hstore_recv(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex 46ad5885fddd80ee
+@e64556ced794d7ac sql 49 hstore--1.3--1.4.sql:46
+ALTER FUNCTION hstore_send(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex f63a272c74075bc3
+@156ab87db08853e0 sql 57 hstore--1.3--1.4.sql:47
+ALTER FUNCTION hstore_version_diag(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex d9ac0ba6ec98ab24
+@092e48c9223293c8 sql 52 hstore--1.3--1.4.sql:48
+ALTER FUNCTION fetchval(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 485a8e3daf85262c
+@22a32fa55973f434 sql 57 hstore--1.3--1.4.sql:49
+ALTER FUNCTION slice_array(hstore, text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 2f32fc1fa7101265
+@bc19d031c26f3d57 sql 51 hstore--1.3--1.4.sql:50
+ALTER FUNCTION slice(hstore, text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex e29b791ec64c9854
+@50500c4a66fea0b9 sql 52 hstore--1.3--1.4.sql:51
+ALTER FUNCTION isexists(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 103025699c4c8575
+@88ddbe7d0d76efdf sql 49 hstore--1.3--1.4.sql:52
+ALTER FUNCTION exist(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex de428383eb3d0e2e
+@9973a88b68ec9fd2 sql 56 hstore--1.3--1.4.sql:53
+ALTER FUNCTION exists_any(hstore, text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex bfefefa01d2e34e0
+@94fd4f2d2a9133db sql 56 hstore--1.3--1.4.sql:54
+ALTER FUNCTION exists_all(hstore, text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 63f2d77b2a9e239a
+@252a6055b7d57494 sql 53 hstore--1.3--1.4.sql:55
+ALTER FUNCTION isdefined(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex 8dca11948a23caba
+@ef25d90a23b65ea1 sql 51 hstore--1.3--1.4.sql:56
+ALTER FUNCTION defined(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|50
+~lex 8bbcf7c580130d1b
+@e0e97bb782aac087 sql 50 hstore--1.3--1.4.sql:57
+ALTER FUNCTION delete(hstore, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex d69ed1c1812a3fe3
+@5fe0ffab06d40aea sql 52 hstore--1.3--1.4.sql:58
+ALTER FUNCTION delete(hstore, text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex f7a8579a2fee9f50
+@58db90287d149abd sql 52 hstore--1.3--1.4.sql:59
+ALTER FUNCTION delete(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 3c7975afc1a31f4b
+@5bfbd4a9215f4fc7 sql 55 hstore--1.3--1.4.sql:60
+ALTER FUNCTION hs_concat(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 3c274463b9313249
+@c9a0d5fa738650f2 sql 57 hstore--1.3--1.4.sql:61
+ALTER FUNCTION hs_contains(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 628203ae803a2a3c
+@99d99d78e644103e sql 58 hstore--1.3--1.4.sql:62
+ALTER FUNCTION hs_contained(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 4cfcca31e1cfc9fd
+@0e0701c60cf6c504 sql 50 hstore--1.3--1.4.sql:63
+ALTER FUNCTION tconvert(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 6f90a8f364c857b8
+@83ad64d474446b84 sql 48 hstore--1.3--1.4.sql:64
+ALTER FUNCTION hstore(text, text) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex bf021adbb8b4056f
+@a82ca092b43593e6 sql 52 hstore--1.3--1.4.sql:65
+ALTER FUNCTION hstore(text[], text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex a026e2d874ff6a49
+@5ae7e65a7dd9bb75 sql 44 hstore--1.3--1.4.sql:66
+ALTER FUNCTION hstore(text[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 7f489edb72f877c8
+@4ea2b8523fa0817d sql 52 hstore--1.3--1.4.sql:67
+ALTER FUNCTION hstore_to_json(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 622ea59b99de924e
+@18096241aa41cf9e sql 58 hstore--1.3--1.4.sql:68
+ALTER FUNCTION hstore_to_json_loose(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex 998a7f55e0d4f394
+@f702722c54340b90 sql 53 hstore--1.3--1.4.sql:69
+ALTER FUNCTION hstore_to_jsonb(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex fad9f1bde38d8a01
+@23dff842960cd69b sql 59 hstore--1.3--1.4.sql:70
+ALTER FUNCTION hstore_to_jsonb_loose(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|58
+~lex 3e810f6f25b3829d
+@b7a00f3756b404df sql 44 hstore--1.3--1.4.sql:71
+ALTER FUNCTION hstore(record) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex c63a5514778f436a
+@053c4dc15ddaaf98 sql 53 hstore--1.3--1.4.sql:72
+ALTER FUNCTION hstore_to_array(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|52
+~lex ec7d93cc6d09e75e
+@44161b8e1a4cc5ed sql 54 hstore--1.3--1.4.sql:73
+ALTER FUNCTION hstore_to_matrix(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 870d7eca63b47a69
+@a2d1d169b586d74b sql 43 hstore--1.3--1.4.sql:74
+ALTER FUNCTION akeys(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 7e09344147a018e0
+@6105317c2a37b231 sql 43 hstore--1.3--1.4.sql:75
+ALTER FUNCTION avals(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 35437c75b523fcc0
+@7b240eaad5883065 sql 43 hstore--1.3--1.4.sql:76
+ALTER FUNCTION skeys(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex 81cdfa7bf236e157
+@ce5623ae99892993 sql 43 hstore--1.3--1.4.sql:77
+ALTER FUNCTION svals(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|42
+~lex d53b136dad69e41a
+@ca7563a9b163cb7e sql 42 hstore--1.3--1.4.sql:78
+ALTER FUNCTION each(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex dca3d9a054858dfd
+@b7204005de4f9fa4 sql 65 hstore--1.3--1.4.sql:79
+ALTER FUNCTION populate_record(anyelement, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|64
+~lex 78b64c55b91ee303
+@f6ae0d79639a782b sql 55 hstore--1.3--1.4.sql:80
+ALTER FUNCTION hstore_eq(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 3164d941c0b909a9
+@d9b318ede789e1ec sql 55 hstore--1.3--1.4.sql:81
+ALTER FUNCTION hstore_ne(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 4696b617c62e38a6
+@9334527f87f131f4 sql 55 hstore--1.3--1.4.sql:82
+ALTER FUNCTION hstore_gt(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex d3fa7442b62139e6
+@5cfdf47cdf099e62 sql 55 hstore--1.3--1.4.sql:83
+ALTER FUNCTION hstore_ge(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 9f6dc6e7ba91ca3d
+@f5d473da388ceb98 sql 55 hstore--1.3--1.4.sql:84
+ALTER FUNCTION hstore_lt(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 974efbca742b2f7a
+@2b72700882726dba sql 55 hstore--1.3--1.4.sql:85
+ALTER FUNCTION hstore_le(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 1af7a11e9ccf79ef
+@c48817177e138a8b sql 56 hstore--1.3--1.4.sql:86
+ALTER FUNCTION hstore_cmp(hstore, hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 30e5a11ce607a8b7
+@97065417f7e99056 sql 49 hstore--1.3--1.4.sql:87
+ALTER FUNCTION hstore_hash(hstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex a1904deca7cfd0af
+@79ac1808ddc005d5 sql 49 hstore--1.3--1.4.sql:88
+ALTER FUNCTION ghstore_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex ab0f04d58e57f568
+@e70b16a898e43ef2 sql 50 hstore--1.3--1.4.sql:89
+ALTER FUNCTION ghstore_out(ghstore) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 43829e3f537ccee4
+@524716330be1503c sql 56 hstore--1.3--1.4.sql:90
+ALTER FUNCTION ghstore_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 8b8f64be019180c4
+@ed3404c9e493eb77 sql 58 hstore--1.3--1.4.sql:91
+ALTER FUNCTION ghstore_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex f5079f321a103f71
+@a8d15cf44011073c sql 75 hstore--1.3--1.4.sql:92
+ALTER FUNCTION ghstore_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|74
+~lex 8075a7e709a98e99
+@32515c80d3a1f6f4 sql 67 hstore--1.3--1.4.sql:93
+ALTER FUNCTION ghstore_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|66
+~lex 4a0b8568b51b9e94
+@c15c91e157ef2d84 sql 63 hstore--1.3--1.4.sql:94
+ALTER FUNCTION ghstore_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex 16fdb1f7fe7e9d58
+@dbdb812f2b7c451c sql 70 hstore--1.3--1.4.sql:95
+ALTER FUNCTION ghstore_same(ghstore, ghstore, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|69
+~lex ff2234270586869c
+@01f27556730a724a sql 91 hstore--1.3--1.4.sql:96
+ALTER FUNCTION ghstore_consistent(internal, hstore, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|90
+~lex f071b5db005cfe39
+@9827f971857704c1 sql 66 hstore--1.3--1.4.sql:97
+ALTER FUNCTION gin_extract_hstore(hstore, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex e50ccbe0d26b63a0
+@07f3442eacf148f9 sql 98 hstore--1.3--1.4.sql:98
+ALTER FUNCTION gin_extract_hstore_query(hstore, internal, int2, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|97
+~lex 7903b4314049d7bf
+@5bb8db27d210b265 sql 101 hstore--1.3--1.4.sql:99
+ALTER FUNCTION gin_consistent_hstore(internal, int2, hstore, int4, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|100
+~lex c63317f0037c274a

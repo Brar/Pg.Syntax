@@ -1,0 +1,408 @@
+#pgo v1 source=capture:pg_regress/plpgsql_trap
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b295a3b0a8b90b71 sql 617 top:1
+create function trap_zero_divide(int) returns int as $$
+declare x int;
+	sx smallint;
+begin
+	begin	-- start a subtransaction
+		raise notice 'should see this';
+		x := 100 / $1;
+		raise notice 'should see this only if % <> 0', $1;
+		sx := $1;
+		raise notice 'should see this only if % fits in smallint', $1;
+		if $1 < 0 then
+			raise exception '% is less than zero', $1;
+		end if;
+	exception
+		when division_by_zero then
+			raise notice 'caught division_by_zero';
+			x := -1;
+		when NUMERIC_VALUE_OUT_OF_RANGE then
+			raise notice 'caught numeric_value_out_of_range';
+			x := -2;
+	end;
+	return x;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|616
+~lex d83e2cfb5fa19ec8
+@b4c8be485ac7cf75 type 8 nested:3
+smallint
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex f341f651ef5b5c44
+@61a31ae490f39add assign1 13 nested:4
+x := 100 / $1
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 06a8f572427bd796
+@3cf5484c572e79fd assign1 8 nested:6
+sx := $1
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 51ca2ca2baaeb599
+@8fe689527dad6fbc expr 6 nested:8
+$1 < 0
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 81930a7618f0966e
+@2fc571586c81471f assign1 7 nested:10
+x := -1
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 37ed4e894c787675
+@a47ee56c61aa2f47 assign1 7 nested:11
+x := -2
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 13b72d1a92f75157
+@34ac28df5c90d1ca sql 28 top:12
+select trap_zero_divide(50);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex cf1d79cac9335a37
+@8b9a5d3a74dc3e6e sql 27 top:18
+select trap_zero_divide(0);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex d3b8ce27ae3ac587
+@a72f09cebd54a831 sql 32 top:20
+select trap_zero_divide(100000);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 0ebfc7c47227e981
+@f8511d36b4204eca sql 30 top:22
+select trap_zero_divide(-100);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 1916b10790bcac8a
+@4a678ab075a99a41 sql 103 top:24
+create table match_source as
+  select x as id, x*10 as data, x/10 as ten from generate_series(1,100) x;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|102
+~lex 55d6356447b0e31b
+@3147ad2d9ecb7c7d sql 568 top:25
+create function trap_matching_test(int) returns int as $$
+declare x int;
+	sx smallint;
+	y int;
+begin
+	begin	-- start a subtransaction
+		x := 100 / $1;
+		sx := $1;
+		select into y data from match_source where id =
+			(select id from match_source b where ten = $1);
+	exception
+		when data_exception then  -- category match
+			raise notice 'caught data_exception';
+			x := -1;
+		when NUMERIC_VALUE_OUT_OF_RANGE OR CARDINALITY_VIOLATION then
+			raise notice 'caught numeric_value_out_of_range or cardinality_violation';
+			x := -2;
+	end;
+	return x;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|567
+~lex ca483b8421d47a9c
+@ed8a6a629d52cdab sql 97 nested:31
+select        data from match_source where id =
+			(select id from match_source b where ten = $1)
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 39818357fab39fbf
+@d94603b60aadb9a4 sql 30 top:34
+select trap_matching_test(50);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 8c348018d04023ae
+@7b0dd709c547d732 sql 29 top:38
+select trap_matching_test(0);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 427f16577ef83f22
+@32d9f1d806185561 sql 34 top:40
+select trap_matching_test(100000);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ad8083e9c153337d
+@7697505fc520db8a sql 29 top:41
+select trap_matching_test(1);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex b64059c9f2190820
+@afb0ec6e618dbdaf sql 31 top:43
+create temp table foo (f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 4297274a88a3134d
+@cead04d338e9a000 sql 330 top:44
+create function subxact_rollback_semantics() returns int as $$
+declare x int;
+begin
+  x := 1;
+  insert into foo values(x);
+  begin
+    x := x + 1;
+    insert into foo values(x);
+    raise exception 'inner';
+  exception
+    when others then
+      x := x * 10;
+  end;
+  insert into foo values(x);
+  return x;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|329
+~lex 00ed1751c0088baf
+@5fc0f58fa51245a5 assign1 6 nested:46
+x := 1
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex a14e28da30107fa4
+@7844044f145d47ae sql 25 nested:47
+insert into foo values(x)
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 281b6860fe1904a1
+@5e3a76e1396809e4 assign1 11 nested:50
+x := x * 10
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 805477ff5f504e67
+@860fb980f218edfa sql 36 top:52
+select subxact_rollback_semantics();
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex d178017979031409
+@81af8d111fedcd87 sql 464 top:61
+create function trap_timeout() returns void as $$
+begin
+  begin
+    perform pg_sleep(10);
+  exception
+    when others then
+      raise notice 'caught others: %', sqlerrm;
+    when query_canceled then
+      raise notice 'nyeah nyeah, can''t stop me';
+  end;
+  -- Abort transaction to abandon the statement_timeout setting.  Otherwise,
+  -- the next top-level statement would be vulnerable to the timeout.
+  raise exception 'end of function';
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|463
+~lex 45b87ce9f5c27464
+@9a1cb74c020fdb72 sql 19 nested:62
+SELECT pg_sleep(10)
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex ec3067818ae3ad53
+@92ecc0256e8ec406 sql 30 top:65
+set statement_timeout to 1000;
+=ok
+~by pg
+~stmts SET|0|29
+~lex acf20068232713ce
+@de72dc3f8aa9b000 sql 22 top:66
+select trap_timeout();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex a53e6d211b2f2d30
+@45553bf1426fd7b2 sql 314 top:69
+create function test_variable_storage() returns text as $$
+declare x text;
+begin
+  x := '1234';
+  begin
+    x := x || '5678';
+    -- force error inside subtransaction SPI context
+    perform trap_zero_divide(-100);
+  exception
+    when others then
+      x := x || '9012';
+  end;
+  return x;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|313
+~lex 8ef67620871a8167
+@14b854e4f28ef6bc assign1 11 nested:71
+x := '1234'
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 76f1cf33510ffc16
+@c8fa80b2e7f77523 assign1 16 nested:72
+x := x || '5678'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex cfd27ca36b4ec3df
+@6bd066a145676efd sql 29 nested:73
+SELECT trap_zero_divide(-100)
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 6f8ec73fe2685ad6
+@5bbc11e3c533d253 assign1 16 nested:74
+x := x || '9012'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex d41e41d34f573458
+@5707b14ba110f6aa sql 31 top:75
+select test_variable_storage();
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 44919e5b3148e551
+@57e67e8d0e24513c sql 43 top:80
+create temp table root(f1 int primary key);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 34af0cce09f0c9d7
+@54238d278085af3d sql 58 top:81
+create temp table leaf(f1 int references root deferrable);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 9755a4c7e8b17409
+@6d69f85a3cb7aa08 sql 27 top:82
+insert into root values(1);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex e3622861ae2596a5
+@ec8a7843e6f7a29c sql 27 top:83
+insert into leaf values(1);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex 4ec834d6116b3f17
+@1404b2d66d7db5ab sql 27 top:84
+insert into leaf values(2);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex ac091b0fe601fa99
+@1707e5a3a680e652 sql 272 top:85
+create function trap_foreign_key(int) returns int as $$
+begin
+	begin	-- start a subtransaction
+		insert into leaf values($1);
+	exception
+		when foreign_key_violation then
+			raise notice 'caught foreign_key_violation';
+			return 0;
+	end;
+	return 1;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|271
+~lex 3d00645027d89fa0
+@1bb4267132469d0d sql 27 nested:86
+insert into leaf values($1)
+=ok
+~by pg
+~stmts INSERT|0|27
+~lex c40ad8fb521c5583
+@73b44323ee0b72de sql 273 top:89
+create function trap_foreign_key_2() returns int as $$
+begin
+	begin	-- start a subtransaction
+		set constraints all immediate;
+	exception
+		when foreign_key_violation then
+			raise notice 'caught foreign_key_violation';
+			return 0;
+	end;
+	return 1;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|272
+~lex 03d301d6f4a18b98
+@5928b7aace0826fd sql 29 nested:90
+set constraints all immediate
+=ok
+~by pg
+~stmts SET CONSTRAINTS|0|29
+~lex a0c1eb631fdffb62
+@8f17cf9095c3f7a1 sql 27 top:93
+select trap_foreign_key(1);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 67716287d60b07fc
+@bb0f3c54da9e9ab3 sql 27 top:96
+select trap_foreign_key(2);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex f8a8358f515ff5db
+@0730cccb7dc0f699 sql 29 top:99
+set constraints all deferred;
+=ok
+~by pg
+~stmts SET CONSTRAINTS|0|28
+~lex b3a189e2ae39c10e
+@9f5cf1e010729ebf sql 30 top:102
+set constraints all immediate;
+=ok
+~by pg
+~stmts SET CONSTRAINTS|0|29
+~lex 2d21e104ec213d6b
+@b59b1b1821ccaa22 sql 28 top:104
+select trap_foreign_key_2();
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 67c08c025efec015
+@828b2be85a87f7c3 sql 36 top:108
+drop function trap_foreign_key(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex c6057397f987d5e7
+@5f5b91c9bea9f6d3 sql 35 top:109
+drop function trap_foreign_key_2();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|34
+~lex f884ac25e450a7e7

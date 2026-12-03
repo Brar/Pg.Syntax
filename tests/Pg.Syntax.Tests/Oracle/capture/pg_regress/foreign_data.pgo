@@ -1,0 +1,4940 @@
+#pgo v1 source=capture:pg_regress/foreign_data
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ffafa5180e9b1749 sql 135 top:1
+CREATE FUNCTION test_fdw_handler()
+    RETURNS fdw_handler
+    AS '/pg/src/test/regress/regress.so', 'test_fdw_handler'
+    LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex 482a30ba2125dbe2
+@68955ef987315dc1 sql 152 top:2
+CREATE FUNCTION test_fdw_connection(oid, oid, internal)
+    RETURNS text
+    AS '/pg/src/test/regress/regress.so', 'test_fdw_connection'
+    LANGUAGE C;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex 0afdbce81db0c38a
+@24631b8f415527b4 sql 160 top:4
+DROP ROLE IF EXISTS regress_foreign_data_user, regress_test_role, regress_test_role2, regress_test_role_super, regress_test_indirect, regress_unprivileged_role;
+=ok
+~by pg
+~stmts DROP ROLE|0|159
+~lex ef660183e42478d0
+@2e9dc0d609152d9d sql 54 top:6
+CREATE ROLE regress_foreign_data_user LOGIN SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|53
+~lex 2354d2ce1aeb6d3a
+@f905c5cd56d849fa sql 54 top:7
+SET SESSION AUTHORIZATION 'regress_foreign_data_user';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 53e4b0ced27e50da
+@3f25dfdf630423ca sql 31 top:9
+CREATE ROLE regress_test_role2;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 1db07d043f484ed9
+@adc67a288022858f sql 46 top:10
+CREATE ROLE regress_test_role_super SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|45
+~lex 69a6a3f9f3d32140
+@e88ceae9b2a3748f sql 34 top:11
+CREATE ROLE regress_test_indirect;
+=ok
+~by pg
+~stmts CREATE ROLE|0|33
+~lex e4cd7487b49e3970
+@db3726f68c28a210 sql 38 top:12
+CREATE ROLE regress_unprivileged_role;
+=ok
+~by pg
+~stmts CREATE ROLE|0|37
+~lex 3ad1fd8f82ee2ae7
+@bb0bceb1e8d329bc sql 51 top:14
+COMMENT ON FOREIGN DATA WRAPPER dummy IS 'useless';
+=ok
+~by pg
+~stmts COMMENT|0|50
+~lex 937e2b4d30b01374
+@8df08433d9104b95 sql 74 top:15
+CREATE FOREIGN DATA WRAPPER postgresql VALIDATOR postgresql_fdw_validator;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|73
+~lex 10565d2b8be01be6
+@16aee94fa906f5ba sql 117 top:16
+SELECT fdwname, fdwhandler::regproc, fdwvalidator::regproc, fdwoptions FROM pg_foreign_data_wrapper ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex d71132b89141d5d5
+@fcb07d0c75232da0 sql 50 top:17
+SELECT srvname, srvoptions FROM pg_foreign_server;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 558bcbea76798bcc
+@4e6d9ebb3a56c997 sql 30 top:18
+SELECT * FROM pg_user_mapping;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 11ebd653b493ad4f
+@fd61b3298331ec2c sql 46 top:19
+CREATE FOREIGN DATA WRAPPER foo VALIDATOR bar;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|45
+~lex fcd8ac8cc747ff68
+@e076a8a3c25b9bb4 sql 32 top:20
+CREATE FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|31
+~lex cf23a3ee0aab1d98
+@a66473d824803eb9 sql 286 top:21
+/* Get matching foreign-data wrappers */
+SELECT fdw.fdwname AS "Name",
+  pg_catalog.pg_get_userbyid(fdw.fdwowner) AS "Owner",
+  fdw.fdwhandler::pg_catalog.regproc AS "Handler",
+  fdw.fdwvalidator::pg_catalog.regproc AS "Validator"
+FROM pg_catalog.pg_foreign_data_wrapper fdw
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|285
+~lex 62c953518e07c14d
+@626a28f63cca1c0f sql 30 top:23
+DROP FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|29
+~lex 88a8e4ae5278af65
+@f1ceea7611a411e9 sql 54 top:24
+CREATE FOREIGN DATA WRAPPER foo OPTIONS (testing '1');
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|53
+~lex b1dabba6ad04e8e1
+@49299f0ec3c66a0b sql 850 top:25
+/* Get matching foreign-data wrappers */
+SELECT fdw.fdwname AS "Name",
+  pg_catalog.pg_get_userbyid(fdw.fdwowner) AS "Owner",
+  fdw.fdwhandler::pg_catalog.regproc AS "Handler",
+  fdw.fdwvalidator::pg_catalog.regproc AS "Validator",
+  CASE WHEN pg_catalog.array_length(fdwacl, 1) = 0 THEN '(none)' ELSE pg_catalog.array_to_string(fdwacl, E'\n') END AS "Access privileges",
+ CASE WHEN fdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT   pg_catalog.quote_ident(option_name) ||  ' ' ||   pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(fdwoptions)),  ', ') || ')'   END AS "FDW options",
+  d.description AS "Description" 
+FROM pg_catalog.pg_foreign_data_wrapper fdw
+LEFT JOIN pg_catalog.pg_description d
+       ON d.classoid = fdw.tableoid AND d.objoid = fdw.oid AND d.objsubid = 0
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|41|849
+~lex e2f07181c32330a5
+@d51258b3e3c822ac sql 67 top:27
+CREATE FOREIGN DATA WRAPPER foo OPTIONS (testing '1', testing '2');
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|66
+~lex a8de585607cbef1a
+@ce6ecea4013490dd sql 67 top:28
+CREATE FOREIGN DATA WRAPPER foo OPTIONS (testing '1', another '2');
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|66
+~lex 0ab1e6aa89174f3a
+@f6b5b31539ca1c6b sql 27 top:31
+SET ROLE regress_test_role;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 5d5df32c993f5100
+@76fd041f213f8295 sql 67 top:34
+CREATE FOREIGN DATA WRAPPER foo VALIDATOR postgresql_fdw_validator;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|66
+~lex a23e3b0b820230ac
+@f80a68e487444851 sql 78 top:36
+CREATE FUNCTION invalid_fdw_handler() RETURNS int LANGUAGE SQL AS 'SELECT 1;';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|77
+~lex 0804314a7a56a8d9
+@a51dc4643585ebf5 sql 65 top:38
+CREATE FOREIGN DATA WRAPPER test_fdw HANDLER invalid_fdw_handler;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|64
+~lex 5a2a6d922bac48f9
+@a1e154e8d4987972 sql 90 top:39
+CREATE FOREIGN DATA WRAPPER test_fdw HANDLER test_fdw_handler HANDLER invalid_fdw_handler;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|89
+~lex 6506ffd72d5566fd
+@6356c57f3347bb65 sql 62 top:40
+CREATE FOREIGN DATA WRAPPER test_fdw HANDLER test_fdw_handler;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|61
+~lex 880cf1185bbc29f1
+@1476b834e2224dab sql 67 top:41
+ALTER FOREIGN DATA WRAPPER test_fdw CONNECTION test_fdw_connection;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|66
+~lex daaddce68f46ee7d
+@0c5d4faac140df3d sql 71 top:42
+ALTER FOREIGN DATA WRAPPER test_fdw VALIDATOR postgresql_fdw_validator;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|70
+~lex 784699373e1b72cf
+@55335f5a7cd575f6 sql 33 top:43
+DROP FUNCTION test_fdw_handler();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 6b8dd61edfa6224f
+@bb2fa4aa5a8e6545 sql 54 top:44
+DROP FUNCTION test_fdw_connection(oid, oid, internal);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|53
+~lex 5320a9f70418ed03
+@9f36e469e1fea990 sql 35 top:45
+DROP FOREIGN DATA WRAPPER test_fdw;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|34
+~lex aebbc5ff0cdae56c
+@dba90719940542a7 sql 59 top:46
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (nonexistent 'fdw');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|58
+~lex b7bd83646cf2410f
+@e662daca6830acc0 sql 31 top:47
+ALTER FOREIGN DATA WRAPPER foo;
+=err 42601 31 syntax error at or near ";"
+~by pg
+~lex e2c1b12dd4ab1046
+~src scanner_yyerror
+@717a447bcff2efb3 sql 45 top:48
+ALTER FOREIGN DATA WRAPPER foo VALIDATOR bar;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|44
+~lex 59706b6202b73191
+@f50b72bd0e3a4242 sql 44 top:49
+ALTER FOREIGN DATA WRAPPER foo NO VALIDATOR;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|43
+~lex b2f47100a2c5a131
+@8ea0cb5f2001c391 sql 54 top:51
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (a '1', b '2');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|53
+~lex e4d6bb1bc9e15676
+@7f0d43947248986a sql 51 top:52
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (SET c '4');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|50
+~lex 6f8e3ef220765d2d
+@8523bc09422cb399 sql 48 top:53
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (DROP c);
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|47
+~lex 70cc56b98fb864db
+@8e855c7dec055b1b sql 59 top:54
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (ADD x '1', DROP x);
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|58
+~lex 8020efd0d61faecc
+@dbd71c6d1d3a7629 sql 70 top:56
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (DROP a, SET b '3', ADD c '4');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|69
+~lex b67fe09fa88b244e
+@c6ad8b1ced4236b5 sql 47 top:58
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (a '2');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|46
+~lex 0064ef99ae092d27
+@6a855aac0f9dce6c sql 47 top:59
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (b '4');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|46
+~lex e8a93171d6fe54c1
+@32238af7987cb94d sql 51 top:62
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (ADD d '5');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|50
+~lex 6950f7cba37d9963
+@bdff05f69f5b097c sql 33 top:63
+SET ROLE regress_test_role_super;
+=ok
+~by pg
+~stmts SET|0|32
+~lex a7e9eae56a384dfc
+@d2877e655e15d6b8 sql 58 top:66
+ALTER FOREIGN DATA WRAPPER foo OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|57
+~lex a809bfd7a0b30680
+@9076d63bcaaa8d07 sql 64 top:67
+ALTER FOREIGN DATA WRAPPER foo OWNER TO regress_test_role_super;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|63
+~lex 363716b5fbe4682d
+@cda8bfa622c9eab4 sql 47 top:68
+ALTER ROLE regress_test_role_super NOSUPERUSER;
+=ok
+~by pg
+~stmts ALTER ROLE|0|46
+~lex dda6ba92210dfaf2
+@ab20cc1e7bf98c46 sql 51 top:70
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (ADD e '6');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|50
+~lex 662c90a839048db9
+@089a20e81ca6b6a0 sql 46 top:73
+ALTER FOREIGN DATA WRAPPER foo RENAME TO foo1;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|45
+~lex 3c254b5f12b9e7bb
+@f433816e26e846e7 sql 46 top:75
+ALTER FOREIGN DATA WRAPPER foo1 RENAME TO foo;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|45
+~lex 9e1b18d1e0650229
+@319c7afccfa00dd3 sql 59 top:76
+ALTER FOREIGN DATA WRAPPER foo HANDLER invalid_fdw_handler;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|58
+~lex a5cc7cd1946444a9
+@98ea6df5d6e455ff sql 73 top:77
+ALTER FOREIGN DATA WRAPPER foo HANDLER test_fdw_handler HANDLER anything;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|72
+~lex 0de60cdc48f09137
+@ab9a108449b73937 sql 56 top:78
+ALTER FOREIGN DATA WRAPPER foo HANDLER test_fdw_handler;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|55
+~lex a1fac91946b15e2e
+@caa1ae4c8f58e958 sql 36 top:79
+DROP FUNCTION invalid_fdw_handler();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex 860f2cebf7386072
+@36eb9d17a253e999 sql 38 top:80
+DROP FOREIGN DATA WRAPPER nonexistent;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|37
+~lex 762fe5abb60da349
+@21ea66c9a3595fca sql 48 top:81
+DROP FOREIGN DATA WRAPPER IF EXISTS nonexistent;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|47
+~lex e15f75333e689693
+@269e419187bac6fe sql 34 top:83
+DROP ROLE regress_test_role_super;
+=ok
+~by pg
+~stmts DROP ROLE|0|33
+~lex 883c25475781688c
+@5c21d79e3f0701d9 sql 42 top:90
+CREATE SERVER s1 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|41
+~lex ced008a37d444508
+@60d16e9ffc47adcb sql 41 top:91
+COMMENT ON SERVER s1 IS 'foreign server';
+=ok
+~by pg
+~stmts COMMENT|0|40
+~lex 0721a67035379929
+@717a30a60ab4d67b sql 47 top:92
+CREATE USER MAPPING FOR current_user SERVER s1;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 4f5d66e0441b7bb6
+@4aa30dad873a398a sql 61 top:94
+CREATE USER MAPPING IF NOT EXISTS FOR current_user SERVER s1;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|60
+~lex 8f237f301191794d
+@aa0ddf1f28b52159 sql 882 top:96
+/* Get matching foreign servers */
+SELECT s.srvname AS "Name",
+  pg_catalog.pg_get_userbyid(s.srvowner) AS "Owner",
+  f.fdwname AS "Foreign-data wrapper",
+  CASE WHEN pg_catalog.array_length(s.srvacl, 1) = 0 THEN '(none)' ELSE pg_catalog.array_to_string(s.srvacl, E'\n') END AS "Access privileges",
+  s.srvtype AS "Type",
+  s.srvversion AS "Version",
+  CASE WHEN srvoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT   pg_catalog.quote_ident(option_name) ||  ' ' ||   pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(srvoptions)),  ', ') || ')'   END AS "FDW options",
+  d.description AS "Description"
+FROM pg_catalog.pg_foreign_server s
+     JOIN pg_catalog.pg_foreign_data_wrapper f ON f.oid=s.srvfdw
+LEFT JOIN pg_catalog.pg_description d
+       ON d.classoid = s.tableoid AND d.objoid = s.oid AND d.objsubid = 0
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|35|881
+~lex 913774276a08843b
+@37238b41a131cba3 sql 413 top:97
+/* Get matching user mappings */
+SELECT um.srvname AS "Server",
+  um.usename AS "User name",
+ CASE WHEN umoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT   pg_catalog.quote_ident(option_name) ||  ' ' ||   pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(umoptions)),  ', ') || ')'   END AS "FDW options"
+FROM pg_catalog.pg_user_mappings um
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|33|412
+~lex 9a865e2fd5a1e032
+@f77ae632780dd6ff sql 38 top:100
+DROP FOREIGN DATA WRAPPER foo CASCADE;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|37
+~lex 682471f99e65af64
+@6dad98144c73b722 sql 64 top:107
+CREATE FOREIGN DATA WRAPPER foo OPTIONS ("test wrapper" 'true');
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|63
+~lex 9f6ccc2c1dcd212b
+@4d7d8d29a53bf0a9 sql 56 top:110
+CREATE SERVER IF NOT EXISTS s1 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|55
+~lex 0a1e3a387c27a3a2
+@6b9622f22cc7fb1c sql 73 top:111
+CREATE SERVER s2 FOREIGN DATA WRAPPER foo OPTIONS (host 'a', dbname 'b');
+=ok
+~by pg
+~stmts CREATE SERVER|0|72
+~lex 8b1eef3c7b4a64f6
+@7f70c536b2299be4 sql 56 top:112
+CREATE SERVER s3 TYPE 'oracle' FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|55
+~lex 4d32ee25b3dc0c16
+@91d39a319f85c1e1 sql 87 top:113
+CREATE SERVER s4 TYPE 'oracle' FOREIGN DATA WRAPPER foo OPTIONS (host 'a', dbname 'b');
+=ok
+~by pg
+~stmts CREATE SERVER|0|86
+~lex 91cd6bc2c028f2f6
+@3c8a84df950a0861 sql 57 top:114
+CREATE SERVER s5 VERSION '15.0' FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|56
+~lex 1173c96514387a7b
+@8e9a0a7d2b734509 sql 88 top:115
+CREATE SERVER s6 VERSION '16.0' FOREIGN DATA WRAPPER foo OPTIONS (host 'a', dbname 'b');
+=ok
+~by pg
+~stmts CREATE SERVER|0|87
+~lex 3ebea42180d356bc
+@354c647e8e6886e0 sql 102 top:116
+CREATE SERVER s7 TYPE 'oracle' VERSION '17.0' FOREIGN DATA WRAPPER foo OPTIONS (host 'a', dbname 'b');
+=ok
+~by pg
+~stmts CREATE SERVER|0|101
+~lex 73d5c5b18ad0a29e
+@7ab3bc9c636ae081 sql 67 top:117
+CREATE SERVER s8 FOREIGN DATA WRAPPER postgresql OPTIONS (foo '1');
+=ok
+~by pg
+~stmts CREATE SERVER|0|66
+~lex f68bf3af07061cb7
+@d7d58a69f840380a sql 91 top:118
+CREATE SERVER s8 FOREIGN DATA WRAPPER postgresql OPTIONS (host 'localhost', dbname 's8db');
+=ok
+~by pg
+~stmts CREATE SERVER|0|90
+~lex b7685ff13620b308
+@d32f86e53ad023a1 sql 42 top:121
+CREATE SERVER t1 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|41
+~lex 32b331f780e15a1e
+@b84619645860ed42 sql 61 top:123
+GRANT USAGE ON FOREIGN DATA WRAPPER foo TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|60
+~lex 320741d6cec04fe4
+@7a538491de5d1365 sql 64 top:128
+REVOKE USAGE ON FOREIGN DATA WRAPPER foo FROM regress_test_role;
+=ok
+~by pg
+~stmts REVOKE|0|63
+~lex 02d052081f770f52
+@fead433a73ee12d1 sql 65 top:129
+GRANT USAGE ON FOREIGN DATA WRAPPER foo TO regress_test_indirect;
+=ok
+~by pg
+~stmts GRANT|0|64
+~lex 6a577c4e88e87e4c
+@9a45296b7fe56142 sql 42 top:131
+CREATE SERVER t2 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|41
+~lex 2074b26eb63830e4
+@0f6be2595d6003f8 sql 49 top:133
+GRANT regress_test_indirect TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT ROLE|0|48
+~lex 2b4c46ff8bd92113
+@3d46bfa84d893238 sql 52 top:138
+REVOKE regress_test_indirect FROM regress_test_role;
+=ok
+~by pg
+~stmts REVOKE ROLE|0|51
+~lex 1c6d7fe174a9216b
+@b0c621903cafb67c sql 16 top:139
+ALTER SERVER s0;
+=err 42601 16 syntax error at or near ";"
+~by pg
+~lex 61618629eb119c46
+~src scanner_yyerror
+@3ce3a74024a4308e sql 32 top:140
+ALTER SERVER s0 OPTIONS (a '1');
+=ok
+~by pg
+~stmts ALTER SERVER|0|31
+~lex e097fef4d0938d53
+@1a7d857545458b5b sql 56 top:141
+ALTER SERVER s1 VERSION '1.0' OPTIONS (servername 's1');
+=ok
+~by pg
+~stmts ALTER SERVER|0|55
+~lex 330cbb61e186d596
+@83491526f7b99ae5 sql 30 top:142
+ALTER SERVER s2 VERSION '1.1';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex 2461600d5d1bf3eb
+@f8a8ae4507f9bc7d sql 57 top:143
+ALTER SERVER s3 OPTIONS ("tns name" 'orcl', port '1521');
+=ok
+~by pg
+~stmts ALTER SERVER|0|56
+~lex f912c52ff52c3815
+@65e242366632943d sql 54 top:144
+GRANT USAGE ON FOREIGN SERVER s1 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 7f84bd1808275635
+@6ffa2b1938b3de09 sql 73 top:145
+GRANT USAGE ON FOREIGN SERVER s6 TO regress_test_role2 WITH GRANT OPTION;
+=ok
+~by pg
+~stmts GRANT|0|72
+~lex d912b287623e0f21
+@1da89ed19f051854 sql 30 top:148
+ALTER SERVER s1 VERSION '1.1';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex b6f5958a191ae8f2
+@e1c39d953defd5b8 sql 43 top:149
+ALTER SERVER s1 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER SERVER|0|42
+~lex 28c641fd984f1b6d
+@46db21aacceec7db sql 46 top:152
+GRANT regress_test_role2 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT ROLE|0|45
+~lex 108dc31d16a0fa98
+@122e07882bcdb14a sql 44 top:155
+ALTER SERVER s1 OWNER TO regress_test_role2;
+=ok
+~by pg
+~stmts ALTER SERVER|0|43
+~lex 920ce0ebef660714
+@a72392dc47cd6233 sql 34 top:157
+ALTER SERVER s8 OPTIONS (foo '1');
+=ok
+~by pg
+~stmts ALTER SERVER|0|33
+~lex 5855039dd84ca52c
+@c341e9e7ba80fd2e sql 76 top:158
+ALTER SERVER s8 OPTIONS (connect_timeout '30', SET dbname 'db1', DROP host);
+=ok
+~by pg
+~stmts ALTER SERVER|0|75
+~lex 1cc36f19e2306fdb
+@f90eae0b67034323 sql 47 top:160
+ALTER SERVER s1 OWNER TO regress_test_indirect;
+=ok
+~by pg
+~stmts ALTER SERVER|0|46
+~lex 35400425dcac1b44
+@8fd34608e3d92d6d sql 32 top:170
+DROP ROLE regress_test_indirect;
+=ok
+~by pg
+~stmts DROP ROLE|0|31
+~lex 3adf7336cc29e7dd
+@f54ee403ecbd1663 sql 32 top:172
+ALTER SERVER s8 RENAME to s8new;
+=ok
+~by pg
+~stmts ALTER SERVER|0|31
+~lex 8db9cea02c6e5ac8
+@cc5abf45a4cbfd7c sql 32 top:174
+ALTER SERVER s8new RENAME to s8;
+=ok
+~by pg
+~stmts ALTER SERVER|0|31
+~lex 7e67a6194fcfc514
+@8a2b54076f91ca11 sql 24 top:175
+DROP SERVER nonexistent;
+=ok
+~by pg
+~stmts DROP SERVER|0|23
+~lex b5c7d3ad5e003505
+@ef8a33453dbcc4b5 sql 34 top:176
+DROP SERVER IF EXISTS nonexistent;
+=ok
+~by pg
+~stmts DROP SERVER|0|33
+~lex ed11eccc5f33ad02
+@c1175bac5661aa43 sql 266 top:177
+/* Get matching foreign servers */
+SELECT s.srvname AS "Name",
+  pg_catalog.pg_get_userbyid(s.srvowner) AS "Owner",
+  f.fdwname AS "Foreign-data wrapper"
+FROM pg_catalog.pg_foreign_server s
+     JOIN pg_catalog.pg_foreign_data_wrapper f ON f.oid=s.srvfdw
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|35|265
+~lex 6951579ddc474912
+@629ad595a0ce6fbb sql 15 top:179
+DROP SERVER s2;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex 29ea79e18ccf8328
+@a0be056b1ae3d37a sql 15 top:180
+DROP SERVER s1;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex ffb77898b86bb379
+@22b10895c6baf8c7 sql 43 top:183
+ALTER SERVER s2 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER SERVER|0|42
+~lex 7f2ecfaecdad8851
+@4095bfc05e796737 sql 47 top:188
+CREATE USER MAPPING FOR current_user SERVER s3;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 98553584d67fc782
+@c5df72549d772eb8 sql 142 top:189
+/* Get matching user mappings */
+SELECT um.srvname AS "Server",
+  um.usename AS "User name"
+FROM pg_catalog.pg_user_mappings um
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|33|141
+~lex 0709d450c81ac2ef
+@8b18abcf622b45eb sql 15 top:190
+DROP SERVER s3;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex 13c76830e0566d0a
+@d3319d25d8cf65a8 sql 23 top:191
+DROP SERVER s3 CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|22
+~lex 4f789c89322cc4f3
+@c27db6a75388be12 sql 60 top:194
+CREATE USER MAPPING FOR regress_test_missing_role SERVER s1;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|59
+~lex f5315e3eddfa2c93
+@d5a7fe54f4ad7743 sql 47 top:196
+CREATE USER MAPPING FOR current_user SERVER s4;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 7a5617983a24e4c9
+@5ee489bb4710eff7 sql 39 top:197
+CREATE USER MAPPING FOR user SERVER s4;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|38
+~lex eb65d832550776ba
+@915c1a2bd46a01b2 sql 78 top:198
+CREATE USER MAPPING FOR public SERVER s4 OPTIONS ("this mapping" 'is public');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|77
+~lex be4968cdadb1cb7a
+@12a95a98652da432 sql 84 top:199
+CREATE USER MAPPING FOR user SERVER s8 OPTIONS (username 'test', password 'secret');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|83
+~lex 32d6322494ce2a50
+@a8984c570ff2cfc1 sql 80 top:200
+CREATE USER MAPPING FOR user SERVER s8 OPTIONS (user 'test', password 'secret');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|79
+~lex 20f76da638358774
+@c4cb316d981b6c81 sql 43 top:201
+ALTER SERVER s5 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER SERVER|0|42
+~lex 81f5a3dbde9d52c3
+@761e283ad247e672 sql 47 top:202
+ALTER SERVER s6 OWNER TO regress_test_indirect;
+=ok
+~by pg
+~stmts ALTER SERVER|0|46
+~lex ebde7eef35feb525
+@acfebcd2dced4c8e sql 47 top:204
+CREATE USER MAPPING FOR current_user SERVER s5;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 9eed4a8af099a0d9
+@a12bf0d7a76c3209 sql 73 top:205
+CREATE USER MAPPING FOR current_user SERVER s6 OPTIONS (username 'test');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|72
+~lex ae079d1640ceae56
+@a47995fb6f046280 sql 47 top:206
+CREATE USER MAPPING FOR current_user SERVER s7;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 2994bc0404d1e69c
+@7c00d237f5b7e17f sql 41 top:207
+CREATE USER MAPPING FOR public SERVER s8;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|40
+~lex 1fa020d6f7175d85
+@fa5f10f10c3a45c1 sql 47 top:209
+ALTER SERVER t1 OWNER TO regress_test_indirect;
+=ok
+~by pg
+~stmts ALTER SERVER|0|46
+~lex 2398173df76a3dd2
+@bee8a1f336f0ea27 sql 88 top:211
+CREATE USER MAPPING FOR current_user SERVER t1 OPTIONS (username 'bob', password 'boo');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|87
+~lex 1b8fcc8ba9fadb77
+@c14f663c4acc2992 sql 41 top:212
+CREATE USER MAPPING FOR public SERVER t1;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|40
+~lex a2d34265a5fc8314
+@d51508744f0e44a2 sql 83 top:215
+ALTER USER MAPPING FOR regress_test_missing_role SERVER s4 OPTIONS (gotcha 'true');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|82
+~lex 3057fd1a6a767a7d
+@61948d6293662acd sql 63 top:216
+ALTER USER MAPPING FOR user SERVER ss4 OPTIONS (gotcha 'true');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|62
+~lex 0202756079822f7b
+@c75d6f4374a939a8 sql 64 top:217
+ALTER USER MAPPING FOR public SERVER s5 OPTIONS (gotcha 'true');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|63
+~lex e2c7417ac337a2c0
+@1f512c9bf0d86288 sql 72 top:218
+ALTER USER MAPPING FOR current_user SERVER s8 OPTIONS (username 'test');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|71
+~lex 5881d454414b636a
+@f30ecc276f6cfd7e sql 89 top:219
+ALTER USER MAPPING FOR current_user SERVER s8 OPTIONS (DROP user, SET password 'public');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|88
+~lex 2308a7117ff0c58c
+@f7d32f5065ddbdc8 sql 73 top:221
+ALTER USER MAPPING FOR current_user SERVER s5 OPTIONS (ADD modified '1');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|72
+~lex d026397000c7e98d
+@d7783f7c96e9557d sql 67 top:222
+ALTER USER MAPPING FOR public SERVER s4 OPTIONS (ADD modified '1');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|66
+~lex f5d4c973f350bede
+@63d2c1329a5a12ca sql 67 top:223
+ALTER USER MAPPING FOR public SERVER t1 OPTIONS (ADD modified '1');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|66
+~lex 9333b2fb0bcc313d
+@e9f9eeb4ff90a5d9 sql 58 top:226
+DROP USER MAPPING FOR regress_test_missing_role SERVER s4;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|57
+~lex eca97c0b2b7fc066
+@940c785e5abe006f sql 38 top:227
+DROP USER MAPPING FOR user SERVER ss4;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|37
+~lex 5bbfaca663812545
+@909789e8ec70abcd sql 39 top:228
+DROP USER MAPPING FOR public SERVER s7;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|38
+~lex 444ecb4c04acefb5
+@7509221d80ae47e2 sql 68 top:229
+DROP USER MAPPING IF EXISTS FOR regress_test_missing_role SERVER s4;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|67
+~lex db331a362f86073d
+@41cc92965711e9f8 sql 48 top:230
+DROP USER MAPPING IF EXISTS FOR user SERVER ss4;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|47
+~lex 0b02ea01bf282c9a
+@8f91015f4658ea57 sql 49 top:231
+DROP USER MAPPING IF EXISTS FOR public SERVER s7;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|48
+~lex 65049a23682aeafe
+@1ecd7514600d105e sql 39 top:234
+DROP USER MAPPING FOR public SERVER s8;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|38
+~lex 5ad2ddadb19ebc9b
+@3f51be751fb81186 sql 15 top:236
+DROP SERVER s7;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex eb235f9ebcfb4e71
+@8bac12b90b31b9dc sql 29 top:238
+CREATE SCHEMA foreign_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex aca4a2f760ec2af0
+@baab08527e4ee70c sql 28 top:240
+CREATE FOREIGN TABLE ft1 ();
+=err 42601 28 syntax error at or near ";"
+~by pg
+~lex 76abc743f195cf17
+~src scanner_yyerror
+@eb0c3e0e972482bf sql 45 top:241
+CREATE FOREIGN TABLE ft1 () SERVER no_server;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|44
+~lex a27ad0104de94ffe
+@be310085555f3f06 sql 205 top:242
+CREATE FOREIGN TABLE ft1 (
+	c1 integer OPTIONS ("param 1" 'val1') PRIMARY KEY,
+	c2 text OPTIONS (param2 'val2', param3 'val3'),
+	c3 date
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|204
+~lex f41693112009225d
+@17befdf380816d57 sql 48 top:243
+CREATE TABLE ref_table (id integer PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 53f9ed733f965e21
+@ec90c92337ab7c6e sql 219 top:244
+CREATE FOREIGN TABLE ft1 (
+	c1 integer OPTIONS ("param 1" 'val1') REFERENCES ref_table (id),
+	c2 text OPTIONS (param2 'val2', param3 'val3'),
+	c3 date
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|218
+~lex cc0f046321a3c759
+@dafdd4e375499709 sql 21 top:245
+DROP TABLE ref_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 58441757082138d1
+@c523dee0baa3adf8 sql 216 top:246
+CREATE FOREIGN TABLE ft1 (
+	c1 integer OPTIONS ("param 1" 'val1') NOT NULL,
+	c2 text OPTIONS (param2 'val2', param3 'val3'),
+	c3 date,
+	UNIQUE (c3)
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|215
+~lex 96521884df50cc32
+@f31b3ddaa2df7a46 sql 282 top:247
+CREATE FOREIGN TABLE ft1 (
+	c1 integer OPTIONS ("param 1" 'val1') NOT NULL,
+	c2 text OPTIONS (param2 'val2', param3 'val3') CHECK (c2 <> ''),
+	c3 date,
+	CHECK (c3 BETWEEN '1994-01-01'::date AND '1994-01-31'::date)
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|281
+~lex 501a7a9b6cddfd83
+@e72e8a6912d72bc7 sql 38 top:248
+COMMENT ON FOREIGN TABLE ft1 IS 'ft1';
+=ok
+~by pg
+~stmts COMMENT|0|37
+~lex 92ddacc79bdd0354
+@baf9f6b336f50006 sql 37 top:249
+COMMENT ON COLUMN ft1.c1 IS 'ft1.c1';
+=ok
+~by pg
+~stmts COMMENT|0|36
+~lex 4056781476fff2fd
+@b9b727cbac8e0090 sql 308 top:250
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(ft1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|307
+~lex 64c13942024c8bdd
+@03f34e761726f6c7 sql 648 top:251
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '194930';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 1d9d3da272a45fab
+@081d79e6f6d99224 sql 1058 top:252
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '194930' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex d0daa7de9eef5a0a
+@eefb9453b0f5f4c8 sql 197 top:253
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '194930' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex 4fceeede5da1b99e
+@8da737121c0c9e15 sql 306 top:254
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '194930' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex d410ba5be733cc74
+@cb2827f038db04fe sql 403 top:255
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('194930')
+                     UNION ALL VALUES ('194930'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex e181bb70b7b8e8ff
+@eac6486ebd84c2ec sql 580 top:256
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '194930' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 5935d0cc44651bb9
+@860d0faa85928fe3 sql 429 top:257
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '194930'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 0f4b9141859ead48
+@48c062266197dbd4 sql 1293 top:258
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='194930' and pg_catalog.pg_relation_is_publishable('194930')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '194930'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('194930')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '194930' OR pr.prrelid = pg_catalog.pg_partition_root('194930')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 7d0a3a2f0a140831
+@433da0690264216f sql 267 top:259
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '194930' OR pr.prrelid = pg_catalog.pg_partition_root('194930'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 0c3f75bb87fe5e4c
+@4b4d3a8c781afecf sql 357 top:260
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '194930'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex b4155cc97e994604
+@c92a75f612c61bad sql 372 top:261
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '194930' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 1b37edd5a142baab
+@02895b3c881bb450 sql 237 top:262
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '194930'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 25a8d5edbd9622a0
+@90469dced487318e sql 350 top:263
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '194930'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 2a4234d2036a1faf
+@eb3cb91121663281 sql 818 top:264
+/* Get matching foreign tables */
+SELECT n.nspname AS "Schema",
+  c.relname AS "Table",
+  s.srvname AS "Server",
+ CASE WHEN ftoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT   pg_catalog.quote_ident(option_name) ||  ' ' ||   pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(ftoptions)),  ', ') || ')'   END AS "FDW options",
+  d.description AS "Description"
+FROM pg_catalog.pg_foreign_table ft
+  INNER JOIN pg_catalog.pg_class c ON c.oid = ft.ftrelid
+  INNER JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+  INNER JOIN pg_catalog.pg_foreign_server s ON s.oid = ft.ftserver
+   LEFT JOIN pg_catalog.pg_description d
+          ON d.classoid = c.tableoid AND d.objoid = c.oid AND d.objsubid = 0
+WHERE pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|34|817
+~lex 91171c51f088e2de
+@bae6666b4229924e sql 35 top:265
+CREATE INDEX id_ft1_c2 ON ft1 (c2);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 8024aa43a2778fc6
+@f63591f6b2ff16d1 sql 18 top:266
+SELECT * FROM ft1;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 73ae7ffeb7606241
+@2b7f140c6ab6883f sql 26 top:267
+EXPLAIN SELECT * FROM ft1;
+=ok
+~by pg
+~stmts EXPLAIN|0|25
+~lex 9e8e5b674ce65b5f
+@622bad59a88ba609 sql 48 top:268
+CREATE TABLE lt1 (a INT) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 3961c3c2eef51bc5
+@db0fa15645bbc8c6 sql 89 top:269
+CREATE FOREIGN TABLE ft_part1
+  PARTITION OF lt1 FOR VALUES FROM (0) TO (1000) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|88
+~lex d501b12c5029ef37
+@af3ec3c40660684f sql 24 top:270
+CREATE INDEX ON lt1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|23
+~lex b8b1c569fda4b884
+@962a7a2cc62917ec sql 31 top:271
+CREATE UNIQUE INDEX ON lt1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|30
+~lex 269baeca48c3d360
+@675aece5f15735af sql 36 top:272
+ALTER TABLE lt1 ADD PRIMARY KEY (a);
+=ok
+~by pg
+~stmts ALTER TABLE|0|35
+~lex f6903b2256f4262c
+@88bdfef1d8084e88 sql 15 top:273
+DROP TABLE lt1;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 225eff586280bfe9
+@453ea2d3ef793030 sql 48 top:277
+CREATE FOREIGN TABLE ft_part2 (a INT) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|47
+~lex 97978c0546f116c0
+@2913b3f896a75cf7 sql 75 top:278
+ALTER TABLE lt1 ATTACH PARTITION ft_part2 FOR VALUES FROM (1000) TO (2000);
+=ok
+~by pg
+~stmts ALTER TABLE|0|74
+~lex 80beeb8025fe68b2
+@694e8d189dffeff3 sql 38 top:279
+DROP FOREIGN TABLE ft_part1, ft_part2;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|37
+~lex cfe011b0bfb12896
+@d4c740c85bb5cb80 sql 57 top:283
+CREATE FOREIGN TABLE ft_part2 (a INT NOT NULL) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|56
+~lex 6ee22448d90d5dc5
+@54407bc2dd7b15f2 sql 77 top:284
+ALTER TABLE lt1 ATTACH PARTITION ft_part2
+  FOR VALUES FROM (1000) TO (2000);
+=ok
+~by pg
+~stmts ALTER TABLE|0|76
+~lex feda11c9c3f60407
+@3ec0e9f4f0a25f32 sql 28 top:286
+DROP FOREIGN TABLE ft_part2;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|27
+~lex 2ca48831b1f8a4aa
+@9f2402430a3b115f sql 97 top:289
+CREATE TABLE lt1_part1
+  PARTITION OF lt1 FOR VALUES FROM (0) TO (1000)
+  PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex fe13499ae3fddf17
+@789920ce9023904b sql 97 top:290
+CREATE FOREIGN TABLE ft_part_1_1
+  PARTITION OF lt1_part1 FOR VALUES FROM (0) TO (100) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|96
+~lex c8bed8e5a8d07789
+@96a431c8308fe899 sql 51 top:291
+CREATE FOREIGN TABLE ft_part_1_2 (a INT) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|50
+~lex 47381cd7b604a3ed
+@d224d3a9bc42c0fd sql 82 top:292
+ALTER TABLE lt1_part1 ATTACH PARTITION ft_part_1_2 FOR VALUES FROM (100) TO (200);
+=ok
+~by pg
+~stmts ALTER TABLE|0|81
+~lex 1b1e8c93b636af67
+@b6265286a3dcac0f sql 44 top:295
+DROP FOREIGN TABLE ft_part_1_1, ft_part_1_2;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|43
+~lex 0509cafd00f33aba
+@e25ec787ee6d5c47 sql 60 top:299
+CREATE FOREIGN TABLE ft_part_1_2 (a INT NOT NULL) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|59
+~lex 6a15e2ece4991f6f
+@eb99027482f0000b sql 31 top:302
+DROP FOREIGN TABLE ft_part_1_2;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|30
+~lex 0f0e3ef00509e886
+@7191a1017b450a52 sql 48 top:303
+COMMENT ON FOREIGN TABLE ft1 IS 'foreign table';
+=ok
+~by pg
+~stmts COMMENT|0|47
+~lex 6f99eb67a040ce7a
+@a227e59bf33fd3e5 sql 37 top:304
+COMMENT ON FOREIGN TABLE ft1 IS NULL;
+=ok
+~by pg
+~stmts COMMENT|0|36
+~lex 5091faebd186ae10
+@413a867af3009fbe sql 45 top:305
+COMMENT ON COLUMN ft1.c1 IS 'foreign column';
+=ok
+~by pg
+~stmts COMMENT|0|44
+~lex c2bfeb2af7caccc5
+@8b3f080306fb66bd sql 33 top:306
+COMMENT ON COLUMN ft1.c1 IS NULL;
+=ok
+~by pg
+~stmts COMMENT|0|32
+~lex 45c88c17af694a98
+@066f601d49371c2a sql 46 top:307
+ALTER FOREIGN TABLE ft1 ADD COLUMN c4 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex ac0d1010a119cbb7
+@0e62559d2f9944c9 sql 56 top:308
+ALTER FOREIGN TABLE ft1 ADD COLUMN c5 integer DEFAULT 0;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|55
+~lex 5e777f3a2e567f73
+@df3511b5c04c0c3c sql 46 top:309
+ALTER FOREIGN TABLE ft1 ADD COLUMN c6 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex 97e35aece527f37e
+@23d05dbc93e047b2 sql 60 top:310
+ALTER FOREIGN TABLE ft1 ADD COLUMN IF NOT EXISTS c6 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|59
+~lex 91f33d83a5945700
+@ccfbd8fee09ffb23 sql 55 top:311
+ALTER FOREIGN TABLE ft1 ADD COLUMN c7 integer NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|54
+~lex 0ee12c0076b39466
+@bf85687cfe354d9f sql 46 top:312
+ALTER FOREIGN TABLE ft1 ADD COLUMN c8 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex e0786a3e93198da9
+@3cea218cf250c035 sql 46 top:313
+ALTER FOREIGN TABLE ft1 ADD COLUMN c9 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex 628c37de3440348a
+@b6bf2cb9959d12d8 sql 65 top:314
+ALTER FOREIGN TABLE ft1 ADD COLUMN c10 integer OPTIONS (p1 'v1');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|64
+~lex 4e79af0c63143e5c
+@6981a91942fe363d sql 40 top:315
+ALTER FOREIGN TABLE ft1 ADD c11 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|39
+~lex 442e4f31191eb805
+@4a23b16a0190616d sql 54 top:316
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c4 SET DEFAULT 0;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|53
+~lex 70f8b34ea7c42f6c
+@d64b98738c4a4dae sql 53 top:317
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c5 DROP DEFAULT;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|52
+~lex 6142569e00b9114d
+@166b70cdb8e4cc07 sql 53 top:318
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c6 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|52
+~lex 9f34b48af3100534
+@5c133f469bcfa9bd sql 54 top:319
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c7 DROP NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|53
+~lex df5acd4653c880a8
+@72847c198d2f6f3a sql 64 top:320
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 TYPE char(10) USING '0';
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|63
+~lex ee1bdb8e21327301
+@4765f5911dedbb0a sql 59 top:322
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 SET DATA TYPE text;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|58
+~lex 5a9184d26c5b1c7f
+@2eb1a84ec6ddd56e sql 64 top:323
+ALTER FOREIGN TABLE ft1 ALTER COLUMN xmin OPTIONS (ADD p1 'v1');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|63
+~lex 76a6a1f142d27d9c
+@54b0b38a6a8aef3b sql 151 top:324
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c7 OPTIONS (ADD p1 'v1', ADD p2 'v2'),
+                        ALTER COLUMN c8 OPTIONS (ADD p1 'v1', ADD p2 'v2');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|150
+~lex 73f3a34f43f63e7f
+@d35c33491464d1af sql 71 top:325
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 OPTIONS (SET p2 'V2', DROP p1);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|70
+~lex 9f397a34036f5107
+@955b2170ef064527 sql 61 top:326
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c1 SET STATISTICS 10000;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|60
+~lex bbf9eab94aac7b27
+@6aa7cbeea847e790 sql 63 top:327
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c1 SET (n_distinct = 100);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|62
+~lex 6acaba4a953de13d
+@f20251d7af7a011a sql 58 top:328
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 SET STATISTICS -1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|57
+~lex 0e25d27d6bc32494
+@03f41649903ef82f sql 58 top:329
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 SET STORAGE PLAIN;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|57
+~lex 998e62a052d58b73
+@44304ad921b79314 sql 41 top:344
+CREATE TABLE use_ft1_column_type (x ft1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex c56b2b5194dd326b
+@19171cb55c0dc6cd sql 62 top:345
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 SET DATA TYPE integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|61
+~lex 86f35ca41987f59d
+@07ddce5d661990ab sql 31 top:346
+DROP TABLE use_ft1_column_type;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex e664396cde328cb6
+@b55d4bff13c446a9 sql 45 top:347
+ALTER FOREIGN TABLE ft1 ADD PRIMARY KEY (c7);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|44
+~lex 5806efdfe9ad8960
+@5f32934561a294c6 sql 77 top:348
+ALTER FOREIGN TABLE ft1 ADD CONSTRAINT ft1_c9_check CHECK (c9 < 0) NOT VALID;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|76
+~lex dabdd39e4fc22a1b
+@1a66e8f331d5ddcd sql 65 top:349
+ALTER FOREIGN TABLE ft1 ALTER CONSTRAINT ft1_c9_check DEFERRABLE;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|64
+~lex 014022a79b86c9bb
+@569364b672d15951 sql 53 top:350
+ALTER FOREIGN TABLE ft1 DROP CONSTRAINT ft1_c9_check;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|52
+~lex 7855751aa7002731
+@e8e805999f5494d7 sql 49 top:351
+ALTER FOREIGN TABLE ft1 DROP CONSTRAINT no_const;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|48
+~lex 3e5aca5f02e6005d
+@ed1f3cdcdedcd833 sql 59 top:352
+ALTER FOREIGN TABLE ft1 DROP CONSTRAINT IF EXISTS no_const;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|58
+~lex 1fb4cb647c66b08c
+@dfaf2b67cc089c76 sql 51 top:353
+ALTER FOREIGN TABLE ft1 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|50
+~lex 968d36b759f4902b
+@139879c8973638f0 sql 80 top:354
+ALTER FOREIGN TABLE ft1 OPTIONS (DROP delimiter, SET quote '~', ADD escape '@');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|79
+~lex b293e6ca6e606f45
+@31d2e50d47d6d133 sql 46 top:355
+ALTER FOREIGN TABLE ft1 DROP COLUMN no_column;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex 1b1fd115f4e41be0
+@d57690e9031e0349 sql 56 top:356
+ALTER FOREIGN TABLE ft1 DROP COLUMN IF EXISTS no_column;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|55
+~lex 01dfbd39ea7116c5
+@2215db8ad9d78d1a sql 39 top:357
+ALTER FOREIGN TABLE ft1 DROP COLUMN c9;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|38
+~lex 9b435e2573575c62
+@81b832b06d07438b sql 33 top:358
+ALTER FOREIGN TABLE ft1 DROP c11;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|32
+~lex b4f40e4e854eec15
+@6857c5cbdec28dd2 sql 46 top:359
+ALTER FOREIGN TABLE ft1 ADD COLUMN c11 serial;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|45
+~lex 5131f3881b861ab0
+@8310e05a97f840c8 sql 50 top:360
+ALTER FOREIGN TABLE ft1 SET SCHEMA foreign_schema;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|49
+~lex 9ef9afdc983636fa
+@05a18a493c2017bd sql 42 top:361
+ALTER FOREIGN TABLE ft1 SET TABLESPACE ts;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|41
+~lex 5ba8d45bfed52c7b
+@d3fc056215019a06 sql 60 top:362
+ALTER SEQUENCE foreign_schema.ft1_c11_seq SET SCHEMA public;
+=ok
+~by pg
+~stmts ALTER SEQUENCE|0|59
+~lex dd37210240e439ed
+@1f07abdc46a874b7 sql 69 top:363
+ALTER FOREIGN TABLE foreign_schema.ft1 RENAME c1 TO foreign_column_1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex 2799300f9be50d0c
+@d4c4add4c584ce2c sql 65 top:364
+ALTER FOREIGN TABLE foreign_schema.ft1 RENAME TO foreign_table_1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|64
+~lex 6021e054e51b523c
+@cd5a6a514155bc11 sql 363 top:365
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(foreign_table_1)$' COLLATE pg_catalog.default
+  AND n.nspname OPERATOR(pg_catalog.~) '^(foreign_schema)$' COLLATE pg_catalog.default
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|362
+~lex 5f278d74f6859733
+@5329599f2375b47e sql 532 top:366
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '194930';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 66665267ee6cd314
+@48716829399ef783 sql 906 top:367
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '194930' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|905
+~lex 40832a40c6afb244
+@d2cbb6910083187f sql 69 top:378
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c4 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex a6d711fe5ea34db6
+@f5e7d06e3fd9d76d sql 69 top:379
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c6 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex 66163579cd87d83f
+@06d7668560d4adc7 sql 83 top:380
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN IF NOT EXISTS c6 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|82
+~lex b753f12425bccf41
+@906c7edccd633be7 sql 78 top:381
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c7 integer NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|77
+~lex 4cf2dd8653d888f3
+@3f0b9b3f044f037a sql 69 top:382
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c8 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex 4bd6b2f4b681a9cd
+@134d7d8e2e40999c sql 69 top:383
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c9 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex f4696f72c8b5586e
+@4d48dbcffffde40f sql 88 top:384
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD COLUMN c10 integer OPTIONS (p1 'v1');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|87
+~lex 328a16f6d253c83d
+@d61f915a10ba8410 sql 63 top:385
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ADD c11 integer;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|62
+~lex 03c9c90f708e9db5
+@90a66128d02623a1 sql 76 top:386
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c6 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|75
+~lex dc2d8fa2cb7aedfc
+@a7c6f1f71cbaad0b sql 77 top:387
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c7 DROP NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|76
+~lex a307263abdebef6e
+@ede52190463bf8a0 sql 77 top:388
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c8 TYPE char(10);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|76
+~lex 1cc41882770761df
+@7840dfe491cc04f1 sql 82 top:389
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c8 SET DATA TYPE text;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|81
+~lex 391bfc70e44e45d1
+@8844a5dbf624016e sql 174 top:390
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c7 OPTIONS (ADD p1 'v1', ADD p2 'v2'),
+                        ALTER COLUMN c8 OPTIONS (ADD p1 'v1', ADD p2 'v2');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|173
+~lex 9b09335a1802735e
+@ce0d45a3e5c2a243 sql 94 top:391
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 ALTER COLUMN c8 OPTIONS (SET p2 'V2', DROP p1);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|93
+~lex 4ba96b99c12656fb
+@25b0d07a213b22fa sql 82 top:392
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP CONSTRAINT IF EXISTS no_const;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|81
+~lex 5fa83ac9020c471c
+@cd4c9a2a18eaf710 sql 76 top:393
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP CONSTRAINT ft1_c1_check;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|75
+~lex 8b7d2db4bee69474
+@d1a79e71a2cedf2e sql 74 top:394
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|73
+~lex a13a10f06288b54d
+@76faf8d3995171dd sql 103 top:395
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 OPTIONS (DROP delimiter, SET quote '~', ADD escape '@');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|102
+~lex 7f2c530cf11607ba
+@21ba65bdef8403c6 sql 69 top:396
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP COLUMN no_column;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|68
+~lex 98fa7f92982441e6
+@21f8ad8e245e5bba sql 79 top:397
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP COLUMN IF EXISTS no_column;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|78
+~lex a40918b4a172c745
+@309dc57c173301fa sql 62 top:398
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP COLUMN c9;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|61
+~lex d1e8e054f467975c
+@4a583dbef69f12fd sql 56 top:399
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 DROP c11;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|55
+~lex 4843bbce415e5311
+@a81839ba8a499ac1 sql 73 top:400
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 SET SCHEMA foreign_schema;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|72
+~lex 269d29a79b340913
+@e8ec57b063666623 sql 77 top:401
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 RENAME c1 TO foreign_column_1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|76
+~lex 5341ef4f652b1999
+@dd040a84f65a2136 sql 73 top:402
+ALTER FOREIGN TABLE IF EXISTS doesnt_exist_ft1 RENAME TO foreign_table_1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|72
+~lex 03cf2be9ab0e9ee3
+@7a1169bd7eabbad5 sql 69 top:403
+SELECT * FROM information_schema.foreign_data_wrappers ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 3d845a8f08171be5
+@faee26c0c5a89fa6 sql 79 top:404
+SELECT * FROM information_schema.foreign_data_wrapper_options ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex d0dfbb4067c666f7
+@84112ec7f92fbcc9 sql 63 top:405
+SELECT * FROM information_schema.foreign_servers ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 719a480c14513328
+@a0a0226d8dae9fd3 sql 73 top:406
+SELECT * FROM information_schema.foreign_server_options ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex f6e1d9c2568eb9d5
+@7d40f4821129638f sql 94 top:407
+SELECT * FROM information_schema.user_mappings ORDER BY lower(authorization_identifier), 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 40edf28f96280630
+@a936286fe0f09e98 sql 104 top:408
+SELECT * FROM information_schema.user_mapping_options ORDER BY lower(authorization_identifier), 2, 3, 4;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex aa2c5f01a19ab746
+@5bd28e3bcbab940a sql 140 top:409
+SELECT * FROM information_schema.usage_privileges WHERE object_type LIKE 'FOREIGN%' AND object_name IN ('s6', 'foo') ORDER BY 1, 2, 3, 4, 5;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex ddc7aa27d1f03fa4
+@0273e27f453fa1e2 sql 141 top:410
+SELECT * FROM information_schema.role_usage_grants WHERE object_type LIKE 'FOREIGN%' AND object_name IN ('s6', 'foo') ORDER BY 1, 2, 3, 4, 5;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 40bf718bdbddef69
+@5adc709c7e04ca51 sql 65 top:411
+SELECT * FROM information_schema.foreign_tables ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 2866b1b8571fd2ed
+@9a933889c7481482 sql 75 top:412
+SELECT * FROM information_schema.foreign_table_options ORDER BY 1, 2, 3, 4;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 6f14892013af334f
+@283c6481038f220f sql 74 top:414
+SELECT * FROM information_schema.user_mapping_options ORDER BY 1, 2, 3, 4;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 3148b74dddd96440
+@5a253d9c90ff973b sql 45 top:417
+DROP USER MAPPING FOR current_user SERVER t1;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|44
+~lex 4d89e3ee8365763f
+@51e8643699f92f11 sql 28 top:418
+SET ROLE regress_test_role2;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 155ae2d41556278a
+@60d827d4877b3e54 sql 139 top:421
+SELECT has_foreign_data_wrapper_privilege('regress_test_role',
+    (SELECT oid FROM pg_foreign_data_wrapper WHERE fdwname='foo'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex aa5bdb3ca23f1742
+@3e9ce43e90d43628 sql 79 top:422
+SELECT has_foreign_data_wrapper_privilege('regress_test_role', 'foo', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex a5bd84025f0ff65b
+@d23016b769e353fc sql 185 top:423
+SELECT has_foreign_data_wrapper_privilege(
+    (SELECT oid FROM pg_roles WHERE rolname='regress_test_role'),
+    (SELECT oid FROM pg_foreign_data_wrapper WHERE fdwname='foo'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex ffed1c5e48c7de68
+@d76abdc77383de34 sql 119 top:424
+SELECT has_foreign_data_wrapper_privilege(
+    (SELECT oid FROM pg_foreign_data_wrapper WHERE fdwname='foo'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 0d4ec7a178109b59
+@cc01d35c171842ac sql 125 top:425
+SELECT has_foreign_data_wrapper_privilege(
+    (SELECT oid FROM pg_roles WHERE rolname='regress_test_role'), 'foo', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 736a20c975db56db
+@c6df05d5719c607c sql 58 top:426
+SELECT has_foreign_data_wrapper_privilege('foo', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex d1d5d9720d0a97fc
+@a29cde17249a0312 sql 118 top:429
+SELECT has_server_privilege('regress_test_role',
+    (SELECT oid FROM pg_foreign_server WHERE srvname='s8'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex f2ca13f9f5e37af0
+@c2df596652bd3a59 sql 64 top:430
+SELECT has_server_privilege('regress_test_role', 's8', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex e100e3e3f18db6b1
+@5262c5b4e4c867c5 sql 164 top:431
+SELECT has_server_privilege(
+    (SELECT oid FROM pg_roles WHERE rolname='regress_test_role'),
+    (SELECT oid FROM pg_foreign_server WHERE srvname='s8'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 5d07862e7f06c6d2
+@c197256198253da1 sql 98 top:432
+SELECT has_server_privilege(
+    (SELECT oid FROM pg_foreign_server WHERE srvname='s8'), 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 1f2fb3784ce950da
+@843c48a7e7f9910e sql 110 top:433
+SELECT has_server_privilege(
+    (SELECT oid FROM pg_roles WHERE rolname='regress_test_role'), 's8', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 60c64ce287c09b7b
+@778d7e0a3b828373 sql 43 top:434
+SELECT has_server_privilege('s8', 'USAGE');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex aba8e440c3392176
+@962fcc8c146aee2f sql 54 top:435
+GRANT USAGE ON FOREIGN SERVER s8 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex c7a54a934d09b5d6
+@248ac4314cc4acfd sql 57 top:437
+REVOKE USAGE ON FOREIGN SERVER s8 FROM regress_test_role;
+=ok
+~by pg
+~stmts REVOKE|0|56
+~lex 846b17850f2fce8a
+@be3a9da45c4b0026 sql 54 top:438
+GRANT USAGE ON FOREIGN SERVER s4 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 86cb5edb9fd34ac1
+@4b74875ab30f531f sql 39 top:439
+DROP USER MAPPING FOR public SERVER s4;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|38
+~lex 4ff7a893c9308cb0
+@941a5fa948476bda sql 49 top:440
+ALTER SERVER s6 OPTIONS (DROP host, DROP dbname);
+=ok
+~by pg
+~stmts ALTER SERVER|0|48
+~lex 95e17ffffcea2893
+@0ca9f731c5a0ec36 sql 75 top:441
+ALTER USER MAPPING FOR regress_test_role SERVER s6 OPTIONS (DROP username);
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|74
+~lex dd89e7ab508a7cb5
+@a247bbda80c3adfc sql 66 top:442
+ALTER FOREIGN DATA WRAPPER foo VALIDATOR postgresql_fdw_validator;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|65
+~lex 966aae584fa306c7
+@419a3cedf4d5be90 sql 35 top:443
+SET ROLE regress_unprivileged_role;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 71bba52ebf649fbe
+@dc22fa45f82d9626 sql 35 top:444
+CREATE FOREIGN DATA WRAPPER foobar;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|34
+~lex a05b15866ec22420
+@0860b92cf63aa9b5 sql 55 top:445
+ALTER FOREIGN DATA WRAPPER foo OPTIONS (gotcha 'true');
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|54
+~lex 0209ef0e150f9b4c
+@71c302c0d40b558b sql 66 top:446
+ALTER FOREIGN DATA WRAPPER foo OWNER TO regress_unprivileged_role;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|65
+~lex 902fcb041412acb2
+@231d5dbaa313ed70 sql 42 top:449
+CREATE SERVER s9 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|41
+~lex 1f93a9edc3cb919c
+@99b10ab2d5175ea2 sql 30 top:450
+ALTER SERVER s4 VERSION '0.5';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex 11e69b80f9068cbe
+@0ffcf935f942cce9 sql 51 top:451
+ALTER SERVER s4 OWNER TO regress_unprivileged_role;
+=ok
+~by pg
+~stmts ALTER SERVER|0|50
+~lex a311dab1ad71e133
+@354a42185cd2586e sql 15 top:452
+DROP SERVER s4;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex aca83a34e3794477
+@a08f344256a7a775 sql 41 top:454
+CREATE USER MAPPING FOR public SERVER s4;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|40
+~lex e61a205db30250b1
+@de1644f7883184a4 sql 75 top:455
+ALTER USER MAPPING FOR regress_test_role SERVER s6 OPTIONS (gotcha 'true');
+=ok
+~by pg
+~stmts ALTER USER MAPPING|0|74
+~lex 9e722c88e652e670
+@8ad0d056c4319e19 sql 50 top:456
+DROP USER MAPPING FOR regress_test_role SERVER s6;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|49
+~lex 902477ac3db2ef53
+@e8eb13d9b49bfd04 sql 76 top:458
+GRANT USAGE ON FOREIGN DATA WRAPPER postgresql TO regress_unprivileged_role;
+=ok
+~by pg
+~stmts GRANT|0|75
+~lex 8a3f78ee59bfaa6f
+@8f83fba722feadfc sql 87 top:459
+GRANT USAGE ON FOREIGN DATA WRAPPER foo TO regress_unprivileged_role WITH GRANT OPTION;
+=ok
+~by pg
+~stmts GRANT|0|86
+~lex 277c32e44d619740
+@45aae46d87984033 sql 68 top:464
+GRANT USAGE ON FOREIGN DATA WRAPPER postgresql TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|67
+~lex 1860706be13797ad
+@d9a1052bfa5e612d sql 49 top:466
+CREATE SERVER s9 FOREIGN DATA WRAPPER postgresql;
+=ok
+~by pg
+~stmts CREATE SERVER|0|48
+~lex bbcefeebc7921390
+@36a9997df58dccaa sql 30 top:467
+ALTER SERVER s6 VERSION '0.5';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex df580c60d3ad3f92
+@1997a947f50fdcda sql 15 top:468
+DROP SERVER s6;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex 361bf1b16fdec6a4
+@b6cd88e99894ec2c sql 54 top:469
+GRANT USAGE ON FOREIGN SERVER s6 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex 413df6e7eeb11a38
+@f5efac41dd8720c5 sql 54 top:470
+GRANT USAGE ON FOREIGN SERVER s9 TO regress_test_role;
+=ok
+~by pg
+~stmts GRANT|0|53
+~lex e8c77f8c25dbac09
+@1048000d38d0e1ad sql 41 top:471
+CREATE USER MAPPING FOR public SERVER s6;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|40
+~lex d74dd8f28e19ca8d
+@0910df28c3b8099a sql 41 top:472
+CREATE USER MAPPING FOR public SERVER s9;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|40
+~lex 690ac36ea20fc81e
+@633dfaa7fc0ff736 sql 72 top:476
+REVOKE USAGE ON FOREIGN DATA WRAPPER foo FROM regress_unprivileged_role;
+=ok
+~by pg
+~stmts REVOKE|0|71
+~lex aee80080124a9997
+@0d1ff1256c871f23 sql 80 top:477
+REVOKE USAGE ON FOREIGN DATA WRAPPER foo FROM regress_unprivileged_role CASCADE;
+=ok
+~by pg
+~stmts REVOKE|0|79
+~lex 599b8c70e960b94f
+@4afff82845de62e0 sql 43 top:480
+CREATE SERVER s10 FOREIGN DATA WRAPPER foo;
+=ok
+~by pg
+~stmts CREATE SERVER|0|42
+~lex 596c7fab106d8c4d
+@721b7673aff0ba34 sql 30 top:481
+ALTER SERVER s9 VERSION '1.1';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex 35bde248aa2c84fb
+@c27cec76a650f78f sql 47 top:483
+CREATE USER MAPPING FOR current_user SERVER s9;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|46
+~lex 082699d032b5e267
+@2a66ce6301751ded sql 23 top:484
+DROP SERVER s9 CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|22
+~lex 97610c5409ddd3cb
+@b34e9e335b4d9621 sql 62 top:487
+GRANT USAGE ON FOREIGN SERVER s9 TO regress_unprivileged_role;
+=ok
+~by pg
+~stmts GRANT|0|61
+~lex f1b6da2e0a7edc76
+@23b64a11e8382367 sql 30 top:489
+ALTER SERVER s9 VERSION '1.2';
+=ok
+~by pg
+~stmts ALTER SERVER|0|29
+~lex 3ff5d1a5808e2449
+@8135096998e65a44 sql 66 top:495
+CREATE USER MAPPING FOR public SERVER s10 OPTIONS (user 'secret');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|65
+~lex 22169098811d92d6
+@7922c6f30f83a0b6 sql 85 top:496
+CREATE USER MAPPING FOR regress_unprivileged_role SERVER s10 OPTIONS (user 'secret');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|84
+~lex 01e28a093eb9a54e
+@e336df995593dd02 sql 24 top:503
+DROP SERVER s10 CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|23
+~lex a32c956d164d6630
+@266aee95efc5afbc sql 105 top:504
+CREATE FUNCTION dummy_trigger() RETURNS TRIGGER AS $$
+  BEGIN
+    RETURN NULL;
+  END
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 93bfa3eb10428865
+@c9a51e3e39c99089 sql 157 top:506
+CREATE TRIGGER trigtest_before_stmt BEFORE INSERT OR UPDATE OR DELETE
+ON foreign_schema.foreign_table_1
+FOR EACH STATEMENT
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|156
+~lex e9391956860de464
+@35eab8c1713b5303 sql 155 top:507
+CREATE TRIGGER trigtest_after_stmt AFTER INSERT OR UPDATE OR DELETE
+ON foreign_schema.foreign_table_1
+FOR EACH STATEMENT
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|154
+~lex 4ad63cecd9485985
+@916c014410140e3f sql 202 top:508
+CREATE TRIGGER trigtest_after_stmt_tt AFTER INSERT OR UPDATE OR DELETE -- ERROR
+ON foreign_schema.foreign_table_1
+REFERENCING NEW TABLE AS new_table
+FOR EACH STATEMENT
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|201
+~lex 7679db4b9adca803
+@0011fe5796cff909 sql 150 top:509
+CREATE TRIGGER trigtest_before_row BEFORE INSERT OR UPDATE OR DELETE
+ON foreign_schema.foreign_table_1
+FOR EACH ROW
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|149
+~lex 595bc8caedcc7368
+@b6ed38ffca095378 sql 148 top:510
+CREATE TRIGGER trigtest_after_row AFTER INSERT OR UPDATE OR DELETE
+ON foreign_schema.foreign_table_1
+FOR EACH ROW
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|147
+~lex df65fa0e69532084
+@c776014eae589887 sql 160 top:511
+CREATE CONSTRAINT TRIGGER trigtest_constraint AFTER INSERT OR UPDATE OR DELETE
+ON foreign_schema.foreign_table_1
+FOR EACH ROW
+EXECUTE PROCEDURE dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|159
+~lex 1b41e244f470f780
+@96411a11c1ee34d7 sql 89 top:512
+ALTER FOREIGN TABLE foreign_schema.foreign_table_1
+	DISABLE TRIGGER trigtest_before_stmt;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|88
+~lex 4bc46bec466c2a44
+@3cdcdc9935b67076 sql 88 top:513
+ALTER FOREIGN TABLE foreign_schema.foreign_table_1
+	ENABLE TRIGGER trigtest_before_stmt;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|87
+~lex 695bd1f0bb79ceff
+@4a4718301d046781 sql 68 top:514
+DROP TRIGGER trigtest_before_stmt ON foreign_schema.foreign_table_1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|67
+~lex 9b96d48f78056137
+@c422b2af7ca4caf3 sql 67 top:515
+DROP TRIGGER trigtest_before_row ON foreign_schema.foreign_table_1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|66
+~lex 08ca3f51874e35c0
+@9fe078cc9c9bcee8 sql 67 top:516
+DROP TRIGGER trigtest_after_stmt ON foreign_schema.foreign_table_1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|66
+~lex 810d2dacdd4503b0
+@385b25c4aa6c8b04 sql 66 top:517
+DROP TRIGGER trigtest_after_row ON foreign_schema.foreign_table_1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|65
+~lex 86226b54782d7afe
+@a190f59ecfc8202d sql 30 top:518
+DROP FUNCTION dummy_trigger();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 093cf4fad04c52bc
+@ad68bf8976e1f3d3 sql 65 top:519
+CREATE TABLE fd_pt1 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 3acb0ffb28cf9dcc
+@006cf04b5db11397 sql 114 top:520
+CREATE FOREIGN TABLE ft2 () INHERITS (fd_pt1)
+  SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|113
+~lex 5f65a6b8f7658abf
+@b0632e6f9b5e9e8a sql 311 top:521
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(fd_pt1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|310
+~lex 3d1bb69036eb7de5
+@2b53d35c203adcc9 sql 648 top:522
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195308';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex f517e1311ac9d7cb
+@a2e7f1d9d8083b05 sql 786 top:523
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195308' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex f675c92f23a8d2bc
+@8966a3c43a35e39f sql 306 top:524
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195308' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 8e5a044774e04939
+@2243c7e76be4b9f0 sql 403 top:525
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195308')
+                     UNION ALL VALUES ('195308'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 295296a5a88cf825
+@a489f7dc48d98427 sql 580 top:526
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195308' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 9fb95c5c01661197
+@1df4fb6cd7b9c2d2 sql 429 top:527
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195308'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 95e08a4e5a0e5b89
+@78e1d5e17e9e96b5 sql 1293 top:528
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195308' and pg_catalog.pg_relation_is_publishable('195308')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195308'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195308')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195308' OR pr.prrelid = pg_catalog.pg_partition_root('195308')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex a230add2f2515dee
+@6d25bc4439499ad0 sql 267 top:529
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195308' OR pr.prrelid = pg_catalog.pg_partition_root('195308'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 96abd12def5540b0
+@3977564c9fdc7b45 sql 357 top:530
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195308'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex a7494e6ad4b811e6
+@318a7b308ca5659e sql 237 top:531
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195308'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex e3a480b86d305000
+@4702a88e3c9b4232 sql 350 top:532
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195308'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 807070d2399d24f1
+@e0a7e88249ba8bdb sql 308 top:533
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(ft2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|307
+~lex 1488812584036d50
+@719989c1c7195086 sql 648 top:534
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195314';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex a85d154b58d851f5
+@30e6b49e89a62a00 sql 1058 top:535
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195314' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex 41047dfc396d39b1
+@249304cfda9c107b sql 306 top:536
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195314' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex b159939b5ba5ce41
+@3e9a30f8c8cd00d4 sql 403 top:537
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195314')
+                     UNION ALL VALUES ('195314'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 0038049a0a564a3a
+@6b21e36a22cbacff sql 580 top:538
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195314' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 55737222b2278043
+@d0136ba42d8fa997 sql 429 top:539
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195314'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 1a05cf54073bc438
+@9d47bcb51ba22d35 sql 1293 top:540
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195314' and pg_catalog.pg_relation_is_publishable('195314')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195314'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195314')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195314' OR pr.prrelid = pg_catalog.pg_partition_root('195314')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex b84c2884092c4af6
+@5565c78bac537203 sql 267 top:541
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195314' OR pr.prrelid = pg_catalog.pg_partition_root('195314'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 43ce01abc71b7843
+@b501f30623386979 sql 357 top:542
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195314'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex c74fde3f21fdc34e
+@d48871e0048d3b38 sql 372 top:543
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195314' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 3adb8f23424aa08a
+@885157341e149558 sql 237 top:544
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195314'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex adf898bfc85637c2
+@ea943a94feb5eee1 sql 350 top:545
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195314'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 35ed2a412c5ed6c0
+@f3dda3312858745f sql 23 top:546
+DROP FOREIGN TABLE ft2;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|22
+~lex 7fba1c689d4221bc
+@5c36dd3083c6d0cc sql 136 top:559
+CREATE FOREIGN TABLE ft2 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|135
+~lex 31a773ce5882ae70
+@dc1b7ad5af19354f sql 648 top:561
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195318';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 6f1c53fee9e00911
+@a5c87f91c17eb070 sql 1058 top:562
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195318' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex f6a19c835a7ab867
+@60ce9eb60f6887fa sql 306 top:563
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195318' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 391b9f49845c70b8
+@2abec2707b4f7834 sql 403 top:564
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195318')
+                     UNION ALL VALUES ('195318'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 7099d3e36b4188cf
+@d74b53b01105e67f sql 580 top:565
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195318' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 7141dd386ba5c3f5
+@ee339eb7962ec57e sql 429 top:566
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195318'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 0a8fa17ee2231a89
+@69495f78c475fafd sql 1293 top:567
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195318' and pg_catalog.pg_relation_is_publishable('195318')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195318'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195318')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195318' OR pr.prrelid = pg_catalog.pg_partition_root('195318')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 8a1469a9061cda5b
+@4535acf42f2ea0f0 sql 267 top:568
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195318' OR pr.prrelid = pg_catalog.pg_partition_root('195318'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 212986035b79d02f
+@197f04a726b98238 sql 357 top:569
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195318'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex e7d4a78db1ba8bf5
+@8fa1a13bec02992a sql 372 top:570
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195318' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 40d94d6773444b53
+@f99fe96101d7f776 sql 237 top:571
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195318'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 9402e17b66744aa1
+@4a53e488f9635512 sql 350 top:572
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195318'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 0b248ddcf73a59e3
+@840fcb2dad87b990 sql 39 top:573
+ALTER FOREIGN TABLE ft2 INHERIT fd_pt1;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|38
+~lex 1c022dc6b2174c19
+@3433707a39e79dc5 sql 33 top:599
+CREATE TABLE ct3() INHERITS(ft2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 1fc8de378e3836e0
+@513c3be20f87bfe2 sql 96 top:600
+CREATE FOREIGN TABLE ft3 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date
+) INHERITS(ft2)
+  SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|95
+~lex 8d87eaf198cbcc7c
+@67c3ca94717d9f07 sql 308 top:614
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(ct3)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|307
+~lex a97761fa06d89147
+@9fa95b7ede4b635f sql 648 top:615
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195349';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 1a3ff5ee9fb428db
+@5ca483da38e25e96 sql 786 top:616
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195349' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 9cb59f0889515678
+@a3f3c2af15dc4654 sql 306 top:617
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195349' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 207e6f96a0e2367f
+@0dcaf68cdf5fc0f9 sql 403 top:618
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195349')
+                     UNION ALL VALUES ('195349'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 1b08d7df6e75cd89
+@9124c5517632905e sql 580 top:619
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195349' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 80b38ce1c998eb70
+@ddc26422cb638d9b sql 429 top:620
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195349'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 153c0c8c41757a7c
+@17a8fa52457c1bda sql 1293 top:621
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195349' and pg_catalog.pg_relation_is_publishable('195349')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195349'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195349')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195349' OR pr.prrelid = pg_catalog.pg_partition_root('195349')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 3e4f0f53e5e92a15
+@dd26aae05b3a7af4 sql 267 top:622
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195349' OR pr.prrelid = pg_catalog.pg_partition_root('195349'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 012cb798ff65b3d8
+@38f69dc3c95520de sql 357 top:623
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195349'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 8cb2b2c36605a59d
+@9a69fcba014763ed sql 237 top:624
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195349'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 344585b367ecce95
+@c5d98244a6f883b5 sql 350 top:625
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195349'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 812f9889b051f6b1
+@26cc5cde2b23f0ee sql 308 top:626
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(ft3)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|307
+~lex a989f5e7f195e266
+@b151b8ba3dd00f89 sql 648 top:627
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195355';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex d74635dcf6ac7f00
+@4be3aed57d3726fd sql 1058 top:628
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195355' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex d6b602a780a8a174
+@9cf6f5a9539e58e3 sql 306 top:629
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195355' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 7557424ca8f26cf6
+@a7e6c7e185920873 sql 403 top:630
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195355')
+                     UNION ALL VALUES ('195355'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex cefcc89fbc700f5c
+@8f93813a12137e48 sql 580 top:631
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195355' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 5cc262d3a5d91670
+@c6a7fc42649dd4ce sql 429 top:632
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195355'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex d3f0f9ed1d2a3cac
+@04e4d1f75d7c0f51 sql 1293 top:633
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195355' and pg_catalog.pg_relation_is_publishable('195355')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195355'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195355')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195355' OR pr.prrelid = pg_catalog.pg_partition_root('195355')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 6053665cde7cc18b
+@e98af9551d8b5f8b sql 267 top:634
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195355' OR pr.prrelid = pg_catalog.pg_partition_root('195355'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex c252e1157c070bb0
+@8d91e88a0de80340 sql 357 top:635
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195355'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex fd17888838b32a22
+@f77483828dd0a1e3 sql 372 top:636
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195355' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex afefaeed943b156d
+@11b14d1c275be5d6 sql 237 top:637
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195355'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 42fe596c6266a0c0
+@44c6bc9701eabac8 sql 350 top:638
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195355'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 55ffa33d1c4fbaf8
+@f609b050f6707491 sql 41 top:639
+ALTER TABLE fd_pt1 ADD COLUMN c4 integer;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 67a46ff7e36dd884
+@1dc7e5e5c3d40bdb sql 51 top:640
+ALTER TABLE fd_pt1 ADD COLUMN c5 integer DEFAULT 0;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 9f6287447edfd095
+@6dfcd616f7e9e8fc sql 41 top:641
+ALTER TABLE fd_pt1 ADD COLUMN c6 integer;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 50a3f874b35d415a
+@3bf256117831a7cc sql 50 top:642
+ALTER TABLE fd_pt1 ADD COLUMN c7 integer NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 8c8f1479505f5467
+@f3c0dd1d8a0cb9ab sql 41 top:643
+ALTER TABLE fd_pt1 ADD COLUMN c8 integer;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex cceac580cfc29946
+@038bacb0382e5f9a sql 49 top:694
+ALTER TABLE fd_pt1 ALTER COLUMN c4 SET DEFAULT 0;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex 40ba3684b27e1aa1
+@f6396b5973bd2ec7 sql 48 top:695
+ALTER TABLE fd_pt1 ALTER COLUMN c5 DROP DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 3ae6dbe6d724065b
+@689472e6475dd036 sql 48 top:696
+ALTER TABLE fd_pt1 ALTER COLUMN c6 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 782c1067a64f5cc1
+@ac0b7e0a76a44e8c sql 49 top:697
+ALTER TABLE fd_pt1 ALTER COLUMN c7 DROP NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex 64997f2e92c4c17d
+@9670da8790cf8a11 sql 59 top:698
+ALTER TABLE fd_pt1 ALTER COLUMN c8 TYPE char(10) USING '0';
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex d93fd85643d8ae03
+@77d6ff65f9fa1a82 sql 49 top:699
+ALTER TABLE fd_pt1 ALTER COLUMN c8 TYPE char(10);
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex 18175dbe42b42c33
+@de9ac9483069c484 sql 54 top:700
+ALTER TABLE fd_pt1 ALTER COLUMN c8 SET DATA TYPE text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7968a650de959044
+@0fe75234414dc5c9 sql 56 top:701
+ALTER TABLE fd_pt1 ALTER COLUMN c1 SET STATISTICS 10000;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex 308956d0f8ad7d5a
+@e75b8cf3ebd275c3 sql 58 top:702
+ALTER TABLE fd_pt1 ALTER COLUMN c1 SET (n_distinct = 100);
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 0786ce7c4bf13fbc
+@71c5e6ac4a7e08f6 sql 53 top:703
+ALTER TABLE fd_pt1 ALTER COLUMN c8 SET STATISTICS -1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 454e2e21a5777c6a
+@c093ece4a3f281bb sql 56 top:704
+ALTER TABLE fd_pt1 ALTER COLUMN c8 SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex d2b809efb414fa72
+@bfd19f92c8b43291 sql 34 top:730
+ALTER TABLE fd_pt1 DROP COLUMN c4;
+=ok
+~by pg
+~stmts ALTER TABLE|0|33
+~lex 94e2fc344a8c29d4
+@91f722d9bcea67a3 sql 34 top:731
+ALTER TABLE fd_pt1 DROP COLUMN c5;
+=ok
+~by pg
+~stmts ALTER TABLE|0|33
+~lex 18c5b7e846427cc3
+@e476973f812b7815 sql 34 top:732
+ALTER TABLE fd_pt1 DROP COLUMN c6;
+=ok
+~by pg
+~stmts ALTER TABLE|0|33
+~lex 29ef59fca3253e85
+@5e18629c921e16d6 sql 34 top:733
+ALTER TABLE fd_pt1 DROP COLUMN c7;
+=ok
+~by pg
+~stmts ALTER TABLE|0|33
+~lex e51b27740216b485
+@1e44adbac4f8331b sql 34 top:734
+ALTER TABLE fd_pt1 DROP COLUMN c8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|33
+~lex 58a9c74ac385fe7d
+@93ec4b1c23051db5 sql 71 top:760
+ALTER TABLE fd_pt1 ADD CONSTRAINT fd_pt1chk1 CHECK (c1 > 0) NO INHERIT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|70
+~lex a7ab26aab37a012a
+@b7b02d78df6d01f0 sql 62 top:761
+ALTER TABLE fd_pt1 ADD CONSTRAINT fd_pt1chk2 CHECK (c2 <> '');
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex e49b2a58d08ca387
+@de83e56c6219a9ca sql 188 top:762
+SELECT relname, conname, contype, conislocal, coninhcount, connoinherit
+  FROM pg_class AS pc JOIN pg_constraint AS pgc ON (conrelid = pc.oid)
+  WHERE pc.relname = 'fd_pt1'
+  ORDER BY 1,2;
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 47e47878c7b2adcc
+@0e45288a771354eb sql 197 top:766
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195308' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex f6e505870552014c
+@e59ef40ae723979d sql 197 top:779
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195318' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex a5e733ea30ae569c
+@741cab56c0d7919b sql 31 top:791
+DROP FOREIGN TABLE ft2 CASCADE;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|30
+~lex 4cbd8300bfc17b93
+@9d51221f006252c3 sql 67 top:794
+ALTER FOREIGN TABLE ft2 ADD CONSTRAINT fd_pt1chk2 CHECK (c2 <> '');
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|66
+~lex 04aac4b23d4ba288
+@b61a4d06bcb066ab sql 648 top:810
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195649';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex d552b6b323602bca
+@988a6da43f4b2b58 sql 1058 top:811
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195649' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex 42d8c4dea62e74a4
+@30c04d321c9d3654 sql 197 top:812
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195649' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex 3eb11161e9b2cc17
+@6491feeaa0b85170 sql 306 top:813
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195649' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 01568d68c212ce6c
+@98450a3dcf79ea36 sql 403 top:814
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195649')
+                     UNION ALL VALUES ('195649'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 87d772065f9d2ca9
+@1dfc68b83f762055 sql 580 top:815
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195649' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 63648e0426a7a91c
+@0d5bca6148ffd60d sql 429 top:816
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195649'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex cf48b191aada3cc3
+@e29d0d3c35ea3d19 sql 1293 top:817
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195649' and pg_catalog.pg_relation_is_publishable('195649')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195649'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195649')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195649' OR pr.prrelid = pg_catalog.pg_partition_root('195649')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex f6f4e7526bb4e438
+@11ec564afb83c347 sql 267 top:818
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195649' OR pr.prrelid = pg_catalog.pg_partition_root('195649'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex fab101aae01cda06
+@1b734136bc8dd128 sql 357 top:819
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195649'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex dcd59d0ef4cd6666
+@1f2ce86a284def53 sql 372 top:820
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195649' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 075348a222c53f8b
+@33ee47330e0286e8 sql 237 top:821
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195649'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 1a59706b74e88466
+@3a71a59016eb3673 sql 350 top:822
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195649'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 0907814b22dbc194
+@65ac48d9ae1babde sql 54 top:823
+ALTER TABLE fd_pt1 DROP CONSTRAINT fd_pt1chk1 CASCADE;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 6cc203d16e82b626
+@260479fce8a9de3f sql 54 top:824
+ALTER TABLE fd_pt1 DROP CONSTRAINT fd_pt1chk2 CASCADE;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 3ceb80a9ef51229d
+@ef62a5c5e1a50d2b sql 66 top:825
+INSERT INTO fd_pt1 VALUES (1, 'fd_pt1'::text, '1994-01-01'::date);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 80e301c38bb657a8
+@f7ccf73fbcdbef82 sql 72 top:826
+ALTER TABLE fd_pt1 ADD CONSTRAINT fd_pt1chk3 CHECK (c2 <> '') NOT VALID;
+=ok
+~by pg
+~stmts ALTER TABLE|0|71
+~lex b2fbad239097d326
+@7e00bb5f97095dfa sql 50 top:854
+ALTER TABLE fd_pt1 VALIDATE CONSTRAINT fd_pt1chk3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 1ba4ba62dfcc4244
+@bb407cbe2debfdbb sql 42 top:882
+ALTER TABLE fd_pt1 RENAME COLUMN c1 TO f1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex a9c07e695149c5b7
+@bde08c02a0295525 sql 42 top:883
+ALTER TABLE fd_pt1 RENAME COLUMN c2 TO f2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 7cbfd23a3bac2dce
+@7d8f10c32e2ed8ee sql 42 top:884
+ALTER TABLE fd_pt1 RENAME COLUMN c3 TO f3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex d7d90d0d28683eff
+@7ee8a6c2770ec7be sql 60 top:885
+ALTER TABLE fd_pt1 RENAME CONSTRAINT fd_pt1chk3 TO f2_check;
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex 72aacb187feb35d8
+@2d4d36dbb0ed6623 sql 26 top:913
+DROP TABLE fd_pt1 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex d6bceccf86819f31
+@ad1d0324d8087fb7 sql 52 top:914
+IMPORT FOREIGN SCHEMA s1 FROM SERVER s9 INTO public;
+=ok
+~by pg
+~stmts IMPORT FOREIGN SCHEMA|0|51
+~lex 29649d469e0b79cb
+@55e2e19a3f073efd sql 66 top:915
+IMPORT FOREIGN SCHEMA s1 LIMIT TO (t1) FROM SERVER s9 INTO public;
+=ok
+~by pg
+~stmts IMPORT FOREIGN SCHEMA|0|65
+~lex bae5497bac5c69ee
+@2dde169b7e1e90b9 sql 64 top:916
+IMPORT FOREIGN SCHEMA s1 EXCEPT (t1) FROM SERVER s9 INTO public;
+=ok
+~by pg
+~stmts IMPORT FOREIGN SCHEMA|0|63
+~lex 681835838580c650
+@c060b605817a9427 sql 113 top:917
+IMPORT FOREIGN SCHEMA s1 EXCEPT (t1, t2) FROM SERVER s9 INTO public
+OPTIONS (option1 'value1', option2 'value2');
+=ok
+~by pg
+~stmts IMPORT FOREIGN SCHEMA|0|112
+~lex 5735c597e790acc7
+@a0265fd69457db17 sql 28 top:918
+DROP FOREIGN TABLE no_table;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|27
+~lex 9130c9965e4d069c
+@0828e82435523ca7 sql 38 top:919
+DROP FOREIGN TABLE IF EXISTS no_table;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|37
+~lex 2a79c39236f5999e
+@86af49ed6c2c2d70 sql 50 top:920
+DROP FOREIGN TABLE foreign_schema.foreign_table_1;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|49
+~lex 095ddea0832aa221
+@465235d9d6a7b570 sql 58 top:921
+REASSIGN OWNED BY regress_test_role TO regress_test_role2;
+=ok
+~by pg
+~stmts REASSIGN OWNED|0|57
+~lex 9bc1d21539c49ab9
+@d96b333a319286c6 sql 33 top:922
+DROP OWNED BY regress_test_role2;
+=ok
+~by pg
+~stmts DROP OWNED|0|32
+~lex 6f1b0c2ae4fc4c50
+@3105bdb6b9e29b42 sql 41 top:923
+DROP OWNED BY regress_test_role2 CASCADE;
+=ok
+~by pg
+~stmts DROP OWNED|0|40
+~lex 0d5a00d02ffdece2
+@45354cc729692e14 sql 88 top:924
+CREATE TABLE fd_pt2 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date
+) PARTITION BY LIST (c1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 0dfa0e09f5ed2c5a
+@4b2ba48547d5a42f sql 136 top:925
+CREATE FOREIGN TABLE fd_pt2_1 PARTITION OF fd_pt2 FOR VALUES IN (1)
+  SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|135
+~lex a79cc081a674eff2
+@7bcd6b3526f32c57 sql 311 top:926
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(fd_pt2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|310
+~lex 72db0fac72a948e7
+@57684b4237f1eb90 sql 648 top:927
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195722';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 99440dbe3b174372
+@8eafbe51237ea10a sql 786 top:928
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195722' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex e17b172e71a187a2
+@dc510616681f49e1 sql 112 top:929
+/* Get partitioning information for this table */
+SELECT pg_catalog.pg_get_partkeydef('195722'::pg_catalog.oid);
+=ok
+~by pg
+~stmts SELECT|50|111
+~lex 7a0dec49a989fdf6
+@b8fbbe0dcee72dd5 sql 415 top:930
+/* Get foreign key constraints for this table */
+SELECT conrelid = '195722'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('195722')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex fff15044bde55f7d
+@90297530db69c444 sql 403 top:931
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195722')
+                     UNION ALL VALUES ('195722'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 3c76230a2cd55c20
+@3c717a9bda8c3385 sql 580 top:932
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195722' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex e51d99cf5e3224c8
+@da3c4dd8d8a9e5fe sql 429 top:933
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195722'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 51d0f1793a111254
+@418f863fc541ff2a sql 1293 top:934
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195722' and pg_catalog.pg_relation_is_publishable('195722')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195722'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195722')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195722' OR pr.prrelid = pg_catalog.pg_partition_root('195722')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 5dad4389db51e267
+@87c94e4620118529 sql 267 top:935
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195722' OR pr.prrelid = pg_catalog.pg_partition_root('195722'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 9aa7f700f6781f1b
+@c3022c4f771d3a0e sql 357 top:936
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195722'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 0f5e70d62c0829a2
+@bb6506f35c97f5ca sql 237 top:937
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195722'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex a096ef27620a4213
+@f9433d5cf49f901b sql 350 top:938
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195722'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 7facd996cb6632ba
+@de12e6d9eb3aeca7 sql 313 top:939
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(fd_pt2_1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex cb99a1766a0b4c05
+@c73b7c41c2b0e945 sql 648 top:940
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195735';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 0c83a93e7ec79d29
+@5289b55d3cae4212 sql 1058 top:941
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195735' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex 6da606eb6d5e2472
+@0e7069b558044888 sql 313 top:942
+/* Get partitioning information for this partition */
+SELECT inhparent::pg_catalog.regclass,
+  pg_catalog.pg_get_expr(c.relpartbound, c.oid),
+  inhdetachpending,
+  pg_catalog.pg_get_partition_constraintdef(c.oid)
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_inherits i ON c.oid = inhrelid
+WHERE c.oid = '195735';
+=ok
+~by pg
+~stmts SELECT|54|312
+~lex b78192914cbb04b1
+@58c96894f2cb40c2 sql 415 top:943
+/* Get foreign key constraints for this table */
+SELECT conrelid = '195735'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('195735')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex 5bdb5a07ead66c4a
+@ae062bcc4b600197 sql 403 top:944
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195735')
+                     UNION ALL VALUES ('195735'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 9028ef541317915e
+@f05cb500e78ae621 sql 580 top:945
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195735' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex d965b53c737c8b02
+@b52047adc022317f sql 429 top:946
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195735'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 435e81798019a97e
+@53f4b615aa33d019 sql 1293 top:947
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195735' and pg_catalog.pg_relation_is_publishable('195735')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195735'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195735')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195735' OR pr.prrelid = pg_catalog.pg_partition_root('195735')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 67421491e1297230
+@a498049a414efbba sql 267 top:948
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195735' OR pr.prrelid = pg_catalog.pg_partition_root('195735'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex a6fe892bb1a5fdf5
+@1e923c4a53f88c9f sql 357 top:949
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195735'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 7bf4923effa0ef2a
+@c62efcfefb6fe806 sql 372 top:950
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195735' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 034ef5876f20d104
+@62b1ba86136d4525 sql 237 top:951
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195735'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 6c66051a0067e488
+@db10e75abd2045dd sql 350 top:952
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195735'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex fddfc4849812b484
+@3efa16004b0831cb sql 28 top:953
+DROP FOREIGN TABLE fd_pt2_1;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|27
+~lex 230430bdf784942a
+@52745dfef4a40cfa sql 151 top:954
+CREATE FOREIGN TABLE fd_pt2_1 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date,
+	c4 char
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|150
+~lex cd7a749dfcd20e8b
+@46433a8d9d5896f2 sql 648 top:956
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195783';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex e56919aa6bf8eb18
+@0c1c839651db0b85 sql 1058 top:957
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195783' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex cf61f1c82da68bee
+@08ae164ed288068a sql 306 top:958
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195783' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex d535ae223864ef1c
+@682688b63a885576 sql 403 top:959
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195783')
+                     UNION ALL VALUES ('195783'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 3c98dd0bd1c89a95
+@7f4b9297fdb57bc5 sql 580 top:960
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195783' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 4369c9a4f0951e51
+@ad64b6bf19ee14a8 sql 429 top:961
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195783'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex f2cdb260abe1e4b2
+@2a8c4b730d741b99 sql 1293 top:962
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195783' and pg_catalog.pg_relation_is_publishable('195783')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195783'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195783')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195783' OR pr.prrelid = pg_catalog.pg_partition_root('195783')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex cedb36d40fa86ae6
+@61f23762ee1491cf sql 267 top:963
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195783' OR pr.prrelid = pg_catalog.pg_partition_root('195783'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex c32ab44b942f9ce4
+@732bc6c21ce2c064 sql 357 top:964
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195783'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 8bb95a7666652f6a
+@d0890d7bbe3bff3c sql 372 top:965
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195783' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex 1c75d5d5438179b6
+@d63eba798e4fba80 sql 237 top:966
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195783'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex b1675edbcc2d23b7
+@99a6df3d715c4713 sql 350 top:967
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195783'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 2f05806937e2d833
+@6240379dcf006953 sql 63 top:968
+ALTER TABLE fd_pt2 ATTACH PARTITION fd_pt2_1 FOR VALUES IN (1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 4e8cbab2c894fda7
+@dc43bb90dd7a1736 sql 141 top:983
+CREATE FOREIGN TABLE fd_pt2_1 (
+	c1 integer NOT NULL,
+	c2 text,
+	c3 date
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|140
+~lex f1a1404f4346522e
+@41a3f4e10e053859 sql 648 top:985
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '195804';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 19ac6e516e49b44e
+@a6ba6cf193687f8b sql 1058 top:986
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  CASE WHEN attfdwoptions IS NULL THEN '' ELSE   '(' || pg_catalog.array_to_string(ARRAY(SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)  FROM   pg_catalog.pg_options_to_table(attfdwoptions)), ', ') || ')' END AS attfdwoptions,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '195804' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|1057
+~lex a67f5cb915d02d88
+@c0ffe1c326fe34aa sql 306 top:987
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195804' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 9828b6dc27eb45ef
+@34eca5fec6795e74 sql 403 top:988
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('195804')
+                     UNION ALL VALUES ('195804'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 975c6a544556ada6
+@6d044210db4343cb sql 580 top:989
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '195804' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex c66f3fd4e53df2d2
+@8b4e451a923b61c9 sql 429 top:990
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '195804'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 06b2a5cfa12bad97
+@0df8d84fba1e7ef4 sql 1293 top:991
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='195804' and pg_catalog.pg_relation_is_publishable('195804')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '195804'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('195804')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '195804' OR pr.prrelid = pg_catalog.pg_partition_root('195804')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 79ea28ab04643fd1
+@049aacb742ff38a6 sql 267 top:992
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '195804' OR pr.prrelid = pg_catalog.pg_partition_root('195804'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex ed2aed82d8aaad76
+@3250f1ac90629f2f sql 357 top:993
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '195804'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex ce0c0d04222ac461
+@df94cef75eba5ee4 sql 372 top:994
+/* Get foreign server for this table */
+SELECT s.srvname,
+  pg_catalog.array_to_string(ARRAY(
+    SELECT pg_catalog.quote_ident(option_name) || ' ' || pg_catalog.quote_literal(option_value)
+    FROM pg_catalog.pg_options_to_table(ftoptions)),  ', ')
+FROM pg_catalog.pg_foreign_table f,
+     pg_catalog.pg_foreign_server s
+WHERE f.ftrelid = '195804' AND s.oid = f.ftserver;
+=ok
+~by pg
+~stmts SELECT|40|371
+~lex d33985f3314b362f
+@23f772ed8334d4d8 sql 237 top:995
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '195804'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 7b905fb9e2a811df
+@34f7f3d2bd997453 sql 350 top:996
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '195804'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex b737d776cc11e1fd
+@120da78c99a1c802 sql 313 top:1014
+/* Get partitioning information for this partition */
+SELECT inhparent::pg_catalog.regclass,
+  pg_catalog.pg_get_expr(c.relpartbound, c.oid),
+  inhdetachpending,
+  pg_catalog.pg_get_partition_constraintdef(c.oid)
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_inherits i ON c.oid = inhrelid
+WHERE c.oid = '195804';
+=ok
+~by pg
+~stmts SELECT|54|312
+~lex 62859429374c5f0d
+@eace4c979f61c1ec sql 415 top:1015
+/* Get foreign key constraints for this table */
+SELECT conrelid = '195804'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('195804')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex dad8605a7132d07f
+@008050a2442f0273 sql 33 top:1025
+ALTER TABLE fd_pt2_1 ADD c4 char;
+=ok
+~by pg
+~stmts ALTER TABLE|0|32
+~lex 76f1a8f9a4ea9317
+@f0c9e3bb4fdc815d sql 43 top:1026
+ALTER TABLE fd_pt2_1 ALTER c3 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 2dc7a0318a4506d5
+@8ccd59edf3381a2a sql 60 top:1027
+ALTER TABLE fd_pt2_1 ADD CONSTRAINT p21chk CHECK (c2 <> '');
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex 26dc83af7055b863
+@c6a33ccf2cd12e50 sql 197 top:1045
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195804' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex 254de29c8076e577
+@df5e429f4d14b26f sql 44 top:1056
+ALTER TABLE fd_pt2_1 ALTER c1 DROP NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 0890b7eb57cc3e87
+@0abbe688e1cf7ecc sql 45 top:1057
+ALTER TABLE fd_pt2 DETACH PARTITION fd_pt2_1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 24822d5d006ddaf4
+@6631b2e3d98d7a57 sql 41 top:1058
+ALTER TABLE fd_pt2 ALTER c2 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 073b2ad048f7d52e
+@ab16226f7afac4d3 sql 51 top:1087
+ALTER FOREIGN TABLE fd_pt2_1 ALTER c2 SET NOT NULL;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|50
+~lex b8bdf2dfc65d7fcf
+@9b0b1d815bbba476 sql 60 top:1090
+ALTER TABLE fd_pt2 ADD CONSTRAINT fd_pt2chk1 CHECK (c1 > 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex 4bd705f46fb43a4f
+@f4aaa83ec862d388 sql 197 top:1095
+/* Get check constraints for this table */
+SELECT r.conname, pg_catalog.pg_get_constraintdef(r.oid, true)
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '195722' AND r.contype = 'c'
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|43|196
+~lex 618a60a663299b4b
+@e573a8fc1590828e sql 70 top:1120
+ALTER FOREIGN TABLE fd_pt2_1 ADD CONSTRAINT fd_pt2chk1 CHECK (c1 > 0);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|69
+~lex 3f547b90ff6fe841
+@621e6707e78b23bb sql 18 top:1123
+DROP TABLE fd_pt2;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex e2d3b1dd1a8ad1d2
+@e0d45fd750817a19 sql 79 top:1125
+CREATE FOREIGN TABLE foreign_part PARTITION OF temp_parted DEFAULT
+  SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|78
+~lex 1b4f31d26f7abd6e
+@5404a9f3a565953b sql 52 top:1126
+CREATE FOREIGN TABLE foreign_part (a int) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|51
+~lex c353060fb0a3458b
+@3b5276efbd484300 sql 62 top:1127
+ALTER TABLE temp_parted ATTACH PARTITION foreign_part DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex 11cfe640a0fd6008
+@789e9e4a4b3dc6db sql 32 top:1128
+DROP FOREIGN TABLE foreign_part;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|31
+~lex 73b465d4fcbc53cf
+@a448996292f4067b sql 35 top:1130
+DROP SCHEMA foreign_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|34
+~lex 852a859dec6d64a2
+@9f62ad55bb83aaae sql 23 top:1132
+DROP SERVER t1 CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|22
+~lex 117b26321546fa58
+@a7a29cfe0a944856 sql 23 top:1135
+DROP SERVER s8 CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|22
+~lex 8bf4ed4d0bb37007
+@710fc41cf8d7bd6e sql 36 top:1138
+DROP ROLE regress_unprivileged_role;
+=ok
+~by pg
+~stmts DROP ROLE|0|35
+~lex 7fa5321ab431715c
+@f2db481d9496683b sql 77 top:1139
+REVOKE ALL ON FOREIGN DATA WRAPPER postgresql FROM regress_unprivileged_role;
+=ok
+~by pg
+~stmts REVOKE|0|76
+~lex d9f5f6c9cdefb043
+@66f179b9bbb3927a sql 29 top:1141
+DROP ROLE regress_test_role2;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 0978876690359957
+@4d6801d6326cdfb5 sql 45 top:1142
+DROP FOREIGN DATA WRAPPER postgresql CASCADE;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|44
+~lex 56d269f21c0ad928
+@b8bb40e177550bc0 sql 40 top:1143
+DROP FOREIGN DATA WRAPPER dummy CASCADE;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|39
+~lex 3d57052825e85d7b
+@7894d06cb37acb7d sql 36 top:1144
+DROP ROLE regress_foreign_data_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|35
+~lex a42e001cac6a877d
+@e2bf450adb57a0a3 sql 82 top:1145
+SELECT fdwname, fdwhandler, fdwvalidator, fdwoptions FROM pg_foreign_data_wrapper;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 5a2f08815c7895a1

@@ -1,0 +1,1410 @@
+#pgo v1 source=capture:pg_regress/fast_default
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@86548b13620e447e sql 31 top:1
+SET search_path = fast_default;
+=ok
+~by pg
+~stmts SET|0|30
+~lex 5b42df95a9cb66f2
+@062c16e41c8dd8e8 sql 27 top:2
+CREATE SCHEMA fast_default;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|26
+~lex 695f051200b8740b
+@dae265b4c7cc12d4 sql 23 top:3
+CREATE TABLE m(id OID);
+=ok
+~by pg
+~stmts CREATE TABLE|0|22
+~lex 4fd53bb4e27d157a
+@df2a65aaaa4569ac sql 33 top:4
+INSERT INTO m VALUES (NULL::OID);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 4fe73df034031482
+@bc4a9ad894c4e84f sql 310 top:5
+CREATE FUNCTION set(tabname name) RETURNS VOID
+AS $$
+BEGIN
+  UPDATE m
+  SET id = (SELECT c.relfilenode
+            FROM pg_class AS c, pg_namespace AS s
+            WHERE c.relname = tabname
+                AND c.relnamespace = s.oid
+                AND s.nspname = 'fast_default');
+END;
+$$ LANGUAGE 'plpgsql';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|309
+~lex 6931fb549076fcae
+@615ccbae5ca0cc3f sql 220 nested:6
+UPDATE m
+  SET id = (SELECT c.relfilenode
+            FROM pg_class AS c, pg_namespace AS s
+            WHERE c.relname = tabname
+                AND c.relnamespace = s.oid
+                AND s.nspname = 'fast_default')
+=ok
+~by pg
+~stmts UPDATE|0|220
+~lex d02c6e0e1c91c2ce
+@c0beee4501b3bf22 sql 381 top:7
+CREATE FUNCTION comp() RETURNS TEXT
+AS $$
+BEGIN
+  RETURN (SELECT CASE
+               WHEN m.id = c.relfilenode THEN 'Unchanged'
+               ELSE 'Rewritten'
+               END
+           FROM m, pg_class AS c, pg_namespace AS s
+           WHERE c.relname = 't'
+               AND c.relnamespace = s.oid
+               AND s.nspname = 'fast_default');
+END;
+$$ LANGUAGE 'plpgsql';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|380
+~lex eeda06d4fc15f2fa
+@448619154787660b expr 295 nested:8
+(SELECT CASE
+               WHEN m.id = c.relfilenode THEN 'Unchanged'
+               ELSE 'Rewritten'
+               END
+           FROM m, pg_class AS c, pg_namespace AS s
+           WHERE c.relname = 't'
+               AND c.relnamespace = s.oid
+               AND s.nspname = 'fast_default')
+=ok
+~by pg
+~stmts SELECT|0|295
+~lex 20d0e0c3955bfc81
+@d18457854de898b7 sql 481 top:9
+CREATE FUNCTION log_rewrite() RETURNS event_trigger
+LANGUAGE plpgsql as
+$func$
+
+declare
+   this_schema text;
+begin
+    select into this_schema relnamespace::regnamespace::text
+    from pg_class
+    where oid = pg_event_trigger_table_rewrite_oid();
+    if this_schema = 'fast_default'
+    then
+        RAISE NOTICE 'rewriting table % for reason %',
+          pg_event_trigger_table_rewrite_oid()::regclass,
+          pg_event_trigger_table_rewrite_reason();
+    end if;
+end;
+$func$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|480
+~lex 1c9641316d089c71
+@98fce5948f4495ff sql 127 nested:11
+select                  relnamespace::regnamespace::text
+    from pg_class
+    where oid = pg_event_trigger_table_rewrite_oid()
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 9dfd1ee8b3212c94
+@19ee3e0a421cdeb6 expr 28 nested:12
+this_schema = 'fast_default'
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex bde218e23238b397
+@02e1e5cdb2aeaeb4 sql 68 top:15
+CREATE TABLE has_volatile AS
+SELECT * FROM generate_series(1,10) id;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|67
+~lex c16a3dfbc3bb8dd2
+@751f9a27a3a88eab sql 112 top:16
+CREATE EVENT TRIGGER has_volatile_rewrite
+                  ON table_rewrite
+   EXECUTE PROCEDURE log_rewrite();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|111
+~lex 2d6e2b049fe48609
+@979cfb7505fc87d8 sql 38 top:17
+ALTER TABLE has_volatile ADD col1 int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|37
+~lex 82660a0d59c3925a
+@66908e8e2767c853 sql 48 top:18
+ALTER TABLE has_volatile ADD col2 int DEFAULT 1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 081724325700730c
+@2e33f405b30774f0 sql 72 top:19
+ALTER TABLE has_volatile ADD col3 timestamptz DEFAULT current_timestamp;
+=ok
+~by pg
+~stmts ALTER TABLE|0|71
+~lex bcaf7d99caeca827
+@a4a724f1fad3b19a sql 70 top:20
+ALTER TABLE has_volatile ADD col4 int DEFAULT (random() * 10000)::int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|69
+~lex 474f25940fdea78e
+@1b19f470b8a9d925 sql 89 top:25
+ALTER TABLE has_volatile ADD col5 int GENERATED ALWAYS AS (tableoid::int + col2) VIRTUAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|88
+~lex 0597d81742308c8c
+@4797fb64cf0a53dc sql 55 top:26
+ALTER TABLE has_volatile ALTER COLUMN col5 TYPE float8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 99dc53a2ec79beef
+@4404c55fc8d097e8 sql 56 top:27
+ALTER TABLE has_volatile ALTER COLUMN col5 TYPE numeric;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex 27205549214f7878
+@5672bcac2f244081 sql 129 top:29
+ALTER TABLE has_volatile ALTER COLUMN col1 SET DATA TYPE float8,
+  ADD COLUMN col6 float8 GENERATED ALWAYS AS (col1 * 4) VIRTUAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|128
+~lex 36afb9658f88f373
+@b2c04bf24a73b6cc sql 70 top:30
+ALTER TABLE has_volatile ADD col7 int GENERATED ALWAYS AS (55) stored;
+=ok
+~by pg
+~stmts ALTER TABLE|0|69
+~lex 9dcbfdc49fc8ca7e
+@65adea0af40563f6 sql 65 top:31
+CREATE TABLE T(pk INT NOT NULL PRIMARY KEY, c_int INT DEFAULT 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex b7c092c8c05704d9
+@1a3d13561ffd7e88 sql 16 top:32
+SELECT set('t');
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 162dc3d21391d784
+@868687922b1000bb sql 30 top:34
+INSERT INTO T VALUES (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 1b0c9569fccf8e3a
+@9b199fd4adda5b90 sql 108 top:35
+ALTER TABLE T ADD COLUMN c_bpchar BPCHAR(5) DEFAULT 'hello',
+              ALTER COLUMN c_int SET DEFAULT 2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|107
+~lex d4c8cfe04c9ba823
+@a69ac5f4280ddfa1 sql 30 top:36
+INSERT INTO T VALUES (3), (4);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 87e301c346e2ae38
+@a27c05ffaec597f4 sql 109 top:37
+ALTER TABLE T ADD COLUMN c_text TEXT  DEFAULT 'world',
+              ALTER COLUMN c_bpchar SET DEFAULT 'dog';
+=ok
+~by pg
+~stmts ALTER TABLE|0|108
+~lex 7306dc5060a8a0ad
+@64975500bf1e6f61 sql 30 top:38
+INSERT INTO T VALUES (5), (6);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 2e2f3d3b1d74c9bc
+@24c154fc47805b69 sql 111 top:39
+ALTER TABLE T ADD COLUMN c_date DATE DEFAULT '2016-06-02',
+              ALTER COLUMN c_text SET DEFAULT 'cat';
+=ok
+~by pg
+~stmts ALTER TABLE|0|110
+~lex 9af5d1da6bdf5dcd
+@8a20420a4f108a1b sql 30 top:40
+INSERT INTO T VALUES (7), (8);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 2b046bf394812cda
+@116e5c87abd57afa sql 190 top:41
+ALTER TABLE T ADD COLUMN c_timestamp TIMESTAMP DEFAULT '2016-09-01 12:00:00',
+              ADD COLUMN c_timestamp_null TIMESTAMP,
+              ALTER COLUMN c_date SET DEFAULT '2010-01-01';
+=ok
+~by pg
+~stmts ALTER TABLE|0|189
+~lex 0f04826987d7a9f1
+@b674ef1826c34393 sql 31 top:42
+INSERT INTO T VALUES (9), (10);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex bb8b66afc7574908
+@19aa60455ef12c15 sql 260 top:43
+ALTER TABLE T ADD COLUMN c_array TEXT[]
+                  DEFAULT '{"This", "is", "the", "real", "world"}',
+              ALTER COLUMN c_timestamp SET DEFAULT '1970-12-31 11:12:13',
+              ALTER COLUMN c_timestamp_null SET DEFAULT '2016-09-29 12:00:00';
+=ok
+~by pg
+~stmts ALTER TABLE|0|259
+~lex 83d9f83cb41e0d82
+@e1c05fa50ca124dd sql 32 top:44
+INSERT INTO T VALUES (11), (12);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex a1291f281554e478
+@a7d5466733a64c68 sql 201 top:45
+ALTER TABLE T ADD COLUMN c_small SMALLINT DEFAULT -5,
+              ADD COLUMN c_small_null SMALLINT,
+              ALTER COLUMN c_array
+                  SET DEFAULT '{"This", "is", "no", "fantasy"}';
+=ok
+~by pg
+~stmts ALTER TABLE|0|200
+~lex b310be567005738e
+@f139cb04de9caf0f sql 32 top:46
+INSERT INTO T VALUES (13), (14);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 333b020271c42f48
+@5223903ff86d8268 sql 168 top:47
+ALTER TABLE T ADD COLUMN c_big BIGINT DEFAULT 180000000000018,
+              ALTER COLUMN c_small SET DEFAULT 9,
+              ALTER COLUMN c_small_null SET DEFAULT 13;
+=ok
+~by pg
+~stmts ALTER TABLE|0|167
+~lex a44b5f2c875eaa55
+@0f2562d76e617380 sql 32 top:48
+INSERT INTO T VALUES (15), (16);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex f96121ed7a74d57f
+@0636a4f8cd4828a9 sql 125 top:49
+ALTER TABLE T ADD COLUMN c_num NUMERIC DEFAULT 1.00000000001,
+              ALTER COLUMN c_big SET DEFAULT -9999999999999999;
+=ok
+~by pg
+~stmts ALTER TABLE|0|124
+~lex 49be48d6e4f677fe
+@0169b82302d9d0fd sql 32 top:50
+INSERT INTO T VALUES (17), (18);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 8d785e2ac96419d4
+@c153a5beb4caf349 sql 120 top:51
+ALTER TABLE T ADD COLUMN c_time TIME DEFAULT '12:00:00',
+              ALTER COLUMN c_num SET DEFAULT 2.000000000000002;
+=ok
+~by pg
+~stmts ALTER TABLE|0|119
+~lex bcf10cd9ab54ed79
+@eb65b98911aa0b12 sql 32 top:52
+INSERT INTO T VALUES (19), (20);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 1ae6c9a15d5f5b3d
+@bf13d8081a91bac0 sql 119 top:53
+ALTER TABLE T ADD COLUMN c_interval INTERVAL DEFAULT '1 day',
+              ALTER COLUMN c_time SET DEFAULT '23:59:59';
+=ok
+~by pg
+~stmts ALTER TABLE|0|118
+~lex 0671fd71f0e6a991
+@ee6ee01764e78ab3 sql 32 top:54
+INSERT INTO T VALUES (21), (22);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 6892652fdfb1e569
+@adfa2c33dc4d2dad sql 133 top:55
+ALTER TABLE T ADD COLUMN c_hugetext TEXT DEFAULT repeat('abcdefg',1000),
+              ALTER COLUMN c_interval SET DEFAULT '3 hours';
+=ok
+~by pg
+~stmts ALTER TABLE|0|132
+~lex 926614cbca7bfa11
+@88e6e6dcd5592242 sql 32 top:56
+INSERT INTO T VALUES (23), (24);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 2467a4eeb66cfc44
+@6b1e8a7dee1d003e sql 125 top:57
+ALTER TABLE T ALTER COLUMN c_interval DROP DEFAULT,
+              ALTER COLUMN c_hugetext SET DEFAULT repeat('poiuyt', 1000);
+=ok
+~by pg
+~stmts ALTER TABLE|0|124
+~lex 96e4b4a1d64f3b9f
+@e0af285e58c6e679 sql 32 top:58
+INSERT INTO T VALUES (25), (26);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex a84d9b31e1065661
+@c68488bebc9dc167 sql 529 top:59
+ALTER TABLE T ALTER COLUMN c_bpchar    DROP DEFAULT,
+              ALTER COLUMN c_date      DROP DEFAULT,
+              ALTER COLUMN c_text      DROP DEFAULT,
+              ALTER COLUMN c_timestamp DROP DEFAULT,
+              ALTER COLUMN c_array     DROP DEFAULT,
+              ALTER COLUMN c_small     DROP DEFAULT,
+              ALTER COLUMN c_big       DROP DEFAULT,
+              ALTER COLUMN c_num       DROP DEFAULT,
+              ALTER COLUMN c_time      DROP DEFAULT,
+              ALTER COLUMN c_hugetext  DROP DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|528
+~lex 845680279b083b0c
+@1fa3b14b9691dd6e sql 32 top:60
+INSERT INTO T VALUES (27), (28);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex fde163c697d2489b
+@76742ea08bdb2a9d sql 304 top:61
+SELECT pk, c_int, c_bpchar, c_text, c_date, c_timestamp,
+       c_timestamp_null, c_array, c_small, c_small_null,
+       c_big, c_num, c_time, c_interval,
+       c_hugetext = repeat('abcdefg',1000) as c_hugetext_origdef,
+       c_hugetext = repeat('poiuyt', 1000) as c_hugetext_newdef
+FROM T ORDER BY pk;
+=ok
+~by pg
+~stmts SELECT|0|303
+~lex 3d4bcc8f44a4755b
+@7283d7f773a07717 sql 14 top:62
+SELECT comp();
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 3f96ccfc3fc33d3a
+@7e6102227ae33099 sql 13 top:64
+DROP TABLE T;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 2c5a599346974a96
+@f1949d6818ef6d44 sql 246 top:65
+CREATE OR REPLACE FUNCTION foo(a INT) RETURNS TEXT AS $$
+DECLARE res TEXT := '';
+        i INT;
+BEGIN
+  i := 0;
+  WHILE (i < a) LOOP
+    res := res || chr(ascii('a') + i);
+    i := i + 1;
+  END LOOP;
+  RETURN res;
+END; $$ LANGUAGE PLPGSQL STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|245
+~lex 34587b19251e86f6
+@cbd5ecd4ef5bd6da type 5 nested:66
+TEXT 
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 85976361a1614c77
+@1900dba8342a6ec0 type 3 nested:68
+INT
+=ok
+~by pg
+~stmts TYPENAME|0|3
+~lex 106c620bd5b2f4ec
+@cb394f850d89c121 assign1 6 nested:69
+i := 0
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex a56eb7899d1f6d63
+@3b1db66907dd21de expr 7 nested:70
+(i < a)
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex b3bc164b38bf0c78
+@e92b0c0fbb7b2a49 assign1 33 nested:71
+res := res || chr(ascii('a') + i)
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex f9098140b1fdb197
+@f8324ff0b18a989f assign1 10 nested:72
+i := i + 1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex d1761abba608ce37
+@fd403cfcf67d3fba sql 78 top:73
+CREATE TABLE T(pk INT NOT NULL PRIMARY KEY, c_int INT DEFAULT LENGTH(foo(6)));
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 5e513c59c9669f3c
+@4e6e53702905eeb2 sql 120 top:81
+ALTER TABLE T ADD COLUMN c_bpchar BPCHAR(5) DEFAULT foo(4),
+              ALTER COLUMN c_int SET DEFAULT LENGTH(foo(8));
+=ok
+~by pg
+~stmts ALTER TABLE|0|119
+~lex 508c6862b2d7399d
+@aa0b09abfd201f3c sql 109 top:83
+ALTER TABLE T ADD COLUMN c_text TEXT  DEFAULT foo(6),
+              ALTER COLUMN c_bpchar SET DEFAULT foo(3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|108
+~lex 2d9dc643b299097b
+@1430618de8505cb1 sql 156 top:85
+ALTER TABLE T ADD COLUMN c_date DATE
+                  DEFAULT '2016-06-02'::DATE  + LENGTH(foo(10)),
+              ALTER COLUMN c_text SET DEFAULT foo(12);
+=ok
+~by pg
+~stmts ALTER TABLE|0|155
+~lex e236cff1388401ef
+@b09949980422221a sql 211 top:87
+ALTER TABLE T ADD COLUMN c_timestamp TIMESTAMP
+                  DEFAULT '2016-09-01'::DATE + LENGTH(foo(10)),
+              ALTER COLUMN c_date
+                  SET DEFAULT '2010-01-01'::DATE - LENGTH(foo(4));
+=ok
+~by pg
+~stmts ALTER TABLE|0|210
+~lex 5e9fc2bbd7f78376
+@e52f8e411a92b9a0 sql 270 top:89
+ALTER TABLE T ADD COLUMN c_array TEXT[]
+                  DEFAULT ('{"This", "is", "' || foo(4) ||
+                           '","the", "real", "world"}')::TEXT[],
+              ALTER COLUMN c_timestamp
+                  SET DEFAULT '1970-12-31'::DATE + LENGTH(foo(30));
+=ok
+~by pg
+~stmts ALTER TABLE|0|269
+~lex d32c782976f74152
+@ac6981e222be6da5 sql 201 top:91
+ALTER TABLE T ALTER COLUMN c_int DROP DEFAULT,
+              ALTER COLUMN c_array
+                  SET DEFAULT ('{"This", "is", "' || foo(1) ||
+                               '", "fantasy"}')::text[];
+=ok
+~by pg
+~stmts ALTER TABLE|0|200
+~lex 43baca75af92da34
+@7259ac78fe8d4e40 sql 264 top:93
+ALTER TABLE T ALTER COLUMN c_bpchar    DROP DEFAULT,
+              ALTER COLUMN c_date      DROP DEFAULT,
+              ALTER COLUMN c_text      DROP DEFAULT,
+              ALTER COLUMN c_timestamp DROP DEFAULT,
+              ALTER COLUMN c_array     DROP DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|263
+~lex 51277c9eacf10556
+@5e3f44a3863aa364 sql 16 top:95
+SELECT * FROM T;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex be384eddbde63465
+@2cd453cbf311debc sql 40 top:98
+CREATE DOMAIN domain1 AS int DEFAULT 11;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|39
+~lex 9b9672f9fe50fa0c
+@5c01e3efdcd1ecc2 sql 63 top:99
+CREATE DOMAIN domain2 AS int DEFAULT random(min=>10, max=>100);
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|62
+~lex 1d6799c59c328bc8
+@98e7e4203ee932b9 sql 45 top:100
+CREATE DOMAIN domain3 AS text DEFAULT foo(4);
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|44
+~lex 99c045674c62693c
+@0bd92ece1ca662b8 sql 112 top:101
+CREATE DOMAIN domain4 AS text[]
+  DEFAULT ('{"This", "is", "' || foo(4) || '","the", "real", "world"}')::TEXT[];
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|111
+~lex 23bf6d53affe99a8
+@eb2af1cbbfe013e4 sql 28 top:102
+CREATE TABLE t2 (a domain1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 60702622617f8290
+@5bfbdde614507811 sql 30 top:103
+INSERT INTO t2 VALUES (1),(2);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex fbbc15ab66d79bcd
+@143a490f08c57b84 sql 46 top:104
+ALTER TABLE t2 ADD COLUMN b domain1 default 3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 633624044ff1b90e
+@5420111ad9f0730c sql 145 top:105
+SELECT attnum, attname, atthasmissing, atthasdef, attmissingval
+FROM pg_attribute
+WHERE attnum > 0 AND attrelid = 't2'::regclass
+ORDER BY attnum;
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 1cf2eaa40dba4084
+@68a21934f06d9a9a sql 67 top:106
+ALTER TABLE t2 ADD COLUMN c domain3 default left(random()::text,3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 2e62196bb8f7b4b1
+@a2724b5276dc95de sql 36 top:107
+ALTER TABLE t2 ADD COLUMN d domain4;
+=ok
+~by pg
+~stmts ALTER TABLE|0|35
+~lex 8b57ebbadcf14535
+@5dcb0ceedc9d190f sql 36 top:109
+ALTER TABLE t2 ADD COLUMN e domain2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|35
+~lex 86c901b8c0c5ae1d
+@85cf07d3d06f4aab sql 63 top:111
+SELECT a, b, length(c) = 3 as c_ok, d, e >= 10 as e_ok FROM t2;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 9eab055798987791
+@1477a46ee76aa53b sql 14 top:112
+DROP TABLE t2;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 686151cd1f930666
+@d0e2a02f5cd6ab20 sql 20 top:113
+DROP DOMAIN domain1;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 768d32c9c65eb72e
+@add4250ad0591e77 sql 20 top:114
+DROP DOMAIN domain2;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 43306ce42d1a44c5
+@fb0dc83d754bd399 sql 20 top:115
+DROP DOMAIN domain3;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 1d430af859b89979
+@36c6fe9142312a08 sql 20 top:116
+DROP DOMAIN domain4;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 17b83ba0dc5538f0
+@dedc11bc31b39cbb sql 23 top:117
+DROP FUNCTION foo(INT);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|22
+~lex 2757cb7039405360
+@b0b8f95e584245d4 sql 44 top:118
+CREATE TABLE T(pk INT NOT NULL PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex aae7376295dfe4ca
+@41d014adec2d7976 sql 25 top:119
+INSERT INTO T VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|24
+~lex c2ac31d489cd35b4
+@b2c1b6a33c1c3394 sql 52 top:121
+ALTER TABLE T ADD COLUMN c1 TIMESTAMP DEFAULT now();
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex d4baed6f1cd58415
+@7c75dad78619c963 sql 64 top:123
+ALTER TABLE T ADD COLUMN c2 TIMESTAMP DEFAULT clock_timestamp();
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex 8aa1f14b6c999409
+@1ec75e3d58283841 sql 124 top:125
+CREATE FUNCTION foolme(timestamptz DEFAULT clock_timestamp())
+  RETURNS timestamptz
+  IMMUTABLE AS 'select $1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|123
+~lex 0754f90b75908966
+@7a048008e79b73cc sql 57 top:127
+ALTER TABLE T ADD COLUMN c3 timestamptz DEFAULT foolme();
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex 8f696d1832ceb968
+@d2b5e7ebeb917bc0 sql 129 top:129
+SELECT attname, atthasmissing, attmissingval FROM pg_attribute
+  WHERE attrelid = 't'::regclass AND attnum > 0
+  ORDER BY attnum;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 255af07d456c8b1b
+@8b12a0f3b25f7c6d sql 34 top:131
+DROP FUNCTION foolme(timestamptz);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex cf8f19b1cead05c3
+@139ee777bc626fa1 sql 45 top:132
+CREATE TABLE T (pk INT NOT NULL PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex bb43ff1336c63c59
+@63fbd7befc3e55dc sql 53 top:134
+INSERT INTO T SELECT * FROM generate_series(1, 10) a;
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 4cf7c3b68a520735
+@56e61c1d10416531 sql 61 top:135
+ALTER TABLE T ADD COLUMN c_bigint BIGINT NOT NULL DEFAULT -1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex 7cd18f48c6a811e9
+@991fe9b5cb0481b6 sql 65 top:136
+INSERT INTO T SELECT b, b - 10 FROM generate_series(11, 20) a(b);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex fe914141bf70df5b
+@10fbb30f747afcbe sql 53 top:137
+ALTER TABLE T ADD COLUMN c_text TEXT DEFAULT 'hello';
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex fb0b5d650215f432
+@c9ef88cdb48770f0 sql 81 top:138
+INSERT INTO T SELECT b, b - 10, (b + 10)::text FROM generate_series(21, 30) a(b);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex bdda7d128239ff16
+@ccbfc8136f130d70 sql 59 top:139
+SELECT c_bigint, c_text FROM T WHERE c_bigint = -1 LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3568c601be74b30e
+@8fbb156c2521d973 sql 95 top:140
+EXPLAIN (VERBOSE TRUE, COSTS FALSE)
+SELECT c_bigint, c_text FROM T WHERE c_bigint = -1 LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex d3f11c122aa6feb3
+@1d2a2486bbf451de sql 62 top:141
+SELECT c_bigint, c_text FROM T WHERE c_text = 'hello' LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex cae6473f93cf1ed3
+@0d9f5a9582096e10 sql 98 top:142
+EXPLAIN (VERBOSE TRUE, COSTS FALSE) SELECT c_bigint, c_text FROM T WHERE c_text = 'hello' LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex f85b76d5a28ad7cb
+@59e39ea74297623d sql 86 top:143
+SELECT COALESCE(c_bigint, pk), COALESCE(c_text, pk::text)
+FROM T
+ORDER BY pk LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 005892afce77c889
+@176c1dc4ef341486 sql 79 top:144
+SELECT SUM(c_bigint), MAX(c_text COLLATE "C" ), MIN(c_text COLLATE "C") FROM T;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex a8716fe1ab68d203
+@c09cc54803d35c37 sql 55 top:145
+SELECT * FROM T ORDER BY c_bigint, c_text, pk LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 6316ed013c2ec629
+@55bca8b3904f4357 sql 91 top:146
+EXPLAIN (VERBOSE TRUE, COSTS FALSE)
+SELECT * FROM T ORDER BY c_bigint, c_text, pk LIMIT 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex ffaef666817008e8
+@fc5e007c71f741d2 sql 75 top:147
+SELECT * FROM T WHERE c_bigint > -1 ORDER BY c_bigint, c_text, pk LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 4eba85093dc852fa
+@1ef94a2d76316c33 sql 111 top:148
+EXPLAIN (VERBOSE TRUE, COSTS FALSE)
+SELECT * FROM T WHERE c_bigint > -1 ORDER BY c_bigint, c_text, pk LIMIT 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 17d811fe2f0bb105
+@1950c62a6c4290e0 sql 53 top:149
+DELETE FROM T WHERE pk BETWEEN 10 AND 20 RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|52
+~lex 5fa58dd52860ee23
+@47be713af865cd90 sql 89 top:150
+EXPLAIN (VERBOSE TRUE, COSTS FALSE)
+DELETE FROM T WHERE pk BETWEEN 10 AND 20 RETURNING *;
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex b01344482c65848c
+@69d134a539038f62 sql 58 top:151
+UPDATE T SET c_text = '"' || c_text || '"'  WHERE pk < 10;
+=ok
+~by pg
+~stmts UPDATE|0|57
+~lex 67c7d4bf8598ee0b
+@9ab78a47330f0e7c sql 52 top:152
+SELECT * FROM T WHERE c_text LIKE '"%"' ORDER BY PK;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d9d818027380db10
+@5d6b5218d1425363 sql 55 top:158
+ALTER TABLE T ADD COLUMN c_int INT NOT NULL DEFAULT -1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 258f69940cb3ea1f
+@12a85aeeb5b10d59 sql 53 top:160
+ALTER TABLE T ADD COLUMN c_text TEXT DEFAULT 'Hello';
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 829e92b6360a347a
+@b4d0620ac32bd3ec sql 103 top:162
+ALTER TABLE T ALTER COLUMN c_text SET DEFAULT 'world',
+              ALTER COLUMN c_int  SET DEFAULT 1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|102
+~lex 026074b71e1a6f04
+@854542a5268071bd sql 28 top:164
+SELECT * FROM T ORDER BY pk;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 7a7eb37334afbf43
+@e0300b60d38b3181 sql 35 top:165
+CREATE INDEX i ON T(c_int, c_text);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 13d2899b4222560c
+@cb881d94156be555 sql 38 top:166
+SELECT c_text FROM T WHERE c_int = -1;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 3b8115e5575bba31
+@d514ec9994c5913d sql 81 top:168
+CREATE TABLE t1 AS
+SELECT 1::int AS a , 2::int AS b
+FROM generate_series(1,20) q;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|80
+~lex 6950cccf01d2e281
+@a91b561d0b7c7e40 sql 33 top:169
+ALTER TABLE t1 ADD COLUMN c text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|32
+~lex 3ca0d6efdb335ed0
+@018bc3f032b206e9 sql 153 top:170
+SELECT a,
+       stddev(cast((SELECT sum(1) FROM generate_series(1,20) x) AS float4))
+          OVER (PARTITION BY a,b,c ORDER BY b)
+       AS z
+FROM t1;
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex bef990d0b04b4cdf
+@6eab878e6822c25a sql 231 top:172
+CREATE FUNCTION test_trigger()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+
+begin
+    raise notice 'old tuple: %', to_json(OLD)::text;
+    if TG_OP = 'DELETE'
+    then
+       return OLD;
+    else
+       return NEW;
+    end if;
+end;
+
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|230
+~lex 29056feb8dad06c7
+@1682404032c4c58c expr 18 nested:173
+to_json(OLD)::text
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 48a83d07e2271ee7
+@68eface94247b347 sql 60 top:175
+CREATE TABLE t (id serial PRIMARY KEY, a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex ab44ff4694cf21a6
+@2857beae8442ea8c sql 37 top:176
+INSERT INTO t (a,b,c) VALUES (1,2,3);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 26f52d7296e7a71d
+@93765ef549c9fdbd sql 50 top:177
+ALTER TABLE t ADD COLUMN x int NOT NULL DEFAULT 4;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 36e51f779390cb87
+@42715a703b4d22a5 sql 50 top:178
+ALTER TABLE t ADD COLUMN y int NOT NULL DEFAULT 5;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex e318c47983c9ad25
+@7c04df8676b590e8 sql 82 top:179
+CREATE TRIGGER a BEFORE UPDATE ON t FOR EACH ROW EXECUTE PROCEDURE test_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|81
+~lex 8264ffa81fbbcd0b
+@3163e00e297b73e9 sql 16 top:180
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex be384eddbde63465
+@6f7987fb2ac667c2 sql 19 top:181
+UPDATE t SET y = 2;
+=ok
+~by pg
+~stmts UPDATE|0|18
+~lex 12fe10b275c88eaa
+@4655f9a041bd8f14 sql 13 top:185
+DROP TABLE t;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 2c5a599346974a96
+@3eee76bce2d496cb sql 31 top:189
+ALTER TABLE t ADD COLUMN y int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|30
+~lex 0bd7ea3e95118491
+@b3bcbbedd529ef4c sql 31 top:199
+ALTER TABLE t ADD COLUMN x int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|30
+~lex c195403c276c1952
+@26926e4696e72108 sql 40 top:220
+INSERT INTO t (a,b,c) VALUES (1,2,NULL);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 863ecba3293cfab2
+@eaee968b238f96cd sql 47 top:263
+CREATE TABLE leader (a int PRIMARY KEY, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex d96863e08765333c
+@e665aadfd6f39e10 sql 73 top:264
+CREATE TABLE follower (a int REFERENCES leader ON DELETE CASCADE, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 7f19218298fbef54
+@7d495497dfb26cdd sql 41 top:265
+INSERT INTO leader VALUES (1, 1), (2, 2);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 2cca3570dc2b2099
+@dc88079f3ee9a6f5 sql 29 top:266
+ALTER TABLE leader ADD c int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|28
+~lex c5101d81400f43c8
+@5ba5fd73ce76bb0c sql 26 top:267
+ALTER TABLE leader DROP c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|25
+~lex 3c6463a5ffb0fb6c
+@cd1462c6015a4749 sql 19 top:268
+DELETE FROM leader;
+=ok
+~by pg
+~stmts DELETE|0|18
+~lex 66fb8431bed5b9ad
+@5659f3e385f1a11c sql 78 nested:269
+DELETE FROM ONLY "fast_default"."follower" WHERE $1 OPERATOR(pg_catalog.=) "a"
+=ok
+~by pg
+~stmts DELETE|0|78
+~lex 8731b898bba3c2cb
+@cde98f8593324d9c sql 31 top:270
+CREATE TABLE vtype( a integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex d7d4b1297bc2482e
+@326f4f84310860a4 sql 29 top:271
+INSERT INTO vtype VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex 90836a461987a6c6
+@434e2359612441b3 sql 60 top:272
+ALTER TABLE vtype ADD COLUMN b DOUBLE PRECISION DEFAULT 0.2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex a0d0c83383d5124f
+@265e04eec2d42f68 sql 52 top:273
+ALTER TABLE vtype ADD COLUMN c BOOLEAN DEFAULT true;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 5665f1f187833853
+@802782c14cacb916 sql 20 top:274
+SELECT * FROM vtype;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex d5b3d79807a932d8
+@38a2263dcdb0cc80 sql 95 top:275
+ALTER TABLE vtype
+      ALTER b TYPE text USING b::text,
+      ALTER c TYPE text USING c::text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|94
+~lex 1be24a432a3d6143
+@942e2c2a4acfcfed sql 28 top:277
+CREATE TABLE vtype2 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex e7c8460387446dd8
+@5abf757cf9f21936 sql 30 top:278
+INSERT INTO vtype2 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex a9dc1ce54e7fb7b6
+@ba5596b4645a91af sql 58 top:279
+ALTER TABLE vtype2 ADD COLUMN b varchar(10) DEFAULT 'xxx';
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 77457c7dd83db08a
+@f2b121b328752398 sql 52 top:280
+ALTER TABLE vtype2 ALTER COLUMN b SET DEFAULT 'yyy';
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex aba7afddd53d61be
+@4a02470444a5aad1 sql 30 top:281
+INSERT INTO vtype2 VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 058028a93bf63c49
+@0275b2b5a045ca94 sql 72 top:282
+ALTER TABLE vtype2 ALTER COLUMN b TYPE varchar(20) USING b::varchar(20);
+=ok
+~by pg
+~stmts ALTER TABLE|0|71
+~lex 5f46e5cf6e1fceaa
+@a33541495711ff78 sql 21 top:283
+SELECT * FROM vtype2;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex bf842a8330afcb1c
+@307142e55dac449d sql 17 top:285
+CREATE TABLE t();
+=ok
+~by pg
+~stmts CREATE TABLE|0|16
+~lex 8798f7ac29d04433
+@bb4486eca0adcd34 sql 29 top:286
+INSERT INTO t DEFAULT VALUES;
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex 97530792e3d22e55
+@b404ff0bf86bdee4 sql 41 top:287
+ALTER TABLE t ADD COLUMN a int DEFAULT 1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 2f0249380f76b413
+@22cfd2b41dbfd07f sql 21 top:288
+CREATE INDEX ON t(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|20
+~lex c4cdee459ceaf512
+@495da8c669924975 sql 22 top:289
+UPDATE t SET a = NULL;
+=ok
+~by pg
+~stmts UPDATE|0|21
+~lex 41033c47545f3a63
+@bcb7eaa5137d529b sql 32 top:290
+SET LOCAL enable_seqscan = true;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 9237066246ef2961
+@b6cee0314b89eda2 sql 32 top:291
+SELECT * FROM t WHERE a IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex d92e52df7755ad49
+@8dc082f111214437 sql 44 top:296
+CREATE SERVER s0 FOREIGN DATA WRAPPER dummy;
+=ok
+~by pg
+~stmts CREATE SERVER|0|43
+~lex 4c5396621a820e63
+@68c9aefd8773bb12 sql 57 top:297
+CREATE FOREIGN TABLE ft1 (c1 integer NOT NULL) SERVER s0;
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|56
+~lex 42424c3e38f09a6e
+@85c02376ba48d900 sql 56 top:298
+ALTER FOREIGN TABLE ft1 ADD COLUMN c8 integer DEFAULT 0;
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|55
+~lex 459998cd6558d8f6
+@f56494a19021295b sql 54 top:299
+ALTER FOREIGN TABLE ft1 ALTER COLUMN c8 TYPE char(10);
+=ok
+~by pg
+~stmts ALTER FOREIGN TABLE|0|53
+~lex 1524265fb0a78d0d
+@2afe1d7808c76a6a sql 124 top:300
+SELECT count(*)
+  FROM pg_attribute
+  WHERE attrelid = 'ft1'::regclass AND
+    (attmissingval IS NOT NULL OR atthasmissing);
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex b22127df4b06ec53
+@78a055273c0ee924 sql 36 top:301
+CREATE TABLE t (id int PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 89be2100a0ca439e
+@87764fdccd2c2d01 sql 43 top:302
+INSERT INTO t SELECT generate_series(1, 3);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex b377df14202f990a
+@7026fc0f0c121ed7 sql 42 top:303
+ALTER TABLE t ADD COLUMN a int DEFAULT 42;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex ab6358c5b5e811e2
+@db9561e7d2b9d6e4 sql 64 top:304
+ALTER TABLE t ADD COLUMN b int NOT NULL DEFAULT 7 CHECK (b > 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex 6abd10de1c0df82f
+@1c96672dbf5e030d sql 14 top:305
+VACUUM FULL t;
+=ok
+~by pg
+~stmts VACUUM|0|13
+~lex ebb5791c715fed3a
+@31e2763fea499698 sql 28 top:306
+SELECT * FROM t ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 0145313029334f16
+@9b86036ec870c0b9 sql 48 top:307
+ALTER TABLE t ADD COLUMN c text DEFAULT 'hello';
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex c5fbbb5643dc82ca
+@499a397068235749 sql 23 top:308
+CLUSTER t USING t_pkey;
+=ok
+~by pg
+~stmts CLUSTER|0|22
+~lex c5dea01e6377666f
+@a18b2eae19a9af30 sql 42 top:310
+ALTER TABLE t ADD COLUMN d int DEFAULT 99;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 6f7e9b6de55536fb
+@e6850ce1ffa37833 sql 9 top:311
+REPACK t;
+=ok
+~by pg
+~stmts REPACK|0|8
+~lex 301924ff800e2dc9
+@12f12f36e031f4e8 sql 56 top:314
+CREATE TABLE t_missing_wholerow (a int NOT NULL, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 57e7aa4f74bfee47
+@87f868b891c9a4a9 sql 55 top:315
+INSERT INTO t_missing_wholerow (a, b) VALUES (1, null);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex c7d309bedb6c1239
+@f5dbec73c08ffaca sql 52 top:316
+INSERT INTO t_missing_wholerow (a, b) VALUES (2, 3);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 332854545804ddd5
+@76d3ab381577752e sql 68 top:317
+ALTER TABLE t_missing_wholerow ADD COLUMN c int NOT NULL DEFAULT 15;
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex a947580c5cd425bc
+@06e70a488fdb3378 sql 71 top:318
+ALTER TABLE t_missing_wholerow ADD COLUMN d bigint NOT NULL DEFAULT 25;
+=ok
+~by pg
+~stmts ALTER TABLE|0|70
+~lex d8e8efbfe1436c33
+@b5223276dcab667d sql 44 top:319
+SELECT a, b, c, t FROM t_missing_wholerow t;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex cbd2ae46f13fcac2
+@9cef5ababb74914c sql 30 top:320
+DROP TABLE t_missing_wholerow;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex e6282e66752fa5a3
+@54fb09ee593957f7 sql 23 top:321
+DROP FOREIGN TABLE ft1;
+=ok
+~by pg
+~stmts DROP FOREIGN TABLE|0|22
+~lex 1a72fa44273eb4f3
+@e5e0cae1f8d4db1b sql 15 top:322
+DROP SERVER s0;
+=ok
+~by pg
+~stmts DROP SERVER|0|14
+~lex 92fbb938508c6d37
+@255532e1f3bc5704 sql 32 top:323
+DROP FOREIGN DATA WRAPPER dummy;
+=ok
+~by pg
+~stmts DROP FOREIGN DATA WRAPPER|0|31
+~lex 429d3d6168383952
+@bcaa4dacb7cbed83 sql 17 top:324
+DROP TABLE vtype;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 9c279852c2da42a4
+@e594ce852d0a32cc sql 18 top:325
+DROP TABLE vtype2;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 889f87b3d24fec0b
+@669f1aca2a256b92 sql 20 top:326
+DROP TABLE follower;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 8bbd8df10dabbba7
+@87b89fef321ab34e sql 18 top:327
+DROP TABLE leader;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 83cc4c44a79d9a18
+@463cd740e8eac1a7 sql 29 top:328
+DROP FUNCTION test_trigger();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|28
+~lex 7a8209da71f5ebd0
+@19bbe542da14dc47 sql 14 top:329
+DROP TABLE t1;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 17774c6168a9ec46
+@0577cde1cca10348 sql 24 top:330
+DROP FUNCTION set(name);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|23
+~lex 41444678f2a36569
+@3d1b952b5b009e51 sql 21 top:331
+DROP FUNCTION comp();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|20
+~lex 747e32a8f52b75ff
+@94a7c49aecb6d574 sql 13 top:332
+DROP TABLE m;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 2c350ba70173ad14
+@6e4e7fedd10d394a sql 24 top:333
+DROP TABLE has_volatile;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 996b4d3ec30296f6
+@cf8b256012d9e8f6 sql 40 top:334
+DROP EVENT TRIGGER has_volatile_rewrite;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|39
+~lex 941fee43d22a4746
+@3d676d3e437e6178 sql 26 top:335
+DROP FUNCTION log_rewrite;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex 5645095aeda54470
+@5aa375e4034934da sql 25 top:336
+DROP SCHEMA fast_default;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|24
+~lex 62bb0fb1609ebe80
+@5537810b2a256095 sql 25 top:337
+set search_path = public;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 0876b8746830217f
+@a4688f8d8856b30b sql 38 top:338
+create table has_fast_default(f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 9416ec25ef77322c
+@e896a5d7ea85e28f sql 39 top:339
+insert into has_fast_default values(1);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 961a1e06f09126e8
+@5d323b391fd647fd sql 58 top:340
+alter table has_fast_default add column f2 int default 42;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 771500222b05e99d
+@80040efaffacbf2a sql 23 top:341
+table has_fast_default;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 68425bde3281cc69

@@ -1,0 +1,47 @@
+#pgo v1 source=capture:isolation/fk-partitioned-2
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@58cddd783bfa28ad sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176202,176203}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 1a5ffdae81931b47
+@62b580d621b03d37 sql 309 control connection top:2
+
+  drop table if exists ppk, pfk, pfk1;
+  create table ppk (a int primary key) partition by list (a);
+  create table ppk1 partition of ppk for values in (1);
+  insert into ppk values (1);
+  create table pfk (a int references ppk) partition by list (a);
+  create table pfk1 partition of pfk for values in (1);
+
+=ok
+~by pg
+~stmts DROP TABLE|3|38;CREATE TABLE|42|100;CREATE TABLE|104|156;INSERT|160|186;CREATE TABLE|190|251;CREATE TABLE|255|307
+~lex e229baac129cf12d
+@bb4c2d1d952c2b2e sql 28 s1 top:2
+delete from ppk where a = 1;
+=ok
+~by pg
+~stmts DELETE|0|27
+~lex 3abb4b74ca8f0c72
+@150ceb81d28cc8ed sql 27 s2 top:2
+insert into pfk values (1);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex d4ba2cf003416192
+@afc260b4d8abebf3 sql 85 s2 nested:3
+SELECT 1 FROM "public"."ppk" x WHERE "a" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 2d3626e3bdb6a216
+@66c84f487011be88 sql 45 s2 top:6
+begin isolation level serializable; select 1;
+=ok
+~by pg
+~stmts BEGIN|0|34;SELECT|36|44
+~lex 202045ed4e1303a7

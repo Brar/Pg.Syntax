@@ -1,0 +1,1682 @@
+#pgo v1 source=capture:pg_regress/update
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5d8319b5cc81a3ca sql 79 top:1
+CREATE TABLE update_test (
+    a   INT DEFAULT 10,
+    b   INT,
+    c   TEXT
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex a911858db9148850
+@77add11f15b08ccb sql 67 top:2
+CREATE TABLE upsert_test (
+    a   INT PRIMARY KEY,
+    b   TEXT
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 1a6126bbfa95e159
+@435f24f5d631f008 sql 46 top:3
+INSERT INTO update_test VALUES (5, 10, 'foo');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 1d2d895ba5de8525
+@006ead70342b64ed sql 46 top:4
+INSERT INTO update_test(b, a) VALUES (15, 10);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex d3d1cb0ffdd5b235
+@32f2590e3c99975a sql 26 top:5
+SELECT * FROM update_test;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex d49c1401c661c463
+@d90f9ed50f8272dc sql 48 top:6
+UPDATE update_test SET a = DEFAULT, b = DEFAULT;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex cf60b8b369234d0a
+@09af98c404a7af63 sql 50 top:8
+UPDATE update_test AS t SET b = 10 WHERE t.a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|49
+~lex 866af2b7015ef7a4
+@660ddf5a2fc99e6b sql 53 top:10
+UPDATE update_test t SET b = t.b + 10 WHERE t.a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 9632bb5ece3cd377
+@06963c54ddb83a30 sql 55 top:12
+UPDATE update_test t SET t.b = t.b + 10 WHERE t.a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex 7919ef7c28d40d95
+@756097b7c551a8e6 sql 91 top:13
+UPDATE update_test SET a=v.i FROM (VALUES(100, 20)) AS v(i, j)
+  WHERE update_test.b = v.j;
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex b7fa6284b0d59aa0
+@520d5d57b057c5a7 sql 93 top:15
+UPDATE update_test SET a = v.* FROM (VALUES(100, 20)) AS v(i, j)
+  WHERE update_test.b = v.j;
+=ok
+~by pg
+~stmts UPDATE|0|92
+~lex 72917d43c9e4ff60
+@deb2a3a8b354ee8e sql 56 top:16
+INSERT INTO update_test SELECT a,b+1,c FROM update_test;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 45bf6b22cdc33e0b
+@5f77d626335ae24a sql 74 top:18
+UPDATE update_test SET (c,b,a) = ('bugle', b+11, DEFAULT) WHERE c = 'foo';
+=ok
+~by pg
+~stmts UPDATE|0|73
+~lex 719084bd31706821
+@3dbb4570a33c17fa sql 68 top:20
+UPDATE update_test SET (c,b) = ('car', a+b), a = a + 1 WHERE a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 1eefe067fcfbbfae
+@37966d2b8bd7ce87 sql 68 top:22
+UPDATE update_test SET (c,b) = ('car', a+b), b = a + 1 WHERE a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 3d7308d162f68e1d
+@9b70e0e6f331b7a9 sql 117 top:23
+UPDATE update_test
+  SET (b,a) = (select a,b from update_test where b = 41 and c = 'car')
+  WHERE a = 100 AND b = 20;
+=ok
+~by pg
+~stmts UPDATE|0|116
+~lex 59e72293a0a69365
+@b513ac088bb57f06 sql 143 top:25
+UPDATE update_test o
+  SET (b,a) = (select a+1,b from update_test i
+               where i.a=o.a and i.b=o.b and i.c is not distinct from o.c);
+=ok
+~by pg
+~stmts UPDATE|0|142
+~lex 1d45bc06838ed168
+@d1b0a96e4eeda9c9 sql 63 top:27
+UPDATE update_test SET (b,a) = (select a+1,b from update_test);
+=ok
+~by pg
+~stmts UPDATE|0|62
+~lex 0a1b165ca7603a2a
+@6608d7628ce5c436 sql 93 top:28
+UPDATE update_test SET (b,a) = (select a+1,b from update_test where a = 1000)
+  WHERE a = 11;
+=ok
+~by pg
+~stmts UPDATE|0|92
+~lex e1b4a9757f84805a
+@16e7c3aaef9ceb4a sql 102 top:30
+UPDATE update_test SET (a,b) = ROW(v.*) FROM (VALUES(21, 100)) AS v(i, j)
+  WHERE update_test.a = v.i;
+=ok
+~by pg
+~stmts UPDATE|0|101
+~lex 66d44a73fab3d758
+@3a519c93e06ffcc9 sql 99 top:31
+UPDATE update_test SET (a,b) = (v.*) FROM (VALUES(21, 101)) AS v(i, j)
+  WHERE update_test.a = v.i;
+=ok
+~by pg
+~stmts UPDATE|0|98
+~lex 8a3ee2459f12e048
+@f7ea18974d6a9a84 sql 66 top:32
+UPDATE update_test AS t SET b = update_test.b + 10 WHERE t.a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|65
+~lex f452806826024234
+@8141cc12cff75663 sql 62 top:33
+UPDATE update_test SET c = repeat('x', 10000) WHERE c = 'car';
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex de6021196e9b48ef
+@c1fb2f4c65b7c106 sql 45 top:34
+SELECT a, b, char_length(c) FROM update_test;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5fd8471431634a79
+@d8e2b8b7e418dec5 sql 150 top:35
+EXPLAIN (VERBOSE, COSTS OFF)
+UPDATE update_test t
+  SET (a, b) = (SELECT b, a FROM update_test s WHERE s.a = t.a)
+  WHERE CURRENT_USER = SESSION_USER;
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex 30b8cb06534c6e53
+@cd3c77c9cd43ad35 sql 121 top:36
+UPDATE update_test t
+  SET (a, b) = (SELECT b, a FROM update_test s WHERE s.a = t.a)
+  WHERE CURRENT_USER = SESSION_USER;
+=ok
+~by pg
+~stmts UPDATE|0|120
+~lex f38e160f95a2374a
+@9ee6526040d4e709 sql 53 top:38
+INSERT INTO upsert_test VALUES(1, 'Boo'), (3, 'Zoo');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 93bf60e13cdfed1a
+@1d15ec27d0ca33b5 sql 159 top:39
+WITH aaa AS (SELECT 1 AS a, 'Foo' AS b) INSERT INTO upsert_test
+  VALUES (1, 'Bar') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT b, a FROM aaa) RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|158
+~lex 1136ee2c8aebcfb2
+@8b0629542d800e32 sql 185 top:40
+INSERT INTO upsert_test VALUES (1, 'Baz'), (3, 'Zaz') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT b || ', Correlated', a from upsert_test i WHERE i.a = upsert_test.a)
+  RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|184
+~lex 64590b4a0df90e2a
+@68cb6de41da31c65 sql 180 top:41
+INSERT INTO upsert_test VALUES (1, 'Bat'), (3, 'Zot') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT b || ', Excluded', a from upsert_test i WHERE i.a = excluded.a)
+  RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|179
+~lex de1846e0acfaca4f
+@0173eed63d71f461 sql 264 top:42
+INSERT INTO upsert_test VALUES (2, 'Beeble') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT b || ', Excluded', a from upsert_test i WHERE i.a = excluded.a)
+  RETURNING tableoid::regclass, xmin = pg_current_xact_id()::xid AS xmin_correct, xmax = 0 AS xmax_correct;
+=ok
+~by pg
+~stmts INSERT|0|263
+~lex 81551508c6b06c01
+@83ea2f3ec30a02ea sql 286 top:43
+INSERT INTO upsert_test VALUES (2, 'Brox') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT b || ', Excluded', a from upsert_test i WHERE i.a = excluded.a)
+  RETURNING tableoid::regclass, xmin = pg_current_xact_id()::xid AS xmin_correct, xmax = pg_current_xact_id()::xid AS xmax_correct;
+=ok
+~by pg
+~stmts INSERT|0|285
+~lex f94615f50f74573c
+@ec284aa5547632c8 sql 23 top:44
+DROP TABLE update_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 9df411ca016a52b4
+@e54e5092ab05dba6 sql 23 top:45
+DROP TABLE upsert_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 7ad8d4c077d7b3be
+@9259fee9dc64eb80 sql 89 top:46
+CREATE TABLE upsert_test (
+    a   INT PRIMARY KEY,
+    b   TEXT
+) PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex a7b4ef92f1eefad2
+@c9fc5d17fb6fdeaf sql 70 top:47
+CREATE TABLE upsert_test_1 PARTITION OF upsert_test FOR VALUES IN (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 8f1df4a0696adf59
+@7b2e1e81b0e63322 sql 55 top:48
+CREATE TABLE upsert_test_2 (b TEXT, a INT PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 98c029b0a2ab57e6
+@a7a69b74c2a2d6a1 sql 73 top:49
+ALTER TABLE upsert_test ATTACH PARTITION upsert_test_2 FOR VALUES IN (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|72
+~lex dbf8d2af05b044e6
+@a734f20a36a27c2a sql 53 top:50
+INSERT INTO upsert_test VALUES(1, 'Boo'), (2, 'Zoo');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex b344946c499da2df
+@dae5fa5a7e9eb94e sql 208 top:52
+WITH aaa AS (SELECT 1 AS ctea, ' Foo' AS cteb) INSERT INTO upsert_test
+  VALUES (1, 'Bar'), (2, 'Baz') ON CONFLICT(a)
+  DO UPDATE SET (b, a) = (SELECT upsert_test.b||cteb, upsert_test.a FROM aaa) RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|207
+~lex 86de8205528c56da
+@b8b2f6edebf47765 sql 107 top:54
+CREATE TABLE range_parted (
+	a text,
+	b bigint,
+	c numeric,
+	d int,
+	e varchar
+) PARTITION BY RANGE (a, b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|106
+~lex 4ef3f7f8280f1fda
+@747e42e397cc597d sql 76 top:55
+CREATE TABLE part_b_20_b_30 (e varchar, c numeric, a text, b bigint, d int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 92e0e4cdc15b5c04
+@f704437fac7a054c sql 96 top:56
+ALTER TABLE range_parted ATTACH PARTITION part_b_20_b_30 FOR VALUES FROM ('b', 20) TO ('b', 30);
+=ok
+~by pg
+~stmts ALTER TABLE|0|95
+~lex f24cf7dc0b2ae66e
+@9128e9a5dbe1d768 sql 99 top:57
+CREATE TABLE part_b_10_b_20 (e varchar, c numeric, a text, b bigint, d int) PARTITION BY RANGE (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex 0ea6e4bc5c9e6f25
+@e365e0756061aeb2 sql 91 top:58
+CREATE TABLE part_b_1_b_10 PARTITION OF range_parted FOR VALUES FROM ('b', 1) TO ('b', 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex e1c2ba27546f3653
+@3176e8bff1616c00 sql 96 top:59
+ALTER TABLE range_parted ATTACH PARTITION part_b_10_b_20 FOR VALUES FROM ('b', 10) TO ('b', 20);
+=ok
+~by pg
+~stmts ALTER TABLE|0|95
+~lex 8949028a75bd7516
+@897f9f228dc52590 sql 93 top:60
+CREATE TABLE part_a_10_a_20 PARTITION OF range_parted FOR VALUES FROM ('a', 10) TO ('a', 20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex a7cd0e514091bffe
+@abe33ac712ab8cb2 sql 91 top:61
+CREATE TABLE part_a_1_a_10 PARTITION OF range_parted FOR VALUES FROM ('a', 1) TO ('a', 10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 769c94afbbfc66b9
+@8efd60feef41a3cf sql 36 top:62
+UPDATE part_b_10_b_20 set b = b - 6;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex 055bef9b8ba5b559
+@d5114de518866972 sql 104 top:63
+CREATE TABLE part_c_100_200 (e varchar, c numeric, a text, b bigint, d int) PARTITION BY range (abs(d));
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex ab696187c1466383
+@fe05d26b01640138 sql 71 top:64
+ALTER TABLE part_c_100_200 DROP COLUMN e, DROP COLUMN c, DROP COLUMN a;
+=ok
+~by pg
+~stmts ALTER TABLE|0|70
+~lex 5eee0aa9305b849e
+@03a156c36dda1048 sql 89 top:65
+ALTER TABLE part_c_100_200 ADD COLUMN c numeric, ADD COLUMN e varchar, ADD COLUMN a text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|88
+~lex 51ec877e28a8dd03
+@7ed85659a3137947 sql 41 top:66
+ALTER TABLE part_c_100_200 DROP COLUMN b;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 523b9dfa985c6636
+@bb967b4d47bf10ac sql 47 top:67
+ALTER TABLE part_c_100_200 ADD COLUMN b bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 8190de4053485837
+@8cd25610be07ab43 sql 81 top:68
+CREATE TABLE part_d_1_15 PARTITION OF part_c_100_200 FOR VALUES FROM (1) TO (15);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 1f5210caa7bd9b9f
+@21ade838b1d5685a sql 83 top:69
+CREATE TABLE part_d_15_20 PARTITION OF part_c_100_200 FOR VALUES FROM (15) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 174fc2ad302877b8
+@d2ea0746d82305af sql 90 top:70
+ALTER TABLE part_b_10_b_20 ATTACH PARTITION part_c_100_200 FOR VALUES FROM (100) TO (200);
+=ok
+~by pg
+~stmts ALTER TABLE|0|89
+~lex 6458422b5a52832d
+@0e5a400e1078f2bf sql 74 top:71
+CREATE TABLE part_c_1_100 (e varchar, d int, c numeric, b bigint, a text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 3e54f6cb3517e61a
+@4e436f2258e5330b sql 86 top:72
+ALTER TABLE part_b_10_b_20 ATTACH PARTITION part_c_1_100 FOR VALUES FROM (1) TO (100);
+=ok
+~by pg
+~stmts ALTER TABLE|0|85
+~lex 9c6a42c79ae47a22
+@8fe47a8045207233 sql 22 top:73
+truncate range_parted;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|21
+~lex 510b65503c56938e
+@5a5ce4955b35c3f0 sql 142 top:74
+insert into range_parted VALUES ('a', 1, 1, 1), ('a', 10, 200, 1), ('b', 12, 96, 1), ('b', 13, 97, 2), ('b', 15, 105, 16), ('b', 17, 105, 19);
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 9b28cdcccad32afa
+@920c27fdaf696f0e sql 100 top:75
+select tableoid::regclass::text COLLATE "C" partname, * from range_parted ORDER BY 1, 2, 3, 4, 5, 6;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 3ade752ccdbcc819
+@6a2d1b747328ea36 sql 68 top:76
+EXPLAIN (costs off) UPDATE range_parted set c = c - 50 WHERE c > 97;
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex a1ab1b41eea8a592
+@9da48d8864d71ee2 sql 58 top:77
+UPDATE part_c_100_200 set c = c - 20, d = c WHERE c = 105;
+=ok
+~by pg
+~stmts UPDATE|0|57
+~lex b8a769b02515ab30
+@feaecbfa3b7fa1ec sql 34 top:78
+UPDATE part_b_10_b_20 set a = 'a';
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex d1cad44700cfda99
+@178e4768f803d73a sql 48 top:79
+UPDATE range_parted set d = d - 10 WHERE d > 10;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 8e64e71a60a0194f
+@7f8418d27ed86133 sql 30 top:80
+UPDATE range_parted set e = d;
+=ok
+~by pg
+~stmts UPDATE|0|29
+~lex c30c0d7bf2760818
+@c3929edf6e9ff2c9 sql 48 top:81
+UPDATE part_c_1_100 set c = c + 20 WHERE c = 98;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 2fa6896ca7cd8cff
+@2383bc4bacd6a3f0 sql 55 top:82
+UPDATE part_b_10_b_20 set c = c + 20 returning c, b, a;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex e1b26f3821d28995
+@ffc6be1bb222c8b8 sql 62 top:84
+UPDATE part_b_10_b_20 set b = b - 6 WHERE c > 116 returning *;
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 1a8bc81bc9c8409e
+@971b255d43152855 sql 67 top:85
+UPDATE range_parted set b = b - 6 WHERE c > 116 returning a, b + c;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 6a52f76d6325fc21
+@63d92c2f1ea97753 sql 28 top:87
+CREATE TABLE mintab(c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 3a4ff2fd2768f26c
+@c4e6efb986f4b5a0 sql 32 top:88
+INSERT into mintab VALUES (120);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 14a721217135eeae
+@39712ab22846c103 sql 101 top:89
+CREATE VIEW upview AS SELECT * FROM range_parted WHERE (select c > c1 FROM mintab) WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|100
+~lex b27329128b8ff3d3
+@5dc4d3f0b6f9e8c2 sql 38 top:90
+UPDATE upview set c = 199 WHERE b = 4;
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex a0fb8344520ba420
+@f47e14c58c0555f1 sql 38 top:91
+UPDATE upview set c = 120 WHERE b = 4;
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex ed86d307499663dc
+@9415d0487b212115 sql 55 top:92
+UPDATE upview set a = 'b', b = 15, c = 120 WHERE b = 4;
+=ok
+~by pg
+~stmts UPDATE|0|54
+~lex ba953258f6c0b2e7
+@0d8f422ac6dffa15 sql 46 top:93
+UPDATE upview set a = 'b', b = 15 WHERE b = 4;
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 487a760d4955dee9
+@a55841461902b9a3 sql 17 top:95
+DROP VIEW upview;
+=ok
+~by pg
+~stmts DROP VIEW|0|16
+~lex 4cec138abbd7b5bb
+@d23a1daeeab4fed8 sql 96 top:98
+UPDATE range_parted set c = 95 WHERE a = 'b' and b > 10 and c > 100 returning (range_parted), *;
+=ok
+~by pg
+~stmts UPDATE|0|95
+~lex 052bff838d7248f9
+@41777d9d6b047394 sql 375 top:102
+CREATE FUNCTION trans_updatetrigfunc() RETURNS trigger LANGUAGE plpgsql AS
+$$
+  begin
+    raise notice 'trigger = %, old table = %, new table = %',
+                 TG_NAME,
+                 (select string_agg(old_table::text, ', ' ORDER BY a) FROM old_table),
+                 (select string_agg(new_table::text, ', ' ORDER BY a) FROM new_table);
+    return null;
+  end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|374
+~lex 2e7456bb2aef47c2
+@f26015e1b3bdaead expr 68 nested:104
+(select string_agg(old_table::text, ', ' ORDER BY a) FROM old_table)
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 76828291b262e0d2
+@5ffb70c5736e7db1 expr 68 nested:105
+(select string_agg(new_table::text, ', ' ORDER BY a) FROM new_table)
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 9a30d7a0462f4db5
+@794ce2ce45037849 sql 183 top:107
+CREATE TRIGGER trans_updatetrig
+  AFTER UPDATE ON range_parted REFERENCING OLD TABLE AS old_table NEW TABLE AS new_table
+  FOR EACH STATEMENT EXECUTE PROCEDURE trans_updatetrigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|182
+~lex 85258838313ed125
+@75920f592e55abfc sql 109 top:108
+UPDATE range_parted set c = (case when c = 96 then 110 else c + 1 end ) WHERE a = 'b' and b > 10 and c >= 96;
+=ok
+~by pg
+~stmts UPDATE|0|108
+~lex 85071651fa90de05
+@798804962e26e27d sql 160 top:116
+CREATE TRIGGER trans_deletetrig
+  AFTER DELETE ON range_parted REFERENCING OLD TABLE AS old_table
+  FOR EACH STATEMENT EXECUTE PROCEDURE trans_updatetrigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|159
+~lex 90589d984bc1fcfd
+@afc9bf100a2d8bdb sql 160 top:117
+CREATE TRIGGER trans_inserttrig
+  AFTER INSERT ON range_parted REFERENCING NEW TABLE AS new_table
+  FOR EACH STATEMENT EXECUTE PROCEDURE trans_updatetrigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|159
+~lex ed2909ced8a17a11
+@66eb7fcb480f683f sql 72 top:118
+UPDATE range_parted set c = c + 50 WHERE a = 'b' and b > 10 and c >= 96;
+=ok
+~by pg
+~stmts UPDATE|0|71
+~lex 7a5ad2a2bbb50a9f
+@1c615d144ad71169 sql 46 top:120
+DROP TRIGGER trans_deletetrig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|45
+~lex f81f2a691f94fa13
+@735e3348d22e7131 sql 46 top:121
+DROP TRIGGER trans_inserttrig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|45
+~lex 055210b83e875f83
+@4894b3ec4172cbaa sql 125 top:122
+CREATE FUNCTION func_parted_mod_b() RETURNS trigger AS $$
+BEGIN
+   NEW.b = NEW.b + 1;
+   return NEW;
+END $$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex a5cc2a9b897c2e1f
+@2033fdb8970cfdb3 assign2 17 nested:123
+NEW.b = NEW.b + 1
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex a54d6a45d9cc5bdc
+@786d6e64b666fad7 sql 121 top:124
+CREATE TRIGGER trig_c1_100 BEFORE UPDATE OR INSERT ON part_c_1_100
+   FOR EACH ROW EXECUTE PROCEDURE func_parted_mod_b();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|120
+~lex 3fd107470a71f500
+@259665a155787316 sql 119 top:125
+CREATE TRIGGER trig_d1_15 BEFORE UPDATE OR INSERT ON part_d_1_15
+   FOR EACH ROW EXECUTE PROCEDURE func_parted_mod_b();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|118
+~lex 8c5f22afefbce9b9
+@da75eb78d3517be6 sql 121 top:126
+CREATE TRIGGER trig_d15_20 BEFORE UPDATE OR INSERT ON part_d_15_20
+   FOR EACH ROW EXECUTE PROCEDURE func_parted_mod_b();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|120
+~lex 83bff41724fdac86
+@33a4e419ac0d23d8 sql 108 top:131
+UPDATE range_parted set c = (case when c = 96 then 110 else c + 1 end) WHERE a = 'b' and b > 10 and c >= 96;
+=ok
+~by pg
+~stmts UPDATE|0|107
+~lex ff8b3af90102950a
+@ea1568275d63822f sql 43 top:140
+UPDATE range_parted set b = 15 WHERE b = 1;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 14b8c0d722e49da7
+@1520c0b2fef90cb3 sql 46 top:142
+DROP TRIGGER trans_updatetrig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|45
+~lex 099cc05befed3a58
+@5e58a5d18b3ca8d5 sql 41 top:143
+DROP TRIGGER trig_c1_100 ON part_c_1_100;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|40
+~lex 06130af886d2aeb6
+@a58334c1ffba5221 sql 39 top:144
+DROP TRIGGER trig_d1_15 ON part_d_1_15;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|38
+~lex a056be141b293044
+@d14aa3902d5ba157 sql 41 top:145
+DROP TRIGGER trig_d15_20 ON part_d_15_20;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|40
+~lex 847079e2feccc4d0
+@6ea1c834340146a7 sql 34 top:146
+DROP FUNCTION func_parted_mod_b();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 2e6ac40b3a1589df
+@b4d8c6e03455246e sql 51 top:147
+ALTER TABLE range_parted ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 59b0f679286f31e5
+@41980c29e0ea5d94 sql 38 top:148
+CREATE USER regress_range_parted_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|37
+~lex 98b8639516f46afa
+@ec5eebb8cd7d2af3 sql 63 top:149
+GRANT ALL ON range_parted, mintab TO regress_range_parted_user;
+=ok
+~by pg
+~stmts GRANT|0|62
+~lex 55220c6df96203e0
+@8a1a70b88bd2b9ac sql 75 top:150
+CREATE POLICY seeall ON range_parted AS PERMISSIVE FOR SELECT USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|74
+~lex b276930f8d70c88e
+@0fc475f41f4c00aa sql 97 top:151
+CREATE POLICY policy_range_parted ON range_parted for UPDATE USING (true) WITH CHECK (c % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|96
+~lex 9153e280d20ce9b9
+@0da552671bbc1648 sql 52 top:154
+SET SESSION AUTHORIZATION regress_range_parted_user;
+=ok
+~by pg
+~stmts SET|0|51
+~lex a34befce333dcb40
+@2e6eca9fc35984d9 sql 67 top:155
+UPDATE range_parted set a = 'b', c = 151 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex f4afadc396716960
+@2f0d0d644fba31ca sql 159 top:157
+CREATE FUNCTION func_d_1_15() RETURNS trigger AS $$
+BEGIN
+   NEW.c = NEW.c + 1; -- Make even numbers odd, or vice versa
+   return NEW;
+END $$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex 5cb39faf423b639d
+@4df0c78b0c190129 assign2 17 nested:158
+NEW.c = NEW.c + 1
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 6e7931d3484c3757
+@c29014fd8bcc3292 sql 104 top:159
+CREATE TRIGGER trig_d_1_15 BEFORE INSERT ON part_d_1_15
+   FOR EACH ROW EXECUTE PROCEDURE func_d_1_15();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|103
+~lex e38645bd4ad440a3
+@d0e804e7c30ec46e sql 67 top:169
+UPDATE range_parted set a = 'b', c = 150 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 88f46b7402dcf437
+@5d3765c0295a734d sql 40 top:171
+DROP TRIGGER trig_d_1_15 ON part_d_1_15;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|39
+~lex 394bc46e945fca5f
+@98c2c7708b2564c6 sql 28 top:172
+DROP FUNCTION func_d_1_15();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex 2a495f464af83354
+@8a8c8a1284bc41f5 sql 160 top:176
+CREATE POLICY policy_range_parted_subplan on range_parted
+    AS RESTRICTIVE for UPDATE USING (true)
+    WITH CHECK ((SELECT range_parted.c <= c1 FROM mintab));
+=ok
+~by pg
+~stmts CREATE POLICY|0|159
+~lex 7c12af5fd2d41b8f
+@520f9dbb13f2b046 sql 67 top:178
+UPDATE range_parted set a = 'b', c = 122 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex b0119f4683b8d888
+@8b0003c580f961c6 sql 67 top:179
+UPDATE range_parted set a = 'b', c = 120 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 1bd2eeccb6c6fe68
+@18f38248d9aa8d41 sql 170 top:183
+CREATE POLICY policy_range_parted_wholerow on range_parted AS RESTRICTIVE for UPDATE USING (true)
+   WITH CHECK (range_parted = row('b', 10, 112, 1, NULL)::range_parted);
+=ok
+~by pg
+~stmts CREATE POLICY|0|169
+~lex 652f4df7df320ac4
+@256f59e5f0dcb8ac sql 67 top:185
+UPDATE range_parted set a = 'b', c = 112 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex c673062a7ecb0927
+@cdd8189899bfd000 sql 67 top:190
+UPDATE range_parted set a = 'b', c = 116 WHERE a = 'a' and c = 200;
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 262df71cc06587bf
+@a65329b6262f1e65 sql 48 top:192
+DROP POLICY policy_range_parted ON range_parted;
+=ok
+~by pg
+~stmts DROP POLICY|0|47
+~lex c70aa11de7c10d5b
+@92c020d61d4b2b86 sql 56 top:193
+DROP POLICY policy_range_parted_subplan ON range_parted;
+=ok
+~by pg
+~stmts DROP POLICY|0|55
+~lex 7b83e8ded2cba834
+@e624330ee4aedab9 sql 57 top:194
+DROP POLICY policy_range_parted_wholerow ON range_parted;
+=ok
+~by pg
+~stmts DROP POLICY|0|56
+~lex 94d129a2321fc164
+@a4709dc075eff4a6 sql 66 top:195
+REVOKE ALL ON range_parted, mintab FROM regress_range_parted_user;
+=ok
+~by pg
+~stmts REVOKE|0|65
+~lex 06c96b188a300256
+@9dd7267c137442d1 sql 36 top:196
+DROP USER regress_range_parted_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|35
+~lex c9022351edf93c29
+@e715caff3ffdc88d sql 18 top:197
+DROP TABLE mintab;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 21dec1d9f0c367ce
+@50dd8a595b8670e9 sql 207 top:200
+CREATE FUNCTION trigfunc() returns trigger language plpgsql as
+$$
+  begin
+    raise notice 'trigger = % fired on table % during %',
+                 TG_NAME, TG_TABLE_NAME, TG_OP;
+    return null;
+  end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|206
+~lex 01b750ad15775f8d
+@741a73b309d94aab sql 113 top:205
+CREATE TRIGGER parent_delete_trig
+  AFTER DELETE ON range_parted for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|112
+~lex 4c5b2322d9acbde3
+@475ef8efb3f0a05c sql 113 top:206
+CREATE TRIGGER parent_update_trig
+  AFTER UPDATE ON range_parted for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|112
+~lex 58383be3192c0d34
+@85f9267d405e2ec4 sql 113 top:207
+CREATE TRIGGER parent_insert_trig
+  AFTER INSERT ON range_parted for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|112
+~lex 4361b110fdc8c80a
+@e1626d464150d30f sql 109 top:208
+CREATE TRIGGER c1_delete_trig
+  AFTER DELETE ON part_c_1_100 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|108
+~lex 8f8969719ec11f15
+@5738238c8ddf5264 sql 109 top:209
+CREATE TRIGGER c1_update_trig
+  AFTER UPDATE ON part_c_1_100 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|108
+~lex 851251d53ba5dc1e
+@53b356fb2765cf45 sql 109 top:210
+CREATE TRIGGER c1_insert_trig
+  AFTER INSERT ON part_c_1_100 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|108
+~lex 901d50941382fcfe
+@07e1b9199829c772 sql 108 top:211
+CREATE TRIGGER d1_delete_trig
+  AFTER DELETE ON part_d_1_15 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|107
+~lex 4fbc140871571dac
+@0b5b4d9dcb37b492 sql 108 top:212
+CREATE TRIGGER d1_update_trig
+  AFTER UPDATE ON part_d_1_15 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|107
+~lex c946f7d8bc7c9963
+@1f9fa307af229065 sql 108 top:213
+CREATE TRIGGER d1_insert_trig
+  AFTER INSERT ON part_d_1_15 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|107
+~lex 20af48d32a5f0fcc
+@8d10898875216da9 sql 110 top:214
+CREATE TRIGGER d15_delete_trig
+  AFTER DELETE ON part_d_15_20 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|109
+~lex 9ddd2d0d42997024
+@9706a550e7439d3d sql 110 top:215
+CREATE TRIGGER d15_update_trig
+  AFTER UPDATE ON part_d_15_20 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|109
+~lex 5958444da5725647
+@62769218006b0d06 sql 110 top:216
+CREATE TRIGGER d15_insert_trig
+  AFTER INSERT ON part_d_15_20 for each statement execute procedure trigfunc();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|109
+~lex 17de0f4e1e5d7c55
+@2ff4c79eda636e47 sql 48 top:217
+UPDATE range_parted set c = c - 50 WHERE c > 97;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 66e7f33c67a3eb30
+@865c12120e75ba8b sql 48 top:223
+DROP TRIGGER parent_delete_trig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|47
+~lex 3888c6984fc21f61
+@c1031035cf09caea sql 48 top:224
+DROP TRIGGER parent_update_trig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|47
+~lex c94228eece69b4b7
+@568d11d89edf8833 sql 48 top:225
+DROP TRIGGER parent_insert_trig ON range_parted;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|47
+~lex 85a4a590ac0f9f07
+@79f310e97b388fab sql 44 top:226
+DROP TRIGGER c1_delete_trig ON part_c_1_100;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|43
+~lex 282ecc219b199795
+@11544d8800e9375a sql 44 top:227
+DROP TRIGGER c1_update_trig ON part_c_1_100;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|43
+~lex 16ae092245c82de5
+@9a4fbaa43e2ca31f sql 44 top:228
+DROP TRIGGER c1_insert_trig ON part_c_1_100;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|43
+~lex 7ca7bd40960a7367
+@62743c40c7da74d0 sql 43 top:229
+DROP TRIGGER d1_delete_trig ON part_d_1_15;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 66665eb615804a99
+@7668f1a035708cd2 sql 43 top:230
+DROP TRIGGER d1_update_trig ON part_d_1_15;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 01af6e640dc30abf
+@b49186cafbc6e647 sql 43 top:231
+DROP TRIGGER d1_insert_trig ON part_d_1_15;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex ea4eb5faca2fc204
+@2bf20471e71c6547 sql 45 top:232
+DROP TRIGGER d15_delete_trig ON part_d_15_20;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|44
+~lex abda50d15ab2d612
+@b6749b9531c0d68a sql 45 top:233
+DROP TRIGGER d15_update_trig ON part_d_15_20;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|44
+~lex 372a007aab083e40
+@042959e7a58c7756 sql 45 top:234
+DROP TRIGGER d15_insert_trig ON part_d_15_20;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|44
+~lex 0dcc10510cbaded1
+@1756a612d1890547 sql 313 top:238
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(part_def)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex c6f678e6589f456f
+@305955aed6d5e0e1 sql 648 top:239
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '184907';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 75c5d15cf22a612c
+@898756ecc3ad6dfe sql 786 top:240
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '184907' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 5e82cd07fc54cd85
+@c4e663b4af18de48 sql 313 top:241
+/* Get partitioning information for this partition */
+SELECT inhparent::pg_catalog.regclass,
+  pg_catalog.pg_get_expr(c.relpartbound, c.oid),
+  inhdetachpending,
+  pg_catalog.pg_get_partition_constraintdef(c.oid)
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_inherits i ON c.oid = inhrelid
+WHERE c.oid = '184907';
+=ok
+~by pg
+~stmts SELECT|54|312
+~lex 51d13b21668c871b
+@f03f200f6a7d0611 sql 415 top:242
+/* Get foreign key constraints for this table */
+SELECT conrelid = '184907'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('184907')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex bfd7c75e0cc780a2
+@6534d10aaaa08d3a sql 403 top:243
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('184907')
+                     UNION ALL VALUES ('184907'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex adf433bb646da53a
+@168220da026762be sql 580 top:244
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '184907' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 56cfd7d7041f9aa5
+@2809157c3a98bb61 sql 429 top:245
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '184907'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 60cc30d66837bd20
+@be9109ce20a13391 sql 1293 top:246
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='184907' and pg_catalog.pg_relation_is_publishable('184907')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '184907'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('184907')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '184907' OR pr.prrelid = pg_catalog.pg_partition_root('184907')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 859205aa88daf936
+@891b46298b5350ec sql 267 top:247
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '184907' OR pr.prrelid = pg_catalog.pg_partition_root('184907'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex e34d77a57126eaff
+@6fae8fc03ddf1c0b sql 357 top:248
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '184907'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 33ee3ea3ea72cecb
+@73a7d0d60aee2e9c sql 237 top:249
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '184907'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 36fa71cc3b00fcf5
+@7e9e7e499e048f12 sql 350 top:250
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '184907'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex ec40d518fef8692d
+@a42b69d91b87a7e3 sql 41 top:251
+insert into range_parted values ('c', 9);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 31baf476034291e2
+@39d0d70acb7d7f98 sql 42 top:252
+update part_def set a = 'd' where a = 'c';
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex f691f788694c40d0
+@4cf100d52fe19633 sql 42 top:253
+update part_def set a = 'a' where a = 'd';
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex b9f8c0a1c0ae1e23
+@c2a57db6b5612b19 sql 49 top:255
+UPDATE part_a_10_a_20 set a = 'ad' WHERE a = 'a';
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex 02778c0beef48b92
+@9bb62d43be07ae1e sql 47 top:256
+UPDATE range_parted set a = 'ad' WHERE a = 'a';
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex 045b8bade1546cbe
+@033c2beb4c4941b9 sql 47 top:257
+UPDATE range_parted set a = 'bd' WHERE a = 'b';
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex 0dbb8c9761395582
+@d5bccdeb10569aed sql 47 top:259
+UPDATE range_parted set a = 'a' WHERE a = 'ad';
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex b1a394c2602ed943
+@4f459c82d0d5339f sql 47 top:260
+UPDATE range_parted set a = 'b' WHERE a = 'bd';
+=ok
+~by pg
+~stmts UPDATE|0|46
+~lex 1a7486861f88b133
+@13d4a52ac2d5ee7e sql 24 top:262
+DROP TABLE range_parted;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex b4d8a700f46d12a0
+@6562d725144bcadb sql 67 top:263
+CREATE TABLE list_parted (
+	a text,
+	b int
+) PARTITION BY list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 7d132becf113330c
+@a3719be14cddcf22 sql 75 top:264
+CREATE TABLE list_part1  PARTITION OF list_parted for VALUES in ('a', 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 31613f669a222ad9
+@26a693c1f260dc1b sql 59 top:265
+CREATE TABLE list_default PARTITION OF list_parted default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 37ed47c025261732
+@538e62b42cd00b7d sql 39 top:266
+INSERT into list_part1 VALUES ('a', 1);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 2a2f9bc5f681b6ff
+@d6efa6bc5d25f2c2 sql 42 top:267
+INSERT into list_default VALUES ('d', 10);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex eff21b95e09acc17
+@ad7ef622fb24c4a0 sql 46 top:268
+UPDATE list_default set a = 'a' WHERE a = 'd';
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex c7b461ee782bc138
+@3096e94c5e8a50b4 sql 46 top:269
+UPDATE list_default set a = 'x' WHERE a = 'd';
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 7d014275705e358c
+@c7db3fdb63382c80 sql 23 top:270
+DROP TABLE list_parted;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 9015fe42db2121d9
+@e8d5f216e2a9dd49 sql 59 top:272
+create table utr1 (a int check (a in (1)), q text, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 14edf401f797d88b
+@33d7cd5d3fff39f0 sql 51 top:273
+create table utr2 (a int check (a in (2)), b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex bcc75159e76adeb8
+@ecb85e257572b6d8 sql 31 top:274
+alter table utr1 drop column q;
+=ok
+~by pg
+~stmts ALTER TABLE|0|30
+~lex 12cf1463f66dd22f
+@889d6d51f7ce912c sql 60 top:275
+alter table utrtest attach partition utr1 for values in (1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex df6ebf49cca12794
+@d942e363ed05f0e7 sql 60 top:276
+alter table utrtest attach partition utr2 for values in (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex c71b0189338727cd
+@26b02b5d6784d1f8 sql 117 top:277
+insert into utrtest values (1, 'foo')
+  returning *, tableoid::regclass, xmin = pg_current_xact_id()::xid as xmin_ok;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 18178e3890dce545
+@a79562ada83ac39f sql 117 top:278
+insert into utrtest values (2, 'bar')
+  returning *, tableoid::regclass, xmin = pg_current_xact_id()::xid as xmin_ok;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 42c2a6668145f078
+@8bf8acf66e4343cb sql 72 top:279
+insert into utrtest values (2, 'bar')
+  returning *, tableoid::regclass;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 2a5416ec91d83dae
+@1711f056140b480f sql 151 top:280
+update utrtest set b = b || b from (values (1), (2)) s(x) where a = s.x
+  returning *, tableoid::regclass, xmin = pg_current_xact_id()::xid as xmin_ok;
+=ok
+~by pg
+~stmts UPDATE|0|150
+~lex 510eb36f2405a8c5
+@31e8f96bf4e6aea8 sql 150 top:281
+update utrtest set a = 3 - a from (values (1), (2)) s(x) where a = s.x
+  returning *, tableoid::regclass, xmin = pg_current_xact_id()::xid as xmin_ok;
+=ok
+~by pg
+~stmts UPDATE|0|149
+~lex 84f06e298e41b4a5
+@ffc5e0ffd6360231 sql 105 top:282
+update utrtest set a = 3 - a from (values (1), (2)) s(x) where a = s.x
+  returning *, tableoid::regclass;
+=ok
+~by pg
+~stmts UPDATE|0|104
+~lex 0b82ef95ce1430a7
+@bf0eab4428ea2540 sql 99 top:283
+delete from utrtest
+  returning *, tableoid::regclass, xmax = pg_current_xact_id()::xid as xmax_ok;
+=ok
+~by pg
+~stmts DELETE|0|98
+~lex ce8787d6359a424f
+@4c89e9630d019845 sql 74 top:285
+CREATE TABLE list_parted (a numeric, b int, c int8) PARTITION BY list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex bec532f864417811
+@9c358b114106449b sql 89 top:286
+CREATE TABLE sub_parted PARTITION OF list_parted for VALUES in (1) PARTITION BY list (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 7f0b8867799ebbf9
+@2e495682562fc551 sql 49 top:287
+CREATE TABLE sub_part1(b int, c int8, a numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 0efcdf6bff701aee
+@bcefed178dce4b0b sql 68 top:288
+ALTER TABLE sub_parted ATTACH PARTITION sub_part1 for VALUES in (1);
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex b347fad7980b18f3
+@515876dc7ef0b258 sql 49 top:289
+CREATE TABLE sub_part2(b int, c int8, a numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex a8446a4fcfb52bfb
+@261c27ca1ba0cdcb sql 68 top:290
+ALTER TABLE sub_parted ATTACH PARTITION sub_part2 for VALUES in (2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex c20f8c33f421b6cb
+@a3135e4b149577a0 sql 50 top:291
+CREATE TABLE list_part1(a numeric, b int, c int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 49e1e920fc61d9b3
+@a450e4cc9c3f85b0 sql 72 top:292
+ALTER TABLE list_parted ATTACH PARTITION list_part1 for VALUES in (2,3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|71
+~lex 413904908a2ff62c
+@61a542cc9d380b2d sql 40 top:293
+INSERT into list_parted VALUES (2,5,50);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 32184e1beb21bb90
+@1ae20e41a34bc3db sql 40 top:294
+INSERT into list_parted VALUES (3,6,60);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 1af0ca5a01da69d6
+@858b1692acdeac7e sql 39 top:295
+INSERT into sub_parted VALUES (1,1,60);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex b56faf40dbf8b548
+@7bce36085382399b sql 39 top:296
+INSERT into sub_parted VALUES (1,2,10);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex dbfbdc8178955d4e
+@dd49db197f042b8c sql 41 top:297
+UPDATE sub_parted set a = 2 WHERE c = 10;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 68d97727294d9b63
+@99aafd2beef83304 sql 75 top:298
+SELECT tableoid::regclass::text, * FROM list_parted WHERE a = 2 ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 2b63a9b56d26c476
+@4eb2c05505e1f3b7 sql 45 top:299
+UPDATE list_parted set b = c + a WHERE a = 2;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 33c093eb9de0e8b8
+@cdaee70521454c2b sql 159 top:301
+CREATE FUNCTION func_parted_mod_b() returns trigger as $$
+BEGIN
+   NEW.b = 2; -- This is changing partition key column.
+   return NEW;
+END $$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|158
+~lex bfc4e3c8d55d4160
+@e8d465960a4e290c assign2 9 nested:302
+NEW.b = 2
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 5ba72a2c7a0402d8
+@083daf6bdb9dd6a8 sql 109 top:303
+CREATE TRIGGER parted_mod_b before update on sub_part1
+   for each row execute procedure func_parted_mod_b();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|108
+~lex ff89477da5a3b5e9
+@81731687b8b356ad sql 72 top:304
+SELECT tableoid::regclass::text, * FROM list_parted ORDER BY 1, 2, 3, 4;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 1e0e4d28eee3959e
+@265b30bb9af6bf67 sql 43 top:305
+UPDATE list_parted set c = 70 WHERE b  = 1;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 3b74a8ef972b805f
+@0816b6428b404766 sql 39 top:308
+DROP TRIGGER parted_mod_b ON sub_part1;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|38
+~lex 1e36ee4e86d05024
+@b1dcb586f4fe39b4 sql 182 top:309
+CREATE OR REPLACE FUNCTION func_parted_mod_b() returns trigger as $$
+BEGIN
+   raise notice 'Trigger: Got OLD row %, but returning NULL', OLD;
+   return NULL;
+END $$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|181
+~lex 0158a5141f04a415
+@256e88de48c53c3e sql 113 top:312
+CREATE TRIGGER trig_skip_delete before delete on sub_part2
+   for each row execute procedure func_parted_mod_b();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|112
+~lex 10746cbbb3654dc7
+@cece9aa21db919cd sql 42 top:313
+UPDATE list_parted set b = 1 WHERE c = 70;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 2c3646727981fe59
+@6f12df64a207f4d0 sql 43 top:317
+DROP TRIGGER trig_skip_delete ON sub_part2;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|42
+~lex 433edbc138a92d3a
+@389c49428dfe1e27 sql 33 top:321
+CREATE TABLE non_parted (id int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 94e0a6631c1ab573
+@8e5d7c2769555e2c sql 74 top:322
+INSERT into non_parted VALUES (1), (1), (1), (2), (2), (2), (3), (3), (3);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 5c91fdd7a12707cc
+@83727dd5c8160748 sql 80 top:323
+UPDATE list_parted t1 set a = 2 FROM non_parted t2 WHERE t1.a = t2.id and a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|79
+~lex e764958a69dca605
+@4573dda978e8cf84 sql 22 top:325
+DROP TABLE non_parted;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 23df78dfc287a673
+@ae71b43beeeae904 sql 142 top:327
+create or replace function dummy_hashint4(a int4, seed int8) returns int8 as
+$$ begin return (a + seed); end; $$ language 'plpgsql' immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 5c3af26c86515753
+@01746127fc264b1d expr 10 nested:328
+(a + seed)
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 108d0cc390362e30
+@cccc841acf13b241 sql 118 top:329
+create operator class custom_opclass for type int4 using hash as
+operator 1 = , function 2 dummy_hashint4(int4, int8);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|117
+~lex aa47a64114669be7
+@682087a40e84a9e8 sql 99 top:330
+create table hash_parted (
+	a int,
+	b int
+) partition by hash (a custom_opclass, b custom_opclass);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex 8f2b632192b78bef
+@6b50fad7c8dd0a55 sql 86 top:331
+create table hpart1 partition of hash_parted for values with (modulus 2, remainder 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 5c1494ef2412f8df
+@2e5dc15378e75ebc sql 86 top:333
+create table hpart3 partition of hash_parted for values with (modulus 8, remainder 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex bcba73ab349ce286
+@e70347e292c65315 sql 86 top:334
+create table hpart4 partition of hash_parted for values with (modulus 8, remainder 4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex e2c8f6e79a5d4dce
+@e36c08ac013b7894 sql 33 top:335
+insert into hpart1 values (1, 1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 79872284aad1386e
+@04c5f12532b3f156 sql 33 top:337
+insert into hpart2 values (2, 5);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 31f51ebe09f5c39e
+@febc4019a4842fb7 sql 33 top:338
+insert into hpart4 values (3, 4);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 0450ef1a4988b52c
+@1723c78225a4afde sql 41 top:339
+update hpart1 set a = 3, b=4 where a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 8c3b9cfe0d3dde91
+@56332e1a7ce873e2 sql 45 top:340
+update hash_parted set b = b - 1 where b = 1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 54cd62260548af34
+@0a0cc763393fd360 sql 45 top:341
+update hash_parted set b = b + 8 where b = 1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 8046bac585bbc117
+@dacc54b06db02873 sql 46 top:343
+drop operator class custom_opclass using hash;
+=ok
+~by pg
+~stmts DROP OPERATOR CLASS|0|45
+~lex 14f3e4941d298ef1
+@aaee25f395fcb6b3 sql 48 top:344
+drop function dummy_hashint4(a int4, seed int8);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|47
+~lex 5bc12ace90db685b

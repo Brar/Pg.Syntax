@@ -1,0 +1,503 @@
+#pgo v1 source=capture:pg_regress/largeobject
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@90d5116923ae33a8 sql 28 top:2
+CREATE ROLE regress_lo_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex 1cf904536ca73952
+@058a4765bed96811 sql 21 top:3
+SELECT lo_create(42);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 13d32c89a5413d55
+@6dd2341b778b7433 sql 47 top:4
+ALTER LARGE OBJECT 42 OWNER TO regress_lo_user;
+=ok
+~by pg
+~stmts ALTER LARGE OBJECT|0|46
+~lex edbfffb5e6ee0b01
+@4e19673f4c861a70 sql 42 top:5
+SET SESSION AUTHORIZATION regress_lo_user;
+=ok
+~by pg
+~stmts SET|0|41
+~lex 0171f29c13689e7e
+@3662ce9efc53e077 sql 42 top:6
+GRANT SELECT ON LARGE OBJECT 42 TO public;
+=ok
+~by pg
+~stmts GRANT|0|41
+~lex e3e4c09cec2d04b4
+@e5c3f822523b39d8 sql 52 top:7
+COMMENT ON LARGE OBJECT 42 IS 'the ultimate answer';
+=ok
+~by pg
+~stmts COMMENT|0|51
+~lex 99aee7a296a3baba
+@5e6358fb026dba5a sql 216 top:9
+/* Get large objects */
+SELECT oid as "ID",
+  pg_catalog.pg_get_userbyid(lomowner) as "Owner",
+  pg_catalog.obj_description(oid, 'pg_largeobject') as "Description"
+FROM pg_catalog.pg_largeobject_metadata
+ORDER BY oid
+=ok
+~by pg
+~stmts SELECT|24|216
+~lex 6655765ba93e5d11
+@f0974bd57a251aa6 sql 356 top:10
+/* Get large objects */
+SELECT oid as "ID",
+  pg_catalog.pg_get_userbyid(lomowner) as "Owner",
+  CASE WHEN pg_catalog.array_length(lomacl, 1) = 0 THEN '(none)' ELSE pg_catalog.array_to_string(lomacl, E'\n') END AS "Access privileges",
+  pg_catalog.obj_description(oid, 'pg_largeobject') as "Description"
+FROM pg_catalog.pg_largeobject_metadata
+ORDER BY oid
+=ok
+~by pg
+~stmts SELECT|24|356
+~lex 42941b5a8fc42193
+@c39c0c6b4de3fd06 sql 315 top:12
+select proname, oid from pg_catalog.pg_proc where proname in ('lo_open', 'lo_close', 'lo_creat', 'lo_create', 'lo_unlink', 'lo_lseek', 'lo_lseek64', 'lo_tell', 'lo_tell64', 'lo_truncate', 'lo_truncate64', 'loread', 'lowrite') and pronamespace = (select oid from pg_catalog.pg_namespace where nspname = 'pg_catalog')
+=ok
+~by pg
+~stmts SELECT|0|315
+~lex c5a76d89681f4b67
+@86b8d446ce3460d1 sql 56 top:15
+CREATE TABLE lotest_stash_values (loid oid, fd integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex f21a4bbd30fa0023
+@f94424f3ec85f616 sql 59 top:16
+INSERT INTO lotest_stash_values (loid) SELECT lo_creat(42);
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex f3df73cf15f988e0
+@efad87c2315bd2f1 sql 88 top:18
+UPDATE lotest_stash_values SET fd = lo_open(loid, CAST(x'20000' | x'40000' AS integer));
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex 10e71532d3329005
+@07b14ba4267fa126 sql 897 top:19
+SELECT lowrite(fd, '
+I wandered lonely as a cloud
+That floats on high o''er vales and hills,
+When all at once I saw a crowd,
+A host, of golden daffodils;
+Beside the lake, beneath the trees,
+Fluttering and dancing in the breeze.
+
+Continuous as the stars that shine
+And twinkle on the milky way,
+They stretched in never-ending line
+Along the margin of a bay:
+Ten thousand saw I at a glance,
+Tossing their heads in sprightly dance.
+
+The waves beside them danced; but they
+Out-did the sparkling waves in glee:
+A poet could not but be gay,
+In such a jocund company:
+I gazed--and gazed--but little thought
+What wealth the show to me had brought:
+
+For oft, when on my couch I lie
+In vacant or in pensive mood,
+They flash upon that inward eye
+Which is the bliss of solitude;
+And then my heart with pleasure fills,
+And dances with the daffodils.
+
+         -- William Wordsworth
+') FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|896
+~lex d60982c0efd9c380
+@2bfe8fe0a379e4fb sql 45 top:20
+SELECT lo_close(fd) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e6ff068d74bd8d5c
+@6bc9f54687d80716 sql 73 top:22
+SELECT lo_from_bytea(0, lo_get(loid)) AS newloid FROM lotest_stash_values
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ea3b7a6db650bcd6
+@c18101b2791ba346 sql 65 top:23
+COMMENT ON LARGE OBJECT 199568 IS 'I Wandered Lonely as a Cloud';
+=ok
+~by pg
+~stmts COMMENT|0|64
+~lex f436f6001a1c9440
+@576350e0418c1fd9 sql 86 top:25
+UPDATE lotest_stash_values SET fd=lo_open(loid, CAST(x'20000' | x'40000' AS integer));
+=ok
+~by pg
+~stmts UPDATE|0|85
+~lex cc10dc96284ecfbf
+@329ab7b76f85fa56 sql 53 top:26
+SELECT lo_lseek(fd, 104, 0) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 76aed75ce3cd00e1
+@dcc98782c5debad8 sql 47 top:27
+SELECT loread(fd, 28) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex aea91759d462179f
+@dc5320c39f928caf sql 53 top:28
+SELECT lo_lseek(fd, -19, 1) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 2d819a4d0c83dae3
+@263190638b62649d sql 49 top:29
+SELECT lowrite(fd, 'n') FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 973e5a32f0c3c90b
+@eef388a247eba334 sql 44 top:30
+SELECT lo_tell(fd) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex f5af0081149a55a2
+@6c26907e26c65573 sql 54 top:31
+SELECT lo_lseek(fd, -744, 2) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 03bf52c71e9b1ceb
+@6bbc40955dfe4a00 sql 61 top:36
+SELECT lo_open(loid, x'40000'::int) from lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 8203e6eaca08b213
+@1411aacca2d8d5b1 sql 247 top:38
+DO 'DECLARE loid oid; BEGIN SELECT tbl.loid INTO loid FROM lotest_stash_values tbl; PERFORM lo_export(loid, ''/pg/src/test/regress/results/invalid/path''); EXCEPTION WHEN UNDEFINED_FILE THEN RAISE NOTICE ''could not open file, as expected''; END';
+=ok
+~by pg
+~stmts DO|0|246
+~lex e876f2f68eb0c82d
+@4dfc17a0bc1b5988 sql 54 nested:40
+SELECT tbl.loid           FROM lotest_stash_values tbl
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 04d1200e0288fad6
+@c59b1302e685e632 sql 67 nested:41
+SELECT lo_export(loid, '/pg/src/test/regress/results/invalid/path')
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 8c04baa67b34109b
+@7736e3623b4d4b11 sql 52 top:46
+SELECT lo_truncate(fd, 11) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 143d3b55dfa05162
+@17bc6570c09b73fa sql 47 top:47
+SELECT loread(fd, 15) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex f62bb157b1305307
+@178a2b9ca2594958 sql 55 top:48
+SELECT lo_truncate(fd, 10000) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex efe131835af49a4b
+@fcb1c0bcfee53cbb sql 47 top:49
+SELECT loread(fd, 10) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex ac0d3762c58992dc
+@216327d39b4e122f sql 51 top:50
+SELECT lo_lseek(fd, 0, 2) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 920e44d9f9bb5e97
+@9b8303baac96ddf0 sql 54 top:52
+SELECT lo_truncate(fd, 5000) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex e04fedfa88e089e6
+@9f74442c316fed29 sql 62 top:59
+SELECT lo_lseek64(fd, 4294967296, 0) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 23f3f82a9054e157
+@e643e0326144a112 sql 58 top:60
+SELECT lowrite(fd, 'offset:4GB') FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 63e574ccff17db33
+@391f8084f6f408b4 sql 46 top:61
+SELECT lo_tell64(fd) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 77be79b27018c939
+@5bafbd0827dfa821 sql 55 top:62
+SELECT lo_lseek64(fd, -10, 1) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex d1ed6fbbd78e603c
+@c25eace3b09fc51f sql 62 top:65
+SELECT lo_truncate64(fd, 5000000000) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 89cf37e0185f721c
+@28c9ced9fe24f2ba sql 53 top:66
+SELECT lo_lseek64(fd, 0, 2) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex e13821a10a3d721b
+@7f8fac4f00dbd571 sql 62 top:68
+SELECT lo_truncate64(fd, 3000000000) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 80c51f80ebf926cb
+@13f3dcb90adc38b5 sql 48 top:73
+SELECT lo_unlink(loid) from lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4ba33cd55f680366
+@a854fd1acc45946e sql 29 top:74
+TRUNCATE lotest_stash_values;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|28
+~lex ca14b82f1e04fc12
+@8775b6eaebee2f8d sql 95 top:75
+INSERT INTO lotest_stash_values (loid) SELECT lo_import('/pg/src/test/regress/data/tenk.data');
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex 8f794a4a820dd349
+@22c8f2abda5a06a8 sql 54 top:79
+SELECT lo_lseek(fd, 2030, 0) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 18e01a05e72d8264
+@c193ac867dac3a84 sql 47 top:80
+SELECT loread(fd, 36) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex f44431f92144bd5b
+@86c1cbd3cc74cac5 sql 53 top:82
+SELECT lo_lseek(fd, -26, 1) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 3441ba878875f20f
+@2f731bb3e9ea95e0 sql 64 top:83
+SELECT lowrite(fd, 'abcdefghijklmnop') FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 75ccb43ba16f06d9
+@d7dc5af523f65765 sql 91 top:88
+SELECT lo_export(loid, '/pg/src/test/regress/results/lotest.txt') FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex f1338e2e98dbf7bb
+@c4d3ecf6c0e7b050 sql 159 top:93
+SELECT pageno, data FROM pg_largeobject WHERE loid = (SELECT loid from lotest_stash_values)
+EXCEPT
+SELECT pageno, data FROM pg_largeobject WHERE loid = 199929;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex e941ca86e6752006
+@9b26e75949a62caf sql 48 top:94
+SELECT lo_unlink(loid) FROM lotest_stash_values;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4ba33cd55f680366
+@47d1fffe8f97cd76 sql 52 top:100
+SELECT lo_from_bytea(0, lo_get(200254)) AS newloid_2
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 699ee526fb0688d4
+@a3604a6ca5567649 sql 59 top:101
+SELECT fipshash(lo_get(200254)) = fipshash(lo_get(200406));
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9fe1dc916cc66755
+@4f0f761c45440b99 sql 29 top:102
+SELECT lo_get(200254, 0, 20);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex c20fbec2c9148406
+@6da0fe8c213650f6 sql 30 top:103
+SELECT lo_get(200254, 10, 20);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex eeacdaabae723737
+@88240693b6f8150f sql 52 top:104
+SELECT lo_put(200254, 5, decode('afafafaf', 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 442695b748e303de
+@192eff08bd6b54f7 sql 41 top:106
+SELECT lo_put(200254, 4294967310, 'foo');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 866cc06a4b4a5e36
+@51eb250a96b775e0 sql 22 top:107
+SELECT lo_get(200254);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 701a81d8345293dc
+@fac8d9969a0118f9 sql 39 top:108
+SELECT lo_get(200254, 4294967294, 100);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 60467602107c6560
+@c81b290b3042f4b1 sql 50 top:113
+SELECT lo_from_bytea(0, E'\\xdeadbeef') AS newloid
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex eed176ceae24ffb9
+@05cceaedf407f9d7 sql 24 top:114
+SET bytea_output TO hex;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 986f6551098fe6d7
+@594dea05bd000ffe sql 22 top:115
+SELECT lo_get(200601);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 3d4916b0c0d798f0
+@45d8495e996aa04e sql 23 top:116
+SELECT lo_create(2121);
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 60b25cc0721344d6
+@994c991c3edc692d sql 51 top:117
+COMMENT ON LARGE OBJECT 2121 IS 'testing comments';
+=ok
+~by pg
+~stmts COMMENT|0|50
+~lex 92810b5a8065baef
+@7f8015d9c1318209 sql 28 top:118
+START TRANSACTION READ ONLY;
+=ok
+~by pg
+~stmts START TRANSACTION|0|27
+~lex 8ae1cd7d17aeceac
+@de10a310419df051 sql 36 top:119
+SELECT lo_open(2121, x'40000'::int);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6c731a27c534de85
+@ce5b20bb55f90903 sql 36 top:120
+SELECT lo_open(2121, x'20000'::int);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex c0bcc8cfe1356a2d
+@525cc772c47ad5f8 sql 20 top:126
+SELECT lo_creat(42);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 7252c13ef9d98951
+@51be8b1a0ae6e34a sql 21 top:129
+SELECT lo_unlink(42);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 02ebe235bb68fdde
+@b1dfd07a24049099 sql 24 top:132
+SELECT lowrite(42, 'x');
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex eba6f8b8318c8edd
+@48cffe991fcedd1c sql 60 top:135
+SELECT lo_import('/pg/src/test/regress/results/lotest.txt');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 262db0fd950f0466
+@e15a724b276e2b62 sql 26 top:138
+SELECT lo_truncate(42, 0);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 7f3a7d62c4331c81
+@88d3b3b3ae6cfd7d sql 28 top:141
+SELECT lo_truncate64(42, 0);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 6a7177a6edec7787
+@06892944e801644c sql 29 top:144
+SELECT lo_from_bytea(0, 'x');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 5be03cb5176215b7
+@560d91925df4227d sql 26 top:147
+SELECT lo_put(42, 0, 'x');
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 1357efba6b8a8cda
+@aacf52d76bbe9616 sql 31 top:149
+DROP TABLE lotest_stash_values;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 4c228ddf51b2eb9b
+@3b6132694f3675dc sql 26 top:150
+DROP ROLE regress_lo_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|25
+~lex 98511b03f97ee168

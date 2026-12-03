@@ -1,0 +1,541 @@
+#pgo v1 source=capture:pg_regress/conversion
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@99a60c88b4f96cf1 sql 127 top:1
+CREATE FUNCTION test_enc_setup() RETURNS void
+    AS '/pg/src/test/regress/regress.so', 'test_enc_setup'
+    LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|126
+~lex 4904c3011d13b36c
+@1b488ea059fb5fb3 sql 29 top:2
+SELECT FROM test_enc_setup();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 84a4ec6f91f26f77
+@95fb516b1db497c8 sql 183 top:3
+CREATE FUNCTION test_enc_conversion(bytea, name, name, bool, validlen OUT int, result OUT bytea)
+    AS '/pg/src/test/regress/regress.so', 'test_enc_conversion'
+    LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|182
+~lex 6c9972c45e4fbc4e
+@3e665179d9ab90c4 sql 65 top:4
+CREATE USER regress_conversion_user WITH NOCREATEDB NOCREATEROLE;
+=ok
+~by pg
+~stmts CREATE ROLE|0|64
+~lex 1fe845f8f5f9bea2
+@1bb3add4df93458e sql 50 top:5
+SET SESSION AUTHORIZATION regress_conversion_user;
+=ok
+~by pg
+~stmts SET|0|49
+~lex fb2656f0046da17c
+@013fa2552cbe4d8a sql 71 top:6
+CREATE CONVERSION myconv FOR 'LATIN1' TO 'UTF8' FROM iso8859_1_to_utf8;
+=ok
+~by pg
+~stmts CREATE CONVERSION|0|70
+~lex f3cbc546a840e8e8
+@5613d217423a0aeb sql 85 top:8
+CREATE DEFAULT CONVERSION public.mydef FOR 'LATIN1' TO 'UTF8' FROM iso8859_1_to_utf8;
+=ok
+~by pg
+~stmts CREATE CONVERSION|0|84
+~lex 2a384573807b41df
+@cc288a729d4ce783 sql 86 top:9
+CREATE DEFAULT CONVERSION public.mydef2 FOR 'LATIN1' TO 'UTF8' FROM iso8859_1_to_utf8;
+=ok
+~by pg
+~stmts CREATE CONVERSION|0|85
+~lex d74808e4a27f928f
+@b0a5430eb49478b1 sql 42 top:10
+COMMENT ON CONVERSION myconv_bad IS 'foo';
+=ok
+~by pg
+~stmts COMMENT|0|41
+~lex a5def09f4304eb61
+@c5020d173ce3235d sql 38 top:11
+COMMENT ON CONVERSION myconv IS 'bar';
+=ok
+~by pg
+~stmts COMMENT|0|37
+~lex 7f938b74d05b4148
+@40347294b8c24e9a sql 37 top:12
+COMMENT ON CONVERSION myconv IS NULL;
+=ok
+~by pg
+~stmts COMMENT|0|36
+~lex d50d5a7c7f94fb83
+@e6bf9637ea13cac0 sql 23 top:13
+DROP CONVERSION myconv;
+=ok
+~by pg
+~stmts DROP CONVERSION|0|22
+~lex 8e9f007051f0eedb
+@aba24d38ee71d1a7 sql 22 top:14
+DROP CONVERSION mydef;
+=ok
+~by pg
+~stmts DROP CONVERSION|0|21
+~lex b43ef8c39de62aa6
+@0ae1ae6b7e817a3c sql 34 top:16
+DROP USER regress_conversion_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|33
+~lex 915da41ff0d97c70
+@ffff56a0e3373f47 sql 828 top:17
+create or replace function test_conv(
+  input IN bytea,
+  src_encoding IN text,
+  dst_encoding IN text,
+  result OUT bytea,
+  errorat OUT bytea,
+  error OUT text)
+language plpgsql as
+$$
+declare
+  validlen int;
+begin
+  -- First try to perform the conversion with noError = false. If that errors out,
+  -- capture the error message, and try again with noError = true. The second call
+  -- should succeed and return the position of the error, return that too.
+  begin
+    select * into validlen, result from test_enc_conversion(input, src_encoding, dst_encoding, false);
+    errorat = NULL;
+    error := NULL;
+  exception when others then
+    error := sqlerrm;
+    select * into validlen, result from test_enc_conversion(input, src_encoding, dst_encoding, true);
+    errorat = substr(input, validlen + 1);
+  end;
+  return;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|827
+~lex d2c414867561f0fe
+@a04f2c4c5cab3052 sql 97 nested:19
+select *                       from test_enc_conversion(input, src_encoding, dst_encoding, false)
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 39a01258ecd78d3a
+@7a26930bf656aa04 assign1 14 nested:20
+errorat = NULL
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex cf4dc9d23d59cafe
+@552cb909b41740ef assign1 13 nested:21
+error := NULL
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex af99ce77b3d69006
+@2312be4da3e7acb6 assign1 16 nested:22
+error := sqlerrm
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 46312887b145f313
+@760776bb871eb5d1 sql 96 nested:23
+select *                       from test_enc_conversion(input, src_encoding, dst_encoding, true)
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 39a6cdde10f80279
+@65a6e592700f7c56 assign1 37 nested:24
+errorat = substr(input, validlen + 1)
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 65d419b9bbd3adeb
+@eb222fa74461f1d7 sql 84 top:25
+CREATE TABLE utf8_verification_inputs (inbytes bytea, description text PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex f5dd796a12dd1ebc
+@6632d0e705c1e5f8 sql 992 top:26
+insert into utf8_verification_inputs  values
+  ('\x66006f',	'NUL byte'),
+  ('\xaf',		'bare continuation'),
+  ('\xc5',		'missing second byte in 2-byte char'),
+  ('\xc080',	'smallest 2-byte overlong'),
+  ('\xc1bf',	'largest 2-byte overlong'),
+  ('\xc280',	'next 2-byte after overlongs'),
+  ('\xdfbf',	'largest 2-byte'),
+  ('\xe9af',	'missing third byte in 3-byte char'),
+  ('\xe08080',	'smallest 3-byte overlong'),
+  ('\xe09fbf',	'largest 3-byte overlong'),
+  ('\xe0a080',	'next 3-byte after overlong'),
+  ('\xed9fbf',	'last before surrogates'),
+  ('\xeda080',	'smallest surrogate'),
+  ('\xedbfbf',	'largest surrogate'),
+  ('\xee8080',	'next after surrogates'),
+  ('\xefbfbf',	'largest 3-byte'),
+  ('\xf1afbf',	'missing fourth byte in 4-byte char'),
+  ('\xf0808080',	'smallest 4-byte overlong'),
+  ('\xf08fbfbf',	'largest 4-byte overlong'),
+  ('\xf0908080',	'next 4-byte after overlong'),
+  ('\xf48fbfbf',	'largest 4-byte'),
+  ('\xf4908080',	'smallest too large'),
+  ('\xfa9a9a8a8a',	'5-byte');
+=ok
+~by pg
+~stmts INSERT|0|991
+~lex ea81bdcf6d5a241b
+@d0e2ab419df172d9 sql 89 top:27
+select description, (test_conv(inbytes, 'utf8', 'utf8')).* from utf8_verification_inputs;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 28caa442287ff7b4
+@6144832ab7ac210e sql 500 top:35
+with test_bytes as (
+  select
+    inbytes,
+    description,
+    (test_conv(inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from utf8_verification_inputs
+), test_padded as (
+  select
+    description,
+    (test_conv(inbytes || repeat('.', 64)::bytea, 'utf8', 'utf8')).error
+  from test_bytes
+)
+select
+  description,
+  b.error as orig_error,
+  p.error as error_after_padding
+from test_padded p
+join test_bytes b
+using (description)
+where p.error is distinct from b.error
+order by description;
+=ok
+~by pg
+~stmts SELECT|0|499
+~lex 2965a22fac474bb0
+@17ed0918596f8b0c sql 544 top:36
+with test_bytes as (
+  select
+    inbytes,
+    description,
+    (test_conv(inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from utf8_verification_inputs
+), test_padded as (
+  select
+    description,
+    (test_conv(repeat('.', 64 - length(inbytes))::bytea || inbytes || repeat('.', 64)::bytea, 'utf8', 'utf8')).error
+  from test_bytes
+)
+select
+  description,
+  b.error as orig_error,
+  p.error as error_after_padding
+from test_padded p
+join test_bytes b
+using (description)
+where p.error is distinct from b.error
+order by description;
+=ok
+~by pg
+~stmts SELECT|0|543
+~lex c739b272a03dc278
+@e9f6b4dd5f7c8483 sql 525 top:37
+with test_bytes as (
+  select
+    inbytes,
+    description,
+    (test_conv(inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from utf8_verification_inputs
+), test_padded as (
+  select
+    description,
+    (test_conv(repeat('.', 64)::bytea || inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from test_bytes
+)
+select
+  description,
+  b.error as orig_error,
+  p.error as error_after_padding
+from test_padded p
+join test_bytes b
+using (description)
+where p.error is distinct from b.error
+order by description;
+=ok
+~by pg
+~stmts SELECT|0|524
+~lex c0c2dcf313bb56cd
+@cc6b7f0b471cf3b0 sql 543 top:38
+with test_bytes as (
+  select
+    inbytes,
+    description,
+    (test_conv(inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from utf8_verification_inputs
+), test_padded as (
+  select
+    description,
+    (test_conv(repeat('.', 64 - length(inbytes))::bytea || inbytes || repeat('.', 3)::bytea, 'utf8', 'utf8')).error
+  from test_bytes
+)
+select
+  description,
+  b.error as orig_error,
+  p.error as error_after_padding
+from test_padded p
+join test_bytes b
+using (description)
+where p.error is distinct from b.error
+order by description;
+=ok
+~by pg
+~stmts SELECT|0|542
+~lex d90706d15fdf8520
+@cab8222d3b5d59b8 sql 59 top:39
+CREATE TABLE utf8_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex debf521cbd20456a
+@b31d7a79ceb469b6 sql 732 top:40
+insert into utf8_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\xc3a4c3b6',	'valid, extra latin chars'),
+  ('\xd184d0bed0be',	'valid, cyrillic'),
+  ('\x666f6fe8b1a1',	'valid, kanji/Chinese'),
+  ('\xe382abe3829a',	'valid, two chars that combine to one in EUC_JIS_2004'),
+  ('\xe382ab',		'only first half of combined char in EUC_JIS_2004'),
+  ('\xe382abe382',	'incomplete combination when converted EUC_JIS_2004'),
+  ('\xecbd94eb81bceba6ac', 'valid, Hangul, Korean'),
+  ('\x666f6fefa8aa',	'valid, needs mapping function to convert to GB18030'),
+  ('\x66e8b1ff6f6f',	'invalid byte sequence'),
+  ('\x66006f',		'invalid, NUL byte'),
+  ('\x666f6fe8b100',	'invalid, NUL byte'),
+  ('\x666f6fe8b1',	'incomplete character at end');
+=ok
+~by pg
+~stmts INSERT|0|731
+~lex 9273ef2ae216c6bd
+@58d57001a93df1f4 sql 76 top:41
+select description, (test_conv(inbytes, 'utf8', 'utf8')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 67de030a20c0322c
+@157a9cda4bfe0206 sql 93 top:42
+select description, inbytes, (test_conv(inbytes, 'utf8', 'euc_jis_2004')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex a3dfa87b7f44635d
+@9ee4acca097862a1 sql 87 top:43
+select description, inbytes, (test_conv(inbytes, 'utf8', 'latin1')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 732ea1606b680e5d
+@7f99b228a66e3608 sql 87 top:44
+select description, inbytes, (test_conv(inbytes, 'utf8', 'latin2')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 1a559a9bdbb8637c
+@7f643833da1783c9 sql 87 top:45
+select description, inbytes, (test_conv(inbytes, 'utf8', 'latin5')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 91269ee911b8e26f
+@85403836d8136fcd sql 86 top:46
+select description, inbytes, (test_conv(inbytes, 'utf8', 'koi8r')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex c89efef4520fe7fc
+@cd0a6b8f4052b5d4 sql 88 top:47
+select description, inbytes, (test_conv(inbytes, 'utf8', 'gb18030')).* from utf8_inputs;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 49090d89ce8ac930
+@d9136510bd0d61b3 sql 67 top:48
+CREATE TABLE euc_jis_2004_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex a76e61fbaed80ca9
+@5043ad3bba82a593 sql 368 top:49
+insert into euc_jis_2004_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\x666f6fbedd',	'valid'),
+  ('\xa5f7',		'valid, translates to two UTF-8 chars '),
+  ('\xbeddbe',		'incomplete char '),
+  ('\x666f6f00bedd',	'invalid, NUL byte'),
+  ('\x666f6fbe00dd',	'invalid, NUL byte'),
+  ('\x666f6fbedd00',	'invalid, NUL byte'),
+  ('\xbe04',		'invalid byte sequence');
+=ok
+~by pg
+~stmts INSERT|0|367
+~lex fd1bdb9bc8bd6e55
+@0fd6a8f0c523949c sql 109 top:50
+select description, inbytes, (test_conv(inbytes, 'euc_jis_2004', 'euc_jis_2004')).* from euc_jis_2004_inputs;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex c7cefd1451845542
+@a143b55cc38c7c99 sql 101 top:51
+select description, inbytes, (test_conv(inbytes, 'euc_jis_2004', 'utf8')).* from euc_jis_2004_inputs;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 31b1d10961b02032
+@8ff34e72c46b8252 sql 67 top:52
+CREATE TABLE shiftjis2004_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex a089b82069be8e13
+@c178f7ccc2c7cd61 sql 453 top:53
+insert into shiftjis2004_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\x666f6f8fdb',	'valid'),
+  ('\x666f6f81c0',	'valid, no translation to UTF-8'),
+  ('\x666f6f82f5',	'valid, translates to two UTF-8 chars '),
+  ('\x666f6f8fdb8f',	'incomplete char '),
+  ('\x666f6f820a',	'incomplete char, followed by newline '),
+  ('\x666f6f008fdb',	'invalid, NUL byte'),
+  ('\x666f6f8f00db',	'invalid, NUL byte'),
+  ('\x666f6f8fdb00',	'invalid, NUL byte');
+=ok
+~by pg
+~stmts INSERT|0|452
+~lex b3f02e0dff84a61d
+@a5f8630e4986caab sql 109 top:54
+select description, inbytes, (test_conv(inbytes, 'shiftjis2004', 'shiftjis2004')).* from shiftjis2004_inputs;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex a8579ddbaa0daa67
+@96e964e601319e03 sql 101 top:55
+select description, inbytes, (test_conv(inbytes, 'shiftjis2004', 'utf8')).* from shiftjis2004_inputs;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 19bd9bfab8558f95
+@952f566e995ba6ed sql 109 top:56
+select description, inbytes, (test_conv(inbytes, 'shiftjis2004', 'euc_jis_2004')).* from shiftjis2004_inputs;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 4a44a4edaa0de71a
+@96dd7a8e0f22b782 sql 62 top:57
+CREATE TABLE gb18030_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex a428294aa2370739
+@5345c52ed29762bf sql 538 top:58
+insert into gb18030_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\x666f6fcff3',	'valid'),
+  ('\x666f6f8431a530',	'valid, no translation to UTF-8'),
+  ('\x666f6f84309c38',	'valid, translates to UTF-8 by mapping function'),
+  ('\xa6d9',  'valid, changed from version 2000 to 2022'),
+  ('\x666f6f84309c',	'incomplete char '),
+  ('\x666f6f84309c0a',	'incomplete char, followed by newline '),
+  ('\x666f6f84',		'incomplete char at end'),
+  ('\x666f6f84309c3800', 'invalid, NUL byte'),
+  ('\x666f6f84309c0038', 'invalid, NUL byte');
+=ok
+~by pg
+~stmts INSERT|0|537
+~lex 925e71ce6b32b520
+@abccdc71c8186bb8 sql 107 top:59
+select description, inbytes, (test_conv(inbytes::text::bytea, 'gb18030', 'gb18030')).* from gb18030_inputs;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 443ea5bb54037f53
+@1964aa8a25fa247c sql 91 top:60
+select description, inbytes, (test_conv(inbytes, 'gb18030', 'utf8')).* from gb18030_inputs;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex e635cdf8e26beea0
+@6b5b2e6456eb7649 sql 64 top:61
+CREATE TABLE iso8859_5_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 121968075411a7d9
+@885a5701b96f7ae3 sql 212 top:62
+insert into iso8859_5_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\xe4dede',		'valid'),
+  ('\x00',		'invalid, NUL byte'),
+  ('\xe400dede',	'invalid, NUL byte'),
+  ('\xe4dede00',	'invalid, NUL byte');
+=ok
+~by pg
+~stmts INSERT|0|211
+~lex b314caab19063dc6
+@a4c23b6b4a9ca1b5 sql 100 top:63
+select description, inbytes, (test_conv(inbytes, 'iso8859-5', 'iso8859-5')).* from iso8859_5_inputs;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 4ea3b9fe9578d7a3
+@015a9645bae0aee9 sql 95 top:64
+select description, inbytes, (test_conv(inbytes, 'iso8859-5', 'utf8')).* from iso8859_5_inputs;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 099f5b6c806abae2
+@909f681df2e69eae sql 96 top:65
+select description, inbytes, (test_conv(inbytes, 'iso8859-5', 'koi8r')).* from iso8859_5_inputs;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex badf00412f539292
+@19b0aa3aedde5bc9 sql 59 top:66
+CREATE TABLE big5_inputs (inbytes bytea, description text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex fb9101a0647e3315
+@ce749c2065279c56 sql 238 top:67
+insert into big5_inputs  values
+  ('\x666f6f',		'valid, pure ASCII'),
+  ('\x666f6fb648',	'valid'),
+  ('\x666f6fa27f',	'valid, no translation to UTF-8'),
+  ('\x666f6fb60048',	'invalid, NUL byte'),
+  ('\x666f6fb64800',	'invalid, NUL byte');
+=ok
+~by pg
+~stmts INSERT|0|237
+~lex 6d28245803352db5
+@bec9a4bb3b64bb23 sql 85 top:68
+select description, inbytes, (test_conv(inbytes, 'big5', 'big5')).* from big5_inputs;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 985b5961be54c43c
+@34b5749ed63241a9 sql 85 top:69
+select description, inbytes, (test_conv(inbytes, 'big5', 'utf8')).* from big5_inputs;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex ed22b13dae1ead95

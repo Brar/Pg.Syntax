@@ -1,0 +1,97 @@
+#pgo v1 source=capture:pg_regress/mvcc
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@20fc714128417577 sql 39 top:3
+SET LOCAL enable_indexonlyscan = false;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 39ecbd04c9346dbe
+@ff59207d616c5bed sql 36 top:4
+SET LOCAL enable_bitmapscan = false;
+=ok
+~by pg
+~stmts SET|0|35
+~lex b65d0a6ce603888d
+@68d417d617a518f8 sql 52 top:5
+CREATE TABLE clean_aborted_self(key int, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 49dce2053d0ae3f1
+@3546f810b226871e sql 63 top:6
+CREATE INDEX clean_aborted_self_key ON clean_aborted_self(key);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex 59fa117f1d512849
+@1257fba551ac7b65 sql 84 top:7
+INSERT INTO clean_aborted_self (key, data) VALUES (-1, 'just to allocate metapage');
+=ok
+~by pg
+~stmts INSERT|0|83
+~lex 71529303c2f1c65b
+@923b3f49402c0119 sql 83 top:8
+SELECT pg_relation_size('clean_aborted_self_key') AS clean_aborted_self_key_before 
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 497fe67f8ccad8a6
+@22c781843e7a0c8b sql 735 top:9
+DO $$
+BEGIN
+    -- iterate often enough to see index growth even on larger-than-default page sizes
+    FOR i IN 1..100 LOOP
+        BEGIN
+	    -- perform index scan over all the inserted keys to get them to be seen as dead
+            IF EXISTS(SELECT * FROM clean_aborted_self WHERE key > 0 AND key < 100) THEN
+	        RAISE data_corrupted USING MESSAGE = 'these rows should not exist';
+            END IF;
+            INSERT INTO clean_aborted_self SELECT g.i, 'rolling back in a sec' FROM generate_series(1, 100) g(i);
+	    -- just some error that's not normally thrown
+	    RAISE reading_sql_data_not_permitted USING MESSAGE = 'round and round again';
+	EXCEPTION WHEN reading_sql_data_not_permitted THEN END;
+    END LOOP;
+END;$$;
+=ok
+~by pg
+~stmts DO|0|734
+~lex 10fada6c6551dcd8
+@c966809327e783d6 expr 3 nested:11
+100
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 31f7ab013bff03ed
+@34ade2ed27b8820b expr 68 nested:12
+EXISTS(SELECT * FROM clean_aborted_self WHERE key > 0 AND key < 100)
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 4f8204f55807bc0b
+@3fe8444313b33f16 expr 29 nested:13
+'these rows should not exist'
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 89c4ae08c15f6f85
+@8fe3e9a636a8062b sql 100 nested:14
+INSERT INTO clean_aborted_self SELECT g.i, 'rolling back in a sec' FROM generate_series(1, 100) g(i)
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 3fe4fc6aa7332079
+@de15f0eed1973d80 expr 23 nested:15
+'round and round again'
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex ab856f371162f89f
+@1b5274107ae3f546 sql 141 top:21
+SELECT 16384 AS size_before, pg_relation_size('clean_aborted_self_key') size_after
+WHERE 16384 != pg_relation_size('clean_aborted_self_key');
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex e592cb73e48e11a1

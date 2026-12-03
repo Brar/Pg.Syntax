@@ -1,0 +1,348 @@
+#pgo v1 source=capture:pg_regress/pg_overexplain
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@49930a43dc2d40af sql 14 top:2
+SET jit = off;
+=ok
+~by pg
+~stmts SET|0|13
+~lex 4c71d4983edaf235
+@b9d1091a52a285e5 sql 26 top:3
+EXPLAIN (DEBUFF) SELECT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|25
+~lex 6ae13a1d6b3ba6d8
+@e52e4937ee5e42e8 sql 25 top:4
+EXPLAIN (DEBUG) SELECT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|24
+~lex e3ff78df80c61156
+@33864f550db39502 sql 31 top:5
+EXPLAIN (RANGE_TABLE) SELECT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|30
+~lex 2a66552cfcb0d1e3
+@e67dbfe8e665b906 sql 85 top:10
+CREATE TABLE vegetables (id serial, name text, genus text)
+PARTITION BY LIST (genus);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex ed22022f580a5522
+@3806a2fad392d92c sql 69 top:11
+CREATE TABLE daucus PARTITION OF vegetables FOR VALUES IN ('daucus');
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 601e72c01b8d15f3
+@e1e505af492efac7 sql 73 top:12
+CREATE TABLE brassica PARTITION OF vegetables FOR VALUES IN ('brassica');
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex b3be3c7ece4f0ebf
+@515a5a54ebc97cc3 sql 263 top:13
+INSERT INTO vegetables (name, genus)
+	VALUES ('carrot', 'daucus'), ('bok choy', 'brassica'),
+		   ('brocooli', 'brassica'), ('cauliflower', 'brassica'),
+		   ('cabbage', 'brassica'), ('kohlrabi', 'brassica'),
+		   ('rutabaga', 'brassica'), ('turnip', 'brassica');
+=ok
+~by pg
+~stmts INSERT|0|262
+~lex 41fa46cbfd13b7e0
+@64d3d613729bde92 sql 26 top:14
+VACUUM ANALYZE vegetables;
+=ok
+~by pg
+~stmts VACUUM|0|25
+~lex d260091cf4186d13
+@f7ef2290a303e91d sql 97 top:15
+CREATE TABLE creatures (id serial, name text, class text, clade text)
+	PARTITION BY LIST (class);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex ea46b4e9b6708caf
+@15589fc623e770c1 sql 99 top:16
+CREATE TABLE mammalia PARTITION OF creatures FOR VALUES IN ('mammalia')
+	PARTITION BY LIST (clade);
+=ok
+~by pg
+~stmts CREATE TABLE|0|98
+~lex 68a57b0766adde1f
+@2185722c4552d4fb sql 73 top:17
+CREATE TABLE carnivora PARTITION OF mammalia FOR VALUES IN ('carnivora');
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 0974b97dc50ad45e
+@2eb41640724156b2 sql 71 top:18
+CREATE TABLE rodentia PARTITION OF mammalia FOR VALUES IN ('rodentia');
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 976ec96da929bdf1
+@1850f64b31e6c4a3 sql 64 top:19
+CREATE TABLE aves PARTITION OF creatures FOR VALUES IN ('aves');
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 97ff90be99e2c568
+@b8bbc4fa0005132d sql 366 top:20
+INSERT INTO creatures (name, class, clade)
+	VALUES ('fossa', 'mammalia', 'carnivora'),
+		   ('meerkat', 'mammalia', 'carnivora'),
+		   ('binturong', 'mammalia', 'carnivora'),
+		   ('capybara', 'mammalia', 'rodentia'),
+		   ('chinchilla', 'mammalia', 'rodentia'),
+		   ('agouti', 'mammalia', 'rodentia'),
+		   ('kakapo', 'aves', NULL),
+		   ('hoatzin', 'aves', NULL);
+=ok
+~by pg
+~stmts INSERT|0|365
+~lex 9852a80dd2825e0f
+@79f13d9d25985969 sql 25 top:21
+VACUUM ANALYZE creatures;
+=ok
+~by pg
+~stmts VACUUM|0|24
+~lex 8262e37f7f238ea9
+@a49d8a8148acf7c5 sql 486 top:22
+CREATE FUNCTION explain_filter(text) RETURNS SETOF text
+LANGUAGE plpgsql AS
+$$
+DECLARE
+    ln text;
+BEGIN
+    FOR ln IN EXECUTE $1
+	LOOP
+		ln := regexp_replace(ln, 'Relation OIDs:( \m\d+\M)+',
+								 'Relation OIDs: NNN...', 'g');
+		ln := regexp_replace(ln, '<Relation-OIDs>( ?\m\d+\M)+</Relation-OIDs>',
+								 '<Relation-OIDs>NNN...</Relation-OIDs>', 'g');
+		ln := regexp_replace(ln, 'actual rows=\d+\.\d+',
+								 'actual rows=N.NN', 'g');
+		RETURN NEXT ln;
+	END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|485
+~lex f08722ae77c38b29
+@1f79c973db65f9a1 assign1 92 nested:25
+ln := regexp_replace(ln, 'Relation OIDs:( \m\d+\M)+',
+								 'Relation OIDs: NNN...', 'g')
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex d780882f89486197
+@79aaf8e734dab62d assign1 126 nested:26
+ln := regexp_replace(ln, '<Relation-OIDs>( ?\m\d+\M)+</Relation-OIDs>',
+								 '<Relation-OIDs>NNN...</Relation-OIDs>', 'g')
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 844fa944e9a95b8f
+@ec4746b7f521997d assign1 82 nested:27
+ln := regexp_replace(ln, 'actual rows=\d+\.\d+',
+								 'actual rows=N.NN', 'g')
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 3041699bca0345a9
+@d8ecc3bc84977096 sql 144 top:28
+SELECT explain_filter($$
+EXPLAIN (DEBUG, RANGE_TABLE, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+$$);
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 73c77e96155f4956
+@1446c6e89cc4d6c2 sql 116 nested:31
+
+EXPLAIN (DEBUG, RANGE_TABLE, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+
+=ok
+~by pg
+~stmts EXPLAIN|1|116
+~lex 331f0e4a9f3490f8
+@bf75619e23add540 sql 156 top:35
+SELECT explain_filter($$
+EXPLAIN (DEBUG, RANGE_TABLE, FORMAT XML, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+$$);
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 25f3882bd91dc789
+@91b78481154d4003 sql 128 nested:36
+
+EXPLAIN (DEBUG, RANGE_TABLE, FORMAT XML, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+
+=ok
+~by pg
+~stmts EXPLAIN|1|128
+~lex 42f0a44ebf416818
+@9ade841a67593116 sql 150 top:37
+SELECT explain_filter($$
+EXPLAIN (RANGE_TABLE, FORMAT JSON, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+$$);
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 6ee7c9a0305cc221
+@ca585c45b60e9c9a sql 122 nested:38
+
+EXPLAIN (RANGE_TABLE, FORMAT JSON, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+
+=ok
+~by pg
+~stmts EXPLAIN|1|122
+~lex 234ddc56eeaa52c5 9715538df4501aea
+@58d75b0b589b54a4 sql 32 top:40
+SET debug_parallel_query = true;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 588f4a682a65000c
+@43ecd7afcf35cd5a sql 131 top:41
+SELECT explain_filter($$
+EXPLAIN (DEBUG, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+$$);
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 8d2eb7a3cdcd2108
+@dbad2d973dbc0876 sql 103 nested:42
+
+EXPLAIN (DEBUG, COSTS OFF)
+SELECT genus, array_agg(name ORDER BY name) FROM vegetables GROUP BY genus
+
+=ok
+~by pg
+~stmts EXPLAIN|1|103
+~lex 72fef625519b5b37
+@adce0c3c87f577d6 sql 33 top:43
+SET debug_parallel_query = false;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 96b838c78977b914
+@295a75475d12030a sql 148 top:45
+SELECT explain_filter($$
+EXPLAIN (DEBUG, COSTS OFF)
+INSERT INTO vegetables (name, genus)
+	VALUES ('Brotero''s carrot', 'brassica') RETURNING id
+$$);
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 992ddc623b913506
+@360533fff433781f sql 120 nested:46
+
+EXPLAIN (DEBUG, COSTS OFF)
+INSERT INTO vegetables (name, genus)
+	VALUES ('Brotero''s carrot', 'brassica') RETURNING id
+
+=ok
+~by pg
+~stmts EXPLAIN|1|120
+~lex 4aa7be4dc35d0359
+@6e68ea2c29c54cb2 sql 32 top:47
+CREATE INDEX ON vegetables (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|31
+~lex 9e3f2feeb0cf454f
+@4205075ab79fc95a sql 19 top:48
+ANALYZE vegetables;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex 38e513a18f0f48d0
+@00d8065d3dbfaeab sql 28 top:49
+SET enable_hashjoin = false;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 2d66bdc6c2f3aa08
+@263f91d3f4f13fee sql 28 top:50
+SET enable_material = false;
+=ok
+~by pg
+~stmts SET|0|27
+~lex c09129ef28bc1dbd
+@b141059fb76354e0 sql 29 top:51
+SET enable_mergejoin = false;
+=ok
+~by pg
+~stmts SET|0|28
+~lex a92acb5f1140741f
+@5060109dc1bbb507 sql 167 top:53
+SELECT explain_filter($$
+EXPLAIN (BUFFERS OFF, COSTS OFF, SUMMARY OFF, TIMING OFF, ANALYZE, DEBUG)
+SELECT * FROM vegetables v1, vegetables v2 WHERE v1.id = v2.id;
+$$);
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex fabfc698230fd32b
+@3aa693b153f2c824 sql 139 nested:54
+
+EXPLAIN (BUFFERS OFF, COSTS OFF, SUMMARY OFF, TIMING OFF, ANALYZE, DEBUG)
+SELECT * FROM vegetables v1, vegetables v2 WHERE v1.id = v2.id;
+
+=ok
+~by pg
+~stmts EXPLAIN|1|137
+~lex 230a01d785edc167
+@0f701e71607bcd49 sql 81 top:59
+EXPLAIN (RANGE_TABLE, COSTS OFF)
+SELECT * FROM vegetables WHERE genus = 'daucus';
+=ok
+~by pg
+~stmts EXPLAIN|0|80
+~lex ad95b6661d71126b
+@1b890ce968969ca4 sql 106 top:60
+EXPLAIN (RANGE_TABLE, COSTS OFF)
+INSERT INTO vegetables (name, genus) VALUES ('broccoflower', 'brassica');
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex be0117db8a6965d2
+@01247ed627a722c0 sql 131 top:61
+EXPLAIN (RANGE_TABLE, COSTS OFF)
+SELECT * FROM vegetables v,
+       (SELECT * FROM vegetables WHERE genus = 'daucus' OFFSET 0) sub;
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex d3131c865238b4d1
+@14a0f2f7dca90db8 sql 127 top:62
+EXPLAIN (RANGE_TABLE, COSTS OFF)
+SELECT * FROM vegetables v,
+       (SELECT * FROM vegetables WHERE genus = 'daucus' OFFSET 0);
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 4ba34026d9e4031b
+@842a20a73f62e22a sql 85 top:63
+EXPLAIN (RANGE_TABLE, COSTS OFF)
+SELECT * FROM (SELECT * FROM creatures OFFSET 0) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex bb1958e29a73c0cd

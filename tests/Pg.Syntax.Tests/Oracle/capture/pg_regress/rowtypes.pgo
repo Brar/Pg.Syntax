@@ -1,0 +1,3583 @@
+#pgo v1 source=capture:pg_regress/rowtypes
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@918ccb51ad404001 sql 51 top:2
+create temp table fullname (first text, last text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex c24c6f933d46829c
+@fd86fff3dce2c399 sql 45 top:3
+create type quad as (c1 complex, c2 complex);
+=ok
+~by pg
+~stmts CREATE TYPE|0|44
+~lex 3ff7015e26844964
+@f922877f0e14240f sql 59 top:4
+select (1.1,2.2)::complex, row((3.3,4.4),(5.5,null))::quad;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 1ddf1a2f3615d39e
+@907170e61ae9ae9f sql 60 top:5
+select row('Joe', 'Blow')::fullname, '(Joe,Blow)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex f14b7754e1c20bef
+@5ed09e20d047f7b0 sql 61 top:6
+select '(Joe,von Blow)'::fullname, '(Joe,d''Blow)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 44a109224655e4ee
+@5a971623c5c13c7b sql 67 top:7
+select '(Joe,"von""Blow")'::fullname, E'(Joe,d\\\\Blow)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex bcbe94c93354d2ef
+@7df0d1ed6a286fc4 sql 35 top:8
+select '(Joe,"Blow,Jr")'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d8845b72904db4f6
+@fbdee7cab2da5706 sql 26 top:9
+select '(Joe,)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 73a3974a3b553b78
+@3862f26ac69fb935 sql 25 top:10
+select '(Joe)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex a6db67613256a92d
+@fc8acd145070ba44 sql 27 top:11
+select '(Joe,,)'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 30e78636eb5dfa36
+@15f73059495a9eca sql 22 top:12
+select '[]'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex e0bee8e91e449ff1
+@7d87a174c7e9f443 sql 33 top:13
+select ' (Joe,Blow)  '::fullname;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 836d38ca7518981f
+@3677832ce467a1cb sql 32 top:14
+select '(Joe,Blow) /'::fullname;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex df60111608c0afbd
+@275884476491ab7b sql 45 top:15
+SELECT pg_input_is_valid('(1,2)', 'complex');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex cfef7b7c3fdc4dc8
+@a98518abc58f359e sql 44 top:17
+SELECT pg_input_is_valid('(1,2', 'complex');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex bdf20d402676f69a
+@5ed6eb7559f4e3b3 sql 47 top:19
+SELECT pg_input_is_valid('(1,zed)', 'complex');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 02f29c9d258e1335
+@c84df4c4b4795c01 sql 56 top:21
+SELECT * FROM pg_input_error_info('(1,zed)', 'complex');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 4c3bc0f2cbe8cfa9
+@1fec67677eea47b3 sql 58 top:23
+SELECT * FROM pg_input_error_info('(1,1e400)', 'complex');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex e7271abd6d60113f
+@5476817977fd2dd0 sql 44 top:25
+create temp table quadtable(f1 int, q quad);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex ce235e10410fcc61
+@56179910c0aa3273 sql 56 top:26
+insert into quadtable values (1, ((3.3,4.4),(5.5,6.6)));
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex ed0369d9ebb214c3
+@f9afd11a8c1fc1fd sql 57 top:27
+insert into quadtable values (2, ((null,4.4),(5.5,6.6)));
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex a02bdd9386f39c40
+@a1fcc228c8e7dbbe sql 24 top:28
+select * from quadtable;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex fdb6097a9bd4cbb8
+@c5c3a90d5d7cfa5f sql 31 top:29
+select f1, q.c1 from quadtable;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex af2ed9c37f7ab136
+@90b9b9f04d95be7f sql 49 top:30
+select f1, (q).c1, (qq.q).c1.i from quadtable qq;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 6f5d6622d50a6620
+@9766e5cee2d39ac3 sql 48 top:31
+create temp table people (fn fullname, bd date);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 3580059f77372c6d
+@b75f050e89a9f771 sql 55 top:32
+insert into people values ('(Joe,Blow)', '1984-01-10');
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex df71f279a806f003
+@04cad2e187fd1947 sql 21 top:33
+select * from people;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 473c5d58423b6458
+@439a65d470e6a982 sql 55 top:34
+alter table fullname add column suffix text default '';
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 0ec4f9b2503afd13
+@0363c7413a7bb3b9 sql 57 top:35
+alter table fullname add column suffix text default null;
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex aab3302a0da63851
+@56d1cc31f78677b5 sql 35 top:37
+update people set fn.suffix = 'Jr';
+=ok
+~by pg
+~stmts UPDATE|0|34
+~lex d7348d883b8971f9
+@95e65804b34ec658 sql 60 top:39
+insert into quadtable (f1, q.c1.r, q.c2.i) values(44,55,66);
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex cb08ec4494514d92
+@6c5220a918d7f60e sql 46 top:40
+update quadtable set q.c1.r = 12 where f1 = 2;
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 2d21004f7ab0fb39
+@be2689bf04ef1f66 sql 31 top:41
+update quadtable set q.c1 = 12;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex 3c76ca3bc5b693b4
+@fb6b492a5c004f50 sql 31 top:43
+create temp table pp (f1 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 03a4e806683081d0
+@12bfc5236197a4fc sql 55 top:44
+insert into pp values (repeat('abcdefghijkl', 100000));
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 0122fe2e8fa07b31
+@e807c5116314b2af sql 76 top:45
+insert into people select ('Jim', f1, null)::fullname, current_date from pp;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 95001804d6d48fca
+@317145437b57a3eb sql 75 top:46
+select (fn).first, substr((fn).last, 1, 20), length((fn).last) from people;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex f49b7f11c9f1a4a1
+@f23ce277ff47cd20 sql 36 top:47
+update people set fn.first = 'Jack';
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex cddb9fb10f550ead
+@c245df3ba248decb sql 35 top:49
+select ROW(1,2) < ROW(1,3) as true;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 4ff385a993169219
+@66f74d53f285e13b sql 36 top:50
+select ROW(1,2) < ROW(1,1) as false;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex ac31c410a66046d2
+@0fac1ca2def585a3 sql 38 top:51
+select ROW(1,2) < ROW(1,NULL) as null;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex d21ec76b7a8aed37
+@c3d4276da4258081 sql 42 top:52
+select ROW(1,2,3) < ROW(1,3,NULL) as true;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 9d51225f35b7351f
+@8ec687006a15fdd8 sql 45 top:53
+select ROW(11,'ABC') < ROW(11,'DEF') as true;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5a0cffb13e47f33f
+@d2ac86af384b2ef2 sql 46 top:54
+select ROW(11,'ABC') > ROW(11,'DEF') as false;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 4c93c67b30b3206f
+@ab8cdf9d2685f633 sql 45 top:55
+select ROW(12,'ABC') > ROW(11,'DEF') as true;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e4bd06c9f9c086fa
+@84ed8872c80dd441 sql 42 top:56
+select ROW(1,2,3) < ROW(1,NULL,4) as null;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 0afcf3da88bd837c
+@dc69c542cc67d788 sql 43 top:57
+select ROW(1,2,3) = ROW(1,NULL,4) as false;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex cdecc6fef9f36381
+@39771653e76b37bc sql 43 top:58
+select ROW(1,2,3) <> ROW(1,NULL,4) as true;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 799dd5fdc31171b6
+@ba7b41bbaea81973 sql 54 top:59
+select ROW('ABC','DEF') ~<=~ ROW('DEF','ABC') as true;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 0674bb4f77c46466
+@8cc45dca8aba818b sql 55 top:60
+select ROW('ABC','DEF') ~>=~ ROW('DEF','ABC') as false;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex ffd6ee2d863d06ae
+@dad10714cc9ff814 sql 52 top:61
+select ROW('ABC','DEF') ~~ ROW('DEF','ABC') as fail;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex ba4eeb41c76576ae
+@d9a9399e7795fa9a sql 33 top:62
+select ROW(1,2) = ROW(1,2::int8);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8e50756a8be77be0
+@ff424603345bb783 sql 40 top:63
+select ROW(1,2) in (ROW(3,4), ROW(1,2));
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f4244aa5ea5be0f7
+@76449681d425a912 sql 46 top:64
+select ROW(1,2) in (ROW(3,4), ROW(1,2::int8));
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0234c597438ead01
+@e212f0823ce1f28a sql 148 top:65
+select unique1, unique2 from tenk1
+where (unique1, unique2) < any (select ten, ten from tenk1 where hundred < 3)
+      and unique1 <= 20
+order by 1;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 9ed390cf7fee1247
+@92f688963c294b1a sql 127 top:66
+explain (costs off)
+select thousand, tenthous from tenk1
+where (thousand, tenthous) >= (997, 5000)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 4d3380f8242c518f
+@fcad17b0134424c2 sql 107 top:67
+select thousand, tenthous from tenk1
+where (thousand, tenthous) >= (997, 5000)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex d51dfbe94bf3a7f8
+@c3ca8a85e25e6a2c sql 141 top:68
+explain (costs off)
+select thousand, tenthous, four from tenk1
+where (thousand, tenthous, four) > (998, 5000, 3)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex 723d3c60cdbca75b
+@821db368597092a6 sql 121 top:69
+select thousand, tenthous, four from tenk1
+where (thousand, tenthous, four) > (998, 5000, 3)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 45c717334c6759d4
+@9a4214b68bdd7e84 sql 126 top:70
+explain (costs off)
+select thousand, tenthous from tenk1
+where (998, 5000) < (thousand, tenthous)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex a3f0a42f4fb82c05
+@af613d18be72d45f sql 106 top:71
+select thousand, tenthous from tenk1
+where (998, 5000) < (thousand, tenthous)
+order by thousand, tenthous;
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex 7f7a5411b0953b8b
+@310da11006b995f8 sql 123 top:72
+explain (costs off)
+select thousand, hundred from tenk1
+where (998, 5000) < (thousand, hundred)
+order by thousand, hundred;
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex 5ff649d71e95adfa
+@b73bf20baa00cd29 sql 103 top:73
+select thousand, hundred from tenk1
+where (998, 5000) < (thousand, hundred)
+order by thousand, hundred;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 84b9174f0135a0c3
+@9e5588ddea96abe1 sql 46 top:74
+create temp table test_table (a text, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 8178e5c4d0408cc7
+@4795290a2bc10f87 sql 41 top:75
+insert into test_table values ('a', 'b');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 89ae6de162a91a47
+@4b02235a8d20afa4 sql 69 top:76
+insert into test_table select 'a', null from generate_series(1,1000);
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex f643174df1016fa8
+@26cb3a5cc565df37 sql 41 top:77
+insert into test_table values ('b', 'a');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex b4b33b29a59b2416
+@6682ff924cd0c561 sql 33 top:78
+create index on test_table (a,b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|32
+~lex 9d5c5cf8fece33fc
+@ec825baa7bb913f5 sql 84 top:80
+explain (costs off)
+select a,b from test_table where (a,b) > ('a','a') order by a,b;
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex e9b4611a87a342c6
+@bc81117b26fb58e1 sql 64 top:81
+select a,b from test_table where (a,b) > ('a','a') order by a,b;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex fbaee91464ec1292
+@7d58e000ab4849cc sql 53 top:83
+select * from int8_tbl i8 where i8 in (row(123,456));
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex c4712a477f86a25a
+@989d23868e5950be sql 109 top:84
+explain (costs off)
+select * from int8_tbl i8
+where i8 in (row(123,456)::int8_tbl, '(4567890123456789,123)');
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 7c1d3380297b93ea
+@7baf3bbdb7a12bc3 sql 89 top:85
+select * from int8_tbl i8
+where i8 in (row(123,456)::int8_tbl, '(4567890123456789,123)');
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 1e38af7076d60068
+@def89b6bf32a2d6d sql 24 top:86
+select (row(1, 2.0)).f1;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex f1e0ea14694c51fb
+@1fa910851d4c1adc sql 24 top:87
+select (row(1, 2.0)).f2;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex fcdc7a114a579427
+@2aebf304a4220e17 sql 28 top:88
+select (row(1, 2.0)).nosuch;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a50e7e0221d48b7d
+@830e167a87fed5bf sql 23 top:89
+select (row(1, 2.0)).*;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex bffa7373d3d51b83
+@3b773c0b9c3e38a6 sql 48 top:90
+select (r).f1 from (select row(1, 2.0) as r) ss;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 08d93bcb25f3c7be
+@71f01c03b32a884c sql 48 top:91
+select (r).f3 from (select row(1, 2.0) as r) ss;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4a210502f155230e
+@012890fbf1cf0593 sql 47 top:92
+select (r).* from (select row(1, 2.0) as r) ss;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7c9771a2ddd78a81
+@205d6504c8a778de sql 13 top:93
+select ROW();
+=ok
+~by pg
+~stmts SELECT|0|12
+~lex 15c1176756675d16
+@b1bda54bcb9870a1 sql 21 top:94
+select ROW() IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 4dcb8a63fb1396ca
+@2d862a8983f467a2 sql 21 top:95
+select ROW() = ROW();
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex fc7f1064ed22e2ef
+@5a91391b70921083 sql 45 top:96
+select array[ row(1,2), row(3,4), row(5,6) ];
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 25c1c148afdf6db6
+@9d5775294ce76c79 sql 70 top:97
+select row(1,1.1) = any (array[ row(7,7.7), row(1,1.1), row(0,0.0) ]);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 1ed2bca00df890db
+@3612678bb230f61d sql 70 top:98
+select row(1,1.1) = any (array[ row(7,7.7), row(1,1.0), row(0,0.0) ]);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex ade3b6d6f3a21051
+@48228a2fa458e750 sql 47 top:99
+create type cantcompare as (p point, r float8);
+=ok
+~by pg
+~stmts CREATE TYPE|0|46
+~lex c125c42cba2142c7
+@9dbf5cf2199e52ea sql 38 top:100
+create temp table cc (f1 cantcompare);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex a927c4274c7ae07f
+@f8c8374ea4da678f sql 37 top:101
+insert into cc values('("(1,2)",3)');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 7abc51196a08b0fa
+@b1a80f75bc3866ef sql 37 top:102
+insert into cc values('("(4,5)",6)');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex e951d6a1cf8c35bd
+@dbe64beb729f47e6 sql 29 top:103
+select * from cc order by f1;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex de289dcc1696af0a
+@233df62540ba0324 sql 40 top:104
+create type testtype1 as (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|39
+~lex 328dc97c5743529f
+@78dd736db5796399 sql 51 top:105
+select row(1, 2)::testtype1 < row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 076cfb7df2bafb9d
+@d985a572c738072e sql 52 top:106
+select row(1, 2)::testtype1 <= row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex f3bfe532732b864a
+@64f5fff6391c1985 sql 51 top:107
+select row(1, 2)::testtype1 = row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex b8d47a2fccbceecf
+@0172b4cb0f29f0a2 sql 52 top:108
+select row(1, 2)::testtype1 <> row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 06c42909e08276dd
+@911b21843b92dc1e sql 52 top:109
+select row(1, 3)::testtype1 >= row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e72bee48b39f925b
+@3dbeb868b9b19cb2 sql 51 top:110
+select row(1, 3)::testtype1 > row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex f395937dc3e5fa63
+@88ff2af132bcdd6c sql 53 top:111
+select row(1, -2)::testtype1 < row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 49c865995dfae08e
+@e842fa0e4f52eed3 sql 54 top:112
+select row(1, -2)::testtype1 <= row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 9bee02c321bb50ce
+@e6c01d9e1476bd4b sql 53 top:113
+select row(1, -2)::testtype1 = row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 49739bc1ae8121ba
+@981103e1c20ace80 sql 54 top:114
+select row(1, -2)::testtype1 <> row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 7f1dbf5de1458d35
+@1491a4110fc7e589 sql 54 top:115
+select row(1, -3)::testtype1 >= row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 68ed421d28731d46
+@438ce90345e1e6b9 sql 53 top:116
+select row(1, -3)::testtype1 > row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex f856ce2d174901ec
+@eb2b091eb92eb8ff sql 52 top:117
+select row(1, -2)::testtype1 < row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3266cad9e7b0c1c1
+@bd8cd938d4ac24ef sql 41 top:118
+create type testtype3 as (a int, b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|40
+~lex 13c1426daf5e63e7
+@58e25e8eb086a594 sql 55 top:119
+select row(1, 2)::testtype1 < row(1, 'abc')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 9868ce4d1aa4b98c
+@cf8c3345832446c7 sql 56 top:120
+select row(1, 2)::testtype1 <> row(1, 'abc')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 07d80ebdacd9e010
+@1c516f0245cd249d sql 33 top:121
+create type testtype5 as (a int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|32
+~lex 02237691633cc70b
+@178372a6dc0cf3b4 sql 48 top:122
+select row(1, 2)::testtype1 < row(1)::testtype5;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex a13fdb610d2158b0
+@7035961f3ad04c55 sql 49 top:123
+select row(1, 2)::testtype1 <> row(1)::testtype5;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 449c9e9f1940fd1f
+@45e3ef33acccd1be sql 42 top:124
+create type testtype6 as (a int, b point);
+=ok
+~by pg
+~stmts CREATE TYPE|0|41
+~lex 2ad61f6e1365736f
+@dbab2721c6fc2659 sql 63 top:125
+select row(1, '(1,2)')::testtype6 < row(1, '(1,3)')::testtype6;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex cf57778c4ce6ece9
+@170fcda51f47bb5a sql 64 top:126
+select row(1, '(1,2)')::testtype6 <> row(1, '(1,3)')::testtype6;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex f83338523090e62a
+@2ba78eaba65d3796 sql 53 top:127
+drop type testtype1, testtype3, testtype5, testtype6;
+=ok
+~by pg
+~stmts DROP TYPE|0|52
+~lex 64f3a80c751934df
+@78e6f879d0202225 sql 52 top:129
+select row(1, 2)::testtype1 *< row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 5c6c29e7164fa57e
+@30bafa54c1c4c457 sql 53 top:130
+select row(1, 2)::testtype1 *<= row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex b7e1f70da1adfe22
+@399b0fb2e8eb6f94 sql 52 top:131
+select row(1, 2)::testtype1 *= row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e2e59390b11bdc3b
+@c7a0c68629eec635 sql 53 top:132
+select row(1, 2)::testtype1 *<> row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 58a02b8f88837841
+@d20962c9fea09ae6 sql 53 top:133
+select row(1, 3)::testtype1 *>= row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 91390239b6a6eda9
+@b2f90032b09bde07 sql 52 top:134
+select row(1, 3)::testtype1 *> row(1, 2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d6edc244d5f02bb6
+@8cd53b98a31d43e3 sql 54 top:135
+select row(1, -2)::testtype1 *< row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex a0ef8bb045f6f7bc
+@fea734fbdebc0f50 sql 55 top:136
+select row(1, -2)::testtype1 *<= row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex b5671bc999bddbac
+@4798c9e9a89a046b sql 54 top:137
+select row(1, -2)::testtype1 *= row(1, -3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex a184e593d7095e63
+@fcf731bf2bb1491a sql 55 top:138
+select row(1, -2)::testtype1 *<> row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 0e3ceb6aceba7588
+@b3c25d2988ab9866 sql 55 top:139
+select row(1, -3)::testtype1 *>= row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 082feaae943cb8f7
+@a64fa1df08cc6377 sql 54 top:140
+select row(1, -3)::testtype1 *> row(1, -2)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b41c076110985f02
+@aa6e400d6cb2462e sql 53 top:141
+select row(1, -2)::testtype1 *< row(1, 3)::testtype1;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d1aa32f15c7b2ff8
+@d81776204e8078a9 sql 46 top:142
+create type testtype2 as (a smallint, b bool);
+=ok
+~by pg
+~stmts CREATE TYPE|0|45
+~lex d9d0fbddb65e6433
+@ccf7f24d96ededc5 sql 58 top:143
+select row(1, true)::testtype2 *< row(2, true)::testtype2;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex e5c4b1f20b737145
+@b43b573f37349192 sql 60 top:144
+select row(-2, true)::testtype2 *< row(-1, true)::testtype2;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 0283c6cc0e446ba4
+@508bba8847e2a462 sql 59 top:145
+select row(0, false)::testtype2 *< row(0, true)::testtype2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex e2fde86e195c2c06
+@39703ff7ee6b4f82 sql 60 top:146
+select row(0, false)::testtype2 *<> row(0, true)::testtype2;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9341f6575709d962
+@743b1b3b0c70bdfd sql 60 top:148
+select row(1, 'abc')::testtype3 *< row(1, 'abd')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9edaa625a6c6a96b
+@c52a8b0e67101207 sql 61 top:149
+select row(1, 'abc')::testtype3 *< row(1, 'abcd')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 6f80ca17bf6cd7e5
+@3cfdba18d32acd5e sql 60 top:150
+select row(1, 'abc')::testtype3 *> row(1, 'abd')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 8faa331822ea7bb8
+@7cdae83fe369ed9c sql 61 top:151
+select row(1, 'abc')::testtype3 *<> row(1, 'abd')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 1b5b529b96d3ea85
+@882f6c8cdfe4afd1 sql 42 top:152
+create type testtype4 as (a int, b point);
+=ok
+~by pg
+~stmts CREATE TYPE|0|41
+~lex ac6feda96514d1ec
+@64b8b83badc1665d sql 64 top:153
+select row(1, '(1,2)')::testtype4 *< row(1, '(1,3)')::testtype4;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex d1703bb341424171
+@45c8212b6dd32593 sql 65 top:154
+select row(1, '(1,2)')::testtype4 *<> row(1, '(1,3)')::testtype4;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4727717133398206
+@a01ad70cffc35cfb sql 56 top:155
+select row(1, 2)::testtype1 *< row(1, 'abc')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex abfd257f4488d4c7
+@8fa643922ecfe621 sql 57 top:156
+select row(1, 2)::testtype1 *<> row(1, 'abc')::testtype3;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2900b0a209d1d1e4
+@d8a0cb206444649c sql 49 top:158
+select row(1, 2)::testtype1 *< row(1)::testtype5;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex c78636c3117711ac
+@a1d0e693e605ef42 sql 50 top:159
+select row(1, 2)::testtype1 *<> row(1)::testtype5;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 6dab4a730d0a47ae
+@b0c7681255ca08e7 sql 64 top:161
+select row(1, '(1,2)')::testtype6 *< row(1, '(1,3)')::testtype6;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 87c39bc9c456fe09
+@fd7230b8296c8342 sql 65 top:162
+select row(1, '(1,2)')::testtype6 *>= row(1, '(1,3)')::testtype6;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e7d1c6d1ad8c1fe9
+@aafa70870a697bfe sql 65 top:163
+select row(1, '(1,2)')::testtype6 *<> row(1, '(1,3)')::testtype6;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ee50b29dd7845381
+@35e406ba3aaede8b sql 243 top:164
+select q.a, q.b = row(2), q.c = array[row(3)], q.d = row(row(4)) from
+    unnest(array[row(1, row(2), array[row(3)], row(row(4))),
+                 row(2, row(3), array[row(4)], row(row(5)))])
+      as q(a int, b record, c record[], d record);
+=ok
+~by pg
+~stmts SELECT|0|242
+~lex d048751e4f82beb6
+@6a6b93148e00c972 sql 75 top:165
+drop type testtype1, testtype2, testtype3, testtype4, testtype5, testtype6;
+=ok
+~by pg
+~stmts DROP TYPE|0|74
+~lex 1fc36d066c4a744d
+@df06d2827d06a542 sql 97 top:167
+CREATE TABLE price (
+    id SERIAL PRIMARY KEY,
+    active BOOLEAN NOT NULL,
+    price NUMERIC
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex 79df2df15adc5162
+@c87ac77b835d94ab sql 65 top:168
+CREATE TYPE price_input AS (
+    id INTEGER,
+    price NUMERIC
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|64
+~lex b442a66b0f67bf4b
+@ed7832a5ec6d7894 sql 44 top:169
+CREATE TYPE price_key AS (
+    id INTEGER
+);
+=ok
+~by pg
+~stmts CREATE TYPE|0|43
+~lex 999d4ee958a536e6
+@4d59b7d367af448f sql 101 top:170
+CREATE FUNCTION price_key_from_table(price) RETURNS price_key AS $$
+    SELECT $1.id
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex 750c0dbb9f7613c9
+@e6e7310ef94dbdec sql 18 nested:171
+
+    SELECT $1.id
+
+=ok
+~by pg
+~stmts SELECT|5|18
+~lex 41ba919e052c045f
+@30b21b582c655596 sql 107 top:172
+CREATE FUNCTION price_key_from_input(price_input) RETURNS price_key AS $$
+    SELECT $1.id
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex dabbf985ea244703
+@76fb2ec4ef0569ca sql 71 top:174
+insert into price values (1,false,42), (10,false,100), (11,true,17.99);
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex f01a16752b43bcc8
+@9b2847d04dfd32f6 sql 220 top:175
+UPDATE price
+    SET active = true, price = input_prices.price
+    FROM unnest(ARRAY[(10, 123.00), (11, 99.99)]::price_input[]) input_prices
+    WHERE price_key_from_table(price.*) = price_key_from_input(input_prices.*);
+=ok
+~by pg
+~stmts UPDATE|0|219
+~lex a903a4eda9cfff76
+@427c1a03a8a9e114 sql 20 top:180
+select * from price;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 4bdc27dbf381ea9b
+@49fe304f1db91743 sql 43 top:182
+create temp table compos (f1 int, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 28ba4d75c3cc63e1
+@cc13e1ea99e05fb4 sql 110 top:183
+create function fcompos1(v compos) returns void as $$
+insert into compos values (v);  -- fail
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex 1c0e954b64fae6a4
+@1bda412e19c751bc sql 41 nested:184
+
+insert into compos values (v);  -- fail
+
+=ok
+~by pg
+~stmts INSERT|1|30
+~lex 0378aff5ead0ff16
+@0ef86a29b3e53d5c sql 103 top:185
+create function fcompos1(v compos) returns void as $$
+insert into compos values (v.*);
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|102
+~lex 96275c6d9ce485e0
+@414a14408114df84 sql 34 nested:186
+
+insert into compos values (v.*);
+
+=ok
+~by pg
+~stmts INSERT|1|32
+~lex c973a889ed3b3d08
+@bb20a3ab51c9aeeb sql 90 top:187
+create function fcompos2(v compos) returns void as $$
+select fcompos1(v);
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|89
+~lex 419ed528751ee316
+@6542ea10f31719dd sql 21 nested:188
+
+select fcompos1(v);
+
+=ok
+~by pg
+~stmts SELECT|1|19
+~lex 2971d76f31e2fe99
+@0618db87f59b37e1 sql 101 top:189
+create function fcompos3(v compos) returns void as $$
+select fcompos1(fcompos3.v.*);
+$$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|100
+~lex 293f7a39a19eaf13
+@00d87a1813a457e1 sql 32 nested:190
+
+select fcompos1(fcompos3.v.*);
+
+=ok
+~by pg
+~stmts SELECT|1|30
+~lex c734fb2212231cab
+@2572c3fac4adf77b sql 30 top:191
+select fcompos1(row(1,'one'));
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 95a6815130657e90
+@6684930e33918888 sql 30 top:194
+select fcompos2(row(2,'two'));
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 98fa4b21f70b86cd
+@5931a6c92f3d6fdc sql 32 top:197
+select fcompos3(row(3,'three'));
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 1f69fee8a9e00383
+@539ee3ea6e68e7b0 sql 21 top:200
+select * from compos;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex f1a41577c396e459
+@5f76343ae672a35a sql 45 top:201
+select cast (fullname as text) from fullname;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5da5e99565079c28
+@5b9500548064bf7d sql 36 top:202
+select fullname::text from fullname;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 52ce161f3269f17f
+@4e1a472bb35b43ad sql 36 top:203
+select text(fullname) from fullname;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 3560a6e16055c785
+@f58019edc7cae973 sql 35 top:204
+select fullname.text from fullname;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex d038915e9c0d64d9
+@64073cee2d87d18f sql 41 top:205
+select cast (row('Jim', 'Beam') as text);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 0c65623234622486
+@7047fe06f8d75eab sql 34 top:206
+select (row('Jim', 'Beam'))::text;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex edaa7ddd654424b4
+@61d89f6bc565e5c8 sql 32 top:207
+select text(row('Jim', 'Beam'));
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2efd2d142e6a557e
+@e74665cff5076cbf sql 33 top:208
+select (row('Jim', 'Beam')).text;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 0f778a434e2e5cb2
+@ee74e494d8de9637 sql 44 top:209
+insert into fullname values ('Joe', 'Blow');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 6c4b57ee2d8a32b3
+@9623a6548aa77e2a sql 30 top:210
+select f.last from fullname f;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 7806895588bde23d
+@7f01dc1eabd26ee3 sql 31 top:211
+select last(f) from fullname f;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex b9c5916e4da9b87a
+@a2d4aca64c8d6123 sql 102 top:212
+create function longname(fullname) returns text language sql
+as $$select $1.first || ' ' || $1.last$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 535d0de1e9f13d17
+@cb9fb265c8c7b0b7 sql 33 nested:213
+select $1.first || ' ' || $1.last
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7d945a76587b970c
+@2521df8ba5a672e8 sql 34 top:214
+select f.longname from fullname f;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6f4e64670930d447
+@c4720322bb9b1e8b sql 35 top:216
+select longname(f) from fullname f;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 382a136c5111f640
+@0346581be207f6b3 sql 46 top:218
+alter table fullname add column longname text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 2e365ab6862ff90f
+@38a5cc1b72cbdc67 sql 38 top:222
+select row_to_json(i) from int8_tbl i;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 868d209a1e587b0e
+@c3ceee47e314c1d2 sql 43 top:223
+select row_to_json(i) from int8_tbl i(x,y);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a18827482d3869f4
+@14d1f50369f7c63b sql 66 top:224
+select row_to_json(ss) from
+  (select q1, q2 from int8_tbl) as ss;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 50f4404a64444efd
+@fb9e954887cda3f6 sql 75 top:225
+select row_to_json(ss) from
+  (select q1, q2 from int8_tbl offset 0) as ss;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex da091305c0ca2fc7
+@f399cfc4c3005aa4 sql 76 top:226
+select row_to_json(ss) from
+  (select q1 as a, q2 as b from int8_tbl) as ss;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex d715bb411b2b47c1
+@37472105233070f2 sql 85 top:227
+select row_to_json(ss) from
+  (select q1 as a, q2 as b from int8_tbl offset 0) as ss;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 9fafa69049b0fd14
+@9892954a480c55b1 sql 81 top:228
+select row_to_json(ss) from
+  (select q1 as a, q2 as b from int8_tbl) as ss(x,y);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 07eb44a1f3eef7d6
+@2fc136976eb7960f sql 90 top:229
+select row_to_json(ss) from
+  (select q1 as a, q2 as b from int8_tbl offset 0) as ss(x,y);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 1ad66621aed8ec84
+@a410f82a00fda892 sql 142 top:230
+explain (costs off)
+select row_to_json(q) from
+  (select thousand, tenthous from tenk1
+   where thousand = 42 and tenthous < 2000 offset 0) q;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex 4b5a428e8e0354bc
+@cb4c44654049066f sql 122 top:231
+select row_to_json(q) from
+  (select thousand, tenthous from tenk1
+   where thousand = 42 and tenthous < 2000 offset 0) q;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 8210995a3b113b35
+@3fad792d67c1b390 sql 132 top:232
+select row_to_json(q) from
+  (select thousand as x, tenthous as y from tenk1
+   where thousand = 42 and tenthous < 2000 offset 0) q;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 8a4b4a1c98bcc01e
+@870b62164aab2357 sql 137 top:233
+select row_to_json(q) from
+  (select thousand as x, tenthous as y from tenk1
+   where thousand = 42 and tenthous < 2000 offset 0) q(a,b);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 893f5675f458cdf5
+@d1c1931e7cd0d12f sql 56 top:234
+create temp table tt1 as select * from int8_tbl limit 2;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|55
+~lex a3771136f8d33205
+@a91c3c167252ab61 sql 39 top:235
+create temp table tt2 () inherits(tt1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex ba0bf6475096313e
+@a9abf682745622c0 sql 28 top:236
+insert into tt2 values(0,0);
+=ok
+~by pg
+~stmts INSERT|0|27
+~lex aeeac6b18029a7e1
+@ea656939102ef2cd sql 62 top:237
+select row_to_json(r) from (select q2,q1 from tt1 offset 0) r;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex b5fa0dc899d137de
+@82e453eb92947196 sql 39 top:238
+create temp table tt3 () inherits(tt2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 9d17ce122dd944a2
+@5e85c1b5d52a22f0 sql 30 top:239
+insert into tt3 values(33,44);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex f55d68b640b4cae5
+@a0517175203c244b sql 43 top:240
+select row_to_json(tt3::tt2::tt1) from tt3;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex c08f58dad9877231
+@66acb816c85a2e51 sql 218 top:241
+explain (verbose, costs off)
+select r, r is null as isnull, r is not null as isnotnull
+from (values (1,row(1,2)), (1,row(null,null)), (1,null),
+             (null,row(1,2)), (null,row(null,null)), (null,null) ) r(a,b);
+=ok
+~by pg
+~stmts EXPLAIN|0|217
+~lex eaf38f7450a86917
+@bd1404c59933846c sql 189 top:242
+select r, r is null as isnull, r is not null as isnotnull
+from (values (1,row(1,2)), (1,row(null,null)), (1,null),
+             (null,row(1,2)), (null,row(null,null)), (null,null) ) r(a,b);
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex cd368dcc13726758
+@ad3d2e5ec7bc1fb6 sql 240 top:243
+explain (verbose, costs off)
+with r(a,b) as materialized
+  (values (1,row(1,2)), (1,row(null,null)), (1,null),
+          (null,row(1,2)), (null,row(null,null)), (null,null) )
+select r, r is null as isnull, r is not null as isnotnull from r;
+=ok
+~by pg
+~stmts EXPLAIN|0|239
+~lex 580dc5aed50b0f9c
+@c225fb9056f4631f sql 211 top:244
+with r(a,b) as materialized
+  (values (1,row(1,2)), (1,row(null,null)), (1,null),
+          (null,row(1,2)), (null,row(null,null)), (null,null) )
+select r, r is null as isnull, r is not null as isnotnull from r;
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 69f6c4695c23c5a3
+@a816b3047f91ce7e sql 224 top:245
+explain (verbose, costs off)
+with cte(c) as materialized (select row(1, 2)),
+     cte2(c) as (select * from cte)
+select * from cte2 as t
+where (select * from (select c as c1) s
+       where (select (c1).f1 > 0)) is not null;
+=ok
+~by pg
+~stmts EXPLAIN|0|223
+~lex cd5c447f753ce96e
+@2f131bb8c35a9531 sql 195 top:246
+with cte(c) as materialized (select row(1, 2)),
+     cte2(c) as (select * from cte)
+select * from cte2 as t
+where (select * from (select c as c1) s
+       where (select (c1).f1 > 0)) is not null;
+=ok
+~by pg
+~stmts SELECT|0|194
+~lex 80adfe8e9c93aae2
+@6619e68efa9ca43d sql 229 top:247
+create view composite_v as
+with cte(c) as materialized (select row(1, 2)),
+     cte2(c) as (select * from cte)
+select 1 as one from cte2 as t
+where (select * from (select c as c1) s
+       where (select (c1).f1 > 0)) is not null;
+=ok
+~by pg
+~stmts CREATE VIEW|0|228
+~lex f61edcff11d69c2a
+@2ceab3b7aa07c7c6 sql 43 top:248
+select pg_get_viewdef('composite_v', true);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex e958e8d4fccfcd21
+@cc95888dac3396a9 sql 22 top:250
+drop view composite_v;
+=ok
+~by pg
+~stmts DROP VIEW|0|21
+~lex 9ac629247c3797ba
+@3c2d1581fa2d9a00 sql 126 top:251
+explain (verbose, costs off)
+select (ss.a).x, (ss.a).n from
+  (select information_schema._pg_expandarray(array[1,2]) AS a) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|125
+~lex 6205afb6a58a9151
+@2e6d93e7808283e4 sql 138 top:252
+explain (verbose, costs off)
+select (ss.a).x, (ss.a).n from
+  (select information_schema._pg_expandarray(array[1,2]) AS a) ss
+where false;
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex 520f14c9f552b855
+@efb40aa418e910eb sql 142 top:253
+explain (verbose, costs off)
+with cte(c) as materialized (select row(1, 2)),
+     cte2(c) as (select * from cte)
+select (c).f1 from cte2 as t;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex bb714b4c17a84797
+@f24728e62b005c1d sql 154 top:254
+explain (verbose, costs off)
+with cte(c) as materialized (select row(1, 2)),
+     cte2(c) as (select * from cte)
+select (c).f1 from cte2 as t
+where false;
+=ok
+~by pg
+~stmts EXPLAIN|0|153
+~lex 271dee3fdbdea7bf
+@aae46e1a063f6184 sql 44 top:255
+CREATE TABLE compositetable(a text, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 7a869de8f4b77945
+@8a352d62b061f102 sql 52 top:256
+INSERT INTO compositetable(a, b) VALUES('fa', 'fb');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 10e2c3851d3c1e42
+@e8b31286350876f7 sql 67 top:257
+SELECT d.a FROM (SELECT compositetable AS d FROM compositetable) s;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 64649bf96ee89a90
+@edb45536f1b75cd2 sql 76 top:258
+SELECT (d).a, (d).b FROM (SELECT compositetable AS d FROM compositetable) s;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex db743b446cf70829
+@e38b377288d3ff4f sql 72 top:259
+SELECT (d).ctid FROM (SELECT compositetable AS d FROM compositetable) s;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex ff39df94d20f56b7
+@3311402ef107a322 sql 42 top:260
+SELECT (NULL::compositetable).nonexistent;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f1847b63cfb89939
+@0f1fc0ade9308ea5 sql 32 top:261
+SELECT (NULL::compositetable).a;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 66b3148c24ad70b0
+@4d4c6e8e0ec42013 sql 34 top:262
+SELECT (NULL::compositetable).oid;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex f9c522b6c9b19992
+@1229112259bac570 sql 26 top:263
+DROP TABLE compositetable;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 0fc215546b8643c9
+@1b433eee0736cd24 sql 41 top:264
+CREATE TABLE compositetable_type (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 21089f3cafc66f32
+@86f1b3c1e02534df sql 67 top:265
+CREATE TABLE compositetable_holder (id int, c compositetable_type);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 6722d906ce4abc12
+@b32bb3b9e72d734a sql 74 top:266
+INSERT INTO compositetable_holder VALUES (1, ROW(1)::compositetable_type);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex d13b962858410d96
+@a21a19ad87520905 sql 222 top:267
+CREATE FUNCTION compositetable_grow() RETURNS int VOLATILE LANGUAGE plpgsql AS $$
+BEGIN
+  FOR i IN 1..100 LOOP
+    EXECUTE format('ALTER TABLE compositetable_type ADD COLUMN x%s bigint', i);
+  END LOOP;
+  RETURN 7;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|221
+~lex f390af617d033bf8
+@44c066b7912731fb expr 66 nested:270
+format('ALTER TABLE compositetable_type ADD COLUMN x%s bigint', i)
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex e65fbdaba52d8168
+@fc51dc8205dbd4a4 sql 66 top:272
+UPDATE compositetable_holder SET c.a = abs(compositetable_grow());
+=ok
+~by pg
+~stmts UPDATE|0|65
+~lex b2ef7add6191ec7e
+@a4b6a1858a022260 sql 52 nested:276
+ALTER TABLE compositetable_type ADD COLUMN x1 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 1789f685c47d39f1
+@e2c087a1f745ce7e sql 52 nested:277
+ALTER TABLE compositetable_type ADD COLUMN x2 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 171e7288e21360b9
+@aceb2b928ff0af60 sql 52 nested:278
+ALTER TABLE compositetable_type ADD COLUMN x3 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex dcfeb4559c2260b6
+@2de4a9bce953a45c sql 52 nested:279
+ALTER TABLE compositetable_type ADD COLUMN x4 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex e54a0bbba92ea546
+@864089928309b7d4 sql 52 nested:280
+ALTER TABLE compositetable_type ADD COLUMN x5 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 91ca25f2830841ec
+@d09118ad1580969b sql 52 nested:281
+ALTER TABLE compositetable_type ADD COLUMN x6 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 5a1a136d01622bfc
+@5dda96dbe7e6e405 sql 52 nested:282
+ALTER TABLE compositetable_type ADD COLUMN x7 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex e1340fcd9fa33484
+@0ba80594e5e5a1be sql 52 nested:283
+ALTER TABLE compositetable_type ADD COLUMN x8 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex e8fded2da6ef02fd
+@80485d951670a270 sql 52 nested:284
+ALTER TABLE compositetable_type ADD COLUMN x9 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex b3cf146be509b22f
+@6d90a3b39184b85e sql 53 nested:285
+ALTER TABLE compositetable_type ADD COLUMN x10 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a318b2744789296f
+@22752daa510cc5ec sql 53 nested:286
+ALTER TABLE compositetable_type ADD COLUMN x11 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e526c48a5b3b5355
+@3f3f9e0befc2fa96 sql 53 nested:287
+ALTER TABLE compositetable_type ADD COLUMN x12 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 63d365da4a21fae8
+@b969b494d66eb221 sql 53 nested:288
+ALTER TABLE compositetable_type ADD COLUMN x13 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2554428a677c016b
+@555cdf99f7f4e332 sql 53 nested:289
+ALTER TABLE compositetable_type ADD COLUMN x14 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex aeec81c6db99e114
+@ba390c9a6d5719b8 sql 53 nested:290
+ALTER TABLE compositetable_type ADD COLUMN x15 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 331c9e5d179d6139
+@b7da2e12d38c7272 sql 53 nested:291
+ALTER TABLE compositetable_type ADD COLUMN x16 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9f84ac2ea673fd1c
+@1958ef5b5a8fb7e3 sql 53 nested:292
+ALTER TABLE compositetable_type ADD COLUMN x17 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ca5561bd2ce4c247
+@34c57e19d05050ef sql 53 nested:293
+ALTER TABLE compositetable_type ADD COLUMN x18 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 5203820b90b6399a
+@620e80c15877bef9 sql 53 nested:294
+ALTER TABLE compositetable_type ADD COLUMN x19 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex df8018de75f67242
+@4088664fc6b48b12 sql 53 nested:295
+ALTER TABLE compositetable_type ADD COLUMN x20 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a9e685b93b5f0df4
+@cd6f22754ec55f66 sql 53 nested:296
+ALTER TABLE compositetable_type ADD COLUMN x21 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e4dd647703c0a4b9
+@d15906a72f0329c4 sql 53 nested:297
+ALTER TABLE compositetable_type ADD COLUMN x22 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 76ac378d5e727e6a
+@c64cb3b82b739f6e sql 53 nested:298
+ALTER TABLE compositetable_type ADD COLUMN x23 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7fb603c9a2920d60
+@5d9146dcb7c54a5c sql 53 nested:299
+ALTER TABLE compositetable_type ADD COLUMN x24 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 27fc60bd41ef52ab
+@be7d9a21ddc30bf0 sql 53 nested:300
+ALTER TABLE compositetable_type ADD COLUMN x25 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex cfc4c3a16124caa6
+@78fb95b3e8dd8b47 sql 53 nested:301
+ALTER TABLE compositetable_type ADD COLUMN x26 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fdda1e0792dc154a
+@81a3b0ee7d86203c sql 53 nested:302
+ALTER TABLE compositetable_type ADD COLUMN x27 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7a7426164306dc53
+@bd9afddb15816954 sql 53 nested:303
+ALTER TABLE compositetable_type ADD COLUMN x28 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c5f1739110111113
+@6a7393a44df565c8 sql 53 nested:304
+ALTER TABLE compositetable_type ADD COLUMN x29 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9e8364110e2ea44d
+@ac4daf24714f6dec sql 53 nested:305
+ALTER TABLE compositetable_type ADD COLUMN x30 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4f16e44a20a65709
+@2a2f60ed3724d164 sql 53 nested:306
+ALTER TABLE compositetable_type ADD COLUMN x31 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4f1c01c4da776a9c
+@8cdd445369cc781b sql 53 nested:307
+ALTER TABLE compositetable_type ADD COLUMN x32 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 56e101f58eeccfc6
+@f151b20b1335026c sql 53 nested:308
+ALTER TABLE compositetable_type ADD COLUMN x33 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b84924f4e038cb58
+@3293c43ea2f162f5 sql 53 nested:309
+ALTER TABLE compositetable_type ADD COLUMN x34 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b4ad73dbd94cfd64
+@ea104c770a662d8d sql 53 nested:310
+ALTER TABLE compositetable_type ADD COLUMN x35 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8ff1416306e0e98d
+@557b57062e274d16 sql 53 nested:311
+ALTER TABLE compositetable_type ADD COLUMN x36 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex f433b04e85e9a82c
+@272604fe7478fee8 sql 53 nested:312
+ALTER TABLE compositetable_type ADD COLUMN x37 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ff971cc0f8ebc7fe
+@0189a569fd5d35d9 sql 53 nested:313
+ALTER TABLE compositetable_type ADD COLUMN x38 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8facbccf43e7e501
+@bf1d92c004b69dd2 sql 53 nested:314
+ALTER TABLE compositetable_type ADD COLUMN x39 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 1c6bcccb83ab0bfb
+@4c01c67bf026cf22 sql 53 nested:315
+ALTER TABLE compositetable_type ADD COLUMN x40 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d70ed9dab8fd3eea
+@1cb413cb6369805c sql 53 nested:316
+ALTER TABLE compositetable_type ADD COLUMN x41 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex bdc7cbf6a9520df7
+@8318e9c5a2e90beb sql 53 nested:317
+ALTER TABLE compositetable_type ADD COLUMN x42 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 3cf43cbffbabb460
+@768b29e1bb70c482 sql 53 nested:318
+ALTER TABLE compositetable_type ADD COLUMN x43 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b3a70f48bdccfab8
+@c21fc7d9c7706719 sql 53 nested:319
+ALTER TABLE compositetable_type ADD COLUMN x44 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ec0482addde76987
+@ce67ce7a3188cb9c sql 53 nested:320
+ALTER TABLE compositetable_type ADD COLUMN x45 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 75a8270e5e18e654
+@2173bf22219323eb sql 53 nested:321
+ALTER TABLE compositetable_type ADD COLUMN x46 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 434c1617116e8d27
+@c57142de4dd448f0 sql 53 nested:322
+ALTER TABLE compositetable_type ADD COLUMN x47 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 222ddb7c959c080a
+@4ae38e58402b929a sql 53 nested:323
+ALTER TABLE compositetable_type ADD COLUMN x48 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8b1f6fdb22f46631
+@febc7e03450a07e6 sql 53 nested:324
+ALTER TABLE compositetable_type ADD COLUMN x49 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 672e16eb443683bc
+@0ecc9a1d8b27258b sql 53 nested:325
+ALTER TABLE compositetable_type ADD COLUMN x50 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a019e99672e0dceb
+@963f98aa83578fd1 sql 53 nested:326
+ALTER TABLE compositetable_type ADD COLUMN x51 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2f06486e42370d7c
+@bc5df7268be128cb sql 53 nested:327
+ALTER TABLE compositetable_type ADD COLUMN x52 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a522b88f68d65f7a
+@d12251e5de1fc74a sql 53 nested:328
+ALTER TABLE compositetable_type ADD COLUMN x53 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex bcb513212a82bd9a
+@c78267c712c1ea0e sql 53 nested:329
+ALTER TABLE compositetable_type ADD COLUMN x54 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 00f065608047e3b6
+@a4c886ab6e929953 sql 53 nested:330
+ALTER TABLE compositetable_type ADD COLUMN x55 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b3d8655ba1b3efff
+@76ee26e46b086705 sql 53 nested:331
+ALTER TABLE compositetable_type ADD COLUMN x56 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c4ddee073150372a
+@c6cace7dc34fef05 sql 53 nested:332
+ALTER TABLE compositetable_type ADD COLUMN x57 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 251343bfcdc946aa
+@4ce4933ec6e72f28 sql 53 nested:333
+ALTER TABLE compositetable_type ADD COLUMN x58 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 27fd479c222e9cd9
+@624aa971743fdfac sql 53 nested:334
+ALTER TABLE compositetable_type ADD COLUMN x59 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 12927d70b1856087
+@26c3b5af4bcae233 sql 53 nested:335
+ALTER TABLE compositetable_type ADD COLUMN x60 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2311ee15da7a95ac
+@0262ec6c35515d0e sql 53 nested:336
+ALTER TABLE compositetable_type ADD COLUMN x61 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e782202eaa0726a4
+@56c7a7d5f42a6cb8 sql 53 nested:337
+ALTER TABLE compositetable_type ADD COLUMN x62 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0357fdc5765f14cd
+@046ebd71753ebf7c sql 53 nested:338
+ALTER TABLE compositetable_type ADD COLUMN x63 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 03bbf3558736c128
+@ffdad72cc288a825 sql 53 nested:339
+ALTER TABLE compositetable_type ADD COLUMN x64 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4eee21efc0988153
+@441b9003fe15816c sql 53 nested:340
+ALTER TABLE compositetable_type ADD COLUMN x65 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c4ba3e80b32e2e14
+@13d8613428af2982 sql 53 nested:341
+ALTER TABLE compositetable_type ADD COLUMN x66 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 6a06c43844ed9e63
+@8507d9e131cddb1a sql 53 nested:342
+ALTER TABLE compositetable_type ADD COLUMN x67 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fdb42a9d5590369c
+@87b3113a924146a6 sql 53 nested:343
+ALTER TABLE compositetable_type ADD COLUMN x68 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a1d661ec0a997610
+@4ac15b1d413def27 sql 53 nested:344
+ALTER TABLE compositetable_type ADD COLUMN x69 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d39643d2b33d78bb
+@bc0cd6db989bc676 sql 53 nested:345
+ALTER TABLE compositetable_type ADD COLUMN x70 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 55a63d34b381a775
+@cb6a0cd5193fa110 sql 53 nested:346
+ALTER TABLE compositetable_type ADD COLUMN x71 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0c0e6b655310b219
+@004a7d567bcf61e8 sql 53 nested:347
+ALTER TABLE compositetable_type ADD COLUMN x72 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 000527420a9f3937
+@f9f32fe95c09d8ca sql 53 nested:348
+ALTER TABLE compositetable_type ADD COLUMN x73 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 089e584b5accbcb6
+@223b843799a19621 sql 53 nested:349
+ALTER TABLE compositetable_type ADD COLUMN x74 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 92c19c22564a2416
+@b189f982a695144b sql 53 nested:350
+ALTER TABLE compositetable_type ADD COLUMN x75 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d93162d9275d7fd5
+@d38b7c7ca716fb24 sql 53 nested:351
+ALTER TABLE compositetable_type ADD COLUMN x76 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4ee374f568a2a84e
+@b1ffc8fb0e2c03d6 sql 53 nested:352
+ALTER TABLE compositetable_type ADD COLUMN x77 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 6f2fd276a79a51d4
+@406df5795fa1adee sql 53 nested:353
+ALTER TABLE compositetable_type ADD COLUMN x78 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 936edd3592f7c3db
+@604b9a2ba36cb968 sql 53 nested:354
+ALTER TABLE compositetable_type ADD COLUMN x79 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 065bbc04ad44380e
+@dbe57b9da5f3b98f sql 53 nested:355
+ALTER TABLE compositetable_type ADD COLUMN x80 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 312b6d99444cf5ff
+@b8ba638996fcc256 sql 53 nested:356
+ALTER TABLE compositetable_type ADD COLUMN x81 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 48f68cdf6b0d569d
+@7b42a7ad8dd8292c sql 53 nested:357
+ALTER TABLE compositetable_type ADD COLUMN x82 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex cd68abb5f5c5b595
+@225cac2d488cd132 sql 53 nested:358
+ALTER TABLE compositetable_type ADD COLUMN x83 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 63d40230abe7375e
+@7918313d3a71f0e6 sql 53 nested:359
+ALTER TABLE compositetable_type ADD COLUMN x84 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 636e5357cc2db304
+@c20c253891d2e9ec sql 53 nested:360
+ALTER TABLE compositetable_type ADD COLUMN x85 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9600c0982da065c1
+@eaf6178482cc9f5c sql 53 nested:361
+ALTER TABLE compositetable_type ADD COLUMN x86 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex dcbfede05fa62dd5
+@b43d38dcafc51374 sql 53 nested:362
+ALTER TABLE compositetable_type ADD COLUMN x87 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex f34e2c0ca49d0e74
+@9c5dcda9f7032c19 sql 53 nested:363
+ALTER TABLE compositetable_type ADD COLUMN x88 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 582243c105c8043e
+@9c46b09984b88c50 sql 53 nested:364
+ALTER TABLE compositetable_type ADD COLUMN x89 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex cd06632690d99cc5
+@7e0a3efbd3161884 sql 53 nested:365
+ALTER TABLE compositetable_type ADD COLUMN x90 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 522c19995e1d043a
+@108001d5fed5c164 sql 53 nested:366
+ALTER TABLE compositetable_type ADD COLUMN x91 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8408b8e30a7fd882
+@31dc1c0c4885699e sql 53 nested:367
+ALTER TABLE compositetable_type ADD COLUMN x92 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9604b3833089cd1a
+@f9757a112940cb74 sql 53 nested:368
+ALTER TABLE compositetable_type ADD COLUMN x93 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 34968de79ce319bd
+@63a22c7152400af8 sql 53 nested:369
+ALTER TABLE compositetable_type ADD COLUMN x94 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4cec6b4ef94fd703
+@02b03f2d28782bcb sql 53 nested:370
+ALTER TABLE compositetable_type ADD COLUMN x95 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c42a81ed6d0ce066
+@592e430cfca857f5 sql 53 nested:371
+ALTER TABLE compositetable_type ADD COLUMN x96 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 97ec5cf4281de1e5
+@fdfe2b7b8a4fc203 sql 53 nested:372
+ALTER TABLE compositetable_type ADD COLUMN x97 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9195b22eda680147
+@618f997a67aeb32b sql 53 nested:373
+ALTER TABLE compositetable_type ADD COLUMN x98 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a2225737643ee96a
+@5ca6a63e2fcd275b sql 53 nested:374
+ALTER TABLE compositetable_type ADD COLUMN x99 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7ee5e50c27c904ef
+@c4b7533413972811 sql 54 nested:375
+ALTER TABLE compositetable_type ADD COLUMN x100 bigint
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 2165d68088ab04ab
+@cc7743c73f3f87db sql 42 top:377
+SELECT c::text FROM compositetable_holder;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c4ca2d86919fd3d8
+@e11c30d55894d4b9 sql 231 top:378
+CREATE OR REPLACE FUNCTION compositetable_grow() RETURNS int VOLATILE LANGUAGE plpgsql AS $$
+BEGIN
+  FOR i IN 1..100 LOOP
+    EXECUTE format('ALTER TABLE compositetable_type ADD COLUMN y%s text', i);
+  END LOOP;
+  RETURN 7;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|230
+~lex 894e1b4f5966db4f
+@7014718bdbb6e1ba expr 64 nested:381
+format('ALTER TABLE compositetable_type ADD COLUMN y%s text', i)
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 27d1c417007b0bdf
+@0446698c3b958c03 sql 50 nested:387
+ALTER TABLE compositetable_type ADD COLUMN y1 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex ca70ff459d38793e
+@1198c55f3b39c35c sql 50 nested:388
+ALTER TABLE compositetable_type ADD COLUMN y2 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 8afd036580c52c56
+@c671ce909ac53520 sql 50 nested:389
+ALTER TABLE compositetable_type ADD COLUMN y3 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex c1076219a082c373
+@3fce32358fcecf28 sql 50 nested:390
+ALTER TABLE compositetable_type ADD COLUMN y4 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex e321ac98f20736ee
+@b5972a45fe9e47ca sql 50 nested:391
+ALTER TABLE compositetable_type ADD COLUMN y5 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 2a91ca2329706a4d
+@2e07af80b28316ff sql 50 nested:392
+ALTER TABLE compositetable_type ADD COLUMN y6 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 95cf0cf0bcd4aa75
+@940e4bcd5cb61c23 sql 50 nested:393
+ALTER TABLE compositetable_type ADD COLUMN y7 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 149d448fe0827596
+@74d82ad209dfb131 sql 50 nested:394
+ALTER TABLE compositetable_type ADD COLUMN y8 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 630b5479a99512eb
+@3700f03609fbe80d sql 50 nested:395
+ALTER TABLE compositetable_type ADD COLUMN y9 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 914f8a3409f1e14c
+@1d107e733f6c4ab9 sql 51 nested:396
+ALTER TABLE compositetable_type ADD COLUMN y10 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 85a174544af3f572
+@21c64b215529a2a8 sql 51 nested:397
+ALTER TABLE compositetable_type ADD COLUMN y11 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex e0ccf0e4fd14b736
+@570c647803229074 sql 51 nested:398
+ALTER TABLE compositetable_type ADD COLUMN y12 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 9107069b097221d9
+@7e2455919d241ec5 sql 51 nested:399
+ALTER TABLE compositetable_type ADD COLUMN y13 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1f33ad3743cf64a4
+@6321c540578f01c4 sql 51 nested:400
+ALTER TABLE compositetable_type ADD COLUMN y14 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 81f670473f66f257
+@a12f14868723ce08 sql 51 nested:401
+ALTER TABLE compositetable_type ADD COLUMN y15 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex b1809ef0122092f7
+@a171510b9fdff932 sql 51 nested:402
+ALTER TABLE compositetable_type ADD COLUMN y16 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 939b67bf00a8e941
+@b6dd86b063171626 sql 51 nested:403
+ALTER TABLE compositetable_type ADD COLUMN y17 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a133246e63964f02
+@4c1a0a1ead8d71d4 sql 51 nested:404
+ALTER TABLE compositetable_type ADD COLUMN y18 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 490bcaaa6ebaaa1a
+@cced3e3bcd444822 sql 51 nested:405
+ALTER TABLE compositetable_type ADD COLUMN y19 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 8dd4b1e95b4f415d
+@3499fa576eadb0be sql 51 nested:406
+ALTER TABLE compositetable_type ADD COLUMN y20 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex abbd7d9f6dc2ae1b
+@5b3203271c33e9f4 sql 51 nested:407
+ALTER TABLE compositetable_type ADD COLUMN y21 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex b8473e39f1b18dca
+@4133f5284455e3dc sql 51 nested:408
+ALTER TABLE compositetable_type ADD COLUMN y22 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex c44a3647f9d49ed6
+@8c9dd67a495922a1 sql 51 nested:409
+ALTER TABLE compositetable_type ADD COLUMN y23 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 4522ea5a61659df5
+@8d25a4d25b425095 sql 51 nested:410
+ALTER TABLE compositetable_type ADD COLUMN y24 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 30b37cb1ea705e3d
+@047be6d99cc649ab sql 51 nested:411
+ALTER TABLE compositetable_type ADD COLUMN y25 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 57962e28a8cc1997
+@1872231f449a3d4c sql 51 nested:412
+ALTER TABLE compositetable_type ADD COLUMN y26 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 69b350e188da94c7
+@08ad35fe9735f251 sql 51 nested:413
+ALTER TABLE compositetable_type ADD COLUMN y27 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bd68392a631b11ba
+@42452147e99654da sql 51 nested:414
+ALTER TABLE compositetable_type ADD COLUMN y28 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 836a9de78e6bb1e4
+@4b7bf210c1419257 sql 51 nested:415
+ALTER TABLE compositetable_type ADD COLUMN y29 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6f7455fe6c67703e
+@ad75110892dd8f04 sql 51 nested:416
+ALTER TABLE compositetable_type ADD COLUMN y30 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex b166c9d85580cad1
+@31216e192bde4881 sql 51 nested:417
+ALTER TABLE compositetable_type ADD COLUMN y31 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 8fe81a4b9908bf61
+@ee2d6ce69c31fc0d sql 51 nested:418
+ALTER TABLE compositetable_type ADD COLUMN y32 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex f3fe8d08ee05b4af
+@ea1292bbddcaa417 sql 51 nested:419
+ALTER TABLE compositetable_type ADD COLUMN y33 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1a8a3c18a06a52f0
+@57972b6d133269f9 sql 51 nested:420
+ALTER TABLE compositetable_type ADD COLUMN y34 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 384efb15ea8f2635
+@598750d3c9d392b0 sql 51 nested:421
+ALTER TABLE compositetable_type ADD COLUMN y35 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 43251a244090d534
+@f82b7b21bfafbd6a sql 51 nested:422
+ALTER TABLE compositetable_type ADD COLUMN y36 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 24b95bbf6376d095
+@7111fb6e93effc54 sql 51 nested:423
+ALTER TABLE compositetable_type ADD COLUMN y37 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 4cfef04566383596
+@d09e667cc794ac4b sql 51 nested:424
+ALTER TABLE compositetable_type ADD COLUMN y38 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 155c06dce0cae8da
+@31e6ca48e1e9da91 sql 51 nested:425
+ALTER TABLE compositetable_type ADD COLUMN y39 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 8931bda6f552a6f1
+@b5991b59792041a9 sql 51 nested:426
+ALTER TABLE compositetable_type ADD COLUMN y40 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a9596ad69d500a8d
+@74866b93ee25c62d sql 51 nested:427
+ALTER TABLE compositetable_type ADD COLUMN y41 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 2fe34d7cb91310a0
+@cd7faa3cb8109722 sql 51 nested:428
+ALTER TABLE compositetable_type ADD COLUMN y42 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 221440247e46f638
+@b6652a22e870fe5f sql 51 nested:429
+ALTER TABLE compositetable_type ADD COLUMN y43 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 3d9c14a1f27ba166
+@43217b0c523d7d86 sql 51 nested:430
+ALTER TABLE compositetable_type ADD COLUMN y44 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6c4e8ca9ccfe9e93
+@adcedf34f07f7f52 sql 51 nested:431
+ALTER TABLE compositetable_type ADD COLUMN y45 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 4cc72947c829f974
+@b0136fc9323ee11a sql 51 nested:432
+ALTER TABLE compositetable_type ADD COLUMN y46 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 03137b4f20650941
+@4e3fe0680a12669e sql 51 nested:433
+ALTER TABLE compositetable_type ADD COLUMN y47 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bdff5008dc0b7eb6
+@8ba017b9b70c7ff6 sql 51 nested:434
+ALTER TABLE compositetable_type ADD COLUMN y48 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1225c705bd4349af
+@d0519469cc8ee5d7 sql 51 nested:435
+ALTER TABLE compositetable_type ADD COLUMN y49 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 7015d755ef16c185
+@d68467d5d5d55787 sql 51 nested:436
+ALTER TABLE compositetable_type ADD COLUMN y50 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bde42f5c8cb3fa02
+@e0dac1d61c1717d1 sql 51 nested:437
+ALTER TABLE compositetable_type ADD COLUMN y51 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 2587bcf2b2e358ab
+@13389a03df2a638b sql 51 nested:438
+ALTER TABLE compositetable_type ADD COLUMN y52 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 07605e1f2c6716d2
+@fc21dd43d23e2e65 sql 51 nested:439
+ALTER TABLE compositetable_type ADD COLUMN y53 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a68731a925e18aa1
+@a7a64ff1e7945081 sql 51 nested:440
+ALTER TABLE compositetable_type ADD COLUMN y54 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex cc6a351c2ed0ff3c
+@94632859da27f4fb sql 51 nested:441
+ALTER TABLE compositetable_type ADD COLUMN y55 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a78357c7527771b4
+@2a84a1ac034acfe9 sql 51 nested:442
+ALTER TABLE compositetable_type ADD COLUMN y56 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex ab91e21c42d95491
+@adbd16cba338b468 sql 51 nested:443
+ALTER TABLE compositetable_type ADD COLUMN y57 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 84c510a25b0119ee
+@9b2c6b929581bf4e sql 51 nested:444
+ALTER TABLE compositetable_type ADD COLUMN y58 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 2c6abee1031842ae
+@63708928f5a91fb1 sql 51 nested:445
+ALTER TABLE compositetable_type ADD COLUMN y59 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex ddd1f08379c741e6
+@7a1bfaed6873c817 sql 51 nested:446
+ALTER TABLE compositetable_type ADD COLUMN y60 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1ec16105681d2a60
+@466c9ffaf006bab2 sql 51 nested:447
+ALTER TABLE compositetable_type ADD COLUMN y61 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 0661fee2546cc8a0
+@c97d2ba8160f8978 sql 51 nested:448
+ALTER TABLE compositetable_type ADD COLUMN y62 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 06068c931bd0e95f
+@2be2b9acad0aa489 sql 51 nested:449
+ALTER TABLE compositetable_type ADD COLUMN y63 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1cc4f4c2c555420a
+@26c27ea0599428bc sql 51 nested:450
+ALTER TABLE compositetable_type ADD COLUMN y64 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex cbfbe5d46da3b66c
+@4f4092883a505597 sql 51 nested:451
+ALTER TABLE compositetable_type ADD COLUMN y65 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex d42737739d1fe913
+@f0129c99f3301c7e sql 51 nested:452
+ALTER TABLE compositetable_type ADD COLUMN y66 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 5e15fa29e41d34c4
+@697e85c2f7999820 sql 51 nested:453
+ALTER TABLE compositetable_type ADD COLUMN y67 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 2a0355aa8d7fac28
+@da6aa728ce044787 sql 51 nested:454
+ALTER TABLE compositetable_type ADD COLUMN y68 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 9efb5f06ad693a26
+@ce434f61f2dffb3b sql 51 nested:455
+ALTER TABLE compositetable_type ADD COLUMN y69 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 2d4470a45236e98a
+@9a06a953cb82cce9 sql 51 nested:456
+ALTER TABLE compositetable_type ADD COLUMN y70 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bb639505566ebe93
+@0538d696a3db2916 sql 51 nested:457
+ALTER TABLE compositetable_type ADD COLUMN y71 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex c141a98f482d08ac
+@f9ec4f156ee10f92 sql 51 nested:458
+ALTER TABLE compositetable_type ADD COLUMN y72 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 85dcd9670f7000e3
+@585226bbcb420430 sql 51 nested:459
+ALTER TABLE compositetable_type ADD COLUMN y73 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex ee766a87a6d97ed0
+@26edb0f7efcc5891 sql 51 nested:460
+ALTER TABLE compositetable_type ADD COLUMN y74 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 3dc871d6933ab865
+@e49ad11172fe4865 sql 51 nested:461
+ALTER TABLE compositetable_type ADD COLUMN y75 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 849b1d6c79ad3e48
+@3c2233665d6b6b22 sql 51 nested:462
+ALTER TABLE compositetable_type ADD COLUMN y76 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex abf09226624ac3ae
+@4b0b8494b54570a1 sql 51 nested:463
+ALTER TABLE compositetable_type ADD COLUMN y77 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 7f91ca8ab607615f
+@7e7c8bded0abef50 sql 51 nested:464
+ALTER TABLE compositetable_type ADD COLUMN y78 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a7355d4e6658bcce
+@5544493bd4bc323a sql 51 nested:465
+ALTER TABLE compositetable_type ADD COLUMN y79 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 18767f7ff6880580
+@c4fe155be291dbfc sql 51 nested:466
+ALTER TABLE compositetable_type ADD COLUMN y80 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bd20aad40e1f61f8
+@a77997029790fc7e sql 51 nested:467
+ALTER TABLE compositetable_type ADD COLUMN y81 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6d4fa15c88880fc8
+@15c90665f00b6ed7 sql 51 nested:468
+ALTER TABLE compositetable_type ADD COLUMN y82 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex db5824a56fd45337
+@8b9b1ca9a728ab0d sql 51 nested:469
+ALTER TABLE compositetable_type ADD COLUMN y83 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 84202f43c4a0478d
+@8fd6111138e30529 sql 51 nested:470
+ALTER TABLE compositetable_type ADD COLUMN y84 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex baceb0a59a70c2f3
+@b44281c087c0bc75 sql 51 nested:471
+ALTER TABLE compositetable_type ADD COLUMN y85 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 65edb31efd304403
+@4262400d442cc8f1 sql 51 nested:472
+ALTER TABLE compositetable_type ADD COLUMN y86 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex c9d1e95e67d6b04e
+@3df3459cf14b1f2c sql 51 nested:473
+ALTER TABLE compositetable_type ADD COLUMN y87 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 908446440591d8f6
+@c7f3a43cec6a7ffb sql 51 nested:474
+ALTER TABLE compositetable_type ADD COLUMN y88 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 760ec6ec88dc731f
+@3c29d2ac069de8bf sql 51 nested:475
+ALTER TABLE compositetable_type ADD COLUMN y89 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex edd25eb427c02f4b
+@4b0749b3ea469252 sql 51 nested:476
+ALTER TABLE compositetable_type ADD COLUMN y90 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6d6ec2cbe51be155
+@ea6a2d4be22a9c43 sql 51 nested:477
+ALTER TABLE compositetable_type ADD COLUMN y91 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 222df063518a0651
+@0c5280222f622b76 sql 51 nested:478
+ALTER TABLE compositetable_type ADD COLUMN y92 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 24067cc543dd7e4f
+@a6b259b18793d820 sql 51 nested:479
+ALTER TABLE compositetable_type ADD COLUMN y93 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 1ad3db3eb0dfcc52
+@ef828dbddeca44d7 sql 51 nested:480
+ALTER TABLE compositetable_type ADD COLUMN y94 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex b7a8609032207ebf
+@929434922ac12626 sql 51 nested:481
+ALTER TABLE compositetable_type ADD COLUMN y95 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex bf2791cdafbeb089
+@ebd82e31f4411fa1 sql 51 nested:482
+ALTER TABLE compositetable_type ADD COLUMN y96 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 96399bb3763104a0
+@df532f3e090fa0a0 sql 51 nested:483
+ALTER TABLE compositetable_type ADD COLUMN y97 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 91c670e91142918e
+@13225a9f7e260148 sql 51 nested:484
+ALTER TABLE compositetable_type ADD COLUMN y98 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex d69543b8e2a17e3d
+@3e340ee122e3b00b sql 51 nested:485
+ALTER TABLE compositetable_type ADD COLUMN y99 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 7be72301e848e234
+@adde40878e478c05 sql 52 nested:486
+ALTER TABLE compositetable_type ADD COLUMN y100 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex fe3e821780e50fe1
+@0640b9c5b761259c sql 36 top:489
+DROP FUNCTION compositetable_grow();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex ea6a32e6178b3a02
+@2aa745eb56ba0820 sql 33 top:490
+DROP TABLE compositetable_holder;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 86f37a15c8a619e7
+@0e4a83e42211df5e sql 31 top:491
+DROP TABLE compositetable_type;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex b410627c5d32a53d
+@dae3d05a359a76ee sql 69 top:493
+CREATE TABLE compositetable_holder (id int, c compositetable_type[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex e9c941c608a9393f
+@060327633552df99 sql 83 top:494
+INSERT INTO compositetable_holder VALUES (1, ARRAY[ROW(1)]::compositetable_type[]);
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex ed79533f103ace82
+@d6b36548dba5db1c sql 220 top:495
+CREATE FUNCTION compositetable_grow() RETURNS int VOLATILE LANGUAGE plpgsql AS $$
+BEGIN
+  FOR i IN 1..100 LOOP
+    EXECUTE format('ALTER TABLE compositetable_type ADD COLUMN y%s text', i);
+  END LOOP;
+  RETURN 7;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|219
+~lex 53a36277ef2023c8
+@0b7ae4950cfc7275 sql 69 top:500
+UPDATE compositetable_holder SET c[1].a = abs(compositetable_grow());
+=ok
+~by pg
+~stmts UPDATE|0|68
+~lex 5880068f034c9dc8
+@0db7830446fff582 sql 51 top:611
+INSERT INTO compositetable_holder VALUES (1, NULL);
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 165c85f0209553af
+@e8cb4ffbce25b1f8 sql 78 top:617
+UPDATE compositetable_holder SET c.a = 1 WHERE abs(compositetable_grow()) > 5;
+=ok
+~by pg
+~stmts UPDATE|0|77
+~lex 2bb45f99cdfd3aa4
+@e274a2ed1cae8a7a sql 43 top:726
+CREATE TABLE compositetable_type_1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 1e31c0b6a2da7e03
+@f7ce78c3c325016c sql 69 top:727
+CREATE TABLE compositetable_type_2 (id int, b compositetable_type_1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 934d8f04cc218106
+@e906f545f6050279 sql 69 top:728
+CREATE TABLE compositetable_holder (id int, c compositetable_type_2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 0393fd5056deda93
+@c3fc11b112c942bc sql 107 top:729
+INSERT INTO compositetable_holder VALUES (1, ROW(1, ROW(1)::compositetable_type_1)::compositetable_type_2);
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 5c4b69a78cfeecca
+@907fa322101c1232 sql 222 top:730
+CREATE FUNCTION compositetable_grow() RETURNS int VOLATILE LANGUAGE plpgsql AS $$
+BEGIN
+  FOR i IN 1..100 LOOP
+    EXECUTE format('ALTER TABLE compositetable_type_1 ADD COLUMN y%s text', i);
+  END LOOP;
+  RETURN 7;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|221
+~lex 37a84ad8fc20b3d1
+@ca821a8a0319b4e3 expr 66 nested:733
+format('ALTER TABLE compositetable_type_1 ADD COLUMN y%s text', i)
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex ed51e86d8a3ada26
+@21ebd9e7b4b73b0a sql 68 top:735
+UPDATE compositetable_holder SET c.b.a = abs(compositetable_grow());
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex ba859b7d1a71b373
+@2e45e42c21b63766 sql 52 nested:739
+ALTER TABLE compositetable_type_1 ADD COLUMN y1 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex d2f47f7a279fc5ca
+@a812be40a2f43333 sql 52 nested:740
+ALTER TABLE compositetable_type_1 ADD COLUMN y2 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 30fccbdb9ebbca2f
+@97a98d17de8ec702 sql 52 nested:741
+ALTER TABLE compositetable_type_1 ADD COLUMN y3 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 2036db5603b6fd81
+@e4fc6c6ecb85fabf sql 52 nested:742
+ALTER TABLE compositetable_type_1 ADD COLUMN y4 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex c0a626e1bd180fa0
+@8aa6a263efadc9f3 sql 52 nested:743
+ALTER TABLE compositetable_type_1 ADD COLUMN y5 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex c160073291df44d5
+@9b47914f0651ca39 sql 52 nested:744
+ALTER TABLE compositetable_type_1 ADD COLUMN y6 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 856984208a04e9c1
+@fc8ab1b70378f79f sql 52 nested:745
+ALTER TABLE compositetable_type_1 ADD COLUMN y7 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 2d0658fdee0cb25c
+@d8f07f9d3baf9dfe sql 52 nested:746
+ALTER TABLE compositetable_type_1 ADD COLUMN y8 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 7f29d0d4896c5cb0
+@5f2c1626952f5014 sql 52 nested:747
+ALTER TABLE compositetable_type_1 ADD COLUMN y9 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex ffe979d2db90b574
+@7631fc24522b45ac sql 53 nested:748
+ALTER TABLE compositetable_type_1 ADD COLUMN y10 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fd10e7958ea9c9e0
+@002b781163388851 sql 53 nested:749
+ALTER TABLE compositetable_type_1 ADD COLUMN y11 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ad608bd5d958fef3
+@42fafa8004ce8547 sql 53 nested:750
+ALTER TABLE compositetable_type_1 ADD COLUMN y12 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 35055673a1031270
+@7ee2f159818e8e5e sql 53 nested:751
+ALTER TABLE compositetable_type_1 ADD COLUMN y13 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a561831b02c01caa
+@82e47faf2c8fee7f sql 53 nested:752
+ALTER TABLE compositetable_type_1 ADD COLUMN y14 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0f73a0c2bfb9196c
+@f5115b7b71dc8f9c sql 53 nested:753
+ALTER TABLE compositetable_type_1 ADD COLUMN y15 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 119e7225e4b0c713
+@d213aeb2875ed71c sql 53 nested:754
+ALTER TABLE compositetable_type_1 ADD COLUMN y16 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 423b4dfb703c52a1
+@77e0cf5b2393c6c7 sql 53 nested:755
+ALTER TABLE compositetable_type_1 ADD COLUMN y17 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e8212ac99721f15a
+@fafb63d8287dc4f3 sql 53 nested:756
+ALTER TABLE compositetable_type_1 ADD COLUMN y18 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 6a6e6f204e5e501e
+@a1e186f86733de1f sql 53 nested:757
+ALTER TABLE compositetable_type_1 ADD COLUMN y19 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 97482cb36ea83441
+@e14fb927b023f2bc sql 53 nested:758
+ALTER TABLE compositetable_type_1 ADD COLUMN y20 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex eb7f72b3063f2310
+@72d2a884f9bc7577 sql 53 nested:759
+ALTER TABLE compositetable_type_1 ADD COLUMN y21 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c0feb8d6faa76c4d
+@3f6e47bdc351babe sql 53 nested:760
+ALTER TABLE compositetable_type_1 ADD COLUMN y22 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4cf316a0f14c757a
+@a83c093271d414d4 sql 53 nested:761
+ALTER TABLE compositetable_type_1 ADD COLUMN y23 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0df9c199be2fa04d
+@1b390fb0d79107e9 sql 53 nested:762
+ALTER TABLE compositetable_type_1 ADD COLUMN y24 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 47044a32581d6626
+@ef75e5f1326a72b2 sql 53 nested:763
+ALTER TABLE compositetable_type_1 ADD COLUMN y25 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a590234166b1a24b
+@e84b28173db38477 sql 53 nested:764
+ALTER TABLE compositetable_type_1 ADD COLUMN y26 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex eacab8b0d2f36fc3
+@a4200bb8b6c7b5e6 sql 53 nested:765
+ALTER TABLE compositetable_type_1 ADD COLUMN y27 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex f5e63d035724aad5
+@e8590e428075e416 sql 53 nested:766
+ALTER TABLE compositetable_type_1 ADD COLUMN y28 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b038c8962c4851d5
+@f6d41ecded9e4a22 sql 53 nested:767
+ALTER TABLE compositetable_type_1 ADD COLUMN y29 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ff0cf88a28867ff7
+@16a3d6c385c61469 sql 53 nested:768
+ALTER TABLE compositetable_type_1 ADD COLUMN y30 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b93807d9dba44ba7
+@47463eaa0220d903 sql 53 nested:769
+ALTER TABLE compositetable_type_1 ADD COLUMN y31 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 74864fc4079d3cf3
+@0af01153e78f72c5 sql 53 nested:770
+ALTER TABLE compositetable_type_1 ADD COLUMN y32 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8f47014e557c3469
+@b02116332aa631e4 sql 53 nested:771
+ALTER TABLE compositetable_type_1 ADD COLUMN y33 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 61eb99ea01f75493
+@8317945b602e9d62 sql 53 nested:772
+ALTER TABLE compositetable_type_1 ADD COLUMN y34 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7b8c358e58e76ba5
+@19b9002acda653da sql 53 nested:773
+ALTER TABLE compositetable_type_1 ADD COLUMN y35 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 28ef343a89e2e928
+@974c7d724f6d6256 sql 53 nested:774
+ALTER TABLE compositetable_type_1 ADD COLUMN y36 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 303cf154b4513032
+@88bfe1fe027ff1da sql 53 nested:775
+ALTER TABLE compositetable_type_1 ADD COLUMN y37 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 1e043891fa8534b4
+@a538b454052fe7f5 sql 53 nested:776
+ALTER TABLE compositetable_type_1 ADD COLUMN y38 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 92cff4ffb2f072ab
+@aeace768e1815fd0 sql 53 nested:777
+ALTER TABLE compositetable_type_1 ADD COLUMN y39 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d018c3acd450d6c2
+@5177281c680d756e sql 53 nested:778
+ALTER TABLE compositetable_type_1 ADD COLUMN y40 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 6741ac193002625e
+@3607c462bd417b05 sql 53 nested:779
+ALTER TABLE compositetable_type_1 ADD COLUMN y41 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 67ba451e92e63370
+@aa157cb5ce1c9872 sql 53 nested:780
+ALTER TABLE compositetable_type_1 ADD COLUMN y42 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0bd28eaf3c078b73
+@381558c08c89a3bc sql 53 nested:781
+ALTER TABLE compositetable_type_1 ADD COLUMN y43 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ae04d53950de5885
+@fc144536ae7092a8 sql 53 nested:782
+ALTER TABLE compositetable_type_1 ADD COLUMN y44 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex f961ffaaaca12aa2
+@25cf16561dcaab12 sql 53 nested:783
+ALTER TABLE compositetable_type_1 ADD COLUMN y45 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 588afb2b9fdefc27
+@874f842dd3ed813f sql 53 nested:784
+ALTER TABLE compositetable_type_1 ADD COLUMN y46 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fbed14717fce25f5
+@acb11a65bdeb8877 sql 53 nested:785
+ALTER TABLE compositetable_type_1 ADD COLUMN y47 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex aeff2ba8671a852a
+@9637e6960babb316 sql 53 nested:786
+ALTER TABLE compositetable_type_1 ADD COLUMN y48 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c943117a8ac3d6b2
+@3fd7da84e734e67c sql 53 nested:787
+ALTER TABLE compositetable_type_1 ADD COLUMN y49 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a6bfbe08d237d008
+@68639931dbae8b09 sql 53 nested:788
+ALTER TABLE compositetable_type_1 ADD COLUMN y50 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex ea760977e44a3200
+@2e51e1c0577b2685 sql 53 nested:789
+ALTER TABLE compositetable_type_1 ADD COLUMN y51 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 910ff4db58cf1413
+@db9aa90cebd69f35 sql 53 nested:790
+ALTER TABLE compositetable_type_1 ADD COLUMN y52 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 59e6b92710554296
+@cf8eb93933e17bc8 sql 53 nested:791
+ALTER TABLE compositetable_type_1 ADD COLUMN y53 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex cc59c053bba0c75d
+@24d106e6b5248882 sql 53 nested:792
+ALTER TABLE compositetable_type_1 ADD COLUMN y54 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7961d7d0944cc798
+@702ed04f13c43c8e sql 53 nested:793
+ALTER TABLE compositetable_type_1 ADD COLUMN y55 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2e9c3f836f622114
+@30778b59912be3a5 sql 53 nested:794
+ALTER TABLE compositetable_type_1 ADD COLUMN y56 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0cdcf8df31b9245b
+@ec3915662ba0140b sql 53 nested:795
+ALTER TABLE compositetable_type_1 ADD COLUMN y57 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 65932161147c4bd0
+@ecd814c69d909d08 sql 53 nested:796
+ALTER TABLE compositetable_type_1 ADD COLUMN y58 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 14006e6c2d072df0
+@6771be52f13ced72 sql 53 nested:797
+ALTER TABLE compositetable_type_1 ADD COLUMN y59 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 874c9a070c2b4451
+@257d6cb6f175479e sql 53 nested:798
+ALTER TABLE compositetable_type_1 ADD COLUMN y60 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e868e46131f73abd
+@0b033def680e6d91 sql 53 nested:799
+ALTER TABLE compositetable_type_1 ADD COLUMN y61 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 5d789d28c09c8799
+@cfba88ee554d44b0 sql 53 nested:800
+ALTER TABLE compositetable_type_1 ADD COLUMN y62 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 65f14a8a81917a37
+@6ed8c35b33229daa sql 53 nested:801
+ALTER TABLE compositetable_type_1 ADD COLUMN y63 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0cd4a0b0e0daa806
+@55200c3ae72a6c90 sql 53 nested:802
+ALTER TABLE compositetable_type_1 ADD COLUMN y64 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 5232c6fc9a1bbf22
+@99b1bf9cadaefa35 sql 53 nested:803
+ALTER TABLE compositetable_type_1 ADD COLUMN y65 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e324ea63f036aa5b
+@4ece074a5ac514d1 sql 53 nested:804
+ALTER TABLE compositetable_type_1 ADD COLUMN y66 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fecfacff3c9ad4f8
+@2768e1caea6f3a73 sql 53 nested:805
+ALTER TABLE compositetable_type_1 ADD COLUMN y67 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 616e9375d01153d0
+@49b9ab67d8f930f5 sql 53 nested:806
+ALTER TABLE compositetable_type_1 ADD COLUMN y68 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e7a2ddd51c5d1bc9
+@944e72fb4b2ef320 sql 53 nested:807
+ALTER TABLE compositetable_type_1 ADD COLUMN y69 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2dd2a03a2b0e3391
+@8051cdbfbc1cdb96 sql 53 nested:808
+ALTER TABLE compositetable_type_1 ADD COLUMN y70 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 9bfe58c645f78d23
+@4ae790cad6a251a4 sql 53 nested:809
+ALTER TABLE compositetable_type_1 ADD COLUMN y71 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 746330516d6bc9fe
+@51fdc2ee399bd2d4 sql 53 nested:810
+ALTER TABLE compositetable_type_1 ADD COLUMN y72 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 5b7e3491815b8365
+@bfaadc6526d6c2cd sql 53 nested:811
+ALTER TABLE compositetable_type_1 ADD COLUMN y73 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 1d97c27f9d13bbac
+@5780a16c89447dfd sql 53 nested:812
+ALTER TABLE compositetable_type_1 ADD COLUMN y74 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex b0b4f9f89dc687d0
+@882e52e1adc5b2bd sql 53 nested:813
+ALTER TABLE compositetable_type_1 ADD COLUMN y75 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 0a55181b4f58f43e
+@11d6261cd9c56b86 sql 53 nested:814
+ALTER TABLE compositetable_type_1 ADD COLUMN y76 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 77cc1cb5dc01766b
+@85ffdbe9727f8038 sql 53 nested:815
+ALTER TABLE compositetable_type_1 ADD COLUMN y77 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex fb212ca30de7ed5c
+@7f4b199cb8e59b80 sql 53 nested:816
+ALTER TABLE compositetable_type_1 ADD COLUMN y78 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 4d696d037088b5e3
+@7a004cafb347c462 sql 53 nested:817
+ALTER TABLE compositetable_type_1 ADD COLUMN y79 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2c62c906adef124b
+@485fdbab2d881aaa sql 53 nested:818
+ALTER TABLE compositetable_type_1 ADD COLUMN y80 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 057c7c71249174a1
+@dae222420b818c9f sql 53 nested:819
+ALTER TABLE compositetable_type_1 ADD COLUMN y81 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c2b724737b848a04
+@5bb095ea8d97448e sql 53 nested:820
+ALTER TABLE compositetable_type_1 ADD COLUMN y82 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 5a400c55bb4d57ae
+@0a845af44b2d66d1 sql 53 nested:821
+ALTER TABLE compositetable_type_1 ADD COLUMN y83 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a7dabf738398f7b0
+@571ee6ef692381d0 sql 53 nested:822
+ALTER TABLE compositetable_type_1 ADD COLUMN y84 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d49085a7ccbe0090
+@644689f3248cb0af sql 53 nested:823
+ALTER TABLE compositetable_type_1 ADD COLUMN y85 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex c6170c8d50c0c0da
+@29deb9061149ae58 sql 53 nested:824
+ALTER TABLE compositetable_type_1 ADD COLUMN y86 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 30a2153165747dc0
+@a578518f0a3bfa84 sql 53 nested:825
+ALTER TABLE compositetable_type_1 ADD COLUMN y87 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 995d1b70f2121533
+@f0347ba8f1815f29 sql 53 nested:826
+ALTER TABLE compositetable_type_1 ADD COLUMN y88 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 1898806ca72d09b7
+@71db5349acb47269 sql 53 nested:827
+ALTER TABLE compositetable_type_1 ADD COLUMN y89 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex bd0d769e103b1133
+@7a58e5d25425016f sql 53 nested:828
+ALTER TABLE compositetable_type_1 ADD COLUMN y90 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex d6aa6d1402ca33b3
+@f68c5eff3ec3c795 sql 53 nested:829
+ALTER TABLE compositetable_type_1 ADD COLUMN y91 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 41d8145eac27c9a3
+@92db284f8ce8c65f sql 53 nested:830
+ALTER TABLE compositetable_type_1 ADD COLUMN y92 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 8d7028b74501696e
+@06694de195e603f5 sql 53 nested:831
+ALTER TABLE compositetable_type_1 ADD COLUMN y93 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex dde4fdc9acb5b2b8
+@ab48e0ab3a1e5253 sql 53 nested:832
+ALTER TABLE compositetable_type_1 ADD COLUMN y94 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 486ee86e8cfc5715
+@0c54888144ec6bb5 sql 53 nested:833
+ALTER TABLE compositetable_type_1 ADD COLUMN y95 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 7a5da2772e14da61
+@cfb0fd040c41e7c4 sql 53 nested:834
+ALTER TABLE compositetable_type_1 ADD COLUMN y96 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 919bcef5b700bb49
+@a4d5505f2516a13c sql 53 nested:835
+ALTER TABLE compositetable_type_1 ADD COLUMN y97 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 32f5e08fb6681d97
+@56e607e3de42b468 sql 53 nested:836
+ALTER TABLE compositetable_type_1 ADD COLUMN y98 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex e506d00ea8f158d4
+@4ff4f5a2e9e15da2 sql 53 nested:837
+ALTER TABLE compositetable_type_1 ADD COLUMN y99 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2521a8796e6fe8f8
+@49658cb64e87fd11 sql 54 nested:838
+ALTER TABLE compositetable_type_1 ADD COLUMN y100 text
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex bf96543a758a243d
+@7ef8c75cae74b783 sql 33 top:843
+DROP TABLE compositetable_type_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 85a56847a59b0aee
+@2f0fc55f63f62fe7 sql 33 top:844
+DROP TABLE compositetable_type_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex b05876b878e1d801
+@76d3ab61abd72494 sql 50 top:845
+CREATE TABLE compositetable_type_1 (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex d0b96fd898c76be6
+@d0e9ba3515b48451 sql 61 top:846
+CREATE TABLE compositetable_holder (v compositetable_type_1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 96b9b663435d8b69
+@48737ed4e6b61b09 sql 76 top:847
+INSERT INTO compositetable_holder VALUES (ROW(1, 2)::compositetable_type_1);
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex b480a8f974c1e2f8
+@be1ab2250864498a sql 163 top:848
+CREATE FUNCTION compositetable_drop() RETURNS int LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE 'ALTER TABLE compositetable_type_1 DROP COLUMN b';
+  RETURN 12345;
+END $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|162
+~lex 65d47d41360162ff
+@c23a28ecf40aa655 expr 49 nested:849
+'ALTER TABLE compositetable_type_1 DROP COLUMN b'
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex f80c9a0fc4b92313
+@85b7c3149071f2dd expr 5 nested:850
+12345
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex d12b2f1f5eeaa467
+@23c0e52aead97775 sql 61 top:851
+UPDATE compositetable_holder SET v.b = compositetable_drop();
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 4cae007f099caa00
+@26a1c1a186cae07b sql 47 nested:853
+ALTER TABLE compositetable_type_1 DROP COLUMN b
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 05e1e855cc85746b
+@89842aafdfb2c4ee sql 58 top:855
+SELECT v::text AS stored_value FROM compositetable_holder;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 417e9cb59db2fcbf
+@c4a0edfad82590d5 sql 36 top:856
+DROP FUNCTION compositetable_drop();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex a3740a799975f515
+@4ab3c5de13f0dd49 sql 45 top:859
+CREATE TYPE expanded_comp AS (a int, b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|44
+~lex e7ea62ad6c6d0efd
+@ab48df647d35f71e sql 60 top:860
+SELECT expanded_record_info(ROW(1, 'named')::expanded_comp);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex d4e1de3fbf63c2f6
+@cd2e9d720ce309f8 sql 49 top:861
+SELECT expanded_record_info(ROW(2, 'anonymous'));
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d4def1fac6d0821a
+@f5f86c34937f223f sql 68 top:862
+SELECT expanded_record_identity(ROW(3, 'roundtrip')::expanded_comp);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex e09dc2ca3d649b9c
+@6bed60eeb0d5f8de sql 63 top:863
+SELECT expanded_record_identity(ROW(4, 'anonymous roundtrip'));
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex f9a74f7fb9a63515
+@88293c0cca8dec24 sql 139 top:864
+SELECT expanded_record_field_text(ROW(5, 'field')::expanded_comp, 1),
+       expanded_record_field_text(ROW(5, 'field')::expanded_comp, 2);
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 9e2833a4632a27cc
+@0d6b6e30abe6b64d sql 24 top:865
+DROP TYPE expanded_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|23
+~lex ec3538cb7d8047cf

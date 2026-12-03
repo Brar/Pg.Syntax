@@ -1,0 +1,64 @@
+#pgo v1 source=capture:pg_regress/test_dsm_registry
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@64d35937b2b98476 sql 123 top:1
+SELECT name, type, size > 0 AS size_ok
+FROM pg_dsm_registry_allocations
+WHERE name like 'test_dsm_registry%' ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 3a6186122ace24f7
+@45cf347fc6d30c94 sql 35 top:2
+CREATE EXTENSION test_dsm_registry;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|34
+~lex 081adb77dc0f744f
+@83d54a62a98c1bfd sql 547 nested:3
+/* src/test/modules/test_dsm_registry/test_dsm_registry--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION set_val_in_shmem(val INT) RETURNS VOID
+	AS '$libdir/test_dsm_registry' LANGUAGE C;
+
+CREATE FUNCTION get_val_in_shmem() RETURNS INT
+	AS '$libdir/test_dsm_registry' LANGUAGE C;
+
+CREATE FUNCTION set_val_in_hash(key TEXT, val TEXT) RETURNS VOID
+	AS '$libdir/test_dsm_registry' LANGUAGE C;
+
+CREATE FUNCTION get_val_in_hash(key TEXT) RETURNS TEXT
+	AS '$libdir/test_dsm_registry' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|146|243;CREATE FUNCTION|246|335;CREATE FUNCTION|338|445;CREATE FUNCTION|448|545
+~lex 058328cbb84105b6
+@63afcc496d5808ac sql 30 top:4
+SELECT set_val_in_shmem(1236);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex a3d0d2493447985a
+@3708b6062b85d638 sql 39 top:5
+SELECT set_val_in_hash('test', '1414');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex db674a8c45a009be
+@870cb9daffe960b3 sql 26 top:6
+SELECT get_val_in_shmem();
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e74b005189f1ca88
+@49783f69eaca8248 sql 31 top:7
+SELECT get_val_in_hash('test');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex b3229e7760c92c8a

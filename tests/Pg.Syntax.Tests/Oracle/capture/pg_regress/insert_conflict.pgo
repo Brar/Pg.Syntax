@@ -1,0 +1,1887 @@
+#pgo v1 source=capture:pg_regress/insert_conflict
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@63b07906dc5eda72 sql 54 top:1
+create table insertconflicttest(key int4, fruit text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex e8618f0cf342e48b
+@4872ebed1bffc7ec sql 96 top:2
+insert into insertconflicttest values (1) on conflict (key int4_ops (fillfactor=10)) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 45af3f0f3f3d78fb
+@0f23bc1c58a83bac sql 75 top:3
+insert into insertconflicttest values (1) on conflict (key asc) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex bd851c700bdb2144
+@c8a4771b6a481b10 sql 82 top:4
+insert into insertconflicttest values (1) on conflict (key nulls last) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex e9c1f049a7aa6ce4 b267a80edca741d8
+@2e826c5e311623f9 sql 67 top:5
+create view insertconflictview as select * from insertconflicttest;
+=ok
+~by pg
+~stmts CREATE VIEW|0|66
+~lex 0f0266001b5953a2
+@789b901770f837c2 sql 84 top:6
+create unique index op_index_key on insertconflicttest(key, fruit text_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex ddc81da7147aee2c
+@66af0e96a6fa1562 sql 86 top:7
+create unique index collation_index_key on insertconflicttest(key, fruit collate "C");
+=ok
+~by pg
+~stmts CREATE INDEX|0|85
+~lex dba7ce93f2902795
+@9b1209e9aa7b0184 sql 98 top:8
+create unique index both_index_key on insertconflicttest(key, fruit collate "C" text_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|97
+~lex 5fb71933d3c61d1a
+@55da2f4dd185f540 sql 110 top:9
+create unique index both_index_expr_key on insertconflicttest(key, lower(fruit) collate "C" text_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|109
+~lex 04bb1dc560c10a63
+@2f266e46b87dd2de sql 103 top:10
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 8748babe5b23c252
+@f47e91a405d79407 sql 105 top:11
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (fruit) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex e6ef4fd0228d00bd
+@124bb69694f0d4b5 sql 110 top:12
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key, fruit) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 9d057dd6c0bfea26
+@85de1e76289604c3 sql 122 top:13
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (fruit, key, fruit, key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex f3f4c4c5d3f56290
+@05d9a885e1e0d8ae sql 136 top:14
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (lower(fruit), key, lower(fruit), key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex e136ca2c71fdfa95
+@9c02d110c6ae44a7 sql 136 top:15
+explain (costs off) insert into insertconflictview values(0, 'Crowberry') on conflict (lower(fruit), key, lower(fruit), key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 4719fece6a43e539
+@4356f45f75cbf5d9 sql 217 top:16
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key, fruit) do update set fruit = excluded.fruit
+  where exists (select 1 from insertconflicttest ii where ii.key = excluded.key);
+=ok
+~by pg
+~stmts EXPLAIN|0|216
+~lex f172d614a5c900ac
+@f00dcce87a6613e8 sql 127 top:17
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key, fruit text_pattern_ops) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 9a998f95c4dd9fd4
+@5d5ef3a18c3d0f4b sql 122 top:18
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key, fruit collate "C") do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex e9eff2c9c386cc0c
+@48c1823d14ad7795 sql 139 top:19
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (fruit collate "C" text_pattern_ops, key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 07f89d2e39a9aaf9
+@dbeca86d774cdfe2 sql 134 top:20
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (lower(fruit) collate "C", key, key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex 67aba63e1e000d6d
+@81e9943ad72dbd13 sql 139 top:21
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (fruit, key, fruit text_pattern_ops, key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex 21756410b76ae12a
+@c86b52894f962c93 sql 151 top:22
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (lower(fruit) collate "C" text_pattern_ops, key, key) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|150
+~lex 2c2e00bfe6c0dce6
+@570ea3175948879d sql 24 top:23
+drop index op_index_key;
+=ok
+~by pg
+~stmts DROP INDEX|0|23
+~lex 40a0018eb28fda03
+@47da9bc637f5661c sql 31 top:24
+drop index collation_index_key;
+=ok
+~by pg
+~stmts DROP INDEX|0|30
+~lex d2c31de8faf953a2
+@3a796ff833a86cfe sql 26 top:25
+drop index both_index_key;
+=ok
+~by pg
+~stmts DROP INDEX|0|25
+~lex 459ad04b9e66fc64
+@7bd7873a014b6f81 sql 31 top:26
+drop index both_index_expr_key;
+=ok
+~by pg
+~stmts DROP INDEX|0|30
+~lex 1d7ebff4aa1a884a
+@d5a61cf45c1fa72f sql 111 top:27
+create unique index cross_match on insertconflicttest(lower(fruit) collate "C", upper(fruit) text_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|110
+~lex 6ded69f90b041885
+@23ada3bd9d052495 sql 155 top:28
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (lower(fruit) text_pattern_ops, upper(fruit) collate "C") do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex 49518ea385f7c199
+@f32efee06b2b8fa3 sql 155 top:29
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (lower(fruit) collate "C", upper(fruit) text_pattern_ops) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex 3d96a0872791e2d4
+@c2f73d5d9634f71f sql 23 top:30
+drop index cross_match;
+=ok
+~by pg
+~stmts DROP INDEX|0|22
+~lex f1b26ee9582fa987
+@2c5a5512aebba34f sql 56 top:31
+create table insertconflict_nn (a int not null, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex a057b03c5ee12c5a
+@7fff5b2c27a05995 sql 79 top:32
+create unique index nn_expr_key on insertconflict_nn(coalesce(a, 0), lower(b));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 6d2b2ad0ac55df84
+@10b73915e65cf1bc sql 115 top:33
+explain (costs off) insert into insertconflict_nn values(1, 'x') on conflict (coalesce(a, 0), lower(b)) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|114
+~lex bf3d37e9d05b5c2f
+@6b44fd5b9e94d253 sql 111 top:34
+explain (costs off) insert into insertconflict_nn values(1, 'x') on conflict (a int4_ops, lower(b)) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 2ca4829de49af6ff
+@7261743ca8a300d0 sql 92 top:35
+explain (costs off) insert into insertconflict_nn values(1, 'x') on conflict (a) do nothing;
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex a0898bcfdcfc4656
+@ea3c11cbac4ee9ac sql 29 top:36
+drop table insertconflict_nn;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 10e51e8770e89042
+@4e43eacd85e0269e sql 57 top:37
+create unique index key_index on insertconflicttest(key);
+=ok
+~by pg
+~stmts CREATE INDEX|0|56
+~lex 3aceca0cbf4b3f04
+@cf390c52761a5dfe sql 129 top:38
+explain (costs off) insert into insertconflicttest values (0, 'Bilberry') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex 61460b9f96076092
+@37f2c977d4630729 sql 172 top:39
+explain (costs off) insert into insertconflicttest values (0, 'Bilberry') on conflict (key) do update set fruit = excluded.fruit where insertconflicttest.fruit != 'Cawesh';
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex da060b7334de7776
+@b23df8ee563c6e3c sql 166 top:40
+explain (costs off) insert into insertconflicttest values(0, 'Crowberry') on conflict (key) do update set fruit = excluded.fruit where excluded.fruit != 'Elderberry';
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 16af2714e8cd788b
+@bde552d80e3528a2 sql 195 top:41
+explain (costs off, format json) insert into insertconflicttest values (0, 'Bilberry') on conflict (key) do update set fruit = excluded.fruit where insertconflicttest.fruit != 'Lime' returning *;
+=ok
+~by pg
+~stmts EXPLAIN|0|194
+~lex efd80a6976204730 d38c80bad064df5d
+@c94b365a9f6aa204 sql 111 top:42
+explain (costs off) insert into insertconflicttest values (1, 'Apple') on conflict (key) do select returning *;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 77fa63b95c19abc4
+@82f2aa2310f7f479 sql 125 top:43
+explain (costs off) insert into insertconflicttest values (1, 'Apple') on conflict (key) do select for key share returning *;
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 05eb1e526a45fa50
+@e2aac7363d8b583c sql 100 top:44
+insert into insertconflicttest values (1, 'Apple') on conflict do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|99
+~lex 36a8204a4e9d5a00
+@60d18d29a8b973e9 sql 106 top:45
+insert into insertconflicttest values (1, 'Apple') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex d92bc5f7f82c71d2
+@cf6ea63a3efeb60f sql 117 top:46
+insert into insertconflicttest values (2, 'Orange') on conflict (key, key, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 5496debdd653c689
+@4e00312218577b7b sql 144 top:47
+insert into insertconflicttest
+values (1, 'Apple'), (2, 'Orange')
+on conflict (key) do update set (fruit, key) = (excluded.fruit, excluded.key);
+=ok
+~by pg
+~stmts INSERT|0|143
+~lex 0e9ce85cf2d61750
+@b2cd440875f9b93c sql 131 top:48
+insert into insertconflicttest values (1, 'Apple') on conflict (key) do update set fruit = excluded.fruit RETURNING excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex 5d07ffa4ec76c537
+@4edb12f410b4499f sql 107 top:49
+insert into insertconflicttest values (1, 'Apple') on conflict (keyy) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex a7dbc46252b1071c
+@a6837ab2516a5822 sql 107 top:50
+insert into insertconflicttest values (1, 'Apple') on conflict (key) do update set fruit = excluded.fruitt;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 06b261a1683460c6
+@253b8b9485addae8 sql 112 top:51
+insert into insertconflicttest values (3, 'Kiwi') on conflict (key, fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex cdf2d0553d7a1bdf
+@6f8966d643f53264 sql 113 top:52
+insert into insertconflicttest values (4, 'Mango') on conflict (fruit, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 2fec3292662ec5be
+@af458014c45567fb sql 108 top:53
+insert into insertconflicttest values (5, 'Lemon') on conflict (fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|107
+~lex e3cabb4f15d07e41
+@a7073a24587a69e0 sql 122 top:54
+insert into insertconflicttest values (6, 'Passionfruit') on conflict (lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|121
+~lex bf7349cff3a3cc5f
+@721fdaefe9ea6339 sql 120 top:55
+insert into insertconflicttest AS ict values (6, 'Passionfruit') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex a05911b12da72a69
+@324758b3f36d6738 sql 115 top:56
+insert into insertconflicttest AS ict values (6, 'Passionfruit') on conflict (key) do update set fruit = ict.fruit;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex d4b7a85a18cb0308
+@4182f2c9e2bbfd7a sql 130 top:57
+insert into insertconflicttest AS ict values (6, 'Passionfruit') on conflict (key) do update set fruit = insertconflicttest.fruit;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex 53d81859fe6910f2
+@895db0be477f661b sql 124 top:58
+insert into insertconflicttest values (3, 'Kiwi') on conflict (key, fruit) do update set insertconflicttest.fruit = 'Mango';
+=ok
+~by pg
+~stmts INSERT|0|123
+~lex 18c8e989694c8f3f
+@e09a017ed21a9082 sql 53 top:59
+delete from insertconflicttest where fruit = 'Apple';
+=ok
+~by pg
+~stmts DELETE|0|52
+~lex 565fe4ed7caae773
+@3c432598caf0d783 sql 79 top:60
+insert into insertconflicttest values (1, 'Apple') on conflict (key) do select;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex fc980d083084ecf5
+@ebe4cb3c52f1377b sql 106 top:61
+insert into insertconflicttest as i values (1, 'Apple') on conflict (key) do select returning old, new, i;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 692ce0c780e75e82
+@dd325f20bb32ffa3 sql 107 top:62
+insert into insertconflicttest as i values (1, 'Orange') on conflict (key) do select returning old, new, i;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 82c22e927ebfc9a4
+@021cced69f61a412 sql 120 top:63
+insert into insertconflicttest as i values (1, 'Apple') on conflict (key) do select where i.fruit = 'Apple' returning *;
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex e250c171f058a581
+@825d8e10b414a3c4 sql 121 top:64
+insert into insertconflicttest as i values (1, 'Apple') on conflict (key) do select where i.fruit = 'Orange' returning *;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex c30b5b33d4c3935b
+@860d3fa2559033a6 sql 128 top:65
+insert into insertconflicttest as i values (1, 'Orange') on conflict (key) do select where excluded.fruit = 'Apple' returning *;
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex d0e04e11a73bdb46
+@9d7383c1597c5fb1 sql 129 top:66
+insert into insertconflicttest as i values (1, 'Orange') on conflict (key) do select where excluded.fruit = 'Orange' returning *;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex 13fd8d651b042535
+@f5bf8ccfe9e65c3c sql 21 top:67
+drop index key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|20
+~lex 681b0af2e45ff5ff
+@227b9f5153776893 sql 69 top:68
+create unique index comp_key_index on insertconflicttest(key, fruit);
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 2a7785222c0317a5
+@62798e8542e37684 sql 117 top:69
+insert into insertconflicttest values (7, 'Raspberry') on conflict (key, fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex d2f55aac302e82ad
+@03c980ca17e5ee2d sql 112 top:70
+insert into insertconflicttest values (8, 'Lime') on conflict (fruit, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex b5f8d9ba1d3f41f3
+@fde0843358b57946 sql 107 top:71
+insert into insertconflicttest values (9, 'Banana') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 06a95ebf924c9b8f
+@8612dd8d0d66fdc9 sql 121 top:72
+insert into insertconflicttest values (10, 'Blueberry') on conflict (key, key, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex 506265ecd309a2de
+@65810a47c9eb941f sql 122 top:73
+insert into insertconflicttest values (11, 'Cherry') on conflict (key, lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|121
+~lex c8451ef45f959049
+@1909d24259e098aa sql 120 top:74
+insert into insertconflicttest values (12, 'Date') on conflict (lower(fruit), key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex 1bca20a2d40184eb
+@105955146d7d023e sql 26 top:75
+drop index comp_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|25
+~lex b0f04ce912da0e88
+@ea7b4a6ada5390ec sql 88 top:76
+create unique index part_comp_key_index on insertconflicttest(key, fruit) where key < 5;
+=ok
+~by pg
+~stmts CREATE INDEX|0|87
+~lex 3fb4e16148e2d782
+@0e8c6a7b535b9fe2 sql 100 top:77
+create unique index expr_part_comp_key_index on insertconflicttest(key, lower(fruit)) where key < 5;
+=ok
+~by pg
+~stmts CREATE INDEX|0|99
+~lex 86a21d670df1988f
+@36adf8c30ffa29cd sql 114 top:78
+insert into insertconflicttest values (13, 'Grape') on conflict (key, fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex d80ef907543117b6
+@60758952177ea47a sql 115 top:79
+insert into insertconflicttest values (14, 'Raisin') on conflict (fruit, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 67a7624dd2d5fd07
+@087a5efaf0bed589 sql 111 top:80
+insert into insertconflicttest values (15, 'Cranberry') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|110
+~lex 5c926fd7f16b809c
+@1ac27207784027f7 sql 117 top:81
+insert into insertconflicttest values (16, 'Melon') on conflict (key, key, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 02357048d43d6573
+@a62f0d700d255bc8 sql 124 top:82
+insert into insertconflicttest values (17, 'Mulberry') on conflict (key, lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|123
+~lex 14c9a6121d64d276
+@a02231a3f9fdb803 sql 125 top:83
+insert into insertconflicttest values (18, 'Pineapple') on conflict (lower(fruit), key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|124
+~lex 860b1b73ffd29f0e
+@e67e6ac30e5a8728 sql 31 top:84
+drop index part_comp_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|30
+~lex 8fdedfffa6e7f078
+@ea92d1c0308e77ad sql 36 top:85
+drop index expr_part_comp_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|35
+~lex 88ecce9e658950dd
+@1a344076feb4a036 sql 71 top:86
+create unique index expr_key_index on insertconflicttest(lower(fruit));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex b8acb8578ee2b14a
+@e6d8bd9caa2dd93a sql 117 top:87
+insert into insertconflicttest values (20, 'Quince') on conflict (lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex f5be702ea5555f51
+@0459b0d52f4516df sql 136 top:88
+insert into insertconflicttest values (21, 'Pomegranate') on conflict (lower(fruit), lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex 270a8959b3f8617c
+@449a10a3dbfe315f sql 118 top:89
+insert into insertconflicttest values (22, 'Apricot') on conflict (upper(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex a7c82c1d880407d5
+@d3bf17ebd2f0b3fa sql 114 top:90
+insert into insertconflicttest values (23, 'Blackberry') on conflict (fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex 84a0d6227acfc620
+@db655548c82b9539 sql 26 top:91
+drop index expr_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|25
+~lex 5b5ecd4ce19b802c
+@83afe27977b4d3e4 sql 81 top:92
+create unique index expr_comp_key_index on insertconflicttest(key, lower(fruit));
+=ok
+~by pg
+~stmts CREATE INDEX|0|80
+~lex fe382e22a6e9a1e1
+@4fa48e0089d2b7a7 sql 102 top:93
+create unique index tricky_expr_comp_key_index on insertconflicttest(key, lower(fruit), upper(fruit));
+=ok
+~by pg
+~stmts CREATE INDEX|0|101
+~lex ff993fe1bdc90b66
+@84385d069b19afa5 sql 120 top:94
+insert into insertconflicttest values (24, 'Plum') on conflict (key, lower(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex a2b7cb437b3c8345
+@dbcab1a368403513 sql 121 top:95
+insert into insertconflicttest values (25, 'Peach') on conflict (lower(fruit), key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex 01dbab9595873864
+@c9e9ac27d78d895c sql 158 top:96
+explain (costs off) insert into insertconflicttest values (26, 'Fig') on conflict (lower(fruit), key, lower(fruit), key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts EXPLAIN|0|157
+~lex e9bc484d2aa0b00f
+@de4a30facd33c40b sql 121 top:97
+insert into insertconflicttest values (27, 'Prune') on conflict (key, upper(fruit)) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|120
+~lex c9154832a87819a9
+@f05704bdb9b255fb sql 119 top:98
+insert into insertconflicttest values (28, 'Redcurrant') on conflict (fruit, key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex 25a2cddf1f933f03
+@04142147d4f815ca sql 111 top:99
+insert into insertconflicttest values (29, 'Nectarine') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|110
+~lex dae162769ef0df12
+@14e9d9befb8cb7f4 sql 31 top:100
+drop index expr_comp_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|30
+~lex 14a585ec3c350f24
+@b713a5eec18aa4bc sql 38 top:101
+drop index tricky_expr_comp_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|37
+~lex cf302fe4ae6b05a2
+@df71ccec1c2cc755 sql 61 top:103
+create unique index fruit_index on insertconflicttest(fruit);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 81dd794089f17a50
+@eee4797a3aca9f0b sql 105 top:104
+insert into insertconflicttest values (26, 'Fig') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex 9e9b797d385a327a
+@c5fa75d604d19c1d sql 107 top:105
+insert into insertconflicttest values (26, 'Peach') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 11be33f7c2ab7841
+@f401c7d38cf34870 sql 107 top:106
+insert into insertconflicttest values (25, 'Fig') on conflict (fruit) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex f1014b0c09ee544f
+@bc77580f69b0d74b sql 23 top:108
+drop index fruit_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|22
+~lex 0c9faeb13dbf7331
+@6f7f358b5eef3a7d sql 91 top:109
+create unique index partial_key_index on insertconflicttest(key) where fruit like '%berry';
+=ok
+~by pg
+~stmts CREATE INDEX|0|90
+~lex d601c470656d752d
+@9b01c4ef8ac3cb0c sql 138 top:110
+insert into insertconflicttest values (23, 'Blackberry') on conflict (key) where fruit like '%berry' do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|137
+~lex 2ac94ae694ba6332
+@7031ddae962bc8b7 sql 149 top:111
+insert into insertconflicttest as t values (23, 'Blackberry') on conflict (key) where fruit like '%berry' and t.fruit = 'inconsequential' do nothing;
+=ok
+~by pg
+~stmts INSERT|0|148
+~lex 55d135ae590158a3
+@977a64c766e2e556 sql 149 top:112
+insert into insertconflictview as t values (23, 'Blackberry') on conflict (key) where fruit like '%berry' and t.fruit = 'inconsequential' do nothing;
+=ok
+~by pg
+~stmts INSERT|0|148
+~lex 0f6821b375293866
+@7883e0cfe0f5a9db sql 112 top:113
+insert into insertconflicttest values (23, 'Blackberry') on conflict (key) do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|111
+~lex b48021db3595e56a
+@2a80369e0e801877 sql 139 top:114
+insert into insertconflicttest values (23, 'Blackberry') on conflict (key) where fruit like '%berry' or fruit = 'consequential' do nothing;
+=ok
+~by pg
+~stmts INSERT|0|138
+~lex d72b341058cac3f1
+@70c35738d93d996d sql 140 top:115
+insert into insertconflicttest values (23, 'Blackberry') on conflict (fruit) where fruit like '%berry' do update set fruit = excluded.fruit;
+=ok
+~by pg
+~stmts INSERT|0|139
+~lex c017c6a1c99bef73
+@3021a18a5a34b756 sql 29 top:116
+drop index partial_key_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|28
+~lex 194c84a0b5500abe
+@7b29103d4663bd75 sql 53 top:117
+create unique index plain on insertconflicttest(key);
+=ok
+~by pg
+~stmts CREATE INDEX|0|52
+~lex ee44d76df4d148d6
+@e29b76700e47aaf0 sql 154 top:118
+insert into insertconflicttest as i values (23, 'Jackfruit') on conflict (key) do update set fruit = excluded.fruit
+  where i.* != excluded.* returning *;
+=ok
+~by pg
+~stmts INSERT|0|153
+~lex adf99187bee5d92e
+@8206997ad7c1b4fa sql 153 top:120
+insert into insertconflicttest as i values (23, 'Jackfruit') on conflict (key) do update set fruit = excluded.fruit
+  where i.* = excluded.* returning *;
+=ok
+~by pg
+~stmts INSERT|0|152
+~lex aa1164e2560e9af2
+@055e4b16f9651619 sql 130 top:121
+insert into insertconflicttest as i values (23, 'Avocado') on conflict (key) do update set fruit = excluded.*::text
+  returning *;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex 9aea6a4abd7e5819
+@71b9fc6c95418c71 sql 159 top:122
+explain (costs off) insert into insertconflicttest as i values (23, 'Avocado') on conflict (key) do update set fruit = excluded.fruit where excluded.* is null;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 8eac030cc6324e13
+@672cb3dfa9bee31a sql 136 top:123
+explain (costs off) insert into insertconflicttest as i values (23, 'Avocado') on conflict (key) do update set fruit = excluded.*::text;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex b687f0b4f152ab07
+@c1ec99ae9cb2283e sql 17 top:124
+drop index plain;
+=ok
+~by pg
+~stmts DROP INDEX|0|16
+~lex b774fa3e2a8cbfd6
+@d4c0095389530709 sql 29 top:125
+drop view insertconflictview;
+=ok
+~by pg
+~stmts DROP VIEW|0|28
+~lex 3ac9af251c9438e7
+@fc9d41b93c8d84a8 sql 30 top:126
+drop table insertconflicttest;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex b1410d45aa09f32b
+@e3a5209facf95a2a sql 53 top:127
+create table syscolconflicttest(key int4, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 60442e6b38b33ad6
+@0d001cb359d37df3 sql 42 top:128
+insert into syscolconflicttest values (1);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 4c902615eca2d124
+@57eee7b23813f2ba sql 101 top:129
+insert into syscolconflicttest values (1) on conflict (key) do update set data = excluded.ctid::text;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 3d81cac826cdc70b
+@359ee76cd9939a15 sql 30 top:130
+drop table syscolconflicttest;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex d274deec1d0882c4
+@05ca4910bb420269 sql 49 top:131
+create table insertconflict (a bigint, b bigint);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex fad08650cab560a4
+@ff621dd02e670977 sql 71 top:132
+create unique index insertconflicti1 on insertconflict(coalesce(a, 0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex f0e6d7c02ddb4553
+@d784ffe02e2beb33 sql 85 top:133
+create unique index insertconflicti2 on insertconflict(b)
+  where coalesce(a, 1) > 0;
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex d4d64c9403dadd09
+@acfe65bf012fbc58 sql 81 top:134
+insert into insertconflict values (1, 2)
+on conflict (coalesce(a, 0)) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex d18c6880b8449646
+@664f6c0ddfe587db sql 93 top:135
+insert into insertconflict values (1, 2)
+on conflict (b) where coalesce(a, 1) > 0 do nothing;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex a15ee17bc44b8cee
+@c25a35d445a7a6d5 sql 93 top:136
+insert into insertconflict values (1, 2)
+on conflict (b) where coalesce(a, 1) > 1 do nothing;
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex 96948685830e4338
+@43f7c9191957c577 sql 26 top:137
+drop table insertconflict;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 0e48d17dc1075101
+@d9273c62385072ee sql 58 top:138
+create table insertconflict (f1 int primary key, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex 25cc16c56ce76891
+@6d832ebf4fa1cd15 sql 89 top:139
+create view insertconflictv as
+  select * from insertconflict with cascaded check option;
+=ok
+~by pg
+~stmts CREATE VIEW|0|88
+~lex d2d5e2a860188baf
+@8826de6281135c85 sql 95 top:140
+insert into insertconflictv values (1,'foo')
+  on conflict (f1) do update set f2 = excluded.f2;
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex 89094bb917254a18
+@d787dd71f9d04fa3 sql 29 top:141
+select * from insertconflict;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex dd67188b0f741e3e
+@24c05051fb9516c7 sql 95 top:142
+insert into insertconflictv values (1,'bar')
+  on conflict (f1) do update set f2 = excluded.f2;
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex f3191fcafa9ca91c
+@6d80ae05242c31f3 sql 26 top:144
+drop view insertconflictv;
+=ok
+~by pg
+~stmts DROP VIEW|0|25
+~lex b5838f7ceb85d170
+@b201760dce7c14b4 sql 83 top:146
+create table cities (
+	name		text,
+	population	float8,
+	altitude	int		-- (in ft)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 4572811113c39672
+@460e059a0be10f58 sql 60 top:147
+create table capitals (
+	state		char(2)
+) inherits (cities);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 68455d3292307c28
+@c7329dbfe1f549ec sql 57 top:148
+create unique index cities_names_unique on cities (name);
+=ok
+~by pg
+~stmts CREATE INDEX|0|56
+~lex 87e5c8a2562c3631
+@ec06e2871f7cceb0 sql 61 top:149
+create unique index capitals_names_unique on capitals (name);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 2a790b6db35e9cf7
+@167bfee4fca7cec5 sql 57 top:150
+insert into cities values ('San Francisco', 7.24E+5, 63);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex cfca8e4247686540
+@daa7822367edfadd sql 56 top:151
+insert into cities values ('Las Vegas', 2.583E+5, 2174);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 23dcb59b6a504915
+@64c96720aa9c16c1 sql 51 top:152
+insert into cities values ('Mariposa', 1200, 1953);
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex fff96649deaf0736
+@37c63ca22916c6e4 sql 63 top:153
+insert into capitals values ('Sacramento', 3.694E+5, 30, 'CA');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex e68317576e127efb
+@73fda3fc26e9c677 sql 61 top:154
+insert into capitals values ('Madison', 1.913E+5, 845, 'WI');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 839bd3719082e8c4
+@1fe5486dcad70c83 sql 23 top:155
+select * from capitals;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6c236d4273842cd4
+@cb52b6a148dfbc65 sql 79 top:156
+insert into cities values ('Las Vegas', 2.583E+5, 2174) on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 37ddb826352ce8c8
+@b1ab63a83b54d3e8 sql 129 top:157
+insert into capitals values ('Sacramento', 4664.E+5, 30, 'CA') on conflict (name) do update set population = excluded.population;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex d511390e1ca61054
+@90285960268f145c sql 89 top:158
+insert into capitals values ('Sacramento', 50, 2267, 'NE') on conflict (name) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex c57347accefc576d
+@1dd6b83c7fac0c9c sql 151 top:160
+insert into cities values ('Las Vegas', 5.83E+5, 2001) on conflict (name) do update set population = excluded.population, altitude = excluded.altitude;
+=ok
+~by pg
+~stmts INSERT|0|150
+~lex 14f12e9fa7b3d91b
+@8d4d03a8a16504b9 sql 41 top:161
+select tableoid::regclass, * from cities;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 79ba510b642c4896
+@3459683eb5363630 sql 129 top:162
+insert into capitals values ('Las Vegas', 5.83E+5, 2222, 'NV') on conflict (name) do update set population = excluded.population;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex 8c6416ab63134376
+@8a1bbb836d5ba235 sql 151 top:165
+insert into cities values ('Las Vegas', 5.86E+5, 2223) on conflict (name) do update set population = excluded.population, altitude = excluded.altitude;
+=ok
+~by pg
+~stmts INSERT|0|150
+~lex 92b8748d738eff9c
+@0f3d90c7bc439fc5 sql 20 top:167
+drop table capitals;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex df606bf3c1e6960e
+@742b22a5b442cf72 sql 18 top:168
+drop table cities;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex d8ab2c06ad570d32
+@f7711a3a4eb63565 sql 54 top:169
+create table excluded(key int primary key, data text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex fa26ab673442f3df
+@bd20179cc928c18f sql 36 top:170
+insert into excluded values(1, '1');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 4e4cfb5cfc137bc9
+@b078c526c22efd30 sql 101 top:171
+insert into excluded values(1, '2') on conflict (key) do update set data = excluded.data RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 93fdae16dfc6557b
+@83e9a65d00f3bfeb sql 111 top:172
+insert into excluded AS target values(1, '2') on conflict (key) do update set data = excluded.data RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|110
+~lex b76ad22ac4a29bba
+@60350ac6366df111 sql 109 top:173
+insert into excluded AS target values(1, '2') on conflict (key) do update set data = target.data RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 2ffc7efcefa7c501
+@57660d15c644c06d sql 98 top:174
+insert into excluded values(1, '2') on conflict (key) do update set data = 3 RETURNING excluded.*;
+=ok
+~by pg
+~stmts INSERT|0|97
+~lex 057c73ce2c7737d8
+@bd5b2b032198906c sql 20 top:175
+drop table excluded;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 75a827768bfd6a78
+@6018b6efa7d36ef2 sql 93 top:176
+create table dropcol(key int primary key, drop1 int, keep1 text, drop2 numeric, keep2 float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex a0ed7966324e2f5a
+@91d9200c53951305 sql 79 top:177
+insert into dropcol(key, drop1, keep1, drop2, keep2) values(1, 1, '1', '1', 1);
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 9c3d839ca3e94f57
+@da4dd8113a58b9b1 sql 485 top:178
+insert into dropcol(key, drop1, keep1, drop2, keep2) values(1, 2, '2', '2', 2) on conflict(key)
+    do update set drop1 = excluded.drop1, keep1 = excluded.keep1, drop2 = excluded.drop2, keep2 = excluded.keep2
+    where excluded.drop1 is not null and excluded.keep1 is not null and excluded.drop2 is not null and excluded.keep2 is not null
+          and dropcol.drop1 is not null and dropcol.keep1 is not null and dropcol.drop2 is not null and dropcol.keep2 is not null
+    returning *;
+=ok
+~by pg
+~stmts INSERT|0|484
+~lex 4658ce0e55bb1073
+@75f8e0fe5d8f56d4 sql 1 top:179
+;
+=ok
+~by pg
+~stmts 
+~lex 09c9d11f9579eef0
+@2b34c77073dfed32 sql 221 top:180
+insert into dropcol(key, drop1, keep1, drop2, keep2) values(1, 3, '3', '3', 3) on conflict(key)
+    do update set drop1 = dropcol.drop1, keep1 = dropcol.keep1, drop2 = dropcol.drop2, keep2 = dropcol.keep2
+    returning *;
+=ok
+~by pg
+~stmts INSERT|0|220
+~lex 299736398c24f8ea
+@c3ed230a60c541ea sql 57 top:182
+alter table dropcol drop column drop1, drop column drop2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex 95b887da69e014f8
+@73cfc0f38da8dd8f sql 293 top:183
+insert into dropcol(key, keep1, keep2) values(1, '4', 4) on conflict(key)
+    do update set keep1 = excluded.keep1, keep2 = excluded.keep2
+    where excluded.keep1 is not null and excluded.keep2 is not null
+          and dropcol.keep1 is not null and dropcol.keep2 is not null
+    returning *;
+=ok
+~by pg
+~stmts INSERT|0|292
+~lex 7803b56759f7b97c
+@7333336c764e3019 sql 153 top:185
+insert into dropcol(key, keep1, keep2) values(1, '5', 5) on conflict(key)
+    do update set keep1 = dropcol.keep1, keep2 = dropcol.keep2
+    returning *;
+=ok
+~by pg
+~stmts INSERT|0|152
+~lex 45aea37cd7b72ba0
+@ac2d0648260f9fe2 sql 19 top:187
+DROP TABLE dropcol;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 8854f6366bf204e1
+@962c53a2fa7eb3ed sql 113 top:188
+create table twoconstraints (f1 int unique, f2 box,
+                             exclude using gist(f2 with &&));
+=ok
+~by pg
+~stmts CREATE TABLE|0|112
+~lex 840d2ef9ed0e71e4
+@46bf1f1b692bca77 sql 54 top:189
+insert into twoconstraints values(1, '((0,0),(1,1))');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex f88af94ece749654
+@3649dd9a890de692 sql 54 top:190
+insert into twoconstraints values(1, '((2,2),(3,3))');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 87bbfbbfe3b54293
+@b36b1cbb5152bb85 sql 54 top:191
+insert into twoconstraints values(2, '((0,0),(1,2))');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 1a1eee4c979cb569
+@1c380c4c460b3702 sql 115 top:192
+insert into twoconstraints values(2, '((0,0),(1,2))')
+  on conflict on constraint twoconstraints_f1_key do nothing;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex 3e650822ce3a826d
+@f6829cc597052196 sql 116 top:193
+insert into twoconstraints values(2, '((0,0),(1,2))')
+  on conflict on constraint twoconstraints_f2_excl do nothing;
+=ok
+~by pg
+~stmts INSERT|0|115
+~lex aa7b6f1b0cb90a96
+@3d8d208ebc486065 sql 29 top:194
+select * from twoconstraints;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 5110d1ec1f71071a
+@5bf63d20632fe3f1 sql 26 top:195
+drop table twoconstraints;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex bfd6f643cf8294cb
+@77876f3e865c4f10 sql 55 top:196
+create table selfconflict (f1 int primary key, f2 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 7c5fec977e78b35d
+@455a7537fea2ff97 sql 49 top:197
+begin transaction isolation level read committed;
+=ok
+~by pg
+~stmts BEGIN|0|48
+~lex d3fa1cf94fc73abb
+@d70b24b4dd648b70 sql 68 top:198
+insert into selfconflict values (1,1), (1,2) on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex eb09b37a12fe5f8e
+@9c6247b753f5a591 sql 50 top:200
+begin transaction isolation level repeatable read;
+=ok
+~by pg
+~stmts BEGIN|0|49
+~lex 9644b53266f34d4e
+@f32db6b6908ddb13 sql 68 top:201
+insert into selfconflict values (2,1), (2,2) on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 82738295cc31110f
+@db36865721527c35 sql 47 top:203
+begin transaction isolation level serializable;
+=ok
+~by pg
+~stmts BEGIN|0|46
+~lex 3fa98d5ffa807df8
+@1079dee21a1f31b1 sql 68 top:204
+insert into selfconflict values (3,1), (3,2) on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex f5be0e7d481ac48f
+@a5c2ef4d07b12a7d sql 82 top:207
+insert into selfconflict values (4,1), (4,2) on conflict(f1) do update set f2 = 0;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 12b8c05c98a6463c
+@d294a492cf1c4fd5 sql 82 top:210
+insert into selfconflict values (5,1), (5,2) on conflict(f1) do update set f2 = 0;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex c8b657bf562b8836
+@f818260caf4987fc sql 82 top:213
+insert into selfconflict values (6,1), (6,2) on conflict(f1) do update set f2 = 0;
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 2b7c2f69b1cfc8c7
+@130bc122cab0f1f0 sql 83 top:216
+insert into selfconflict values (7,1), (7,2) on conflict(f1) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex 8e1abe8913efd773
+@9cf42f5ee932662a sql 83 top:219
+insert into selfconflict values (8,1), (8,2) on conflict(f1) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex a87f989f387b28a9
+@38f01b80777911ae sql 83 top:222
+insert into selfconflict values (9,1), (9,2) on conflict(f1) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex de82481b555daae7
+@45cccd10ee30a146 sql 96 top:225
+insert into selfconflict values (10,1), (10,2) on conflict(f1) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 3ef62da7deab55ef
+@e907d865bee79fc8 sql 96 top:228
+insert into selfconflict values (11,1), (11,2) on conflict(f1) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 710bc01c1ab2399d
+@a07519fc67b37251 sql 96 top:231
+insert into selfconflict values (12,1), (12,2) on conflict(f1) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 9108948f4be6527c
+@c869663541f154ca sql 27 top:233
+select * from selfconflict;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 0a16d35c05547200
+@6b0c31970fc1ff82 sql 24 top:234
+drop table selfconflict;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex ae988e07682d72fe
+@465b9a7bfae505bf sql 79 top:235
+create table parted_conflict_test (a int unique, b char) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 6321cb4b5babb2fb
+@4c76718d45bd5652 sql 102 top:236
+create table parted_conflict_test_1 partition of parted_conflict_test (b unique) for values in (1, 2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex f3a0dc3d7c715e0e
+@611cefe250b6cf41 sql 72 top:237
+insert into parted_conflict_test values (1, 'a') on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex d8aa029a57b77a94
+@c4d3f57293984776 sql 76 top:238
+insert into parted_conflict_test values (1, 'a') on conflict (a) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 83b6cc7e7929c491
+@cbb4253fac61a78f sql 94 top:239
+insert into parted_conflict_test values (1, 'a') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex 9f8cd3cb5136b16c
+@1bd0333f0631d041 sql 87 top:240
+insert into parted_conflict_test values (1, 'a') on conflict (a) do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 17b90c6358327d79
+@4bb635c41c3eefc3 sql 98 top:241
+insert into parted_conflict_test values (1, 'a') on conflict (a) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|97
+~lex 2c5d521f8adbd5b6
+@208f55dd78ae7c60 sql 78 top:242
+insert into parted_conflict_test_1 values (1, 'a') on conflict (a) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 174b07baabfd646b
+@86ed299db0c60d16 sql 96 top:243
+insert into parted_conflict_test_1 values (1, 'b') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex cff7a4488bf24edc
+@a8cee1aab6851a0c sql 89 top:244
+insert into parted_conflict_test_1 values (1, 'b') on conflict (a) do select returning b;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 5b09fb797f0062ed
+@6372a56559f28863 sql 94 top:245
+insert into parted_conflict_test values (2, 'b') on conflict (b) do update set a = excluded.a;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex 2d82706f4f5a408d
+@6f3baf9670727c5c sql 87 top:246
+insert into parted_conflict_test values (2, 'b') on conflict (b) do select returning b;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 46d90da8426235ae
+@8607647e43572eea sql 96 top:247
+insert into parted_conflict_test_1 values (2, 'b') on conflict (b) do update set a = excluded.a;
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex c9a39b4a356b421b
+@9f46777bbd2b44e6 sql 46 top:248
+select * from parted_conflict_test order by a;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 4e19cc1c5ff640a8
+@2d0361218e2fdfb6 sql 59 top:249
+create table parted_conflict_test_2 (b char, a int unique);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex dc93674c7bae76a5
+@db6bca32141bf26a sql 91 top:250
+alter table parted_conflict_test attach partition parted_conflict_test_2 for values in (3);
+=ok
+~by pg
+~stmts ALTER TABLE|0|90
+~lex 08a7a8541a392f73
+@e7bf0ec33127cde9 sql 30 top:251
+truncate parted_conflict_test;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|29
+~lex 7ee1d60454062a73
+@cb43c87fca0f1bd0 sql 94 top:252
+insert into parted_conflict_test values (3, 'a') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex d0eec70c3d97c953
+@3a03f646b02bd87f sql 94 top:253
+insert into parted_conflict_test values (3, 'b') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex b434f53e5144dff5
+@4b858b1903c2ab85 sql 87 top:254
+insert into parted_conflict_test values (3, 'a') on conflict (a) do select returning b;
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 2d609453e4edf162
+@8d40ad7085c3d9e8 sql 129 top:255
+insert into parted_conflict_test values (3, 'a') on conflict (a) do select where excluded.b = 'a' returning parted_conflict_test;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex bce9581029dadf49
+@1162918b51663cb0 sql 122 top:256
+insert into parted_conflict_test values (3, 'a') on conflict (a) do select where parted_conflict_test.b = 'b' returning b;
+=ok
+~by pg
+~stmts INSERT|0|121
+~lex f51acdbf91a317fc
+@bf73c0635037018f sql 52 top:258
+alter table parted_conflict_test drop b, add b char;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6732c68d7b56c18d
+@2bda5d670d03b4b4 sql 88 top:259
+create table parted_conflict_test_3 partition of parted_conflict_test for values in (4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 27ac33dd1213e355
+@eae0522329a51529 sql 101 top:261
+insert into parted_conflict_test (a, b) values (4, 'a') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex f68487ec992ad6f0
+@e86d29d14d76e193 sql 136 top:262
+insert into parted_conflict_test (a, b) values (4, 'b') on conflict (a) do update set b = excluded.b where parted_conflict_test.b = 'a';
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex 2941fb20c6c6699c
+@7abce9ddf2de6a12 sql 94 top:263
+insert into parted_conflict_test (a, b) values (4, 'b') on conflict (a) do select returning b;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex 96629c46b98e4652
+@c23fd6d4e5d54f98 sql 110 top:265
+create table parted_conflict_test_4 partition of parted_conflict_test for values in (5) partition by list (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|109
+~lex e46883cfb58a13e9
+@a0c13620146b3536 sql 92 top:266
+create table parted_conflict_test_4_1 partition of parted_conflict_test_4 for values in (5);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex b63321e9b66ce26a
+@d4db1bfddfae315b sql 101 top:268
+insert into parted_conflict_test (a, b) values (5, 'a') on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex aa1a51532c0d85b4
+@42940b144f54e591 sql 136 top:269
+insert into parted_conflict_test (a, b) values (5, 'b') on conflict (a) do update set b = excluded.b where parted_conflict_test.b = 'a';
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex dba5d9f6fd4a98f4
+@2e5b1ad8f0074e7c sql 129 top:270
+insert into parted_conflict_test (a, b) values (5, 'b') on conflict (a) do select where parted_conflict_test.b = 'a' returning b;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex a1a6b50616bcd195
+@23aeea1e3f5211d3 sql 144 top:273
+insert into parted_conflict_test (a, b) values (1, 'a'), (2, 'a'), (4, 'a') on conflict (a) do update set b = excluded.b where excluded.b = 'b';
+=ok
+~by pg
+~stmts INSERT|0|143
+~lex 028c04bc1eedd3ea
+@feff38a2ab990182 sql 144 top:274
+insert into parted_conflict_test (a, b) values (1, 'b'), (2, 'c'), (4, 'b') on conflict (a) do update set b = excluded.b where excluded.b = 'b';
+=ok
+~by pg
+~stmts INSERT|0|143
+~lex 60dfeb33aba8fc3a
+@f87b1fcec9496618 sql 76 top:277
+insert into parted_conflict_test (a, b) values (1, 'a'), (2, 'b'), (4, 'c');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex df66727a8f5a2a57
+@2a659389f8b33053 sql 136 top:278
+insert into parted_conflict_test (a, b) values (1, 'x'), (2, 'y'), (4, 'z')
+  on conflict (a) do select returning *, tableoid::regclass;
+=ok
+~by pg
+~stmts INSERT|0|135
+~lex ae35651845471c6d
+@d5e38455f4feda3e sql 129 top:280
+insert into parted_conflict_test (a, b) values (1, 'n') on conflict (a) do select where parted_conflict_test.b = 'a' returning *;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex ea70e459c532c803
+@a7d306510dfdf321 sql 129 top:281
+insert into parted_conflict_test (a, b) values (2, 'n') on conflict (a) do select where parted_conflict_test.b = 'x' returning *;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex ebfc67f5f15c7216
+@7e13fd7fa439b630 sql 117 top:282
+insert into parted_conflict_test (a, b) values (3, 't') on conflict (a) do select where excluded.b = 't' returning *;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 12f620f934d1a586
+@e30420d7e4599918 sql 105 top:283
+insert into parted_conflict_test (a, b) values (1, 'l') on conflict (a) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex 2268ba0f4cea94e0
+@585120cd7a0eb163 sql 105 top:284
+insert into parted_conflict_test (a, b) values (3, 'l') on conflict (a) do select for update returning *;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex 676938d67b176808
+@c106c82282ec0605 sql 32 top:285
+drop table parted_conflict_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex 46e46e3902a0a60d
+@52c114abb333c725 sql 80 top:286
+create table parted_conflict (a int primary key, b text) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 0003adb7fde7e1ce
+@f9fa75aeea8b02a4 sql 113 top:287
+create table parted_conflict_1 partition of parted_conflict for values from (0) to (1000) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|112
+~lex b4b45217e116bb6a
+@761be28dca1e0cf0 sql 93 top:288
+create table parted_conflict_1_1 partition of parted_conflict_1 for values from (0) to (500);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex bbc383b0a74bad94
+@f6705111aaa65431 sql 49 top:289
+insert into parted_conflict values (40, 'forty');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 9bd1f14209ef2ed1
+@d9b57e4111151c59 sql 101 top:290
+insert into parted_conflict_1 values (40, 'cuarenta')
+  on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 8c105ea188030239
+@b112c7fb8d64e3a5 sql 27 top:291
+drop table parted_conflict;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 113cc2f9c457d613
+@9ba566ffde1cb592 sql 68 top:292
+create table parted_conflict (a int, b text) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 8ad136c1ccfd68a7
+@723e4211bb7ef55a sql 50 top:295
+create unique index on only parted_conflict_1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|49
+~lex c1bfbd8b2d842bad
+@5dae4a15d572123f sql 48 top:296
+create unique index on only parted_conflict (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex 8598230246fdb8ef
+@9ec1f3fe76d8e53d sql 75 top:297
+alter index parted_conflict_a_idx attach partition parted_conflict_1_a_idx;
+=ok
+~by pg
+~stmts ALTER INDEX|0|74
+~lex 0638043b203c4869
+@cc79549ae183b2fe sql 85 top:301
+create table parted_conflict (a int, b text, primary key (a)) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex e31744b7ce07db5a
+@65b8936f2abf4de9 sql 90 top:302
+create table parted_conflict_1 partition of parted_conflict for values from (0) to (1000);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex a94fd0c75b437757
+@2e342a4c76f25ada sql 91 top:303
+alter table parted_conflict_1 add constraint parted_conflict_1_a_def unique (a) deferrable;
+=ok
+~by pg
+~stmts ALTER TABLE|0|90
+~lex 70a9a7c2072031cb
+@729b0af4b22be6fa sql 99 top:305
+insert into parted_conflict values (40, 'cuarenta')
+  on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 80e9d76ba52ef99c
+@24b633e949108a6e sql 100 top:306
+insert into parted_conflict values (41, 'forty-one')
+  on conflict (a) do update set b = excluded.b;
+=ok
+~by pg
+~stmts INSERT|0|99
+~lex 19fc70f1e249b71e
+@9869142579a35866 sql 80 top:307
+insert into parted_conflict values (42, 'forty-two') on conflict (a) do nothing;
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex dff86fe3f47df44b
+@35ad0fa3b1cf816a sql 41 top:308
+select * from parted_conflict order by a;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ce872530e0f27c04
+@95671d35a349c33e sql 53 top:310
+create table namedconstraint (a int, b text, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 67d563cea597cd88
+@202ef0ce73e48018 sql 76 top:311
+alter table namedconstraint add constraint namedconstraint_a_key unique (a);
+=ok
+~by pg
+~stmts ALTER TABLE|0|75
+~lex 359a9bbd4e497256
+@04be2cd99e79c67c sql 87 top:312
+alter table namedconstraint add constraint namedconstraint_a_def unique (a) deferrable;
+=ok
+~by pg
+~stmts ALTER TABLE|0|86
+~lex cd6a850777420ace
+@3e8895916309c6e7 sql 84 top:313
+create unique index namedconstraint_b_nnd on namedconstraint (b) nulls not distinct;
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex 9540e8ae6f86d318
+@d33a1cf3488c5342 sql 76 top:314
+alter table namedconstraint add constraint namedconstraint_b_key unique (b);
+=ok
+~by pg
+~stmts ALTER TABLE|0|75
+~lex 78a8bccdc762cb15
+@458c490379d56a94 sql 53 top:315
+insert into namedconstraint values (1, 'x', 'first');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex bec3b5a40877eb6e
+@10e51524b5266f37 sql 54 top:316
+insert into namedconstraint values (2, null, 'first');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 218c8fae6aa2f096
+@cedd7a4186ca4abd sql 133 top:317
+insert into namedconstraint values (1, 'y', 'second')
+  on conflict on constraint namedconstraint_a_key do update set c = excluded.c;
+=ok
+~by pg
+~stmts INSERT|0|132
+~lex fefbd74a0e7ea469
+@581653d6d6eafffc sql 134 top:318
+insert into namedconstraint values (3, null, 'second')
+  on conflict on constraint namedconstraint_b_key do update set c = excluded.c;
+=ok
+~by pg
+~stmts INSERT|0|133
+~lex 04e0bc4a9a8bc3b2
+@8b704306691dfe2b sql 114 top:319
+insert into namedconstraint values (4, 'z', 'third')
+  on conflict on constraint namedconstraint_a_key do nothing;
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex 9a3230a44ef7d75c
+@c28d1e49f7150f0f sql 115 top:320
+insert into namedconstraint values (5, null, 'third')
+  on conflict on constraint namedconstraint_b_key do nothing;
+=ok
+~by pg
+~stmts INSERT|0|114
+~lex a37eb4f6583217b0
+@b1beeb7060dcfec3 sql 41 top:321
+select * from namedconstraint order by a;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 5d4c7ade05b80325
+@ca162df4d1190457 sql 27 top:322
+drop table namedconstraint;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 153d339fe3a710f9
+@b5e0a557677264d8 sql 54 top:323
+create table namedconstraint2 (a int, b text, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 5c8e5154570428c6
+@80c3e7b43e6e87c8 sql 89 top:324
+alter table namedconstraint2 add constraint namedconstraint2_a_def unique (a) deferrable;
+=ok
+~by pg
+~stmts ALTER TABLE|0|88
+~lex d29bf4fa15a11c02
+@f14f5da01ff22f9d sql 78 top:325
+alter table namedconstraint2 add constraint namedconstraint2_a_key unique (a);
+=ok
+~by pg
+~stmts ALTER TABLE|0|77
+~lex e558b98726c31442
+@91fb9804451d61d9 sql 78 top:326
+alter table namedconstraint2 add constraint namedconstraint2_b_key unique (b);
+=ok
+~by pg
+~stmts ALTER TABLE|0|77
+~lex 7cc741f919d511b5
+@91fcce11ac7f86b2 sql 86 top:327
+create unique index namedconstraint2_b_nnd on namedconstraint2 (b) nulls not distinct;
+=ok
+~by pg
+~stmts CREATE INDEX|0|85
+~lex b0202a03106bc8a0
+@c149d12cafb0e23a sql 54 top:328
+insert into namedconstraint2 values (1, 'x', 'first');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 5bb51acf5e85a987
+@d2957726c7486fea sql 55 top:329
+insert into namedconstraint2 values (2, null, 'first');
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 330e9e2b4d90960f
+@3c586996d13503dc sql 135 top:330
+insert into namedconstraint2 values (1, 'y', 'second')
+  on conflict on constraint namedconstraint2_a_key do update set c = excluded.c;
+=ok
+~by pg
+~stmts INSERT|0|134
+~lex 63f4ae11b79012ff
+@7b2e315417156109 sql 117 top:331
+insert into namedconstraint2 values (3, 'z', 'second')
+  on conflict on constraint namedconstraint2_a_key do nothing;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 1b558aa4bc226110
+@6e927f5013a2cf9b sql 118 top:332
+insert into namedconstraint2 values (4, null, 'second')
+  on conflict on constraint namedconstraint2_b_key do nothing;
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 23f4abb4542b917c
+@2dc1d102ccdc22ef sql 127 top:333
+insert into namedconstraint2 values (1, 'w', 'third')
+  on conflict on constraint namedconstraint2_a_key do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|126
+~lex f9f5bfe3b89b6f25
+@6fe61f6fd3a8553a sql 127 top:334
+insert into namedconstraint2 values (5, 'v', 'third')
+  on conflict on constraint namedconstraint2_a_key do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|126
+~lex 1ba8265ff1423d5d
+@855ba1f8056f36ab sql 129 top:335
+insert into namedconstraint2 values (6, null, 'fourth')
+  on conflict on constraint namedconstraint2_b_key do select returning *;
+=ok
+~by pg
+~stmts INSERT|0|128
+~lex 3c611e520ac75434
+@b3d68dd837ec45ff sql 42 top:336
+select * from namedconstraint2 order by a;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 655ee1cca0394d7e
+@97dd0c264e27385e sql 28 top:337
+drop table namedconstraint2;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 02bdd198a9261162
+@4bedb3aca19d6fc7 sql 75 top:338
+create table parted_conflict (a int, b text, c int) partition by range (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 1dc0516816393bc2
+@f4a1eab2195a9936 sql 64 top:339
+create table parted_conflict_1 (drp text, c int, a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex acf4ffebdf444feb
+@fea49bd72357745c sql 46 top:340
+alter table parted_conflict_1 drop column drp;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 83e81ca9524721fc
+@e4ad04d326c8203a sql 46 top:341
+create unique index on parted_conflict (a, b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|45
+~lex 91327dc5e6e534ce
+@2a7f4bb9d27a8044 sql 93 top:342
+alter table parted_conflict attach partition parted_conflict_1 for values from (0) to (1000);
+=ok
+~by pg
+~stmts ALTER TABLE|0|92
+~lex 515d83e4ad33a25e
+@217b15c4077bb464 sql 25 top:343
+truncate parted_conflict;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|24
+~lex a12257626b23bf35
+@a2abfece6feda31f sql 56 top:344
+insert into parted_conflict values (50, 'cincuenta', 1);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex a49b14407e45502a
+@c8812b14698976f3 sql 220 top:345
+insert into parted_conflict values (50, 'cincuenta', 2)
+  on conflict (a, b) do update set (a, b, c) = row(excluded.*)
+  where parted_conflict = (50, text 'cincuenta', 1) and
+        excluded = (50, text 'cincuenta', 2);
+=ok
+~by pg
+~stmts INSERT|0|219
+~lex 706ad142ce22942d
+@ea6f1e0cd1161c71 sql 246 top:347
+create or replace function parted_conflict_update_func() returns trigger as $$
+declare
+    r record;
+begin
+ for r in select * from inserted loop
+	raise notice 'a = %, b = %, c = %', r.a, r.b, r.c;
+ end loop;
+ return new;
+end;
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|245
+~lex c04aeb6226345c2f
+@c855c5cded128eea sql 22 nested:349
+select * from inserted
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 72318808cb036687
+@d168c1f367cf8978 expr 3 nested:352
+r.c
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 8de7503ff63d10c4
+@47a0e6a967fc8107 sql 187 top:353
+create trigger parted_conflict_update
+    after update on parted_conflict
+    referencing new table as inserted
+    for each statement
+    execute procedure parted_conflict_update_func();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|186
+~lex 3d1ec95a5743544f
+@a4565a1edcc94695 sql 50 top:355
+insert into parted_conflict values (0, 'cero', 1);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 0d6880fb095f37bd
+@5b4fade2edcdac6e sql 109 top:356
+insert into parted_conflict values(0, 'cero', 1)
+  on conflict (a,b) do update set c = parted_conflict.c + 1;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 1c5b49f8cfaa7dd1
+@bf37703c35f3d166 sql 44 top:363
+drop function parted_conflict_update_func();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|43
+~lex b6a137904609e909

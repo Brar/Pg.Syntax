@@ -1,0 +1,162 @@
+#pgo v1 source=pg:doc/src/sgml/func/func-matching.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@54b84bf39fa75161 sql 50 func-matching.sgml:739
+SELECT regexp_match('foobarbequebaz', 'bar.*que');
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 23fd2d41d54bee44
+@78c739a2cebb9ec1 sql 102 func-matching.sgml:740
+regexp_match
+--------------
+ {barbeque}
+(1 row)
+SELECT regexp_match('foobarbequebaz', '(bar)(beque)');
+=err 42601 1 syntax error at or near "regexp_match"
+~by pg
+~lex 387536f03aed21a1
+~src scanner_yyerror
+@99b0ca5cf3d1f20e sql 48 func-matching.sgml:746
+regexp_match
+--------------
+ {bar,beque}
+(1 row)
+=err 42601 1 syntax error at or near "regexp_match"
+~by pg
+~lex ac9bd52fc3f1f957
+~src scanner_yyerror
+@e125a7a2c7567328 sql 55 func-matching.sgml:763
+SELECT (regexp_match('foobarbequebaz', 'bar.*que'))[1];
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 6fec2b29b7724ff1
+@13d43169f2745715 sql 45 func-matching.sgml:764
+regexp_match
+--------------
+ barbeque
+(1 row)
+=err 42601 1 syntax error at or near "regexp_match"
+~by pg
+~lex bb864ee8d39557cb
+~src scanner_yyerror
+@82dfce003f2ae281 sql 42 func-matching.sgml:804
+SELECT regexp_matches('foo', 'not there');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex be09ce3318c73e40
+@35916499e84c0ad9 sql 116 func-matching.sgml:805
+regexp_matches
+----------------
+(0 rows)
+SELECT regexp_matches('foobarbequebazilbarfbonk', '(b[^b]+)(b[^b]+)', 'g');
+=err 42601 1 syntax error at or near "regexp_matches"
+~by pg
+~lex b1133f43c6d95927
+~src scanner_yyerror
+@d2a00c6b35331c06 sql 67 func-matching.sgml:810
+regexp_matches
+----------------
+ {bar,beque}
+ {bazil,barf}
+(2 rows)
+=err 42601 1 syntax error at or near "regexp_matches"
+~by pg
+~lex 567e5ecb7143f665
+~src scanner_yyerror
+@2da3794171416b8a sql 68 func-matching.sgml:828
+SELECT col1, (SELECT regexp_matches(col2, '(bar)(beque)')) FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ef2fa8a572cc3d6d
+@3dca3d448b0020af sql 99 func-matching.sgml:927
+SELECT foo FROM regexp_split_to_table('the quick brown fox jumps over the lazy dog', '\s+') AS foo;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 1db138a88f12785b
+@a46211b7cbab5b59 sql 149 func-matching.sgml:928
+foo
+-------
+ the
+ quick
+ brown
+ fox
+ jumps
+ over
+ the
+ lazy
+ dog
+(9 rows)
+SELECT foo FROM regexp_split_to_table('the quick brown fox', '\s*') AS foo;
+=err 42601 1 syntax error at or near "foo"
+~by pg
+~lex 77ce6b88fca47062
+~src scanner_yyerror
+@e774b0bd0002e0f8 sql 67 func-matching.sgml:942
+foo
+-----
+ t
+ h
+ e
+ q
+ u
+ i
+ c
+ k
+ b
+ r
+ o
+ w
+ n
+ f
+ o
+ x
+(16 rows)
+=err 42601 1 syntax error at or near "foo"
+~by pg
+~lex 91b48dcaca1ec4f4
+~src scanner_yyerror
+@fbc093d7652eeca7 sql 83 func-matching.sgml:998
+SELECT regexp_split_to_array('the quick brown fox jumps over the lazy dog', '\s+');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 54e39a7308ad5caa
+@a5cf3d0f830cab69 sql 124 func-matching.sgml:999
+regexp_split_to_array
+-----------------------------------------------
+ {the,quick,brown,fox,jumps,over,the,lazy,dog}
+(1 row)
+=err 42601 1 syntax error at or near "regexp_split_to_array"
+~by pg
+~lex ab861a5665447ba6
+~src scanner_yyerror
+@c7c46c6fa06f3675 sql 25 func-matching.sgml:454 example
+SELECT 'thomas' ~ 't.*ma'
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2025555c13eae7dd
+@2cb20a3d5ff2da75 sql 26 func-matching.sgml:468 example
+SELECT 'thomas' ~* 'T.*ma'
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 55e4e4e3f50cc515
+@23305db988278eb9 sql 27 func-matching.sgml:482 example
+SELECT 'thomas' !~ 't.*max'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a2e3f9d902c3a64d
+@c3df879494e0e47b sql 27 func-matching.sgml:496 example
+SELECT 'thomas' !~* 'T.*ma'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 974d90c406ba6dd4

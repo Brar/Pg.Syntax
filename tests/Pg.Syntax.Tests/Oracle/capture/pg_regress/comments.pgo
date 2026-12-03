@@ -1,0 +1,68 @@
+#pgo v1 source=capture:pg_regress/comments
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@59437424e17f8f06 sql 27 top:1
+SELECT 'trailing' AS first;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex bea591fd07a92b7b
+@dccddebf18704035 sql 55 top:2
+SELECT /* embedded single line */ 'embedded' AS second;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex bcf458da3f5cd77e
+@ddd2e18bea565932 sql 68 top:3
+SELECT /* both embedded and trailing single line */ 'both' AS third;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex a17f1cab3e17faf2
+@61b50f85241b6d42 sql 37 top:4
+SELECT 'before multi-line' AS fourth;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 75706ad8e4dbc71e
+@310a44dccd10d25f sql 118 top:5
+/* This is an example of SQL which should not execute:
+ * select 'multi-line';
+ */
+SELECT 'after multi-line' AS fifth;
+=ok
+~by pg
+~stmts SELECT|83|117
+~lex 9a95309991e2e732
+@4442d93be72e4d41 sql 594 top:6
+/*
+SELECT 'trailing' as x1; -- inside block comment
+*/
+/* This block comment surrounds a query which itself has a block comment...
+SELECT /* embedded single line */ 'embedded' AS x2;
+*/
+SELECT -- continued after the following block comments...
+/* Deeply nested comment.
+   This includes a single apostrophe to make sure we aren't decoding this part as a string.
+SELECT 'deep nest' AS n1;
+/* Second level of nesting...
+SELECT 'deeper nest' as n2;
+/* Third level of nesting...
+SELECT 'deepest nest' as n3;
+*/
+Hoo boy. Still two deep...
+*/
+Now just one deep...
+*/
+'deeply nested example' AS sixth;
+=ok
+~by pg
+~stmts SELECT|186|593
+~lex bc810bf4c6335661
+@cd2c387fe98853ab sql 37 top:7
+/* and this is the end of the file */
+=ok
+~by pg
+~stmts 
+~lex 566187e4904cec12

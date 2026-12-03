@@ -1,0 +1,485 @@
+#pgo v1 source=capture:pg_regress/test_pg_dump
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f62c18e0db2c7200 sql 35 top:1
+CREATE ROLE regress_dump_test_role;
+=ok
+~by pg
+~stmts CREATE ROLE|0|34
+~lex fc813faa83841410
+@b9d23c2a713e0b5a sql 30 top:2
+CREATE EXTENSION test_pg_dump;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|29
+~lex bee5def39718d674
+@d62824231aac35a5 sql 2295 nested:3
+/* src/test/modules/test_pg_dump/test_pg_dump--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE TABLE regress_pg_dump_table (
+	col1 serial,
+	col2 int check (col2 > 0)
+);
+
+CREATE SEQUENCE regress_pg_dump_seq;
+
+CREATE SEQUENCE regress_seq_dumpable;
+SELECT pg_catalog.pg_extension_config_dump('regress_seq_dumpable', '');
+GRANT SELECT ON SEQUENCE regress_seq_dumpable TO public;
+
+CREATE TABLE regress_table_dumpable (
+	col1 int check (col1 > 0)
+);
+SELECT pg_catalog.pg_extension_config_dump('regress_table_dumpable', '');
+GRANT SELECT ON regress_table_dumpable TO public;
+
+CREATE SCHEMA regress_pg_dump_schema;
+
+GRANT USAGE ON regress_pg_dump_seq TO regress_dump_test_role;
+
+GRANT SELECT ON regress_pg_dump_table TO regress_dump_test_role;
+GRANT SELECT(col1) ON regress_pg_dump_table TO public;
+
+GRANT SELECT(col2) ON regress_pg_dump_table TO regress_dump_test_role;
+REVOKE SELECT(col2) ON regress_pg_dump_table FROM regress_dump_test_role;
+
+CREATE FUNCTION wgo_then_no_access() RETURNS int LANGUAGE SQL AS 'SELECT 1';
+GRANT ALL ON FUNCTION wgo_then_no_access()
+	TO pg_signal_backend WITH GRANT OPTION;
+
+CREATE SEQUENCE wgo_then_regular;
+GRANT ALL ON SEQUENCE wgo_then_regular TO pg_signal_backend WITH GRANT OPTION;
+REVOKE GRANT OPTION FOR SELECT ON SEQUENCE wgo_then_regular
+	FROM pg_signal_backend;
+
+CREATE ACCESS METHOD regress_test_am TYPE INDEX HANDLER bthandler;
+
+-- Create a set of objects that are part of the schema created by
+-- this extension.
+CREATE TABLE regress_pg_dump_schema.test_table (
+	col1 int,
+	col2 int check (col2 > 0)
+);
+GRANT SELECT ON regress_pg_dump_schema.test_table TO regress_dump_test_role;
+
+CREATE SEQUENCE regress_pg_dump_schema.test_seq;
+GRANT USAGE ON regress_pg_dump_schema.test_seq TO regress_dump_test_role;
+
+CREATE TYPE regress_pg_dump_schema.test_type AS (col1 int);
+GRANT USAGE ON TYPE regress_pg_dump_schema.test_type TO regress_dump_test_role;
+
+CREATE FUNCTION regress_pg_dump_schema.test_func () RETURNS int
+AS 'SELECT 1;' LANGUAGE SQL;
+GRANT EXECUTE ON FUNCTION regress_pg_dump_schema.test_func() TO regress_dump_test_role;
+
+CREATE AGGREGATE regress_pg_dump_schema.test_agg(int2)
+(SFUNC = int2_sum, STYPE = int8);
+GRANT EXECUTE ON FUNCTION regress_pg_dump_schema.test_agg(int2) TO regress_dump_test_role;
+
+=ok
+~by pg
+~stmts CREATE TABLE|136|215;CREATE SEQUENCE|218|253;CREATE SEQUENCE|256|292;SELECT|294|364;GRANT|366|421;CREATE TABLE|424|490;SELECT|492|564;GRANT|566|614;CREATE SCHEMA|617|653;GRANT|656|716;GRANT|719|782;GRANT|784|837;GRANT|840|909;REVOKE|911|983;CREATE FUNCTION|986|1061;GRANT|1063|1145;CREATE SEQUENCE|1148|1180;GRANT|1182|1259;REVOKE|1261|1344;CREATE ACCESS METHOD|1347|1412;CREATE TABLE|1500|1588;GRANT|1590|1665;CREATE SEQUENCE|1668|1715;GRANT|1717|1789;CREATE TYPE|1792|1850;GRANT|1852|1930;CREATE FUNCTION|1933|2024;GRANT|2026|2112;CREATE AGGREGATE|2115|2202;GRANT|2204|2293
+~lex d8fcc0be64d06255
+@93b1461b2cb4debb sql 51 top:4
+ALTER EXTENSION test_pg_dump ADD DATABASE postgres;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|50
+~lex 3325024573c1b6e8
+@6afe9e49fc1e0325 sql 49 top:5
+CREATE TABLE test_pg_dump_t1 (c1 int, junk text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 6b63d2669be7f96f
+@f57759e8bc0c439e sql 45 top:6
+ALTER TABLE test_pg_dump_t1 DROP COLUMN junk;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex ec12bc9f5b61bb1f
+@c558014adefa6d01 sql 61 top:7
+CREATE VIEW test_pg_dump_v1 AS SELECT * FROM test_pg_dump_t1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|60
+~lex 6833819f15cc47ff
+@7b831e86a91bcbcc sql 75 top:8
+CREATE MATERIALIZED VIEW test_pg_dump_mv1 AS SELECT * FROM test_pg_dump_t1;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|74
+~lex 3a4df2f518091f8e
+@d2911c2981080bac sql 30 top:9
+CREATE SCHEMA test_pg_dump_s1;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|29
+~lex 941b55aeedc9b8a7
+@47567e11bc126d18 sql 51 top:10
+CREATE TYPE test_pg_dump_e1 AS ENUM ('abc', 'def');
+=ok
+~by pg
+~stmts CREATE TYPE|0|50
+~lex d390445cd32902d6
+@44b45a43ae155725 sql 108 top:12
+CREATE FUNCTION test_pg_dump(int) RETURNS int AS $$
+BEGIN
+RETURN abs($1);
+END
+$$ LANGUAGE plpgsql IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex eb6bd5221e704c5e
+@0d8389a3247c29ca sql 110 top:14
+CREATE OPERATOR ==== (
+    LEFTARG = int,
+    RIGHTARG = int,
+    PROCEDURE = int4eq,
+    COMMUTATOR = ====
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|109
+~lex e197c147e2113710
+@34b91bbd0402b5b7 sql 310 top:23
+CREATE FOREIGN TABLE ft1 (
+        c1 integer OPTIONS ("param 1" 'val1') NOT NULL,
+        c2 text OPTIONS (param2 'val2', param3 'val3') CHECK (c2 <> ''),
+        c3 date,
+        CHECK (c3 BETWEEN '1994-01-01'::date AND '1994-01-31'::date)
+) SERVER s0 OPTIONS (delimiter ',', quote '"', "be quoted" 'value');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|309
+~lex fde059006ccd1dd3
+@de21c50074cc0a49 sql 57 top:24
+REVOKE EXECUTE ON FUNCTION test_pg_dump(int) FROM PUBLIC;
+=ok
+~by pg
+~stmts REVOKE|0|56
+~lex b2dcc572093ccffb
+@1f2077ab0a6ef36a sql 70 top:25
+GRANT EXECUTE ON FUNCTION test_pg_dump(int) TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|69
+~lex fa30abdf8a08613e
+@7ba97fbdcf284030 sql 63 top:26
+GRANT SELECT (c1) ON test_pg_dump_t1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|62
+~lex 343e521968851d6d
+@0d87f06577f200fa sql 58 top:27
+GRANT SELECT ON test_pg_dump_v1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|57
+~lex fae42bacd68573bb
+@d2e03309674b2f3f sql 68 top:28
+GRANT USAGE ON FOREIGN DATA WRAPPER dummy TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|67
+~lex 63e9823a235a49d4
+@e4b7731d13c03c10 sql 59 top:29
+GRANT USAGE ON FOREIGN SERVER s0 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|58
+~lex 8cedce0903b4d8cd
+@e0dfb27ac902e7d7 sql 51 top:30
+GRANT SELECT (c1) ON ft1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|50
+~lex f221b675804bb277
+@2d26f32971b28b73 sql 46 top:31
+GRANT SELECT ON ft1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 7528e41ac36cf619
+@a89aab5b60541b29 sql 59 top:32
+GRANT UPDATE ON test_pg_dump_mv1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|58
+~lex 9257aad9e1d3f7e5
+@0799016118e5b9ce sql 64 top:33
+GRANT USAGE ON SCHEMA test_pg_dump_s1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|63
+~lex b516835e7f7dab16
+@7af79fd3fd6afb8b sql 62 top:34
+GRANT USAGE ON TYPE test_pg_dump_e1 TO regress_dump_test_role;
+=ok
+~by pg
+~stmts GRANT|0|61
+~lex 4061ce6bb9d22c9c
+@2991ee6790c80daa sql 465 top:35
+SELECT s.obj,
+  CASE WHEN a.grantor::regrole::name = quote_ident(current_user) THEN 'postgres'
+    ELSE a.grantor::regrole::name END,
+  CASE WHEN a.grantee::regrole::name = quote_ident(current_user) THEN 'postgres'
+    ELSE a.grantee::regrole::name END,
+  a.privilege_type, a.is_grantable
+FROM
+  (SELECT pg_describe_object(classoid,objoid,objsubid) COLLATE "C" AS obj, initprivs
+   FROM pg_init_privs WHERE privtype = 'e' ORDER BY 1) s,
+  aclexplode(s.initprivs) a;
+=ok
+~by pg
+~stmts SELECT|0|464
+~lex 0739bf8f49975c2c
+@d2cfd8090a9c75be sql 244 top:36
+SELECT pg_describe_object(classid,objid,objsubid) COLLATE "C" AS obj,
+  pg_describe_object(refclassid,refobjid,0) AS refobj,
+  deptype
+  FROM pg_shdepend JOIN pg_database d ON dbid = d.oid
+  WHERE d.datname = current_database()
+  ORDER BY 1, 3;
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex 3cb8af9f52595ddc
+@de3354bc516dcfb8 sql 53 top:37
+ALTER EXTENSION test_pg_dump ADD ACCESS METHOD gist2;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|52
+~lex f773109ba84042ca
+@47dc443f1751027b sql 56 top:38
+ALTER EXTENSION test_pg_dump ADD AGGREGATE newavg(int4);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|55
+~lex cf9274dce3f55f49
+@ea99da52b98bdd19 sql 61 top:39
+ALTER EXTENSION test_pg_dump ADD CAST (text AS casttesttype);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|60
+~lex a0357060f54769fa
+@e4b3a8a71f3a017f sql 60 top:40
+ALTER EXTENSION test_pg_dump ADD FOREIGN DATA WRAPPER dummy;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|59
+~lex 7239d85fcb873c50
+@b40ca5937f5294bf sql 51 top:41
+ALTER EXTENSION test_pg_dump ADD FOREIGN TABLE ft1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|50
+~lex d3eac1b4537b5490
+@e0b0ca5afd18c9d3 sql 68 top:42
+ALTER EXTENSION test_pg_dump ADD MATERIALIZED VIEW test_pg_dump_mv1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|67
+~lex 889d91e58fe5b73f
+@4a5b9e9c31b21485 sql 58 top:43
+ALTER EXTENSION test_pg_dump ADD OPERATOR ==== (int, int);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|57
+~lex eacc8b0f80b77541
+@31200f8146c133d1 sql 56 top:44
+ALTER EXTENSION test_pg_dump ADD SCHEMA test_pg_dump_s1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|55
+~lex 6d309c3b2dc901b6
+@a258481fedde51c0 sql 43 top:45
+ALTER EXTENSION test_pg_dump ADD SERVER s0;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|42
+~lex f1c56e01311f835f
+@9d8161e374e0ece1 sql 60 top:46
+ALTER EXTENSION test_pg_dump ADD FUNCTION test_pg_dump(int);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|59
+~lex afd0a75812048d5b
+@bad690a1020c7878 sql 55 top:47
+ALTER EXTENSION test_pg_dump ADD TABLE test_pg_dump_t1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|54
+~lex bc06bdb3545f3808
+@1c75eadb5d9b43c0 sql 54 top:48
+ALTER EXTENSION test_pg_dump ADD TYPE test_pg_dump_e1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|53
+~lex fa602a9257c6c85e
+@d0b7000f8337c44c sql 54 top:49
+ALTER EXTENSION test_pg_dump ADD VIEW test_pg_dump_v1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|53
+~lex a5c2f77e5c037313
+@d3fcc6fa3638a53f sql 66 top:50
+REVOKE SELECT (c1) ON test_pg_dump_t1 FROM regress_dump_test_role;
+=ok
+~by pg
+~stmts REVOKE|0|65
+~lex 21f73b6ef5e8a31b
+@c22704177bb41ab2 sql 61 top:51
+REVOKE SELECT ON test_pg_dump_v1 FROM regress_dump_test_role;
+=ok
+~by pg
+~stmts REVOKE|0|60
+~lex d9a53385f071b461
+@0c9f97f3e754295c sql 71 top:52
+REVOKE USAGE ON FOREIGN DATA WRAPPER dummy FROM regress_dump_test_role;
+=ok
+~by pg
+~stmts REVOKE|0|70
+~lex 5353d3b967f3ec59
+@7c77ee996e4422e6 sql 54 top:53
+ALTER EXTENSION test_pg_dump DROP ACCESS METHOD gist2;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|53
+~lex 65636b03592e0051
+@cbccfa414f28151d sql 57 top:54
+ALTER EXTENSION test_pg_dump DROP AGGREGATE newavg(int4);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|56
+~lex 6d0bcf3a94375fd5
+@5506bbb37309479f sql 62 top:55
+ALTER EXTENSION test_pg_dump DROP CAST (text AS casttesttype);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|61
+~lex e711adb4739141df
+@92345b6fe34b7b5c sql 61 top:56
+ALTER EXTENSION test_pg_dump DROP FOREIGN DATA WRAPPER dummy;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|60
+~lex dd34a55e7658e8c9
+@038f3b4bbc4b6fdc sql 52 top:57
+ALTER EXTENSION test_pg_dump DROP FOREIGN TABLE ft1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|51
+~lex 9524a93555fc03f6
+@89372eef7bc6fa64 sql 61 top:58
+ALTER EXTENSION test_pg_dump DROP FUNCTION test_pg_dump(int);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|60
+~lex de069ad57769fe7b
+@d7cfea7bcd8c4c11 sql 69 top:59
+ALTER EXTENSION test_pg_dump DROP MATERIALIZED VIEW test_pg_dump_mv1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|68
+~lex f10e053cc8cb42b6
+@cc71990f1fb2ddae sql 59 top:60
+ALTER EXTENSION test_pg_dump DROP OPERATOR ==== (int, int);
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|58
+~lex fb60005c47f31e15
+@bf04edf758026189 sql 57 top:61
+ALTER EXTENSION test_pg_dump DROP SCHEMA test_pg_dump_s1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|56
+~lex 1fc6091e1735a248
+@3473b028b2cd34cc sql 44 top:62
+ALTER EXTENSION test_pg_dump DROP SERVER s0;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|43
+~lex e90f2fa6ee444c9e
+@7b3853cdca45a736 sql 56 top:63
+ALTER EXTENSION test_pg_dump DROP TABLE test_pg_dump_t1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|55
+~lex c9747a15ebbaf3c6
+@52849f9f5dc957f6 sql 55 top:64
+ALTER EXTENSION test_pg_dump DROP TYPE test_pg_dump_e1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|54
+~lex 439a387b0d52a715
+@24e72e36a23f0461 sql 55 top:65
+ALTER EXTENSION test_pg_dump DROP VIEW test_pg_dump_v1;
+=ok
+~by pg
+~stmts ALTER EXTENSION|0|54
+~lex c97d9ad2c8d49533
+@5cc0f0beeeab6f0a sql 46 top:66
+DROP OWNED BY regress_dump_test_role RESTRICT;
+=ok
+~by pg
+~stmts DROP OWNED|0|45
+~lex fcb618416cbc0f61
+@231a010e15a1de08 sql 33 top:69
+DROP ROLE regress_dump_test_role;
+=ok
+~by pg
+~stmts DROP ROLE|0|32
+~lex 653d25689404c7f6
+@22fe290c0f26e332 sql 28 top:70
+DROP EXTENSION test_pg_dump;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|27
+~lex 119834342531bad9
+@22348aa528992fe6 sql 49 top:71
+SELECT * FROM pg_init_privs WHERE privtype = 'e';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 77c04e5bd48f6ba8
+@f3b553cb0e6c7a04 sql 46 top:73
+CREATE ROLE regress_dump_test_super SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|45
+~lex 35e12f12b879fd35
+@dc884449c01d3e4e sql 33 top:74
+SET ROLE regress_dump_test_super;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 54de66fa0dc03de4
+@f1ca778c31058ce6 sql 247 top:79
+SELECT pg_describe_object(classid,objid,objsubid) COLLATE "C" AS obj,
+  pg_describe_object(refclassid,refobjid,0) AS refobj,
+  deptype
+  FROM pg_shdepend JOIN pg_database d ON dbid = d.oid
+  WHERE d.datname = current_database()
+  ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|246
+~lex 007a83d03f8d59e5
+@c13eba946bf49639 sql 58 top:80
+REASSIGN OWNED BY regress_dump_test_super TO CURRENT_ROLE;
+=ok
+~by pg
+~stmts REASSIGN OWNED|0|57
+~lex 9bdf66edf79501dc
+@d0ee000fcb2bf054 sql 34 top:86
+DROP ROLE regress_dump_test_super;
+=ok
+~by pg
+~stmts DROP ROLE|0|33
+~lex 6cfaba2367143e6a

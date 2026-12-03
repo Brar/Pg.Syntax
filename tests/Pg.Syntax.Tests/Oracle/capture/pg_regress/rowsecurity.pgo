@@ -1,0 +1,5205 @@
+#pgo v1 source=capture:pg_regress/rowsecurity
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@2b3ba5cf20de1c11 sql 38 top:2
+DROP USER IF EXISTS regress_rls_alice;
+=ok
+~by pg
+~stmts DROP ROLE|0|37
+~lex 940804ee3eb9131a
+@ebe3f380e938c6f8 sql 36 top:3
+DROP USER IF EXISTS regress_rls_bob;
+=ok
+~by pg
+~stmts DROP ROLE|0|35
+~lex 010b9123efccd6bb
+@28ade7bec8acf026 sql 38 top:4
+DROP USER IF EXISTS regress_rls_carol;
+=ok
+~by pg
+~stmts DROP ROLE|0|37
+~lex bd1ec48e68fa1d28
+@dbf80228e4a0800b sql 37 top:5
+DROP USER IF EXISTS regress_rls_dave;
+=ok
+~by pg
+~stmts DROP ROLE|0|36
+~lex 1388525deccb4175
+@17c9441abdc75d5f sql 44 top:6
+DROP USER IF EXISTS regress_rls_exempt_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|43
+~lex 4a5977ba4c30a417
+@92581d5ecaff4432 sql 39 top:7
+DROP ROLE IF EXISTS regress_rls_group1;
+=ok
+~by pg
+~stmts DROP ROLE|0|38
+~lex 85fd95c08817d994
+@2875f9b06cc32e88 sql 39 top:8
+DROP ROLE IF EXISTS regress_rls_group2;
+=ok
+~by pg
+~stmts DROP ROLE|0|38
+~lex 96a0e11a93bf87db
+@ad0f62482101d5b1 sql 49 top:9
+DROP SCHEMA IF EXISTS regress_rls_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|48
+~lex 9ab00ea08d09c350
+@79181b3a06c9be04 sql 38 top:11
+CREATE USER regress_rls_alice NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|37
+~lex dbe28cde0609736a
+@5f6f7a13d46cf207 sql 36 top:12
+CREATE USER regress_rls_bob NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|35
+~lex 83331b22e640c7bf
+@039411aff81a273d sql 38 top:13
+CREATE USER regress_rls_carol NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|37
+~lex 0f45389538d6de5f
+@d948986a2703ae9b sql 37 top:14
+CREATE USER regress_rls_dave NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|36
+~lex 5b6ba6f566b65066
+@9045378580fd49ff sql 54 top:15
+CREATE USER regress_rls_exempt_user BYPASSRLS NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|53
+~lex 7997116926548a31
+@d0698b69e598aa7f sql 39 top:16
+CREATE ROLE regress_rls_group1 NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex e4f95c75673f8d4f
+@c98c1336ce472ba7 sql 39 top:17
+CREATE ROLE regress_rls_group2 NOLOGIN;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex 816be20cfc1b398a
+@3b80ff57572d2e9b sql 44 top:18
+GRANT regress_rls_group1 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT ROLE|0|43
+~lex 464490489b5d2170
+@b1e44b304f0038bc sql 46 top:19
+GRANT regress_rls_group2 TO regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT ROLE|0|45
+~lex 25c521a347874707
+@09223da871247bfd sql 33 top:20
+CREATE SCHEMA regress_rls_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|32
+~lex d9ece40d8b26cc4a
+@3fa7f9a31f6c1e7a sql 49 top:21
+GRANT ALL ON SCHEMA regress_rls_schema to public;
+=ok
+~by pg
+~stmts GRANT|0|48
+~lex 759ef6887ee28326
+@7ddfdce79c20485d sql 37 top:22
+SET search_path = regress_rls_schema;
+=ok
+~by pg
+~stmts SET|0|36
+~lex 3bf137d032f409e5
+@8d11a61a3022e1ba sql 155 top:23
+CREATE OR REPLACE FUNCTION f_leak(text) RETURNS bool
+    COST 0.0000001 LANGUAGE plpgsql
+    AS 'BEGIN RAISE NOTICE ''f_leak => %'', $1; RETURN true; END';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|154
+~lex 4311eb7e49a80d13
+@05358b4a56725320 sql 49 top:26
+GRANT EXECUTE ON FUNCTION f_leak(text) TO public;
+=ok
+~by pg
+~stmts GRANT|0|48
+~lex bf2121690ecf2861
+@dce4613d2f53ef21 sql 44 top:27
+SET SESSION AUTHORIZATION regress_rls_alice;
+=ok
+~by pg
+~stmts SET|0|43
+~lex 97c751998ed094e2
+@f25c02741999ba8e sql 54 top:28
+CREATE TABLE rls_test_src (a int PRIMARY KEY, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex b17532ae0841e854
+@49860708ed675e27 sql 51 top:29
+ALTER TABLE rls_test_src ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 521163225faa189e
+@d365713b06934d6d sql 47 top:30
+GRANT SELECT, UPDATE ON rls_test_src TO public;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex d0c563e40c0d9a51
+@90ccf96696f68d63 sql 45 top:31
+INSERT INTO rls_test_src VALUES (1, 'src a');
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 743214d684f26455
+@b0e3e7f25b1737c0 sql 62 top:32
+CREATE TABLE rls_test_tgt (a int PRIMARY KEY, b text, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex d2005f6574282c8c
+@feef9176adffa110 sql 51 top:33
+ALTER TABLE rls_test_tgt ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex bd5ddeb45aa9c2b5
+@9f9ac42a6f3b31f5 sql 73 top:34
+GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON rls_test_tgt TO public;
+=ok
+~by pg
+~stmts GRANT|0|72
+~lex e4a5228d7ef8b954
+@555c99625d35d493 sql 128 top:35
+CREATE FUNCTION rls_test_tgt_set_c() RETURNS trigger AS
+  $$ BEGIN new.c = upper(new.b); RETURN new; END; $$
+  LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex d15685ac4f93a333
+@637a69392c47c5b4 assign2 20 nested:36
+new.c = upper(new.b)
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 13ac33466355c417
+@22aaa508fd57c755 sql 127 top:37
+CREATE TRIGGER rls_test_tgt_set_c BEFORE INSERT OR UPDATE ON rls_test_tgt
+  FOR EACH ROW EXECUTE FUNCTION rls_test_tgt_set_c();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|126
+~lex 8d8f66393888b300
+@4d82a47dc67df50b sql 144 top:38
+CREATE FUNCTION rls_test_policy_fn(text, record) RETURNS bool AS
+  $$ BEGIN RAISE NOTICE '%.%', $1, $2; RETURN true; END; $$
+  LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex f879cb157703df09
+@f509a5e3970f952a sql 124 top:42
+CREATE POLICY sel_pol ON rls_test_src FOR SELECT
+  USING (rls_test_policy_fn('SELECT USING on rls_test_src', rls_test_src));
+=ok
+~by pg
+~stmts CREATE POLICY|0|123
+~lex f4be03fbb77fd024
+@eb922e35a5dd5a91 sql 204 top:43
+CREATE POLICY upd_pol ON rls_test_src FOR UPDATE
+  USING (rls_test_policy_fn('UPDATE USING on rls_test_src', rls_test_src))
+  WITH CHECK (rls_test_policy_fn('UPDATE CHECK on rls_test_src', rls_test_src));
+=ok
+~by pg
+~stmts CREATE POLICY|0|203
+~lex f24bb2cbfbf992f8
+@8855ebcc7f237f81 sql 124 top:44
+CREATE POLICY sel_pol ON rls_test_tgt FOR SELECT
+  USING (rls_test_policy_fn('SELECT USING on rls_test_tgt', rls_test_tgt));
+=ok
+~by pg
+~stmts CREATE POLICY|0|123
+~lex 47410ad23aa2cc21
+@b5c1ce24597331fb sql 129 top:45
+CREATE POLICY ins_pol ON rls_test_tgt FOR INSERT
+  WITH CHECK (rls_test_policy_fn('INSERT CHECK on rls_test_tgt', rls_test_tgt));
+=ok
+~by pg
+~stmts CREATE POLICY|0|128
+~lex 122e26f4e5e71ef1
+@6d6acc63c51e8ee1 sql 204 top:46
+CREATE POLICY upd_pol ON rls_test_tgt FOR UPDATE
+  USING (rls_test_policy_fn('UPDATE USING on rls_test_tgt', rls_test_tgt))
+  WITH CHECK (rls_test_policy_fn('UPDATE CHECK on rls_test_tgt', rls_test_tgt));
+=ok
+~by pg
+~stmts CREATE POLICY|0|203
+~lex be3b097f740c419d
+@0ea628d77ca3463b sql 124 top:47
+CREATE POLICY del_pol ON rls_test_tgt FOR DELETE
+  USING (rls_test_policy_fn('DELETE USING on rls_test_tgt', rls_test_tgt));
+=ok
+~by pg
+~stmts CREATE POLICY|0|123
+~lex ea411da027fe3d58
+@758a6d7657bc6a94 sql 42 top:48
+SET SESSION AUTHORIZATION regress_rls_bob;
+=ok
+~by pg
+~stmts SET|0|41
+~lex b8ebbac497c60edb
+@bbe9bead6866327a sql 27 top:49
+SELECT * FROM rls_test_src;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 49601c7f70fa7aea
+@ddc4bbddde4dc21d sql 28 top:53
+COPY rls_test_src TO stdout;
+=ok
+~by pg
+~stmts COPY|0|27
+~lex 2697721b5f77d5c3
+@0e6b3fcfab3c033d sql 19 top:54
+TABLE rls_test_src;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex bbe99e58b63cd5dc
+@ce4a3fb33d1b85bb sql 38 top:55
+SELECT * FROM rls_test_src FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex bf6d68adc1af4fb7
+@1d3e5dc76ffe940d sql 45 top:56
+SELECT * FROM rls_test_src FOR NO KEY UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 2d29f149450bfe2c
+@9b78fc440d4bce9c sql 37 top:57
+SELECT * FROM rls_test_src FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 571021bfd919f1b5
+@71e887a34bfcaa46 sql 41 top:58
+SELECT * FROM rls_test_src FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 68fb950a7190041f
+@c76709de969acd87 sql 45 top:59
+INSERT INTO rls_test_tgt VALUES (1, 'tgt a');
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex dbf95e78b35d7d83
+@84e6962d296f805b sql 22 top:64
+TRUNCATE rls_test_tgt;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|21
+~lex 873ba67fa3e93ea9
+@309da02f6f229cc9 sql 57 top:65
+INSERT INTO rls_test_tgt VALUES (1, 'tgt a') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex dd2b382b7e8433c3
+@5244357fc9768d49 sql 36 top:66
+UPDATE rls_test_tgt SET b = 'tgt b';
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex 80b81c8ed5fbb2d5
+@c58b73d80fa324de sql 48 top:67
+UPDATE rls_test_tgt SET b = 'tgt c' WHERE a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 515e70f1e03a41e8
+@fdc23e0a621667c9 sql 48 top:68
+UPDATE rls_test_tgt SET b = 'tgt d' RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 64f414a966b667df
+@ebb346fa106af955 sql 25 top:70
+DELETE FROM rls_test_tgt;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex 61840d6c98e20784
+@75f1221ec5ad274b sql 37 top:73
+DELETE FROM rls_test_tgt WHERE a = 1;
+=ok
+~by pg
+~stmts DELETE|0|36
+~lex 1d2f796d773b74de
+@d64ae811f66c3734 sql 37 top:75
+DELETE FROM rls_test_tgt RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|36
+~lex bce0207212975ce7
+@eee8a951a019d184 sql 72 top:76
+INSERT INTO rls_test_tgt VALUES (1, 'tgt a') ON CONFLICT (a) DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 92879663c3aea7f0
+@dad10c58cf2aad2e sql 72 top:77
+INSERT INTO rls_test_tgt VALUES (1, 'tgt b') ON CONFLICT (a) DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex f8ceabaa03aa7901
+@9726bc9ae22b0106 sql 68 top:78
+INSERT INTO rls_test_tgt VALUES (1, 'tgt b') ON CONFLICT DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex a3e2a15b10847486
+@baec4b3291c48462 sql 87 top:80
+INSERT INTO rls_test_tgt VALUES (2, 'tgt a') ON CONFLICT (a) DO UPDATE SET b = 'tgt b';
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 2b99e2fc5306677d
+@30417759980b0a54 sql 87 top:81
+INSERT INTO rls_test_tgt VALUES (2, 'tgt c') ON CONFLICT (a) DO UPDATE SET b = 'tgt d';
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex 21359369d0231a96
+@453f38b45367ce77 sql 99 top:82
+INSERT INTO rls_test_tgt VALUES (3, 'tgt a') ON CONFLICT (a) DO UPDATE SET b = 'tgt b' RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 7284c59a4462b741
+@a77eb49e03a2ca2e sql 99 top:83
+INSERT INTO rls_test_tgt VALUES (3, 'tgt c') ON CONFLICT (a) DO UPDATE SET b = 'tgt d' RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 1c81ad823aafdcfd
+@35ae3d7814f56d67 sql 83 top:86
+INSERT INTO rls_test_tgt VALUES (4, 'tgt a') ON CONFLICT (a) DO SELECT RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex fee8e4b71344fe4c
+@604aaa0a18b3e0ab sql 83 top:87
+INSERT INTO rls_test_tgt VALUES (4, 'tgt b') ON CONFLICT (a) DO SELECT RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex 22515ba209b2d53e
+@249d42b0b0155b2a sql 94 top:90
+INSERT INTO rls_test_tgt VALUES (5, 'tgt a') ON CONFLICT (a) DO SELECT FOR UPDATE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex a34ae9a559f6d914
+@0f141a596fd91073 sql 94 top:91
+INSERT INTO rls_test_tgt VALUES (5, 'tgt b') ON CONFLICT (a) DO SELECT FOR UPDATE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex d94c7bb3112b5af9
+@b31ead4e859c8962 sql 95 top:93
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN NOT MATCHED THEN DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|94
+~lex f83c16ea0b738d44
+@f0108a7df728a631 sql 111 top:95
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN NOT MATCHED THEN INSERT VALUES (1, 'tgt a');
+=ok
+~by pg
+~stmts MERGE|0|110
+~lex 6a5e97ecb03eb690
+@989cc95bbc20971e sql 125 top:97
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN NOT MATCHED THEN INSERT VALUES (1, 'tgt a')
+  RETURNING *;
+=ok
+~by pg
+~stmts MERGE|0|124
+~lex 53d0d566982314d4
+@796508a7e8f5f555 sql 103 top:98
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = 'tgt b';
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex 115c5dba08034b28
+@44de5e88faa81d9e sql 117 top:99
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN MATCHED THEN UPDATE SET b = 'tgt c'
+  RETURNING *;
+=ok
+~by pg
+~stmts MERGE|0|116
+~lex 4062bec554439bd6
+@0933a4d75ab8cdd5 sql 87 top:101
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|86
+~lex 89a660f108bb57cb
+@911482abc7412bbb sql 101 top:103
+MERGE INTO rls_test_tgt t USING rls_test_src s ON t.a = s.a
+  WHEN MATCHED THEN DELETE
+  RETURNING *;
+=ok
+~by pg
+~stmts MERGE|0|100
+~lex 3c23c245b526cb7b
+@2ed0e5e27ac5e815 sql 38 top:105
+DROP TABLE rls_test_src, rls_test_tgt;
+=ok
+~by pg
+~stmts DROP TABLE|0|37
+~lex 5dfc3ab67ad99d01
+@bb38228421ac0518 sql 33 top:106
+DROP FUNCTION rls_test_tgt_set_c;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex ac93595b96e18324
+@4a26745d9796be7d sql 33 top:107
+DROP FUNCTION rls_test_policy_fn;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex 10987ed261802ed3
+@38497d11138e2dad sql 80 top:109
+CREATE TABLE uaccount (
+    pguser      name primary key,
+    seclv       int
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex dbd65b0abfa3ad84
+@f3ebe3eeb98ece91 sql 35 top:110
+GRANT SELECT ON uaccount TO public;
+=ok
+~by pg
+~stmts GRANT|0|34
+~lex 87e216700751f873
+@2fa3858686b65b7a sql 145 top:111
+INSERT INTO uaccount VALUES
+    ('regress_rls_alice', 99),
+    ('regress_rls_bob', 1),
+    ('regress_rls_carol', 2),
+    ('regress_rls_dave', 3);
+=ok
+~by pg
+~stmts INSERT|0|144
+~lex ec26e145242d4acc
+@e4c5e938c4664d12 sql 78 top:112
+CREATE TABLE category (
+    cid        int primary key,
+    cname      text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex b6a31f39bf82c768
+@06056abff388cf98 sql 32 top:113
+GRANT ALL ON category TO public;
+=ok
+~by pg
+~stmts GRANT|0|31
+~lex 85b3526a3e087775
+@a10142327f65cb25 sql 118 top:114
+INSERT INTO category VALUES
+    (11, 'novel'),
+    (22, 'science fiction'),
+    (33, 'technology'),
+    (44, 'manga');
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 7ddb927441fb7a37
+@b2d91b24dbb6b253 sql 178 top:115
+CREATE TABLE document (
+    did         int primary key,
+    cid         int references category(cid),
+    dlevel      int not null,
+    dauthor     name,
+    dtitle      text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|177
+~lex 5a36cf0dc8c852fc
+@9f4dbcb782219c01 sql 32 top:116
+GRANT ALL ON document TO public;
+=ok
+~by pg
+~stmts GRANT|0|31
+~lex d155ea7bb808f854
+@1876dd7679b2e394 sql 610 top:117
+INSERT INTO document VALUES
+    ( 1, 11, 1, 'regress_rls_bob', 'my first novel'),
+    ( 2, 11, 2, 'regress_rls_bob', 'my second novel'),
+    ( 3, 22, 2, 'regress_rls_bob', 'my science fiction'),
+    ( 4, 44, 1, 'regress_rls_bob', 'my first manga'),
+    ( 5, 44, 2, 'regress_rls_bob', 'my second manga'),
+    ( 6, 22, 1, 'regress_rls_carol', 'great science fiction'),
+    ( 7, 33, 2, 'regress_rls_carol', 'great technology book'),
+    ( 8, 44, 1, 'regress_rls_carol', 'great manga'),
+    ( 9, 22, 1, 'regress_rls_dave', 'awesome science fiction'),
+    (10, 33, 2, 'regress_rls_dave', 'awesome technology book');
+=ok
+~by pg
+~stmts INSERT|0|609
+~lex 6549db362f8c32de
+@338833012b01740b sql 47 top:118
+ALTER TABLE document ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 4f9c5af06f660efb
+@c2245cf74d75a4aa sql 122 top:119
+CREATE POLICY p1 ON document AS PERMISSIVE
+    USING (dlevel <= (SELECT seclv FROM uaccount WHERE pguser = current_user));
+=ok
+~by pg
+~stmts CREATE POLICY|0|121
+~lex 72fc503fb5019dbc
+@09f6a45133764495 sql 116 top:120
+CREATE POLICY p1 ON document AS UGLY
+    USING (dlevel <= (SELECT seclv FROM uaccount WHERE pguser = current_user));
+=err 42601 33 unrecognized row security option "ugly"
+=hint Only PERMISSIVE or RESTRICTIVE policies are supported currently.
+~by pg
+~lex 057619e9608e7fbb
+~src base_yyparse r792
+@0abfbba5f7aa9a79 sql 100 top:121
+CREATE POLICY p2r ON document AS RESTRICTIVE TO regress_rls_dave
+    USING (cid <> 44 AND cid < 50);
+=ok
+~by pg
+~stmts CREATE POLICY|0|99
+~lex 156989b4f8744b75
+@35ee182b681d7cb7 sql 87 top:122
+CREATE POLICY p1r ON document AS RESTRICTIVE TO regress_rls_dave
+    USING (cid <> 44);
+=ok
+~by pg
+~stmts CREATE POLICY|0|86
+~lex 776968496e211ee6
+@1955a2764f0701f5 sql 1929 top:123
+/* Get access privileges of matching relations */
+SELECT n.nspname as "Schema",
+  c.relname as "Name",
+  CASE c.relkind WHEN 'r' THEN 'table' WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view' WHEN 'S' THEN 'sequence' WHEN 'f' THEN 'foreign table' WHEN 'p' THEN 'partitioned table' END as "Type",
+  CASE WHEN pg_catalog.array_length(c.relacl, 1) = 0 THEN '(none)' ELSE pg_catalog.array_to_string(c.relacl, E'\n') END AS "Access privileges",
+  pg_catalog.array_to_string(ARRAY(
+    SELECT attname || E':\n  ' || pg_catalog.array_to_string(attacl, E'\n  ')
+    FROM pg_catalog.pg_attribute a
+    WHERE attrelid = c.oid AND NOT attisdropped AND attacl IS NOT NULL
+  ), E'\n') AS "Column privileges",
+  pg_catalog.array_to_string(ARRAY(
+    SELECT polname
+    || CASE WHEN NOT polpermissive THEN
+       E' (RESTRICTIVE)'
+       ELSE '' END
+    || CASE WHEN polcmd != '*' THEN
+           E' (' || polcmd::pg_catalog.text || E'):'
+       ELSE E':'
+       END
+    || CASE WHEN polqual IS NOT NULL THEN
+           E'\n  (u): ' || pg_catalog.pg_get_expr(polqual, polrelid)
+       ELSE E''
+       END
+    || CASE WHEN polwithcheck IS NOT NULL THEN
+           E'\n  (c): ' || pg_catalog.pg_get_expr(polwithcheck, polrelid)
+       ELSE E''
+       END    || CASE WHEN polroles <> '{0}' THEN
+           E'\n  to: ' || pg_catalog.array_to_string(
+               ARRAY(
+                   SELECT rolname
+                   FROM pg_catalog.pg_roles
+                   WHERE oid = ANY (polroles)
+                   ORDER BY 1
+               ), E', ')
+       ELSE E''
+       END
+    FROM pg_catalog.pg_policy pol
+    WHERE polrelid = c.oid), E'\n')
+    AS "Policies"
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r','v','m','S','f','p')
+      AND n.nspname <> 'pg_catalog'
+      AND n.nspname <> 'information_schema'
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|50|1928
+~lex 0ace367b89bbf2c0
+@be75aba83c7b9772 sql 313 top:124
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(document)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|312
+~lex 859418867095c2be
+@54bdc41527f9afa6 sql 532 top:125
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186234';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex c2614e3d1793a0ea
+@94c33b08f0ec820a sql 634 top:126
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186234' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 45515d03c1d1e003
+@591d9645b4805659 sql 615 top:127
+/* Get indexes for this table */
+SELECT c2.relname, i.indisprimary, i.indisunique, i.indisclustered, i.indisvalid, pg_catalog.pg_get_indexdef(i.indexrelid, 0, true),
+  pg_catalog.pg_get_constraintdef(con.oid, true), contype, condeferrable, condeferred, i.indisreplident, c2.reltablespace, con.conperiod
+FROM pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_index i
+  LEFT JOIN pg_catalog.pg_constraint con ON (conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x'))
+WHERE c.oid = '186234' AND c.oid = i.indrelid AND i.indexrelid = c2.oid
+ORDER BY i.indisprimary DESC, c2.relname;
+=ok
+~by pg
+~stmts SELECT|33|614
+~lex 880d676ebc4d8bbf
+@e77b8e6348e8343b sql 306 top:128
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '186234' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex d5ceedf77cd4cfaa
+@fed7a163dbecaacb sql 403 top:129
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('186234')
+                     UNION ALL VALUES ('186234'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 6c640279cfe37ce1
+@2205f0d1a5ff4b92 sql 580 top:130
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '186234' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 08438458ec242252
+@139a6c314eb683fb sql 429 top:131
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '186234'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 7b81079828f8e641
+@52e771064b1e500f sql 1293 top:132
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='186234' and pg_catalog.pg_relation_is_publishable('186234')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '186234'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('186234')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '186234' OR pr.prrelid = pg_catalog.pg_partition_root('186234')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 018cd21847de2ca3
+@ac7d60c9d25fa2a3 sql 267 top:133
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '186234' OR pr.prrelid = pg_catalog.pg_partition_root('186234'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 9ab28fb434e7b13b
+@59832d142ecb5c47 sql 600 top:134
+/* Get triggers for this relation */
+SELECT t.tgname, pg_catalog.pg_get_triggerdef(t.oid, true), t.tgenabled, t.tgisinternal,
+  CASE WHEN t.tgparentid != 0 THEN
+    (SELECT u.tgrelid::pg_catalog.regclass
+     FROM pg_catalog.pg_trigger AS u,
+          pg_catalog.pg_partition_ancestors(t.tgrelid) WITH ORDINALITY AS a(relid, depth)
+     WHERE u.tgname = t.tgname AND u.tgrelid = a.relid
+           AND u.tgparentid = 0
+     ORDER BY a.depth LIMIT 1)
+  END AS parent
+FROM pg_catalog.pg_trigger t
+WHERE t.tgrelid = '186234' AND (NOT t.tgisinternal OR (t.tgisinternal AND t.tgenabled = 'D'))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|37|599
+~lex 617bb2c72b6e8641 fc584835612d0897
+@c8709382250caa26 sql 237 top:135
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '186234'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex d243f7b09f5b6070
+@56373386bc488e0a sql 350 top:136
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '186234'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 254260a97e611807
+@98f8d06af2571a73 sql 113 top:137
+SELECT * FROM pg_policies WHERE schemaname = 'regress_rls_schema' AND tablename = 'document' ORDER BY policyname;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex ce8ca55021e2f04d
+@ecc68ab45aecf223 sql 23 top:139
+SET row_security TO ON;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 7f6dabd4504a7359
+@a039940cc5d208b7 sql 57 top:140
+SELECT * FROM document WHERE f_leak(dtitle) ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 67de76d0e7b493da
+@57138990416d5bbe sql 79 top:143
+SELECT * FROM document NATURAL JOIN category WHERE f_leak(dtitle) ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 5451b6a1c46004e7
+@6873ef78aaf7caf1 sql 99 top:144
+SELECT * FROM document TABLESAMPLE BERNOULLI(50) REPEATABLE(0)
+  WHERE f_leak(dtitle) ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 06d86a9ca54b3a6d
+@d3f474b3fc0143d5 sql 87 top:145
+EXPLAIN (COSTS OFF)
+SELECT c.cid FROM category c LEFT JOIN document d ON c.cid = d.did;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 75ac6f9e14c00c92
+@24cf40e109a17fe5 sql 44 top:146
+SET SESSION AUTHORIZATION regress_rls_carol;
+=ok
+~by pg
+~stmts SET|0|43
+~lex f10648d84f98e8ae
+@403765f25e94ec74 sql 64 top:150
+EXPLAIN (COSTS OFF) SELECT * FROM document WHERE f_leak(dtitle);
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 82458b93f69c899d
+@3a1168af70332934 sql 86 top:151
+EXPLAIN (COSTS OFF) SELECT * FROM document NATURAL JOIN category WHERE f_leak(dtitle);
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex e1a99d59952b61b4
+@fc1500a2ddbedbc6 sql 43 top:152
+SET SESSION AUTHORIZATION regress_rls_dave;
+=ok
+~by pg
+~stmts SET|0|42
+~lex 0d080fea78dd5961
+@c64c3ba4d8b14741 sql 92 top:157
+INSERT INTO document VALUES (100, 44, 1, 'regress_rls_dave', 'testing sorting of policies');
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 290ecd0b2606afe2
+@e933908adc2243c2 sql 92 top:158
+INSERT INTO document VALUES (100, 55, 1, 'regress_rls_dave', 'testing sorting of policies');
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 767278bfc60ab80c
+@5d6b51aa83252b3b sql 41 top:159
+ALTER POLICY p1 ON document USING (true);
+=ok
+~by pg
+~stmts ALTER POLICY|0|40
+~lex a2b9db775d80b8dd
+@d65d748ad9cea016 sql 27 top:160
+DROP POLICY p1 ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|26
+~lex 72f05fca5f4e4ae5
+@896cdb9c6c899845 sql 59 top:162
+ALTER POLICY p1 ON document USING (dauthor = current_user);
+=ok
+~by pg
+~stmts ALTER POLICY|0|58
+~lex 7cf2868957cf5eeb
+@ac098955414cf691 sql 79 top:165
+SELECT * FROM document NATURAL JOIN category WHERE f_leak(dtitle) ORDER by did;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 5451b6a1c46004e7
+@b3ea0700f55d94e3 sql 203 top:172
+CREATE POLICY p2 ON category
+    USING (CASE WHEN current_user = 'regress_rls_bob' THEN cid IN (11, 33)
+           WHEN current_user = 'regress_rls_carol' THEN cid IN (22, 44)
+           ELSE false END);
+=ok
+~by pg
+~stmts CREATE POLICY|0|202
+~lex 68b1a962b1782ced
+@693ac82adf27b61a sql 47 top:173
+ALTER TABLE category ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex f048d76ff7015322
+@6b5f03fa0496ed49 sql 91 top:175
+SELECT * FROM document d FULL OUTER JOIN category c on d.cid = c.cid ORDER BY d.did, c.cid;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 62a26761e7c47ae0
+@c2fc6fffd2343505 sql 36 top:176
+DELETE FROM category WHERE cid = 33;
+=ok
+~by pg
+~stmts DELETE|0|35
+~lex e9a0b1e7404cb072
+@f8305ef9175cc82f sql 109 nested:177
+SELECT 1 FROM ONLY "regress_rls_schema"."category" x WHERE "cid" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 1447ebfc710ecc67
+@16f1d5ccb1a21b01 sql 109 nested:178
+SELECT 1 FROM ONLY "regress_rls_schema"."document" x WHERE $1 OPERATOR(pg_catalog.=) "cid" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex da451dffe686c804
+@dbcce3d5236dbd05 sql 62 top:181
+INSERT INTO document VALUES (11, 33, 1, current_user, 'hoge');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex b5562cc9777f3ab5
+@2b299063de167e21 sql 76 top:183
+INSERT INTO document VALUES (8, 44, 1, 'regress_rls_bob', 'my third manga');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 9a2a920329b06740
+@76dbea88f17445d3 sql 37 top:184
+SELECT * FROM document WHERE did = 8;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 65130e464f7dcae8
+@e0fc112835240a1a sql 78 top:185
+INSERT INTO document VALUES (8, 44, 1, 'regress_rls_carol', 'my third manga');
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 600090d33141e63d
+@ce4ceaaeddc3c838 sql 73 top:186
+UPDATE document SET did = 8, dauthor = 'regress_rls_carol' WHERE did = 5;
+=ok
+~by pg
+~stmts UPDATE|0|72
+~lex 58babea15a1dc8cb
+@fa71d16c4883cb8f sql 23 top:189
+SELECT * FROM document;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6618a7f62fbf1cc4
+@7d0da7b431f97987 sql 23 top:190
+SELECT * FROM category;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 027c158e38d49008
+@42859975dc44bb5e sql 24 top:192
+SET row_security TO OFF;
+=ok
+~by pg
+~stmts SET|0|23
+~lex 5e7521abef9f4d57
+@c79304b38d2b0e4a sql 50 top:195
+SET SESSION AUTHORIZATION regress_rls_exempt_user;
+=ok
+~by pg
+~stmts SET|0|49
+~lex 6042ddd21b0c0fa0
+@9125680df0716407 sql 73 top:209
+CREATE TABLE t1 (id int not null primary key, a int, junk1 text, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 35c095590e8ddd2f
+@bbbfdfb41c2d728e sql 33 top:210
+ALTER TABLE t1 DROP COLUMN junk1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|32
+~lex abda0f547e3b9f18
+@04fca29ad0d10bd1 sql 26 top:211
+GRANT ALL ON t1 TO public;
+=ok
+~by pg
+~stmts GRANT|0|25
+~lex 7c8955a7a932775d
+@bc80c57cfa9d6a6c sql 25 top:212
+COPY t1 FROM stdin WITH ;
+=ok
+~by pg
+~stmts COPY|0|24
+~lex d8c0f3192ef36f3e
+@843958d4de237c82 sql 40 top:213
+CREATE TABLE t2 (c float) INHERITS (t1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex dfc9e726a1f59b0e
+@d179cb84a45ed22c sql 26 top:214
+GRANT ALL ON t2 TO public;
+=ok
+~by pg
+~stmts GRANT|0|25
+~lex 5582505c68c30377
+@131987a60f2b179b sql 19 top:215
+COPY t2 FROM stdin;
+=ok
+~by pg
+~stmts COPY|0|18
+~lex bcffc532ca3d5dd2
+@7d7bee03b622c33a sql 69 top:216
+CREATE TABLE t3 (id int not null primary key, c text, b text, a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 1e6bc669657f05e2
+@b95a68daf019621a sql 26 top:217
+ALTER TABLE t3 INHERIT t1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|25
+~lex a778e37a127f3c11
+@4f99376246356795 sql 26 top:218
+GRANT ALL ON t3 TO public;
+=ok
+~by pg
+~stmts GRANT|0|25
+~lex b1c145b4a6e4a7e9
+@82bb7a3faac1db0c sql 30 top:219
+COPY t3(id, a,b,c) FROM stdin;
+=ok
+~by pg
+~stmts COPY|0|29
+~lex 71f03f8334a4b899
+@8a1bf59e67d81296 sql 59 top:220
+CREATE POLICY p1 ON t1 FOR ALL TO PUBLIC USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|58
+~lex 7aaefae9ea462f58
+@9db6f11abfe42aea sql 59 top:221
+CREATE POLICY p2 ON t2 FOR ALL TO PUBLIC USING (a % 2 = 1);
+=ok
+~by pg
+~stmts CREATE POLICY|0|58
+~lex 9d4f943e9b3f7f53
+@20eed1642dbc9d61 sql 41 top:222
+ALTER TABLE t1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex b0245371eb83852a
+@35628b615944e8a2 sql 41 top:223
+ALTER TABLE t2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 72ccf8a37daa4f46
+@33fb9237a77c8a29 sql 17 top:225
+SELECT * FROM t1;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex cfbd86a3b9934a70
+@5c4ce93d23481fcb sql 37 top:226
+EXPLAIN (COSTS OFF) SELECT * FROM t1;
+=ok
+~by pg
+~stmts EXPLAIN|0|36
+~lex 22ef020d9beda62b
+@4c85e6904078b485 sql 33 top:227
+SELECT * FROM t1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex eace02c6ecfdab29
+@13193d8075dd52ed sql 53 top:228
+EXPLAIN (COSTS OFF) SELECT * FROM t1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex f98b791e4b2d33c9
+@9214205d6a402b95 sql 37 top:229
+SELECT tableoid::regclass, * FROM t1;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 8da98ffd323c57fe
+@afefb6b526d19e6d sql 41 top:230
+EXPLAIN (COSTS OFF) SELECT *, t1 FROM t1;
+=ok
+~by pg
+~stmts EXPLAIN|0|40
+~lex e6aaa3dde33f673e
+@32614fcf02f86c2a sql 21 top:231
+SELECT *, t1 FROM t1;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 9a5a058f1428f3b4
+@237dc1a94a12a8f8 sql 27 top:233
+SELECT * FROM t1 FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex f5a5fd2d5b719d30
+@61264190c0fadd37 sql 47 top:234
+EXPLAIN (COSTS OFF) SELECT * FROM t1 FOR SHARE;
+=ok
+~by pg
+~stmts EXPLAIN|0|46
+~lex 049b1fad4590dc0f
+@effb63d10e1fc13a sql 43 top:235
+SELECT * FROM t1 WHERE f_leak(b) FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 4d87edbaa3a27662
+@172a8d74f85291a8 sql 63 top:236
+EXPLAIN (COSTS OFF) SELECT * FROM t1 WHERE f_leak(b) FOR SHARE;
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex 71c3e2f9a1e88b74
+@cfb57f5a2d3f8f63 sql 90 top:237
+SELECT a, b, tableoid::regclass FROM t2 UNION ALL SELECT a, b, tableoid::regclass FROM t3;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 87fbb419776215b2
+@10af9259933c521b sql 110 top:238
+EXPLAIN (COSTS OFF) SELECT a, b, tableoid::regclass FROM t2 UNION ALL SELECT a, b, tableoid::regclass FROM t3;
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 282b593b89e2375e
+@dd7d732c3348b081 sql 171 top:248
+CREATE TABLE part_document (
+    did         int,
+    cid         int,
+    dlevel      int not null,
+    dauthor     name,
+    dtitle      text
+) PARTITION BY RANGE (cid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|170
+~lex 34d48dd2c8d6d9e3
+@b11c628b73de3997 sql 37 top:249
+GRANT ALL ON part_document TO public;
+=ok
+~by pg
+~stmts GRANT|0|36
+~lex ab48d8b697ff6f47
+@5edbe30ae1d2b439 sql 91 top:250
+CREATE TABLE part_document_fiction PARTITION OF part_document FOR VALUES FROM (11) to (12);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 45bab89918385e8e
+@7e89826c1659756b sql 90 top:251
+CREATE TABLE part_document_satire PARTITION OF part_document FOR VALUES FROM (55) to (56);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex b53f489311277215
+@c382bba858e83978 sql 95 top:252
+CREATE TABLE part_document_nonfiction PARTITION OF part_document FOR VALUES FROM (99) to (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|94
+~lex 4b70627ff4dd5c23
+@80517887d43f5861 sql 45 top:253
+GRANT ALL ON part_document_fiction TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex 33b0f3555f6175a0
+@010ce22e9e591cde sql 44 top:254
+GRANT ALL ON part_document_satire TO public;
+=ok
+~by pg
+~stmts GRANT|0|43
+~lex 9c46f123cda43d31
+@84bae725171f9177 sql 48 top:255
+GRANT ALL ON part_document_nonfiction TO public;
+=ok
+~by pg
+~stmts GRANT|0|47
+~lex 27ce0e35241ddd65
+@a67c6b5a7b3c5d92 sql 618 top:256
+INSERT INTO part_document VALUES
+    ( 1, 11, 1, 'regress_rls_bob', 'my first novel'),
+    ( 2, 11, 2, 'regress_rls_bob', 'my second novel'),
+    ( 3, 99, 2, 'regress_rls_bob', 'my science textbook'),
+    ( 4, 55, 1, 'regress_rls_bob', 'my first satire'),
+    ( 5, 99, 2, 'regress_rls_bob', 'my history book'),
+    ( 6, 11, 1, 'regress_rls_carol', 'great science fiction'),
+    ( 7, 99, 2, 'regress_rls_carol', 'great technology book'),
+    ( 8, 55, 2, 'regress_rls_carol', 'great satire'),
+    ( 9, 11, 1, 'regress_rls_dave', 'awesome science fiction'),
+    (10, 99, 2, 'regress_rls_dave', 'awesome technology book');
+=ok
+~by pg
+~stmts INSERT|0|617
+~lex 6c3e93620d2dd6e3
+@2aae7de8df8fea48 sql 52 top:257
+ALTER TABLE part_document ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 60b318fd4da9c6cb
+@ba0831c1d54c2545 sql 128 top:258
+CREATE POLICY pp1 ON part_document AS PERMISSIVE
+    USING (dlevel <= (SELECT seclv FROM uaccount WHERE pguser = current_user));
+=ok
+~by pg
+~stmts CREATE POLICY|0|127
+~lex 215ae6fa5ba9648f
+@7027edb2609c782a sql 92 top:259
+CREATE POLICY pp1r ON part_document AS RESTRICTIVE TO regress_rls_dave
+    USING (cid < 55);
+=ok
+~by pg
+~stmts CREATE POLICY|0|91
+~lex 2b2eef6a711676ae
+@859105b967e9546d sql 318 top:260
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(part_document)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|317
+~lex a06b25ce38dd994a
+@aa9e73fb395e699d sql 648 top:261
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '186587';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 5147df7fa3700a11
+@ac94393efe25730b sql 786 top:262
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '186587' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 52237b3e514be439
+@28bd0e6b8d9483fd sql 112 top:263
+/* Get partitioning information for this table */
+SELECT pg_catalog.pg_get_partkeydef('186587'::pg_catalog.oid);
+=ok
+~by pg
+~stmts SELECT|50|111
+~lex 9f93ae120f4a4d99
+@cf3c6c32b1271745 sql 415 top:264
+/* Get foreign key constraints for this table */
+SELECT conrelid = '186587'::pg_catalog.regclass AS sametable,
+       conname,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef,
+       conrelid::pg_catalog.regclass AS ontable
+  FROM pg_catalog.pg_constraint,
+       pg_catalog.pg_partition_ancestors('186587')
+ WHERE conrelid = relid AND contype = 'f' AND conparentid = 0
+ORDER BY sametable DESC, conname;
+=ok
+~by pg
+~stmts SELECT|49|414
+~lex 42b205e283064ddf
+@23728de0e7bd937d sql 403 top:265
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('186587')
+                     UNION ALL VALUES ('186587'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex 5d95d7fb42ea63cf
+@464b08f14a5a4e42 sql 580 top:266
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '186587' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 7d12d6bdc4467854
+@1338ebce4bb3c3cd sql 429 top:267
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '186587'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 94ffeb8fdf4bc4a4
+@e40301a05ffd7997 sql 1293 top:268
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='186587' and pg_catalog.pg_relation_is_publishable('186587')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '186587'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('186587')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '186587' OR pr.prrelid = pg_catalog.pg_partition_root('186587')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 680b33640091a322
+@1bc1a9dcfbd3024f sql 267 top:269
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '186587' OR pr.prrelid = pg_catalog.pg_partition_root('186587'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 261102008c296a06
+@51ebff5011a0aa4c sql 357 top:270
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '186587'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 6751861f22969513
+@57071e03f8aad81c sql 237 top:271
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '186587'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 013332af75660060
+@79e1af5d38b7b6f3 sql 350 top:272
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '186587'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 1dca9dad20270b1b
+@b4d7b68d17b7e39b sql 123 top:273
+SELECT * FROM pg_policies WHERE schemaname = 'regress_rls_schema' AND tablename like '%part_document%' ORDER BY policyname;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 6fb867de477e5974
+@1a9f039b3d596604 sql 62 top:276
+SELECT * FROM part_document WHERE f_leak(dtitle) ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 706908557fad95ef
+@bb9381e90a6c2a4a sql 50 top:277
+COPY part_document TO stdout WITH (DELIMITER ',');
+=ok
+~by pg
+~stmts COPY|0|49
+~lex ba62c12e59464154
+@00bd90e11e491c10 sql 69 top:278
+EXPLAIN (COSTS OFF) SELECT * FROM part_document WHERE f_leak(dtitle);
+=ok
+~by pg
+~stmts EXPLAIN|0|68
+~lex 686355d45b48d0e8
+@f1ea65381e49180e sql 81 top:287
+INSERT INTO part_document VALUES (100, 11, 5, 'regress_rls_dave', 'testing pp1');
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 1e420bf13b68f260
+@191eff7abd4a31d8 sql 82 top:288
+INSERT INTO part_document VALUES (100, 99, 1, 'regress_rls_dave', 'testing pp1r');
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 54332958b490bef4
+@22d3d078772ad639 sql 97 top:289
+INSERT INTO part_document VALUES (100, 55, 1, 'regress_rls_dave', 'testing RLS with partitions');
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex 2f20bea087c97268
+@bad3954048e00011 sql 104 top:290
+INSERT INTO part_document_satire VALUES (100, 55, 1, 'regress_rls_dave', 'testing RLS with partitions');
+=ok
+~by pg
+~stmts INSERT|0|103
+~lex f53d3b67ca48d1b5
+@b6fa2d60f86393bb sql 69 top:292
+SELECT * FROM part_document_satire WHERE f_leak(dtitle) ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 4df0e4e858bdc23c
+@7b760200a7845c72 sql 59 top:294
+ALTER TABLE part_document_satire ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|58
+~lex 3b0021215ee2f5db
+@3351c7800acd7c77 sql 78 top:295
+CREATE POLICY pp3 ON part_document_satire AS RESTRICTIVE
+    USING (cid < 55);
+=ok
+~by pg
+~stmts CREATE POLICY|0|77
+~lex 725e23b81a4ae630
+@e3d58fb0967d7283 sql 104 top:297
+INSERT INTO part_document_satire VALUES (101, 55, 1, 'regress_rls_dave', 'testing RLS with partitions');
+=ok
+~by pg
+~stmts INSERT|0|103
+~lex f5ca1529278f31a0
+@3f81ad25c754b052 sql 47 top:304
+ALTER POLICY pp1 ON part_document USING (true);
+=ok
+~by pg
+~stmts ALTER POLICY|0|46
+~lex 62d9fcf9f69a72b5
+@4a1f0e568afd2b7e sql 33 top:305
+DROP POLICY pp1 ON part_document;
+=ok
+~by pg
+~stmts DROP POLICY|0|32
+~lex 24e50000a838f6fe
+@ff39c4ec9aaef4b7 sql 65 top:307
+ALTER POLICY pp1 ON part_document USING (dauthor = current_user);
+=ok
+~by pg
+~stmts ALTER POLICY|0|64
+~lex b84d9180fcdf96a2
+@785c076ddbdce858 sql 41 top:315
+SELECT * FROM part_document ORDER BY did;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 4634ba8713cfcef5
+@92cdb8caf0727c15 sql 48 top:316
+SELECT * FROM part_document_satire ORDER by did;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 0d7c74879efa4653
+@76b9bde6f51a3afc sql 41 top:323
+SELECT * FROM part_document ORDER by did;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 4634ba8713cfcef5
+@c46f56076a758874 sql 129 top:331
+CREATE POLICY pp3 ON part_document AS RESTRICTIVE
+    USING ((SELECT dlevel <= seclv FROM uaccount WHERE pguser = current_user));
+=ok
+~by pg
+~stmts CREATE POLICY|0|128
+~lex 308c7a9f732a5340
+@cd2d562a292eca5e sql 82 top:333
+INSERT INTO part_document VALUES (100, 11, 5, 'regress_rls_carol', 'testing pp3');
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 536b338fc8217bdb
+@ea1c593c9db2573a sql 45 top:336
+CREATE TABLE dependee (x integer, y integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 6e8a88b169a532b4
+@96924792dc932386 sql 46 top:337
+CREATE TABLE dependent (x integer, y integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex b49648829527b453
+@1fd1bda91c415d15 sql 111 top:338
+CREATE POLICY d1 ON dependent FOR ALL
+    TO PUBLIC
+    USING (x = (SELECT d.x FROM dependee d WHERE d.y = y));
+=ok
+~by pg
+~stmts CREATE POLICY|0|110
+~lex cc9f859891acaf2d
+@e9b4b2572150a845 sql 20 top:339
+DROP TABLE dependee;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 1bdaa4c1d1f427d0
+@0dbe2831c178bb4c sql 28 top:340
+DROP TABLE dependee CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex e6ca01ce8a6e0259
+@9be6dd03bc2ac5cc sql 44 top:341
+EXPLAIN (COSTS OFF) SELECT * FROM dependent;
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex cb10628f4d61847b
+@d8456d6d591ae0ba sql 41 top:343
+CREATE TABLE rec1 (x integer, y integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 248136a0c9516222
+@7e21c2864a9662ba sql 76 top:344
+CREATE POLICY r1 ON rec1 USING (x = (SELECT r.x FROM rec1 r WHERE y = r.y));
+=ok
+~by pg
+~stmts CREATE POLICY|0|75
+~lex 4d2e8114a30e8432
+@0ff0b887800b061a sql 43 top:345
+ALTER TABLE rec1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 801cb62da8577fc3
+@1ce588976b01bf81 sql 19 top:347
+SELECT * FROM rec1;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 98357364107d6b42
+@8b50a73d2b05fdad sql 41 top:349
+CREATE TABLE rec2 (a integer, b integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 4336f37dad2ed1a0
+@ae74048bb6c1c8cb sql 69 top:350
+ALTER POLICY r1 ON rec1 USING (x = (SELECT a FROM rec2 WHERE b = y));
+=ok
+~by pg
+~stmts ALTER POLICY|0|68
+~lex 1a171a59f23653df
+@205847f8115deb51 sql 70 top:351
+CREATE POLICY r2 ON rec2 USING (a = (SELECT x FROM rec1 WHERE y = b));
+=ok
+~by pg
+~stmts CREATE POLICY|0|69
+~lex 6f296d3123aaba7b
+@5cce2bc33f277e82 sql 43 top:352
+ALTER TABLE rec2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex c14b20ebfd6f447c
+@8ea20ae2bb8e3cd2 sql 40 top:356
+CREATE VIEW rec1v AS SELECT * FROM rec1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|39
+~lex 50ec6ccbe14c8148
+@1019989b35a918ec sql 40 top:357
+CREATE VIEW rec2v AS SELECT * FROM rec2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|39
+~lex 05fa951746be38dd
+@880aa40c32c373ab sql 70 top:359
+ALTER POLICY r1 ON rec1 USING (x = (SELECT a FROM rec2v WHERE b = y));
+=ok
+~by pg
+~stmts ALTER POLICY|0|69
+~lex d54afeec971d5a27
+@6fb4f42e4282e22d sql 70 top:360
+ALTER POLICY r2 ON rec2 USING (a = (SELECT x FROM rec1v WHERE y = b));
+=ok
+~by pg
+~stmts ALTER POLICY|0|69
+~lex 2574e1a46a058047
+@c4af9302a37fb9f5 sql 31 top:364
+DROP VIEW rec1v, rec2v CASCADE;
+=ok
+~by pg
+~stmts DROP VIEW|0|30
+~lex 887c363ac8edce32
+@a8ad796c13c9d5de sql 64 top:365
+CREATE VIEW rec1v WITH (security_barrier) AS SELECT * FROM rec1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|63
+~lex cb8146be84bffb1d
+@bb7a157a6b600d52 sql 64 top:366
+CREATE VIEW rec2v WITH (security_barrier) AS SELECT * FROM rec2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|63
+~lex f917e8e87f92f365
+@b373084666640fd0 sql 71 top:368
+CREATE POLICY r1 ON rec1 USING (x = (SELECT a FROM rec2v WHERE b = y));
+=ok
+~by pg
+~stmts CREATE POLICY|0|70
+~lex 3dd882963f6d82a2
+@debd6375e576b35d sql 71 top:369
+CREATE POLICY r2 ON rec2 USING (a = (SELECT x FROM rec1v WHERE y = b));
+=ok
+~by pg
+~stmts CREATE POLICY|0|70
+~lex dc154bda7327ff3d
+@e73134551295cd97 sql 32 top:373
+CREATE TABLE s1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 25765e7f6ef21a91
+@1bb454a542b4642f sql 83 top:374
+INSERT INTO s1 (SELECT x, public.fipshash(x::text) FROM generate_series(-10,10) x);
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex fea0ed98b1dee1e9
+@e423280d508f14b0 sql 32 top:375
+CREATE TABLE s2 (x int, y text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 82ef261e06581360
+@ef44ce5316b3eabc sql 81 top:376
+INSERT INTO s2 (SELECT x, public.fipshash(x::text) FROM generate_series(-6,6) x);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex cbc0222489de9a4d
+@7806784efccb779b sql 42 top:377
+GRANT SELECT ON s1, s2 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|41
+~lex 6af038611631869a
+@66fbeff13824d060 sql 75 top:378
+CREATE POLICY p1 ON s1 USING (a in (select x from s2 where y like '%2f%'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|74
+~lex 85008a8ced5a9772
+@3556771f14110756 sql 75 top:379
+CREATE POLICY p2 ON s2 USING (x in (select a from s1 where b like '%22%'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|74
+~lex fe5b0deef38a6af5
+@813eb6dfc1c6da68 sql 70 top:380
+CREATE POLICY p3 ON s1 FOR INSERT WITH CHECK (a = (SELECT a FROM s1));
+=ok
+~by pg
+~stmts CREATE POLICY|0|69
+~lex 0199c8ee5094f979
+@89e411ad1e1fb69d sql 41 top:381
+ALTER TABLE s1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 453b1759ce9ea67c
+@6056c8e71822b4d2 sql 41 top:382
+ALTER TABLE s2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex e7c0dbabe36e9f2f
+@356b0a52ec8c13c5 sql 55 top:384
+CREATE VIEW v2 AS SELECT * FROM s2 WHERE y like '%af%';
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex f2c956f66a4bbf88
+@7d3edcec517cba71 sql 33 top:385
+SELECT * FROM s1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 0cb4e5633054f189
+@a16cffb7f164ce0d sql 33 top:386
+INSERT INTO s1 VALUES (1, 'foo');
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex ae2ad79ac84fbb1c
+@176ab6f5abf9b977 sql 21 top:388
+DROP POLICY p3 on s1;
+=ok
+~by pg
+~stmts DROP POLICY|0|20
+~lex 5e4969b143b969f4
+@e39d2548829e6f16 sql 40 top:389
+ALTER POLICY p2 ON s2 USING (x % 2 = 0);
+=ok
+~by pg
+~stmts ALTER POLICY|0|39
+~lex bcbdb4de21d58fb2
+@70cf75ffab14c9fe sql 58 top:392
+EXPLAIN (COSTS OFF) SELECT * FROM only s1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex 1e018a2793ebbec3
+@eaa8bcb777ceeab9 sql 54 top:394
+ALTER POLICY p1 ON s1 USING (a in (select x from v2));
+=ok
+~by pg
+~stmts ALTER POLICY|0|53
+~lex 64767f5b965bc640
+@2d561ab9cb79e4e6 sql 53 top:397
+EXPLAIN (COSTS OFF) SELECT * FROM s1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 36f93aaa198cc6fc
+@2b57a75a04caa778 sql 68 top:398
+SELECT (SELECT x FROM s1 LIMIT 1) xx, * FROM s2 WHERE y like '%28%';
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex fb00e00fd7c5e482
+@6516c151dfeafef5 sql 88 top:399
+EXPLAIN (COSTS OFF) SELECT (SELECT x FROM s1 LIMIT 1) xx, * FROM s2 WHERE y like '%28%';
+=ok
+~by pg
+~stmts EXPLAIN|0|87
+~lex 0752a6bec084bac0
+@806e7a88dba306b5 sql 74 top:401
+ALTER POLICY p2 ON s2 USING (x in (select a from s1 where b like '%d2%'));
+=ok
+~by pg
+~stmts ALTER POLICY|0|73
+~lex f47c165bd27deb49
+@196f29ceddb3d581 sql 50 top:404
+PREPARE p1(int) AS SELECT * FROM t1 WHERE a <= $1;
+=ok
+~by pg
+~stmts PREPARE|0|49
+~lex 3bb8117401fd58ed
+@0732b2eb1099c33b sql 14 top:405
+EXECUTE p1(2);
+=ok
+~by pg
+~stmts EXECUTE|0|13
+~lex eca9799d72172636
+@9a851d22460a176a sql 34 top:406
+EXPLAIN (COSTS OFF) EXECUTE p1(2);
+=ok
+~by pg
+~stmts EXPLAIN|0|33
+~lex d56115e6278cf5a1
+@cdd4db62d246a864 sql 49 top:413
+PREPARE p2(int) AS SELECT * FROM t1 WHERE a = $1;
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 94c4314ac65c6d8e
+@5f44de98cfca1ef2 sql 14 top:414
+EXECUTE p2(2);
+=ok
+~by pg
+~stmts EXECUTE|0|13
+~lex 63ca7e583c6908e0
+@39312a05366b193f sql 34 top:415
+EXPLAIN (COSTS OFF) EXECUTE p2(2);
+=ok
+~by pg
+~stmts EXPLAIN|0|33
+~lex ba192febf7541265
+@60daa111f57d1db6 sql 61 top:421
+EXPLAIN (COSTS OFF) UPDATE t1 SET b = b || b WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 89c7b84bb885deb8
+@76e6445ccb9408a5 sql 41 top:422
+UPDATE t1 SET b = b || b WHERE f_leak(b);
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex 8a172ab66d3d70c4
+@8c7da5a218dbce8f sql 72 top:423
+EXPLAIN (COSTS OFF) UPDATE only t1 SET b = b || '_updt' WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 73f1bfded4bcf1f7
+@dd7aef399b97785a sql 52 top:424
+UPDATE only t1 SET b = b || '_updt' WHERE f_leak(b);
+=ok
+~by pg
+~stmts UPDATE|0|51
+~lex 8f386f26e702fb04
+@82610400e20f3d73 sql 77 top:425
+UPDATE only t1 SET b = b WHERE f_leak(b) RETURNING tableoid::regclass, *, t1;
+=ok
+~by pg
+~stmts UPDATE|0|76
+~lex 512557490ebdbda6
+@eca0ba0bc36ea7be sql 48 top:426
+UPDATE t1 SET b = b WHERE f_leak(b) RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex 92d67071ceddd7af
+@4a3c0a26f96969dd sql 72 top:427
+UPDATE t1 SET b = b WHERE f_leak(b) RETURNING tableoid::regclass, *, t1;
+=ok
+~by pg
+~stmts UPDATE|0|71
+~lex 2957cd5598d96f26
+@07598b801aaf6f83 sql 111 top:428
+EXPLAIN (COSTS OFF) UPDATE t2 SET b=t2.b FROM t3
+WHERE t2.a = 3 and t3.a = 2 AND f_leak(t2.b) AND f_leak(t3.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 087736833b9c503a
+@30cc4cc23e0a0813 sql 91 top:429
+UPDATE t2 SET b=t2.b FROM t3
+WHERE t2.a = 3 and t3.a = 2 AND f_leak(t2.b) AND f_leak(t3.b);
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex c98beaa295daec18
+@64819e7cd36393e7 sql 111 top:430
+EXPLAIN (COSTS OFF) UPDATE t1 SET b=t1.b FROM t2
+WHERE t1.a = 3 and t2.a = 3 AND f_leak(t1.b) AND f_leak(t2.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex b3cc16deca897ad1
+@17f28336b44cf8d7 sql 91 top:431
+UPDATE t1 SET b=t1.b FROM t2
+WHERE t1.a = 3 and t2.a = 3 AND f_leak(t1.b) AND f_leak(t2.b);
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex 47452d0a431932ca
+@b74dc09888234f8b sql 111 top:432
+EXPLAIN (COSTS OFF) UPDATE t2 SET b=t2.b FROM t1
+WHERE t1.a = 3 and t2.a = 3 AND f_leak(t1.b) AND f_leak(t2.b);
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 83277598771b73d1
+@510f1ffb1633f75c sql 91 top:433
+UPDATE t2 SET b=t2.b FROM t1
+WHERE t1.a = 3 and t2.a = 3 AND f_leak(t1.b) AND f_leak(t2.b);
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex 54844dd877679ceb
+@e7d23ea5157291cf sql 182 top:434
+EXPLAIN (COSTS OFF) UPDATE t2 t2_1 SET b = t2_2.b FROM t2 t2_2
+WHERE t2_1.a = 3 AND t2_2.a = t2_1.a AND t2_2.b = t2_1.b
+AND f_leak(t2_1.b) AND f_leak(t2_2.b) RETURNING *, t2_1, t2_2;
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex f2a5f5269643b719
+@1092cc831da6d33b sql 162 top:435
+UPDATE t2 t2_1 SET b = t2_2.b FROM t2 t2_2
+WHERE t2_1.a = 3 AND t2_2.a = t2_1.a AND t2_2.b = t2_1.b
+AND f_leak(t2_1.b) AND f_leak(t2_2.b) RETURNING *, t2_1, t2_2;
+=ok
+~by pg
+~stmts UPDATE|0|161
+~lex 1387b94d94c101d8
+@2649f89590980a16 sql 182 top:436
+EXPLAIN (COSTS OFF) UPDATE t1 t1_1 SET b = t1_2.b FROM t1 t1_2
+WHERE t1_1.a = 4 AND t1_2.a = t1_1.a AND t1_2.b = t1_1.b
+AND f_leak(t1_1.b) AND f_leak(t1_2.b) RETURNING *, t1_1, t1_2;
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex f8b92ce5075d485a
+@f9382b4df752501e sql 162 top:437
+UPDATE t1 t1_1 SET b = t1_2.b FROM t1 t1_2
+WHERE t1_1.a = 4 AND t1_2.a = t1_1.a AND t1_2.b = t1_1.b
+AND f_leak(t1_1.b) AND f_leak(t1_2.b) RETURNING *, t1_1, t1_2;
+=ok
+~by pg
+~stmts UPDATE|0|161
+~lex 96de70851d7b3bd2
+@152bdc0b853feea2 sql 30 top:440
+SELECT * FROM t1 ORDER BY a,b;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 69977df631edcd78
+@928a9c75dc418b26 sql 56 top:443
+EXPLAIN (COSTS OFF) DELETE FROM only t1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 3f022bdd57d9c3c2
+@827665bdf66c24c7 sql 51 top:444
+EXPLAIN (COSTS OFF) DELETE FROM t1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|50
+~lex 2fba14475cfdb378
+@b639b5ab1e8a7eac sql 72 top:445
+DELETE FROM only t1 WHERE f_leak(b) RETURNING tableoid::regclass, *, t1;
+=ok
+~by pg
+~stmts DELETE|0|71
+~lex 9033f53867f00fd4
+@ca1d87ef7212a8bb sql 67 top:446
+DELETE FROM t1 WHERE f_leak(b) RETURNING tableoid::regclass, *, t1;
+=ok
+~by pg
+~stmts DELETE|0|66
+~lex fec2f5113f6af33c
+@8fcffc9037590ecf sql 32 top:448
+CREATE TABLE b1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 0b60246613e181fb
+@61346a78752a70ce sql 83 top:449
+INSERT INTO b1 (SELECT x, public.fipshash(x::text) FROM generate_series(-10,10) x);
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex b4cdb907b953e280
+@3501bfd52efc861b sql 41 top:450
+CREATE POLICY p1 ON b1 USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|40
+~lex 12bf903f66a64b27
+@057e6859ac027a24 sql 41 top:451
+ALTER TABLE b1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 9759af278cae16af
+@b15aa41f4f4b57c9 sql 35 top:452
+GRANT ALL ON b1 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|34
+~lex 4db6958391051789
+@dfc9d26ec42f7d69 sql 90 top:454
+CREATE VIEW bv1 WITH (security_barrier) AS SELECT * FROM b1 WHERE a > 0 WITH CHECK OPTION;
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex 7bd81653af56149a
+@62c58d2d5a74fbdf sql 38 top:455
+GRANT ALL ON bv1 TO regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT|0|37
+~lex b38139f25f86e329
+@43f82db4b4ccb2c3 sql 54 top:457
+EXPLAIN (COSTS OFF) SELECT * FROM bv1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|53
+~lex 811b5c26dd168ab4
+@e4a328d560d9df11 sql 34 top:458
+SELECT * FROM bv1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 31e0c427bd3ff8f0
+@25847124b656278b sql 35 top:459
+INSERT INTO bv1 VALUES (-1, 'xxx');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 47d78957c5c90121
+@0c6cb03821a0f329 sql 35 top:460
+INSERT INTO bv1 VALUES (11, 'xxx');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 8d8512a27a8a0b7e
+@089b7086e68a89a8 sql 35 top:461
+INSERT INTO bv1 VALUES (12, 'xxx');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 0d9731dfd688370e
+@23a1b8f677ba2233 sql 71 top:462
+EXPLAIN (COSTS OFF) UPDATE bv1 SET b = 'yyy' WHERE a = 4 AND f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex 1a1775236e239d47
+@fe14c27d193be4a8 sql 51 top:463
+UPDATE bv1 SET b = 'yyy' WHERE a = 4 AND f_leak(b);
+=ok
+~by pg
+~stmts UPDATE|0|50
+~lex 0aa538ec81f7cf58
+@a8ce526cd2e9e9fb sql 62 top:464
+EXPLAIN (COSTS OFF) DELETE FROM bv1 WHERE a = 6 AND f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|61
+~lex be7bf6182a25b699
+@1d094d604aa56431 sql 42 top:465
+DELETE FROM bv1 WHERE a = 6 AND f_leak(b);
+=ok
+~by pg
+~stmts DELETE|0|41
+~lex c81c0598b90925d7
+@624d85a73c31c766 sql 17 top:467
+SELECT * FROM b1;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex a0b7c87225ccbb4c
+@e42091b65a4dd911 sql 28 top:470
+DROP POLICY p1r ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|27
+~lex 8ce1921857e7305e
+@aed018fbee6f4581 sql 53 top:471
+CREATE POLICY p1 ON document FOR SELECT USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|52
+~lex 31df6152347e46e3
+@4c603d4bdf9c5d98 sql 76 top:472
+CREATE POLICY p2 ON document FOR INSERT WITH CHECK (dauthor = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|75
+~lex 91271ec47f3a1562
+@f29cfaade5b7200e sql 143 top:473
+CREATE POLICY p3 ON document FOR UPDATE
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'))
+  WITH CHECK (dauthor = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|142
+~lex 33e1784d303250c0
+@3463f99abe13a677 sql 37 top:475
+SELECT * FROM document WHERE did = 2;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 036f045f5f9f627e
+@10868f540e2193cd sql 213 top:476
+INSERT INTO document VALUES (2, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_carol', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle, dauthor = EXCLUDED.dauthor;
+=ok
+~by pg
+~stmts INSERT|0|212
+~lex b287623b0baff817
+@690199a00b402b79 sql 83 top:477
+INSERT INTO document VALUES (33, 22, 1, 'regress_rls_bob', 'okay science fiction');
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex 0cadac3a6ec9171f
+@61a1eb03f9dbd396 sql 218 top:478
+INSERT INTO document VALUES (33, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'Some novel, replaces sci-fi') -- takes UPDATE path
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle;
+=ok
+~by pg
+~stmts INSERT|0|217
+~lex 3332351a9760ea44
+@f0a5f3ce04e46644 sql 195 top:479
+INSERT INTO document VALUES (2, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|194
+~lex 9a2e65c43255e1df
+@00b59dd721ad98ed sql 213 top:480
+INSERT INTO document VALUES (78, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'some technology novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle, cid = 33 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|212
+~lex d0bbec88ede614ea
+@a0e47e3b67bd2eae sql 219 top:483
+INSERT INTO document VALUES (79, (SELECT cid from category WHERE cname = 'technology'), 1, 'regress_rls_bob', 'technology book, can only insert')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|218
+~lex 6777cec77e673f0c
+@1b32d22809440223 sql 27 top:487
+DROP POLICY p2 ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|26
+~lex 6a918860c5bca8e4
+@0e3cb6a026af07e4 sql 27 top:488
+DROP POLICY p3 ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|26
+~lex 4f73c87dc5e138c1
+@458426e454e8ffd7 sql 118 top:489
+CREATE POLICY p3_with_default ON document FOR UPDATE
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|117
+~lex cabf5caad2f2dc38
+@5febbd124f7ef0ac sql 220 top:492
+INSERT INTO document VALUES (2, (SELECT cid from category WHERE cname = 'technology'), 1, 'regress_rls_bob', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET cid = EXCLUDED.cid, dtitle = EXCLUDED.dtitle RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|219
+~lex 693e58d09edaeaed
+@0b1fcae287a24914 sql 40 top:494
+DROP POLICY p3_with_default ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|39
+~lex 222b70ec764269f9
+@da6b57a792bf0803 sql 149 top:495
+CREATE POLICY p3_with_all ON document FOR ALL
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'))
+  WITH CHECK (dauthor = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|148
+~lex a03fecf38fdbac9b
+@f170880280c4917a sql 196 top:497
+INSERT INTO document VALUES (80, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_carol', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle, cid = 33;
+=ok
+~by pg
+~stmts INSERT|0|195
+~lex b571cead34b37dff
+@0658a0e05398dfb1 sql 183 top:498
+INSERT INTO document VALUES (4, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = EXCLUDED.dtitle;
+=ok
+~by pg
+~stmts INSERT|0|182
+~lex 4c46d914124bbdad
+@aada7f7473b857a3 sql 188 top:499
+INSERT INTO document VALUES (1, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'my first novel')
+    ON CONFLICT (did) DO UPDATE SET dauthor = 'regress_rls_carol';
+=ok
+~by pg
+~stmts INSERT|0|187
+~lex e73db6b89e769d3f
+@1de12bf12a3d7ea0 sql 36 top:501
+DROP POLICY p3_with_all ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|35
+~lex d4adbbd505dbda6e
+@9e9d8dd81df354c0 sql 119 top:502
+CREATE POLICY p1_select_novels ON document FOR SELECT
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|118
+~lex 84713227dbe056c7
+@8d9a4d6505b5a2c0 sql 89 top:503
+CREATE POLICY p2_insert_own ON document FOR INSERT
+  WITH CHECK (dauthor = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|88
+~lex dfa7242932c9c08c
+@ad0a2d801d7943a1 sql 172 top:504
+CREATE POLICY p3_update_novels ON document FOR UPDATE
+  USING (cid = (SELECT cid from category WHERE cname = 'novel') AND dlevel = 1)
+  WITH CHECK (dauthor = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|171
+~lex 432bd288d7e0b39e
+@2f090d16088f48d0 sql 184 top:506
+INSERT INTO document VALUES (1, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT RETURNING did, dauthor, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|183
+~lex dcb7ebbe8b3f40a1
+@00247a48226fef89 sql 196 top:507
+INSERT INTO document VALUES (33, (SELECT cid from category WHERE cname = 'science fiction'), 1, 'regress_rls_bob', 'another sci-fi')
+    ON CONFLICT (did) DO SELECT RETURNING did, dauthor, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|195
+~lex 963283c5ec79399d
+@4d5ad22e313b7a67 sql 210 top:508
+INSERT INTO document VALUES (1, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT WHERE excluded.dlevel = 1 RETURNING did, dauthor, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|209
+~lex 0798f589c58c2351
+@4d3b08ceebf00ea5 sql 195 top:509
+INSERT INTO document VALUES (1, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT FOR UPDATE RETURNING did, dauthor, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|194
+~lex 7d6823e3c802cc02
+@98d480220edb3431 sql 195 top:510
+INSERT INTO document VALUES (2, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT FOR UPDATE RETURNING did, dauthor, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|194
+~lex 1632ccc864f3e5c2
+@23823f63d29c662f sql 205 top:511
+INSERT INTO document VALUES (3, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT WHERE f_leak(document.dtitle) RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|204
+~lex 34c18848e98feb42
+@2d1c91d95c5a0acd sql 238 top:512
+INSERT INTO document VALUES (3, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = excluded.dtitle
+    WHERE f_leak(document.dtitle) RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|237
+~lex 4c164599112edf2b
+@701a8974edd28d00 sql 201 top:513
+INSERT INTO document VALUES (3, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT WHERE document.dlevel = 2 RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|200
+~lex ae9a287269434398
+@35349271673a73f0 sql 202 top:514
+INSERT INTO document VALUES (3, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO SELECT WHERE document.dlevel = 99 RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|201
+~lex 5b84ec1a929c9af7
+@4a8c92de036d9831 sql 79 top:515
+CREATE VIEW leaky_document_view AS SELECT * FROM document WHERE f_leak(dtitle);
+=ok
+~by pg
+~stmts CREATE VIEW|0|78
+~lex 2a974994b7071d59
+@fc94d1f6519ff32a sql 215 top:516
+INSERT INTO leaky_document_view VALUES (3, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = excluded.dtitle RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|214
+~lex 201f60bd5a86fbe4
+@8fc8437aee24bdd4 sql 253 top:517
+INSERT INTO leaky_document_view VALUES (1, (SELECT cid from category WHERE cname = 'novel'), 1, 'regress_rls_bob', 'another novel')
+    ON CONFLICT (did) DO UPDATE SET dtitle = excluded.dtitle WHERE leaky_document_view.dlevel = 99 RETURNING did, dtitle;
+=ok
+~by pg
+~stmts INSERT|0|252
+~lex 15e4c7682c0d75dc
+@080c58591a395a93 sql 30 top:518
+DROP VIEW leaky_document_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|29
+~lex 73ee5af2e7165836
+@b359a9d10a29f4eb sql 41 top:520
+DROP POLICY p1_select_novels ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|40
+~lex 6cbf514e7cc9b7a9
+@80ec117e385159d2 sql 38 top:521
+DROP POLICY p2_insert_own ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|37
+~lex 671c2bcdcfac3442
+@53a608d93b6d5fb6 sql 41 top:522
+DROP POLICY p3_update_novels ON document;
+=ok
+~by pg
+~stmts DROP POLICY|0|40
+~lex c3001a169780b32e
+@d39390bb3334f3c5 sql 55 top:524
+ALTER TABLE document ADD COLUMN dnotes text DEFAULT '';
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex 5710ac7f95cf53a4
+@fa965538f78f3c35 sql 131 top:527
+CREATE POLICY p3 ON document FOR UPDATE
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'))
+  WITH CHECK (dlevel > 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|130
+~lex a74e95c60ba98458
+@d3210ff451142526 sql 105 top:528
+CREATE POLICY p4 ON document FOR DELETE
+  USING (cid = (SELECT cid from category WHERE cname = 'manga'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|104
+~lex 1809fa7b557ae0b2
+@327798861f691c18 sql 152 top:531
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge1 ', dlevel = 0;
+=ok
+~by pg
+~stmts MERGE|0|151
+~lex 2367cf03be157165
+@d3fb38e685003da8 sql 140 top:532
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge2 ';
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex 2329c1bd73baf803
+@55b24bc6b0d5ceb3 sql 152 top:533
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge3 ', dlevel = 1;
+=ok
+~by pg
+~stmts MERGE|0|151
+~lex 3f211aff40a3b25a
+@7e72ba91f87fbafc sql 139 top:534
+MERGE INTO document d
+USING (SELECT 3 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge ';
+=ok
+~by pg
+~stmts MERGE|0|138
+~lex e29fd46a88750f84
+@84b4f0a5d69663c6 sql 91 top:535
+MERGE INTO document d
+USING (SELECT 3 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|90
+~lex 6e3c9595a2f58696
+@211b64fcd54c3190 sql 181 top:536
+MERGE INTO document d
+USING (SELECT 4 as sdid) s
+ON did = s.sdid
+WHEN MATCHED AND dnotes = '' THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge '
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|180
+~lex f880ba986754bc9d
+@6abbfd2240979bb5 sql 182 top:537
+MERGE INTO document d
+USING (SELECT 4 as sdid) s
+ON did = s.sdid
+WHEN MATCHED AND dnotes <> '' THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge '
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|181
+~lex 7ca9249dde4ea716
+@41317b6b091c57d4 sql 186 top:538
+MERGE INTO document d
+USING (SELECT 4 as sdid) s
+ON did = s.sdid
+WHEN MATCHED AND dnotes <> '' THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge '
+WHEN MATCHED THEN
+	DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|185
+~lex 8f13f490e1713e81
+@34c2cb8bad60cac5 sql 37 top:539
+SELECT * FROM document WHERE did = 4;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 5a3c43161174d186
+@d113954faa2d5a7c sql 178 top:545
+MERGE INTO document d
+USING (SELECT 12 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	DELETE
+WHEN NOT MATCHED THEN
+	INSERT VALUES (12, 11, 1, 'regress_rls_dave', 'another novel');
+=ok
+~by pg
+~stmts MERGE|0|177
+~lex cb8d7969e4ca0569
+@d50c7f9ff46e313d sql 177 top:546
+MERGE INTO document d
+USING (SELECT 12 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	DELETE
+WHEN NOT MATCHED THEN
+	INSERT VALUES (12, 11, 1, 'regress_rls_bob', 'another novel');
+=ok
+~by pg
+~stmts MERGE|0|176
+~lex eba2657291af6ba2
+@bf5e243e0ca29388 sql 225 top:547
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge4 '
+WHEN NOT MATCHED THEN
+	INSERT VALUES (12, 11, 1, 'regress_rls_bob', 'another novel');
+=ok
+~by pg
+~stmts MERGE|0|224
+~lex 745f61dfce8fe30d
+@b8b180c5bd2ac34f sql 105 top:550
+CREATE POLICY p1 ON document FOR SELECT
+  USING (cid = (SELECT cid from category WHERE cname = 'novel'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|104
+~lex 43cc96d16e278ece
+@5a46e7e3c8d3f072 sql 225 top:552
+MERGE INTO document d
+USING (SELECT 7 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge5 '
+WHEN NOT MATCHED THEN
+	INSERT VALUES (12, 11, 1, 'regress_rls_bob', 'another novel');
+=ok
+~by pg
+~stmts MERGE|0|224
+~lex 57d6e5c1f81ea1c6
+@e17da0199d774c43 sql 207 top:553
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge6 ',
+			   cid = (SELECT cid from category WHERE cname = 'technology');
+=ok
+~by pg
+~stmts MERGE|0|206
+~lex 1c6116ef80f23b00
+@5c5076c7f3476ab8 sql 202 top:554
+MERGE INTO document d
+USING (SELECT 1 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge7 ',
+			   cid = (SELECT cid from category WHERE cname = 'novel');
+=ok
+~by pg
+~stmts MERGE|0|201
+~lex a655ebf41765f87e
+@023cabe88cd24ed9 sql 222 top:555
+MERGE INTO document d
+USING (SELECT 13 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge8 '
+WHEN NOT MATCHED THEN
+	INSERT VALUES (13, 44, 1, 'regress_rls_bob', 'new manga');
+=ok
+~by pg
+~stmts MERGE|0|221
+~lex 3e52f4607ff17c61
+@fee0fa25d32f62eb sql 38 top:556
+SELECT * FROM document WHERE did = 13;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex dd788c55d8b21885
+@6cabec16dacd6fb2 sql 234 top:557
+MERGE INTO document d
+USING (SELECT 14 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge9 '
+WHEN NOT MATCHED THEN
+	INSERT VALUES (14, 44, 1, 'regress_rls_bob', 'new manga')
+RETURNING *;
+=ok
+~by pg
+~stmts MERGE|0|233
+~lex 680dc2ce29ba9fdf
+@80fbfde9616086bc sql 235 top:558
+MERGE INTO document d
+USING (SELECT 14 as sdid) s
+ON did = s.sdid
+WHEN MATCHED THEN
+	UPDATE SET dnotes = dnotes || ' notes added by merge10 '
+WHEN NOT MATCHED THEN
+	INSERT VALUES (14, 11, 1, 'regress_rls_bob', 'new novel')
+RETURNING *;
+=ok
+~by pg
+~stmts MERGE|0|234
+~lex fc72cf1c26b98c09
+@c03c04722136ab67 sql 32 top:563
+CREATE TABLE z1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 2d726d4e7c86d18d
+@970ee2710b50ec36 sql 32 top:564
+CREATE TABLE z2 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex e82f7fbe6a07d433
+@50dd17e84486f4a9 sql 104 top:565
+GRANT SELECT ON z1,z2 TO regress_rls_group1, regress_rls_group2,
+    regress_rls_bob, regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT|0|103
+~lex 58a4c13feba87c93
+@5aee5456b4c1f338 sql 85 top:566
+INSERT INTO z1 VALUES
+    (1, 'aba'),
+    (2, 'bbb'),
+    (3, 'ccc'),
+    (4, 'dad');
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 50b571ccf54bf920
+@0d2cb3571d5c0fb5 sql 63 top:567
+CREATE POLICY p1 ON z1 TO regress_rls_group1 USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|62
+~lex 8ecbe122214a9441
+@ab853054a5f62f06 sql 63 top:568
+CREATE POLICY p2 ON z1 TO regress_rls_group2 USING (a % 2 = 1);
+=ok
+~by pg
+~stmts CREATE POLICY|0|62
+~lex 9078ac575f235136
+@3ecab38fb6840fa5 sql 41 top:569
+ALTER TABLE z1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 0ff6edb9a4875b40
+@bd8ebf98a3ba8d68 sql 33 top:571
+SELECT * FROM z1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 05c3237fbfc7f2e4
+@eb19da29f363d245 sql 53 top:572
+EXPLAIN (COSTS OFF) SELECT * FROM z1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex 1aecef1c25880ce5
+@2a231be3ca91f3dd sql 59 top:573
+PREPARE plancache_test AS SELECT * FROM z1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts PREPARE|0|58
+~lex 22df1e5fe4b82e4c
+@9381edb4a597ab0f sql 43 top:574
+EXPLAIN (COSTS OFF) EXECUTE plancache_test;
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex 4e5217fceebec3d2
+@2e6b20a80e604fe5 sql 104 top:575
+PREPARE plancache_test2 AS WITH q AS MATERIALIZED (SELECT * FROM z1 WHERE f_leak(b)) SELECT * FROM q,z2;
+=ok
+~by pg
+~stmts PREPARE|0|103
+~lex 157fbd5f01a9b24c
+@70dcbd6ac9c2228c sql 44 top:576
+EXPLAIN (COSTS OFF) EXECUTE plancache_test2;
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex 580641e813990e69
+@2adb93cb6a98e9f9 sql 107 top:577
+PREPARE plancache_test3 AS WITH q AS MATERIALIZED (SELECT * FROM z2) SELECT * FROM q,z1 WHERE f_leak(z1.b);
+=ok
+~by pg
+~stmts PREPARE|0|106
+~lex d2a2e1af3b31ee02
+@2912e1ed1afbdbf5 sql 44 top:578
+EXPLAIN (COSTS OFF) EXECUTE plancache_test3;
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex 74e4d31ed798396c
+@247b3b60a4f5cbd3 sql 28 top:579
+SET ROLE regress_rls_group1;
+=ok
+~by pg
+~stmts SET|0|27
+~lex baf561c5d9c788d2
+@cd4729f755ee2608 sql 28 top:591
+SET ROLE regress_rls_group2;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 930194bd94b7d799
+@35a48db6f5d30af6 sql 57 top:598
+CREATE VIEW rls_view AS SELECT * FROM z1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts CREATE VIEW|0|56
+~lex 24e250ae32739994
+@1000e67c57c74206 sql 44 top:599
+GRANT SELECT ON rls_view TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|43
+~lex 07143d0240485cd9
+@b4abc04301a71dc2 sql 23 top:601
+SELECT * FROM rls_view;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 2ae76a455dd7f4e7
+@babf273202e5528d sql 43 top:602
+EXPLAIN (COSTS OFF) SELECT * FROM rls_view;
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex 320efa63a5f314b3
+@0e7adf24e4e08441 sql 19 top:606
+DROP VIEW rls_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex deb34a687f55fea3
+@d7485416b58deb1e sql 46 top:609
+GRANT SELECT ON rls_view TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 11c7f85dc1381038
+@c01bcf52d3e49a90 sql 46 top:620
+GRANT SELECT ON rls_view TO regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 7beb0225d36f1a04
+@a35c6d7aae2398ee sql 34 top:625
+CREATE TABLE z1_blacklist (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex 0e069e44e3b07818
+@f53166f174363f1f sql 41 top:626
+INSERT INTO z1_blacklist VALUES (3), (4);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 21041b10e8fd8be2
+@395193a62948c161 sql 84 top:627
+CREATE POLICY p3 ON z1 AS RESTRICTIVE USING (a NOT IN (SELECT a FROM z1_blacklist));
+=ok
+~by pg
+~stmts CREATE POLICY|0|83
+~lex 58f88dd7e35b55a5 7894945db30135f7
+@48bc7aef84d3adee sql 48 top:635
+GRANT SELECT ON z1_blacklist TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|47
+~lex ec8a1a27fef06f6d
+@9a32a7f8dac831d1 sql 51 top:643
+REVOKE SELECT ON z1_blacklist FROM regress_rls_bob;
+=ok
+~by pg
+~stmts REVOKE|0|50
+~lex e97c924313ece504
+@7163c18f3f93e890 sql 21 top:644
+DROP POLICY p3 ON z1;
+=ok
+~by pg
+~stmts DROP POLICY|0|20
+~lex 05002a9650d93cda
+@1b1f3d75882bb22e sql 85 top:648
+CREATE VIEW rls_view WITH (security_invoker) AS
+    SELECT * FROM z1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts CREATE VIEW|0|84
+~lex 73c479ad7cdf9794
+@3dee762a8c4bd3b9 sql 50 top:691
+GRANT SELECT ON z1_blacklist TO regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT|0|49
+~lex 44af4521046224a4
+@f67ea9bfeb0e3164 sql 40 top:698
+CREATE TABLE x1 (a int, b text, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 437fcf5801056a4e
+@5c0bf476a76c9a39 sql 26 top:699
+GRANT ALL ON x1 TO PUBLIC;
+=ok
+~by pg
+~stmts GRANT|0|25
+~lex c8445d50a69aaf5f
+@417fbb865effa80f sql 309 top:700
+INSERT INTO x1 VALUES
+    (1, 'abc', 'regress_rls_bob'),
+    (2, 'bcd', 'regress_rls_bob'),
+    (3, 'cde', 'regress_rls_carol'),
+    (4, 'def', 'regress_rls_carol'),
+    (5, 'efg', 'regress_rls_bob'),
+    (6, 'fgh', 'regress_rls_bob'),
+    (7, 'fgh', 'regress_rls_carol'),
+    (8, 'fgh', 'regress_rls_carol');
+=ok
+~by pg
+~stmts INSERT|0|308
+~lex edbaf3fe4f870611
+@b265c2111003c362 sql 56 top:701
+CREATE POLICY p0 ON x1 FOR ALL USING (c = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|55
+~lex dd7d2930b4051d2c
+@e391f26a38cc056c sql 52 top:702
+CREATE POLICY p1 ON x1 FOR SELECT USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|51
+~lex 90c8d83a1b1f60e6
+@977ab30fc7f1a0e3 sql 57 top:703
+CREATE POLICY p2 ON x1 FOR INSERT WITH CHECK (a % 2 = 1);
+=ok
+~by pg
+~stmts CREATE POLICY|0|56
+~lex bb068dcf6eabb937
+@0ddeb9ea13a6acd3 sql 52 top:704
+CREATE POLICY p3 ON x1 FOR UPDATE USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|51
+~lex ea9dbf68bbf8d3e3
+@38b242b9d2a6ffe6 sql 48 top:705
+CREATE POLICY p4 ON x1 FOR DELETE USING (a < 8);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex 9066fd5992a74d70
+@59cea5b7b77b8451 sql 41 top:706
+ALTER TABLE x1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex d1dffa687e49d10c
+@cc7a28b2f104ce56 sql 48 top:708
+SELECT * FROM x1 WHERE f_leak(b) ORDER BY a ASC;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2e0dac13f47130a9
+@eadf97d14b44030e sql 59 top:709
+UPDATE x1 SET b = b || '_updt' WHERE f_leak(b) RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|58
+~lex ae12b5ad3eeb1a1e
+@9f4ad3fea1bcd6a4 sql 43 top:713
+DELETE FROM x1 WHERE f_leak(b) RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|42
+~lex 46bb1469e995e87d
+@e80dd31071bf21a9 sql 32 top:715
+CREATE TABLE y1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 2d2558a6c599b08d
+@d833bee14de3dc79 sql 32 top:716
+CREATE TABLE y2 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 13018fd0ab1fed12
+@4caf81f946b6788b sql 39 top:717
+GRANT ALL ON y1, y2 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|38
+~lex d4a9c23a357cac90
+@cdd41319135e4b57 sql 49 top:718
+CREATE POLICY p1 ON y1 FOR ALL USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|48
+~lex 8ba6c313037a1a17
+@bbfa1b841dac25c8 sql 48 top:719
+CREATE POLICY p2 ON y1 FOR SELECT USING (a > 2);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex ac74bdd2b275e3a1
+@9e88e19767ab2f9d sql 52 top:720
+CREATE POLICY p1 ON y1 FOR SELECT USING (a % 2 = 1);
+=ok
+~by pg
+~stmts CREATE POLICY|0|51
+~lex fb6d51dcec12df38
+@cc89e88142e46811 sql 49 top:721
+CREATE POLICY p1 ON y2 FOR ALL USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|48
+~lex c0f4f8708f832138
+@e9ca5d210e77c1fb sql 41 top:722
+ALTER TABLE y1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 4e9b0ffbb1d017fa
+@f6985a7db227a830 sql 41 top:723
+ALTER TABLE y2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex addd38d5c1b6d9af
+@f5a4f14a2cf2e25d sql 84 top:725
+CREATE VIEW rls_sbv WITH (security_barrier) AS
+    SELECT * FROM y1 WHERE f_leak(b);
+=ok
+~by pg
+~stmts CREATE VIEW|0|83
+~lex 39c61d7f009a7237
+@e80cc3c5131c28fa sql 56 top:726
+EXPLAIN (COSTS OFF) SELECT * FROM rls_sbv WHERE (a = 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex d4a4d254d08d956b
+@bda9e846e9d92208 sql 18 top:727
+DROP VIEW rls_sbv;
+=ok
+~by pg
+~stmts DROP VIEW|0|17
+~lex 6c7c593ac62babf9
+@1e41e70ee43f206f sql 81 top:733
+INSERT INTO y2 (SELECT x, public.fipshash(x::text) FROM generate_series(0,20) x);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 009a8bb25f2e4aa9
+@9c5f4985f114c227 sql 41 top:734
+CREATE POLICY p2 ON y2 USING (a % 3 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|40
+~lex f548d07331f9e4d0
+@45b7e547722ad801 sql 41 top:735
+CREATE POLICY p3 ON y2 USING (a % 4 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|40
+~lex 3dc52035dd900175
+@02c7828e8b7ad626 sql 33 top:737
+SELECT * FROM y2 WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 1139fb2f4576278d
+@c3aa00edb21514b3 sql 53 top:738
+EXPLAIN (COSTS OFF) SELECT * FROM y2 WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|52
+~lex c7fa8e4925c8d4c4
+@d34e85d54719e9e7 sql 37 top:739
+SELECT * FROM y2 WHERE f_leak('abc');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex c45566748c5439e7
+@8cc9e75104fe0631 sql 57 top:740
+EXPLAIN (COSTS OFF) SELECT * FROM y2 WHERE f_leak('abc');
+=ok
+~by pg
+~stmts EXPLAIN|0|56
+~lex ac1f2a1d6663a80d
+@6fbc49f07b77b69a sql 49 top:741
+CREATE TABLE test_qual_pushdown (
+    abc text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 37c17277a99bfe6c
+@fde0572918f1e353 sql 54 top:742
+INSERT INTO test_qual_pushdown VALUES ('abc'),('def');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 25c5cfb50f204b4c
+@bf5762a8a312248c sql 72 top:743
+SELECT * FROM y2 JOIN test_qual_pushdown ON (b = abc) WHERE f_leak(abc);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 20b16f11517f0b6c
+@c416218687c73a58 sql 92 top:744
+EXPLAIN (COSTS OFF) SELECT * FROM y2 JOIN test_qual_pushdown ON (b = abc) WHERE f_leak(abc);
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex 833a3ec48f3f8a87
+@9faf62f36176e621 sql 70 top:745
+SELECT * FROM y2 JOIN test_qual_pushdown ON (b = abc) WHERE f_leak(b);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f492f2e814db884e
+@f3fdcc9b32045944 sql 90 top:746
+EXPLAIN (COSTS OFF) SELECT * FROM y2 JOIN test_qual_pushdown ON (b = abc) WHERE f_leak(b);
+=ok
+~by pg
+~stmts EXPLAIN|0|89
+~lex fbf73ad4656bf841
+@02a1f974f9c70bc0 sql 30 top:747
+DROP TABLE test_qual_pushdown;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex c950ef693649892b
+@c541fedb82675304 sql 22 top:749
+DROP TABLE t1 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 40fddea89637099a
+@9709f0d10dc0236b sql 28 top:750
+CREATE TABLE t1 (a integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 6eb70eef30d9e5fb
+@cae1366b104fe2a8 sql 57 top:751
+GRANT SELECT ON t1 TO regress_rls_bob, regress_rls_carol;
+=ok
+~by pg
+~stmts GRANT|0|56
+~lex ccc99de5424a8869
+@8476aecdb186b300 sql 62 top:752
+CREATE POLICY p1 ON t1 TO regress_rls_bob USING ((a % 2) = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|61
+~lex 0ef65a5cc78d5b02
+@57f3ff67cc9f35d0 sql 64 top:753
+CREATE POLICY p2 ON t1 TO regress_rls_carol USING ((a % 4) = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|63
+~lex 0ffdfebe547d912a
+@77c04b7d7aa32412 sql 25 top:755
+SET ROLE regress_rls_bob;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 7caf01c8133c53e6
+@ee52843d8ec34b77 sql 39 top:756
+PREPARE role_inval AS SELECT * FROM t1;
+=ok
+~by pg
+~stmts PREPARE|0|38
+~lex c7dec52227858d35
+@cabff1263f330ef7 sql 39 top:757
+EXPLAIN (COSTS OFF) EXECUTE role_inval;
+=ok
+~by pg
+~stmts EXPLAIN|0|38
+~lex 4b61576749c04dc0
+@2beeb64ef57d62af sql 27 top:758
+SET ROLE regress_rls_carol;
+=ok
+~by pg
+~stmts SET|0|26
+~lex ff17a276760b4c9d
+@14d37498f123c5a3 sql 36 top:764
+CREATE TABLE t1 (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 6441c7bc89456d2b
+@dded5c93c4d347a8 sql 41 top:765
+CREATE POLICY p1 ON t1 USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|40
+~lex 8ef46ca8355e6bbc
+@29ca266cc63ed25d sql 35 top:767
+GRANT ALL ON t1 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|34
+~lex e6344e188229cfbe
+@6bd425bcc5ba2770 sql 81 top:768
+INSERT INTO t1 (SELECT x, public.fipshash(x::text) FROM generate_series(0,20) x);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 024d9c7ef9bebc49
+@37c4fc20476eea67 sql 80 top:770
+WITH cte1 AS MATERIALIZED (SELECT * FROM t1 WHERE f_leak(b)) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 1ad04c15ab4ad7fd
+@d54c3b6744045afa sql 100 top:771
+EXPLAIN (COSTS OFF)
+WITH cte1 AS MATERIALIZED (SELECT * FROM t1 WHERE f_leak(b)) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex eeafb46f2a73067e
+@42cd55096b638956 sql 70 top:772
+WITH cte1 AS (UPDATE t1 SET a = a + 1 RETURNING *) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 49c3583fe772e068
+@4bd692f9d41cbefd sql 66 top:773
+WITH cte1 AS (UPDATE t1 SET a = a RETURNING *) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 79be4e6cc1db56ac
+@6b9f6e8e991f978c sql 81 top:774
+WITH cte1 AS (INSERT INTO t1 VALUES (21, 'Fail') RETURNING *) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 87064ca494d8500e
+@6bb2fd750bb9fbd5 sql 84 top:775
+WITH cte1 AS (INSERT INTO t1 VALUES (20, 'Success') RETURNING *) SELECT * FROM cte1;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex a54ef6edc8378408
+@4ab264ce0acc16ca sql 35 top:777
+ALTER POLICY p1 ON t1 RENAME TO p1;
+=ok
+~by pg
+~stmts ALTER POLICY|0|34
+~lex 6a9c0e16f9fbe281
+@399e3dea6ca80cf1 sql 120 top:778
+SELECT polname, relname
+    FROM pg_policy pol
+    JOIN pg_class pc ON (pc.oid = pol.polrelid)
+    WHERE relname = 't1';
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 18bb4b70c826a01b
+@dc64ccd5ba9b2057 sql 35 top:779
+ALTER POLICY p1 ON t1 RENAME TO p2;
+=ok
+~by pg
+~stmts ALTER POLICY|0|34
+~lex ec9537f4111bedf4
+@d3129c11c2708034 sql 36 top:782
+CREATE TABLE t2 (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex cc27a840c5401c1d
+@3e4a7f6d758c09c2 sql 34 top:783
+INSERT INTO t2 (SELECT * FROM t1);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 905ba4ddc1ed9483
+@7c85583c258e9d98 sql 54 top:784
+EXPLAIN (COSTS OFF) INSERT INTO t2 (SELECT * FROM t1);
+=ok
+~by pg
+~stmts EXPLAIN|0|53
+~lex 21d6d615c014f7b6
+@f5950272894fe828 sql 17 top:785
+SELECT * FROM t2;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 637f6d1d8d65d5cc
+@587e5cfde11e2cd8 sql 37 top:786
+EXPLAIN (COSTS OFF) SELECT * FROM t2;
+=ok
+~by pg
+~stmts EXPLAIN|0|36
+~lex c76c7e6893f9e45c
+@02dd902c19522f4c sql 36 top:787
+CREATE TABLE t3 AS SELECT * FROM t1;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|35
+~lex 4257c4a49fe62353
+@64fec1ecaee5b750 sql 25 top:789
+SELECT * INTO t4 FROM t1;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 2ff8cd622c7fe48a
+@28e0c0520b02aa8c sql 17 top:790
+SELECT * FROM t4;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 7c18307f719f9562
+@9583425069e1ee23 sql 55 top:792
+CREATE TABLE blog (id integer, author text, post text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 4181856b191c4c68
+@dd15f671830decea sql 53 top:793
+CREATE TABLE comment (blog_id integer, message text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex b2fa4173699f3e4e
+@c9fbf3c0575de648 sql 46 top:794
+GRANT ALL ON blog, comment TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 550a8a00fdd17440
+@3e8b9b90a027cb2c sql 48 top:795
+CREATE POLICY blog_1 ON blog USING (id % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex 397318f518e6bf62
+@a22c426988ccf1d8 sql 43 top:796
+ALTER TABLE blog ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex b81ca3aa8f311469
+@941311384b909f34 sql 165 top:797
+INSERT INTO blog VALUES
+    (1, 'alice', 'blog #1'),
+    (2, 'bob', 'blog #1'),
+    (3, 'alice', 'blog #2'),
+    (4, 'alice', 'blog #3'),
+    (5, 'john', 'blog #1');
+=ok
+~by pg
+~stmts INSERT|0|164
+~lex 4feb4b3d1bdc55f9
+@5b02477de8652a17 sql 154 top:798
+INSERT INTO comment VALUES
+    (1, 'cool blog'),
+    (1, 'fun blog'),
+    (3, 'crazy blog'),
+    (5, 'what?'),
+    (4, 'insane!'),
+    (2, 'who did it?');
+=ok
+~by pg
+~stmts INSERT|0|153
+~lex c7e17f72742cd262
+@543af79a7400eaa7 sql 66 top:800
+SELECT id, author, message FROM blog JOIN comment ON id = blog_id;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d11118ca25621407
+@ba5ed370a667da61 sql 66 top:801
+SELECT id, author, message FROM comment JOIN blog ON id = blog_id;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex cca367a3f967dee2
+@75a5d68236a6dc38 sql 55 top:803
+CREATE POLICY comment_1 ON comment USING (blog_id < 4);
+=ok
+~by pg
+~stmts CREATE POLICY|0|54
+~lex 40818ca0fb2c04bd
+@e14a9715cf62e292 sql 46 top:804
+ALTER TABLE comment ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 2c06d2da55230930
+@f74f56c255246c09 sql 25 top:809
+DROP TABLE blog, comment;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 9e1953bddd443ea1
+@9deabc2c9dc3e7f0 sql 21 top:811
+DROP POLICY p2 ON t1;
+=ok
+~by pg
+~stmts DROP POLICY|0|20
+~lex bda2b0d41f000192
+@df94ab023baa69f8 sql 42 top:812
+ALTER TABLE t1 OWNER TO regress_rls_alice;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex db0a671c2f0a0315
+@7458def3da81f8fa sql 26 top:827
+DROP TABLE copy_t CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 38ea3cb4584fe4df
+@3145bdf001ef28df sql 40 top:828
+CREATE TABLE copy_t (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 3f345372fbc46f46
+@cd8b7c3891c5bee0 sql 45 top:829
+CREATE POLICY p1 ON copy_t USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|44
+~lex 4ecb8a0f5f26049a
+@280701aa7e59a6cd sql 45 top:830
+ALTER TABLE copy_t ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex cd1ff552a78350be
+@4c1844565a1764b6 sql 64 top:831
+GRANT ALL ON copy_t TO regress_rls_bob, regress_rls_exempt_user;
+=ok
+~by pg
+~stmts GRANT|0|63
+~lex 3d25935cacaff711
+@6224d25ec322db8e sql 85 top:832
+INSERT INTO copy_t (SELECT x, public.fipshash(x::text) FROM generate_series(0,10) x);
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 948ebce3103d354f
+@123720416d96604c sql 72 top:835
+COPY (SELECT * FROM copy_t ORDER BY a ASC) TO STDOUT WITH DELIMITER ',';
+=ok
+~by pg
+~stmts COPY|0|71
+~lex 6138750f2559d286
+@88d0a11cf36afaf5 sql 45 top:855
+CREATE TABLE copy_rel_to (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex abb2751ad7562d3a
+@acd1b8f4e1cfb1ec sql 50 top:856
+CREATE POLICY p1 ON copy_rel_to USING (a % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|49
+~lex 8e61e1e6ee6e440b
+@9b691524794bc31d sql 50 top:857
+ALTER TABLE copy_rel_to ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex dcd6974fe6c55bd6
+@7c51e0b81e69ec96 sql 69 top:858
+GRANT ALL ON copy_rel_to TO regress_rls_bob, regress_rls_exempt_user;
+=ok
+~by pg
+~stmts GRANT|0|68
+~lex e5e702924439d5a0
+@6f1d07b7eddd9759 sql 57 top:859
+INSERT INTO copy_rel_to VALUES (1, public.fipshash('1'));
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex ca032b62de7f9967
+@8188f4a27523adfa sql 46 top:862
+COPY copy_rel_to TO STDOUT WITH DELIMITER ',';
+=ok
+~by pg
+~stmts COPY|0|45
+~lex 3233c156b97c1b63
+@3798a65706b66d9f sql 57 top:882
+CREATE TABLE copy_rel_to_child () INHERITS (copy_rel_to);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex b02ba11caba2d4c5
+@720c8002db3c1191 sql 60 top:883
+INSERT INTO copy_rel_to_child VALUES (1, 'one'), (2, 'two');
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 8d1236047450464c
+@992d3bba1e092c01 sql 23 top:906
+COPY copy_t FROM STDIN;
+=ok
+~by pg
+~stmts COPY|0|22
+~lex dde0f4bc84427626
+@334a52f9ee6492d4 sql 18 top:923
+DROP TABLE copy_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 579d40fb2723d07d
+@94552bcb7307dd2d sql 31 top:924
+DROP TABLE copy_rel_to CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex be38b16fd03da32c
+@d929cb136d449d9b sql 71 top:926
+CREATE TABLE current_check (currentid int, payload text, rlsuser text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 2a82d89fa5a724e7
+@390a335d52479f21 sql 37 top:927
+GRANT ALL ON current_check TO PUBLIC;
+=ok
+~by pg
+~stmts GRANT|0|36
+~lex c8c98a71646e872d
+@eeff1bd7368902d9 sql 172 top:928
+INSERT INTO current_check VALUES
+    (1, 'abc', 'regress_rls_bob'),
+    (2, 'bcd', 'regress_rls_bob'),
+    (3, 'cde', 'regress_rls_bob'),
+    (4, 'def', 'regress_rls_bob');
+=ok
+~by pg
+~stmts INSERT|0|171
+~lex 50bcb62fd77f9281
+@29c22253e596fcb9 sql 71 top:929
+CREATE POLICY p1 ON current_check FOR SELECT USING (currentid % 2 = 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|70
+~lex ca07152e36014484
+@371f55a7d84b049b sql 94 top:930
+CREATE POLICY p2 ON current_check FOR DELETE USING (currentid = 4 AND rlsuser = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|93
+~lex f5b9ed91d0a4f54e
+@7494b00fdde1c699 sql 103 top:931
+CREATE POLICY p3 ON current_check FOR UPDATE USING (currentid = 4) WITH CHECK (rlsuser = current_user);
+=ok
+~by pg
+~stmts CREATE POLICY|0|102
+~lex 03df510ecadc9f4d
+@d41c0d061ca5e623 sql 52 top:932
+ALTER TABLE current_check ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex ae5c232486218dd9
+@1aa402b681d6fdb5 sql 85 top:935
+UPDATE current_check SET payload = payload || '_new' WHERE currentid = 2 RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|84
+~lex 2c90583fbe75a507
+@1c695011f4c97d79 sql 75 top:937
+DECLARE current_check_cursor SCROLL CURSOR FOR SELECT * FROM current_check;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|74
+~lex 64a1729cd85455e0
+@903d12a1a6aba357 sql 43 top:938
+FETCH ABSOLUTE 1 FROM current_check_cursor;
+=ok
+~by pg
+~stmts FETCH|0|42
+~lex 4e31a78987a47dbc
+@b1a4d43fcbfaca50 sql 103 top:939
+UPDATE current_check SET payload = payload || '_new' WHERE CURRENT OF current_check_cursor RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|102
+~lex 8e05bb411c9e2f59
+@f33eca35586b19bf sql 43 top:940
+FETCH RELATIVE 1 FROM current_check_cursor;
+=ok
+~by pg
+~stmts FETCH|0|42
+~lex ea6a5007afc478b1
+@d7734f0d70446ef1 sql 101 top:943
+EXPLAIN (COSTS OFF) UPDATE current_check SET payload = payload WHERE CURRENT OF current_check_cursor;
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex efc536c8097be77c
+@91c3fbcf23849899 sql 76 top:945
+DELETE FROM current_check WHERE CURRENT OF current_check_cursor RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|75
+~lex 99eb52461f62cf8f
+@05f284691fa6b6b3 sql 45 top:951
+CREATE TABLE current_check_2 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex ced218e6f8c83fd5
+@2a84232f2de2089a sql 48 top:952
+INSERT INTO current_check_2 VALUES (1, 'Apple');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 86505d44c973c361
+@b6827b4faf6b1c9b sql 54 top:953
+ALTER TABLE current_check_2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex 2389813ffe10fa37
+@5cc3201e60749440 sql 53 top:954
+ALTER TABLE current_check_2 FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex a629e27e52ef569a
+@9511000d023f28eb sql 105 top:955
+CREATE POLICY p1 ON current_check_2 AS PERMISSIVE
+  USING (ctid IN ('(0,1)', '(0,2)', '(4294967295,0)'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|104
+~lex 41e4e5801ed45bb4
+@ec66f688f381f4fb sql 36 top:956
+SELECT ctid, * FROM current_check_2;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b23d40566bb9b862
+@b1d6256900f22905 sql 70 top:957
+DECLARE current_check_cursor CURSOR FOR SELECT * FROM current_check_2;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|69
+~lex 718059ce3874fa04
+@3339bf32fbd11a9c sql 32 top:958
+FETCH FROM current_check_cursor;
+=ok
+~by pg
+~stmts FETCH|0|31
+~lex c387b98e2bd80cf3
+@0a1dd83579ac5d68 sql 99 top:959
+EXPLAIN (COSTS OFF)
+UPDATE current_check_2 SET b = 'Manzana' WHERE CURRENT OF current_check_cursor;
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 62de3f4beeb3bac1
+@03a2dec1df487d42 sql 79 top:960
+UPDATE current_check_2 SET b = 'Manzana' WHERE CURRENT OF current_check_cursor;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex 3cae64d0624948ae
+@2d08c619ad3c5868 sql 22 top:965
+ANALYZE current_check;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex 3d4b22b79e3e9707
+@d46cc7f6be8352fd sql 44 top:966
+SELECT row_security_active('current_check');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 6ad9f4fe6a06d871
+@495c56d5c8fabac2 sql 96 top:967
+SELECT attname, most_common_vals FROM pg_stats
+  WHERE tablename = 'current_check'
+  ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 8557bc75ed746d4b
+@c3da2857667f73c5 sql 48 top:972
+CREATE TABLE coll_t (c) AS VALUES ('bar'::text);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|47
+~lex 342c46e8f2892af0
+@a79104b4c3e60b88 sql 69 top:973
+CREATE POLICY coll_p ON coll_t USING (c < ('foo'::text COLLATE "C"));
+=ok
+~by pg
+~stmts CREATE POLICY|0|68
+~lex 7c4877e11aa95ec3
+@fbaabacb973487a2 sql 45 top:974
+ALTER TABLE coll_t ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 4b808a26e3338f97
+@6dbb07a179a9f3a9 sql 44 top:975
+GRANT SELECT ON coll_t TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|43
+~lex 8d492ae69b2ca46d
+@2d9f5f9a1befa679 sql 108 top:976
+SELECT (string_to_array(polqual, ':'))[7] AS inputcollid FROM pg_policy WHERE polrelid = 'coll_t'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex bc7ffcee42a265b6
+@997d15002cd137bf sql 21 top:978
+SELECT * FROM coll_t;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex b9e82cba4262541c
+@36078713efcd9c56 sql 28 top:982
+CREATE ROLE regress_rls_eve;
+=ok
+~by pg
+~stmts CREATE ROLE|0|27
+~lex 5db4473e431602dd
+@0097416108c9c851 sql 30 top:983
+CREATE ROLE regress_rls_frank;
+=ok
+~by pg
+~stmts CREATE ROLE|0|29
+~lex 6ffd1f89179988c4
+@210d6b91c7f193e7 sql 46 top:984
+CREATE TABLE tbl1 (c) AS VALUES ('bar'::text);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|45
+~lex b16acf5678e4a630
+@a62f97a8acef4fa3 sql 46 top:985
+GRANT SELECT ON TABLE tbl1 TO regress_rls_eve;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 6b830785acc1cb3d
+@19db9f19341b1828 sql 75 top:986
+CREATE POLICY P ON tbl1 TO regress_rls_eve, regress_rls_frank USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|74
+~lex 3048c47860bf0275
+@5787c93a76ce7413 sql 128 top:987
+SELECT refclassid::regclass, deptype
+  FROM pg_depend
+  WHERE classid = 'pg_policy'::regclass
+  AND refobjid = 'tbl1'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex f2f59c4c2c076cf9
+@e19773c3ed507528 sql 173 top:988
+SELECT refclassid::regclass, deptype
+  FROM pg_shdepend
+  WHERE classid = 'pg_policy'::regclass
+  AND refobjid IN ('regress_rls_eve'::regrole, 'regress_rls_frank'::regrole);
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 8d2e7e4a95cfe0ba
+@e975c46589273b75 sql 26 top:990
+DROP ROLE regress_rls_eve;
+=ok
+~by pg
+~stmts DROP ROLE|0|25
+~lex d0635f70ff3eb319
+@0bd274f10cbeb4d6 sql 57 top:992
+ALTER POLICY p ON tbl1 TO regress_rls_frank USING (true);
+=ok
+~by pg
+~stmts ALTER POLICY|0|56
+~lex f86db3bf0d0f5061
+@01942a6e5e69b6f3 sql 46 top:996
+REVOKE ALL ON TABLE tbl1 FROM regress_rls_eve;
+=ok
+~by pg
+~stmts REVOKE|0|45
+~lex ba2ebc7af0a30588
+@e029f97435ebd492 sql 28 top:1001
+DROP ROLE regress_rls_frank;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex 766fd703eb1b8d97
+@5ea2538610bbb3b1 sql 22 top:1003
+DROP POLICY p ON tbl1;
+=ok
+~by pg
+~stmts DROP POLICY|0|21
+~lex c530a4cb55ba90df
+@55c88a780239f4ef sql 43 top:1009
+CREATE TABLE t (c) AS VALUES ('bar'::text);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|42
+~lex 7ea6932f8d87ae73
+@5a8876e4fcf13bac sql 36 top:1010
+CREATE POLICY p ON t USING (max(c));
+=ok
+~by pg
+~stmts CREATE POLICY|0|35
+~lex a871857e86fcca82
+@e0734a27515f4639 sql 24 top:1013
+CREATE TABLE r1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|23
+~lex d657b56526fff42b
+@8bc002161c54bac2 sql 24 top:1014
+CREATE TABLE r2 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|23
+~lex 3c60c58e8c8d9b37
+@7c58cffaa9fbfb31 sql 33 top:1015
+INSERT INTO r1 VALUES (10), (20);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 431af9507e78cbd6
+@3075f9ea4382de6a sql 33 top:1016
+INSERT INTO r2 VALUES (10), (20);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex fca251e8f3240f47
+@15cbec843951b591 sql 39 top:1017
+GRANT ALL ON r1, r2 TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|38
+~lex 0160b1e67e42eaee
+@5fcc3b8fa09d02c6 sql 36 top:1018
+CREATE POLICY p1 ON r1 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|35
+~lex 8d3c43a75c649ed4
+@bf16d2f1ae45eea6 sql 41 top:1019
+ALTER TABLE r1 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex a96ddab9810125b9
+@16d91268f7c4cb45 sql 47 top:1020
+CREATE POLICY p1 ON r2 FOR SELECT USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|46
+~lex af48c4369959a091
+@507b73ecdda95a78 sql 53 top:1021
+CREATE POLICY p2 ON r2 FOR INSERT WITH CHECK (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|52
+~lex 31764fcdac40c76f
+@3e9d80843f5b35a0 sql 48 top:1022
+CREATE POLICY p3 ON r2 FOR UPDATE USING (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex 380ce017c2528370
+@09e1727641400f38 sql 48 top:1023
+CREATE POLICY p4 ON r2 FOR DELETE USING (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex 6d3ec85909b239a8
+@175a04d1673c6fbc sql 41 top:1024
+ALTER TABLE r2 ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex 719821a328eb5794
+@cf4af949ca290c97 sql 17 top:1026
+SELECT * FROM r1;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 40aaef1bf10d21f5
+@d7b2e963fbc34b49 sql 17 top:1027
+SELECT * FROM r2;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex cdfe46dca48dcca5
+@70a36e066bb4677b sql 26 top:1028
+INSERT INTO r2 VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 554a0bd4b34d833a
+@f36bb5feb569d207 sql 32 top:1029
+UPDATE r2 SET a = 2 RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex d6ef423f84a65b10
+@003bd7aafd4b651b sql 27 top:1030
+DELETE FROM r2 RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|26
+~lex 810985a5b689cef8
+@b6c06eb737db35db sql 48 top:1031
+INSERT INTO r1 SELECT a + 1 FROM r2 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex c6ab6d0f1180300c
+@7d63328dd6715861 sql 65 top:1032
+UPDATE r1 SET a = r2.a + 2 FROM r2 WHERE r1.a = r2.a RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|64
+~lex d3dae68144bf4cff
+@529aa9a36e30cd48 sql 58 top:1033
+DELETE FROM r1 USING r2 WHERE r1.a = r2.a + 2 RETURNING *;
+=ok
+~by pg
+~stmts DELETE|0|57
+~lex f8f3f04e1b91e196
+@7829744656939c7f sql 14 top:1037
+DROP TABLE r1;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex b211971efdade789
+@f827c9ad55ad1996 sql 14 top:1038
+DROP TABLE r2;
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 7ab64f4ddb5aaf47
+@ab78dbc30e78d8ac sql 22 top:1040
+SET row_security = on;
+=ok
+~by pg
+~stmts SET|0|21
+~lex ff320ee0bc37b41e
+@e8b03542f9488e3b sql 37 top:1043
+CREATE POLICY p1 ON r1 USING (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|36
+~lex 04541857a9d13337
+@43738ffb650774dc sql 40 top:1045
+ALTER TABLE r1 FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex ca0bbdc765ce1da0
+@12aad23d4b3dfb50 sql 9 top:1046
+TABLE r1;
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 408a5e59cdfe07c4
+@04d5baab1fb118bc sql 26 top:1047
+INSERT INTO r1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 0ee5e8a8e1b2ed6d
+@707b1c8088cfde6f sql 20 top:1048
+UPDATE r1 SET a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|19
+~lex 6077a46d177df8fb
+@c460ef7f44a39e66 sql 15 top:1050
+DELETE FROM r1;
+=ok
+~by pg
+~stmts DELETE|0|14
+~lex d033f6d27d9232ea
+@b25d0338eb933ab0 sql 23 top:1052
+SET row_security = off;
+=ok
+~by pg
+~stmts SET|0|22
+~lex b1bf2010f8d92038
+@16a1d38ad134b977 sql 36 top:1059
+CREATE TABLE r1 (a int PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex c0fd26504563a9c3
+@0113047630fbe9cb sql 38 top:1060
+CREATE TABLE r2 (a int REFERENCES r1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 51c348203cc79c3d
+@bcceb03255421c44 sql 37 top:1063
+CREATE POLICY p1 ON r2 USING (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|36
+~lex 41dba889c7538e54
+@8bcc265f6fd84406 sql 40 top:1065
+ALTER TABLE r2 FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex 1f7d5f3b3917c050
+@f8dc4f1c8616c3ed sql 101 nested:1067
+SELECT 1 FROM ONLY "regress_rls_schema"."r1" x WHERE "a" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex bacf37da91303127
+@687f8bb85e451e4d sql 101 nested:1068
+SELECT 1 FROM ONLY "regress_rls_schema"."r2" x WHERE $1 OPERATOR(pg_catalog.=) "a" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 8438cc09677cde7c
+@4735316a0c84ae9b sql 21 top:1069
+DROP POLICY p1 ON r2;
+=ok
+~by pg
+~stmts DROP POLICY|0|20
+~lex 1b047229b7322614
+@8ac905c6c4c10ac7 sql 43 top:1070
+ALTER TABLE r2 NO FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 0dc4f0284584509d
+@82e89a43dfbdd205 sql 42 top:1071
+ALTER TABLE r2 DISABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex e9734633039a2a20
+@8c126c4e2ea2bf64 sql 15 top:1072
+DELETE FROM r2;
+=ok
+~by pg
+~stmts DELETE|0|14
+~lex 9b57a1ba83516a9f
+@2c02ee892bfa0e57 sql 27 top:1077
+INSERT INTO r2 VALUES (10);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex 0d4d39d02f959408
+@d5fc208698339bcf sql 56 top:1081
+CREATE TABLE r2 (a int REFERENCES r1 ON DELETE CASCADE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex b385bd5d77dbd25d
+@944517c3b3748aff sql 78 nested:1088
+DELETE FROM ONLY "regress_rls_schema"."r2" WHERE $1 OPERATOR(pg_catalog.=) "a"
+=ok
+~by pg
+~stmts DELETE|0|78
+~lex 6adfd35d3e131004
+@e632d5dbe5053c39 sql 9 top:1090
+TABLE r2;
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 2d3f188672e0317a
+@d33c195f5864c4b0 sql 56 top:1094
+CREATE TABLE r2 (a int REFERENCES r1 ON UPDATE CASCADE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex da40876f8d39e0d7
+@84ae23c3dba7f0ab sql 22 top:1100
+UPDATE r1 SET a = a+5;
+=ok
+~by pg
+~stmts UPDATE|0|21
+~lex 06dfdcec90fdbb22
+@92b09b68ce675e52 sql 86 nested:1101
+UPDATE ONLY "regress_rls_schema"."r2" SET "a" = $1 WHERE $2 OPERATOR(pg_catalog.=) "a"
+=ok
+~by pg
+~stmts UPDATE|0|86
+~lex d8b20edd640423e5
+@fa5a2071c7e15850 sql 48 top:1109
+CREATE POLICY p1 ON r1 FOR SELECT USING (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex bc0025e76ddfd3f5
+@d2e8e732d85e2651 sql 52 top:1110
+CREATE POLICY p2 ON r1 FOR INSERT WITH CHECK (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|51
+~lex a1a31ba204217bb9
+@fd69953b3f0d9a84 sql 45 top:1118
+INSERT INTO r1 VALUES (10), (20) RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 88a3edbcac386cbd
+@5f2041045d7d6bd6 sql 49 top:1123
+CREATE POLICY p1 ON r1 FOR SELECT USING (a < 20);
+=ok
+~by pg
+~stmts CREATE POLICY|0|48
+~lex 0243b8595edd7081
+@3374c922bd649fb2 sql 67 top:1124
+CREATE POLICY p2 ON r1 FOR UPDATE USING (a < 20) WITH CHECK (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|66
+~lex 2e94c3b425da44f9
+@4900a13f45f19ea4 sql 52 top:1125
+CREATE POLICY p3 ON r1 FOR INSERT WITH CHECK (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|51
+~lex e35d745937f0de34
+@8590db9e2ad525d3 sql 27 top:1126
+INSERT INTO r1 VALUES (10);
+=ok
+~by pg
+~stmts INSERT|0|26
+~lex 996aa342fb055aea
+@c2b66d94c516b572 sql 21 top:1129
+UPDATE r1 SET a = 30;
+=ok
+~by pg
+~stmts UPDATE|0|20
+~lex 821c55ca1dd0cb13
+@1ef43afd43baf35d sql 43 top:1130
+ALTER TABLE r1 NO FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 87c35a5f040b1996
+@c110579ad397a435 sql 21 top:1132
+UPDATE r1 SET a = 10;
+=ok
+~by pg
+~stmts UPDATE|0|20
+~lex 70c99cf1e69bf914
+@60044494f44a731f sql 33 top:1135
+UPDATE r1 SET a = 30 RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex b7fe547e976207c9
+@a68ce616f80b16b7 sql 80 top:1136
+INSERT INTO r1 VALUES (10)
+    ON CONFLICT (a) DO UPDATE SET a = 30 RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex c1d1ae2f1c5859d3
+@f386eed18ee6b36a sql 68 top:1137
+INSERT INTO r1 VALUES (10)
+    ON CONFLICT (a) DO UPDATE SET a = 30;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex dd6686afefa5aaa9
+@a7e1295760b3ec4e sql 86 top:1138
+INSERT INTO r1 VALUES (10)
+    ON CONFLICT ON CONSTRAINT r1_pkey DO UPDATE SET a = 30;
+=ok
+~by pg
+~stmts INSERT|0|85
+~lex e550a5411eb19378
+@4bb45d9d680aa2dc sql 68 top:1142
+CREATE TABLE r1 (a int, b int GENERATED ALWAYS AS (a * 10) VIRTUAL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 2e70b3c0b2dce9ce
+@54fb0f70805bf2c7 sql 63 top:1143
+ALTER TABLE r1 ADD c int GENERATED ALWAYS AS (a * 100) VIRTUAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex ff6d4942a0f97d5c
+@558343b3ab8c9be7 sql 36 top:1144
+INSERT INTO r1 VALUES (1), (2), (4);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex a060c9b2b29fd894
+@52747625058463d4 sql 42 top:1145
+CREATE POLICY p0 ON r1 USING (b * 10 = c);
+=ok
+~by pg
+~stmts CREATE POLICY|0|41
+~lex 6fcb5259c3eb6e26
+@c2c8a34c577799cc sql 53 top:1146
+CREATE POLICY p1 ON r1 AS RESTRICTIVE USING (b > 10);
+=ok
+~by pg
+~stmts CREATE POLICY|0|52
+~lex 38bd5f04820591fc
+@39dbad18eabee17a sql 63 top:1147
+CREATE POLICY p2 ON r1 AS RESTRICTIVE USING ((SELECT c) < 400);
+=ok
+~by pg
+~stmts CREATE POLICY|0|62
+~lex ab7969b0f7bdb7c2
+@ef329ffcfe0d0f2f sql 26 top:1150
+INSERT INTO r1 VALUES (0);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 52d544c750b3e480
+@4895134352969d7c sql 26 top:1151
+INSERT INTO r1 VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 735952b1734a81e6
+@bd4ab8e71e432382 sql 26 top:1152
+INSERT INTO r1 VALUES (3);
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 579512797f62cc31
+@c6d729ebbdceff56 sql 27 top:1156
+CREATE TABLE dep1 (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex ec4c676ca89ae9b8
+@d23ae3e5b5706fae sql 27 top:1157
+CREATE TABLE dep2 (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 570209194aaca1ff
+@9a5391a6bcd38cfc sql 93 top:1158
+CREATE POLICY dep_p1 ON dep1 TO regress_rls_bob USING (c1 > (select max(dep2.c1) from dep2));
+=ok
+~by pg
+~stmts CREATE POLICY|0|92
+~lex 3ff9d51eeceb25e0
+@fcf6014ce425da40 sql 65 top:1159
+ALTER POLICY dep_p1 ON dep1 TO regress_rls_bob,regress_rls_carol;
+=ok
+~by pg
+~stmts ALTER POLICY|0|64
+~lex 2efe5d9bba99788c
+@862697cfbc2780ce sql 180 top:1160
+SELECT count(*) = 1 FROM pg_depend
+				   WHERE objid = (SELECT oid FROM pg_policy WHERE polname = 'dep_p1')
+					 AND refobjid = (SELECT oid FROM pg_class WHERE relname = 'dep2');
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 9850d60f31d81ab4
+@88e13ab08bad5ad3 sql 41 top:1161
+ALTER POLICY dep_p1 ON dep1 USING (true);
+=ok
+~by pg
+~stmts ALTER POLICY|0|40
+~lex 718deb8c016c714d
+@231bf64f705db1f2 sql 194 top:1162
+SELECT count(*) = 1 FROM pg_shdepend
+				   WHERE objid = (SELECT oid FROM pg_policy WHERE polname = 'dep_p1')
+					 AND refobjid = (SELECT oid FROM pg_authid WHERE rolname = 'regress_rls_bob');
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 453c86c3cddc1021
+@d4e4eed4200b034a sql 196 top:1163
+SELECT count(*) = 1 FROM pg_shdepend
+				   WHERE objid = (SELECT oid FROM pg_policy WHERE polname = 'dep_p1')
+					 AND refobjid = (SELECT oid FROM pg_authid WHERE rolname = 'regress_rls_carol');
+=ok
+~by pg
+~stmts SELECT|0|195
+~lex c6ab8cb370cdcce0
+@805665ed22efe1f0 sql 180 top:1164
+SELECT count(*) = 0 FROM pg_depend
+				   WHERE objid = (SELECT oid FROM pg_policy WHERE polname = 'dep_p1')
+					 AND refobjid = (SELECT oid FROM pg_class WHERE relname = 'dep2');
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 57ac27f36f7c562b
+@3f88b3c1f6d5c245 sql 34 top:1166
+CREATE ROLE regress_rls_dob_role1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|33
+~lex 8620f2a95a656a8b
+@8c2c9a479a140022 sql 34 top:1167
+CREATE ROLE regress_rls_dob_role2;
+=ok
+~by pg
+~stmts CREATE ROLE|0|33
+~lex 740002ac6cab6557
+@ecc59f6a825eb961 sql 29 top:1168
+CREATE TABLE dob_t1 (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 0eaa1a002609c00c
+@129b84e87ded8d0e sql 53 top:1169
+CREATE TABLE dob_t2 (c1 int) PARTITION BY RANGE (c1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex da4b0f4649098eae
+@1da81d3937a022b5 sql 65 top:1170
+CREATE POLICY p1 ON dob_t1 TO regress_rls_dob_role1 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|64
+~lex 4af2680352e6c21d
+@a2c70d9eec1706bd sql 36 top:1171
+DROP OWNED BY regress_rls_dob_role1;
+=ok
+~by pg
+~stmts DROP OWNED|0|35
+~lex 17661cf23ebd186a
+@b5e2eb8ba182b105 sql 25 top:1172
+DROP POLICY p1 ON dob_t1;
+=ok
+~by pg
+~stmts DROP POLICY|0|24
+~lex adba90e377b7342f
+@abaa513b01d37f84 sql 87 top:1173
+CREATE POLICY p1 ON dob_t1 TO regress_rls_dob_role1,regress_rls_dob_role2 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|86
+~lex 0664098bcb2f9cbb
+@1683bfa2b220737b sql 87 top:1176
+CREATE POLICY p1 ON dob_t1 TO regress_rls_dob_role1,regress_rls_dob_role1 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|86
+~lex 5f4ee19af9009109
+@0689504ab7c988bf sql 109 top:1179
+CREATE POLICY p1 ON dob_t1 TO regress_rls_dob_role1,regress_rls_dob_role1,regress_rls_dob_role2 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|108
+~lex 35b5aa38346b1609
+@37ca02dc662960e3 sql 87 top:1182
+CREATE POLICY p1 ON dob_t2 TO regress_rls_dob_role1,regress_rls_dob_role2 USING (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|86
+~lex cfef38903c0ca15d
+@693a7ee62359cdd8 sql 25 top:1184
+DROP POLICY p1 ON dob_t2;
+=ok
+~by pg
+~stmts DROP POLICY|0|24
+~lex 28b6b401205a6a9a
+@c9efad42464148fe sql 48 top:1186
+SET SESSION AUTHORIZATION regress_rls_dob_role1;
+=ok
+~by pg
+~stmts SET|0|47
+~lex 1fe18d4e7fb42bd3
+@ce6aa7fb92cd4bea sql 32 top:1190
+DROP USER regress_rls_dob_role1;
+=ok
+~by pg
+~stmts DROP ROLE|0|31
+~lex 12f992439061cfcd
+@38f23081c4bcc041 sql 32 top:1191
+DROP USER regress_rls_dob_role2;
+=ok
+~by pg
+~stmts DROP ROLE|0|31
+~lex 8799a2415f442d22
+@08e8a1c7a9ab2574 sql 29 top:1192
+CREATE TABLE ref_tbl (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex d900a95ce67d8c73
+@3e6e27fbe86ef63e sql 31 top:1193
+INSERT INTO ref_tbl VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex c2591e280d8bd7b1
+@55358fbe9820ac14 sql 41 top:1194
+CREATE TABLE rls_tbl (a int PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 30799dcdfc6c54c5
+@d856d2e3830fc6c7 sql 32 top:1195
+INSERT INTO rls_tbl VALUES (10);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 0f4f28a2c33f5224
+@5ed65859b7899e09 sql 46 top:1196
+ALTER TABLE rls_tbl ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 980a2cb34c4f0108
+@74ce077b299f2f7b sql 67 top:1197
+CREATE POLICY p1 ON rls_tbl USING (EXISTS (SELECT 1 FROM ref_tbl));
+=ok
+~by pg
+~stmts CREATE POLICY|0|66
+~lex 7940308cb25a1c5c
+@8f31d6974e34d8c2 sql 43 top:1198
+GRANT SELECT ON ref_tbl TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|42
+~lex ba0a53f8a8e5683e
+@00274fc809729aa1 sql 43 top:1199
+GRANT SELECT ON rls_tbl TO regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|42
+~lex d21f980ce7e3639c
+@84fb11d68914f720 sql 46 top:1200
+CREATE VIEW rls_view AS SELECT * FROM rls_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|45
+~lex bd7b5c3c1a08f530
+@c12677cf13c64e11 sql 45 top:1201
+ALTER VIEW rls_view OWNER TO regress_rls_bob;
+=ok
+~by pg
+~stmts ALTER VIEW|0|44
+~lex 5e9fc980b2ef4d06
+@faea88667ae86314 sql 22 top:1204
+SELECT * FROM ref_tbl;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex e86d759b4929aa03
+@3331501d29df4e61 sql 22 top:1205
+SELECT * FROM rls_tbl;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 98bf281265f019f1
+@0473c74cd8e838c6 sql 95 top:1207
+EXPLAIN (COSTS OFF) -- check that RLS enforcement is actually happening
+SELECT * FROM rls_view;
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 92041c57083a34c1
+@4c11bcb79093567a sql 38 top:1208
+SET enable_self_join_elimination = on;
+=ok
+~by pg
+~stmts SET|0|37
+~lex fe432b6a1a629329
+@b9aa59f66bfe8738 sql 77 top:1209
+EXPLAIN (COSTS OFF)
+SELECT * FROM rls_view r1, rls_view r2 WHERE r1.a = r2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex c292a2c66d9c047b
+@186ab4fc9bca6122 sql 76 top:1211
+EXPLAIN (COSTS OFF)
+SELECT * FROM rls_tbl r1, rls_view r2 WHERE r1.a = r2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex f106fdf4772ff7ae
+@c9fe4401f3ac81cc sql 35 top:1212
+RESET enable_self_join_elimination;
+=ok
+~by pg
+~stmts RESET|0|34
+~lex 201c80c0f9114d16
+@81e29117cf760fdd sql 19 top:1215
+DROP TABLE rls_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 5b3eee3eb30e55cb
+@9019f6feb0bdfb8f sql 19 top:1216
+DROP TABLE ref_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex ebf16f09e5c010bf
+@05d3786f202c7d5d sql 29 top:1217
+CREATE TABLE rls_tbl (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 90a2d72d86b182e9
+@c28eac0946132164 sql 63 top:1218
+INSERT INTO rls_tbl SELECT x/10 FROM generate_series(1, 100) x;
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex ef7481564b4384b2
+@3e37dca39742620a sql 16 top:1219
+ANALYZE rls_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex 50b02b84bde163c2
+@40c714c235e71ca5 sql 45 top:1221
+GRANT SELECT ON rls_tbl TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex 43dedd9826b9c599
+@524b3678b4b10aa6 sql 145 top:1223
+CREATE FUNCTION op_leak(int, int) RETURNS bool
+    AS 'BEGIN RAISE NOTICE ''op_leak => %, %'', $1, $2; RETURN $1 < $2; END'
+    LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex e6fe0cd67b9f1a5c
+@75ca51f1eedd8ca8 sql 118 top:1227
+CREATE OPERATOR <<< (procedure = op_leak, leftarg = int, rightarg = int,
+                     restrict = scalarltsel);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|117
+~lex 95b3e413388bb812
+@e3cb1cfdd473281a sql 39 top:1228
+SELECT * FROM rls_tbl WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d11a290308bd3fc7
+@d7c0393e57dc35a8 sql 72 top:1229
+EXPLAIN (COSTS OFF) SELECT * FROM rls_tbl WHERE a <<< 1000 or a <<< 900;
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 6b2f2b9a06963f68
+@7e647a3536cb1df3 sql 49 top:1231
+CREATE TABLE rls_child_tbl () INHERITS (rls_tbl);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 2f064045bda4590b
+@7f1241fb2410b913 sql 69 top:1232
+INSERT INTO rls_child_tbl SELECT x/10 FROM generate_series(1, 100) x;
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 48afe89d0e425f62
+@9c5a60d53d9a1d28 sql 22 top:1233
+ANALYZE rls_child_tbl;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex 7b97b993c12a898b
+@91b04aed7dd25157 sql 53 top:1234
+CREATE TABLE rls_ptbl (a int) PARTITION BY RANGE (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex dc328af50391a64d
+@ae65c7c2f9ec55da sql 76 top:1235
+CREATE TABLE rls_part PARTITION OF rls_ptbl FOR VALUES FROM (-100) TO (100);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 398220fc2475db4a
+@8196ec5ba91e9f30 sql 64 top:1236
+INSERT INTO rls_ptbl SELECT x/10 FROM generate_series(1, 100) x;
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 0a86f482f125a184
+@443c4a5589fc5026 sql 27 top:1237
+ANALYZE rls_ptbl, rls_part;
+=ok
+~by pg
+~stmts ANALYZE|0|26
+~lex c501db3e0ff15c9c
+@0729d518165f47e5 sql 47 top:1238
+ALTER TABLE rls_ptbl ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex b17af0a638bdf311
+@b3f7ac4c718a04b7 sql 47 top:1239
+ALTER TABLE rls_part ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 4cff1329b8556261
+@eef18c434f847620 sql 46 top:1240
+GRANT SELECT ON rls_ptbl TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 3508002d11e8053f
+@229c6384f1581ecd sql 46 top:1241
+GRANT SELECT ON rls_part TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|45
+~lex 86a0e875b669664d
+@ac0052177c4fc728 sql 42 top:1242
+CREATE POLICY p1 ON rls_tbl USING (a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|41
+~lex 4c292646ad18c4cc
+@6f103b3652c7fd75 sql 43 top:1243
+CREATE POLICY p2 ON rls_ptbl USING (a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|42
+~lex 2789a55bba34b3eb
+@908b66af0a99199e sql 43 top:1244
+CREATE POLICY p3 ON rls_part USING (a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|42
+~lex 68ea18b9ac5ee94e
+@857a6920793fbef9 sql 45 top:1247
+SELECT * FROM rls_child_tbl WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex eecb1c5ebfe82f5e
+@d42677ea4e1be89b sql 40 top:1248
+SELECT * FROM rls_ptbl WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c5c8f7d4dbffc15b
+@b60bfe787e45b9c4 sql 40 top:1249
+SELECT * FROM rls_part WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 6fe0a3677874e454
+@24288f295216b43a sql 104 top:1250
+SELECT * FROM (SELECT * FROM rls_tbl UNION ALL
+               SELECT * FROM rls_tbl) t WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 2df8d511f96c1958
+@0bf1f3d58cea4dae sql 116 top:1251
+SELECT * FROM (SELECT * FROM rls_child_tbl UNION ALL
+               SELECT * FROM rls_child_tbl) t WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 4ae74f0e364f5d74
+@9e2d781c260fd9a1 sql 48 top:1253
+REVOKE SELECT ON rls_tbl FROM regress_rls_alice;
+=ok
+~by pg
+~stmts REVOKE|0|47
+~lex 263cb418b184b29f
+@370d67856b10ca8f sql 50 top:1254
+CREATE VIEW rls_tbl_view AS SELECT * FROM rls_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|49
+~lex e885fc58de176c0b
+@a3494be810526e0f sql 52 top:1255
+ALTER TABLE rls_child_tbl ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex d3365ffb658b2597
+@3991d5009f6e118e sql 51 top:1256
+GRANT SELECT ON rls_child_tbl TO regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|50
+~lex 797a371452647899
+@259d47f29e678164 sql 48 top:1257
+CREATE POLICY p4 ON rls_child_tbl USING (a < 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|47
+~lex 281afe41e22c10ee
+@46cc8d868a055962 sql 44 top:1260
+SELECT * FROM rls_tbl_view WHERE a <<< 1000;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 25c4d3f4432bc328
+@67de2b22ec39e0a4 sql 29 top:1264
+DROP OPERATOR <<< (int, int);
+=ok
+~by pg
+~stmts DROP OPERATOR|0|28
+~lex 81b4bead6e94deaa
+@8363925cafafd754 sql 32 top:1265
+DROP FUNCTION op_leak(int, int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|31
+~lex 1bae075bea4c57d0
+@889e572f73fba71a sql 20 top:1267
+DROP TABLE rls_part;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 5d4f8d0678f7000f
+@6718b3ea8db4ff7b sql 20 top:1268
+DROP TABLE rls_ptbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 1054d560dd4074c9
+@a24dfc4d8c44741d sql 25 top:1269
+DROP TABLE rls_child_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 659867ca9888f9b2
+@0f367f222c5ff8e3 sql 23 top:1270
+DROP VIEW rls_tbl_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|22
+~lex bd5b6e73b019baac
+@c952c7663fd827db sql 43 top:1273
+CREATE TABLE rls_tbl (a int, b int, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex c209dd835805f782
+@f97147a09effcc35 sql 58 top:1274
+CREATE POLICY p1 ON rls_tbl USING (rls_tbl >= ROW(1,1,1));
+=ok
+~by pg
+~stmts CREATE POLICY|0|57
+~lex 91319134db27ee98
+@efce691424e6f462 sql 45 top:1276
+ALTER TABLE rls_tbl FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex a354d608c0127344
+@dcb38fd48894b05f sql 38 top:1277
+INSERT INTO rls_tbl SELECT 10, 20, 30;
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 6232159e8ab15506
+@39ca1b94bd0f945c sql 106 top:1278
+EXPLAIN (VERBOSE, COSTS OFF)
+INSERT INTO rls_tbl
+  SELECT * FROM (SELECT b, c FROM rls_tbl ORDER BY a) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|105
+~lex e7987fb710849a43
+@eb12f814bb54cd28 sql 77 top:1279
+INSERT INTO rls_tbl
+  SELECT * FROM (SELECT b, c FROM rls_tbl ORDER BY a) ss;
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 654242632765775f
+@50ecc6f37072306b sql 28 top:1283
+create table rls_t (c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 69a03a0f125d2de5
+@de1e25f500616900 sql 46 top:1284
+insert into rls_t values ('invisible to bob');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex d4a1f888d300fcb2
+@8175fde467d49014 sql 44 top:1285
+alter table rls_t enable row level security;
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 27d41ff4f5f07a7d
+@015cc9f51df1a2e4 sql 60 top:1286
+grant select on rls_t to regress_rls_alice, regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex e203566e9311b08b
+@48a37516edcaabe4 sql 71 top:1287
+create policy p1 on rls_t for select to regress_rls_alice using (true);
+=ok
+~by pg
+~stmts CREATE POLICY|0|70
+~lex 0056f5648b172b2a
+@aa7b11046188a235 sql 70 top:1288
+create policy p2 on rls_t for select to regress_rls_bob using (false);
+=ok
+~by pg
+~stmts CREATE POLICY|0|69
+~lex e437a9c9bf1df65f
+@f3009dda1047d9cc sql 98 top:1289
+create function rls_f () returns setof rls_t
+  stable language sql
+  as $$ select * from rls_t $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex fd8023a2ecd024a2
+@1904494e9f774a60 sql 21 nested:1290
+ select * from rls_t 
+=ok
+~by pg
+~stmts SELECT|1|21
+~lex fe8bd521e6e42a25
+@4127196a87dcfd61 sql 49 top:1291
+prepare q as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 0c117a1796641fe3
+@477f29cd1b33aee0 sql 27 top:1292
+set role regress_rls_alice;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 1cb1534bdf1b6194
+@26056828b930cd75 sql 25 top:1295
+set role regress_rls_bob;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 7caf01c8133c53e6
+@9b4b196cfb491755 sql 140 top:1299
+create or replace function rls_f() returns setof rls_t
+  stable language sql
+  as $$ with cte as (select * from rls_t) select * from cte $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|139
+~lex 5d56ded09f2868b6
+@0d122bd429e7225e sql 53 nested:1300
+ with cte as (select * from rls_t) select * from cte 
+=ok
+~by pg
+~stmts SELECT|1|53
+~lex 7ed26729fe782537
+@50a566ed1e7f8b05 sql 49 top:1301
+prepare r as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex b9f2c022a5f9fee0
+@983c100b86271ea1 sql 10 top:1303
+execute r;
+=ok
+~by pg
+~stmts EXECUTE|0|9
+~lex 578e57a2bedc1a80
+@c2d03d7caf48e34c sql 126 top:1309
+create or replace function rls_f() returns setof rls_t
+  stable language sql
+  as $$ select * from (select * from rls_t) _ $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex 804657d68247754b
+@e78b785d8870a7b2 sql 39 nested:1310
+ select * from (select * from rls_t) _ 
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex 242b931281303454
+@6a199c3802c0f31a sql 49 top:1311
+prepare s as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 3fe2fcf76d882789
+@ae89bbb6c37021c9 sql 10 top:1313
+execute s;
+=ok
+~by pg
+~stmts EXECUTE|0|9
+~lex 31709d224d233d2e
+@6eac30eeef6b6dcb sql 129 top:1319
+create or replace function rls_f() returns setof rls_t
+  stable language sql
+  as $$ select exists(select * from rls_t)::text $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex 136158afb3a5b54e
+@1999a0a48374914a sql 42 nested:1320
+ select exists(select * from rls_t)::text 
+=ok
+~by pg
+~stmts SELECT|1|42
+~lex fc16d1c4a6942ef9
+@e2ff99e32516afd6 sql 49 top:1321
+prepare t as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex cf911ffdf7e8f9f9
+@033b4ad14364a043 sql 10 top:1323
+execute t;
+=ok
+~by pg
+~stmts EXECUTE|0|9
+~lex aa8230fdd1d2c4f9
+@fd9901585c68e215 sql 155 top:1329
+create or replace function rls_f() returns setof rls_t
+  stable language sql
+  as $$ select * from (select array_agg(c) as cs from rls_t) _ group by cs $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|154
+~lex 3aaa5f6b85fd0893
+@520c42273b76d0d0 sql 68 nested:1330
+ select * from (select array_agg(c) as cs from rls_t) _ group by cs 
+=ok
+~by pg
+~stmts SELECT|1|68
+~lex 932dadfe28a8ab41
+@06ba72810c20684f sql 49 top:1331
+prepare u as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex 3959ec4c8b6e5e2b
+@85792fac82d6bda4 sql 10 top:1333
+execute u;
+=ok
+~by pg
+~stmts EXECUTE|0|9
+~lex 61e3a930b468b8af
+@9a8cae4b149b16ff sql 65 top:1339
+create view rls_v with (security_invoker) as select * from rls_t;
+=ok
+~by pg
+~stmts CREATE VIEW|0|64
+~lex ef22f5082b9abc7c
+@03009e0eff4c6280 sql 60 top:1340
+grant select on rls_v to regress_rls_alice, regress_rls_bob;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex ab950dac40374a8b
+@879f54223e94e9bb sql 108 top:1341
+create or replace function rls_f() returns setof rls_t
+  stable language sql
+  as $$ select * from rls_v $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|107
+~lex a4d9c9a6262cd85b
+@1b4469361fa9503b sql 21 nested:1342
+ select * from rls_v 
+=ok
+~by pg
+~stmts SELECT|1|21
+~lex 18d0742632eb914b
+@ead05f912c743c0a sql 49 top:1343
+prepare v as select current_user, * from rls_f();
+=ok
+~by pg
+~stmts PREPARE|0|48
+~lex a4ecfb1924916a52
+@6b62dfede1722b56 sql 10 top:1345
+execute v;
+=ok
+~by pg
+~stmts EXECUTE|0|9
+~lex 71cbc5d214563ff1
+@431dee1dcc5527be sql 22 top:1351
+DROP FUNCTION rls_f();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|21
+~lex 10aa2834c37ec590
+@d0e5eb84d4ac6d07 sql 16 top:1352
+DROP VIEW rls_v;
+=ok
+~by pg
+~stmts DROP VIEW|0|15
+~lex d90622bf4946591d
+@70aab9e8d0d40a95 sql 17 top:1353
+DROP TABLE rls_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex ff4dd6c38a0a5e0d
+@960f1025feabef32 sql 29 top:1355
+create table test_t (c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 6e793d4f1f57480b
+@ccafee431a8f5523 sql 52 top:1356
+insert into rls_t values ('a'), ('b'), ('c'), ('d');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex de8d441a9e3f3d80
+@d99b823f3085298c sql 39 top:1357
+insert into test_t values ('a'), ('b');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 26d19be7b5d95ffa
+@d924cc9feec379a9 sql 43 top:1359
+grant select on rls_t to regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|42
+~lex 62e1fb0cdb9c9460
+@df0d01f6bf90432e sql 44 top:1360
+grant select on test_t to regress_rls_alice;
+=ok
+~by pg
+~stmts GRANT|0|43
+~lex b8f5184a91e9a319
+@dca219d99cd137c7 sql 105 top:1361
+create policy p1 on rls_t for select to regress_rls_alice
+  using (c = current_setting('rls_test.blah'));
+=ok
+~by pg
+~stmts CREATE POLICY|0|104
+~lex 87ccd3145339ddef
+@a56a5240ecd6770e sql 194 top:1362
+create function rls_f(text) returns text
+begin atomic
+ select set_config('rls_test.blah', $1, true) || set_config('row_security', 'false', true) || string_agg(c, ',' order by c) from rls_t;
+end;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|193
+~lex a2682a7711e53107
+@2a08f1c012df3998 sql 43 top:1364
+select rls_f(c) from test_t order by rls_f;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f58c229fdbf1d7e9
+@3713ac50cc7661a2 sql 20 top:1374
+reset rls_test.blah;
+=ok
+~by pg
+~stmts RESET|0|19
+~lex 13d0f4d2ee57f5e6
+@00af346d963e5827 sql 26 top:1375
+drop function rls_f(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex 11f5f017f5e770bc
+@c053d8e923e5f416 sql 25 top:1376
+drop table rls_t, test_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 9882e50d41cf98a4
+@636f3cc5df05d67b sql 39 top:1378
+DROP SCHEMA regress_rls_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|38
+~lex 07579b46dd2df1f2
+@6de527f6b6cf8808 sql 28 top:1379
+DROP USER regress_rls_alice;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex e9cdc6ce1bc20215
+@691491e1101bad72 sql 26 top:1380
+DROP USER regress_rls_bob;
+=ok
+~by pg
+~stmts DROP ROLE|0|25
+~lex db8de4b896184ea1
+@3bb373c8bf0b4f6e sql 28 top:1381
+DROP USER regress_rls_carol;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex 5d514699305d173e
+@fae706f075991b8d sql 27 top:1382
+DROP USER regress_rls_dave;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex 8e4e05b96cccec76
+@a6ac834db138581b sql 34 top:1383
+DROP USER regress_rls_exempt_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|33
+~lex 8e9a654db89dda47
+@014ae0d72690cddc sql 29 top:1384
+DROP ROLE regress_rls_group1;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 8fb4ba0ed4c13680
+@8f915149a7235288 sql 29 top:1385
+DROP ROLE regress_rls_group2;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex ff2d1cbe88269920
+@3564cc19ccdb39cb sql 30 top:1387
+CREATE TABLE rls_tbl (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 28176d8ad94854fd
+@ef76c910d9c9b25c sql 43 top:1389
+CREATE POLICY p1 ON rls_tbl USING (c1 > 5);
+=ok
+~by pg
+~stmts CREATE POLICY|0|42
+~lex 6e50e51f4c4d4368
+@b5025a6773f48e69 sql 55 top:1390
+CREATE POLICY p2 ON rls_tbl FOR SELECT USING (c1 <= 3);
+=ok
+~by pg
+~stmts CREATE POLICY|0|54
+~lex 14d1c3411edfb9f8
+@f84ae19dd5f635b9 sql 75 top:1391
+CREATE POLICY p3 ON rls_tbl FOR UPDATE USING (c1 <= 3) WITH CHECK (c1 > 5);
+=ok
+~by pg
+~stmts CREATE POLICY|0|74
+~lex 6731a00c47ae150d
+@df107c2ae95f4324 sql 55 top:1392
+CREATE POLICY p4 ON rls_tbl FOR DELETE USING (c1 <= 3);
+=ok
+~by pg
+~stmts CREATE POLICY|0|54
+~lex fa9d54f92b80cdbb
+@3cd093c171dfda1d sql 36 top:1393
+CREATE TABLE rls_tbl_force (c1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 12ad5e4c2f060988
+@851e544cb71e1885 sql 52 top:1394
+ALTER TABLE rls_tbl_force ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 6b7607585df7a6cb
+@516b22fff1e428ad sql 51 top:1395
+ALTER TABLE rls_tbl_force FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 6a08ba2ceb1581d5
+@586e24e2ae6df6c9 sql 69 top:1396
+CREATE POLICY p1 ON rls_tbl_force USING (c1 = 5) WITH CHECK (c1 < 5);
+=ok
+~by pg
+~stmts CREATE POLICY|0|68
+~lex 6865c20813db440e
+@4885d3c2f2fb924b sql 60 top:1397
+CREATE POLICY p2 ON rls_tbl_force FOR SELECT USING (c1 = 8);
+=ok
+~by pg
+~stmts CREATE POLICY|0|59
+~lex 911b146951b42d95
+@ce4b19e2c5251085 sql 81 top:1398
+CREATE POLICY p3 ON rls_tbl_force FOR UPDATE USING (c1 = 8) WITH CHECK (c1 >= 5);
+=ok
+~by pg
+~stmts CREATE POLICY|0|80
+~lex 8b56d1c6972ffd1a
+@6da67a62933cec79 sql 60 top:1399
+CREATE POLICY p4 ON rls_tbl_force FOR DELETE USING (c1 = 8);
+=ok
+~by pg
+~stmts CREATE POLICY|0|59
+~lex 17645aa198e3625d

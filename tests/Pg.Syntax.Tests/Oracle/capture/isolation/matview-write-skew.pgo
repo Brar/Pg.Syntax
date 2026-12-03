@@ -1,0 +1,490 @@
+#pgo v1 source=capture:isolation/matview-write-skew
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@80527b5161d85fb3 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176847,176848}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 57fe24ba72beb5c6
+@dc067ace8ede7be7 sql 430 control connection top:2
+
+  CREATE TABLE orders (date date, item text, num int);
+  INSERT INTO orders VALUES ('2022-04-01', 'apple', 10), ('2022-04-01', 'banana', 20);
+
+  CREATE MATERIALIZED VIEW order_summary AS
+    SELECT date, item, sum(num) FROM orders GROUP BY date, item;
+  CREATE UNIQUE INDEX ON order_summary(date, item);
+  -- Create a diff between the summary table and the parent orders.
+  INSERT INTO orders VALUES ('2022-04-02', 'apple', 20);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|54;INSERT|58|141;CREATE MATERIALIZED VIEW|146|251;CREATE INDEX|255|303;INSERT|375|428
+~lex 32876d976306d09e
+@f065997535d8becc sql 62 control connection top:3
+
+  DROP MATERIALIZED VIEW order_summary;
+  DROP TABLE orders;
+
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|3|39;DROP TABLE|43|60
+~lex e4f4592c80050998
+@7b56d95c9294b3f0 sql 53 s1 top:2
+REFRESH MATERIALIZED VIEW CONCURRENTLY order_summary;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|52
+~lex d41c362f7fdf0a14
+@1b57f57bbb8bb957 sql 33 s1 nested:3
+ANALYZE pg_temp_43.pg_temp_236047
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex d7a94449cb96cd3b
+@0ddce44fefce70bc sql 305 s1 nested:4
+SELECT newdata.*::pg_temp_43.pg_temp_236047 FROM pg_temp_43.pg_temp_236047 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236047 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex c3b68c0c7a74206a
+@8434beca34ac9a43 sql 66 s1 nested:5
+CREATE TEMP TABLE pg_temp_43.pg_temp_236047_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 65ecd71e7d187c99
+@e79cd26dba2fb3a0 sql 84 s1 nested:6
+ALTER TABLE pg_temp_43.pg_temp_236047_2 ADD COLUMN newdata pg_temp_43.pg_temp_236047
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex cd7aa7570e02a41f
+@751ec09dd53bc3c9 sql 376 s1 nested:7
+INSERT INTO pg_temp_43.pg_temp_236047_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236047 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236047 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex 2f404c9c9fc817f4
+@d4741f9deac2e75d sql 35 s1 nested:8
+ANALYZE pg_temp_43.pg_temp_236047_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex a8cb26e43fa3d72b
+@43ec866b8e3608fd sql 181 s1 nested:9
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236047_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 24ff541a9ecdcf32
+@abcad6bbc7fa20ab sql 112 s1 nested:10
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236047_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex f5b2df4540f48130
+@2652cb130427ce81 sql 65 s1 nested:11
+DROP TABLE pg_temp_43.pg_temp_236047_2, pg_temp_43.pg_temp_236047
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 3eebdda154a607ab
+@b9a7bad58b6e1bc4 sql 33 s1 nested:15
+ANALYZE pg_temp_43.pg_temp_236076
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 443c0eccf9a5458a
+@71f55036326e61b8 sql 305 s1 nested:16
+SELECT newdata.*::pg_temp_43.pg_temp_236076 FROM pg_temp_43.pg_temp_236076 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236076 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex decf59196e78d7e0
+@713757be7689c4e3 sql 66 s1 nested:17
+CREATE TEMP TABLE pg_temp_43.pg_temp_236076_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 63c5af389ab10744
+@c06863b21b52a1e5 sql 84 s1 nested:18
+ALTER TABLE pg_temp_43.pg_temp_236076_2 ADD COLUMN newdata pg_temp_43.pg_temp_236076
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 87f231bf801d2822
+@f473cedf62fe45bd sql 376 s1 nested:19
+INSERT INTO pg_temp_43.pg_temp_236076_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236076 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236076 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex ece66d3e92a70dfc
+@0938980dd085e10a sql 35 s1 nested:20
+ANALYZE pg_temp_43.pg_temp_236076_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex b7d66cf2372841c8
+@68dccf1fe8fd8a22 sql 181 s1 nested:21
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236076_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 13ef4947394a9bbe
+@a32bb534e41e77b8 sql 112 s1 nested:22
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236076_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex e12f53b3f7ce6b47
+@1b0bd476a5c85ff4 sql 65 s1 nested:23
+DROP TABLE pg_temp_43.pg_temp_236076_2, pg_temp_43.pg_temp_236076
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex c1defcbe4b787d2b
+@129a7b9c4c7e2615 sql 33 s1 nested:27
+ANALYZE pg_temp_43.pg_temp_236103
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 3165cbf13e261a10
+@c17b5cadaac27d59 sql 305 s1 nested:28
+SELECT newdata.*::pg_temp_43.pg_temp_236103 FROM pg_temp_43.pg_temp_236103 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236103 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex e1c9badf12203fc5
+@74621342a79065c3 sql 66 s1 nested:29
+CREATE TEMP TABLE pg_temp_43.pg_temp_236103_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex aec79fe4b926185d
+@cb9d07a72ab53a7f sql 84 s1 nested:30
+ALTER TABLE pg_temp_43.pg_temp_236103_2 ADD COLUMN newdata pg_temp_43.pg_temp_236103
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex ad16c9470665a298
+@aa1ae6452ff9b0c8 sql 376 s1 nested:31
+INSERT INTO pg_temp_43.pg_temp_236103_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236103 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236103 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex a87b79bc37528bfd
+@4c9025acd8043653 sql 35 s1 nested:32
+ANALYZE pg_temp_43.pg_temp_236103_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 3e4678a37253a147
+@d2174fa576506681 sql 181 s1 nested:33
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236103_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 56276891ea1d16e6
+@243d228639f53aee sql 112 s1 nested:34
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236103_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex c97f4ff20c125f7e
+@2d74907cf81f5b42 sql 65 s1 nested:35
+DROP TABLE pg_temp_43.pg_temp_236103_2, pg_temp_43.pg_temp_236103
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 022dc6531a3d587b
+@613d201f1dfa11da sql 33 s1 nested:39
+ANALYZE pg_temp_43.pg_temp_236130
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex a111ca1d2b0a8876
+@3debdbea888e7fa5 sql 305 s1 nested:40
+SELECT newdata.*::pg_temp_43.pg_temp_236130 FROM pg_temp_43.pg_temp_236130 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236130 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex f4a6b5bd3e2dd72c
+@18743f4abfcc8572 sql 66 s1 nested:41
+CREATE TEMP TABLE pg_temp_43.pg_temp_236130_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 3765c1a789d5969e
+@d964856c5286b1c6 sql 84 s1 nested:42
+ALTER TABLE pg_temp_43.pg_temp_236130_2 ADD COLUMN newdata pg_temp_43.pg_temp_236130
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 131259be7ea94788
+@6f24b6b9b0e9ebb6 sql 376 s1 nested:43
+INSERT INTO pg_temp_43.pg_temp_236130_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236130 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236130 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex b255774bfe63c045
+@c3b3fa7b4bb4458c sql 35 s1 nested:44
+ANALYZE pg_temp_43.pg_temp_236130_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 4dbf3fd6da5f8427
+@417b6edad51863d2 sql 181 s1 nested:45
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236130_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 3b70e9f4cf78c676
+@ae1dfb0701ef75a1 sql 112 s1 nested:46
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236130_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex fc47c5e0c5a421d5
+@a43d5e7bb9c54134 sql 65 s1 nested:47
+DROP TABLE pg_temp_43.pg_temp_236130_2, pg_temp_43.pg_temp_236130
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 0aed113247a07ed0
+@2594845ebd124cda sql 33 s1 nested:51
+ANALYZE pg_temp_43.pg_temp_236157
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 2b5e23f483264a56
+@000fead489013aa1 sql 305 s1 nested:52
+SELECT newdata.*::pg_temp_43.pg_temp_236157 FROM pg_temp_43.pg_temp_236157 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236157 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex a017ff24ea6349f3
+@900d48df0d8a7efc sql 66 s1 nested:53
+CREATE TEMP TABLE pg_temp_43.pg_temp_236157_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 86e63ebfade8cc3c
+@ca748aa43519a8b1 sql 84 s1 nested:54
+ALTER TABLE pg_temp_43.pg_temp_236157_2 ADD COLUMN newdata pg_temp_43.pg_temp_236157
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex d2ec592e30ac8073
+@ff30ae4d1f6b4b36 sql 376 s1 nested:55
+INSERT INTO pg_temp_43.pg_temp_236157_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236157 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236157 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex 7527ca231e767f4c
+@fddbbafa19dd8a98 sql 35 s1 nested:56
+ANALYZE pg_temp_43.pg_temp_236157_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex fc5015d68fc21ee9
+@1aadef3adfe99e79 sql 181 s1 nested:57
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236157_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 1a34c16db793ee62
+@c328370194f82b51 sql 112 s1 nested:58
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236157_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 87f762ccc008414b
+@665b1eacb8cdf69e sql 65 s1 nested:59
+DROP TABLE pg_temp_43.pg_temp_236157_2, pg_temp_43.pg_temp_236157
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex f8c922d28e2b4b14
+@bc00bf1410abed40 sql 33 s1 nested:63
+ANALYZE pg_temp_43.pg_temp_236184
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex aaf6123c45529f1d
+@236195b3ec7b7612 sql 305 s1 nested:64
+SELECT newdata.*::pg_temp_43.pg_temp_236184 FROM pg_temp_43.pg_temp_236184 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236184 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 772fd95d44a709b3
+@c700c69dff914da4 sql 66 s1 nested:65
+CREATE TEMP TABLE pg_temp_43.pg_temp_236184_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 8f5a927c856ad440
+@521a704d68972663 sql 84 s1 nested:66
+ALTER TABLE pg_temp_43.pg_temp_236184_2 ADD COLUMN newdata pg_temp_43.pg_temp_236184
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 2202803393ba16d1
+@64b43b1c506405cd sql 376 s1 nested:67
+INSERT INTO pg_temp_43.pg_temp_236184_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236184 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236184 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex 6136cba92020bdcd
+@69392e8db11190fc sql 35 s1 nested:68
+ANALYZE pg_temp_43.pg_temp_236184_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex db846b31e47dbee8
+@a581d6d9ec61f22d sql 181 s1 nested:69
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236184_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex c01d5ac0193d2b97
+@bc257e12c78c6791 sql 112 s1 nested:70
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236184_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 86e5a489b68d4fe8
+@97f9d8b20ea0cee9 sql 65 s1 nested:71
+DROP TABLE pg_temp_43.pg_temp_236184_2, pg_temp_43.pg_temp_236184
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 2899452ba898ba4f
+@d3824dfc606ec167 sql 33 s1 nested:75
+ANALYZE pg_temp_43.pg_temp_236211
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 1fdd3ee3524cbc16
+@769d23ae8d7a6eb5 sql 305 s1 nested:76
+SELECT newdata.*::pg_temp_43.pg_temp_236211 FROM pg_temp_43.pg_temp_236211 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236211 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex 544fca9de304e4b9
+@61c05c78a0ad3917 sql 66 s1 nested:77
+CREATE TEMP TABLE pg_temp_43.pg_temp_236211_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex c2b161bb3e6286bc
+@78ae32ac4ca6ccdc sql 84 s1 nested:78
+ALTER TABLE pg_temp_43.pg_temp_236211_2 ADD COLUMN newdata pg_temp_43.pg_temp_236211
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex b36181715457c862
+@21e83b880d92ef1b sql 376 s1 nested:79
+INSERT INTO pg_temp_43.pg_temp_236211_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236211 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236211 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex c1100b76661fb3af
+@5df882142a1ba63f sql 35 s1 nested:80
+ANALYZE pg_temp_43.pg_temp_236211_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 362c9ec6b7572977
+@ad394db1edce8b8a sql 181 s1 nested:81
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236211_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex 57ecb2e1b78a7bdd
+@732f5c5bcb8e4112 sql 112 s1 nested:82
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236211_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 045520e01defe311
+@e3d7133e67fe4f28 sql 65 s1 nested:83
+DROP TABLE pg_temp_43.pg_temp_236211_2, pg_temp_43.pg_temp_236211
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex 9d3adb0cc38206e5
+@666cd00878560eff sql 33 s1 nested:87
+ANALYZE pg_temp_43.pg_temp_236238
+=ok
+~by pg
+~stmts ANALYZE|0|33
+~lex 38cce31ca7968c6f
+@19123d6b5e909049 sql 305 s1 nested:88
+SELECT newdata.*::pg_temp_43.pg_temp_236238 FROM pg_temp_43.pg_temp_236238 newdata WHERE newdata.* IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_43.pg_temp_236238 newdata2 WHERE newdata2.* IS NOT NULL AND newdata2.* OPERATOR(pg_catalog.*=) newdata.* AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid)
+=ok
+~by pg
+~stmts SELECT|0|305
+~lex e742c20a0eaea459
+@51d2f51e5355270c sql 66 s1 nested:89
+CREATE TEMP TABLE pg_temp_43.pg_temp_236238_2 (tid pg_catalog.tid)
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 15048042f6d08cf2
+@4abb3b428b6b6a82 sql 84 s1 nested:90
+ALTER TABLE pg_temp_43.pg_temp_236238_2 ADD COLUMN newdata pg_temp_43.pg_temp_236238
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex 1b64abe44f0846ef
+@20d899deb01cdc43 sql 376 s1 nested:91
+INSERT INTO pg_temp_43.pg_temp_236238_2 SELECT mv.ctid AS tid, newdata.*::pg_temp_43.pg_temp_236238 AS newdata FROM public.order_summary mv FULL JOIN pg_temp_43.pg_temp_236238 newdata ON (newdata.date OPERATOR(pg_catalog.=) mv.date AND newdata.item OPERATOR(pg_catalog.=) mv.item AND newdata.* OPERATOR(pg_catalog.*=) mv.*) WHERE newdata.* IS NULL OR mv.* IS NULL ORDER BY tid
+=ok
+~by pg
+~stmts INSERT|0|376
+~lex e1859b009f0a024a
+@e02955f84f0be65e sql 35 s1 nested:92
+ANALYZE pg_temp_43.pg_temp_236238_2
+=ok
+~by pg
+~stmts ANALYZE|0|35
+~lex 6ee47d6555c91ece
+@3069a2027f3c4642 sql 181 s1 nested:93
+DELETE FROM public.order_summary mv WHERE ctid OPERATOR(pg_catalog.=) ANY (SELECT diff.tid FROM pg_temp_43.pg_temp_236238_2 diff WHERE diff.tid IS NOT NULL AND diff.newdata IS NULL)
+=ok
+~by pg
+~stmts DELETE|0|181
+~lex f249faeb27e31d75
+@302c582617401e00 sql 112 s1 nested:94
+INSERT INTO public.order_summary SELECT (diff.newdata).* FROM pg_temp_43.pg_temp_236238_2 diff WHERE tid IS NULL
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex b113f5bdb69c1f2d
+@05ec2132d7f1b66b sql 65 s1 nested:95
+DROP TABLE pg_temp_43.pg_temp_236238_2, pg_temp_43.pg_temp_236238
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex a2578d94b1b05b1b
+@6d8849240a56116f sql 36 s2 top:2
+SELECT max(date) FROM order_summary;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b74abf60f41152e8
+@9d671d79f8157557 sql 55 s2 top:3
+INSERT INTO orders VALUES ('2022-04-02', 'orange', 15);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 8c8ae0a8f93bd88e
+@408919f600f117da sql 32 s2 top:7
+UPDATE orders SET num = num + 1;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 56d087b81c1c7d3e

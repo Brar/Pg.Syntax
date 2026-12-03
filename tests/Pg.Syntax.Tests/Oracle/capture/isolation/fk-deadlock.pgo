@@ -1,0 +1,46 @@
+#pgo v1 source=capture:isolation/fk-deadlock
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7f2539e206a1df99 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176184,176185}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 6db94df0dde6fbaa
+@33e40cd168080147 sql 224 control connection top:2
+
+  CREATE TABLE parent (
+	parent_key	int		PRIMARY KEY,
+	aux			text	NOT NULL
+  );
+
+  CREATE TABLE child (
+	child_key	int		PRIMARY KEY,
+	parent_key	int		NOT NULL REFERENCES parent
+  );
+
+  INSERT INTO parent VALUES (1, 'foo');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|79;CREATE TABLE|84|181;INSERT|186|222
+~lex 6f5729594aa30b8b
+@40c4beb56b7fc4f3 sql 38 s1 top:1
+BEGIN; SET deadlock_timeout = '100ms';
+=ok
+~by pg
+~stmts BEGIN|0|5;SET|7|37
+~lex 17e22eecf423f005
+@ae659fddc49c9aaf sql 30 s1 top:3
+UPDATE parent SET aux = 'bar';
+=ok
+~by pg
+~stmts UPDATE|0|29
+~lex eb4fa9886a163815
+@1271c62b1c42de4d sql 30 s2 top:3
+UPDATE parent SET aux = 'baz';
+=ok
+~by pg
+~stmts UPDATE|0|29
+~lex ce9a5e24e17a7391

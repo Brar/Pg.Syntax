@@ -1,0 +1,51 @@
+#pgo v1 source=capture:isolation/classroom-scheduling
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5057be25b9db8a8f sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176030,176031}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 13c4d0717a1195d7
+@5efcb3f80b7ea37f sql 385 control connection top:2
+
+ CREATE TABLE room_reservation (room_id text NOT NULL, start_time timestamp with time zone NOT NULL, end_time timestamp with time zone NOT NULL, description text NOT NULL, CONSTRAINT room_reservation_pkey PRIMARY KEY (room_id, start_time));
+ INSERT INTO room_reservation VALUES ('101', TIMESTAMP WITH TIME ZONE '2010-04-01 10:00', TIMESTAMP WITH TIME ZONE '2010-04-01 11:00', 'Bob');
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|240;INSERT|243|383
+~lex 38e61b51ae546510 cfdba2b1e5932387
+@4be4c1a17a1fc3b8 sql 31 control connection top:3
+
+ DROP TABLE room_reservation;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|29
+~lex c80b29ac0bfef7bb
+@f74ed6ecd8dc3577 sql 180 s1 top:2
+SELECT count(*) FROM room_reservation WHERE room_id = '101' AND start_time < TIMESTAMP WITH TIME ZONE '2010-04-01 14:00' AND end_time > TIMESTAMP WITH TIME ZONE '2010-04-01 13:00';
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 1c2c3bf210456456 22af939b517a6e51
+@79d4ea70c508309c sql 143 s1 top:3
+INSERT INTO room_reservation VALUES ('101', TIMESTAMP WITH TIME ZONE '2010-04-01 13:00', TIMESTAMP WITH TIME ZONE '2010-04-01 14:00', 'Carol');
+=ok
+~by pg
+~stmts INSERT|0|142
+~lex d947172a47ef1570 d696e4d5c288cacb
+@fbf2f7dacae529a3 sql 180 s2 top:2
+SELECT count(*) FROM room_reservation WHERE room_id = '101' AND start_time < TIMESTAMP WITH TIME ZONE '2010-04-01 14:30' AND end_time > TIMESTAMP WITH TIME ZONE '2010-04-01 13:30';
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 0dca0f82b9f70aa5 edbddf1230347cfd
+@453f87d0a66e656c sql 224 s2 top:3
+UPDATE room_reservation SET start_time = TIMESTAMP WITH TIME ZONE '2010-04-01 13:30', end_time = TIMESTAMP WITH TIME ZONE '2010-04-01 14:30' WHERE room_id = '101' AND start_time = TIMESTAMP WITH TIME ZONE '2010-04-01 10:00';
+=ok
+~by pg
+~stmts UPDATE|0|223
+~lex 3fed44de14bae828 a3148937c0f2e0e0

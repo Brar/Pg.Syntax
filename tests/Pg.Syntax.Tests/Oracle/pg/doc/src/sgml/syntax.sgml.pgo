@@ -1,0 +1,470 @@
+#pgo v1 source=pg:doc/src/sgml/syntax.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@76053646cca517fb sql 23 syntax.sgml:53
+SELECT * FROM MY_TABLE;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0726a778714bc818
+@d7693d1f58357fc1 sql 26 syntax.sgml:54
+UPDATE MY_TABLE SET A = 5;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 28a50c1eb752fa3c
+@0fb4c8f4dfbd9356 sql 44 syntax.sgml:55
+INSERT INTO MY_TABLE VALUES (3, 'hi there');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 3818995ae64af0ff
+@f6fb9afa42d817a6 sql 26 syntax.sgml:153
+uPDaTE my_TabLE SeT a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 28a50c1eb752fa3c
+@2eb013e1290b705f sql 26 syntax.sgml:158
+UPDATE my_table SET a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|25
+~lex 28a50c1eb752fa3c
+@94b9748d9339ac11 sql 30 syntax.sgml:180
+UPDATE "my_table" SET "a" = 5;
+=ok
+~by pg
+~stmts UPDATE|0|29
+~lex 2add581d1e4ccc01
+@cb6643355f5f0981 sql 19 syntax.sgml:322
+SELECT 'foo'
+'bar';
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex b35221cb285ddb4c
+@61f79baae04cb34e sql 16 syntax.sgml:327
+SELECT 'foobar';
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 464c31e6b9f9951c
+@5b494f5a7ed0a2d0 sql 24 syntax.sgml:331
+SELECT 'foo'      'bar';
+=err 42601 19 syntax error at or near "'bar'"
+~by pg
+~lex de1b843dc698a58e
+~src scanner_yyerror
+@7b811c6692c0e739 sql 105 syntax.sgml:1349
+CREATE FUNCTION dept(text) RETURNS dept
+    AS $$ SELECT * FROM dept WHERE name = $1 $$
+    LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex f53db224c9212616
+@6d0563c537d11ecb sql 57 syntax.sgml:1434
+(compositecol).somefield
+(mytable.compositecol).somefield
+=err 42601 2 syntax error at or near "compositecol"
+~by pg
+~lex 8d69a0cc7a62a3a7
+~src scanner_yyerror
+@4ee3ba930e8d48c8 sql 16 syntax.sgml:1448
+(compositecol).*
+=err 42601 2 syntax error at or near "compositecol"
+~by pg
+~lex b80d3f50683a7e96
+~src scanner_yyerror
+@d01f46f9dd8aa3e1 sql 146 syntax.sgml:1607
+WITH vals (f1) AS ( VALUES (1),(3),(4),(3),(2),(null) )
+SELECT count(*) AS total, count(f1) AS non_null, COUNT(DISTINCT f1) AS distinct
+FROM vals;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 7491562e3798bfb0
+@df1580d5c4c0e3be sql 86 syntax.sgml:1610
+total | non_null | distinct
+-------+----------+----------
+     6 |        5 |        4
+=err 42601 1 syntax error at or near "total"
+~by pg
+~lex 3dbc11c1ee5d0f0f
+~src scanner_yyerror
+@0f442814fd321c08 sql 94 syntax.sgml:1635
+WITH vals (v) AS ( VALUES (1),(3),(4),(3),(2) )
+SELECT array_agg(v ORDER BY v DESC) FROM vals;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 5d7e9c1740d79c37
+@d750221eb1c5e526 sql 36 syntax.sgml:1637
+array_agg
+-------------
+ {4,3,3,2,1}
+=err 42601 1 syntax error at or near "array_agg"
+~by pg
+~lex f2c3c10fc63b0cc6
+~src scanner_yyerror
+@ff0d2743320aab1f sql 123 syntax.sgml:1644
+WITH vals (k, v) AS ( VALUES ('key0','1'), ('key1','3'), ('key1','2') )
+SELECT jsonb_object_agg(k, v ORDER BY v) FROM vals;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 9d8b6269f6694c9d
+@54ee93469630a72e sql 73 syntax.sgml:1646
+jsonb_object_agg
+----------------------------
+ {"key0": "1", "key1": "3"}
+=err 42601 1 syntax error at or near "jsonb_object_agg"
+~by pg
+~lex 15ab2794778228af
+~src scanner_yyerror
+@a0fa58219134d7dc sql 48 syntax.sgml:1657
+SELECT string_agg(a, ',' ORDER BY a) FROM table;
+=err 42601 43 syntax error at or near "table"
+~by pg
+~lex b8884f36050a9aa0
+~src scanner_yyerror
+@21c83e7217c5b790 sql 48 syntax.sgml:1661
+SELECT string_agg(a ORDER BY a, ',') FROM table;
+=err 42601 43 syntax error at or near "table"
+~by pg
+~lex 001885f55c10568f
+~src scanner_yyerror
+@e536297de86f98ab sql 103 syntax.sgml:1674
+WITH vals (v) AS ( VALUES (1),(3),(4),(3),(2) )
+SELECT array_agg(DISTINCT v ORDER BY v DESC) FROM vals;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 9c7ac6f449778981
+@ba0bae4c07520107 sql 32 syntax.sgml:1676
+array_agg
+-----------
+ {4,3,2,1}
+=err 42601 1 syntax error at or near "array_agg"
+~by pg
+~lex 276f4b5053082218
+~src scanner_yyerror
+@a38390cbb1c24b89 sql 75 syntax.sgml:1726
+SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY income) FROM households;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 6364e2da5cb67032
+@c46959cd113c197d sql 50 syntax.sgml:1727
+percentile_cont
+-----------------
+           50489
+=err 42601 1 syntax error at or near "percentile_cont"
+~by pg
+~lex e8c270369da39027
+~src scanner_yyerror
+@58211569745cae5c sql 116 syntax.sgml:1744
+SELECT
+    count(*) AS unfiltered,
+    count(*) FILTER (WHERE i < 5) AS filtered
+FROM generate_series(1,10) AS s(i);
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 2e7ade0f5c8f3c47
+@01cb5d06db15de30 sql 76 syntax.sgml:1748
+unfiltered | filtered
+------------+----------
+         10 |        4
+(1 row)
+=err 42601 1 syntax error at or near "unfiltered"
+~by pg
+~lex 4950fc67589442a2
+~src scanner_yyerror
+@682167dd0a4379e8 sql 57 syntax.sgml:2169
+SELECT a, b, c FROM tbl WHERE ... ORDER BY a COLLATE "C";
+=err 42601 31 syntax error at or near ".."
+~by pg
+~lex fc18b23441aa36a3
+~src scanner_yyerror
+@dbdda9d72cbcc653 sql 46 syntax.sgml:2174
+SELECT * FROM tbl WHERE a > 'foo' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex a3bdd8c6d740d472
+@f7954c0dcf5c88cc sql 46 syntax.sgml:2187
+SELECT * FROM tbl WHERE a COLLATE "C" > 'foo';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 18225ebf3c3f1f30
+@87c7ab656c7b81e2 sql 48 syntax.sgml:2191
+SELECT * FROM tbl WHERE (a > 'foo') COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 6c139261df97bcf1
+@37b9429c495d59c9 sql 92 syntax.sgml:2225
+SELECT name, (SELECT max(pop) FROM cities WHERE cities.state = states.name)
+    FROM states;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 99b0cf2264ea5e57
+@41ec43d41ddbf6f9 sql 22 syntax.sgml:2252
+SELECT ARRAY[1,2,3+4];
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex cbf5738034bab440
+@f80b7797b51db9a8 sql 32 syntax.sgml:2253
+array
+---------
+ {1,2,7}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex 523463470fb2ecd3
+~src scanner_yyerror
+@2f8873b846c098a8 sql 34 syntax.sgml:2265
+SELECT ARRAY[1,2,22.7]::integer[];
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 248d96a3f3913483
+@8afc323f5eeedba3 sql 34 syntax.sgml:2266
+array
+----------
+ {1,2,23}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex c2b91d76a1871186
+~src scanner_yyerror
+@24b19626be95d15b sql 37 syntax.sgml:2283
+SELECT ARRAY[ARRAY[1,2], ARRAY[3,4]];
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 4842be26a54baf0b
+@f230c47d5260f739 sql 71 syntax.sgml:2284
+array
+---------------
+ {{1,2},{3,4}}
+(1 row)
+SELECT ARRAY[[1,2],[3,4]];
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex 2587d1b0d0a344fe
+~src scanner_yyerror
+@b3e97db78f8c0c05 sql 44 syntax.sgml:2290
+array
+---------------
+ {{1,2},{3,4}}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex 80a7f62a9a5f1edf
+~src scanner_yyerror
+@205d5b6fb93c2245 sql 37 syntax.sgml:2307
+CREATE TABLE arr(f1 int[], f2 int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 70bd67b1c773cf4a
+@485e2ed1bca1389a sql 64 syntax.sgml:2309
+INSERT INTO arr VALUES (ARRAY[[1,2],[3,4]], ARRAY[[5,6],[7,8]]);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex dbaa6604e13333b8
+@8dba006253c1067c sql 57 syntax.sgml:2311
+SELECT ARRAY[f1, f2, '{{9,10},{11,12}}'::int[]] FROM arr;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex be41bc96d00f2b39
+@a9f21f29a9032472 sql 110 syntax.sgml:2312
+array
+------------------------------------------------
+ {{{1,2},{3,4}},{{5,6},{7,8}},{{9,10},{11,12}}}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex cce8e53f28b780a1
+~src scanner_yyerror
+@66d1a9a783f91ec7 sql 26 syntax.sgml:2324
+SELECT ARRAY[]::integer[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 58effeca86860d79
+@b7d87bf5a201f784 sql 25 syntax.sgml:2325
+array
+-------
+ {}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex cab931c950dcf097
+~src scanner_yyerror
+@5efc16799149cbd9 sql 66 syntax.sgml:2338
+SELECT ARRAY(SELECT oid FROM pg_proc WHERE proname LIKE 'bytea%');
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex e705c148af27ddc2
+@1e37180d2dcb625c sql 216 syntax.sgml:2339
+array
+------------------------------------------------------------------
+ {2011,1954,1948,1952,1951,1244,1950,2005,1949,1953,2006,31,2412}
+(1 row)
+SELECT ARRAY(SELECT ARRAY[i, i*2] FROM generate_series(1,5) AS a(i));
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex a432ebb64d7dfccf
+~src scanner_yyerror
+@d956495d97ab3e9d sql 82 syntax.sgml:2345
+array
+----------------------------------
+ {{1,2},{2,4},{3,6},{4,8},{5,10}}
+(1 row)
+=err 42601 1 syntax error at or near "array"
+~by pg
+~lex ebe40de19130ed41
+~src scanner_yyerror
+@76777e5b15e853ef sql 35 syntax.sgml:2394
+SELECT ROW(1,2.5,'this is a test');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 64b53657602536c2
+@4d2e5ca8914efe56 sql 27 syntax.sgml:2409
+SELECT ROW(t.*, 42) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 7c9f76f5db162962
+@e946ce1102364300 sql 34 syntax.sgml:2410
+SELECT ROW(t.f1, t.f2, 42) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 3b1409abbcae4139
+@1d49851f320eace1 sql 48 syntax.sgml:2433
+CREATE TABLE mytable(f1 int, f2 float, f3 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex f4f21cb32c42033e
+@f4e5522a42396ae0 sql 74 syntax.sgml:2435
+CREATE FUNCTION getf1(mytable) RETURNS int AS 'SELECT $1.f1' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|73
+~lex 2b22b877d22d034e
+@6f8712ace5ac8e43 sql 42 syntax.sgml:2438
+SELECT getf1(ROW(1,2.5,'this is a test'));
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 04d3be755521eef7
+@4482ae6afd2ff9a5 sql 84 syntax.sgml:2439
+getf1
+-------
+     1
+(1 row)
+CREATE TYPE myrowtype AS (f1 int, f2 text, f3 numeric);
+=err 42601 1 syntax error at or near "getf1"
+~by pg
+~lex e51cb66f83d6efc3
+~src scanner_yyerror
+@17e278aa54b088b1 sql 76 syntax.sgml:2446
+CREATE FUNCTION getf1(myrowtype) RETURNS int AS 'SELECT $1.f1' LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|75
+~lex 113e9348da1346e5
+@4c5ad1964cc7c543 sql 96 syntax.sgml:2450
+ERROR:  function getf1(record) is not unique
+SELECT getf1(ROW(1,2.5,'this is a test')::mytable);
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex bd415a97ac1b66bd
+~src scanner_yyerror
+@bd8eef20b1ee4453 sql 91 syntax.sgml:2453
+getf1
+-------
+     1
+(1 row)
+SELECT getf1(CAST(ROW(11,'this is a test',2.5) AS myrowtype));
+=err 42601 1 syntax error at or near "getf1"
+~by pg
+~lex 419583065d119233
+~src scanner_yyerror
+@a29344e9b1b5eb23 sql 28 syntax.sgml:2459
+getf1
+-------
+    11
+(1 row)
+=err 42601 1 syntax error at or near "getf1"
+~by pg
+~lex ce673132b08b10f8
+~src scanner_yyerror
+@e132fc8956c59da6 sql 26 syntax.sgml:2498
+SELECT true OR somefunc();
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2283b5ea31d11afd
+@354098d347d6502e sql 26 syntax.sgml:2503
+SELECT somefunc() OR true;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0413783df6aa3209
+@d70e18e984fdf93f sql 37 syntax.sgml:2526
+SELECT ... WHERE x > 0 AND y/x > 1.5;
+=err 42601 8 syntax error at or near ".."
+~by pg
+~lex 13572de8d5eb9851
+~src scanner_yyerror
+@f2ee07f8a43bc886 sql 63 syntax.sgml:2530
+SELECT ... WHERE CASE WHEN x > 0 THEN y/x > 1.5 ELSE false END;
+=err 42601 8 syntax error at or near ".."
+~by pg
+~lex 652550ab6f715177
+~src scanner_yyerror
+@2a7b41e3316b898d sql 52 syntax.sgml:2546
+SELECT CASE WHEN x > 0 THEN x ELSE 1/0 END FROM tab;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e701e3f6bc565cb9
+@1ec26cc30a4a1f15 sql 111 syntax.sgml:2573
+SELECT CASE WHEN min(employees) > 0
+            THEN avg(expenses / employees)
+       END
+    FROM departments;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 71e588a9950c3584
+@b3fb947c24cfefec sql 245 syntax.sgml:2631
+CREATE FUNCTION concat_lower_or_upper(a text, b text, uppercase boolean DEFAULT false)
+RETURNS text
+AS
+$$
+ SELECT CASE
+        WHEN $3 THEN UPPER($1 || ' ' || $2)
+        ELSE LOWER($1 || ' ' || $2)
+        END;
+$$
+LANGUAGE SQL IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|244
+~lex 9cb02e685146913e

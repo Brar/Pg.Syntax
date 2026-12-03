@@ -1,0 +1,54 @@
+#pgo v1 source=capture:isolation/insert-conflict-do-update-3
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5373ca78cd8db75e sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176366,176367}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex b082d559621a6ddb
+@172a883bd8fe1a0d sql 291 control connection top:2
+
+  CREATE TABLE colors (key int4 PRIMARY KEY, color text, is_active boolean);
+  INSERT INTO colors (key, color, is_active) VALUES(1, 'Red', false);
+  INSERT INTO colors (key, color, is_active) VALUES(2, 'Green', false);
+  INSERT INTO colors (key, color, is_active) VALUES(3, 'Blue', false);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|76;INSERT|80|146;INSERT|150|218;INSERT|222|289
+~lex e67b96802faea681
+@002826a254ee0e67 sql 22 control connection top:3
+
+  DROP TABLE colors;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20
+~lex 8a0f0aaf79cdd44a
+@938ce23185e987d2 sql 260 s1 top:2
+
+    WITH t AS (
+        INSERT INTO colors(key, color, is_active)
+        VALUES(1, 'Brown', true), (2, 'Gray', true)
+        ON CONFLICT (key) DO UPDATE
+        SET color = EXCLUDED.color
+        WHERE colors.is_active)
+    SELECT * FROM colors ORDER BY key;
+=ok
+~by pg
+~stmts SELECT|5|259
+~lex e605e8231abd05b8
+@716598f7ae2912f4 sql 34 s1 top:3
+SELECT * FROM colors ORDER BY key;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 033ae546440a8061
+@a3c78dd75e6772bf sql 49 s2 top:2
+UPDATE colors SET is_active = true WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex e07dcac5ad6ba211

@@ -1,0 +1,58 @@
+#pgo v1 source=capture:isolation/lock-committed-update
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@65f344d13e9c1da0 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176466,176467}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 0cc2d27b9cb9ca9e
+@63f241359f1475a4 sql 147 control connection top:2
+
+    DROP TABLE IF EXISTS lcu_table;
+    CREATE TABLE lcu_table (id INTEGER PRIMARY KEY, value TEXT);
+    INSERT INTO lcu_table VALUES (1, 'one');
+
+=ok
+~by pg
+~stmts DROP TABLE|5|35;CREATE TABLE|41|100;INSERT|106|145
+~lex 107d57bf72befb06
+@84671a6186fc58cd sql 27 control connection top:3
+
+    DROP TABLE lcu_table;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|25
+~lex 9854cb749a9b96df
+@19233d502e2e30d5 sql 35 s1 top:2
+SELECT pg_advisory_lock(380170116);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 19967e3019348b89
+@91677ef117bf698a sql 48 s1 top:3
+UPDATE lcu_table SET value = 'two' WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|47
+~lex f7ae2895a74017ec
+@b1d98e37e612f2a8 sql 37 s1 top:5
+SELECT pg_advisory_unlock(380170116);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 97472fdcd2a81227
+@93d4e3894c852be9 sql 24 s1 top:29
+SELECT * FROM lcu_table;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 1fece94372ed7b83
+@cb286740f87d4910 sql 84 s2 top:2
+SELECT * FROM lcu_table WHERE pg_advisory_lock(380170116) IS NOT NULL FOR KEY SHARE;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex da0d6abf6c067229

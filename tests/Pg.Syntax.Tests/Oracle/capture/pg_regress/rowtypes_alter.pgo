@@ -1,0 +1,2400 @@
+#pgo v1 source=capture:pg_regress/rowtypes_alter
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6cc656aa07e81a24 sql 100 top:1
+CREATE FUNCTION rta_exec(cmd text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE cmd;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 609fb582b3ef3448
+@3da6342764c130bd sql 38 top:3
+CREATE TABLE rta_tab (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 817a54c42c538c82
+@88490876befd116e sql 94 top:5
+DECLARE rta_cur CURSOR FOR
+  SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3) g;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|93
+~lex 0273ad81960aa81c
+@bc2a036b4a308c1c sql 23 top:7
+FETCH ALL FROM rta_cur;
+=ok
+~by pg
+~stmts FETCH|0|22
+~lex 864d2531759ae01a
+@c2a54b3a20cfa9bd sql 19 top:9
+DROP TABLE rta_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 6c5c7698c86bc319
+@25e4583f6eb3ebfd sql 60 top:10
+CREATE TABLE rta_tab (a int, b bytea) PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex f29c319c254990d4
+@d8b406662c4d4d34 sql 62 top:11
+CREATE TABLE rta_tab_1 PARTITION OF rta_tab FOR VALUES IN (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 56d029fbada14adf
+@bb111c868427028c sql 65 top:13
+DECLARE rta_cur CURSOR FOR SELECT '(1,\\x4649584d45)'::rta_tab_1;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|64
+~lex 2822becbcaccff20
+@6046d3ab90c8596b sql 31 top:18
+CREATE TABLE rta_ref (b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex fd0ef7f4d94f732b
+@b7726342f3f7bb30 sql 41 top:19
+CREATE TABLE rta_tab (id int, r rta_ref);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex f9af59e327fb49c6
+@71094a4d1a2a2ebe sql 52 top:20
+INSERT INTO rta_tab VALUES (1, ROW('\x4649584d45'));
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 5c5d53bba9501988
+@18efba8127045780 sql 59 top:21
+DECLARE rta_cur CURSOR WITH HOLD FOR SELECT * FROM rta_tab;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|58
+~lex 84b07ffcb0c8464c
+@6d7c94c319f27e6b sql 45 top:23
+ALTER TABLE rta_ref ALTER COLUMN b TYPE text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex 87762e8a0cd9d798
+@7d281db5c1ed9ab2 sql 122 top:24
+DO $$
+DECLARE
+  c refcursor := 'rta_cur';
+  v record;
+BEGIN
+  FETCH c INTO v;
+  RAISE NOTICE 'v.r.b: %', (v.r).b;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|121
+~lex c6cf238e0b65225e
+@6c5dbb58230ced68 expr 9 nested:26
+'rta_cur'
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex b78218a6ba221a97
+@ed24a1e3f6b066b1 expr 7 nested:28
+(v.r).b
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex f6a011c19fc8aee6
+@4ea477c61dbb4d70 sql 14 top:31
+CLOSE rta_cur;
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|13
+~lex 766994380b0a3ad7
+@fb9ef79d0fbd0929 sql 19 top:32
+DROP TABLE rta_ref;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 27485f4ba8f46ab8
+@5592dbc2868ebb22 sql 142 top:35
+DECLARE rta_cur CURSOR FOR
+  WITH w AS (SELECT '(1,\\x4649584d45)'::rta_tab AS r)
+  SELECT r::text FROM w
+  UNION ALL
+  SELECT r::text FROM w;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|141
+~lex b053bbdcc275b07e
+@5ef9fd02e50268a3 sql 41 top:41
+CREATE TYPE rta_type AS (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|40
+~lex c238f026b97f19a1
+@77bd48df066fb9f8 sql 93 top:42
+DECLARE rta_cur CURSOR FOR
+  SELECT '(1,\\x4649584d45)'::rta_type FROM generate_series(1, 3);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|92
+~lex f7b59eaddac51cc5
+@4931b872cbae0afb sql 108 top:49
+DECLARE rta_cur_const CURSOR WITH HOLD FOR
+  SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|107
+~lex 83ad00350f744cf6
+@f6942b49a6569bf1 sql 118 top:50
+DECLARE rta_cur_row CURSOR WITH HOLD FOR
+  SELECT ROW(g, '\x4649584d45'::bytea)::rta_tab FROM generate_series(1, 3) g;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|117
+~lex fcffc1388cb6fe9d
+@82fe36f3170e16fe sql 30 top:53
+FETCH NEXT FROM rta_cur_const;
+=ok
+~by pg
+~stmts FETCH|0|29
+~lex 85fca4181eb14530
+@33196588b208980f sql 28 top:54
+FETCH NEXT FROM rta_cur_row;
+=ok
+~by pg
+~stmts FETCH|0|27
+~lex 4b017a35bae8f403
+@91ee6de2d6f3d770 sql 20 top:55
+CLOSE rta_cur_const;
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|19
+~lex 7cac61a342176155
+@ae0dc09aedfe1aff sql 18 top:56
+CLOSE rta_cur_row;
+=ok
+~by pg
+~stmts CLOSE CURSOR|0|17
+~lex b47aa9e5f752f6f3
+@b75f99ae4a2ef6a5 sql 33 top:59
+CREATE DOMAIN rta_dom AS rta_tab;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|32
+~lex 49b4c9122a90192e
+@7db0ee3c447fc831 sql 102 top:60
+DECLARE rta_cur CURSOR WITH HOLD FOR
+  SELECT '(1,\\x4649584d45)'::rta_dom FROM generate_series(1, 3);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|101
+~lex 3a8acd26dba204dc
+@5f53d98b45347fb1 sql 20 top:64
+DROP DOMAIN rta_dom;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|19
+~lex 0e390dc75da90b41
+@79607c8d68364323 sql 39 top:66
+CREATE TABLE rta_tab (a text, b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex f6b9cbb3e58fec58
+@3845ccb9e251c718 sql 51 top:67
+CREATE TYPE rta_range AS RANGE (SUBTYPE = rta_tab);
+=ok
+~by pg
+~stmts CREATE TYPE|0|50
+~lex e0ebcdd8f0fe965f
+@e8afc0e31ad3034f sql 131 top:68
+DECLARE rta_cur CURSOR WITH HOLD FOR
+  SELECT rta_range('(aaa,\\x4649584d45)', '(bbb,\\x4649584d45)')
+  FROM generate_series(1, 3);
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|130
+~lex ff8024e3abbb814f
+@9990ec0984f9f0a0 sql 20 top:72
+DROP TYPE rta_range;
+=ok
+~by pg
+~stmts DROP TYPE|0|19
+~lex 95b388025fd6b78a
+@374905e5ede30a69 sql 57 top:76
+PREPARE rta_const AS SELECT '(1,\\x4649584d45)'::rta_tab;
+=ok
+~by pg
+~stmts PREPARE|0|56
+~lex cb78831ee3aa7713
+@8439bde10ecb758b sql 148 top:77
+PREPARE rta_field AS
+  SELECT (r).b FROM (VALUES ('(1,\\x4649584d45)'::rta_tab),
+                            ('(2,\\x464958544f4f)'::rta_tab)) v(r);
+=ok
+~by pg
+~stmts PREPARE|0|147
+~lex 83905d49dbb76946
+@b54e3ef0c316b820 sql 18 top:78
+EXECUTE rta_const;
+=ok
+~by pg
+~stmts EXECUTE|0|17
+~lex 07e609bf56f58efb
+@299e176c1acbfb4e sql 18 top:79
+EXECUTE rta_field;
+=ok
+~by pg
+~stmts EXECUTE|0|17
+~lex aec362dc49042027
+@753b7806a97af7df sql 21 top:86
+DEALLOCATE rta_const;
+=ok
+~by pg
+~stmts DEALLOCATE|0|20
+~lex e1a6f586303c355f
+@963a6112a35e8782 sql 21 top:87
+DEALLOCATE rta_field;
+=ok
+~by pg
+~stmts DEALLOCATE|0|20
+~lex b4003ae0062a1f14
+@31a8cb7b0c4c8f24 sql 58 top:90
+PREPARE rta_const AS SELECT '(1,\\x4649584d45)'::rta_type;
+=ok
+~by pg
+~stmts PREPARE|0|57
+~lex 7a13df971a5e700f
+@466c912c06defbe6 sql 150 top:91
+PREPARE rta_field AS
+  SELECT (r).b FROM (VALUES ('(1,\\x4649584d45)'::rta_type),
+                            ('(2,\\x464958544f4f)'::rta_type)) v(r);
+=ok
+~by pg
+~stmts PREPARE|0|149
+~lex 04477af99b9f7cbd
+@37a9b6bd5f8861f2 sql 49 top:94
+ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE bytea;
+=ok
+~by pg
+~stmts ALTER TYPE|0|48
+~lex 2a9253b6258182f7
+@0daac73736cde3f5 sql 19 top:102
+DROP TYPE rta_type;
+=ok
+~by pg
+~stmts DROP TYPE|0|18
+~lex f5df431dec6a5cd7
+@b11958b214e3fa9e sql 86 top:105
+PREPARE rta_const AS
+  SELECT rta_range('(aaa,\\x4649584d45)', '(bbb,\\x4649584d45)');
+=ok
+~by pg
+~stmts PREPARE|0|85
+~lex 9656ca39f62201ee
+@4e7006e5faba2b7e sql 105 top:113
+CREATE FUNCTION rta_func(r rta_type) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN r::text;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex 1ed422e6cf1c299a
+@ba90de9c3877ecec sql 68 top:115
+PREPARE rta_const AS SELECT rta_func('(1,\\x4649584d45)'::rta_type);
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex 43b0d6b4a2267263
+@0773c991d218f0ec sql 33 top:121
+DROP FUNCTION rta_func(rta_type);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex b1e125ab1c58a288
+@d75cf40aaca11edb sql 373 top:124
+DO $$
+DECLARE
+  r record;
+  c CURSOR FOR
+    SELECT NULL UNION ALL SELECT '(1,\\x4649584d45)'::rta_type::text;
+BEGIN
+  -- build the plan
+  OPEN c;
+  CLOSE c;
+  -- release the type cache reference
+  COMMIT AND CHAIN;
+  OPEN c;
+  FETCH c INTO r;
+  RAISE NOTICE '1: %', r;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  FETCH c INTO r;
+  RAISE NOTICE '2: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|372
+~lex b9b28d69ef4311b0
+@def82be4d9dc73e1 sql 64 nested:126
+SELECT NULL UNION ALL SELECT '(1,\\x4649584d45)'::rta_type::text
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4a57bff9d6141e69
+@64f8718995bcac0c sql 232 top:135
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOR i IN 1..2 LOOP
+    SELECT '(1,\\x4649584d45)'::rta_tab INTO t;
+    RAISE NOTICE '%: %', i, t;
+    IF i = 1 THEN
+      ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+    END IF;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|231
+~lex 6409ae70a74a337b
+@041625fec177072f sql 35 nested:139
+SELECT '(1,\\x4649584d45)'::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 0e73af811141354a
+@1d183de33b3005bd sql 44 nested:143
+ALTER TABLE rta_tab ALTER COLUMN b TYPE text
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex f6ca6649b58d1bba
+@fa835b821742235a sql 132 top:153
+CREATE FUNCTION rta_func() RETURNS text LANGUAGE sql
+  SET search_path = public
+  AS $$SELECT '(1,\\x4649584d45)'::rta_type::text$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|131
+~lex fa4491f72a83a5a1
+@2c6f6a5f3eb5056d sql 42 nested:154
+SELECT '(1,\\x4649584d45)'::rta_type::text
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 8237bec50b1e843d
+@4b3080d18d080d07 sql 18 top:155
+SELECT rta_func();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 5d2be32ddb336a39
+@46fa3eb652019170 sql 25 top:159
+DROP FUNCTION rta_func();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex f2212ff28e81feac
+@23d968c3c10b07fc sql 174 top:162
+CREATE FUNCTION rta_func() RETURNS SETOF rta_type LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_type;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_type;
+  RETURN NEXT v;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|173
+~lex dc9b86d3c2a1d193
+@c6135efe1fdee42a type 8 nested:163
+rta_type
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex f69236605692749d
+@a08b1fa58fd2a90d assign1 44 nested:164
+v := ROW(1, '\x4649584d45'::bytea)::rta_type
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ca1e17373bccdaf6
+@5fcacdc36809f15f sql 25 top:165
+SELECT b FROM rta_func();
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 4a7cbd1a1651c39c
+@9eff22e8dbcecd51 sql 142 top:172
+CREATE FUNCTION rta_func() RETURNS SETOF rta_type LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN NEXT ROW(1, '\x4649584d45'::bytea)::rta_type;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex 932daa6e1dc767f3
+@ef45e725b7b091e3 expr 39 nested:173
+ROW(1, '\x4649584d45'::bytea)::rta_type
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 1d843c1bcd24d48c
+@211242cddac89793 sql 40 top:180
+CREATE TYPE rta_src AS (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|39
+~lex 15f1b546d64a6ff3
+@346a667ba06a042c sql 40 top:181
+CREATE TYPE rta_dst AS (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|39
+~lex bec39ea05ed6573c
+@2806df613215fc9c sql 129 top:182
+CREATE FUNCTION rta_func() RETURNS rta_dst LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN ROW(1, '\x4649584d45'::bytea)::rta_src;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex b3ba9a6314d7cb88
+@93a95047d2870c31 expr 38 nested:183
+ROW(1, '\x4649584d45'::bytea)::rta_src
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex ecf458204c6f9527
+@2754f75bba4e9683 sql 47 top:186
+ALTER TYPE rta_src ALTER ATTRIBUTE b TYPE text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|46
+~lex aef0441572f4e203
+@9caf7ae827248410 sql 47 top:187
+ALTER TYPE rta_dst ALTER ATTRIBUTE b TYPE text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|46
+~lex be20d16a75ac682c
+@bd095b65cd37adf0 sql 27 top:190
+DROP TYPE rta_src, rta_dst;
+=ok
+~by pg
+~stmts DROP TYPE|0|26
+~lex c31f0e98a3d2d653
+@fd9b6f6c62fda056 sql 129 top:192
+CREATE FUNCTION rta_trig() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN ROW(1, '\x4649584d45'::bytea)::rta_tab;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex d401b41ac9392275
+@ee5faf3493ece190 expr 38 nested:193
+ROW(1, '\x4649584d45'::bytea)::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 73255aebba8a6bbd
+@4aba4e2b3c37a9ea sql 92 top:194
+CREATE TRIGGER rta_trig BEFORE INSERT ON rta_tab
+  FOR EACH ROW EXECUTE FUNCTION rta_trig();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|91
+~lex 2bb7d3cad99d1bde
+@87bac2b00abe71f1 sql 37 top:195
+INSERT INTO rta_tab VALUES (0, NULL);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 9cc8b845d500de01
+@8da4685a9d40ec68 sql 22 top:199
+SELECT * FROM rta_tab;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex c35d1147ba456556
+@c628661bc750e743 sql 25 top:201
+DROP FUNCTION rta_trig();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex 31b770ae38e5dd67
+@85424d2c47bc45ef sql 160 top:203
+CREATE FUNCTION rta_trig() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_tab;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_tab;
+  RETURN v;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex cdae29fba95c88d3
+@3b640e9614d0e86a assign1 43 nested:205
+v := ROW(1, '\x4649584d45'::bytea)::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 8dba3b0bf508f1a2
+@c2fd481448f528d5 sql 40 top:216
+CREATE TABLE rta_tab (a bytea, b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex f20e3aa11c7a9baa
+@49e3c216fcf11335 sql 62 top:217
+INSERT INTO rta_tab VALUES ('\x4649584d45', '\x464958544f4f');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 05a204aa4706883d
+@ad1359c6a83af49b sql 382 top:218
+DO $$
+DECLARE
+  r record;
+BEGIN
+  ALTER TABLE rta_tab ALTER COLUMN a TYPE text;
+  ALTER TABLE rta_tab ALTER COLUMN a TYPE bytea USING a::bytea;
+  r := rta_tab FROM rta_tab;
+  RAISE NOTICE 'r before rollback: %', r;
+  ROLLBACK AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN a TYPE text;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'r after rollback: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|381
+~lex 7216cea55da849d3
+@3f6015f77191e675 sql 44 nested:220
+ALTER TABLE rta_tab ALTER COLUMN a TYPE text
+=ok
+~by pg
+~stmts ALTER TABLE|0|44
+~lex be963fc6aac22216
+@83aa4342ed24f6bf sql 60 nested:221
+ALTER TABLE rta_tab ALTER COLUMN a TYPE bytea USING a::bytea
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex 2f9bb4f1bd034b7d
+@f7e523e9a80de354 assign1 25 nested:222
+r := rta_tab FROM rta_tab
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e3c0e4818beec69f
+@b0f68bd959ed07e6 sql 47 top:236
+INSERT INTO rta_tab VALUES (1, '\x4649584d45');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 9e1d18065289392f
+@6ebc6483df3fe304 sql 234 top:237
+DO $$
+DECLARE
+  r rta_tab;
+BEGIN
+  r := rta_tab FROM rta_tab;
+  RAISE NOTICE 'r before: %', r;
+  ROLLBACK AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  r := rta_tab FROM rta_tab;
+  RAISE NOTICE 'r after: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|233
+~lex dfa79eeef6341484
+@2cda15ae132fab8d sql 34 top:249
+CREATE TYPE rta_type AS (b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|33
+~lex e7e0709c2815323e
+@d59924f7a9e191e8 sql 207 top:250
+CREATE FUNCTION rta_func() RETURNS rta_type LANGUAGE plpgsql AS $$
+DECLARE
+  r rta_type;
+BEGIN
+  SELECT '\x4649584d45'::bytea INTO r.b;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN r;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|206
+~lex 69f7fc61370fb8d2
+@0a11dce5a4ced1c9 sql 28 nested:252
+SELECT '\x4649584d45'::bytea
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex c71361f4f354722c
+@edc3ec7e148231e2 sql 66 top:254
+SELECT r, record_send(r) FROM (SELECT rta_func() AS r OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a38aeffb558e9552
+@7493e77e4db36634 sql 213 top:261
+CREATE FUNCTION rta_trig() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_type;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_type;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN v;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|212
+~lex d7141ec14fd8fe4e
+@c3f4fb383259ba3e sql 210 top:276
+CREATE FUNCTION rta_func() RETURNS rta_dst LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_src;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_src;
+  ALTER TYPE rta_src ALTER ATTRIBUTE b TYPE text;
+  RETURN v;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|209
+~lex b9fdf9b9b5dba1d6
+@6e25408b14d1dbd0 type 7 nested:277
+rta_src
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 1e2c3c4d8e90ebb6
+@b2da026a4efd549b assign1 43 nested:278
+v := ROW(1, '\x4649584d45'::bytea)::rta_src
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 52e404c3acab3a30
+@a5264fbb43036476 sql 46 nested:279
+ALTER TYPE rta_src ALTER ATTRIBUTE b TYPE text
+=ok
+~by pg
+~stmts ALTER TYPE|0|46
+~lex 9f73a486ab8a990c
+@17bc3a8c51aa100f sql 172 top:286
+DO $$
+DECLARE
+  v rta_tab;
+BEGIN
+  v := '(1,\\x4649584d45)'::rta_tab;
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|171
+~lex d6ab28bc127f54c9
+@c4dbe37d3c15eae2 sql 260 top:296
+DO $$
+DECLARE
+  f1 rta_tab;
+  f2 rta_tab;
+  r record;
+BEGIN
+  f1 := '(1,\\x4649584d45)'::rta_tab;
+  f2 := '(2,\\x464958544f4f)'::rta_tab;
+  COMMIT AND CHAIN;
+  r := ROW(f1, f2);
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'r: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|259
+~lex dab793ab82ed395d
+@5261b5b754d95c8e assign1 34 nested:300
+f1 := '(1,\\x4649584d45)'::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 6861934f413caa6b
+@26ed860367a6a7f0 assign1 36 nested:301
+f2 := '(2,\\x464958544f4f)'::rta_tab
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex f2a150336cd8e5f6
+@60d6920d0774ca12 assign1 16 nested:302
+r := ROW(f1, f2)
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex eb9109d7519d9015
+@084c8dd9e4834f69 sql 241 top:312
+DO $$
+DECLARE
+  r record;
+BEGIN
+  r := ROW(ROW('(1,\\x4649584d45)'::rta_tab));
+  r := ROW(r, 'foo'::text);
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'r.f2: %', r.f2;
+  RAISE NOTICE 'r: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|240
+~lex 6ea2f1ab511c8879
+@2e6505bf0cb4fccd assign1 43 nested:314
+r := ROW(ROW('(1,\\x4649584d45)'::rta_tab))
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 6215933411de4394
+@c24b635f4f751140 assign1 24 nested:315
+r := ROW(r, 'foo'::text)
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d8425a3bd5818ed0
+@4fa2d0a46f2eab4a expr 4 nested:317
+r.f2
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 15bf4fa8b8c0d96d
+@3ce1b5220b2ac0c5 sql 42 top:325
+CREATE TYPE rta_inner AS (a int, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|41
+~lex 1941e5181dc4d5c7
+@8c8b7533af20d40e sql 39 top:326
+CREATE TYPE rta_outer AS (i rta_inner);
+=ok
+~by pg
+~stmts CREATE TYPE|0|38
+~lex d26a7123283baca9
+@7f4a2c83e65f663a sql 232 top:327
+DO $$
+DECLARE
+  v rta_outer;
+BEGIN
+  v := ROW(ROW(1, '\x4649584d45'::bytea)::rta_inner)::rta_outer;
+  RAISE NOTICE 'v: %', v;
+  COMMIT AND CHAIN;
+  ALTER TYPE rta_inner ALTER ATTRIBUTE b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|231
+~lex 2720309047bb9909
+@1822d799730a0860 type 9 nested:328
+rta_outer
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 97457ca4017798bc
+@08bbb4c49115f7fb assign1 61 nested:329
+v := ROW(ROW(1, '\x4649584d45'::bytea)::rta_inner)::rta_outer
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 5093990cc606cae3
+@339cf441db9c04f4 sql 48 nested:331
+ALTER TYPE rta_inner ALTER ATTRIBUTE b TYPE text
+=ok
+~by pg
+~stmts ALTER TYPE|0|48
+~lex f5239986ce9900ad
+@87cc16df793d5905 sql 20 top:337
+DROP TYPE rta_outer;
+=ok
+~by pg
+~stmts DROP TYPE|0|19
+~lex ad1eecc02bad78c8
+@bf5960ddc837398e sql 20 top:338
+DROP TYPE rta_inner;
+=ok
+~by pg
+~stmts DROP TYPE|0|19
+~lex f03695c4712dc177
+@9f4d43e4d52b81fe sql 191 top:340
+DO $$
+DECLARE
+  v rta_tab[];
+BEGIN
+  v := ARRAY[ROW(1, '\x4649584d45'::bytea)::rta_tab];
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|190
+~lex d14c5329913b04e0
+@60d968a933e3210e type 9 nested:341
+rta_tab[]
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex cef027d51c9f98fa
+@53b27f7b230773cb assign1 50 nested:342
+v := ARRAY[ROW(1, '\x4649584d45'::bytea)::rta_tab]
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex ad387dc59af61222
+@1e05d6b08d98610a sql 257 top:350
+DO $$
+DECLARE
+  v rta_tab[];
+  r record;
+BEGIN
+  v := ARRAY[ROW(1, '\x4649584d45'::bytea)::rta_tab];
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  FOR r IN SELECT * FROM unnest(v) LOOP
+    RAISE NOTICE 'r: %', r;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|256
+~lex 64e4db4c0a372340
+@7b59777e6c90b7a5 sql 23 nested:355
+SELECT * FROM unnest(v)
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex fe18838417ae37b6
+@15df6eeedb38734e sql 182 top:363
+DO $$
+DECLARE
+  v rta_dom;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_dom;
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|181
+~lex a95f6a4161ba8e3d
+@fb9da380b05d9bf2 type 7 nested:364
+rta_dom
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex a94918fe23746ea9
+@89c10890dd7ba69f assign1 43 nested:365
+v := ROW(1, '\x4649584d45'::bytea)::rta_dom
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex b550697a43877d63
+@2429e7d3bdca7578 sql 36 top:374
+CREATE DOMAIN rta_adom AS rta_tab[];
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|35
+~lex 320d9396d1e55432
+@adc2069ea1854282 sql 190 top:375
+DO $$
+DECLARE
+  v rta_adom;
+BEGIN
+  v := ARRAY[ROW(1, '\x4649584d45'::bytea)::rta_tab];
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|189
+~lex 3e0117b7dd40e52d
+@3c2a5556f897255f type 8 nested:376
+rta_adom
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 5e517ef1940a5550
+@0b6e3fbcd5c7f2a7 sql 21 top:383
+DROP DOMAIN rta_adom;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|20
+~lex 5b721f142103278b
+@87b2c0fa7b6f0aef sql 260 top:387
+DO $$
+DECLARE
+  v rta_range;
+BEGIN
+  v := rta_range(ROW('aaa', '\x4649584d45'::bytea)::rta_tab,
+                 ROW('bbb', '\x4649584d45'::bytea)::rta_tab);
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|259
+~lex c5a5aa784607e0c1
+@b07db7d96f3fb239 type 9 nested:388
+rta_range
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex dc9f3d96d10bb0d4
+@b389302afd714d84 assign1 119 nested:389
+v := rta_range(ROW('aaa', '\x4649584d45'::bytea)::rta_tab,
+                 ROW('bbb', '\x4649584d45'::bytea)::rta_tab)
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex f5c9adfaf522fb32
+@5ed532fb3b7cadda sql 294 top:399
+DO $$
+DECLARE
+  v rta_multirange;
+BEGIN
+  v := rta_multirange(rta_range(ROW('aaa', '\x4649584d45'::bytea)::rta_tab,
+                              ROW('bbb', '\x4649584d45'::bytea)::rta_tab));
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|293
+~lex a808eb0c3b45c26b
+@4778460fdb76fc66 type 14 nested:400
+rta_multirange
+=ok
+~by pg
+~stmts TYPENAME|0|14
+~lex 7158f9a1ca17fc2a
+@ca25e22685ec8a56 assign1 148 nested:401
+v := rta_multirange(rta_range(ROW('aaa', '\x4649584d45'::bytea)::rta_tab,
+                              ROW('bbb', '\x4649584d45'::bytea)::rta_tab))
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 8dab41546643a1f2
+@cd567430b9edfafa sql 53 top:410
+CREATE TYPE rta_range AS RANGE (SUBTYPE = rta_tab[]);
+=ok
+~by pg
+~stmts CREATE TYPE|0|52
+~lex 90b370e8edde1d8b
+@977432b1f70078f1 sql 274 top:411
+DO $$
+DECLARE
+  v rta_range;
+BEGIN
+  v := rta_range(ARRAY[ROW('aaa', '\x4649584d45'::bytea)::rta_tab],
+                 ARRAY[ROW('bbb', '\x4649584d45'::bytea)::rta_tab]);
+  COMMIT AND CHAIN;
+  ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'v: %', v;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|273
+~lex ffe2ea80329a96fd
+@a8e10e6f1506e496 assign1 133 nested:413
+v := rta_range(ARRAY[ROW('aaa', '\x4649584d45'::bytea)::rta_tab],
+                 ARRAY[ROW('bbb', '\x4649584d45'::bytea)::rta_tab])
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex e26cf1de60e859eb
+@691367c82b5a8c17 sql 136 top:422
+CREATE FUNCTION rta_rows() RETURNS SETOF record LANGUAGE sql AS $$
+  SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3);
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|135
+~lex fb86e30160d48c3e
+@2b6a3402018c6e9c sql 67 nested:423
+
+  SELECT '(1,\\x4649584d45)'::rta_tab FROM generate_series(1, 3);
+
+=ok
+~by pg
+~stmts SELECT|3|65
+~lex 67296909a97f595c
+@10c4f48040c49f1d sql 218 top:424
+DO $$
+DECLARE
+  v rta_tab;
+  r record;
+BEGIN
+  FOR r IN SELECT rta_rows() AS c LOOP
+    v := r.c;
+    RAISE NOTICE 'v: %', v;
+    COMMIT AND CHAIN;
+    ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|217
+~lex 25741607e42c82ac
+@9d57bcaac9452933 sql 22 nested:427
+SELECT rta_rows() AS c
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex bd300c79cf40dad1
+@67c31523366859a3 assign1 8 nested:428
+v := r.c
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex fafe00648418c73f
+@78e8b929d865eb86 sql 25 top:436
+DROP FUNCTION rta_rows();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|24
+~lex e236f37ebf72b988
+@ad1920d23db74747 sql 253 top:439
+DO $$
+DECLARE
+  v rta_tab;
+  r record;
+BEGIN
+  FOR r IN SELECT '(1,\\x4649584d45)'::rta_tab AS c FROM generate_series(1, 3) LOOP
+    v := r.c;
+    RAISE NOTICE 'v: %', v;
+    COMMIT;
+    ALTER TABLE rta_tab ALTER COLUMN b TYPE text;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|252
+~lex 237d6b45e7f57618
+@85bbd3d2c80608ec sql 67 nested:442
+SELECT '(1,\\x4649584d45)'::rta_tab AS c FROM generate_series(1, 3)
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 058d47addefdfdcb
+@345397d88425eeb9 sql 43 top:451
+CREATE TYPE rta_type AS (a bytea, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|42
+~lex 093843faf0db7d6f
+@ce4310621579f38d sql 212 top:452
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  r := ROW('\x4649584d45', '\x464958544f4f');
+  RAISE NOTICE 'before alter: %', r;
+  ALTER TYPE rta_type ALTER ATTRIBUTE a TYPE text;
+  RAISE NOTICE 'after alter: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|211
+~lex 1763d7e198d3414e
+@b83346aa351f489f assign1 42 nested:454
+r := ROW('\x4649584d45', '\x464958544f4f')
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 4ca90ef18d5bc407
+@b562c232804325f1 sql 47 nested:456
+ALTER TYPE rta_type ALTER ATTRIBUTE a TYPE text
+=ok
+~by pg
+~stmts ALTER TYPE|0|47
+~lex 4f2b70cfb31c3564
+@8ba48c0b88162657 sql 250 top:464
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  r := ROW('\x4649584d45', '\x464958544f4f');
+  ALTER TYPE rta_type DROP ATTRIBUTE b;
+  RAISE NOTICE 'after drop: %', r;
+  ALTER TYPE rta_type ALTER ATTRIBUTE a TYPE text;
+  RAISE NOTICE 'after alter: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|249
+~lex 8a6fc4c1d4cf7b17
+@376ec12547678b6d sql 36 nested:467
+ALTER TYPE rta_type DROP ATTRIBUTE b
+=ok
+~by pg
+~stmts ALTER TYPE|0|36
+~lex d34e34d8aedff56f
+@078976573091f470 sql 34 top:477
+CREATE TYPE rta_type AS (a bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|33
+~lex 99e928affbdf7c2b
+@bba8b234ddbaea29 sql 239 top:478
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  r := ROW('\x4649584d45');
+  RAISE NOTICE 'before alter: %', r;
+  ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RAISE NOTICE 'after alter: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|238
+~lex 8a39b344f96415f0
+@f04dd8e2237526fc assign1 24 nested:480
+r := ROW('\x4649584d45')
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d0e8addcb20e7211
+@e95ed26a8f633fc2 sql 41 nested:482
+ALTER TYPE rta_type ADD ATTRIBUTE b bytea
+=ok
+~by pg
+~stmts ALTER TYPE|0|41
+~lex efd62dae42688c90
+@a7ff134a710eb836 sql 200 top:492
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  r := ROW('\x4649584d45');
+  ALTER TYPE rta_type ADD ATTRIBUTE b int;
+  ALTER TYPE rta_type ALTER ATTRIBUTE a TYPE text;
+  RAISE NOTICE 'after alter: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|199
+~lex 1fa83449d0e17e62
+@5908912d404aa7c1 sql 39 nested:495
+ALTER TYPE rta_type ADD ATTRIBUTE b int
+=ok
+~by pg
+~stmts ALTER TYPE|0|39
+~lex 0b47df2fc0ce2408
+@afcd7d934b049bf8 sql 403 top:504
+CREATE PROCEDURE rta_proc() LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_type;
+  r rta_type;
+BEGIN
+  v := ROW(1, '\x4649584d45'::bytea)::rta_type;
+  SELECT * INTO r FROM json_populate_recordset(v, '[{}]'::json);
+  RAISE NOTICE 'before alter: %', r;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  SELECT * INTO r FROM json_populate_recordset(v, '[{}]'::json);
+  RAISE NOTICE 'after alter: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|402
+~lex 3d12592a7445eacc
+@dcb17bbf8c83a28f sql 61 nested:508
+SELECT *        FROM json_populate_recordset(v, '[{}]'::json)
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex bde0e11358ec2f43
+@86fa37b98894f7b2 sql 16 top:513
+CALL rta_proc();
+=ok
+~by pg
+~stmts CALL|0|15
+~lex ad980ce1215f1554
+@7a901d859d5bacfe sql 26 top:519
+DROP PROCEDURE rta_proc();
+=ok
+~by pg
+~stmts DROP PROCEDURE|0|25
+~lex a4098f07004cc887
+@c83d511f1eafc154 sql 42 top:521
+CREATE TABLE rta_parent (a text, b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex f6d6bb34121df6f9
+@1cd337f4687e19ba sql 48 top:522
+CREATE TABLE rta_child () INHERITS (rta_parent);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex 8cd95dd8d4c5ee48
+@4eb53965f472b79f sql 181 top:523
+DO $$
+DECLARE
+  r rta_child;
+BEGIN
+  r := '(aaa,\\x4649584d45)'::rta_child;
+  ALTER TABLE rta_parent ALTER COLUMN b TYPE text;
+  RAISE NOTICE 'r: %', (r::rta_parent)::text;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|180
+~lex 88896d6606c0ca70
+@9b6188f328336c66 type 9 nested:524
+rta_child
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 0f409389e6ddb4ea
+@a098a09ad6a22cd3 assign1 37 nested:525
+r := '(aaa,\\x4649584d45)'::rta_child
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 300c0a150e3dc858
+@4d7c461499e55336 sql 47 nested:526
+ALTER TABLE rta_parent ALTER COLUMN b TYPE text
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex f9518a0f65c2ffdf
+@ca93459804412f51 expr 21 nested:527
+(r::rta_parent)::text
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex f10b402d47aacfde
+@d9bc9c6eff32df39 sql 33 top:531
+DROP TABLE rta_parent, rta_child;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 8ec0f8ef99036ff3
+@1068b8d782114060 sql 234 top:533
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  r := ROW('\x4649584d45');
+  COMMIT AND CHAIN;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  CREATE TABLE rta_sink (c rta_type);
+  COMMIT AND CHAIN;
+  INSERT INTO rta_sink VALUES (r);
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|233
+~lex 89fe2515755a969e
+@c68ddfc7dba077a5 sql 34 nested:537
+CREATE TABLE rta_sink (c rta_type)
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 817cd37ab087f209
+@ffc0b6bac2db67c8 sql 31 nested:538
+INSERT INTO rta_sink VALUES (r)
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex b8c4de65f7fb9efc
+@7af803d3684327af sql 23 top:543
+SELECT c FROM rta_sink;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9170a261448fb463
+@f204b6e7fbd30ebe sql 29 top:544
+UPDATE rta_sink SET c = NULL;
+=ok
+~by pg
+~stmts UPDATE|0|28
+~lex b08225e675f3e1aa
+@bb5bbe117d6ade14 sql 31 top:545
+SELECT c IS NULL FROM rta_sink;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 56f63a9e2a23587c
+@25afa7ce278b7922 sql 20 top:546
+DROP TABLE rta_sink;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 1ac035d6db417b98
+@7ae6aa79678a8d5f sql 245 top:549
+DO $$
+DECLARE
+  r rta_type[];
+BEGIN
+  r := ARRAY[ROW('\x4649584d45')];
+  COMMIT AND CHAIN;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  CREATE TABLE rta_sink (c rta_type[]);
+  COMMIT AND CHAIN;
+  INSERT INTO rta_sink VALUES (r);
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|244
+~lex 20210b1737f908bb
+@4a1c93dfd7679172 type 10 nested:550
+rta_type[]
+=ok
+~by pg
+~stmts TYPENAME|0|10
+~lex 868b74af59626f1c
+@be8b8cf7a4dc8a9b assign1 31 nested:551
+r := ARRAY[ROW('\x4649584d45')]
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 748cdd654da5ec18
+@aaddf509d5c820b8 sql 36 nested:553
+CREATE TABLE rta_sink (c rta_type[])
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 4f68e16f760d5e72
+@d7b8c5dc7c39e211 sql 31 top:565
+CREATE TABLE rta_src (b bytea);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 699b4f0b93e4a930
+@37f03e4e8c637d6e sql 44 top:566
+INSERT INTO rta_src VALUES ('\x4649584d45');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 50659c836371c847
+@07f0fd221b4e4d97 sql 216 top:567
+DO $$
+DECLARE
+  r1 rta_type;
+  r2 rta_type;
+BEGIN
+  SELECT * INTO r1 FROM rta_src;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  r2 := ROW('new')::rta_type;
+  r2 := r1;
+  RAISE NOTICE 'r2.b: %', r2.b;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|215
+~lex 689cf49037fb59cc
+@1a128bfde2bdaabc sql 29 nested:570
+SELECT *         FROM rta_src
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 9b0196de6deb59c1
+@04dbd785a486167c assign1 26 nested:572
+r2 := ROW('new')::rta_type
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex bb282b4b9eb321f3
+@32a87d7921c5fce7 expr 4 nested:574
+r2.b
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 549492b9225cda60
+@63d55e82f64bbf37 sql 19 top:579
+DROP TABLE rta_src;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex d325cee53881cf0e
+@45ac355687632fd1 sql 426 top:584
+DO $$
+DECLARE
+  r1 rta_type;
+  r2 rta_type;
+BEGIN
+  SELECT * INTO r1 FROM rta_src;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  -- after the ALTER, as otherwise the ALTER would be prevented
+  CREATE TABLE rta_sink (c rta_type);
+  r2 := ROW('new')::rta_type;
+  BEGIN
+    r2 := r1;
+    INSERT INTO rta_sink VALUES (r2);
+  EXCEPTION WHEN others THEN
+    RAISE NOTICE 'insert or assign failed: %', sqlerrm;
+  END;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|425
+~lex b8ad9a55692a2a62
+@5d6fc1d51b492250 sql 32 nested:592
+INSERT INTO rta_sink VALUES (r2)
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex a200806bfa9830d5
+@a20141b761d62081 sql 27 top:600
+SELECT (c).b FROM rta_sink;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 0a2ebeea9e9b4ed5
+@dcad547cc9237577 sql 34 top:605
+CREATE DOMAIN rta_dom AS rta_type;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|33
+~lex 5110c0060ad79ea4
+@5626ab8418c01800 sql 185 top:608
+DO $$
+DECLARE
+  r1 rta_dom;
+  r2 rta_type;
+BEGIN
+  SELECT * INTO r1 FROM rta_src;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  r2 := r1;
+  RAISE NOTICE 'r2.b: %', r2.b;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|184
+~lex bafe5c1ae97bcf28
+@e1e07e0ab78c1c0a sql 294 top:622
+DO $$
+DECLARE
+  r1 rta_type;
+  r2 rta_type;
+  t text;
+BEGIN
+  r1 := ROW('\x4649584d45')::rta_type;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  r2 := ROW('new')::rta_type;
+  r2 := r1;
+  RAISE NOTICE 'r2.b: %', r2.b;
+  SELECT (r2).b::text INTO t;
+  RAISE NOTICE 'via SQL: %', t;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|293
+~lex bb1e11cf31486ab0
+@b0bc3b6755b9c946 assign1 35 nested:626
+r1 := ROW('\x4649584d45')::rta_type
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex c9921bc8bc88ca9a
+@c191d6e286821904 sql 19 nested:631
+SELECT (r2).b::text
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 33c1ca0c1697dc62
+@a068cb87ab3d7b95 sql 33 top:638
+CREATE TYPE rta_type AS (b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|32
+~lex acb8251f898b40c0
+@21b4bbb2a3f06130 sql 223 top:639
+DO $$
+DECLARE
+  r1 rta_type;
+  r2 rta_type;
+BEGIN
+  r2 := ROW('old')::rta_type;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE bytea;
+  r1 := ROW('\x4649584d45')::rta_type;
+  r2 := r1;
+  RAISE NOTICE 'r2.b: %', r2.b;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|222
+~lex 5bbb3fa88d148a38
+@3a806132f7a15cdb assign1 26 nested:642
+r2 := ROW('old')::rta_type
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex ea442a9008da517a
+@cf25557f003100cf sql 48 nested:643
+ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE bytea
+=ok
+~by pg
+~stmts ALTER TYPE|0|48
+~lex 1189e28d78587ae8
+@ead7b780fe3e0275 sql 32 top:652
+CREATE TYPE rta_type AS (a int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|31
+~lex 32410c4e2eef3ffa
+@7bb6beaef2e1c80d sql 291 top:653
+DO $$
+DECLARE
+  r rta_type;
+BEGIN
+  ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+  r := '(1,\\x4649584d45)';
+  RAISE NOTICE 'b is bytea: %', r;
+  ROLLBACK AND CHAIN;
+  RAISE NOTICE 'b does not exist: %', r;
+  ALTER TYPE rta_type ADD ATTRIBUTE b text;
+  RAISE NOTICE 'b is text: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|290
+~lex 00b28e78453d3075
+@b53738873e7c24f5 assign1 24 nested:656
+r := '(1,\\x4649584d45)'
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex a7c15712307c2d65
+@eb6cd3f0ff9a6abc sql 40 nested:659
+ALTER TYPE rta_type ADD ATTRIBUTE b text
+=ok
+~by pg
+~stmts ALTER TYPE|0|40
+~lex d6b8430a12c6bcc7
+@40dc854d9097194d sql 29 top:666
+CREATE TABLE rta_tab (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 47f536e7a91405eb
+@6652088ebee97b55 sql 243 top:667
+DO $$
+DECLARE
+  r rta_tab;
+BEGIN
+  ALTER TABLE rta_tab ADD COLUMN b bytea;
+  r := '(1,\\x4649584d45)';
+  RAISE NOTICE 'b is bytea: %', r;
+  ROLLBACK AND CHAIN;
+  ALTER TABLE rta_tab ADD COLUMN b text;
+  RAISE NOTICE 'b is text: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|242
+~lex 96fb96b5cde5959e
+@2d209a8e083ef104 sql 38 nested:669
+ALTER TABLE rta_tab ADD COLUMN b bytea
+=ok
+~by pg
+~stmts ALTER TABLE|0|38
+~lex f7cce84c0702fd9d
+@c823e70444ed424e sql 37 nested:672
+ALTER TABLE rta_tab ADD COLUMN b text
+=ok
+~by pg
+~stmts ALTER TABLE|0|37
+~lex 27ea54d733e8447b
+@4326519eb6aa993b sql 258 top:681
+DO $$
+DECLARE
+  r record;
+BEGIN
+  ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+  r := '(1,\\x4649584d45)'::rta_type;
+  RAISE NOTICE 'b is bytea: %', r;
+  ROLLBACK AND CHAIN;
+  ALTER TYPE rta_type ADD ATTRIBUTE b text;
+  RAISE NOTICE 'b is text: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|257
+~lex c8f16d58f144901b
+@664927f679a6af62 assign1 34 nested:684
+r := '(1,\\x4649584d45)'::rta_type
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 91e6bde31ea2c318
+@ca0f64e7e9795d3f sql 232 top:695
+DO $$
+DECLARE
+  r record;
+BEGIN
+  ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+  SELECT '(1,\\x4649584d45)'::rta_type INTO r;
+  ROLLBACK AND CHAIN;
+  ALTER TYPE rta_type ADD ATTRIBUTE b text;
+  RAISE NOTICE 'b is text: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|231
+~lex c16af70d295041b0
+@21729ee206ef02ef sql 36 nested:698
+SELECT '(1,\\x4649584d45)'::rta_type
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 7421af4cca04100c
+@00044c301de22f12 sql 259 top:707
+DO $$
+DECLARE
+  r rta_type[];
+BEGIN
+  ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+  r := ARRAY['(1,\\x4649584d45)'];
+  RAISE NOTICE 'b is bytea: %', r;
+  ROLLBACK AND CHAIN;
+  ALTER TYPE rta_type ADD ATTRIBUTE b text;
+  RAISE NOTICE 'b is text: %', r;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|258
+~lex d5ddccfa9946fb7a
+@7d557ed9069fab61 assign1 31 nested:710
+r := ARRAY['(1,\\x4649584d45)']
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2f392bebd7ecd21a
+@ee9b12ff8f806f3f sql 278 top:721
+DO $$
+DECLARE
+  r record;
+BEGIN
+  ALTER TABLE rta_tab ADD COLUMN b bytea;
+  FOR r IN SELECT ROW(1, '\x4649584d45'::bytea)::rta_tab FROM generate_series(1, 3) LOOP
+    RAISE NOTICE 'r: %', r;
+    ROLLBACK AND CHAIN;
+    ALTER TABLE rta_tab ADD COLUMN b text;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|277
+~lex 5cf9cdaa9c971132
+@10668dcc12953ce4 sql 72 nested:724
+SELECT ROW(1, '\x4649584d45'::bytea)::rta_tab FROM generate_series(1, 3)
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 2fdce4a0854b5a2c
+@e4bbd8a5eefff335 sql 292 top:733
+DO $$
+DECLARE
+  r record;
+BEGIN
+  ALTER TABLE rta_tab ADD COLUMN b bytea;
+  FOR r IN EXECUTE $q$SELECT ROW(1, '\x4649584d45'::bytea)::rta_tab FROM generate_series(1, 3)$q$ LOOP
+    RAISE NOTICE 'r: %', r;
+    ROLLBACK AND CHAIN;
+    ALTER TABLE rta_tab ADD COLUMN b text;
+  END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|291
+~lex 9bb12542de6d9536
+@efec3d6ef663cbdd expr 78 nested:736
+$q$SELECT ROW(1, '\x4649584d45'::bytea)::rta_tab FROM generate_series(1, 3)$q$
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 55ffe8327f19ffe3
+@ddfa617d25751cac sql 42 top:748
+ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+=ok
+~by pg
+~stmts ALTER TYPE|0|41
+~lex 0d86d2935fd15a03
+@5dfc92b26a97ffa0 sql 57 top:749
+PREPARE rta_stmt AS SELECT '(1,\\x4649584d45)'::rta_type;
+=ok
+~by pg
+~stmts PREPARE|0|56
+~lex c282ac355cc97809
+@48da07c7a3c91a1f sql 17 top:750
+EXECUTE rta_stmt;
+=ok
+~by pg
+~stmts EXECUTE|0|16
+~lex 690e9d447c3c4bd1
+@05cc8cf8be6e2eb6 sql 41 top:753
+ALTER TYPE rta_type ADD ATTRIBUTE b text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|40
+~lex 6e9b523545f10b9e
+@e130a988324080f8 sql 20 top:755
+DEALLOCATE rta_stmt;
+=ok
+~by pg
+~stmts DEALLOCATE|0|19
+~lex 0c3495549bb4c96e
+@a912b2d360235ec6 sql 371 top:771
+CREATE PROCEDURE rta_proc() LANGUAGE plpgsql AS $$
+DECLARE
+  r record;
+BEGIN
+  BEGIN
+    ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+    r := '(1,\\x4649584d45)'::rta_type;
+    RAISE NOTICE 'b is bytea: %', r;
+    RAISE raise_exception;
+  EXCEPTION WHEN raise_exception THEN
+    ALTER TYPE rta_type ADD ATTRIBUTE b text;
+    RAISE NOTICE 'b is text: %', r;
+  END;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|370
+~lex b1ae4f8d6e8b1bb0
+@fd6c800e6a5f7f3d sql 383 top:787
+CREATE FUNCTION rta_func() RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  r record;
+BEGIN
+  BEGIN
+    ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+    r := '(1,\\x4649584d45)'::rta_type;
+    RAISE NOTICE 'b is bytea: %', r;
+    RAISE raise_exception;
+  EXCEPTION WHEN raise_exception THEN
+    ALTER TYPE rta_type ADD ATTRIBUTE b text;
+    RAISE NOTICE 'b is text: %', r;
+  END;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|382
+~lex 6a6854e8ca607ec8
+@a2a1690976bb2580 sql 34 top:803
+CREATE TABLE rta_tab (c rta_type);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex 7190174a83424ddb
+@916b894447bf1bac sql 376 top:804
+CREATE FUNCTION rta_func() RETURNS TABLE (a int, c rta_tab)
+LANGUAGE plpgsql AS $$
+BEGIN
+  a := 1;
+  BEGIN
+    ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+    c := ROW(ROW(1, '\x4649584d45'::bytea));
+    RETURN NEXT;
+    RAISE raise_exception;
+  EXCEPTION WHEN raise_exception THEN
+    RETURN NEXT;
+    ALTER TYPE rta_type ADD ATTRIBUTE b text;
+    RETURN NEXT;
+  END;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|375
+~lex 1cc04f8e5280116d
+@a103f6afa5c80ebb assign1 6 nested:805
+a := 1
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex 447c765eae4a7a61
+@9127e0768657f5f5 assign1 39 nested:807
+c := ROW(ROW(1, '\x4649584d45'::bytea))
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 7cebf0d933a75152
+@05d70134a5cbf819 sql 25 top:809
+SELECT * FROM rta_func();
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex da7ed29e0050ceec
+@2727c862505a49f7 sql 389 top:819
+CREATE FUNCTION rta_func() RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  r rta_tab;
+BEGIN
+  BEGIN
+    ALTER TYPE rta_type ADD ATTRIBUTE b bytea;
+    r := ROW(ROW(1, '\x4649584d45'::bytea));
+    RAISE NOTICE 'b is bytea: %', r;
+    RAISE raise_exception;
+  EXCEPTION WHEN raise_exception THEN
+    ALTER TYPE rta_type ADD ATTRIBUTE b text;
+    RAISE NOTICE 'b is text: %', r;
+  END;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|388
+~lex a370051dd005dd98
+@32fb7d6a0ac8a430 assign1 39 nested:822
+r := ROW(ROW(1, '\x4649584d45'::bytea))
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 56fe5789cae5ee57
+@7d34a0602e8e17a4 sql 140 top:836
+SELECT '(1,\\x4649584d45)'::rta_tab,
+       rta_exec('ALTER TABLE rta_tab ALTER COLUMN b TYPE text'),
+       '(2,\\x464958544f4f)'::rta_tab;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 502159fb8b139047
+@39a147f6327533ee sql 190 top:841
+PREPARE rta_stmt AS
+  SELECT NULL, NULL
+  UNION ALL
+  SELECT NULL, rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text')
+  UNION ALL
+  SELECT '(1,\\x4649584d45)'::rta_type::text, NULL;
+=ok
+~by pg
+~stmts PREPARE|0|189
+~lex 151924a0b6544835
+@ab0e62a1a3686dcf sql 42 top:846
+CREATE TYPE rta_type AS (a text, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|41
+~lex 9b9e002a5d2d8110
+@d96a00b4a138a94e sql 213 top:847
+SELECT expanded_record_field_text(x, 2),
+       rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text'),
+       expanded_record_field_text(x, 2)
+  FROM (SELECT '(aaa,\\x4649584d45)'::rta_type AS x OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex f595462e1036ef9a
+@e66a62c01dfd4fdf sql 225 top:851
+SELECT expanded_record_field_text(
+         expanded_record_identity(x),
+         2 + length(rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text')::text))
+  FROM (SELECT '(aaa,\\x4649584d45)'::rta_type AS x OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex def29d0160b5e6b1
+@67f9de40fb458472 sql 41 top:855
+CREATE TYPE rta_type AS (x int, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|40
+~lex 9f13a2fddba5586d
+@c4afcda5fc37de8c sql 139 top:856
+CREATE FUNCTION rta_func() RETURNS int LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN 1;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex 10e00564f446d5d2
+@49a518991aa28975 sql 64 top:859
+SELECT (ROW(rta_func(), '\x4649584d45'::bytea)::rta_type)::text;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 7ac21f5112855b51
+@eec4e8ec43aa02d6 sql 202 top:865
+CREATE FUNCTION rta_func(n int) RETURNS json LANGUAGE plpgsql AS $$
+BEGIN
+  IF n = 2 THEN
+    ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  END IF;
+  RETURN '{"b": "\\x4649584d45"}'::json;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|201
+~lex 584b16a084d8caba
+@50e1b011daf5e16c expr 5 nested:866
+n = 2
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 6bbb1f627454810e
+@2440f3419f952f89 expr 30 nested:868
+'{"b": "\\x4649584d45"}'::json
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 406f1f7bdd781abb
+@bbef6386df102dc0 sql 100 top:869
+SELECT n, json_populate_record(NULL::rta_type, rta_func(n))::text
+  FROM generate_series(1, 2) g(n);
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex ffd9050cd7c297c6
+@c108a35ec534abd6 sql 28 top:873
+DROP FUNCTION rta_func(int);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex d525c5ee05e3a614
+@8a42b642304af12b sql 143 top:876
+CREATE FUNCTION rta_func() RETURNS bool LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|142
+~lex 162829d70b885ffb
+@50643f4150d4c634 sql 53 top:879
+CREATE DOMAIN rta_dom AS rta_type CHECK (rta_func());
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|52
+~lex bb74f35ecc6d09f5
+@badea17ac984059d sql 63 top:880
+SELECT ((ROW('\x4649584d45'::bytea)::rta_type)::rta_dom)::text;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 22e81323c9b18a73
+@41ba6736a91fd458 sql 52 top:889
+CREATE DOMAIN rta_dom AS boolean CHECK (rta_func());
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|51
+~lex 9a2a87d86862e610
+@8a6e05e7a87a2f82 sql 48 top:890
+CREATE TYPE rta_type AS (b bytea, gate rta_dom);
+=ok
+~by pg
+~stmts CREATE TYPE|0|47
+~lex 5a90e812e6b35035
+@26d51d09aa57b1b4 sql 54 top:891
+SELECT ('(\\x4649584d45,true)'::text::rta_type)::text;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex fa4b1535e755c55a
+@1682f6a58a92d59c sql 184 top:898
+CREATE FUNCTION rta_func(x anyelement) RETURNS text LANGUAGE sql
+SET plan_cache_mode = force_generic_plan AS $$
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  SELECT x::text;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|183
+~lex c9f01fc99c37c3d9
+@dbda5b1574fb5faf sql 70 nested:899
+
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  SELECT x::text;
+
+=ok
+~by pg
+~stmts ALTER TYPE|3|50;SELECT|54|68
+~lex d9d96c9079567844
+@33afd4be31818d01 sql 45 top:900
+SELECT rta_func('(\\x4649584d45)'::rta_type);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 478fd5ee181db281
+@4385a84a7d160687 sql 35 top:902
+DROP FUNCTION rta_func(anyelement);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|34
+~lex aabf8a0ece593d5b
+@b01255be00467390 sql 209 top:905
+CREATE FUNCTION rta_func(x anyelement) RETURNS anyelement LANGUAGE sql
+SET plan_cache_mode = force_generic_plan AS $$
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  SELECT '\x4649584d45'::bytea AS b;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|208
+~lex bea249538463ff72
+@d2a67224a73e9241 sql 89 nested:906
+
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  SELECT '\x4649584d45'::bytea AS b;
+
+=ok
+~by pg
+~stmts ALTER TYPE|3|50;SELECT|54|87
+~lex cdcb06d8d4265f61
+@eb94302005c1430e sql 38 top:907
+SELECT rta_func(NULL::rta_type)::text;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6d925a92355bfbc9
+@da505a737a65723d sql 32 top:913
+CREATE TYPE rta_key AS (b text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|31
+~lex 3f33af8b7026a9c0
+@0999de5683de67d4 sql 146 top:915
+CREATE FUNCTION rta_func(int) RETURNS bool LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 5a358e3013bd1aa5
+@6ccec344c37e759d sql 57 top:918
+CREATE DOMAIN rta_dom AS integer CHECK (rta_func(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|56
+~lex e20a36c394be3827
+@fa756b04ad353e10 sql 47 top:919
+CREATE TABLE rta_tab (k rta_key, gate integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 943beacbc98ca067
+@0c8d0b17d2494c33 sql 34 top:920
+CREATE INDEX ON rta_tab (k, gate);
+=ok
+~by pg
+~stmts CREATE INDEX|0|33
+~lex 2c2d59bbdef36092
+@04e2a9b53fed7c69 sql 74 top:921
+INSERT INTO rta_tab VALUES (ROW(convert_from('\x4649584d45', 'UTF8')), 1);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex e881eba75a4c880d
+@26097ebc3e6ac56b sql 105 top:922
+PREPARE rta_stmt(text, integer) AS
+  SELECT 1 FROM rta_tab WHERE k = $1::rta_type AND gate = $2::rta_dom;
+=ok
+~by pg
+~stmts PREPARE|0|104
+~lex 50325b82e87efdc5
+@9ef6361b27c5a741 sql 59 top:923
+EXPLAIN (COSTS OFF) EXECUTE rta_stmt('(\\x4649584d45)', 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 5b699bb6bc169b6e
+@b9ae255947b868f6 sql 39 top:924
+EXECUTE rta_stmt('(\\x4649584d45)', 1);
+=ok
+~by pg
+~stmts EXECUTE|0|38
+~lex 095c3b4690fc9a30
+@a7255fb41bbd9884 sql 18 top:934
+DROP TYPE rta_key;
+=ok
+~by pg
+~stmts DROP TYPE|0|17
+~lex e9f37fc3c6d1fa4e
+@fee5ce275d3b73f7 sql 62 top:936
+CREATE TABLE rta_toast (id int, b bytea, comp text, ext text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 0dda9cd4064810b7
+@37805dc0ce1cb1c2 sql 98 top:937
+ALTER TABLE rta_toast ALTER COLUMN comp SET STORAGE MAIN,
+  ALTER COLUMN ext SET STORAGE EXTERNAL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|97
+~lex 1c9ce4efb70ee8ae
+@7d83a26f5e6c42fc sql 108 top:938
+SELECT pg_relation_size(reltoastrelid) = 0 AS toast_empty
+  FROM pg_class WHERE oid = 'rta_toast'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 35e64a479844a7e0
+@877b6df8c62ca09d sql 87 top:939
+INSERT INTO rta_toast VALUES (1, '\x4649584d45', repeat('c', 3000), repeat('e', 3000));
+=ok
+~by pg
+~stmts INSERT|0|86
+~lex b7550505f54bc630
+@cc993981a3a4e99d sql 212 top:940
+SELECT pg_column_compression(comp) IS NOT NULL AS comp_compressed,
+       (SELECT pg_relation_size(reltoastrelid) > 0 FROM pg_class
+         WHERE oid = 'rta_toast'::regclass) AS ext_out_of_line
+  FROM rta_toast;
+=ok
+~by pg
+~stmts SELECT|0|211
+~lex 3364666d12dff4ec
+@2758366e3dcb20e2 sql 63 top:941
+CREATE TYPE rta_type AS (id int, b bytea, comp text, ext text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|62
+~lex 0dc021cffc7866c1
+@f60d1ba8eb18ac6e sql 95 top:942
+CREATE FUNCTION rta_toast_row() RETURNS rta_type LANGUAGE sql
+  AS $$SELECT * FROM rta_toast$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|94
+~lex 2eccf0542579f8a3
+@c5c7eb1e3327a256 sql 23 nested:943
+SELECT * FROM rta_toast
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 13cfc923efbb28f6
+@206cf5e09b8635c7 sql 104 top:944
+SELECT (r).id, (r).b, length((r).comp), length((r).ext)
+  FROM (SELECT rta_toast_row() AS r OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 06c058cbe0d45821
+@793857c82eb6201d sql 187 top:947
+SELECT split_part(r::text, ',', 2),
+       rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text'),
+       split_part(r::text, ',', 2)
+  FROM (SELECT rta_toast_row() AS r OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|186
+~lex 13b8c96eb1f78e73
+@d2b2f4df854ba84b sql 30 top:950
+DROP FUNCTION rta_toast_row();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 5fbef3e6ec5ab692
+@6317278c737c4e5b sql 51 top:952
+CREATE TYPE rta_type AS (x int, b bytea, ext text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|50
+~lex f532cb2d3220a71e
+@2cca9ccb6ccf2b65 sql 102 top:956
+SELECT (r).b, length((r).ext)
+  FROM (SELECT ROW(0, b, ext)::rta_type AS r FROM rta_toast OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex de6e397996e6a04b
+@90673ee1d0cfdcaa sql 116 top:957
+SELECT split_part(r::text, ',', 2)
+  FROM (SELECT ROW(rta_func(), b, ext)::rta_type AS r FROM rta_toast OFFSET 0) s;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex e3fbd895fb4daac3
+@81c94e56af2fbdce sql 179 top:962
+DO $$
+DECLARE
+  r rta_toast;
+BEGIN
+  SELECT id + 0, b, comp, ext INTO r FROM rta_toast;
+  COMMIT AND CHAIN;
+  RAISE NOTICE 'r.b: %, length(r.ext): %', r.b, length(r.ext);
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|178
+~lex 67fd47a1040ffedc
+@bafa0f058d930aff type 9 nested:963
+rta_toast
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 902ee2b5f9e51521
+@d32e3d8138b164c5 sql 49 nested:964
+SELECT id + 0, b, comp, ext        FROM rta_toast
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex f4310be88dbf912b
+@fa60ccb70a7ce775 expr 13 nested:966
+length(r.ext)
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex ad494083ab65c42b
+@c7299c3f541e356c sql 21 top:970
+DROP TABLE rta_toast;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 4b1896d5f8e65f5f
+@e4bc3b21669ca7ee sql 40 top:974
+SET max_parallel_workers_per_gather = 2;
+=ok
+~by pg
+~stmts SET|0|39
+~lex 6e9c83e093c94ee6
+@663b279258fa0a8c sql 30 top:976
+CREATE TABLE rta_par (id int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 5c10922f7364261f
+@6db1dc0cf2e646f2 sql 50 top:977
+INSERT INTO rta_par SELECT generate_series(1, 10);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 47d64f04335f637d
+@77f254d2852b4df9 sql 70 top:980
+PREPARE rta_stmt(rta_type) AS SELECT min($1::text || id) FROM rta_par;
+=ok
+~by pg
+~stmts PREPARE|0|69
+~lex 042918912cf1b9fe
+@ec6eebf612148fda sql 43 top:981
+EXPLAIN (COSTS OFF) EXECUTE rta_stmt(NULL);
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex c00057de8307f107
+@24ddd5c79fa76289 sql 249 top:984
+CREATE FUNCTION rta_func() RETURNS SETOF text LANGUAGE plpgsql AS $$
+DECLARE
+  v rta_type;
+BEGIN
+  v := ROW('\x4649584d45')::rta_type;
+  ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text;
+  RETURN QUERY SELECT min(v::text || id) FROM rta_par;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|248
+~lex 443b88d9266a6a77
+@03024a91845b8276 assign1 34 nested:986
+v := ROW('\x4649584d45')::rta_type
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex c0d1d1357b243a23
+@cbb44595fa972098 sql 38 nested:988
+SELECT min(v::text || id) FROM rta_par
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 65c803ae2757de1e
+@2c7abff4e0a6b075 sql 19 top:997
+DROP TABLE rta_par;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex 61304a1b9ffde7d6
+@ab265fe9b09568dd sql 36 top:1002
+RESET parallel_leader_participation;
+=ok
+~by pg
+~stmts RESET|0|35
+~lex ce7847c2e69a6da7
+@47d334337231a7ba sql 29 top:1003
+DROP FUNCTION rta_exec(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|28
+~lex ffaabb5e317e8221

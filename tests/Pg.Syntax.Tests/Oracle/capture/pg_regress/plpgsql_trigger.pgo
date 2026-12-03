@@ -1,0 +1,75 @@
+#pgo v1 source=capture:pg_regress/plpgsql_trigger
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3126da0df01eb23e sql 36 top:1
+create table testtr (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 16ab7237c78d7da1
+@ee831ea01ced1b8f sql 292 top:2
+create function testtr_trigger() returns trigger language plpgsql as
+$$begin
+  raise notice 'tg_op = %', tg_op;
+  raise notice 'old(%) = %', old.a, row(old.*);
+  raise notice 'new(%) = %', new.a, row(new.*);
+  if (tg_op = 'DELETE') then
+    return old;
+  else
+    return new;
+  end if;
+end$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|291
+~lex 56f74bb62591ca34
+@3fa1f529ad0721c3 expr 5 nested:4
+old.a
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex cda92740b4ebbf0d
+@3c057c3f0ae319cc expr 10 nested:5
+row(old.*)
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 703fd492f5549927
+@d135703cc2724a03 expr 5 nested:6
+new.a
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 8a8bdfc234c90e31
+@67e6aee3ddd990b4 expr 18 nested:8
+(tg_op = 'DELETE')
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 5ac50b410242e43c
+@c32486d0a7b86d01 sql 123 top:9
+create trigger testtr_trigger before insert or delete or update on testtr
+  for each row execute function testtr_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|122
+~lex 6fa126514a81cabf
+@6ae33a28d68053e3 sql 49 top:10
+insert into testtr values (1, 'one'), (2, 'two');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 918578caa527365a
+@5c36ca25e9d319bf sql 28 top:17
+update testtr set a = a + 1;
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex d91021005c2adf42
+@bced4fb6f2c36edf sql 19 top:18
+delete from testtr;
+=ok
+~by pg
+~stmts DELETE|0|18
+~lex c246d5907634492a

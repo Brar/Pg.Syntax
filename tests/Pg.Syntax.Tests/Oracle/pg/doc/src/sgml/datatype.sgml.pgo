@@ -1,0 +1,681 @@
+#pgo v1 source=pg:doc/src/sgml/datatype.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f4b4d97f55028221 sql 126 datatype.sgml:718
+SELECT x,
+  round(x::numeric) AS num_round,
+  round(x::double precision) AS dbl_round
+FROM generate_series(-3.5, 3.5, 1) AS x;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 9c84aa2d71864491
+@b2154d295a43a68b sql 307 datatype.sgml:722
+x   | num_round | dbl_round
+------+-----------+-----------
+ -3.5 |        -4 |        -4
+ -2.5 |        -3 |        -2
+ -1.5 |        -2 |        -2
+ -0.5 |        -1 |        -0
+  0.5 |         1 |         0
+  1.5 |         2 |         2
+  2.5 |         3 |         2
+  3.5 |         4 |         4
+(8 rows)
+=err 42601 1 syntax error at or near "x"
+~by pg
+~lex a64a32ec7945ee02
+~src scanner_yyerror
+@1096f5b165386465 sql 46 datatype.sgml:972
+CREATE TABLE tablename (
+    colname SERIAL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 5bf2b53ed99231eb
+@c71af55e094ad30e sql 49 datatype.sgml:980
+CREATE SEQUENCE tablename_colname_seq AS integer;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|48
+~lex 06b8ad11a2000c0e
+@903de549a04e639f sql 97 datatype.sgml:981
+CREATE TABLE tablename (
+    colname integer NOT NULL DEFAULT nextval('tablename_colname_seq')
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex a05086ce5af3aa91
+@738d96bd585454f1 sql 64 datatype.sgml:984
+ALTER SEQUENCE tablename_colname_seq OWNED BY tablename.colname;
+=ok
+~by pg
+~stmts ALTER SEQUENCE|0|63
+~lex ca26997649f8bb7b
+@3e92aaa81062b3cb sql 39 datatype.sgml:1097
+SELECT '12.34'::float8::numeric::money;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 35604b23865c1cb7
+@91f04dc56581c1ce sql 42 datatype.sgml:1108
+SELECT '52093.89'::money::numeric::float8;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 3be60b0f3b5fc63c
+@3731e3718885be97 sql 36 datatype.sgml:1326
+CREATE TABLE test1 (a character(4));
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 67f8bc91ba07efca
+@147e07f9824a82f4 sql 32 datatype.sgml:1327
+INSERT INTO test1 VALUES ('ok');
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex d813cd9890e7e21a
+@867146c26f746298 sql 36 datatype.sgml:1328
+SELECT a, char_length(a) FROM test1;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 633b7f3027f421b9
+@36f12e65000305b5 sql 93 datatype.sgml:1330
+a   | char_length
+------+-------------
+ ok   |           2
+CREATE TABLE test2 (b varchar(5));
+=err 42601 1 syntax error at or near "a"
+~by pg
+~lex 6881927f873ffb8c
+~src scanner_yyerror
+@93aa4c66f99c1f1c sql 32 datatype.sgml:1336
+INSERT INTO test2 VALUES ('ok');
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 94a35813af6b91e0
+@a43fa1cb76385af7 sql 40 datatype.sgml:1337
+INSERT INTO test2 VALUES ('good      ');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex dc7c3942232e2f53
+@b6f43685658031df sql 38 datatype.sgml:1338
+INSERT INTO test2 VALUES ('too long');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 393b61db025a1c58
+@19f5b4262d8e0ba3 sql 103 datatype.sgml:1339
+ERROR:  value too long for type character varying(5)
+INSERT INTO test2 VALUES ('too long'::varchar(5));
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex 5256157c5de8fd2e
+~src scanner_yyerror
+@e79623b7efabe0a1 sql 36 datatype.sgml:1341
+SELECT b, char_length(b) FROM test2;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b0ec4dc43484b432
+@ab4e05d661b3a9dc sql 102 datatype.sgml:1343
+b   | char_length
+-------+-------------
+ ok    |           2
+ good  |           5
+ too l |           5
+=err 42601 1 syntax error at or near "b"
+~by pg
+~lex 08e8bb92d1495788
+~src scanner_yyerror
+@c5c89222d8ee94f0 sql 25 datatype.sgml:1503
+SET bytea_output = 'hex';
+=ok
+~by pg
+~stmts SET|0|24
+~lex 8a4f5d5597624a12
+@c0f9c99c2770f658 sql 27 datatype.sgml:1505
+SELECT '\xDEADBEEF'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 83c0e96771d653b1
+@d2c802f0edc7d7e3 sql 20 datatype.sgml:1506
+bytea
+------------
+ 
+=err 42601 1 syntax error at or near "bytea"
+~by pg
+~lex 984c1e507360bf72
+~src scanner_yyerror
+@1ce61aa7a2dd1eb1 sql 28 datatype.sgml:1638
+SET bytea_output = 'escape';
+=ok
+~by pg
+~stmts SET|0|27
+~lex 77f5746804badbb8
+@e31b27765badb2b8 sql 46 datatype.sgml:1640
+SELECT 'abc \153\154\155 \052\251\124'::bytea;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex ad5979717476b8da
+@b4bb3058c19457c8 sql 33 datatype.sgml:1641
+bytea
+----------------
+ abc klm *
+=err 42601 1 syntax error at or near "bytea"
+~by pg
+~lex 5e48bda5c4cd3088
+~src scanner_yyerror
+@4179a026ddb8b685 sql 79 datatype.sgml:2898
+SELECT '2 years 15 months 100 weeks 99 hours 123456789 milliseconds'::interval;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex a1d1c67cbee0306e
+@e7d53fe38a90a9a7 sql 87 datatype.sgml:2899
+interval
+---------------------------------------
+ 3 years 3 mons 700 days 133:17:36.789
+=err 42601 1 syntax error at or near "interval"
+~by pg
+~lex d822a949fefdde62
+~src scanner_yyerror
+@bf549dbaedc792bf sql 39 datatype.sgml:3156
+CREATE TABLE test1 (a boolean, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 894a0655eabbad56
+@da8d6cf766946a9d sql 43 datatype.sgml:3157
+INSERT INTO test1 VALUES (TRUE, 'sic est');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 501f74770db670cd
+@c13a2eeed12c0cda sql 44 datatype.sgml:3158
+INSERT INTO test1 VALUES (FALSE, 'non est');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 7218ab38022afb24
+@a10cd0311871a201 sql 77 datatype.sgml:3160
+a |    b
+---+---------
+ t | sic est
+ f | non est
+SELECT * FROM test1 WHERE a;
+=err 42601 1 syntax error at or near "a"
+~by pg
+~lex fe5efbdaa2caa11c
+~src scanner_yyerror
+@81cb675fec17b0ad sql 35 datatype.sgml:3166
+a |    b
+---+---------
+ t | sic est
+=err 42601 1 syntax error at or near "a"
+~by pg
+~lex ca2642372ce38486
+~src scanner_yyerror
+@b1bbe9fdb455df0d sql 61 datatype.sgml:3231
+CREATE TABLE person (
+    name text,
+    current_mood mood
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 0ac4cf7cb21c9e0a
+@9715370a999f1d02 sql 43 datatype.sgml:3235
+INSERT INTO person VALUES ('Moe', 'happy');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 5e5d160e07db63fc
+@6f27b0ede5c384cb sql 50 datatype.sgml:3236
+SELECT * FROM person WHERE current_mood = 'happy';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 34cc63642c7ce31c
+@7d6d1d5533286655 sql 63 datatype.sgml:3237
+name | current_mood
+------+--------------
+ Moe  | happy
+(1 row)
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex 8301237f5a42e41d
+~src scanner_yyerror
+@44068a419f3630f4 sql 43 datatype.sgml:3255
+INSERT INTO person VALUES ('Larry', 'sad');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 159e2adb215481d1
+@76936a08abb095d6 sql 42 datatype.sgml:3256
+INSERT INTO person VALUES ('Curly', 'ok');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 5c1d54f9883f54d1
+@bc0069153bfd1b5b sql 48 datatype.sgml:3257
+SELECT * FROM person WHERE current_mood > 'sad';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1c86558231b52bba
+@72ad0b67aaff1c18 sql 150 datatype.sgml:3258
+name  | current_mood
+-------+--------------
+ Moe   | happy
+ Curly | ok
+(2 rows)
+SELECT * FROM person WHERE current_mood > 'sad' ORDER BY current_mood;
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex b0a43918c5aaa8e4
+~src scanner_yyerror
+@78743f6110570871 sql 164 datatype.sgml:3265
+name  | current_mood
+-------+--------------
+ Curly | ok
+ Moe   | happy
+(2 rows)
+SELECT name
+FROM person
+WHERE current_mood = (SELECT MIN(current_mood) FROM person);
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex dad3f8eb4dccacdb
+~src scanner_yyerror
+@5232f5ef03626594 sql 27 datatype.sgml:3274
+name
+-------
+ Larry
+(1 row)
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex fe7d36a136314173
+~src scanner_yyerror
+@577e35e3e40aa048 sql 66 datatype.sgml:3290
+CREATE TYPE happiness AS ENUM ('happy', 'very happy', 'ecstatic');
+=ok
+~by pg
+~stmts CREATE TYPE|0|65
+~lex 0206392607efd1cf
+@9d67133f92647b2a sql 73 datatype.sgml:3291
+CREATE TABLE holidays (
+    num_weeks integer,
+    happiness happiness
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 157f60c3da16371b
+@1cad66de051908be sql 62 datatype.sgml:3295
+INSERT INTO holidays(num_weeks,happiness) VALUES (4, 'happy');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 83216f7a9c0c95cc
+@f466508d84ccfaa9 sql 67 datatype.sgml:3296
+INSERT INTO holidays(num_weeks,happiness) VALUES (6, 'very happy');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex f426e716d34e37be
+@ee3bf279e01493ce sql 65 datatype.sgml:3297
+INSERT INTO holidays(num_weeks,happiness) VALUES (8, 'ecstatic');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 241632cbeba4a23c
+@4aca1daea465831d sql 60 datatype.sgml:3298
+INSERT INTO holidays(num_weeks,happiness) VALUES (2, 'sad');
+=ok
+~by pg
+~stmts INSERT|0|59
+~lex 81dbf7eac6ef4ef4
+@f1fc967a54bb9b19 sql 164 datatype.sgml:3299
+ERROR:  invalid input value for enum happiness: "sad"
+SELECT person.name, holidays.num_weeks FROM person, holidays
+  WHERE person.current_mood = holidays.happiness;
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex 36e20eaec211787e
+~src scanner_yyerror
+@b86eae9cb2bd4537 sql 49 datatype.sgml:3302
+ERROR:  operator does not exist: mood = happiness
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex f8711071c71e293e
+~src scanner_yyerror
+@5142d33d1a54dfde sql 122 datatype.sgml:3311
+SELECT person.name, holidays.num_weeks FROM person, holidays
+  WHERE person.current_mood::text = holidays.happiness::text;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 9d1b3e9915a01839
+@275eac6c1407316f sql 61 datatype.sgml:3313
+name | num_weeks
+------+-----------
+ Moe  |         4
+(1 row)
+=err 42601 1 syntax error at or near "name"
+~by pg
+~lex cde9d16a80290303
+~src scanner_yyerror
+@677f2c73a29ac1f7 sql 45 datatype.sgml:4053
+SELECT macaddr8_set7bit('08:00:2b:01:02:03');
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 5678c430cfab4368
+@5476e0ccc9b6a809 sql 75 datatype.sgml:4055
+macaddr8_set7bit
+-------------------------
+ 0a:00:2b:ff:fe:01:02:03
+(1 row)
+=err 42601 1 syntax error at or near "macaddr8_set7bit"
+~by pg
+~lex 37cc9211ee44c34a
+~src scanner_yyerror
+@356d4763677bf10b sql 47 datatype.sgml:4119
+CREATE TABLE test (a BIT(3), b BIT VARYING(5));
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 1eb24b2ba6adda2f
+@29cfce326826b811 sql 40 datatype.sgml:4120
+INSERT INTO test VALUES (B'101', B'00');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex a5702bc6fce5d0d6
+@84869f2562dec4cb sql 40 datatype.sgml:4121
+INSERT INTO test VALUES (B'10', B'101');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex bc3e917be56215d1
+@4227aa98e9e3b051 sql 103 datatype.sgml:4123
+ERROR:  bit string length 2 does not match type bit(3)
+INSERT INTO test VALUES (B'10'::bit(3), B'101');
+=err 42601 1 syntax error at or near "ERROR"
+~by pg
+~lex 18b80418fed45b44
+~src scanner_yyerror
+@6b3ca02efc80a3d8 sql 40 datatype.sgml:4128
+a  |  b
+-----+-----
+ 101 | 00
+ 100 | 101
+=err 42601 1 syntax error at or near "a"
+~by pg
+~lex 9f17c4b793539683
+~src scanner_yyerror
+@da3a8a78ac7b8dbe sql 60 datatype.sgml:4186
+SELECT 'a fat cat sat on a mat and ate a fat rat'::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e5d8ad2f7d8e21da
+@b4b95d9e0e31ba38 sql 113 datatype.sgml:4187
+tsvector
+----------------------------------------------------
+ 'a' 'and' 'ate' 'cat' 'fat' 'mat' 'on' 'rat' 'sat'
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex 21e83e32d5645bd1
+~src scanner_yyerror
+@587200daa69c0f8d sql 55 datatype.sgml:4196
+SELECT $$the lexeme '    ' contains spaces$$::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 1e3b3f0b6cb9e7db
+@ae3fc6c5b5775291 sql 95 datatype.sgml:4197
+tsvector
+-------------------------------------------
+ '    ' 'contains' 'lexeme' 'spaces' 'the'
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex c7fb20c8de028f63
+~src scanner_yyerror
+@54c963cdcd24e754 sql 58 datatype.sgml:4207
+SELECT $$the lexeme 'Joe''s' contains a quote$$::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 0260d399523b4aa2
+@12548e3b6a91365b sql 105 datatype.sgml:4208
+tsvector
+------------------------------------------------
+ 'Joe''s' 'a' 'contains' 'lexeme' 'quote' 'the'
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex d30fb41383eaa13a
+~src scanner_yyerror
+@c04463a0e18fa3b8 sql 87 datatype.sgml:4217
+SELECT 'a:1 fat:2 cat:3 sat:4 on:5 a:6 mat:7 and:8 ate:9 a:10 fat:11 rat:12'::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 2e1d5888eb33595b
+@88397b77a8a87cae sql 173 datatype.sgml:4218
+tsvector
+-------------------------------------------------------------------&zwsp;------------
+ 'a':1,6,10 'and':8 'ate':9 'cat':3 'fat':2,11 'mat':7 'on':5 'rat':12 'sat':4
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex cae260036b3311ce
+~src scanner_yyerror
+@fcc1439c7ab59fba sql 41 datatype.sgml:4237
+SELECT 'a:1A fat:2B,4C cat:5D'::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex f24d86e574acd7b5
+@e75b3e92318776aa sql 65 datatype.sgml:4238
+tsvector
+----------------------------
+ 'a':1A 'cat':5 'fat':2B,4C
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex dd4d0dd549f2e6aa
+~src scanner_yyerror
+@0127f648027b8deb sql 32 datatype.sgml:4256
+SELECT 'The Fat Rats'::tsvector;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 4d799306927ef91a
+@d977f07f754aa06e sql 49 datatype.sgml:4257
+tsvector
+--------------------
+ 'Fat' 'Rats' 'The'
+=err 42601 1 syntax error at or near "tsvector"
+~by pg
+~lex 993377010bea3272
+~src scanner_yyerror
+@13cd4870009e29b0 sql 46 datatype.sgml:4269
+SELECT to_tsvector('english', 'The Fat Rats');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex e014b0cbf9ece2aa
+@91af310b12d3eec3 sql 46 datatype.sgml:4270
+to_tsvector
+-----------------
+ 'fat':2 'rat':3
+=err 42601 1 syntax error at or near "to_tsvector"
+~by pg
+~lex 45d8733169d6f3f7
+~src scanner_yyerror
+@6a91f8a893dfc40f sql 28 datatype.sgml:4311
+SELECT 'fat & rat'::tsquery;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex e95dc24a01fef835
+@916c5b413c623b04 sql 75 datatype.sgml:4312
+tsquery
+---------------
+ 'fat' & 'rat'
+SELECT 'fat & (rat | cat)'::tsquery;
+=err 42601 1 syntax error at or near "tsquery"
+~by pg
+~lex 3033833b269121fe
+~src scanner_yyerror
+@2f867d9b5b0a33d7 sql 99 datatype.sgml:4317
+tsquery
+---------------------------
+ 'fat' & ( 'rat' | 'cat' )
+SELECT 'fat & rat & ! cat'::tsquery;
+=err 42601 1 syntax error at or near "tsquery"
+~by pg
+~lex b3171ecc1e8fb711
+~src scanner_yyerror
+@a92e6b3822e8692a sql 56 datatype.sgml:4322
+tsquery
+------------------------
+ 'fat' & 'rat' & !'cat'
+=err 42601 1 syntax error at or near "tsquery"
+~by pg
+~lex 00e4fcd2a35f7e51
+~src scanner_yyerror
+@5c3fd391ecdbe040 sql 31 datatype.sgml:4334
+SELECT 'fat:ab & cat'::tsquery;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 2b87ce029bc0a69f
+@45a70255ae1646bb sql 44 datatype.sgml:4335
+tsquery
+------------------
+ 'fat':AB & 'cat'
+=err 42601 1 syntax error at or near "tsquery"
+~by pg
+~lex a3aef35f4bcd116e
+~src scanner_yyerror
+@d9600e7427d3c927 sql 26 datatype.sgml:4345
+SELECT 'super:*'::tsquery;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 42b8e06ff2f2ef7b
+@63140e32cf7fa11f sql 30 datatype.sgml:4346
+tsquery
+-----------
+ 'super':*
+=err 42601 1 syntax error at or near "tsquery"
+~by pg
+~lex 3732b12730edd94d
+~src scanner_yyerror
+@e4967fff0ce64a0e sql 35 datatype.sgml:4362
+SELECT to_tsquery('Fat:ab & Cats');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 94346f3a66cadafe
+@2b92c328b1085dc2 sql 47 datatype.sgml:4363
+to_tsquery
+------------------
+ 'fat':AB & 'cat'
+=err 42601 1 syntax error at or near "to_tsquery"
+~by pg
+~lex 87838efd6093f4bd
+~src scanner_yyerror
+@f333d48c6b3246aa sql 67 datatype.sgml:4372
+SELECT to_tsvector( 'postgraduate' ) @@ to_tsquery( 'postgres:*' );
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 0e1a4ac6f45e601b
+@28c250f84d721a48 sql 22 datatype.sgml:4373
+?column?
+----------
+ t
+=err 42601 1 syntax error at or near "?"
+~by pg
+~lex 3e5a70eacc5476fb
+~src scanner_yyerror
+@1fec5b115a175097 sql 65 datatype.sgml:4379
+SELECT to_tsvector( 'postgraduate' ), to_tsquery( 'postgres:*' );
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 7f18242abfee4bed
+@3a540d2f3dbbe3e0 sql 82 datatype.sgml:4380
+to_tsvector  | to_tsquery
+---------------+------------
+ 'postgradu':1 | 'postgr':*
+=err 42601 1 syntax error at or near "to_tsvector"
+~by pg
+~lex 7ef00bd89424bb9e
+~src scanner_yyerror
+@306be032a6d74819 sql 50 datatype.sgml:4703
+CREATE DOMAIN posint AS integer CHECK (VALUE > 0);
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|49
+~lex 4ec32cc2d8d09410
+@59e7ecf8ecb16265 sql 33 datatype.sgml:4704
+CREATE TABLE mytable (id posint);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 804b1b65bdd5dcb0
+@23573133ac4f7ee3 sql 30 datatype.sgml:4705
+INSERT INTO mytable VALUES(1);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 0aa203ebd8c6c5c0
+@44e144519fe92120 sql 31 datatype.sgml:4706
+INSERT INTO mytable VALUES(-1);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 83202fcf1a972911
+@20cd34fe678e026b sql 64 datatype.sgml:4851
+SELECT * FROM pg_attribute WHERE attrelid = 'mytable'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8fb24e3c567962e8
+@436dc1830ebf269b sql 99 datatype.sgml:4855
+SELECT * FROM pg_attribute
+  WHERE attrelid = (SELECT oid FROM pg_class WHERE relname = 'mytable');
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 91eeed59a5835f6f
+@f5c19b59be3be73a sql 195 datatype.sgml:5057
+SELECT table_schema, table_name,
+       pg_relation_size((quote_ident(table_schema) || '.' ||
+                         quote_ident(table_name))::regclass)
+FROM information_schema.tables
+WHERE ...
+=err 42601 193 syntax error at or near ".."
+~by pg
+~lex 6c505f180c115a9f
+~src scanner_yyerror
+@205139799cb4b833 sql 76 datatype.sgml:5066
+SELECT pg_relation_size(table_name)
+FROM information_schema.tables
+WHERE ...
+=err 42601 74 syntax error at or near ".."
+~by pg
+~lex 4c54e77e4b46c26b
+~src scanner_yyerror

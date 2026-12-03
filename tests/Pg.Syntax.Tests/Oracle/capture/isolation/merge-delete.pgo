@@ -1,0 +1,220 @@
+#pgo v1 source=capture:isolation/merge-delete
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@500cd494a6dece30 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176403,176404}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 4e62a33efcb23140
+@b2e157654ea0e85a sql 959 control connection top:2
+
+  CREATE TABLE target (key int primary key, val text);
+  INSERT INTO target VALUES (1, 'setup1');
+
+  CREATE TABLE target_pa (key int primary key, val text) PARTITION BY LIST (key);
+  CREATE TABLE target_pa1 PARTITION OF target_pa FOR VALUES IN (1);
+  CREATE TABLE target_pa2 PARTITION OF target_pa FOR VALUES IN (2);
+  INSERT INTO target_pa VALUES (1, 'setup1');
+
+  CREATE TABLE target_tg (key int primary key, val text);
+  CREATE FUNCTION target_tg_trig_fn() RETURNS trigger LANGUAGE plpgsql AS
+  $$
+  BEGIN
+    IF tg_op = 'INSERT' THEN
+      RAISE NOTICE 'Insert: %', NEW;
+      RETURN NEW;
+    ELSIF tg_op = 'UPDATE' THEN
+      RAISE NOTICE 'Update: % -> %', OLD, NEW;
+      RETURN NEW;
+    ELSE
+      RAISE NOTICE 'Delete: %', OLD;
+      RETURN OLD;
+    END IF;
+  END
+  $$;
+  CREATE TRIGGER target_tg_trig BEFORE INSERT OR UPDATE OR DELETE ON target_tg
+    FOR EACH ROW EXECUTE FUNCTION target_tg_trig_fn();
+  INSERT INTO target_tg VALUES (1, 'setup1');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|54;INSERT|58|97;CREATE TABLE|102|180;CREATE TABLE|184|248;CREATE TABLE|252|316;INSERT|320|362;CREATE TABLE|367|421;CREATE FUNCTION|425|777;CREATE TRIGGER|781|911;INSERT|915|957
+~lex eb0900522dae0b82
+@5f29059fbe89ad17 expr 16 control connection nested:3
+tg_op = 'INSERT'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 3d620d4d888f3bcb
+@29318edd069d425a expr 3 control connection nested:4
+NEW
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 84315fa32f9fea63
+@0b439d1320619442 expr 16 control connection nested:5
+tg_op = 'UPDATE'
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 7180c96993b14721
+@4502204ed58f5218 expr 3 control connection nested:6
+OLD
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex 18a827b99ba677c6
+@7c5a2beb702c03bb sql 105 control connection top:11
+
+  DROP TABLE target;
+  DROP TABLE target_pa;
+  DROP TABLE target_tg;
+  DROP FUNCTION target_tg_trig_fn;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|20;DROP TABLE|24|44;DROP TABLE|48|68;DROP FUNCTION|72|103
+~lex 097b362ab66be6fd
+@35a720f3ffe7b1bc sql 37 s1 top:2
+DELETE FROM target t WHERE t.key = 1;
+=ok
+~by pg
+~stmts DELETE|0|36
+~lex ce577cbac1482dce
+@47ff201635434e01 sql 40 s1 top:5
+DELETE FROM target_pa t WHERE t.key = 1;
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex eac2112c38f0afc2
+@f7bb44df16c8bf97 sql 40 s1 top:8
+DELETE FROM target_tg t WHERE t.key = 1;
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex d761578504dfb306
+@5b97ffb5ced83296 sql 62 s1 top:92
+UPDATE target t SET val = t.val || ' update1' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex a33da6c92affdbdf
+@33f2f0150ec48ec1 sql 65 s1 top:96
+UPDATE target_pa t SET val = t.val || ' update1' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|64
+~lex b044f102ed538fe2
+@4cbb4de60b1f1021 sql 65 s1 top:100
+UPDATE target_tg t SET val = t.val || ' update1' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|64
+~lex c721fb4c8ac6d1e3
+@4f11cf400426a2ba sql 21 s2 top:2
+SELECT * FROM target;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex c1826ea86870aa35
+@26525cd414fedc27 sql 24 s2 top:5
+SELECT * FROM target_pa;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 38cee42752fd6581
+@734589bdedc0457b sql 24 s2 top:8
+SELECT * FROM target_tg;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 01690bd561193787
+@b7ee9d7702d3c238 sql 73 s2 top:11
+UPDATE target t SET val = t.val || ' updated by update2' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|72
+~lex f3c3cf9a4cf46780
+@8d6e0561c4bd26ae sql 79 s2 top:15
+UPDATE target_pa t SET val = t.val || ' updated by update2_pa' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex 89384f21d0e065bb
+@f86901bce782a388 sql 79 s2 top:19
+UPDATE target_tg t SET val = t.val || ' updated by update2_tg' WHERE t.key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex ae126c71482b2ac0
+@5e239611fa10eec1 sql 216 s2 top:23
+MERGE INTO target t USING (SELECT 1 as key, 'merge2' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+=ok
+~by pg
+~stmts MERGE|0|215
+~lex a926b5c373d9a6e1
+@80b97c4fcc2813c6 sql 222 s2 top:27
+MERGE INTO target_pa t USING (SELECT 1 as key, 'merge2_pa' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+=ok
+~by pg
+~stmts MERGE|0|221
+~lex 3bb50300cdfa011f
+@f2577bceb73d6a66 sql 222 s2 top:31
+MERGE INTO target_tg t USING (SELECT 1 as key, 'merge2_tg' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN UPDATE set key = t.key + 1, val = t.val || ' updated by ' || s.val;
+=ok
+~by pg
+~stmts MERGE|0|221
+~lex c03dc39b6d839272
+@4819d45df51e8026 sql 163 s2 top:37
+MERGE INTO target t USING (SELECT 1 as key, 'merge_delete2' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|162
+~lex b0392095b48b6875
+@dfe3c2989b71eb15 sql 169 s2 top:41
+MERGE INTO target_tg t USING (SELECT 1 as key, 'merge_delete2_tg' as val) s ON s.key = t.key WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val) WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|168
+~lex 51d53d14ba141bab
+@68081789c5be5d26 sql 376 s2 top:83
+
+  MERGE INTO target t
+    USING (SELECT 2 AS key, 'merge2' AS val) s ON t.key = s.key
+    WHEN MATCHED THEN UPDATE SET key = t.key + 1, val = t.val || ' match updated by ' || s.val
+    WHEN NOT MATCHED BY SOURCE THEN UPDATE SET key = t.key + 1, val = t.val || ' not matched by source'
+    WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val)
+    RETURNING merge_action(), t.*;
+
+=ok
+~by pg
+~stmts MERGE|3|374
+~lex 5b08e3c36afc1273
+@b00dcb564b84c6cc sql 382 s2 top:87
+
+  MERGE INTO target_pa t
+    USING (SELECT 2 AS key, 'merge2_pa' AS val) s ON t.key = s.key
+    WHEN MATCHED THEN UPDATE SET key = t.key + 1, val = t.val || ' match updated by ' || s.val
+    WHEN NOT MATCHED BY SOURCE THEN UPDATE SET key = t.key + 1, val = t.val || ' not matched by source'
+    WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val)
+    RETURNING merge_action(), t.*;
+
+=ok
+~by pg
+~stmts MERGE|3|380
+~lex 7451e4e7532d2a44
+@81a3be418af82258 sql 382 s2 top:91
+
+  MERGE INTO target_tg t
+    USING (SELECT 2 AS key, 'merge2_tg' AS val) s ON t.key = s.key
+    WHEN MATCHED THEN UPDATE SET key = t.key + 1, val = t.val || ' match updated by ' || s.val
+    WHEN NOT MATCHED BY SOURCE THEN UPDATE SET key = t.key + 1, val = t.val || ' not matched by source'
+    WHEN NOT MATCHED THEN INSERT VALUES (s.key, s.val)
+    RETURNING merge_action(), t.*;
+
+=ok
+~by pg
+~stmts MERGE|3|380
+~lex ac7a539a8a812019

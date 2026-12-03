@@ -1,0 +1,855 @@
+#pgo v1 source=capture:pg_regress/memoize
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@eaf532d3147c9fdd sql 1129 top:1
+create function explain_memoize(query text, hide_hitmiss bool) returns setof text
+language plpgsql as
+$$
+declare
+    ln text;
+begin
+    for ln in
+        execute format('explain (analyze, costs off, summary off, timing off, buffers off) %s',
+            query)
+    loop
+        if hide_hitmiss = true then
+                ln := regexp_replace(ln, 'Hits: 0', 'Hits: Zero');
+                ln := regexp_replace(ln, 'Hits: \d+', 'Hits: N');
+                ln := regexp_replace(ln, 'Misses: 0', 'Misses: Zero');
+                ln := regexp_replace(ln, 'Misses: \d+', 'Misses: N');
+        end if;
+        ln := regexp_replace(ln, 'Evictions: 0', 'Evictions: Zero');
+        ln := regexp_replace(ln, 'Evictions: \d+', 'Evictions: N');
+        ln := regexp_replace(ln, 'Memory Usage: \d+', 'Memory Usage: N');
+        ln := regexp_replace(ln, 'Heap Fetches: \d+', 'Heap Fetches: N');
+        ln := regexp_replace(ln, 'loops=\d+', 'loops=N');
+        ln := regexp_replace(ln, 'Index Searches: \d+', 'Index Searches: N');
+        ln := regexp_replace(ln, 'Memory: \d+kB', 'Memory: NkB');
+        return next ln;
+    end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1128
+~lex 1aeb10586d18bd30
+@d6e22381bcdbbf1e expr 98 nested:3
+format('explain (analyze, costs off, summary off, timing off, buffers off) %s',
+            query)
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex b0f133cfc4160de2
+@cbf7978cd072ad96 expr 19 nested:4
+hide_hitmiss = true
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 75be3413e22b0384
+@f621b359eb822d70 assign1 49 nested:5
+ln := regexp_replace(ln, 'Hits: 0', 'Hits: Zero')
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 3c0af53ebca87e04
+@8800101f1a22ae8d assign1 48 nested:6
+ln := regexp_replace(ln, 'Hits: \d+', 'Hits: N')
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 7bd68b6e2d4588d9
+@6d34ef1f45defa2b assign1 53 nested:7
+ln := regexp_replace(ln, 'Misses: 0', 'Misses: Zero')
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 8ec52bb3385e008a
+@051e805cce64f2c0 assign1 52 nested:8
+ln := regexp_replace(ln, 'Misses: \d+', 'Misses: N')
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 16b38dfb64982bab
+@deac76f924b4c2ae assign1 59 nested:9
+ln := regexp_replace(ln, 'Evictions: 0', 'Evictions: Zero')
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 3d1682a19b36ac57
+@7e7ae78c8da84bc4 assign1 58 nested:10
+ln := regexp_replace(ln, 'Evictions: \d+', 'Evictions: N')
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 67c2a254c819da36
+@7e807d037f4a71d4 assign1 64 nested:11
+ln := regexp_replace(ln, 'Memory Usage: \d+', 'Memory Usage: N')
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 115a760cd3e515df
+@fbb4e59f4e907d5e assign1 64 nested:12
+ln := regexp_replace(ln, 'Heap Fetches: \d+', 'Heap Fetches: N')
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 07696663808df497
+@299244e79a9a0683 assign1 48 nested:13
+ln := regexp_replace(ln, 'loops=\d+', 'loops=N')
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex d5d6358e046dc162
+@502382f78d90d758 assign1 68 nested:14
+ln := regexp_replace(ln, 'Index Searches: \d+', 'Index Searches: N')
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 9891b06316beb3ba
+@cdc636029574f42f assign1 56 nested:15
+ln := regexp_replace(ln, 'Memory: \d+kB', 'Memory: NkB')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex f457ad46b26ab103
+@2bb1d98417ad6307 sql 27 top:16
+SET enable_hashjoin TO off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 56299483688cfae4
+@bc0686af4ddfcbdb sql 151 top:18
+SELECT explain_memoize('
+SELECT COUNT(*),AVG(t1.unique1) FROM tenk1 t1
+INNER JOIN tenk1 t2 ON t1.unique1 = t2.twenty
+WHERE t2.unique1 < 1000;', false);
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex d8cc0bc12943bd2e
+@4912109eff3e5a91 sql 184 nested:21
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*),AVG(t1.unique1) FROM tenk1 t1
+INNER JOIN tenk1 t2 ON t1.unique1 = t2.twenty
+WHERE t2.unique1 < 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|183
+~lex 2d8880b731c54818
+@bd77ffe9ab26c52e sql 116 top:30
+SELECT COUNT(*),AVG(t1.unique1) FROM tenk1 t1
+INNER JOIN tenk1 t2 ON t1.unique1 = t2.twenty
+WHERE t2.unique1 < 1000;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex bf69ea458127e233
+@0e481bd1a7a484ce sql 198 top:31
+SELECT explain_memoize('
+SELECT COUNT(*),AVG(t2.unique1) FROM tenk1 t1,
+LATERAL (SELECT t2.unique1 FROM tenk1 t2
+         WHERE t1.twenty = t2.unique1 OFFSET 0) t2
+WHERE t1.unique1 < 1000;', false);
+=ok
+~by pg
+~stmts SELECT|0|197
+~lex ab94c297a229b425
+@c7be4a2cd5b62b81 sql 231 nested:32
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*),AVG(t2.unique1) FROM tenk1 t1,
+LATERAL (SELECT t2.unique1 FROM tenk1 t2
+         WHERE t1.twenty = t2.unique1 OFFSET 0) t2
+WHERE t1.unique1 < 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|230
+~lex 346357ca97f82e48
+@cde891d51b19d53d sql 163 top:33
+SELECT COUNT(*),AVG(t2.unique1) FROM tenk1 t1,
+LATERAL (SELECT t2.unique1 FROM tenk1 t2
+         WHERE t1.twenty = t2.unique1 OFFSET 0) t2
+WHERE t1.unique1 < 1000;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 37f5ca89a2564ead
+@59f13265bfddddcc sql 219 top:34
+SELECT explain_memoize('
+SELECT COUNT(*),AVG(t2.t1two) FROM tenk1 t1 LEFT JOIN
+LATERAL (
+    SELECT t1.two as t1two, * FROM tenk1 t2 WHERE t2.unique1 < 4 OFFSET 0
+) t2
+ON t1.two = t2.two
+WHERE t1.unique1 < 10;', false);
+=ok
+~by pg
+~stmts SELECT|0|218
+~lex a5178e979b8685f6
+@c374a20b70323208 sql 252 nested:35
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*),AVG(t2.t1two) FROM tenk1 t1 LEFT JOIN
+LATERAL (
+    SELECT t1.two as t1two, * FROM tenk1 t2 WHERE t2.unique1 < 4 OFFSET 0
+) t2
+ON t1.two = t2.two
+WHERE t1.unique1 < 10;
+=ok
+~by pg
+~stmts EXPLAIN|0|251
+~lex 14fedc2e5210dfbc
+@3d4eb0634dc13afa sql 184 top:36
+SELECT COUNT(*),AVG(t2.t1two) FROM tenk1 t1 LEFT JOIN
+LATERAL (
+    SELECT t1.two as t1two, * FROM tenk1 t2 WHERE t2.unique1 < 4 OFFSET 0
+) t2
+ON t1.two = t2.two
+WHERE t1.unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|183
+~lex 60fc55418d548e20
+@524fac3338ab4d23 sql 205 top:37
+SELECT explain_memoize('
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.two+1 AS c1, t2.unique1 AS c2 FROM tenk1 t2) s ON TRUE
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;', false);
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex 541139b4d4d34a39
+@fc86d924bd009793 sql 238 nested:38
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.two+1 AS c1, t2.unique1 AS c2 FROM tenk1 t2) s ON TRUE
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|237
+~lex c70d19e3edcf2715
+@aa39f5abebed4831 sql 170 top:39
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.two+1 AS c1, t2.unique1 AS c2 FROM tenk1 t2) s ON TRUE
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex a922374f44de8fd5
+@485c5c9844f0ae6c sql 224 top:40
+SELECT explain_memoize('
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.twenty AS c1, t2.unique1 AS c2, t2.two FROM tenk1 t2) s
+ON t1.two = s.two
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;', false);
+=ok
+~by pg
+~stmts SELECT|0|223
+~lex 20e93f835313451a
+@4672afc5cd5105ff sql 257 nested:41
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.twenty AS c1, t2.unique1 AS c2, t2.two FROM tenk1 t2) s
+ON t1.two = s.two
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|256
+~lex 292e1f8515271627
+@98743da8375c49e6 sql 189 top:42
+SELECT COUNT(*), AVG(t1.twenty) FROM tenk1 t1 LEFT JOIN
+LATERAL (SELECT t1.twenty AS c1, t2.unique1 AS c2, t2.two FROM tenk1 t2) s
+ON t1.two = s.two
+WHERE s.c1 = s.c2 AND t1.unique1 < 1000;
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 90c0e26e8e8e9a1f
+@b9369f0fd6d4add4 sql 28 top:43
+SET enable_mergejoin TO off;
+=ok
+~by pg
+~stmts SET|0|27
+~lex cf1ac1adc250c590
+@4b5fb3b3ceafe06d sql 42 top:44
+CREATE TABLE expr_key (x numeric, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 4600d60a40f985c0
+@3b256ed67a860fa1 sql 148 top:45
+INSERT INTO expr_key (x, t)
+SELECT d1::numeric, d1::text FROM (
+    SELECT round((d / pi())::numeric, 7) AS d1 FROM generate_series(1, 20) AS d
+) t;
+=ok
+~by pg
+~stmts INSERT|0|147
+~lex 669cd4e8f5345e57
+@f26e1d9b80ff2939 sql 44 top:46
+INSERT INTO expr_key SELECT * FROM expr_key;
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 906f2618f84b31b8
+@219bb03289287180 sql 49 top:47
+CREATE INDEX expr_key_idx_x_t ON expr_key (x, t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex 1773c163e6b173bd
+@84c8547135464b0c sql 24 top:48
+VACUUM ANALYZE expr_key;
+=ok
+~by pg
+~stmts VACUUM|0|23
+~lex 196547e2ef780345
+@dcc82e284dfc56ae sql 133 top:49
+SELECT explain_memoize('
+SELECT * FROM expr_key t1 INNER JOIN expr_key t2
+ON t1.x = t2.t::numeric AND t1.t::numeric = t2.x;', false);
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 42b5b8ec1320b475
+@5048b5dcd00fe1dc sql 166 nested:50
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM expr_key t1 INNER JOIN expr_key t2
+ON t1.x = t2.t::numeric AND t1.t::numeric = t2.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex 807e9b128f9a4b57
+@d7f226abfa272992 sql 20 top:51
+DROP TABLE expr_key;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex d31d77713501263d
+@f6f119ad7c45e928 sql 23 top:52
+SET work_mem TO '64kB';
+=ok
+~by pg
+~stmts SET|0|22
+~lex a03d2f8ada90e913
+@5bfadf83b150173d sql 31 top:53
+SET hash_mem_multiplier TO 1.0;
+=ok
+~by pg
+~stmts SET|0|30
+~lex eff68b8814996f6b
+@c77a809066ec88a6 sql 152 top:54
+SELECT explain_memoize('
+SELECT COUNT(*),AVG(t1.unique1) FROM tenk1 t1
+INNER JOIN tenk1 t2 ON t1.unique1 = t2.thousand
+WHERE t2.unique1 < 1200;', true);
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 3b1357b46317aabb
+@0473d013776ebc25 sql 186 nested:55
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*),AVG(t1.unique1) FROM tenk1 t1
+INNER JOIN tenk1 t2 ON t1.unique1 = t2.thousand
+WHERE t2.unique1 < 1200;
+=ok
+~by pg
+~stmts EXPLAIN|0|185
+~lex fd90d378e4a565db
+@cbb27aa80c2a0e88 sql 27 top:60
+CREATE TABLE flt (f float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 4e364853d55ffed0
+@8a0b5f125433da8b sql 34 top:61
+CREATE INDEX flt_f_idx ON flt (f);
+=ok
+~by pg
+~stmts CREATE INDEX|0|33
+~lex 9ea0598858666e0d
+@b5965c1a9e3e45c4 sql 54 top:62
+INSERT INTO flt VALUES('-0.0'::float),('+0.0'::float);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 57be5a50994af6c1
+@8790ac544fc6fe77 sql 12 top:63
+ANALYZE flt;
+=ok
+~by pg
+~stmts ANALYZE|0|11
+~lex 60799f8dad4c8a19
+@54365e6d7264fc5c sql 27 top:65
+SET enable_material TO off;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 3ec65553a4684952
+@61b51046f0996fdc sql 89 top:66
+SELECT explain_memoize('
+SELECT * FROM flt f1 INNER JOIN flt f2 ON f1.f = f2.f;', false);
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 57bf56663d51faba
+@62f75e121aa01519 sql 122 nested:67
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM flt f1 INNER JOIN flt f2 ON f1.f = f2.f;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 5a98e4ae908ff39e
+@8c238a749024acf1 sql 90 top:68
+SELECT explain_memoize('
+SELECT * FROM flt f1 INNER JOIN flt f2 ON f1.f >= f2.f;', false);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 69c6b43ffd1be74d
+@947e003e14f59c20 sql 123 nested:69
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM flt f1 INNER JOIN flt f2 ON f1.f >= f2.f;
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex 979b821fcc7a6a74
+@f3144d3fa7e826d0 sql 15 top:70
+DROP TABLE flt;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 79697127e87b97d1
+@117a6a8f6c3c2c55 sql 38 top:71
+CREATE TABLE strtest (n name, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex e5bd1c094f23c844
+@e35ba3be4d45c43e sql 42 top:72
+CREATE INDEX strtest_n_idx ON strtest (n);
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex 96380bbf9103bb85
+@80962bd66504d382 sql 42 top:73
+CREATE INDEX strtest_t_idx ON strtest (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex 5afab0a114ac2c86
+@f0a11c8965736da3 sql 94 top:74
+INSERT INTO strtest VALUES('one','one'),('two','two'),('three',repeat(fipshash('three'),100));
+=ok
+~by pg
+~stmts INSERT|0|93
+~lex a2aaef8bc4575c79
+@1a11d6e66dfe578d sql 42 top:75
+INSERT INTO strtest SELECT * FROM strtest;
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 48325c9708269a5b
+@e93e25dc4afae2e0 sql 16 top:76
+ANALYZE strtest;
+=ok
+~by pg
+~stmts ANALYZE|0|15
+~lex d0c3ab807ccc7a21
+@215bf06fbb1425f5 sql 98 top:77
+SELECT explain_memoize('
+SELECT * FROM strtest s1 INNER JOIN strtest s2 ON s1.n >= s2.n;', false);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 49469257accc1693
+@14d25f88040642a8 sql 131 nested:78
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM strtest s1 INNER JOIN strtest s2 ON s1.n >= s2.n;
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex 58fd526b38f74489
+@e184faba2d9c85e0 sql 98 top:79
+SELECT explain_memoize('
+SELECT * FROM strtest s1 INNER JOIN strtest s2 ON s1.t >= s2.t;', false);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 9a3dca4e423f950b
+@fd36c5857e5424f5 sql 131 nested:80
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM strtest s1 INNER JOIN strtest s2 ON s1.t >= s2.t;
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex 36c3ebb85fc978a2
+@2c2a490da53dc1f7 sql 19 top:81
+DROP TABLE strtest;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex ce461725b9b12674
+@e15149a7d4308c10 sql 36 top:82
+SET enable_partitionwise_join TO on;
+=ok
+~by pg
+~stmts SET|0|35
+~lex 9016e3e14fa0b1a7
+@91b7c1b844cea706 sql 47 top:83
+CREATE TABLE prt (a int) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 5df7deb7c8b61dbf
+@c18bff292ac3cfc6 sql 65 top:84
+CREATE TABLE prt_p1 PARTITION OF prt FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 8ac491300f2aa3ba
+@d5551cd937dd180b sql 66 top:85
+CREATE TABLE prt_p2 PARTITION OF prt FOR VALUES FROM (10) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex ed2676010989b45e
+@26e709091f6e3d84 sql 42 top:86
+INSERT INTO prt VALUES (0), (0), (0), (0);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex b12cd919c6886e1a
+@532f29498bb93981 sql 46 top:87
+INSERT INTO prt VALUES (10), (10), (10), (10);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 953619cdbd750c4d
+@d0bcf94347633d14 sql 37 top:88
+CREATE INDEX iprt_p1_a ON prt_p1 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 193b7f3725c78873
+@b8895434a2337df9 sql 37 top:89
+CREATE INDEX iprt_p2_a ON prt_p2 (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex ca45cd23b294a91f
+@a6a6b8667a153ca9 sql 12 top:90
+ANALYZE prt;
+=ok
+~by pg
+~stmts ANALYZE|0|11
+~lex 1c9eb7e919468704
+@a482eeb503da1eaf sql 89 top:91
+SELECT explain_memoize('
+SELECT * FROM prt t1 INNER JOIN prt t2 ON t1.a = t2.a;', false);
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 2fd4236401ca0e49
+@6822ab12952e1357 sql 122 nested:92
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM prt t1 INNER JOIN prt t2 ON t1.a = t2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 20744efe10c8abbf
+@80bd04a09ef20651 sql 37 top:93
+SET enable_partitionwise_join TO off;
+=ok
+~by pg
+~stmts SET|0|36
+~lex 87374078c3633d3c
+@a621e2731095f29c sql 142 top:94
+SELECT explain_memoize('
+SELECT * FROM prt_p1 t1 INNER JOIN
+(SELECT * FROM prt_p1 UNION ALL SELECT * FROM prt_p2) t2
+ON t1.a = t2.a;', false);
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 642bfaa27c5bb1ae
+@dbc728ce8917db78 sql 175 nested:95
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT * FROM prt_p1 t1 INNER JOIN
+(SELECT * FROM prt_p1 UNION ALL SELECT * FROM prt_p2) t2
+ON t1.a = t2.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex e8a210e684d69921
+@5bf27c91577a73da sql 15 top:96
+DROP TABLE prt;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 907aee6ce4f2cf5f
+@48589eaee384d808 sql 32 top:97
+RESET enable_partitionwise_join;
+=ok
+~by pg
+~stmts RESET|0|31
+~lex 91edf2b812d39f9b
+@6f7436fed4758ff2 sql 212 top:98
+EXPLAIN (COSTS OFF)
+SELECT unique1 FROM tenk1 t0
+WHERE unique1 < 3
+  AND EXISTS (
+	SELECT 1 FROM tenk1 t1
+	INNER JOIN tenk1 t2 ON t1.unique1 = t2.hundred
+	WHERE t0.ten = t1.twenty AND t0.two <> t2.four OFFSET 0);
+=ok
+~by pg
+~stmts EXPLAIN|0|211
+~lex b7c94dc06b1f5054
+@fbcea5861862dac4 sql 192 top:99
+SELECT unique1 FROM tenk1 t0
+WHERE unique1 < 3
+  AND EXISTS (
+	SELECT 1 FROM tenk1 t1
+	INNER JOIN tenk1 t2 ON t1.unique1 = t2.hundred
+	WHERE t0.ten = t1.twenty AND t0.two <> t2.four OFFSET 0);
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex c8db1e447278784f
+@183dc608d687534e sql 228 top:100
+EXPLAIN (COSTS OFF)
+SELECT sum(c) FROM (
+  SELECT (SELECT count(*) FROM tenk1 t1
+          INNER JOIN tenk1 t2 ON t1.unique1 = t2.hundred + t0.ten
+          WHERE t1.twenty = t0.ten) AS c
+  FROM tenk1 t0 WHERE t0.unique1 < 2) s;
+=ok
+~by pg
+~stmts EXPLAIN|0|227
+~lex 4c01a3e878f70419
+@9f466f1bcb5b1ddf sql 208 top:101
+SELECT sum(c) FROM (
+  SELECT (SELECT count(*) FROM tenk1 t1
+          INNER JOIN tenk1 t2 ON t1.unique1 = t2.hundred + t0.ten
+          WHERE t1.twenty = t0.ten) AS c
+  FROM tenk1 t0 WHERE t0.unique1 < 2) s;
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex d60186d6d98592f7
+@88ccbb2f9b48dc81 sql 302 top:102
+EXPLAIN (COSTS OFF)
+SELECT sum(c) FROM (
+  SELECT (SELECT count(*) FROM tenk1 t1
+          INNER JOIN tenk1 t2
+          ON t1.unique1 = t2.hundred + (t0.p <-> point '(0,0)')::int
+          WHERE t1.twenty = (t0.p <-> point '(0,0)')::int) AS c
+  FROM (VALUES (point '(0,0)'), (point '(1,0)')) t0(p)) s;
+=ok
+~by pg
+~stmts EXPLAIN|0|301
+~lex e6a7c93b9735bb73
+@e0f991ff444946c7 sql 282 top:103
+SELECT sum(c) FROM (
+  SELECT (SELECT count(*) FROM tenk1 t1
+          INNER JOIN tenk1 t2
+          ON t1.unique1 = t2.hundred + (t0.p <-> point '(0,0)')::int
+          WHERE t1.twenty = (t0.p <-> point '(0,0)')::int) AS c
+  FROM (VALUES (point '(0,0)'), (point '(1,0)')) t0(p)) s;
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex dca3aed16df6c50a
+@53d0318fc73d3663 sql 348 top:105
+PREPARE memoize_extern_param(int) AS
+SELECT sum(c) FROM (
+  SELECT (SELECT sum(t1.unique1) FROM tenk1 t1
+          INNER JOIN tenk1 t2 ON t1.unique1 = t2.hundred + $1
+                              AND t2.hundred >= (SELECT 0)
+          WHERE t1.twenty = (t0.p <-> point '(0,0)')::int) AS c
+  FROM (VALUES (point '(0,0)'), (point '(1,0)')) t0(p)) s;
+=ok
+~by pg
+~stmts PREPARE|0|347
+~lex 4637a7e0029ae6b1
+@b4b1000b8e77d508 sql 52 top:106
+EXPLAIN (COSTS OFF) EXECUTE memoize_extern_param(0);
+=ok
+~by pg
+~stmts EXPLAIN|0|51
+~lex f9e8b169e8e06246
+@adab83ec18d12f93 sql 32 top:107
+EXECUTE memoize_extern_param(0);
+=ok
+~by pg
+~stmts EXECUTE|0|31
+~lex c8969e54ed1bedc0
+@73c9f51464e0bfe2 sql 32 top:108
+DEALLOCATE memoize_extern_param;
+=ok
+~by pg
+~stmts DEALLOCATE|0|31
+~lex 74543ead92780617
+@b3ce0da1575d626e sql 22 top:109
+RESET plan_cache_mode;
+=ok
+~by pg
+~stmts RESET|0|21
+~lex a7de8fd37d6b97dd
+@e0f0dbef15c24b54 sql 159 top:110
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM tenk1 t1 INNER JOIN tenk1 t2
+  ON t1.unique1 = COALESCE(t2.twenty, (SELECT 1 / unique1 FROM tenk1 WHERE unique1 = 0));
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 155050a95fb416f1
+@3f6f842888984b79 sql 139 top:111
+SELECT count(*) FROM tenk1 t1 INNER JOIN tenk1 t2
+  ON t1.unique1 = COALESCE(t2.twenty, (SELECT 1 / unique1 FROM tenk1 WHERE unique1 = 0));
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex db97969d5d1b9a21
+@e4d2f89f6e55bebc sql 148 top:112
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM tenk1 t1 INNER JOIN tenk1 t2
+  ON t1.unique1 = CASE WHEN t2.twenty < ALL (SELECT 10000) THEN t2.twenty END;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 5a62fd787ae5c5b5
+@a4eff2e47ee995a0 sql 128 top:113
+SELECT count(*) FROM tenk1 t1 INNER JOIN tenk1 t2
+  ON t1.unique1 = CASE WHEN t2.twenty < ALL (SELECT 10000) THEN t2.twenty END;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 736fcb1a05b99684
+@a2a4c6c236ae0e5e sql 22 top:115
+RESET enable_material;
+=ok
+~by pg
+~stmts RESET|0|21
+~lex c60cc2bd2c7abd70
+@7c7f49db4e0f0e13 sql 23 top:116
+RESET enable_mergejoin;
+=ok
+~by pg
+~stmts RESET|0|22
+~lex a7938398409418fb
+@22ccb86315064bbf sql 15 top:117
+RESET work_mem;
+=ok
+~by pg
+~stmts RESET|0|14
+~lex 306eb6feb86c3f8d
+@df4334e6f1fc0b4c sql 26 top:118
+RESET hash_mem_multiplier;
+=ok
+~by pg
+~stmts RESET|0|25
+~lex fff89abe03e1a868
+@84fa5683bf664fc7 sql 38 top:121
+SET min_parallel_table_scan_size TO 0;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 2d2e95399a51b0f8
+@f2f9e74e8f057119 sql 29 top:122
+SET parallel_setup_cost TO 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 37f888d3186d77f6
+@4ef9a85973a83f02 sql 29 top:123
+SET parallel_tuple_cost TO 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 8b24501b598f74bc
+@48b4d0d655c21721 sql 41 top:124
+SET max_parallel_workers_per_gather TO 2;
+=ok
+~by pg
+~stmts SET|0|40
+~lex 7cc4f1ffbd596cb0
+@d0b6cd1ba6c51ef4 sql 165 top:125
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*),AVG(t2.unique1) FROM tenk1 t1,
+LATERAL (SELECT t2.unique1 FROM tenk1 t2 WHERE t1.twenty = t2.unique1) t2
+WHERE t1.unique1 < 1000;
+=ok
+~by pg
+~stmts EXPLAIN|0|164
+~lex dfb489150db014ec
+@26a147a2de8495fc sql 145 top:126
+SELECT COUNT(*),AVG(t2.unique1) FROM tenk1 t1,
+LATERAL (SELECT t2.unique1 FROM tenk1 t2 WHERE t1.twenty = t2.unique1) t2
+WHERE t1.unique1 < 1000;
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 9a3f77a1b3ae416f
+@f2b9f082850d32f9 sql 41 top:131
+CREATE TABLE tab_anti (a int, b boolean);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex d61d52472206789d
+@e330d9952549215e sql 68 top:132
+INSERT INTO tab_anti SELECT i%3, false FROM generate_series(1,100)i;
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex 7f807c2e48fd1875
+@aa50455da63b21d6 sql 17 top:133
+ANALYZE tab_anti;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex c3a7a3c62c981ec5
+@19a6d48ebaabb8f0 sql 183 top:134
+SELECT explain_memoize('
+SELECT COUNT(*) FROM tab_anti t1 LEFT JOIN
+LATERAL (SELECT DISTINCT ON (a) a, b, t1.a AS x FROM tab_anti t2) t2
+ON t1.a+1 = t2.a
+WHERE t2.a IS NULL;', false);
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex a075cdf82898a3aa
+@9c2a3fd2d19fcca5 sql 216 nested:135
+explain (analyze, costs off, summary off, timing off, buffers off) 
+SELECT COUNT(*) FROM tab_anti t1 LEFT JOIN
+LATERAL (SELECT DISTINCT ON (a) a, b, t1.a AS x FROM tab_anti t2) t2
+ON t1.a+1 = t2.a
+WHERE t2.a IS NULL;
+=ok
+~by pg
+~stmts EXPLAIN|0|215
+~lex c5e70f5b5a5d69a8
+@c07ffd7c67e77c8c sql 148 top:136
+SELECT COUNT(*) FROM tab_anti t1 LEFT JOIN
+LATERAL (SELECT DISTINCT ON (a) a, b, t1.a AS x FROM tab_anti t2) t2
+ON t1.a+1 = t2.a
+WHERE t2.a IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 9ae22151f8796e25
+@e27aedf874377ead sql 160 top:137
+EXPLAIN (COSTS OFF)
+SELECT * FROM tab_anti t1 WHERE t1.a IN
+ (SELECT a FROM tab_anti t2 WHERE t2.b IN
+  (SELECT t1.b FROM tab_anti t3 WHERE t2.a > 1 OFFSET 0));
+=ok
+~by pg
+~stmts EXPLAIN|0|159
+~lex 0b2fd28ebad04c5e
+@60a76298aaead895 sql 20 top:138
+DROP TABLE tab_anti;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 521f40154a3ac3d1

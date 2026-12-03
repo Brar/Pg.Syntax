@@ -1,0 +1,79 @@
+#pgo v1 source=capture:isolation/vacuum-skip-locked
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@8598bae52a739be8 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176705,176706}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 85f4eff07b75ff98
+@27b03bb546fb9c1e sql 277 control connection top:2
+
+	CREATE TABLE parted (a INT) PARTITION BY LIST (a);
+	CREATE TABLE part1 PARTITION OF parted FOR VALUES IN (1);
+	ALTER TABLE part1 SET (autovacuum_enabled = false);
+	CREATE TABLE part2 PARTITION OF parted FOR VALUES IN (2);
+	ALTER TABLE part2 SET (autovacuum_enabled = false);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|51;CREATE TABLE|54|110;ALTER TABLE|113|163;CREATE TABLE|166|222;ALTER TABLE|225|275
+~lex 645ee16de9f8a592
+@79b2d8637ad21774 sql 47 s1 top:17
+
+	BEGIN;
+	LOCK part1 IN ACCESS EXCLUSIVE MODE;
+
+=ok
+~by pg
+~stmts BEGIN|2|7;LOCK TABLE|10|45
+~lex 50121bd1cf6ddf20
+@49cc9bc3dcdd5529 sql 34 s2 top:1
+VACUUM (SKIP_LOCKED) part1, part2;
+=ok
+~by pg
+~stmts VACUUM|0|33
+~lex d920c7ae2f910488
+@960ce9b506ccf4b8 sql 28 s2 top:2
+VACUUM (SKIP_LOCKED) parted;
+=ok
+~by pg
+~stmts VACUUM|0|27
+~lex d4bb041e4f1d478e
+@e1e6c2fd38136c2b sql 35 s2 top:3
+ANALYZE (SKIP_LOCKED) part1, part2;
+=ok
+~by pg
+~stmts ANALYZE|0|34
+~lex 101d86467769bda8
+@1a727bf6c59bc56d sql 29 s2 top:4
+ANALYZE (SKIP_LOCKED) parted;
+=ok
+~by pg
+~stmts ANALYZE|0|28
+~lex 84575ef288386639
+@752b9db8e78a8e64 sql 43 s2 top:5
+VACUUM (ANALYZE, SKIP_LOCKED) part1, part2;
+=ok
+~by pg
+~stmts VACUUM|0|42
+~lex 067fcd44fb3a8e9c
+@9e9bcc9d585a0d37 sql 37 s2 top:6
+VACUUM (ANALYZE, SKIP_LOCKED) parted;
+=ok
+~by pg
+~stmts VACUUM|0|36
+~lex f048269ab76a5c4d
+@a9d1aacc66df0437 sql 40 s2 top:7
+VACUUM (SKIP_LOCKED, FULL) part1, part2;
+=ok
+~by pg
+~stmts VACUUM|0|39
+~lex babbe27b7aeb9723
+@ea0c9fb2b2a45b1f sql 34 s2 top:8
+VACUUM (SKIP_LOCKED, FULL) parted;
+=ok
+~by pg
+~stmts VACUUM|0|33
+~lex d4cee94041a501a4

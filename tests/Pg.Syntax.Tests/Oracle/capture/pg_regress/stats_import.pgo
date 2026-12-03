@@ -1,0 +1,3957 @@
+#pgo v1 source=capture:pg_regress/stats_import
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@9f258041aedb1e84 sql 27 top:1
+CREATE SCHEMA stats_import;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|26
+~lex e3ea63efd85f934c
+@1a426b44d925cef6 sql 523 top:2
+CREATE VIEW stats_import.pg_stats_stable AS
+  SELECT schemaname, tablename, attname, inherited, null_frac, avg_width,
+      n_distinct, most_common_vals::text as most_common_vals,
+      most_common_freqs, histogram_bounds::text AS histogram_bounds,
+      correlation, most_common_elems::text AS most_common_elems,
+      most_common_elem_freqs, elem_count_histogram,
+      range_length_histogram::text AS range_length_histogram, range_empty_frac,
+      range_bounds_histogram::text AS range_bounds_histogram
+  FROM pg_stats;
+=ok
+~by pg
+~stmts CREATE VIEW|0|522
+~lex 2f459cd1c9a5124d
+@bc608b0fa728bd3d sql 108 top:3
+SELECT COUNT(*) FROM pg_attribute
+  WHERE attrelid = 'pg_catalog.pg_statistic'::regclass AND
+    attnum > 0;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex ddfe802312410fe3
+@bbfa2ad2a7d7f7fe sql 663 top:4
+CREATE VIEW stats_import.pg_statistic_flat_t AS
+  SELECT
+      a.attname, s.stainherit, s.stanullfrac, s.stawidth, s.stadistinct,
+      s.stakind1, s.stakind2, s.stakind3, s.stakind4, s.stakind5,
+      s.staop1, s.staop2, s.staop3, s.staop4, s.staop5,
+      s.stacoll1, s.stacoll2, s.stacoll3, s.stacoll4, s.stacoll5,
+      s.stanumbers1, s.stanumbers2, s.stanumbers3, s.stanumbers4, s.stanumbers5,
+      s.stavalues1::text AS sv1, s.stavalues2::text AS sv2,
+      s.stavalues3::text AS sv3, s.stavalues4::text AS sv4,
+      s.stavalues5::text AS sv5
+  FROM pg_statistic s
+  JOIN pg_attribute a ON a.attrelid = s.starelid AND a.attnum = s.staattnum
+  WHERE FALSE;
+=ok
+~by pg
+~stmts CREATE VIEW|0|662
+~lex c3b554785ac2d961
+@61d9dae04971f532 sql 806 top:5
+CREATE FUNCTION stats_import.pg_statistic_flat(p_relname text)
+RETURNS SETOF stats_import.pg_statistic_flat_t
+BEGIN ATOMIC
+  SELECT a.attname, s.stainherit, s.stanullfrac, s.stawidth,
+      s.stadistinct, s.stakind1, s.stakind2, s.stakind3, s.stakind4, s.stakind5,
+      s.staop1, s.staop2, s.staop3, s.staop4, s.staop5, s.stacoll1, s.stacoll2,
+      s.stacoll3, s.stacoll4, s.stacoll5, s.stanumbers1, s.stanumbers2,
+      s.stanumbers3, s.stanumbers4, s.stanumbers5, s.stavalues1::text,
+      s.stavalues2::text, s.stavalues3::text,
+      s.stavalues4::text, s.stavalues5::text
+  FROM pg_statistic s
+  JOIN pg_attribute a ON a.attrelid = s.starelid AND a.attnum = s.staattnum
+  JOIN pg_class c ON c.oid = a.attrelid
+  WHERE c.relnamespace = 'stats_import'::regnamespace
+    AND c.relname = p_relname;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|805
+~lex 60b703e8b60bb16d
+@fb09bc86205e0588 sql 539 top:6
+CREATE FUNCTION stats_import.pg_statistic_get_difference(a text, b text)
+RETURNS TABLE (relname text, stats stats_import.pg_statistic_flat_t)
+BEGIN ATOMIC
+  WITH aset AS (SELECT * FROM stats_import.pg_statistic_flat(a)),
+       bset AS (SELECT * FROM stats_import.pg_statistic_flat(b))
+  SELECT a AS relname, a_minus_b::stats_import.pg_statistic_flat_t
+  FROM (TABLE aset EXCEPT TABLE bset) AS a_minus_b
+  UNION ALL
+  SELECT b AS relname, b_minus_a::stats_import.pg_statistic_flat_t
+  FROM (TABLE bset EXCEPT TABLE aset) AS b_minus_a;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|538
+~lex f2e2e69b42f7f256
+@c618b88bf74f7ee7 sql 108 top:7
+SELECT COUNT(*) FROM pg_attribute
+  WHERE attrelid = 'pg_catalog.pg_stats_ext'::regclass AND
+    attnum > 0;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex cfa5c10c92da470b
+@b63fa06ed3179495 sql 197 top:8
+CREATE VIEW stats_import.pg_stats_ext_flat_t AS
+  SELECT inherited, n_distinct, dependencies, most_common_vals,
+         most_common_freqs, most_common_base_freqs
+  FROM pg_stats_ext
+  WHERE FALSE;
+=ok
+~by pg
+~stmts CREATE VIEW|0|196
+~lex 29214a6376e39e26
+@9881176a697005fa sql 346 top:9
+CREATE FUNCTION stats_import.pg_stats_ext_flat(p_statname text)
+RETURNS SETOF stats_import.pg_stats_ext_flat_t
+BEGIN ATOMIC
+  SELECT inherited, n_distinct, dependencies, most_common_vals,
+         most_common_freqs, most_common_base_freqs
+  FROM pg_stats_ext
+  WHERE statistics_schemaname = 'stats_import'
+  AND statistics_name = p_statname;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|345
+~lex d5d8de9ef6465d78
+@dfd0a90524d319b3 sql 540 top:10
+CREATE FUNCTION stats_import.pg_stats_ext_get_difference(a text, b text)
+RETURNS TABLE (statname text, stats stats_import.pg_stats_ext_flat_t)
+BEGIN ATOMIC
+  WITH aset AS (SELECT * FROM stats_import.pg_stats_ext_flat(a)),
+       bset AS (SELECT * FROM stats_import.pg_stats_ext_flat(b))
+  SELECT a AS relname, a_minus_b::stats_import.pg_stats_ext_flat_t
+  FROM (TABLE aset EXCEPT TABLE bset) AS a_minus_b
+  UNION ALL
+  SELECT b AS relname, b_minus_a::stats_import.pg_stats_ext_flat_t
+  FROM (TABLE bset EXCEPT TABLE aset) AS b_minus_a;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|539
+~lex 0038ec8b27d73ee5
+@11bf98e4a3a8c5b1 sql 114 top:11
+SELECT COUNT(*) FROM pg_attribute
+  WHERE attrelid = 'pg_catalog.pg_stats_ext_exprs'::regclass AND
+    attnum > 0;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 26b8b5ca1e3c211d
+@e63ab03a9b158abf sql 536 top:12
+CREATE VIEW stats_import.pg_stats_ext_exprs_flat_t AS
+  SELECT inherited, null_frac, avg_width, n_distinct,
+       most_common_vals::text AS most_common_vals,
+       most_common_freqs, histogram_bounds::text AS histogram_bounds,
+       correlation, most_common_elems::text AS most_common_elems,
+       most_common_elem_freqs, elem_count_histogram,
+       range_length_histogram::text AS range_length_histogram,
+       range_empty_frac, range_bounds_histogram::text AS range_bounds_histogram
+  FROM pg_stats_ext_exprs AS n
+  WHERE FALSE;
+=ok
+~by pg
+~stmts CREATE VIEW|0|535
+~lex 97b69820c0db7e91
+@0bdd2386f69e3c23 sql 697 top:13
+CREATE FUNCTION stats_import.pg_stats_ext_exprs_flat(p_statname text)
+RETURNS SETOF stats_import.pg_stats_ext_exprs_flat_t
+BEGIN ATOMIC
+  SELECT inherited, null_frac, avg_width, n_distinct,
+       most_common_vals::text AS most_common_vals,
+       most_common_freqs, histogram_bounds::text AS histogram_bounds,
+       correlation, most_common_elems::text AS most_common_elems,
+       most_common_elem_freqs, elem_count_histogram,
+       range_length_histogram::text AS range_length_histogram,
+       range_empty_frac, range_bounds_histogram::text AS range_bounds_histogram
+  FROM pg_stats_ext_exprs AS n
+  WHERE n.statistics_schemaname = 'stats_import' AND
+    n.statistics_name = p_statname;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|696
+~lex 7a96c3a19eaeb984
+@11d6d45db52db5b3 sql 576 top:14
+CREATE FUNCTION stats_import.pg_stats_ext_exprs_get_difference(a text, b text)
+RETURNS TABLE (statname text, stats stats_import.pg_stats_ext_exprs_flat_t)
+BEGIN ATOMIC
+  WITH aset AS (SELECT * FROM stats_import.pg_stats_ext_exprs_flat(a)),
+       bset AS (SELECT * FROM stats_import.pg_stats_ext_exprs_flat(b))
+  SELECT a AS relname, a_minus_b::stats_import.pg_stats_ext_exprs_flat_t
+  FROM (TABLE aset EXCEPT TABLE bset) AS a_minus_b
+  UNION ALL
+  SELECT b AS relname, b_minus_a::stats_import.pg_stats_ext_exprs_flat_t
+  FROM (TABLE bset EXCEPT TABLE aset) AS b_minus_a;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|575
+~lex a4af7a44d75ddfaa
+@69c60923907adabd sql 107 top:15
+CREATE TYPE stats_import.complex_type AS (
+    a integer,
+    b real,
+    c text,
+    d date,
+    e jsonb);
+=ok
+~by pg
+~stmts CREATE TYPE|0|106
+~lex aca88d9474c53d63
+@305987291a238ffe sql 185 top:16
+CREATE TABLE stats_import.test(
+    id INTEGER PRIMARY KEY,
+    name text,
+    comp stats_import.complex_type,
+    arange int4range,
+    tags text[]
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|184
+~lex a08f73e7949f3f79
+@33ec699baa970c22 sql 140 top:17
+CREATE TABLE stats_import.test_mr(
+    id INTEGER PRIMARY KEY,
+    name text,
+    mrange int4multirange
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|139
+~lex f614e80ba653c662
+@dca06e5f37c2dec7 sql 253 top:18
+SELECT
+    pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relpages', 18::integer,
+        'reltuples', 21::real,
+        'relallvisible', 24::integer,
+        'relallfrozen', 27::integer);
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 1b86ceeb760cd6b1
+@a49338cd9e80914c sql 45 top:19
+CREATE INDEX test_i ON stats_import.test(id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|44
+~lex b47629d9499a41d6
+@05165263e0bbd6db sql 138 top:20
+SELECT relname, relpages, reltuples, relallvisible, relallfrozen
+FROM pg_class
+WHERE oid = 'stats_import.test'::regclass
+ORDER BY relname;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 4c52a494346f2d6e
+@f1528981446222c9 sql 55 top:21
+SELECT pg_clear_relation_stats('stats_import', 'test');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 548c61dbe0ef6598
+@a9bd6c42c35a4382 sql 105 top:22
+SELECT pg_catalog.pg_restore_relation_stats(
+        'relname', 'test',
+        'relpages', 17::integer);
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 112230f7186f5063
+@39ba15ba6bc04263 sql 116 top:23
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relpages', 17::integer);
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 7d62accb8caa4f77
+@b041a3eaeb24f5e1 sql 139 top:24
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 3.6::float,
+        'relname', 'test',
+        'relpages', 17::integer);
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex ece31f70c53dc9ea
+@aec47bb0b94d4052 sql 143 top:25
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 0::oid,
+        'relpages', 17::integer);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 908d817069d0c9d6
+@106a793ef0d4c5c1 sql 143 top:26
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'nope',
+        'relpages', 17::integer);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 384cede50a7fe331
+@623be4a1b3860ecc sql 124 top:27
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relallvisible');
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex cc9d890f81953a43
+@bcc203cb3d98b819 sql 128 top:28
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        NULL, '17'::integer);
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 735c48f7729be6df
+@1d37f78b771aef5f sql 114 top:29
+SELECT relpages, reltuples, relallvisible, relallfrozen
+FROM pg_class
+WHERE oid = 'stats_import.test_i'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex d39c35f776beabc9
+@265eb47a079e4187 sql 145 top:31
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test_i',
+        'relpages', 18::integer);
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 4c7c84217e48fc19
+@cae68bde6098a590 sql 118 top:32
+SELECT mode FROM pg_locks
+WHERE relation = 'stats_import.test'::regclass AND
+      pid = pg_backend_pid() AND granted;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex f4bca65d27c9ea18
+@2fdb67e4f2252774 sql 120 top:33
+SELECT mode FROM pg_locks
+WHERE relation = 'stats_import.test_i'::regclass AND
+      pid = pg_backend_pid() AND granted;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex c26c27aef11fb61f
+@c84bec7dac8ca98c sql 74 top:35
+CREATE TABLE stats_import.part_parent ( i integer ) PARTITION BY RANGE(i);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 01dc55ea461769ef
+@36d5a18d6de924b5 sql 145 top:36
+CREATE TABLE stats_import.part_child_1
+  PARTITION OF stats_import.part_parent
+  FOR VALUES FROM (0) TO (10)
+  WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|144
+~lex 9fc92550320359d5
+@e30f499d6cf38947 sql 96 top:37
+CREATE STATISTICS stats_import.part_parent_stat
+  ON i, (i % 2)
+  FROM stats_import.part_parent;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|95
+~lex bd11894dc8ef66c9
+@0dca507dd6ce316e sql 58 top:38
+CREATE INDEX part_parent_i ON stats_import.part_parent(i);
+=ok
+~by pg
+~stmts CREATE INDEX|0|57
+~lex a32fcc5d361eb7ec
+@e7d29d8b52389b70 sql 82 top:39
+INSERT INTO stats_import.part_parent
+SELECT g.g
+FROM generate_series(0,9) AS g(g);
+=ok
+~by pg
+~stmts INSERT|0|81
+~lex 5854d754234f8507
+@65dc028ec952ed4c sql 46 top:40
+SELECT COUNT(*) FROM stats_import.part_parent;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 2b1b78136f2c5571
+@928d52c614baeb8b sql 47 top:41
+SELECT COUNT(*) FROM stats_import.part_child_1;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 979841a6fad98281
+@1e5c7bb58213a216 sql 33 top:42
+ANALYZE stats_import.part_parent;
+=ok
+~by pg
+~stmts ANALYZE|0|32
+~lex da7d0f71549e1da6
+@e3498d7e4ed114c8 sql 167 top:43
+SELECT COUNT(*), e.inherited FROM pg_stats_ext AS e
+  WHERE e.statistics_schemaname = 'stats_import' AND
+  e.statistics_name = 'part_parent_stat' GROUP BY e.inherited;
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex 0d3709057f542b05
+@a7dc88414ede1e4e sql 79 top:44
+SELECT relpages
+FROM pg_class
+WHERE oid = 'stats_import.part_parent'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex c3e88c2641ab4ae4
+@e682d5bf3c20dbd3 sql 151 top:46
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'part_parent_i',
+        'relpages', 2::integer);
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex b7aeb0684705eccc
+@05a5b3e03c24f790 sql 125 top:47
+SELECT mode FROM pg_locks
+WHERE relation = 'stats_import.part_parent'::regclass AND
+      pid = pg_backend_pid() AND granted;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex d5d0342601101827
+@a2514ec635f41a45 sql 127 top:48
+SELECT mode FROM pg_locks
+WHERE relation = 'stats_import.part_parent_i'::regclass AND
+      pid = pg_backend_pid() AND granted;
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex f5cbf889ef03eae3
+@2ab8de4499fb9f48 sql 81 top:50
+SELECT relpages
+FROM pg_class
+WHERE oid = 'stats_import.part_parent_i'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 7b2d5fe84f54d073
+@b3aecee7d27185d5 sql 276 top:51
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'version', 150000::integer,
+        'relpages', '-17'::integer,
+        'reltuples', 400::real,
+        'relallvisible', 4::integer,
+        'relallfrozen', 2::integer);
+=ok
+~by pg
+~stmts SELECT|0|275
+~lex 56a2d8d09acd9c7e
+@c69de1face7ad2a3 sql 112 top:52
+SELECT relpages, reltuples, relallvisible, relallfrozen
+FROM pg_class
+WHERE oid = 'stats_import.test'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 76d001971e5d1ff3
+@82badebc52c07b8d sql 134 top:53
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relpages', '16'::integer);
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 9b96766ec6747fe0
+@e8784624111a614d sql 133 top:55
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', '500'::real);
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 13a370e2d46a132f
+@d1d78d96ce4112fb sql 138 top:57
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', 'Infinity'::real);
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 8f0d216cc76d7d05
+@4dce42ddef8df521 sql 139 top:58
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', '-Infinity'::real);
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex dbb5c04a5d815857
+@594adca036c65481 sql 133 top:59
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', 'NaN'::real);
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 723455491e88aa2d
+@d63aba15e826cbed sql 132 top:60
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', '-5'::real);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 9b8b67e564a88ac7
+@c8a4185aa80eee93 sql 132 top:62
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'reltuples', '-1'::real);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 6f162779c7a58376
+@8f85f45be704b8c3 sql 136 top:65
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relallvisible', 5::integer);
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 1bee3530ac0e5878
+@b3f1cba10702c7f6 sql 171 top:67
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'version', 150000::integer,
+        'relallfrozen', 3::integer);
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 2df536fc3dfe184f
+@8653523a17c210f8 sql 240 top:69
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relpages', 'nope'::text,
+        'reltuples', 400.0::real,
+        'relallvisible', 4::integer,
+        'relallfrozen', 3::integer);
+=ok
+~by pg
+~stmts SELECT|0|239
+~lex 1f50cd76408df49b
+@d7c12f780d9d4e88 sql 164 top:71
+SELECT pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test',
+        'relpages', '171'::integer,
+        'nope', 10::integer);
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 47dc949f96544ab2
+@445d01c206104215 sql 98 top:72
+SELECT relpages, reltuples, relallvisible
+FROM pg_class
+WHERE oid = 'stats_import.test'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 47275b113bc9ef84
+@f528c5e6ce423538 sql 91 top:73
+SELECT pg_catalog.pg_clear_relation_stats(schemaname => 'stats_import', relname => 'test');
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 8170b93698386413
+@5b9e647dd882f7bf sql 37 top:75
+CREATE SEQUENCE stats_import.testseq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|36
+~lex b94af65aa73a5315
+@2d80d849cd0b86d9 sql 113 top:76
+SELECT pg_catalog.pg_restore_relation_stats(
+        'schemaname', 'stats_import',
+        'relname', 'testseq');
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex d5b63b00240b924b
+@e2fda1fe51dc871c sql 94 top:77
+SELECT pg_catalog.pg_clear_relation_stats(schemaname => 'stats_import', relname => 'testseq');
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex a3f6fcca7bbb01a9
+@9ad27c5f90e6eb9b sql 69 top:78
+CREATE VIEW stats_import.testview AS SELECT * FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE VIEW|0|68
+~lex cc97bcdf0359fadb
+@4a1a496bd20c1007 sql 95 top:79
+SELECT pg_catalog.pg_clear_relation_stats(schemaname => 'stats_import', relname => 'testview');
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 4e0b67867596ef3e
+@3f4e08607c26a63a sql 151 top:80
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex b1682b4de6e3f10c
+@7fcae3f95e950a3f sql 177 top:81
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'nope',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|176
+~lex e78e1edd504d592d
+@571b6cd006962104 sql 162 top:82
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 6e5181dff5358e28
+@ccec0720f5429557 sql 185 top:83
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'nope',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex bc6ba6b5cce448de
+@c9bdafb1468313b3 sql 183 top:84
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', NULL,
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex d5d7536af0ef1791
+@40ebbea240277b5f sql 185 top:85
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', NULL,
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex aa66ade0b3c7dd36
+@5b11b8fcce026aa6 sql 245 top:86
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'nope',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real,
+    'avg_width', 2::integer,
+    'n_distinct', 0.3::real);
+=ok
+~by pg
+~stmts SELECT|0|244
+~lex e728457bc2bc0663
+@55075889f1501c8e sql 212 top:87
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'attnum', 1::smallint,
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|211
+~lex 808d1944437126f5
+@408ccbd0318b2f91 sql 164 top:88
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex bb7d099e69e77d77
+@a5dbc9296bc4bde3 sql 187 top:89
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'xmin',
+    'inherited', false::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|186
+~lex 2c3e165f4bc8099d
+@73dfa18189c3a447 sql 184 top:90
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', NULL::boolean,
+    'null_frac', 0.1::real);
+=ok
+~by pg
+~stmts SELECT|0|183
+~lex 94e22c333fdce2d5
+@eaac04071a031d97 sql 275 top:91
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'version', 150000::integer,
+    'null_frac', 0.2::real,
+    'avg_width', 5::integer,
+    'n_distinct', 0.6::real);
+=ok
+~by pg
+~stmts SELECT|0|274
+~lex eb9668eb0d72af1b
+@a6f41f7abf278cad sql 141 top:92
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test'
+AND inherited = false
+AND attname = 'id';
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 72ab30c08effa335
+@dacbd85ece4a5d6e sql 191 top:93
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attnum', 1::smallint,
+    'inherited', false::boolean,
+    'null_frac', 0.4::real);
+=ok
+~by pg
+~stmts SELECT|0|190
+~lex e26a6e8d1350def0
+@591be42d6b96758b sql 208 top:95
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.2::real,
+    'nope', 0.5::real);
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex ed40d207b791cf3c
+@b1af3caeb1c38524 sql 241 top:97
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.21::real,
+    'most_common_freqs', '{0.1,0.2,0.3}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 6b95fe80239c717e
+@673e1df65d6ce7dc sql 232 top:99
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.21::real,
+    'most_common_vals', '{1,2,3}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex eaf11c5b43161742
+@83471d51d5492df1 sql 290 top:101
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.22::real,
+    'most_common_vals', '{2,1,3}'::text,
+    'most_common_freqs', '{0.2,0.1}'::double precision[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|289
+~lex 0e331a77cf38ea16
+@1bc9d377a5dcc7eb sql 287 top:103
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.23::real,
+    'most_common_vals', '{2,four,3}'::text,
+    'most_common_freqs', '{0.3,0.25,0.05}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex 45d2c016c4f0b7de
+@0ad54c63488a086c sql 279 top:105
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.24::real,
+    'most_common_vals', '{2,1,3}'::text,
+    'most_common_freqs', '{0.3,0.25}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|278
+~lex 098579a141ed8e1b
+@41ebcf5b8b3cffec sql 282 top:107
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.25::real,
+    'most_common_vals', '{2,1}'::text,
+    'most_common_freqs', '{0.3,0.25,0.05}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex d287aa4375c82ade
+@dd69b64b13e7276b sql 295 top:109
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.26::real,
+    'most_common_vals', '{{2,1},{3,4}}'::text,
+    'most_common_freqs', '{0.3,0.25,0.05,0.04}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|294
+~lex f1269e9531fc2305
+@65552181c6d27e6d sql 255 top:111
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'most_common_vals', '{2,1,3}'::text,
+    'most_common_freqs', '{0.3,0.25,0.05}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|254
+~lex 613d90aa5215f634
+@c6b05fc0cdba4eca sql 237 top:113
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.24::real,
+    'histogram_bounds', '{1,NULL,3,4}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|236
+~lex 7f7e0bcc9b5a9e00
+@ebd3be0b6067caff sql 205 top:115
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'histogram_bounds', '{1,2,3,4}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex b422d7ac90549d57
+@6fffd810bfa17ce1 sql 253 top:117
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'null_frac', 0.25::real,
+    'elem_count_histogram', '{1,1,NULL,1,1,1,1,1}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 2d8eb6f1ba18a492
+@ab66405a05da2aec sql 143 top:118
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test'
+AND inherited = false
+AND attname = 'tags';
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex f915c4ef4d5ad8db
+@94b080439c8e4996 sql 436 top:119
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'null_frac', 0.26::real,
+    'elem_count_histogram', '{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|435
+~lex 471734e38ded6827
+@d340cb59355fabc1 sql 284 top:121
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.27::real,
+    'range_empty_frac', 0.5::real,
+    'range_length_histogram', '{399,499,Infinity}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|283
+~lex 09a3739340a23940
+@0f08804bad9557ac sql 253 top:123
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'null_frac', 0.28::real,
+    'range_length_histogram', '{399,499,Infinity}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 111256513d5c2d1a
+@df3ff6ff10ae5aa6 sql 145 top:124
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test'
+AND inherited = false
+AND attname = 'arange';
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex f092bec4035c84e2
+@a2a6228ff286cf6f sql 230 top:125
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'null_frac', 0.29::real,
+    'range_empty_frac', 0.5::real
+    );
+=ok
+~by pg
+~stmts SELECT|0|229
+~lex 2bf6eaa084d7d645
+@4f1cd46184ac8b1b sql 259 top:127
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'range_empty_frac', 0.5::real,
+    'range_length_histogram', '{399,499,Infinity}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|258
+~lex 109ec5c3a4ef991b
+@e09a695d04d7207d sql 267 top:129
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.31::real,
+    'range_bounds_histogram', '{"[-1,1)","[0,4)","[1,4)","[1,100)"}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|266
+~lex 9fb67413fbab507a
+@3da9cbcbdbbbda51 sql 242 top:131
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'range_bounds_histogram', '{"[-1,1)","[0,4)","[1,4)","[1,100)"}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|241
+~lex 1ca7c17d2c1c975a
+@9a3ba3dc6735a76d sql 298 top:133
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'null_frac', 0.32::real,
+    'most_common_elems', '{3,1}'::text,
+    'most_common_elem_freqs', '{0.3,0.2,0.2,0.3,0.0}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|297
+~lex d5b64aacdf7c5090
+@bdd873b8aa937de6 sql 294 top:135
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.33::real,
+    'most_common_elems', '{1,3}'::text,
+    'most_common_elem_freqs', '{0.3,0.2,0.2,0.3,0.0}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex fdef31b11ec7207e
+@83431ea3bd6c85d2 sql 237 top:137
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'null_frac', 0.34::real,
+    'most_common_elems', '{one,two}'::text
+    );
+=ok
+~by pg
+~stmts SELECT|0|236
+~lex 06794ee9c0b39164
+@6d70129ad73de8cc sql 252 top:139
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'null_frac', 0.35::real,
+    'most_common_elem_freqs', '{0.3,0.2,0.2,0.3}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|251
+~lex 3c99832b5827a615
+@54533fd14926ae9c sql 273 top:141
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'most_common_elems', '{one,three}'::text,
+    'most_common_elem_freqs', '{0.3,0.2,0.2,0.3,0.0}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|272
+~lex 0d24a02628d022ee
+@73ed330fafcb5096 sql 252 top:143
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'null_frac', 0.36::real,
+    'elem_count_histogram', '{1,1,1,1,1,1,1,1,1,1}'::real[]
+    );
+=ok
+~by pg
+~stmts SELECT|0|251
+~lex 4f9386bab73a8f64
+@ac005c11417c2e70 sql 214 top:145
+INSERT INTO stats_import.test_mr
+VALUES
+  (1, 'red', '{[1,3),[5,9),[20,30)}'::int4multirange),
+  (2, 'red', '{[11,13),[15,19),[20,30)}'::int4multirange),
+  (3, 'red', '{[21,23),[25,29),[120,130)}'::int4multirange);
+=ok
+~by pg
+~stmts INSERT|0|213
+~lex 5f21101d436d835e
+@3a499ffc81eeaab6 sql 235 top:146
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'attname', 'mrange',
+  'inherited', false,
+  'most_common_vals', ARRAY['[1,3)']::text,
+  'most_common_freqs', ARRAY[1.0]::real[]
+);
+=ok
+~by pg
+~stmts SELECT|0|234
+~lex f9f68ceb44d19617
+@11975a0c3a43fbb6 sql 492 top:147
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'attname', 'mrange',
+  'inherited', false,
+  'most_common_vals', ARRAY['{[1,3),[5,9)}', '{[11,13),[15,19)}']::text,
+  'most_common_freqs', ARRAY[0.6, 0.4]::real[],
+  'histogram_bounds', ARRAY['{[1,3)}', '{[11,13)}', '{[21,23)}']::text,
+  'range_length_histogram', '{19,29,109}'::text,
+  'range_empty_frac', '0'::real,
+  'range_bounds_histogram', '{"[1,30)","[11,30)","[21,130)"}'::text
+);
+=ok
+~by pg
+~stmts SELECT|0|491
+~lex 359c4647ecf72132
+@fc220cb54ee7f264 sql 44 top:148
+CREATE DOMAIN stats_import.dom_int4 AS int4;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|43
+~lex 43a3673b15d54973
+@f1d22df0ef36ee06 sql 50 top:149
+CREATE DOMAIN stats_import.dom_range AS int4range;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|49
+~lex 2cd47d0ec1cc3892
+@26cbd257c2466e84 sql 56 top:150
+CREATE DOMAIN stats_import.dom_mrange AS int4multirange;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|55
+~lex 15803bda349b0883
+@d0061a5f2af4d724 sql 173 top:151
+CREATE TABLE stats_import.test_dom(
+    id stats_import.dom_int4,
+    drange stats_import.dom_range,
+    dmrange stats_import.dom_mrange
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|172
+~lex 53277bbf2096a584
+@a31d08ae1c439bbb sql 173 top:152
+INSERT INTO stats_import.test_dom
+VALUES (1, '[1,3)', '{[1,3),[5,9),[20,30)}'),
+  (2, '[5,9)', '{[11,13),[15,19),[20,30)}'),
+  (3, '[11,15)', '{[21,23),[25,29),[120,130)}');
+=ok
+~by pg
+~stmts INSERT|0|172
+~lex b4b5fd8b8dd5ad25
+@2b4820e6ec7eb9dc sql 315 top:153
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'attname', 'id',
+  'inherited', false,
+  'null_frac', 0.25::real,
+  'range_length_histogram', '{2,4,4}'::text,
+  'range_empty_frac', '0'::real,
+  'range_bounds_histogram', '{"[1,3)","[5,9)","[11,15)"}'::text
+);
+=ok
+~by pg
+~stmts SELECT|0|314
+~lex d2ab748c61fa8369
+@cb26a5ae369dc475 sql 145 top:154
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test_dom'
+AND inherited = false
+AND attname = 'id';
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 2b1c5da986596a58
+@c78e1b5a3971d50a sql 292 top:155
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'attname', 'drange',
+  'inherited', false,
+  'range_length_histogram', '{2,4,4}'::text,
+  'range_empty_frac', '0'::real,
+  'range_bounds_histogram', '{"[1,3)","[5,9)","[11,15)"}'::text
+);
+=ok
+~by pg
+~stmts SELECT|0|291
+~lex 525c1a30512d33dd
+@376523251ce356e2 sql 149 top:156
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test_dom'
+AND inherited = false
+AND attname = 'drange';
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex c008413c972e5687
+@0659907c6f0b735b sql 301 top:157
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'attname', 'dmrange',
+  'inherited', false,
+  'range_length_histogram', '{29,29,109}'::text,
+  'range_empty_frac', '0'::real,
+  'range_bounds_histogram', '{"[1,30)","[11,30)","[21,130)"}'::text
+);
+=ok
+~by pg
+~stmts SELECT|0|300
+~lex afb7abcb576d0e4a
+@89b7878b0a36b927 sql 150 top:158
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test_dom'
+AND inherited = false
+AND attname = 'dmrange';
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex d1bcfc7d7dd87d84
+@aa3548aff3571cdb sql 294 top:159
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'attname', 'dmrange',
+  'inherited', false,
+  'range_length_histogram', '{29,29,109}'::text,
+  'range_empty_frac', '0'::real,
+  'range_bounds_histogram', '{"{[1,30)}","{[11,30)}"}'::text
+);
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex 0e4058dc9492ae69
+@885ec3c3db550d26 sql 30 top:160
+ANALYZE stats_import.test_dom;
+=ok
+~by pg
+~stmts ANALYZE|0|29
+~lex 586da0b5d6664dd7
+@4c6c401e5d4cd420 sql 110 top:161
+CREATE TABLE stats_import.test_dom_clone ( LIKE stats_import.test_dom )
+    WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|109
+~lex 4c063634f723e96d
+@480142064de980d9 sql 854 top:162
+SELECT s.attname, s.inherited, r.*
+FROM pg_catalog.pg_stats AS s
+CROSS JOIN LATERAL
+    pg_catalog.pg_restore_attribute_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test_dom_clone',
+        'attname', s.attname::text,
+        'inherited', s.inherited,
+        'null_frac', s.null_frac,
+        'avg_width', s.avg_width,
+        'n_distinct', s.n_distinct,
+        'most_common_vals', s.most_common_vals::text,
+        'most_common_freqs', s.most_common_freqs,
+        'histogram_bounds', s.histogram_bounds::text,
+        'correlation', s.correlation,
+        'range_bounds_histogram', s.range_bounds_histogram::text,
+        'range_empty_frac', s.range_empty_frac,
+        'range_length_histogram', s.range_length_histogram::text) AS r
+WHERE s.schemaname = 'stats_import'
+AND s.tablename = 'test_dom'
+ORDER BY s.attname, s.inherited;
+=ok
+~by pg
+~stmts SELECT|0|853
+~lex 7e2a502401a7a847
+@f47fea441b9870ad sql 101 top:163
+SELECT relname, (stats).*
+FROM stats_import.pg_statistic_get_difference('test_dom', 'test_dom_clone')
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex dc396d762b10ae55
+@58c3c48d3cb017a9 sql 52 top:164
+CREATE DOMAIN stats_import.dom_tsvector AS tsvector;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|51
+~lex c578d7ff666cc5a2
+@4ef9f0cda285d7ac sql 119 top:165
+CREATE TABLE stats_import.test_dom_ts(
+    id int,
+    v stats_import.dom_tsvector
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|118
+~lex eef76104f664079e
+@1dd52c48b25c11c5 sql 132 top:166
+INSERT INTO stats_import.test_dom_ts
+SELECT g, to_tsvector('english', 'the quick brown fox ' || g)
+FROM generate_series(1, 20) AS g;
+=ok
+~by pg
+~stmts INSERT|0|131
+~lex f04cbfa74c0ff2cf
+@086dc520b3eac43c sql 316 top:168
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom_ts',
+  'attname', 'v',
+  'inherited', false,
+  'most_common_elems', '{brown,fox,quick}'::text,
+  'most_common_elem_freqs', '{0.3,0.2,0.2,0.3,0.0}'::real[],
+  'elem_count_histogram', '{4,4,4,4,4,4,4,4,4,4}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|315
+~lex 356f160e286c3f25
+@78d51f8b705eec07 sql 147 top:169
+SELECT *
+FROM stats_import.pg_stats_stable
+WHERE schemaname = 'stats_import'
+AND tablename = 'test_dom_ts'
+AND inherited = false
+AND attname = 'v';
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 89a17bd6acf8b16c
+@26af26853fe29b66 sql 33 top:170
+ANALYZE stats_import.test_dom_ts;
+=ok
+~by pg
+~stmts ANALYZE|0|32
+~lex 025cabbc65ef182c
+@e06f0b67989ee7e7 sql 116 top:171
+CREATE TABLE stats_import.test_dom_ts_clone ( LIKE stats_import.test_dom_ts )
+    WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|115
+~lex 42e067662da6baa8
+@026f9fbdb0022597 sql 852 top:172
+SELECT s.attname, s.inherited, r.*
+FROM pg_catalog.pg_stats AS s
+CROSS JOIN LATERAL
+    pg_catalog.pg_restore_attribute_stats(
+        'schemaname', 'stats_import',
+        'relname', 'test_dom_ts_clone',
+        'attname', s.attname::text,
+        'inherited', s.inherited,
+        'null_frac', s.null_frac,
+        'avg_width', s.avg_width,
+        'n_distinct', s.n_distinct,
+        'most_common_vals', s.most_common_vals::text,
+        'most_common_freqs', s.most_common_freqs,
+        'histogram_bounds', s.histogram_bounds::text,
+        'correlation', s.correlation,
+        'most_common_elems', s.most_common_elems::text,
+        'most_common_elem_freqs', s.most_common_elem_freqs,
+        'elem_count_histogram', s.elem_count_histogram) AS r
+WHERE s.schemaname = 'stats_import'
+AND s.tablename = 'test_dom_ts'
+ORDER BY s.attname, s.inherited;
+=ok
+~by pg
+~stmts SELECT|0|851
+~lex c4c5db3b683ab58f
+@bb56a1925df6afa4 sql 107 top:173
+SELECT relname, (stats).*
+FROM stats_import.pg_statistic_get_difference('test_dom_ts', 'test_dom_ts_clone')
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex a29b38bcd6fae9b8
+@92de4db558bce47c sql 510 top:174
+INSERT INTO stats_import.test
+SELECT 1, 'one', (1, 1.1, 'ONE', '2001-01-01', '{ "xkey": "xval" }')::stats_import.complex_type, int4range(1,4), array['red','green']
+UNION ALL
+SELECT 2, 'two', (2, 2.2, 'TWO', '2002-02-02', '[true, 4, "six"]')::stats_import.complex_type,  int4range(1,4), array['blue','yellow']
+UNION ALL
+SELECT 3, 'tre', (3, 3.3, 'TRE', '2003-03-03', NULL)::stats_import.complex_type, int4range(-1,1), array['"orange"', 'purple', 'cyan']
+UNION ALL
+SELECT 4, 'four', NULL, int4range(0,100), NULL;
+=ok
+~by pg
+~stmts INSERT|0|509
+~lex 067a7f03636db34e
+@a022c867248dd826 sql 61 top:175
+CREATE INDEX is_odd ON stats_import.test(((comp).a % 2 = 1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 6f9a83a9fbb16bff
+@2f15d8396c5b27cf sql 119 top:176
+CREATE STATISTICS stats_import.test_stat
+  ON name, comp, lower(arange), array_length(tags,1)
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|118
+~lex 3e94368222e41b3d
+@ef5ecde48e688ffa sql 104 top:177
+CREATE STATISTICS stats_import.test_stat_ndistinct (ndistinct)
+  ON name, comp
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|103
+~lex b6e0565550f9f833
+@27f67a8c093d8bf2 sql 110 top:178
+CREATE STATISTICS stats_import.test_stat_dependencies (dependencies)
+  ON name, comp
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|109
+~lex be038ab9f0a8dc56
+@eebaf564f59fe5ab sql 92 top:179
+CREATE STATISTICS stats_import.test_stat_mcv (mcv)
+  ON name, comp
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|91
+~lex 808385e7037bacd5
+@b00de2c295f52dd7 sql 124 top:180
+CREATE STATISTICS stats_import.test_stat_ndistinct_exprs (ndistinct)
+  ON lower(name), upper(name)
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|123
+~lex 524a34112f08f489
+@d6bc935453badcc2 sql 130 top:181
+CREATE STATISTICS stats_import.test_stat_dependencies_exprs (dependencies)
+  ON lower(name), upper(name)
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|129
+~lex 289321a9dc5b9312
+@89564e6675fffeb0 sql 112 top:182
+CREATE STATISTICS stats_import.test_stat_mcv_exprs (mcv)
+  ON lower(name), upper(name)
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|111
+~lex a92a74f762b63877
+@ddb8b0622a003b7f sql 26 top:183
+ANALYZE stats_import.test;
+=ok
+~by pg
+~stmts ANALYZE|0|25
+~lex 1e0cbc1c2563066a
+@ff6fdd11c053d06f sql 102 top:184
+CREATE TABLE stats_import.test_clone ( LIKE stats_import.test )
+    WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex 930178f7cda1d195
+@49904575954d5ce5 sql 73 top:185
+CREATE INDEX is_odd_clone ON stats_import.test_clone(((comp).a % 2 = 1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex 4c811baa0ff01e20
+@ccdfadeb560b8650 sql 131 top:186
+CREATE STATISTICS stats_import.test_stat_clone
+  ON name, comp, lower(arange), array_length(tags,1)
+  FROM stats_import.test_clone;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|130
+~lex 6cf0099786154952
+@59d93fe1e3c72b0a sql 1115 top:187
+SELECT s.schemaname, s.tablename, s.attname, s.inherited, r.*
+FROM pg_catalog.pg_stats AS s
+CROSS JOIN LATERAL
+    pg_catalog.pg_restore_attribute_stats(
+        'schemaname', 'stats_import',
+        'relname', s.tablename::text || '_clone',
+        'attname', s.attname::text,
+        'inherited', s.inherited,
+        'version', 150000,
+        'null_frac', s.null_frac,
+        'avg_width', s.avg_width,
+        'n_distinct', s.n_distinct,
+        'most_common_vals', s.most_common_vals::text,
+        'most_common_freqs', s.most_common_freqs,
+        'histogram_bounds', s.histogram_bounds::text,
+        'correlation', s.correlation,
+        'most_common_elems', s.most_common_elems::text,
+        'most_common_elem_freqs', s.most_common_elem_freqs,
+        'elem_count_histogram', s.elem_count_histogram,
+        'range_bounds_histogram', s.range_bounds_histogram::text,
+        'range_empty_frac', s.range_empty_frac,
+        'range_length_histogram', s.range_length_histogram::text) AS r
+WHERE s.schemaname = 'stats_import'
+AND s.tablename IN ('test', 'is_odd')
+ORDER BY s.tablename, s.attname, s.inherited;
+=ok
+~by pg
+~stmts SELECT|0|1114
+~lex fb5780853703e14c
+@8757c84ff0500cec sql 257 top:188
+SELECT c.relname, COUNT(*) AS num_stats
+FROM pg_class AS c
+JOIN pg_statistic s ON s.starelid = c.oid
+WHERE c.relnamespace = 'stats_import'::regnamespace
+AND c.relname IN ('test', 'test_clone', 'is_odd', 'is_odd_clone')
+GROUP BY c.relname
+ORDER BY c.relname;
+=ok
+~by pg
+~stmts SELECT|0|256
+~lex c95f472c07124532
+@1f3ab55bb29316ca sql 93 top:189
+SELECT relname, (stats).*
+FROM stats_import.pg_statistic_get_difference('test', 'test_clone')
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex c9bb94dfd870d572
+@46e78daae42d3e37 sql 97 top:190
+SELECT relname, (stats).*
+FROM stats_import.pg_statistic_get_difference('is_odd', 'is_odd_clone')
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex e46f719a317c4b02
+@58dc9e23cd2c7725 sql 132 top:191
+SELECT COUNT(*)
+FROM pg_stats
+WHERE schemaname = 'stats_import'
+AND tablename = 'test'
+AND inherited = false
+AND attname = 'arange';
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 9c6482968e0dfa84
+@4f801410240ce12c sql 150 top:192
+SELECT pg_catalog.pg_clear_attribute_stats(
+    schemaname => 'stats_import',
+    relname => 'test',
+    attname => 'arange',
+    inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex b296a3f7e4bc9abf
+@5b67a5a5186a7bc9 sql 36 top:194
+CREATE TEMP TABLE stats_temp(i int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex 699ba77ff9a3869e
+@bca8043d08e4dd43 sql 241 top:195
+SELECT pg_restore_relation_stats(
+        'schemaname', 'pg_temp',
+        'relname', 'stats_temp',
+        'relpages', '-19'::integer,
+        'reltuples', 401::real,
+        'relallvisible', 5::integer,
+        'relallfrozen', 3::integer);
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 4eb0dbdbc468d119
+@644d5531ec7341a8 sql 139 top:196
+SELECT relname, relpages, reltuples, relallvisible, relallfrozen
+FROM pg_class
+WHERE oid = 'pg_temp.stats_temp'::regclass
+ORDER BY relname;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 3306b390a6bb07a2
+@0c64fe072c86ab50 sql 193 top:197
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'pg_temp',
+    'relname', 'stats_temp',
+    'attname', 'i',
+    'inherited', false::boolean,
+    'null_frac', 0.0123::real
+    );
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 392dc4a28f4de787
+@2774f0b179d534b8 sql 144 top:198
+SELECT tablename, null_frac
+FROM pg_stats
+WHERE schemaname like 'pg_temp%'
+AND tablename = 'stats_temp'
+AND inherited = false
+AND attname = 'i';
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex dd4bc89f107cacd4
+@efc55d27aeebd074 sql 22 top:199
+DROP TABLE stats_temp;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex b1c47e51174c56cc
+@6c721e23b99c9bc7 sql 171 top:200
+SELECT pg_clear_extended_stats(schemaname => NULL,
+  relname => 'rel_foo',
+  statistics_schemaname => 'schema_foo',
+  statistics_name => 'stat_bar',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 5ae4087b3829c42c
+@b6ca3a61f78bbfd6 sql 174 top:201
+SELECT pg_clear_extended_stats(schemaname => 'schema_foo',
+  relname => NULL,
+  statistics_schemaname => 'schema_foo',
+  statistics_name => 'stat_bar',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 69c32ecacbda31f3
+@77643b4b4877c9c8 sql 171 top:202
+SELECT pg_clear_extended_stats(schemaname => 'schema_foo',
+  relname => 'rel_foo',
+  statistics_schemaname => NULL,
+  statistics_name => 'stat_bar',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex b2e59fa311e5b29e
+@bef28093ed029200 sql 173 top:203
+SELECT pg_clear_extended_stats(schemaname => 'schema_foo',
+  relname => 'rel_foo',
+  statistics_schemaname => 'schema_foo',
+  statistics_name => NULL,
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 2e67b3a9bfcc7bc9
+@2c0062e11d1378ef sql 178 top:204
+SELECT pg_clear_extended_stats(schemaname => 'schema_foo',
+  relname => 'rel_foo',
+  statistics_schemaname => 'schema_foo',
+  statistics_name => 'stat_bar',
+  inherited => NULL);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex c77abe5f787ea231
+@c7d08b959f5d603b sql 189 top:205
+SELECT pg_clear_extended_stats(schemaname => 'schema_not_exist',
+  relname => 'test',
+  statistics_schemaname => 'schema_not_exist',
+  statistics_name => 'test_stat',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 04fa0e01e9a25d52
+@f90f3f0fe47b5e3c sql 192 top:206
+SELECT pg_clear_extended_stats(schemaname => 'stats_import',
+  relname => 'table_not_exist',
+  statistics_schemaname => 'stats_import',
+  statistics_name => 'test_stat',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex 4044f661367975e0
+@d5b9d7f4336205dd sql 185 top:207
+SELECT pg_clear_extended_stats(schemaname => 'stats_import',
+  relname => 'test',
+  statistics_schemaname => 'schema_not_exist',
+  statistics_name => 'test_stat',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex 5ed7458d4e65646b
+@44f5fde88a6ff9d0 sql 191 top:208
+SELECT pg_clear_extended_stats(schemaname => 'stats_import',
+  relname => 'test',
+  statistics_schemaname => 'stats_import',
+  statistics_name => 'ext_stats_not_exist',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|190
+~lex 4adc821b8ec1035a
+@a3f1db97de8bb6f9 sql 187 top:209
+SELECT pg_clear_extended_stats(schemaname => 'stats_import',
+  relname => 'test',
+  statistics_schemaname => 'stats_import',
+  statistics_name => 'test_stat_clone',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|186
+~lex 08595389a7116110
+@731ca06cb32d7ade sql 160 top:210
+SELECT COUNT(*), e.inherited FROM pg_stats_ext AS e
+  WHERE e.statistics_schemaname = 'stats_import' AND
+  e.statistics_name = 'test_stat' GROUP BY e.inherited;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 0df7e4a1f46daa83
+@2c4c67f418b393d6 sql 166 top:211
+SELECT COUNT(*), e.inherited FROM pg_stats_ext_exprs AS e
+  WHERE e.statistics_schemaname = 'stats_import' AND
+  e.statistics_name = 'test_stat' GROUP BY e.inherited;
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex 793a4d5bf5a1d875
+@2f813831b6455eea sql 195 top:213
+SELECT pg_catalog.pg_clear_extended_stats(
+  schemaname => 'stats_import',
+  relname => 'test',
+  statistics_schemaname => 'stats_import',
+  statistics_name => 'test_stat',
+  inherited => false);
+=ok
+~by pg
+~stmts SELECT|0|194
+~lex f911848ed4017fdf
+@deb94c12126fdfae sql 130 top:214
+SELECT mode FROM pg_locks WHERE locktype = 'relation' AND
+  relation = 'stats_import.test'::regclass AND
+  pid = pg_backend_pid();
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 1dd233cdbba8779e
+@c9a4bcec3f356454 sql 208 top:219
+SELECT pg_catalog.pg_clear_extended_stats(
+  schemaname => 'stats_import',
+  relname => 'part_parent',
+  statistics_schemaname => 'stats_import',
+  statistics_name => 'part_parent_stat',
+  inherited => true);
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex 291da39c07c14c52
+@6e9eecd87addfd7b sql 39 top:221
+CREATE ROLE regress_test_extstat_clear;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex 86d039ba1c0fc38f
+@b17b77474990339b sql 63 top:222
+GRANT ALL ON SCHEMA stats_import TO regress_test_extstat_clear;
+=ok
+~by pg
+~stmts GRANT|0|62
+~lex 017677b6e8d46c4d
+@01318ca580efa64b sql 36 top:223
+SET ROLE regress_test_extstat_clear;
+=ok
+~by pg
+~stmts SET|0|35
+~lex deb30b24f02c249b
+@0a2d0d47c63663f4 sql 66 top:226
+GRANT MAINTAIN ON stats_import.test TO regress_test_extstat_clear;
+=ok
+~by pg
+~stmts GRANT|0|65
+~lex fd60681b76e27ec5
+@766fc159c07600e2 sql 69 top:230
+REVOKE MAINTAIN ON stats_import.test FROM regress_test_extstat_clear;
+=ok
+~by pg
+~stmts REVOKE|0|68
+~lex 084521b70e2f0628
+@bed60a88424f31ef sql 66 top:231
+REVOKE ALL ON SCHEMA stats_import FROM regress_test_extstat_clear;
+=ok
+~by pg
+~stmts REVOKE|0|65
+~lex b8af9513fb784c89
+@e14c21176a362f13 sql 37 top:232
+DROP ROLE regress_test_extstat_clear;
+=ok
+~by pg
+~stmts DROP ROLE|0|36
+~lex ce24c976e6b050ea
+@58cf1416ec33e657 sql 199 top:233
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', NULL,
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 9a551262c8e5d175
+@3839fee19373a793 sql 201 top:234
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', NULL,
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 234138e2d8b3f49b
+@152f5a56400c1336 sql 199 top:235
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', NULL,
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex eefc4d7bf03d5bb6
+@ca031a506b73ad72 sql 196 top:236
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', NULL,
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|195
+~lex bcdd4b4ef5270c79
+@19f9cbf4e72950bb sql 208 top:237
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', NULL);
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex 1ceaa4eaedd92d01
+@9127d56beddc721f sql 213 top:238
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'schema_not_exist',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 93d4866be28e4585
+@f6fab55f08f3858a sql 214 top:239
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'table_not_exist',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|213
+~lex be95039426ae03ff
+@724236f1fe28c842 sql 213 top:240
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'schema_not_exist',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex e142c37489ac30f1
+@7c22f9be0bc0ee70 sql 213 top:241
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'ext_stats_not_exist',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 8f7a55be112ba0ab
+@f943d2478b1329c9 sql 203 top:242
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|202
+~lex 7f81426148fcb3c5
+@41f993a4e7c7ffb6 sql 41 top:243
+CREATE ROLE regress_test_extstat_restore;
+=ok
+~by pg
+~stmts CREATE ROLE|0|40
+~lex 51d5052e4d67d416
+@2978d9151061c517 sql 65 top:244
+GRANT ALL ON SCHEMA stats_import TO regress_test_extstat_restore;
+=ok
+~by pg
+~stmts GRANT|0|64
+~lex 55d926f411500f5c
+@e941dad8cdf9d87b sql 38 top:245
+SET ROLE regress_test_extstat_restore;
+=ok
+~by pg
+~stmts SET|0|37
+~lex e90f570834a7a6ef
+@aead6093d1bdf26e sql 209 top:246
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false);
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 53fa413dfbc68172
+@45a43ba9dfae8686 sql 74 top:248
+GRANT MAINTAIN ON stats_import.test_clone TO regress_test_extstat_restore;
+=ok
+~by pg
+~stmts GRANT|0|73
+~lex 1c370cabee6252a5
+@854b962e44294a7b sql 284 top:251
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [2,3], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|283
+~lex f579e3116a7c00e7
+@892e4c02fd69d8cb sql 136 top:252
+SELECT mode FROM pg_locks WHERE locktype = 'relation' AND
+  relation = 'stats_import.test_clone'::regclass AND
+  pid = pg_backend_pid();
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex ea9a91bc636fd300
+@b4a07d699eb4778e sql 77 top:255
+REVOKE MAINTAIN ON stats_import.test_clone FROM regress_test_extstat_restore;
+=ok
+~by pg
+~stmts REVOKE|0|76
+~lex 8f76e2b9c4b9658f
+@2268eceeb8d5471a sql 68 top:256
+REVOKE ALL ON SCHEMA stats_import FROM regress_test_extstat_restore;
+=ok
+~by pg
+~stmts REVOKE|0|67
+~lex 85e60602dff0dd00
+@41499054325e85b1 sql 39 top:257
+DROP ROLE regress_test_extstat_restore;
+=ok
+~by pg
+~stmts DROP ROLE|0|38
+~lex 6aaf956e778e6054
+@4afade0ad7793e7e sql 282 top:258
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [1,3], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex b9cd1cb8804e4de0
+@efe22114919327fa sql 285 top:259
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [1,3], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|284
+~lex dd52eb1fa5c8194f
+@50936e8a678a1c1d sql 382 top:260
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct',
+  'inherited', false,
+  'dependencies', '[{"attributes": [2], "dependency": 3, "degree": 1.000000},
+                    {"attributes": [3], "dependency": 2, "degree": 1.000000}]'::pg_dependencies);
+=ok
+~by pg
+~stmts SELECT|0|381
+~lex c261f593e4efea57
+@7bcc0d08efdc6e6c sql 282 top:261
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [2,3], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex 08b9b8ab033db56f
+@f678a52ca7a3af08 sql 385 top:262
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies',
+  'inherited', false,
+  'dependencies', '[{"attributes": [1], "dependency": 3, "degree": 1.000000},
+                    {"attributes": [3], "dependency": 1, "degree": 1.000000}]'::pg_dependencies);
+=ok
+~by pg
+~stmts SELECT|0|384
+~lex cc39d188fa5b59d4
+@500b5b2598ff2e04 sql 385 top:263
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies',
+  'inherited', false,
+  'dependencies', '[{"attributes": [2], "dependency": 3, "degree": 1.000000},
+                    {"attributes": [3], "dependency": 2, "degree": 1.000000}]'::pg_dependencies);
+=ok
+~by pg
+~stmts SELECT|0|384
+~lex a63ede065529a0ba
+@bc488e62869c1f03 sql 289 top:264
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct_exprs',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [1,-1], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|288
+~lex e958cdf1f25c030a
+@acf9dccd1842d870 sql 290 top:265
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct_exprs',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [-1,-2], "ndistinct" : 4}]'::pg_ndistinct);
+=ok
+~by pg
+~stmts SELECT|0|289
+~lex 9fdc313a44fdf004
+@44818373f50635bd sql 393 top:266
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies_exprs',
+  'inherited', false,
+  'dependencies', '[{"attributes": [-1], "dependency": 1, "degree": 1.000000},
+                    {"attributes": [1], "dependency": -1, "degree": 1.000000}]'::pg_dependencies);
+=ok
+~by pg
+~stmts SELECT|0|392
+~lex 8a3867a971de3503
+@4d52cca75158a285 sql 395 top:267
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies_exprs',
+  'inherited', false,
+  'dependencies', '[{"attributes": [-1], "dependency": -2, "degree": 1.000000},
+                    {"attributes": [-2], "dependency": -1, "degree": 1.000000}]'::pg_dependencies);
+=ok
+~by pg
+~stmts SELECT|0|394
+~lex 22583eff35b25674
+@0bdca3aa26222329 sql 433 top:268
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv_exprs',
+  'inherited', false,
+  'most_common_vals', '{{four,FOUR},{one,NULL},{NULL,TRE},{two,TWO}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.99}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.023,0.087}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|432
+~lex 4cb9c7fb8099219a
+@7c8619a29d030276 sql 209 top:269
+SELECT replace(e.n_distinct,   '}, ', E'},\n') AS n_distinct
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_ndistinct' AND
+    e.inherited = false;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 94131fa6618ed2cb
+@e3d27804aab3238d sql 214 top:270
+SELECT replace(e.dependencies, '}, ', E'},\n') AS dependencies
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_dependencies' AND
+    e.inherited = false;
+=ok
+~by pg
+~stmts SELECT|0|213
+~lex 5c86e7a313a274bb
+@878804fbbfa8bb8c sql 215 top:271
+SELECT replace(e.n_distinct,   '}, ', E'},\n') AS n_distinct
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_ndistinct_exprs' AND
+    e.inherited = false;
+=ok
+~by pg
+~stmts SELECT|0|214
+~lex cdfd98b33aeb4c84
+@df18a7a138cee3ec sql 220 top:272
+SELECT replace(e.dependencies, '}, ', E'},\n') AS dependencies
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_dependencies_exprs' AND
+    e.inherited = false;
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex 6cb8ac14e301ac68
+@e847642f2856d2dc sql 253 top:273
+SELECT e.most_common_vals, e.most_common_val_nulls,
+       e.most_common_freqs, e.most_common_base_freqs
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_mcv_exprs' AND
+    e.inherited = false 
+=ok
+~by pg
+~stmts SELECT|0|253
+~lex 2818a4a577c80689
+@6b77649a5f2959ed sql 635 top:274
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_dependencies',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|634
+~lex 7dfcec47aa685ded
+@d655e177e12e7752 sql 350 top:275
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|349
+~lex 4ea478eb75fd52f3
+@b9911e6f9f7d0138 sql 558 top:276
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|557
+~lex 1f24f86199813029
+@11c0d60631b4867f sql 545 top:277
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|544
+~lex dc31bd6e3fb0f7af
+@40d55333e9c31ab7 sql 395 top:278
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{four,NULL}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|394
+~lex c47395ca7acb063b
+@a2ac97728c75399b sql 621 top:279
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|620
+~lex 27f460a03c28f7ab
+@8a18a9e7b38c4ab0 sql 619 top:280
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|618
+~lex 214b7bc22e9ddf93
+@0aabb7d95c65e0bc sql 658 top:281
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL,0,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")",1,2},
+                        {tre,"(3,3.3,TRE,03-03-2003,)",-1,3},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")",1,2}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.00390625,0.015625,0.00390625,0.015625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|657
+~lex a94ec3a44ae69c26
+@dd2f937867aec170 sql 600 top:282
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', (SELECT array_agg(ARRAY[g::text, g::text])
+                       FROM generate_series(1, 10001) g),
+  'most_common_freqs', (SELECT array_agg((1.0 / 10001)::double precision)
+                        FROM generate_series(1, 10001) g),
+  'most_common_base_freqs', (SELECT array_agg((1.0 / 10001)::double precision)
+                             FROM generate_series(1, 10001) g));
+=ok
+~by pg
+~stmts SELECT|0|599
+~lex 37b3676a985f0536
+@342fd1b8fb5ad0e2 sql 626 top:283
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcv',
+  'inherited', false,
+  'most_common_vals', '{{four,NULL},
+                        {one,"(1,1.1,ONE,01-01-2001,\"{\"\"xkey\"\": \"\"xval\"\"}\")"},
+                        {tre,"(3,3.3,TRE,03-03-2003,)"},
+                        {two,"(2,2.2,TWO,02-02-2002,\"[true, 4, \"\"six\"\"]\")"}}'::text[],
+  'most_common_freqs', '{0.25,0.25,0.25,0.25}'::double precision[],
+  'most_common_base_freqs', '{0.0625,0.0625,0.0625,0.0625}'::double precision[]);
+=ok
+~by pg
+~stmts SELECT|0|625
+~lex 1cd7b0551f2b7dd4
+@dd6e543a5c54dd1d sql 292 top:284
+SELECT replace(e.most_common_vals::text, '},', E'},\n ') AS mcvs,
+       e.most_common_val_nulls,
+       e.most_common_freqs, e.most_common_base_freqs
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_mcv' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|292
+~lex d12343b58271ea9f
+@46c6cabe6f9bcdc3 sql 137 top:285
+CREATE STATISTICS stats_import.test_mr_stat
+  ON name, mrange, ( mrange + '{[10000,10200)}'::int4multirange)
+  FROM stats_import.test_mr;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|136
+~lex d8eb9aa0e2e13d34
+@b6b000817e163157 sql 108 top:286
+CREATE TABLE stats_import.test_mr_clone ( LIKE stats_import.test_mr )
+    WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|107
+~lex 6e850690f45c8ae9
+@9c1adc740bf09c1f sql 149 top:287
+CREATE STATISTICS stats_import.test_mr_stat_clone
+  ON name, mrange, ( mrange + '{[10000,10200)}'::int4multirange)
+  FROM stats_import.test_mr_clone;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|148
+~lex 03073f9aad369cdb
+@d070ef0fa5b47e87 sql 287 top:288
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_bounds_histogram": "{\"[1,10200)\",\"[11,10200)\"}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex e6179c6c3a1dad17
+@1031d35573484ebd sql 295 top:289
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_length_histogram": "{10179,10189}", "range_empty_frac": "0"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|294
+~lex 98fe1af8c1f6a10d
+@4c9af525a22cd81b sql 286 top:290
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_length_histogram": "{}", "range_empty_frac": "0.5"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|285
+~lex 446b24cae81af397
+@dfbcecffd82ae2e0 sql 252 top:291
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_empty_frac": "0"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|251
+~lex b1a21fc1770e164e
+@e1d0d304272ee7f2 sql 264 top:292
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_length_histogram": "{10179}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|263
+~lex 4665c2d34fd1d803
+@3d7b727957eb96c9 sql 259 top:293
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'exprs', '[{"range_bounds_histogram": "{}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|258
+~lex 50c1e10334eca2f8
+@11878eeeeebd5e4f sql 1872 top:294
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_mr',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_mr_stat',
+  'inherited', false,
+  'n_distinct', '[{"attributes": [2, 3], "ndistinct": 3},
+                  {"attributes": [2, -1], "ndistinct": 3},
+                  {"attributes": [3, -1], "ndistinct": 3},
+                  {"attributes": [2, 3, -1], "ndistinct": 3}]'::pg_catalog.pg_ndistinct,
+  'dependencies', '[{"attributes": [3], "dependency": 2, "degree": 1.000000},
+                    {"attributes": [3], "dependency": -1, "degree": 1.000000},
+                    {"attributes": [-1], "dependency": 2, "degree": 1.000000},
+                    {"attributes": [-1], "dependency": 3, "degree": 1.000000},
+                    {"attributes": [2, 3], "dependency": -1, "degree": 1.000000},
+                    {"attributes": [2, -1], "dependency": 3, "degree": 1.000000},
+                    {"attributes": [3, -1], "dependency": 2, "degree": 1.000000}]'::pg_catalog.pg_dependencies,
+  'most_common_vals', '{{red,"{[1,3),[5,9),[20,30)}","{[1,3),[5,9),[20,30),[10000,10200)}"},
+                        {red,"{[11,13),[15,19),[20,30)}","{[11,13),[15,19),[20,30),[10000,10200)}"},
+                        {red,"{[21,23),[25,29),[120,130)}","{[21,23),[25,29),[120,130),[10000,10200)}"}}'::text[],
+  'most_common_freqs', '{0.3333333333333333,0.3333333333333333,0.3333333333333333}'::double precision[],
+  'most_common_base_freqs', '{0.1111111111111111,0.1111111111111111,0.1111111111111111}'::double precision[],
+  'exprs', '[{ "avg_width": "60", "null_frac": "0", "n_distinct": "-1",
+               "range_length_histogram": "{10179,10189,10199}",
+               "range_empty_frac": "0",
+               "range_bounds_histogram": "{\"[1,10200)\",\"[11,10200)\",\"[21,10200)\"}"
+            }]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|1871
+~lex 41e86d5e5484a20e
+@af14d2c2695c0e38 sql 417 top:295
+SELECT replace(e.n_distinct,   '}, ', E'},\n') AS n_distinct,
+       replace(e.dependencies, '}, ', E'},\n') AS dependencies,
+       replace(e.most_common_vals::text, '},', E'},\n ') AS mcvs,
+       e.most_common_val_nulls,
+       e.most_common_freqs, e.most_common_base_freqs
+FROM pg_stats_ext AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_mr_stat' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|417
+~lex e0d4afc06e0b0c95
+@52a7895c7b5557b3 sql 440 top:296
+SELECT e.expr, e.null_frac, e.avg_width, e.n_distinct, e.most_common_vals,
+       e.most_common_freqs, e.histogram_bounds, e.correlation,
+       e.most_common_elems, e.most_common_elem_freqs, e.elem_count_histogram,
+       e.range_length_histogram, e.range_empty_frac, e.range_bounds_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_mr_stat' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|440
+~lex c3cf613d3c539ffc
+@b074da1be11d8ce1 sql 208 top:297
+CREATE STATISTICS stats_import.test_dom_stat
+  ON id,
+     (range_merge(drange, drange)::stats_import.dom_range),
+     ((dmrange + '{}'::int4multirange)::stats_import.dom_mrange)
+  FROM stats_import.test_dom;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|207
+~lex c7c5d8779e49513f
+@555e07cf78ce7188 sql 549 top:298
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_dom_stat',
+  'inherited', false,
+  'exprs', '[{"range_length_histogram": "{2,4,4}",
+              "range_empty_frac": "0",
+              "range_bounds_histogram": "{\"[1,3)\",\"[5,9)\",\"[11,15)\"}"},
+             {"range_length_histogram": "{29,29,109}",
+              "range_empty_frac": "0",
+              "range_bounds_histogram": "{\"{[1,30)}\",\"{[11,30)}\"}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|548
+~lex 072695bd3dd2cc80
+@d2f100abb5fa64c0 sql 558 top:299
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_dom_stat',
+  'inherited', false,
+  'exprs', '[{"range_length_histogram": "{2,4,4}",
+              "range_empty_frac": "0",
+              "range_bounds_histogram": "{\"[1,3)\",\"[5,9)\",\"[11,15)\"}"},
+             {"range_length_histogram": "{29,29,109}",
+              "range_empty_frac": "0",
+              "range_bounds_histogram": "{\"[1,30)\",\"[11,30)\",\"[21,130)\"}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|557
+~lex 293cd86d80c33320
+@abfde2d403f5f0ff sql 240 top:300
+SELECT e.expr, e.range_length_histogram, e.range_empty_frac,
+       e.range_bounds_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_dom_stat' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 61dfe6e2e3b95048
+@a4a86cffcdd67308 sql 127 top:301
+CREATE STATISTICS stats_import.test_dom_ts_stat
+  ON id, (strip(v)::stats_import.dom_tsvector)
+  FROM stats_import.test_dom_ts;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|126
+~lex db15d309ccf18df0
+@dd542094d00db9b4 sql 405 top:302
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_dom_ts',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_dom_ts_stat',
+  'inherited', false,
+  'exprs', '[{"most_common_elems": "{brown,fox,quick}",
+              "most_common_elem_freqs": "{0.3,0.2,0.2,0.3,0.0}",
+              "elem_count_histogram": "{4,4,4,4,4,4,4,4,4,4}"}]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|404
+~lex a06eb4022040e80d
+@c7c194d3d75b277d sql 242 top:303
+SELECT e.expr, e.most_common_elems, e.most_common_elem_freqs,
+       e.elem_count_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_dom_ts_stat' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|242
+~lex 847c30c70f5eba69
+@f8333bd9f02599be sql 253 top:304
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_ndistinct',
+  'inherited', false,
+  'exprs', '[ { "avg_width": "4" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|252
+~lex 2e8dceb2f0b79549
+@870b6e09636a37ed sql 269 top:305
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '{ "avg_width": "4", "null_frac": "0" }'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|268
+~lex dda7a0e3a70943c9
+@8b42760eb00a5554 sql 255 top:306
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "avg_width": "4" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|254
+~lex d5ee25bb4db1d9d6
+@05ddf6e94aa4a555 sql 299 top:307
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "avg_width": "4" }, { "avg_width": "4" }, { "avg_width": "4" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|298
+~lex 65af58b271788ba0
+@8dc8bc499a7c1430 sql 292 top:308
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "null_frac": 1 },
+              { "null_frac": "0.25" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|291
+~lex 52befc1ab6b24987
+@f5fdc86451169360 sql 304 top:309
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "null_frac": "BADNULLFRAC" },
+              { "null_frac": "0.25" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|303
+~lex 5091f793502973f3
+@575fca242fbe6b5e sql 301 top:310
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "avg_width": "BADAVGWIDTH" },
+              { "avg_width": "4" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|300
+~lex ee2de96fe77aebaf
+@aae339d485870285 sql 307 top:311
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "n_distinct": "BADNDISTINCT" },
+              { "n_distinct": "-0.5" } ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex c5666c4e6ce55511
+@81f6fae8522b4829 sql 390 top:312
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{1}", "most_common_elems": null },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|389
+~lex de255eafdfc6044c
+@53926d63d2e9e8fc sql 363 top:313
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{1}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|362
+~lex 80d63269f2416dea
+@e5cd9451df4527ed sql 392 top:314
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": null, "most_common_freqs": "{0.5}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|391
+~lex 39a3cb7bb992937b
+@d90273bb6f82028f sql 366 top:315
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_freqs": "{0.5}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|365
+~lex 17ad11bf1788ce19
+@0f886d80e56a82e3 sql 418 top:316
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{{1,2},{3,4}}", "most_common_freqs": "{0.3,0.25,0.05,0.04}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|417
+~lex 24ad505aa191b675
+@b5c8140e6d1b3869 sql 392 top:317
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{}", "most_common_freqs": "{0.5}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|391
+~lex 90aca3752335cf2f
+@a99c0ff21e026c2e sql 1183 top:318
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "4",
+                  "null_frac": "0",
+                  "n_distinct": "-0.75",
+                  "correlation": "-0.6",
+                  "histogram_bounds": "{-1,0}",
+                  "most_common_vals": "{BADMCV}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              },
+              {
+                  "avg_width": "4",
+                  "null_frac": "0.25",
+                  "n_distinct": "-0.5",
+                  "correlation": "1",
+                  "histogram_bounds": null,
+                  "most_common_vals": "{2}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|1182
+~lex 4065e7f58c3624fd
+@4f7ceb89ee518798 sql 396 top:319
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{1}", "most_common_freqs": "{BADMCF}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|395
+~lex a002c2a60675b929
+@3683bcb50f4fe890 sql 395 top:320
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "most_common_vals": "{1,3}", "most_common_freqs": "{0.5}" },
+              { "most_common_vals": "{2}", "most_common_freqs": "{0.5}" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|394
+~lex 0f93ee16fb610089
+@69045e2f5a9cff55 sql 340 top:321
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              { "histogram_bounds": "{BADHIST,0}" },
+              { "histogram_bounds": null }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|339
+~lex f94ddcb8cf503e30
+@5d7f91d562985846 sql 311 top:322
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[ { "correlation": "BADCORR" },
+              { "correlation": "1" }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|310
+~lex 56eefe3000f9c617
+@e9379f9e00a5b35f sql 240 top:323
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[1, null]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|239
+~lex 003c4007de32e5f2
+@df77c6844383eeba sql 260 top:324
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[null, [{"avg_width" : [1]}]]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex 9d9eb66b7b0414a1
+@116ee23d2575b11d sql 472 top:325
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              null,
+              {
+                  "range_length_histogram": "{10179,10189,10199}",
+                  "range_empty_frac": "0",
+                  "range_bounds_histogram": "{10200,10200,10200}"
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|471
+~lex e89c99a9933efe9a
+@a01ad1468e577f4f sql 406 top:326
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              null,
+              {
+                  "most_common_elems": "{1,2,3}",
+                  "most_common_elem_freqs": "{0.3,0.3,0.4}"
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|405
+~lex 1b582f2fb42e8215
+@1108b0d4fd20cfef sql 352 top:327
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              null,
+              {
+                  "elem_count_histogram": "{1,2,3,4,5}"
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|351
+~lex cafa4d232cbd8040
+@9fcf9f677364d83b sql 728 top:328
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              null,
+              {
+                  "avg_width": "4",
+                  "null_frac": "0.25",
+                  "n_distinct": "-0.5",
+                  "correlation": "1",
+                  "histogram_bounds": null,
+                  "most_common_vals": "{2}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|727
+~lex 020888b5e7e79d21
+@ffc28f537e70e760 sql 443 top:329
+SELECT e.expr, e.null_frac, e.avg_width, e.n_distinct, e.most_common_vals,
+       e.most_common_freqs, e.histogram_bounds, e.correlation,
+       e.most_common_elems, e.most_common_elem_freqs, e.elem_count_histogram,
+       e.range_length_histogram, e.range_empty_frac, e.range_bounds_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_clone' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|443
+~lex ef105b92901d3aec
+@8aeb443846b46695 sql 733 top:330
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "4",
+                  "null_frac": "0",
+                  "n_distinct": "-0.75",
+                  "correlation": "-0.6",
+                  "histogram_bounds": "{-1,0}",
+                  "most_common_vals": "{1}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              },
+              null
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|732
+~lex aa7437254506fc5d
+@20ab7026466e24f4 sql 364 top:331
+SELECT e.expr, e.null_frac, e.avg_width, e.n_distinct, e.most_common_vals,
+       e.most_common_freqs, e.histogram_bounds, e.correlation,
+       e.most_common_elems, e.most_common_elem_freqs, e.elem_count_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_clone' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|364
+~lex 37662daf7fc3cd32
+@8cec6b11628c70c3 sql 1178 top:332
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_clone',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_clone',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "4",
+                  "null_frac": "0",
+                  "n_distinct": "-0.75",
+                  "correlation": "-0.6",
+                  "histogram_bounds": "{-1,0}",
+                  "most_common_vals": "{1}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              },
+              {
+                  "avg_width": "4",
+                  "null_frac": "0.25",
+                  "n_distinct": "-0.5",
+                  "correlation": "1",
+                  "histogram_bounds": null,
+                  "most_common_vals": "{2}",
+                  "most_common_elems": null,
+                  "most_common_freqs": "{0.5}",
+                  "elem_count_histogram": null,
+                  "most_common_elem_freqs": null
+              }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|1177
+~lex 02bb5a8f0f55ae9f
+@6e2788154a9b29cd sql 117 top:334
+CREATE STATISTICS stats_import.test_stat_mcelem
+  ON name, (ARRAY[(comp).a, lower(arange)])
+  FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|116
+~lex e5b3f6c83bb77fed
+@00b790bea23fa869 sql 377 top:335
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{-1,0,1,2,3}",
+                  "most_common_elem_freqs": null
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|376
+~lex d6254049791ee611
+@ac539344d044bf35 sql 327 top:336
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{-1,0,1,2,3}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|326
+~lex ed1cd3bf76909e9b
+@5194971546b589cc sql 404 top:337
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": null,
+                  "most_common_elem_freqs": "{0.25,0.25,0.5,0.25,0.25,0.25,0.5,0.25}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|403
+~lex 6e9331154a22153d
+@aaab4db106fb7526 sql 359 top:338
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elem_freqs": "{0.25,0.25,0.5,0.25,0.25,0.25,0.5,0.25}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|358
+~lex 3807fafde574f3d6
+@a1fa51c5e0d0543e sql 420 top:339
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{-1,BADELEM,1,2,3}",
+                  "most_common_elem_freqs": "{0.25,0.25,0.5,0.25,0.25,0.25,0.5,0.25}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|419
+~lex 0f2183cee236182f
+@52c344d591f57550 sql 421 top:340
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{-1,0,1,2,3}",
+                  "most_common_elem_freqs": "{BADELEMFREQ,0.25,0.5,0.25,0.25,0.25,0.5,0.25}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|420
+~lex cb4d1aabdc1a5d2d
+@35b15feb8c35be10 sql 533 top:341
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "elem_count_histogram": "{BADELEMHIST,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1.5}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|532
+~lex bd0d46b52b856697
+@b2888cf924a1c811 sql 367 top:342
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{}",
+                  "most_common_elem_freqs": "{}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|366
+~lex ae06a9490e482769
+@564cc3dcac65e5ff sql 378 top:343
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_elems": "{}",
+                  "most_common_elem_freqs": "{0.25,0.25,0}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|377
+~lex 7d800b8cea6e917d
+@472193ea0d800d23 sql 990 top:344
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "33",
+                  "null_frac": "0",
+                  "n_distinct": "-1",
+                  "correlation": "1",
+                  "histogram_bounds": "{\"{1,1}\",\"{2,1}\",\"{3,-1}\",\"{NULL,0}\"}",
+                  "most_common_vals": null,
+                  "most_common_elems": "{-1,0,1,2,3}",
+                  "most_common_freqs": null,
+                  "elem_count_histogram": "{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1.5}",
+                  "most_common_elem_freqs": "{0.25,0.25,0.5,0.25,0.25,0.25,0.5,0.25}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|989
+~lex d3ab89b00725afe0
+@ec0adf9e300f2bdc sql 365 top:345
+SELECT e.expr, e.null_frac, e.avg_width, e.n_distinct, e.most_common_vals,
+       e.most_common_freqs, e.histogram_bounds, e.correlation,
+       e.most_common_elems, e.most_common_elem_freqs, e.elem_count_histogram
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_mcelem' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|365
+~lex 74c8a835945fdfdb
+@44ae79aace3fc64f sql 1052 top:346
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "33",
+                  "null_frac": "0",
+                  "n_distinct": "-1",
+                  "correlation": "1",
+                  "histogram_bounds": "{\"{1,1}\",\"{2,1}\",\"{3,-1}\",\"{NULL,0}\"}",
+                  "most_common_vals": null,
+                  "most_common_elems": "{-1,0,1,2,3}",
+                  "most_common_freqs": null,
+                  "elem_count_histogram": "{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1.5}",
+                  "most_common_elem_freqs": "{0.25,0.25,0.5,0.25,0.25,0.25,0.5,0.25}",
+                  "bad_param": "text no one will ever parse"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|1051
+~lex 362032714097e08b
+@8da834107db63503 sql 241 top:348
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[{ "n": "-1" }]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|240
+~lex 4379cb590c0f527c
+@bb9a96faf647fa31 sql 245 top:349
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_mcelem',
+  'inherited', false,
+  'exprs', '[{ "unknown": [] }]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|244
+~lex 428b63c7514cedee
+@6587f9583ac746dc sql 109 top:350
+CREATE STATISTICS stats_import.test_stat_tsvec ON (length(name)), (to_tsvector(name)) FROM stats_import.test;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|108
+~lex 4b1f27986bfbd62b
+@f65062db34259dd4 sql 408 top:351
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_stat_tsvec',
+  'inherited', false,
+  'exprs', '[null,
+             {
+                "most_common_elems": "{one,tre,two,four}",
+                "most_common_elem_freqs": "{0.25,0.25,0.25,0.25,0.25,0.25}"
+             }
+          ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|407
+~lex 747c9bf5d1ac0ce0
+@7ae25c3fdc35f752 sql 210 top:352
+SELECT e.expr, e.most_common_elems, e.most_common_elem_freqs
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import' AND
+    e.statistics_name = 'test_stat_tsvec' AND
+    e.inherited = false
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 550188f3d09da7b3
+@fde01b66b082fba3 sql 1662 top:354
+SELECT e.statistics_name,
+  pg_catalog.pg_restore_extended_stats(
+    'schemaname', e.statistics_schemaname::text,
+    'relname', 'test_clone',
+    'statistics_schemaname', e.statistics_schemaname::text,
+    'statistics_name', 'test_stat_clone',
+    'inherited', e.inherited,
+    'n_distinct', e.n_distinct,
+    'dependencies', e.dependencies,
+    'most_common_vals', e.most_common_vals,
+    'most_common_freqs', e.most_common_freqs,
+    'most_common_base_freqs', e.most_common_base_freqs,
+    'exprs', x.exprs)
+FROM pg_stats_ext AS e
+CROSS JOIN LATERAL (
+  SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'null_frac', ee.null_frac::text,
+            'avg_width', ee.avg_width::text,
+            'n_distinct', ee.n_distinct::text,
+            'most_common_vals', ee.most_common_vals::text,
+            'most_common_freqs', ee.most_common_freqs::text,
+            'histogram_bounds', ee.histogram_bounds::text,
+            'correlation', ee.correlation::text,
+            'most_common_elems', ee.most_common_elems::text,
+            'most_common_elem_freqs', ee.most_common_elem_freqs::text,
+            'elem_count_histogram', ee.elem_count_histogram::text,
+            'range_length_histogram', ee.range_length_histogram::text,
+            'range_empty_frac', ee.range_empty_frac::text,
+            'range_bounds_histogram', ee.range_bounds_histogram::text)))
+    FROM pg_stats_ext_exprs AS ee
+    WHERE ee.statistics_schemaname = e.statistics_schemaname AND
+      ee.statistics_name = e.statistics_name AND
+      ee.inherited = e.inherited
+    ) AS x(exprs)
+WHERE e.statistics_schemaname = 'stats_import'
+AND e.statistics_name = 'test_stat';
+=ok
+~by pg
+~stmts SELECT|0|1661
+~lex 87f4b9d83332598a
+@61800d960a243447 sql 104 top:355
+SELECT statname, (stats).*
+FROM stats_import.pg_stats_ext_get_difference('test_stat', 'test_stat_clone')
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex d75063bf07f4e27c
+@056106beffbc9ace sql 110 top:356
+SELECT statname, (stats).*
+FROM stats_import.pg_stats_ext_exprs_get_difference('test_stat', 'test_stat_clone')
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 727dd5d612b924c5
+@4637958862391a6b sql 29 top:357
+ANALYZE stats_import.test_mr;
+=ok
+~by pg
+~stmts ANALYZE|0|28
+~lex 7ba8c1103823fb89
+@ba9d1d6f4d3edada sql 1671 top:358
+SELECT e.statistics_name,
+  pg_catalog.pg_restore_extended_stats(
+    'schemaname', e.statistics_schemaname::text,
+    'relname', 'test_mr_clone',
+    'statistics_schemaname', e.statistics_schemaname::text,
+    'statistics_name', 'test_mr_stat_clone',
+    'inherited', e.inherited,
+    'n_distinct', e.n_distinct,
+    'dependencies', e.dependencies,
+    'most_common_vals', e.most_common_vals,
+    'most_common_freqs', e.most_common_freqs,
+    'most_common_base_freqs', e.most_common_base_freqs,
+    'exprs', x.exprs)
+FROM pg_stats_ext AS e
+CROSS JOIN LATERAL (
+  SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'null_frac', ee.null_frac::text,
+            'avg_width', ee.avg_width::text,
+            'n_distinct', ee.n_distinct::text,
+            'most_common_vals', ee.most_common_vals::text,
+            'most_common_freqs', ee.most_common_freqs::text,
+            'histogram_bounds', ee.histogram_bounds::text,
+            'correlation', ee.correlation::text,
+            'most_common_elems', ee.most_common_elems::text,
+            'most_common_elem_freqs', ee.most_common_elem_freqs::text,
+            'elem_count_histogram', ee.elem_count_histogram::text,
+            'range_length_histogram', ee.range_length_histogram::text,
+            'range_empty_frac', ee.range_empty_frac::text,
+            'range_bounds_histogram', ee.range_bounds_histogram::text)))
+    FROM pg_stats_ext_exprs AS ee
+    WHERE ee.statistics_schemaname = e.statistics_schemaname AND
+      ee.statistics_name = e.statistics_name AND
+      ee.inherited = e.inherited
+    ) AS x(exprs)
+WHERE e.statistics_schemaname = 'stats_import'
+AND e.statistics_name = 'test_mr_stat';
+=ok
+~by pg
+~stmts SELECT|0|1670
+~lex f8f40d7a6c3fc60b
+@a7aa6d824a2097a8 sql 110 top:359
+SELECT statname, (stats).*
+FROM stats_import.pg_stats_ext_get_difference('test_mr_stat', 'test_mr_stat_clone')
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 742ca51c75cd8c83
+@7341a08d80e462a6 sql 116 top:360
+SELECT statname, (stats).*
+FROM stats_import.pg_stats_ext_exprs_get_difference('test_mr_stat', 'test_mr_stat_clone')
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 84379db2eb5fcfd7
+@7b77cadc7938b395 sql 120 top:361
+CREATE TABLE stats_import.test_range_expr_null(
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    rng int4range NOT NULL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|119
+~lex 2d656a3771ff50e5
+@75be927099a8a680 sql 133 top:362
+INSERT INTO stats_import.test_range_expr_null
+  SELECT i, 'name_' || (i % 10), int4range(i, i + 10)
+  FROM generate_series(1, 100) i;
+=ok
+~by pg
+~stmts INSERT|0|132
+~lex 4443b62bafe6711d
+@dc201948426b3fc7 sql 131 top:364
+CREATE STATISTICS stats_import.stat_range_expr_null
+  ON name, (rng * int4range(50, 150))
+  FROM stats_import.test_range_expr_null;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|130
+~lex b00d6e961acb992e
+@c1de1de77732f689 sql 42 top:365
+ANALYZE stats_import.test_range_expr_null;
+=ok
+~by pg
+~stmts ANALYZE|0|41
+~lex c86b861493fbbead
+@b54583d60e43cd88 sql 324 top:366
+SELECT e.expr,
+       e.range_length_histogram IS NOT NULL AS has_range_len,
+       e.range_empty_frac IS NOT NULL AS has_range_empty,
+       e.range_bounds_histogram IS NOT NULL AS has_range_bounds
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import'
+  AND e.statistics_name = 'stat_range_expr_null';
+=ok
+~by pg
+~stmts SELECT|0|323
+~lex 7cdd5d7ff97ad4c6
+@85c07c1d0c8f2555 sql 403 top:367
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_range_expr_null',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'stat_range_expr_null',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "avg_width": "14",
+                  "null_frac": "0",
+                  "n_distinct": "-1"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|402
+~lex 73fd5a904705cdcc
+@545e6f314233f0f3 sql 344 top:368
+SELECT e.expr,
+       e.null_frac,
+       e.range_length_histogram IS NOT NULL AS has_range_len,
+       e.range_empty_frac IS NOT NULL AS has_range_empty,
+       e.range_bounds_histogram IS NOT NULL AS has_range_bounds
+FROM pg_stats_ext_exprs AS e
+WHERE e.statistics_schemaname = 'stats_import'
+  AND e.statistics_name = 'stat_range_expr_null';
+=ok
+~by pg
+~stmts SELECT|0|343
+~lex 56fe44d70189417e
+@c7588e488c883494 sql 127 top:369
+EXPLAIN (COSTS OFF)
+SELECT * FROM stats_import.test_range_expr_null
+  WHERE (rng * int4range(50, 150)) && '[60,70)'::int4range;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 7885a0b20e62c93a
+@cc3b02e9e817cd80 sql 114 top:370
+SELECT COUNT(*) FROM stats_import.test_range_expr_null
+  WHERE (rng * int4range(50, 150)) && '[60,70)'::int4range;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex bb53fa7b3766419e
+@eed96d032e1afdd1 sql 51 top:371
+CREATE TABLE stats_import.test_reentrant (id uuid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex c0e019af544033db
+@5599f3f261cd8a93 sql 225 top:372
+CREATE FUNCTION stats_import.alter_during_import(uuid) RETURNS boolean
+  LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TABLE stats_import.test_reentrant
+    ALTER COLUMN id TYPE int4range USING int4range(1, 2);
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|224
+~lex cb9aee4ebcae59ca
+@4a21d2ceb469caf0 sql 96 nested:373
+ALTER TABLE stats_import.test_reentrant
+    ALTER COLUMN id TYPE int4range USING int4range(1, 2)
+=ok
+~by pg
+~stmts ALTER TABLE|0|96
+~lex 0d3d6751ae9b9c51
+@47657eca46e6ad0d sql 99 top:375
+CREATE DOMAIN stats_import.reentrant_dom AS uuid
+  CHECK (stats_import.alter_during_import(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|98
+~lex 7a34e0b64be32201
+@85740ef5fee2bdd8 sql 90 top:376
+ALTER TABLE stats_import.test_reentrant
+  ALTER COLUMN id TYPE stats_import.reentrant_dom;
+=ok
+~by pg
+~stmts ALTER TABLE|0|89
+~lex db7b6ae4d4e39172
+@91e5c4c5e93dee5b sql 258 top:377
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_reentrant',
+  'attname', 'id',
+  'inherited', false,
+  'most_common_vals', '{00000000-0000-0000-0000-000000000000}'::text,
+  'most_common_freqs', '{1}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|257
+~lex db08be6a268b3e7b
+@2c4c6aa99e5b66f5 sql 93 top:379
+SELECT count(*) FROM pg_statistic
+  WHERE starelid = 'stats_import.test_reentrant'::regclass;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 4541584c91fcf7db
+@8a2890ecd1799313 sql 55 top:380
+CREATE TABLE stats_import.test_reentrant_ext (id uuid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex adf87f8c01ffa6af
+@beb7204c2435178c sql 233 top:381
+CREATE FUNCTION stats_import.alter_during_import_ext(uuid) RETURNS boolean
+  LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TABLE stats_import.test_reentrant_ext
+    ALTER COLUMN id TYPE int4range USING int4range(1, 2);
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|232
+~lex 1b04d77b8e9f9c03
+@de907f7caf433c09 sql 100 nested:382
+ALTER TABLE stats_import.test_reentrant_ext
+    ALTER COLUMN id TYPE int4range USING int4range(1, 2)
+=ok
+~by pg
+~stmts ALTER TABLE|0|100
+~lex f99b038e2ef13c8d
+@e94476b7210f294e sql 107 top:384
+CREATE DOMAIN stats_import.reentrant_dom_ext AS uuid
+  CHECK (stats_import.alter_during_import_ext(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|106
+~lex 14cb0943a41008d3
+@5589eb8e8ee690ce sql 98 top:385
+ALTER TABLE stats_import.test_reentrant_ext
+  ALTER COLUMN id TYPE stats_import.reentrant_dom_ext;
+=ok
+~by pg
+~stmts ALTER TABLE|0|97
+~lex c96876ae34f78e8f
+@3182cfdf6b6849e1 sql 112 top:386
+CREATE STATISTICS stats_import.test_reentrant_stat
+  ON (COALESCE(id, id)) FROM stats_import.test_reentrant_ext;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|111
+~lex e22f29dfcbde9478
+@391b879711fe2dd2 sql 415 top:387
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_reentrant_ext',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_reentrant_stat',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_vals": "{00000000-0000-0000-0000-000000000000}",
+                  "most_common_freqs": "{1}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|414
+~lex ee4f980381a20abd
+@0a487d974186f857 sql 133 top:389
+SELECT count(*) FROM pg_statistic_ext_data d
+  JOIN pg_statistic_ext s ON s.oid = d.stxoid
+  WHERE s.stxname = 'test_reentrant_stat';
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 2b3259c54706e452
+@a055220715204f57 sql 56 top:390
+CREATE TABLE stats_import.test_reentrant_ext2 (id uuid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex fe4262bdd49db33e
+@c4f43b3137be8498 sql 181 top:391
+CREATE FUNCTION stats_import.drop_during_import_ext(uuid) RETURNS boolean
+  LANGUAGE plpgsql AS $$
+BEGIN
+  DROP STATISTICS stats_import.test_reentrant_stat2;
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|180
+~lex 786dca28e2634c03
+@c40c6da02d307178 sql 49 nested:392
+DROP STATISTICS stats_import.test_reentrant_stat2
+=ok
+~by pg
+~stmts DROP STATISTICS|0|49
+~lex b27ab40cd61f6703
+@08d5d1fd9daad455 sql 107 top:394
+CREATE DOMAIN stats_import.reentrant_dom_ext2 AS uuid
+  CHECK (stats_import.drop_during_import_ext(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|106
+~lex b2991411b200cd42
+@bbf259362392acdf sql 100 top:395
+ALTER TABLE stats_import.test_reentrant_ext2
+  ALTER COLUMN id TYPE stats_import.reentrant_dom_ext2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|99
+~lex d6206d7514acacbc
+@5075741f28703bb6 sql 114 top:396
+CREATE STATISTICS stats_import.test_reentrant_stat2
+  ON (COALESCE(id, id)) FROM stats_import.test_reentrant_ext2;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|113
+~lex f19c05f5e101516f
+@ecbc2fbb20e1b68b sql 417 top:397
+SELECT pg_catalog.pg_restore_extended_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_reentrant_ext2',
+  'statistics_schemaname', 'stats_import',
+  'statistics_name', 'test_reentrant_stat2',
+  'inherited', false,
+  'exprs', '[
+              {
+                  "most_common_vals": "{00000000-0000-0000-0000-000000000000}",
+                  "most_common_freqs": "{1}"
+              }
+            ]'::jsonb);
+=ok
+~by pg
+~stmts SELECT|0|416
+~lex 2488c2aae292dbc2
+@d83ee52f95688e85 sql 118 top:400
+SELECT count(*) FROM pg_statistic_ext_data d
+  LEFT JOIN pg_statistic_ext s ON s.oid = d.stxoid
+  WHERE s.oid IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 16ade9d826653f47
+@949652cc923be7a7 sql 57 top:401
+CREATE TABLE stats_import.test_reentrant_attr2 (id uuid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex c346ae2587fc8486
+@88346bd7ea1083ca sql 185 top:402
+CREATE FUNCTION stats_import.drop_during_import_attr(uuid) RETURNS boolean
+  LANGUAGE plpgsql AS $$
+BEGIN
+  DROP DOMAIN stats_import.reentrant_dom_attr2 CASCADE;
+  RETURN true;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|184
+~lex 2cbe0a59ccfd508d
+@3631703b009ab7c4 sql 52 nested:403
+DROP DOMAIN stats_import.reentrant_dom_attr2 CASCADE
+=ok
+~by pg
+~stmts DROP DOMAIN|0|52
+~lex 5e2178534bfda3c3
+@c120b120025fe9bf sql 109 top:405
+CREATE DOMAIN stats_import.reentrant_dom_attr2 AS uuid
+  CHECK (stats_import.drop_during_import_attr(VALUE));
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|108
+~lex 8c48358d675b795e
+@7b2afbca99c31c55 sql 102 top:406
+ALTER TABLE stats_import.test_reentrant_attr2
+  ALTER COLUMN id TYPE stats_import.reentrant_dom_attr2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|101
+~lex d75a83bb658256b3
+@d640243cd0de5e58 sql 290 top:407
+SELECT pg_catalog.pg_restore_attribute_stats(
+  'schemaname', 'stats_import',
+  'relname', 'test_reentrant_attr2',
+  'attname', 'id',
+  'inherited', false,
+  'null_frac', 0.5::real,
+  'most_common_vals', '{00000000-0000-0000-0000-000000000000}'::text,
+  'most_common_freqs', '{1}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|289
+~lex f3fba26d4a3ece65
+@b4bf8a784bf81996 sql 295 top:410
+SELECT count(*) FROM pg_statistic s
+  WHERE s.starelid = 'stats_import.test_reentrant_attr2'::regclass
+    AND NOT EXISTS (SELECT FROM pg_attribute a
+                    WHERE a.attrelid = s.starelid
+                      AND a.attnum = s.staattnum
+                      AND NOT a.attisdropped);
+=ok
+~by pg
+~stmts SELECT|0|294
+~lex db30505a56088973
+@38244a8f8be86c62 sql 238 top:411
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'arange',
+    'inherited', false::boolean,
+    'range_length_histogram', '{}'::text,
+    'range_empty_frac', '1'::real);
+=ok
+~by pg
+~stmts SELECT|0|237
+~lex f33a1cac83b6cfe1
+@cd308c2522372284 sql 249 top:412
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'most_common_elems', '{}'::text,
+    'most_common_elem_freqs', '{0.1,0.1,0}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|248
+~lex e0c4cdb680fec627
+@458b05623b63ffec sql 243 top:413
+SELECT attname, range_length_histogram, range_empty_frac,
+       most_common_elems, most_common_elem_freqs
+  FROM pg_stats
+  WHERE schemaname = 'stats_import'
+    AND tablename = 'test'
+    AND attname IN ('arange', 'tags')
+  ORDER BY attname;
+=ok
+~by pg
+~stmts SELECT|0|242
+~lex 5c4f1b288d0618f8
+@6fad10b7673f77cc sql 232 top:414
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'most_common_vals', '{}'::text,
+    'most_common_freqs', '{}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex f6291be5e8397613
+@fffeaf8b06f986df sql 193 top:415
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'id',
+    'inherited', false::boolean,
+    'histogram_bounds', '{}'::text);
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex b372a85421ff3423
+@7f6bc5cb4831da97 sql 268 top:416
+SELECT pg_catalog.pg_restore_attribute_stats(
+    'schemaname', 'stats_import',
+    'relname', 'test',
+    'attname', 'tags',
+    'inherited', false::boolean,
+    'most_common_elems', '{{one},{two}}'::text,
+    'most_common_elem_freqs', '{0.1,0.1,0.1,0.1,0}'::real[]);
+=ok
+~by pg
+~stmts SELECT|0|267
+~lex 2c66c03d46382131
+@f9ddadd9b6b28ece sql 33 top:417
+DROP SCHEMA stats_import CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|32
+~lex 09c64f96db2006be

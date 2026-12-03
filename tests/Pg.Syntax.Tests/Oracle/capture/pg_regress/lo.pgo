@@ -1,0 +1,202 @@
+#pgo v1 source=capture:pg_regress/lo
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@93dd0f77e3163976 sql 20 top:1
+CREATE EXTENSION lo;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|19
+~lex 2d5bd1929f5cb971
+@63f105e2d2da5450 sql 661 nested:2
+/* contrib/lo/lo--1.1.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+--	Create the data type ... now just a domain over OID
+--
+
+CREATE DOMAIN lo AS pg_catalog.oid;
+
+--
+-- For backwards compatibility, define a function named lo_oid.
+--
+-- The other functions that formerly existed are not needed because
+-- the implicit casts between a domain and its underlying type handle them.
+--
+CREATE FUNCTION lo_oid(lo) RETURNS pg_catalog.oid AS
+'SELECT $1::pg_catalog.oid' LANGUAGE SQL STRICT IMMUTABLE PARALLEL SAFE;
+
+-- This is used in triggers
+CREATE FUNCTION lo_manage()
+RETURNS pg_catalog.trigger
+AS '$libdir/lo'
+LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE DOMAIN|169|203;CREATE FUNCTION|423|547;CREATE FUNCTION|578|659
+~lex f1385551ee789693
+@4648b57d6bbf7abd sql 252 nested:3
+/* contrib/lo/lo--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE OR REPLACE FUNCTION lo_oid(lo) RETURNS pg_catalog.oid
+LANGUAGE SQL STRICT IMMUTABLE PARALLEL SAFE
+RETURN (SELECT $1::pg_catalog.oid);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|111|250
+~lex 2bbadcd6b67e8756
+@0f795ea4cdb89ecc sql 43 top:4
+CREATE TABLE image (title text, raster lo);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 16f95165637f929c
+@834f473bd70ab250 sql 110 top:5
+CREATE TRIGGER t_raster BEFORE UPDATE OR DELETE ON image
+    FOR EACH ROW EXECUTE PROCEDURE lo_manage(raster);
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|109
+~lex b679040d34607cdb
+@b385021f65c08975 sql 24 top:6
+SELECT lo_create(43213);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 3447204a5faaddb2
+@b950db54600ae315 sql 24 top:7
+SELECT lo_create(43214);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex afe480db079816d8
+@64458317e78e3c14 sql 68 top:8
+INSERT INTO image (title, raster) VALUES ('beautiful image', 43213);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex a2acb5b01d40f84b
+@dff7012d35642079 sql 21 top:9
+SELECT lo_get(43213);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 1740d1f07583986e
+@e1c7ffdbca48229e sql 21 top:10
+SELECT lo_get(43214);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 2e8a9004db115943
+@9a6ccd74565e5220 sql 64 top:11
+UPDATE image SET raster = 43214 WHERE title = 'beautiful image';
+=ok
+~by pg
+~stmts UPDATE|0|63
+~lex edae76becb1b9db2
+@11cb4ae4ea52de6d sql 77 top:14
+UPDATE image SET title = 'beautiful picture' WHERE title = 'beautiful image';
+=ok
+~by pg
+~stmts UPDATE|0|76
+~lex a2f3272fbfe5e9ac
+@436d6151668e353b sql 18 top:16
+DELETE FROM image;
+=ok
+~by pg
+~stmts DELETE|0|17
+~lex d8c640dbfb06cd85
+@b7d772799742ffa1 sql 31 top:18
+DROP TRIGGER t_raster ON image;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|30
+~lex 9ac2213b59782da4
+@093ebacade9c5f1e sql 154 top:19
+CREATE CONSTRAINT TRIGGER t_raster AFTER UPDATE OR DELETE ON image
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE PROCEDURE lo_manage(raster);
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|153
+~lex 088adec9165d348e
+@3495daed590a00bd sql 24 top:20
+SELECT lo_create(43223);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 2e6eeec716ff6a4d
+@1d21ad2dd3b7c1e8 sql 24 top:21
+SELECT lo_create(43224);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 253ed3a3eab72203
+@6fb9f70092aa7736 sql 24 top:22
+SELECT lo_create(43225);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 0eafbfcbe50f660b
+@4ba884599e9f8cca sql 68 top:23
+INSERT INTO image (title, raster) VALUES ('beautiful image', 43223);
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex ad59e1f99344d2e5
+@71940ae7fb3650e2 sql 21 top:24
+SELECT lo_get(43223);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 38d34c4b7942d8aa
+@b8d3ba2adf74c70e sql 64 top:25
+UPDATE image SET raster = 43224 WHERE title = 'beautiful image';
+=ok
+~by pg
+~stmts UPDATE|0|63
+~lex e59162de433f76d1
+@f004a13acef45b72 sql 21 top:27
+SELECT lo_get(43224);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex f797c5b547655199
+@fa25f35743f7cccb sql 77 top:31
+UPDATE image SET title = 'beautiful image' WHERE title = 'beautiful picture';
+=ok
+~by pg
+~stmts UPDATE|0|76
+~lex 65f84926a3cf4f33
+@03d88d22b4918185 sql 64 top:32
+UPDATE image SET raster = 43225 WHERE title = 'beautiful image';
+=ok
+~by pg
+~stmts UPDATE|0|63
+~lex 7430bd8d81928520
+@0e6889e9e5afe80f sql 21 top:36
+SELECT lo_get(43225);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex aa21af97808514fa
+@1efea0faeca06b2a sql 21 top:39
+SELECT lo_oid(1::lo);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex cb0895a0fc79baa1
+@2f4db14e7fd3d223 sql 17 top:40
+DROP TABLE image;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex eedeb678474e5e38

@@ -1,0 +1,202 @@
+#pgo v1 source=pg:contrib/pg_trgm/pg_trgm--1.1--1.2.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5b77394c2e5a30b1 sql 2116 pg_trgm--1.1--1.2.sql:1 script
+/* contrib/pg_trgm/pg_trgm--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION word_similarity(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+
+CREATE FUNCTION word_similarity_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE FUNCTION word_similarity_commutator_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE FUNCTION word_similarity_dist_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+
+CREATE FUNCTION word_similarity_dist_commutator_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+
+CREATE OPERATOR <% (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_op,
+        COMMUTATOR = '%>',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE OPERATOR %> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_commutator_op,
+        COMMUTATOR = '<%',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE OPERATOR <<-> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_op,
+        COMMUTATOR = '<->>'
+);
+
+CREATE OPERATOR <->> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_commutator_op,
+        COMMUTATOR = '<<->'
+);
+
+CREATE FUNCTION gin_trgm_triconsistent(internal, int2, text, int4, internal, internal, internal)
+RETURNS "char"
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT;
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        7       %> (text, text),
+        OPERATOR        8       <->> (text, text) FOR ORDER BY pg_catalog.float_ops;
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        7       %> (text, text),
+        FUNCTION        6      (text, text)   gin_trgm_triconsistent (internal, int2, text, int4, internal, internal, internal);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|121|227;CREATE FUNCTION|230|334;CREATE FUNCTION|401|516;CREATE FUNCTION|583|697;CREATE FUNCTION|700|825;CREATE OPERATOR|828|1021;CREATE OPERATOR|1024|1228;CREATE OPERATOR|1231|1377;CREATE OPERATOR|1380|1537;CREATE FUNCTION|1540|1700;ALTER OPERATOR FAMILY|1703|1886;ALTER OPERATOR FAMILY|1889|2114
+~lex 71d8d151486e1b77
+@1e9040f14e66a180 sql 107 pg_trgm--1.1--1.2.sql:6
+CREATE FUNCTION word_similarity(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|106
+~lex 76a8e35e3b4da638
+@740ccc7d49369637 sql 105 pg_trgm--1.1--1.2.sql:11
+CREATE FUNCTION word_similarity_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|104
+~lex f2e41bc2b0d0a847
+@8de05716759157c1 sql 116 pg_trgm--1.1--1.2.sql:16
+CREATE FUNCTION word_similarity_commutator_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex ee288ff80fa5f073
+@89e6231ed0c456e8 sql 115 pg_trgm--1.1--1.2.sql:21
+CREATE FUNCTION word_similarity_dist_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|114
+~lex 713e1114041ff942
+@9b5736567158c50c sql 126 pg_trgm--1.1--1.2.sql:26
+CREATE FUNCTION word_similarity_dist_commutator_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|125
+~lex 46de4d2ee83d3398
+@085d22c364dd8010 sql 194 pg_trgm--1.1--1.2.sql:31
+CREATE OPERATOR <% (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_op,
+        COMMUTATOR = '%>',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|193
+~lex 8a0cafc7be9ac732
+@7c6f24b3ffd2f9c1 sql 205 pg_trgm--1.1--1.2.sql:40
+CREATE OPERATOR %> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_commutator_op,
+        COMMUTATOR = '<%',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|204
+~lex bd8f8616f570d49e
+@814cfcad96b824ac sql 147 pg_trgm--1.1--1.2.sql:49
+CREATE OPERATOR <<-> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_op,
+        COMMUTATOR = '<->>'
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|146
+~lex 9f7b0a197d7c7270
+@210fd1c578c019ee sql 158 pg_trgm--1.1--1.2.sql:56
+CREATE OPERATOR <->> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_commutator_op,
+        COMMUTATOR = '<<->'
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|157
+~lex b1eadf0159414dd5
+@fd163784dcf35520 sql 161 pg_trgm--1.1--1.2.sql:63
+CREATE FUNCTION gin_trgm_triconsistent(internal, int2, text, int4, internal, internal, internal)
+RETURNS "char"
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|160
+~lex b2dd62e9762687cc
+@f79be6ef7fb4e6e1 sql 184 pg_trgm--1.1--1.2.sql:68
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        7       %> (text, text),
+        OPERATOR        8       <->> (text, text) FOR ORDER BY pg_catalog.float_ops;
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|0|183
+~lex d0dccb9bb8432322
+@4328ea6ec9e3ac67 sql 226 pg_trgm--1.1--1.2.sql:72
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        7       %> (text, text),
+        FUNCTION        6      (text, text)   gin_trgm_triconsistent (internal, int2, text, int4, internal, internal, internal);
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|0|225
+~lex 41f9adbf460b90db

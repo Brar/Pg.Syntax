@@ -1,0 +1,1345 @@
+#pgo v1 source=capture:pg_regress/_int
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6f98e36c50cc8019 sql 26 top:1
+CREATE EXTENSION intarray;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|25
+~lex 8e1aa3ca4971bd22
+@fa4904a515a3550f sql 12075 nested:2
+/* contrib/intarray/intarray--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- Create the user-defined type for the 1-D integer arrays (_int4)
+--
+
+-- Query type
+CREATE FUNCTION bqarr_in(cstring)
+RETURNS query_int
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION bqarr_out(query_int)
+RETURNS cstring
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE query_int (
+	INTERNALLENGTH = -1,
+	INPUT = bqarr_in,
+	OUTPUT = bqarr_out
+);
+
+--only for debug
+CREATE FUNCTION querytree(query_int)
+RETURNS text
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+
+CREATE FUNCTION boolop(_int4, query_int)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION boolop(_int4, query_int) IS 'boolean operation with array';
+
+CREATE FUNCTION rboolop(query_int, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION rboolop(query_int, _int4) IS 'boolean operation with array';
+
+CREATE FUNCTION _int_matchsel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE OPERATOR @@ (
+	LEFTARG = _int4,
+	RIGHTARG = query_int,
+	PROCEDURE = boolop,
+	COMMUTATOR = '~~',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+
+CREATE OPERATOR ~~ (
+	LEFTARG = query_int,
+	RIGHTARG = _int4,
+	PROCEDURE = rboolop,
+	COMMUTATOR = '@@',
+	RESTRICT = _int_matchsel,
+	JOIN = contjoinsel
+);
+
+
+--
+-- External C-functions for R-tree methods
+--
+
+-- Comparison methods
+
+CREATE FUNCTION _int_contains(_int4, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_contains(_int4, _int4) IS 'contains';
+
+CREATE FUNCTION _int_contained(_int4, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_contained(_int4, _int4) IS 'contained in';
+
+CREATE FUNCTION _int_overlap(_int4, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_overlap(_int4, _int4) IS 'overlaps';
+
+CREATE FUNCTION _int_same(_int4, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_same(_int4, _int4) IS 'same as';
+
+CREATE FUNCTION _int_different(_int4, _int4)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+COMMENT ON FUNCTION _int_different(_int4, _int4) IS 'different';
+
+-- support routines for indexing
+
+CREATE FUNCTION _int_union(_int4, _int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_inter(_int4, _int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_overlap_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contains_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contained_sel(internal, oid, internal, integer)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_overlap_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contains_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION _int_contained_joinsel(internal, oid, internal, smallint, internal)
+RETURNS float8
+AS '$libdir/_int'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+--
+-- OPERATORS
+--
+
+CREATE OPERATOR && (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_overlap,
+	COMMUTATOR = '&&',
+	RESTRICT = _int_overlap_sel,
+	JOIN = _int_overlap_joinsel
+);
+
+--CREATE OPERATOR = (
+--	LEFTARG = _int4,
+--	RIGHTARG = _int4,
+--	PROCEDURE = _int_same,
+--	COMMUTATOR = '=',
+--	NEGATOR = '<>',
+--	RESTRICT = eqsel,
+--	JOIN = eqjoinsel,
+--	SORT1 = '<',
+--	SORT2 = '<'
+--);
+
+--CREATE OPERATOR <> (
+--	LEFTARG = _int4,
+--	RIGHTARG = _int4,
+--	PROCEDURE = _int_different,
+--	COMMUTATOR = '<>',
+--	NEGATOR = '=',
+--	RESTRICT = neqsel,
+--	JOIN = neqjoinsel
+--);
+
+CREATE OPERATOR @> (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '<@',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+
+CREATE OPERATOR <@ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@>',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+
+-- obsolete:
+CREATE OPERATOR @ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contains,
+	COMMUTATOR = '~',
+	RESTRICT = _int_contains_sel,
+	JOIN = _int_contains_joinsel
+);
+
+CREATE OPERATOR ~ (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = _int_contained,
+	COMMUTATOR = '@',
+	RESTRICT = _int_contained_sel,
+	JOIN = _int_contained_joinsel
+);
+
+--------------
+CREATE FUNCTION intset(int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION icount(_int4)
+RETURNS int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR # (
+	RIGHTARG = _int4,
+	PROCEDURE = icount
+);
+
+CREATE FUNCTION sort(_int4, text)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort(_int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort_asc(_int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION sort_desc(_int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION uniq(_int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION idx(_int4, int4)
+RETURNS int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR # (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = idx
+);
+
+CREATE FUNCTION subarray(_int4, int4, int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION subarray(_int4, int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION intarray_push_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_push_elem
+);
+
+CREATE FUNCTION intarray_push_array(_int4, _int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR + (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = +,
+	PROCEDURE = intarray_push_array
+);
+
+CREATE FUNCTION intarray_del_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intarray_del_elem
+);
+
+CREATE FUNCTION intset_union_elem(_int4, int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = int4,
+	PROCEDURE = intset_union_elem
+);
+
+CREATE OPERATOR | (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = |,
+	PROCEDURE = _int_union
+);
+
+CREATE FUNCTION intset_subtract(_int4, _int4)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR - (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	PROCEDURE = intset_subtract
+);
+
+CREATE OPERATOR & (
+	LEFTARG = _int4,
+	RIGHTARG = _int4,
+	COMMUTATOR = &,
+	PROCEDURE = _int_inter
+);
+--------------
+
+-- define the GiST support methods
+CREATE FUNCTION g_int_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_compress(internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_decompress(internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_union(internal, internal)
+RETURNS _int4
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_int_same(_int4, _int4, internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+
+-- Create the operator class for indexing
+
+CREATE OPERATOR CLASS gist__int_ops
+DEFAULT FOR TYPE _int4 USING gist AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_int_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_int_union (internal, internal),
+	FUNCTION	3	g_int_compress (internal),
+	FUNCTION	4	g_int_decompress (internal),
+	FUNCTION	5	g_int_penalty (internal, internal, internal),
+	FUNCTION	6	g_int_picksplit (internal, internal),
+	FUNCTION	7	g_int_same (_int4, _int4, internal);
+
+
+---------------------------------------------
+-- intbig
+---------------------------------------------
+-- define the GiST support methods
+
+CREATE FUNCTION _intbig_in(cstring)
+RETURNS intbig_gkey
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _intbig_out(intbig_gkey)
+RETURNS cstring
+AS '$libdir/_int'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE intbig_gkey (
+        INTERNALLENGTH = -1,
+        INPUT = _intbig_in,
+        OUTPUT = _intbig_out
+);
+
+CREATE FUNCTION g_intbig_consistent(internal,_int4,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_compress(internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_decompress(internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_union(internal, internal)
+RETURNS intbig_gkey
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_same(intbig_gkey, intbig_gkey, internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- register the opclass for indexing (not as default)
+
+CREATE OPERATOR CLASS gist__intbig_ops
+FOR TYPE _int4 USING gist
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	g_intbig_consistent (internal, _int4, smallint, oid, internal),
+	FUNCTION	2	g_intbig_union (internal, internal),
+	FUNCTION	3	g_intbig_compress (internal),
+	FUNCTION	4	g_intbig_decompress (internal),
+	FUNCTION	5	g_intbig_penalty (internal, internal, internal),
+	FUNCTION	6	g_intbig_picksplit (internal, internal),
+	FUNCTION	7	g_intbig_same (intbig_gkey, intbig_gkey, internal),
+	STORAGE		intbig_gkey;
+
+--GIN
+
+CREATE FUNCTION ginint4_queryextract(_int4, internal, int2, internal, internal, internal, internal)
+RETURNS internal
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION ginint4_consistent(internal, int2, _int4, int4, internal, internal, internal, internal)
+RETURNS bool
+AS '$libdir/_int'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE OPERATOR CLASS gin__int_ops
+FOR TYPE _int4 USING gin
+AS
+	OPERATOR	3	&&,
+	OPERATOR	6	= (anyarray, anyarray),
+	OPERATOR	7	@>,
+	OPERATOR	8	<@,
+	OPERATOR	13	@,
+	OPERATOR	14	~,
+	OPERATOR	20	@@ (_int4, query_int),
+	FUNCTION	1	btint4cmp (int4, int4),
+	FUNCTION	2	ginarrayextract (anyarray, internal, internal),
+	FUNCTION	3	ginint4_queryextract (_int4, internal, int2, internal, internal, internal, internal),
+	FUNCTION	4	ginint4_consistent (internal, int2, _int4, int4, internal, internal, internal, internal),
+	STORAGE		int4;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|207|318;CREATE FUNCTION|321|433;CREATE TYPE|436|522;CREATE FUNCTION|542|651;CREATE FUNCTION|655|768;COMMENT|771|849;CREATE FUNCTION|852|966;COMMENT|969|1048;CREATE FUNCTION|1051|1186;CREATE OPERATOR|1189|1340;CREATE OPERATOR|1343|1495;CREATE FUNCTION|1572|1688;COMMENT|1691|1752;CREATE FUNCTION|1755|1872;COMMENT|1875|1941;CREATE FUNCTION|1944|2059;COMMENT|2062|2122;CREATE FUNCTION|2125|2237;COMMENT|2240|2296;CREATE FUNCTION|2299|2416;COMMENT|2419|2482;CREATE FUNCTION|2519|2633;CREATE FUNCTION|2636|2750;CREATE FUNCTION|2753|2891;CREATE FUNCTION|2894|3033;CREATE FUNCTION|3036|3176;CREATE FUNCTION|3179|3332;CREATE FUNCTION|3335|3489;CREATE FUNCTION|3492|3647;CREATE OPERATOR|3670|3835;CREATE OPERATOR|4230|4398;CREATE OPERATOR|4401|4572;CREATE OPERATOR|4588|4754;CREATE OPERATOR|4757|4926;CREATE FUNCTION|4944|5046;CREATE FUNCTION|5049|5151;CREATE OPERATOR|5154|5214;CREATE FUNCTION|5217|5324;CREATE FUNCTION|5327|5428;CREATE FUNCTION|5431|5536;CREATE FUNCTION|5539|5645;CREATE FUNCTION|5648|5749;CREATE FUNCTION|5752|5857;CREATE OPERATOR|5860|5934;CREATE FUNCTION|5937|6054;CREATE FUNCTION|6057|6168;CREATE FUNCTION|6171|6292;CREATE OPERATOR|6295|6384;CREATE FUNCTION|6387|6510;CREATE OPERATOR|6513|6621;CREATE FUNCTION|6624|6744;CREATE OPERATOR|6747|6835;CREATE FUNCTION|6838|6958;CREATE OPERATOR|6961|7049;CREATE OPERATOR|7052|7151;CREATE FUNCTION|7154|7273;CREATE OPERATOR|7276|7363;CREATE OPERATOR|7366|7465;CREATE FUNCTION|7518|7661;CREATE FUNCTION|7664|7781;CREATE FUNCTION|7784|7903;CREATE FUNCTION|7906|8040;CREATE FUNCTION|8043|8171;CREATE FUNCTION|8174|8295;CREATE FUNCTION|8298|8425;CREATE OPERATOR CLASS|8472|9051;CREATE FUNCTION|9193|9308;CREATE FUNCTION|9311|9427;CREATE TYPE|9430|9543;CREATE FUNCTION|9546|9692;CREATE FUNCTION|9695|9815;CREATE FUNCTION|9818|9940;CREATE FUNCTION|9943|10080;CREATE FUNCTION|10083|10214;CREATE FUNCTION|10217|10347;CREATE FUNCTION|10350|10492;CREATE OPERATOR CLASS|10550|11180;CREATE FUNCTION|11190|11366;CREATE FUNCTION|11369|11545;CREATE OPERATOR CLASS|11548|12073
+~lex a8f2f4d665fa9b78
+@d425704e1fb0b89d sql 580 nested:3
+/* contrib/intarray/intarray--1.2--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION g_int_options(internal)
+RETURNS void
+AS '$libdir/_int', 'g_int_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION g_intbig_options(internal)
+RETURNS void
+AS '$libdir/_int', 'g_intbig_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY gist__int_ops USING gist
+ADD FUNCTION 10 (_int4) g_int_options (internal);
+
+ALTER OPERATOR FAMILY gist__intbig_ops USING gist
+ADD FUNCTION 10 (_int4) g_intbig_options (internal);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|123|245;CREATE FUNCTION|248|376;ALTER OPERATOR FAMILY|379|474;ALTER OPERATOR FAMILY|477|578
+~lex 76dce617ebb5c3ba
+@997b8db32807681a sql 615 nested:4
+/* contrib/intarray/intarray--1.3--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Remove <@ from the GiST opclasses, as it's not usefully indexable
+-- due to mishandling of empty arrays.  (It's OK in GIN.)
+
+ALTER OPERATOR FAMILY gist__int_ops USING gist
+DROP OPERATOR 8 (_int4, _int4);
+
+ALTER OPERATOR FAMILY gist__intbig_ops USING gist
+DROP OPERATOR 8 (_int4, _int4);
+
+-- Likewise for the old spelling ~.
+
+ALTER OPERATOR FAMILY gist__int_ops USING gist
+DROP OPERATOR 14 (_int4, _int4);
+
+ALTER OPERATOR FAMILY gist__intbig_ops USING gist
+DROP OPERATOR 14 (_int4, _int4);
+
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|251|328;ALTER OPERATOR FAMILY|331|411;ALTER OPERATOR FAMILY|451|529;ALTER OPERATOR FAMILY|532|613
+~lex 83097b1a713092c3
+@b0d82a2b8485e633 sql 205 nested:5
+/* contrib/intarray/intarray--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Remove @ and ~
+DROP OPERATOR @ (_int4, _int4);
+DROP OPERATOR ~ (_int4, _int4);
+
+=ok
+~by pg
+~stmts DROP OPERATOR|141|171;DROP OPERATOR|173|203
+~lex 5fd0fa48c341fedc
+@a08c2efa2ddf2a71 sql 135 top:6
+SELECT amname, opcname
+FROM pg_opclass opc LEFT JOIN pg_am am ON am.oid = opcmethod
+WHERE opc.oid >= 16384 AND NOT amvalidate(opc.oid);
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex bc1dd2186453319a
+@84d6fa47907e9564 sql 20 top:7
+SELECT intset(1234);
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 1a3f89ca76aa5379
+@abad65ed5ba8fcd3 sql 34 top:8
+SELECT icount('{1234234,234234}');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex a84ca7af851f9ac9
+@afce15961ed254e4 sql 36 top:9
+SELECT sort('{1234234,-30,234234}');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex cc11ad53df6060b9
+@78f15cc24c4320f5 sql 42 top:10
+SELECT sort('{1234234,-30,234234}','asc');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 90f4fb6ca550aa26
+@7a3db11af6b71983 sql 43 top:11
+SELECT sort('{1234234,-30,234234}','desc');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex c8e59590a5c2b6ff
+@fee9d59b954f371f sql 40 top:12
+SELECT sort_asc('{1234234,-30,234234}');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 30195e518c36251b
+@7dab09fa205a8dfc sql 41 top:13
+SELECT sort_desc('{1234234,-30,234234}');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ee85216cc10b2646
+@bb16aa8820ba8f02 sql 44 top:14
+SELECT uniq('{1234234,-30,-30,234234,-30}');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex cbe659d7b8110a16
+@c9d3d066c53e2596 sql 54 top:15
+SELECT uniq(sort_asc('{1234234,-30,-30,234234,-30}'));
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 3dd7cd4dd2470dd6
+@1db83d7a1d8eae04 sql 47 top:16
+SELECT idx('{1234234,-30,-30,234234,-30}',-30);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex a634891c55a882b7
+@a9bb33f40213a8e7 sql 52 top:17
+SELECT subarray('{1234234,-30,-30,234234,-30}',2,3);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d66fb43dbe6cea5a
+@62f482497c45d693 sql 53 top:18
+SELECT subarray('{1234234,-30,-30,234234,-30}',-1,1);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 5e7ae88e44146b82
+@fb2daffd25177181 sql 53 top:19
+SELECT subarray('{1234234,-30,-30,234234,-30}',0,-1);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 738ba5469ad30ba7
+@4ce23fc474f02da9 sql 34 top:20
+SELECT #'{1234234,234234}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 0dc528cf3d4d9e20
+@8e2812d8afdfe7cc sql 37 top:21
+SELECT '{123,623,445}'::int[] + 1245;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 7205e91fc5deede3
+@06addeae83cd47a8 sql 36 top:22
+SELECT '{123,623,445}'::int[] + 445;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 4e18e7c3f826c924
+@30c2e6f94f3f70bf sql 48 top:23
+SELECT '{123,623,445}'::int[] + '{1245,87,445}';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bc4d9cf58001848c
+@f7e6aa186705fe04 sql 36 top:24
+SELECT '{123,623,445}'::int[] - 623;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex bddfb161cccaa2b7
+@9539946967062ec7 sql 45 top:25
+SELECT '{123,623,445}'::int[] - '{1623,623}';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4eaf0050bff76660
+@97db9f8c40d4771a sql 36 top:26
+SELECT '{123,623,445}'::int[] | 623;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b95c3d7c1db5582b
+@4c04c4c27717ca86 sql 37 top:27
+SELECT '{123,623,445}'::int[] | 1623;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 670ec8939b039195
+@d917a2dd3a34088f sql 45 top:28
+SELECT '{123,623,445}'::int[] | '{1623,623}';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 03f55c635eb33d03
+@b2211a5ecb740484 sql 45 top:29
+SELECT '{123,623,445}'::int[] & '{1623,623}';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex f27f2c32be68954f
+@0c042deb346fb4b6 sql 35 top:30
+SELECT '{-1,3,1}'::int[] & '{1,2}';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex fc2e6c66113894bd
+@08fbfc3541ab3132 sql 35 top:31
+SELECT '{1}'::int[] & '{2}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex a1ab529d3adbd733
+@02e6dec14bdf3754 sql 47 top:32
+SELECT array_dims('{1}'::int[] & '{2}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex ddafbde38e223091
+@5fbac670c45cc77b sql 51 top:33
+SELECT ('{1}'::int[] & '{2}'::int[]) = '{}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex b4b7703ec38a68b8
+@853efd96c12e7041 sql 49 top:34
+SELECT ('{}'::int[] & '{}'::int[]) = '{}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 6c7025d6b84eaef7
+@8c9ff1da6b152b66 sql 22 top:35
+SELECT '1'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex b956e083e933d9b4
+@f8e1eba5afd99182 sql 23 top:36
+SELECT ' 1'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex e67855288e1d1801
+@fa3f6c4852650ba5 sql 23 top:37
+SELECT '1 '::query_int;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9e1440c8c6e8c5b0
+@e7aaf60d0d877255 sql 24 top:38
+SELECT ' 1 '::query_int;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 0b1a080ac33d0abb
+@59759f4696e4d8ad sql 26 top:39
+SELECT ' ! 1 '::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 147b56143d2412f2
+@aa63ba47bdc84942 sql 23 top:40
+SELECT '!1'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 00357d57b98fcfa5
+@3aa5af85823a39bc sql 24 top:41
+SELECT '1|2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 21b157d9266a649e
+@2d6bde0e7eade351 sql 25 top:42
+SELECT '1|!2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 6c141b00fbdec919
+@a6458563423b3ca1 sql 25 top:43
+SELECT '!1|2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 2e08385e8b54ea25
+@ceb2f58bc2d96418 sql 26 top:44
+SELECT '!1|!2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 57f4dd542d431fe0
+@57b49f7e429c58db sql 29 top:45
+SELECT '!(!1|!2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex dc0cf63d8fe45afa
+@c622f3c94b06bd6e sql 28 top:46
+SELECT '!(!1|2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex af3f9a86f025ad7a
+@4c73bb4d197cb49e sql 28 top:47
+SELECT '!(1|!2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 31205ed64aa3e3b1
+@96ee7c1038a2a52e sql 27 top:48
+SELECT '!(1|2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex c66bd19850ad6922
+@798c8cd2b6c987eb sql 24 top:49
+SELECT '1&2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 4b65096c39d648a2
+@579915c1915b2364 sql 25 top:50
+SELECT '!1&2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 7db1bbd8cb89feee
+@e7f23c1f7c11a54f sql 25 top:51
+SELECT '1&!2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 46d249ce72e80db8
+@565b52a0b9618411 sql 26 top:52
+SELECT '!1&!2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 35eacf15d5832283
+@a6aec4bf71eebcf7 sql 26 top:53
+SELECT '(1&2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 845566b91a66be30
+@738c4e85234ad57e sql 26 top:54
+SELECT '1&(2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex d33d9b8cdbe74814
+@090c63f034dad73a sql 27 top:55
+SELECT '!(1)&2'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 38df68d1a2f638e0
+@838cd738008f1982 sql 27 top:56
+SELECT '!(1&2)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 53aff066164e2f15
+@0e60274e6ebbfd28 sql 26 top:57
+SELECT '1|2&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 05f775f20b1864bf
+@a7ea539ed39034aa sql 28 top:58
+SELECT '1|(2&3)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a4ba106c01efbc2d
+@4a3e7f182781f964 sql 28 top:59
+SELECT '(1|2)&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex dea43e699e6792d8
+@c99b5daed971c8cc sql 27 top:60
+SELECT '1|2&!3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex d62a44c64c1c7438
+@6c00e83d2c54cb26 sql 27 top:61
+SELECT '1|!2&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 80c49b9c6c144893
+@323060ce81206c89 sql 27 top:62
+SELECT '!1|2&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex a886a00cfaeb3761
+@d623576762193ff2 sql 29 top:63
+SELECT '!1|(2&3)'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex c3a3f225e500a73c
+@148d298cbf62a303 sql 29 top:64
+SELECT '!(1|2)&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 1362de64aa476485
+@699237cb13757a96 sql 29 top:65
+SELECT '(!1|2)&3'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 0fed04ee14c269b3
+@261328a525922c94 sql 36 top:66
+SELECT '1|(2|(4|(5|6)))'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 02c4f0e1bc5eec2d
+@093cc11a7ad28ed8 sql 30 top:67
+SELECT '1|2|4|5|6'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex bb63ebc1bd0c03fe
+@357701cf8ef7085f sql 36 top:68
+SELECT '1&(2&(4&(5&6)))'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 72eb96b0141dcb5f
+@ad5e859c2b167ac2 sql 30 top:69
+SELECT '1&2&4&5&6'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 36ecdc23c5ee4e7e
+@cbf9bdbb3636eb59 sql 36 top:70
+SELECT '1&(2&(4&(5|6)))'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex ce23df1063d9a45c
+@e8ab0235f7ace4fe sql 37 top:71
+SELECT '1&(2&(4&(5|!6)))'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 5a801be73903dbda
+@1772ea4796cde257 sql 24 top:72
+SELECT '010'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex bd1c00e9a49ae89b
+@daf878f659e6c1b3 sql 22 top:73
+SELECT '-'::query_int;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex d4853cb5ece1fe54
+@bbca16d3dab99fda sql 151 top:74
+DO $$
+DECLARE
+  e text := '1';
+BEGIN
+  FOR i IN 1..15 LOOP
+    e := '(' || e || '&' || e || ')';
+  END LOOP;
+  PERFORM ('0|' || e)::query_int;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|150
+~lex c5b995ec91e9dfcf
+@e9710971e5a68328 type 5 nested:75
+text 
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 85976361a1614c77
+@f3fc5375c983a292 expr 3 nested:76
+'1'
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex b24953a81a976e2c
+@3f65c86cfd8437a2 expr 2 nested:78
+15
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex e42915fa1629bd31
+@9f31068350969362 assign1 32 nested:79
+e := '(' || e || '&' || e || ')'
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 22058ab0dd73fc80
+@d92674a4a23219e7 sql 29 nested:80
+SELECT ('0|' || e)::query_int
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 94c06a01971996fc
+@864b2fdc2cdd35fd sql 345 top:86
+SELECT str as "query_int",
+       pg_input_is_valid(str,'query_int') as ok,
+       errinfo.sql_error_code,
+       errinfo.message,
+       errinfo.detail,
+       errinfo.hint
+FROM (VALUES ('1&(2&(4&(5|6)))'),
+             ('1#(2&(4&(5&6)))'),
+             ('foo'))
+      AS a(str),
+     LATERAL pg_input_error_info(a.str, 'query_int') as errinfo;
+=ok
+~by pg
+~stmts SELECT|0|344
+~lex d50f7761377ef01c
+@cd2148755c3ee998 type 9 nested:87
+query_int
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex 2d1d617b61d006dc
+@b4ef3e11eb77ae6e sql 34 top:89
+CREATE TABLE test__int( a int[] );
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex a8a917aaa8349ea7
+@56c2b6e24511744e sql 27 top:90
+COPY  test__int FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|27
+~lex 01498270ca140698
+@f3a46dd451764e3e sql 18 top:91
+ANALYZE test__int;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex d9bcdaa1f9d473fb
+@007acc230faf5301 sql 52 top:92
+SELECT count(*) from test__int WHERE a && '{23,50}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 2a5a1949b30810d4
+@c43deea0e282e39b sql 50 top:93
+SELECT count(*) from test__int WHERE a @@ '23|50';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 19979a0290f4f8f5
+@2e388dfffa3a5bfa sql 52 top:94
+SELECT count(*) from test__int WHERE a @> '{23,50}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 4d9bb676a0e65259
+@544591c5c2bf3db7 sql 50 top:95
+SELECT count(*) from test__int WHERE a @@ '23&50';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 1ec6cf4cbb182371
+@7ba9a6aeaa9f5bba sql 52 top:96
+SELECT count(*) from test__int WHERE a @> '{20,23}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3a109325a0c6b829
+@df65ab7e21e42f35 sql 55 top:97
+SELECT count(*) from test__int WHERE a <@ '{73,23,20}';
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 9f894505094e5e90
+@ceb12ba3107d5dda sql 54 top:98
+SELECT count(*) from test__int WHERE a = '{73,23,20}';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 39686d0dc7a3784c
+@0636c24fa6687104 sql 50 top:99
+SELECT count(*) from test__int WHERE a @@ '50&68';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 0b4f9f1b2bd1998e
+@e9eca87ea83c5247 sql 70 top:100
+SELECT count(*) from test__int WHERE a @> '{20,23}' or a @> '{50,68}';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e1f1ed5d79222496
+@d262397399cebe41 sql 60 top:101
+SELECT count(*) from test__int WHERE a @@ '(20&23)|(50&68)';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex c3780490195cf9d5
+@8483d0b4726433c3 sql 53 top:102
+SELECT count(*) from test__int WHERE a @@ '20 | !21';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex ab3f131a64cd1a41
+@53f82f43982c31cf sql 54 top:103
+SELECT count(*) from test__int WHERE a @@ '!20 & !21';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 88f3d243e9308572
+@de140725b25be74f sql 65 top:104
+SELECT count(*) from test__int WHERE a @@ '!2733 & (2738 | 254)';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e92c1c347acb62ab
+@683bc4e65838c837 sql 25 top:105
+SET enable_seqscan = off;
+=ok
+~by pg
+~stmts SET|0|24
+~lex 555acf3f98b2dbc1
+@68db90312cd77a1d sql 66 top:106
+CREATE INDEX text_idx on test__int using gist ( a gist__int_ops );
+=ok
+~by pg
+~stmts CREATE INDEX|0|65
+~lex 6e2ef754be2fb2a4
+@5bfbf9cff7dc8a5b sql 77 top:120
+INSERT INTO test__int SELECT array(SELECT x FROM generate_series(1, 1001) x);
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex ce339fcf2a40d9e4
+@c55aca50d60cbd54 sql 20 top:121
+DROP INDEX text_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|19
+~lex d92e705b3080ad7f
+@15291c642befc61d sql 79 top:122
+CREATE INDEX text_idx on test__int using gist (a gist__int_ops(numranges = 0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 4f169bd4d0ef7024
+@3c7a61b8e1fc26ee sql 81 top:123
+CREATE INDEX text_idx on test__int using gist (a gist__int_ops(numranges = 253));
+=ok
+~by pg
+~stmts CREATE INDEX|0|80
+~lex 6a7da66f447fdefd
+@db5c45a53ed65645 sql 81 top:124
+CREATE INDEX text_idx on test__int using gist (a gist__int_ops(numranges = 252));
+=ok
+~by pg
+~stmts CREATE INDEX|0|80
+~lex 6ee8a9b42f026d3b
+@c1bc8339627be3bf sql 79 top:139
+CREATE INDEX text_idx on test__int using gist (a gist__intbig_ops(siglen = 0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 39325f6c44869e1b
+@28ec143ff6d75263 sql 82 top:140
+CREATE INDEX text_idx on test__int using gist (a gist__intbig_ops(siglen = 2025));
+=ok
+~by pg
+~stmts CREATE INDEX|0|81
+~lex 3f3b64f53199a627
+@03393732283e9147 sql 82 top:141
+CREATE INDEX text_idx on test__int using gist (a gist__intbig_ops(siglen = 2024));
+=ok
+~by pg
+~stmts CREATE INDEX|0|81
+~lex 718f5b38cee00b29
+@e6c46ddf6a20fb88 sql 69 top:156
+CREATE INDEX text_idx on test__int using gist ( a gist__intbig_ops );
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 9f7dd72237f9fc3a
+@be8ecffb1dc7c527 sql 64 top:171
+CREATE INDEX text_idx on test__int using gin ( a gin__int_ops );
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 099211a961754610
+@9774c0b9a99264fa sql 363 top:186
+CREATE TABLE more__int AS SELECT
+   -- Leave alone NULLs, empty arrays and the one row that we use to test
+   -- equality; also skip INT_MAX
+   CASE WHEN a IS NULL OR a = '{}' OR a = '{73,23,20}' THEN a ELSE
+     (select array_agg(u) || array_agg(u + 1000) || array_agg(u + 2000)
+      from unnest(a) u where u < 2000000000)
+   END AS a, a as b
+   FROM test__int;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|362
+~lex 7bf4067199429850
+@bab1cf765d521d8d sql 72 top:187
+CREATE INDEX ON more__int using gist (a gist__int_ops(numranges = 252));
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex b321377aed8b89b0
+@5ce4c62c208a7e2f sql 52 top:188
+SELECT count(*) from more__int WHERE a && '{23,50}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 0b688e098801e560
+@5384018dbe5c90b7 sql 50 top:189
+SELECT count(*) from more__int WHERE a @@ '23|50';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 8c5c06beaa9223a3
+@b6c12941cc65d2f9 sql 52 top:190
+SELECT count(*) from more__int WHERE a @> '{23,50}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 827a04c6f2a7a829
+@47331bb8856baa05 sql 50 top:191
+SELECT count(*) from more__int WHERE a @@ '23&50';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 9ad9b490c1e17c27
+@49d3ffba13329413 sql 52 top:192
+SELECT count(*) from more__int WHERE a @> '{20,23}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3300b08e7b444948
+@766ff7f0ab0aa3f9 sql 55 top:193
+SELECT count(*) from more__int WHERE a <@ '{73,23,20}';
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 200bcec94cdf73ba
+@e50db838f706289d sql 54 top:194
+SELECT count(*) from more__int WHERE a = '{73,23,20}';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex fd0ba1521b6156b0
+@172438d444145455 sql 50 top:195
+SELECT count(*) from more__int WHERE a @@ '50&68';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 2ba65dac12594d7e
+@ee0db31ed19352eb sql 70 top:196
+SELECT count(*) from more__int WHERE a @> '{20,23}' or a @> '{50,68}';
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex bf856b1244735a71
+@6033ffa0db4c69be sql 60 top:197
+SELECT count(*) from more__int WHERE a @@ '(20&23)|(50&68)';
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 38449dfc475b0f5c
+@55a30680f7b86ac2 sql 53 top:198
+SELECT count(*) from more__int WHERE a @@ '20 | !21';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 7d750bd76a1b319d
+@8ddb4c9aeec372fd sql 54 top:199
+SELECT count(*) from more__int WHERE a @@ '!20 & !21';
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 6b779ae76538f1f3
+@7c28a1f8484c7f7d sql 21 top:201
+RESET enable_seqscan;
+=ok
+~by pg
+~stmts RESET|0|20
+~lex f4c0850440530645

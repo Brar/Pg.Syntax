@@ -1,0 +1,75 @@
+#pgo v1 source=capture:isolation/insert-conflict-do-select
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@fda26288620ea214 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176385,176386}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3fb08e4c211d9b51
+@f83c17bc1f4df02c sql 105 control connection top:2
+
+  CREATE TABLE doselect (key int primary key, val text);
+  INSERT INTO doselect VALUES (1, 'original');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|56;INSERT|60|103
+~lex 883ef761df4017a1
+@efe8b5bdf15e92f2 sql 24 control connection top:3
+
+  DROP TABLE doselect;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|22
+~lex ce27936f286ff763
+@642166151ba853d1 sql 92 s1 top:2
+INSERT INTO doselect(key, val) VALUES(1, 'insert1') ON CONFLICT (key) DO SELECT RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 415b49dce4831221
+@64483b229ee7a73c sql 103 s1 top:5
+INSERT INTO doselect(key, val) VALUES(1, 'insert1') ON CONFLICT (key) DO SELECT FOR UPDATE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex f0493aa13aac23f2
+@345a0de85b930b9d sql 106 s1 top:11
+INSERT INTO doselect(key, val) VALUES(1, 'insert1') ON CONFLICT (key) DO SELECT FOR KEY SHARE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|105
+~lex 1c0d692fc212c3db
+@ad165c741de5784a sql 102 s1 top:14
+INSERT INTO doselect(key, val) VALUES(1, 'insert1') ON CONFLICT (key) DO SELECT FOR SHARE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|101
+~lex 4e8528dc97359ec8
+@991608f3d77ea4e8 sql 110 s1 top:17
+INSERT INTO doselect(key, val) VALUES(1, 'insert1') ON CONFLICT (key) DO SELECT FOR NO KEY UPDATE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|109
+~lex 972952098b05cd74
+@cfdc420380703b52 sql 92 s2 top:2
+INSERT INTO doselect(key, val) VALUES(1, 'insert2') ON CONFLICT (key) DO SELECT RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|91
+~lex 38c05523804f3802
+@a259986c5f450061 sql 23 s2 top:3
+SELECT * FROM doselect;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 69e4c68cdfad2b0a
+@7e502790b57cb645 sql 103 s2 top:6
+INSERT INTO doselect(key, val) VALUES(1, 'insert2') ON CONFLICT (key) DO SELECT FOR UPDATE RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 2210c7183f96f06c

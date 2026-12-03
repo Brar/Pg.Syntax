@@ -1,0 +1,148 @@
+#pgo v1 source=capture:pg_regress/join_strategy
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@487ea12882d0c195 sql 91 top:3
+CREATE TABLE join_dim (id serial primary key, dim text)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex befbeebfd9882a79
+@6e71b41d3cce5fe6 sql 79 top:4
+INSERT INTO join_dim (dim) SELECT random()::text FROM generate_series(1,100) g;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 2546accf7d399e93
+@e07fe43de976a3d7 sql 24 top:5
+VACUUM ANALYZE join_dim;
+=ok
+~by pg
+~stmts VACUUM|0|23
+~lex 8bc2018d8cb883e4
+@71baacd7007a2494 sql 132 top:6
+CREATE TABLE join_fact (
+	id int primary key,
+	dim_id integer not null references join_dim (id)
+) WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|131
+~lex 8912197ef9f5577b
+@0acf1fab719c444d sql 74 top:7
+INSERT INTO join_fact
+	SELECT g, (g%3)+1 FROM generate_series(1,100000) g;
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex e60345402988adc8
+@3480f1ce38367e8b sql 52 top:8
+CREATE INDEX join_fact_dim_id ON join_fact (dim_id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|51
+~lex 52c8cb671994c41f
+@df0ccf966e0b1f67 sql 25 top:9
+VACUUM ANALYZE join_fact;
+=ok
+~by pg
+~stmts VACUUM|0|24
+~lex f41a430acf362a3d
+@3d56f03e5357efdb sql 95 top:10
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+	SELECT * FROM join_fact f JOIN join_dim d ON f.dim_id = d.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 348dc1b60ed4f5e2
+@18a6ba3851623006 sql 49 top:12
+SET LOCAL pg_plan_advice.advice = 'HASH_JOIN(d)';
+=ok
+~by pg
+~stmts SET|0|48
+~lex cf25a83caa0c8b58
+@350d3f06177216d3 sql 62 top:14
+SET LOCAL pg_plan_advice.advice = 'MERGE_JOIN_MATERIALIZE(d)';
+=ok
+~by pg
+~stmts SET|0|61
+~lex 8765f62aa0f294d8
+@5addf6ef12b35cd5 sql 56 top:16
+SET LOCAL pg_plan_advice.advice = 'MERGE_JOIN_PLAIN(d)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 469278eeda1a7214
+@a2e8e19b1b03bc89 sql 63 top:18
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_MATERIALIZE(d)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex 9a305a8d08955cef
+@e6da5d5394c107d7 sql 59 top:20
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_MEMOIZE(d)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex 7848696899e0a0a8
+@e2ccdd1471c12625 sql 57 top:22
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_PLAIN(d)';
+=ok
+~by pg
+~stmts SET|0|56
+~lex 4217926c7ffcad06
+@107e230e1cf0f6b4 sql 49 top:26
+SET LOCAL pg_plan_advice.advice = 'HASH_JOIN(f)';
+=ok
+~by pg
+~stmts SET|0|48
+~lex c2e8e3da5c87f78b
+@e90bbeb7475ddb36 sql 62 top:28
+SET LOCAL pg_plan_advice.advice = 'MERGE_JOIN_MATERIALIZE(f)';
+=ok
+~by pg
+~stmts SET|0|61
+~lex 4e71078da7c958c2
+@d0335ae47f309231 sql 56 top:30
+SET LOCAL pg_plan_advice.advice = 'MERGE_JOIN_PLAIN(f)';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 2d355a1aba1d6285
+@1e2e52cbe422b5e1 sql 63 top:32
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_MATERIALIZE(f)';
+=ok
+~by pg
+~stmts SET|0|62
+~lex 2351d27ce24291f6
+@caeaf3021fe447a6 sql 59 top:34
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_MEMOIZE(f)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex 689fd92cfd84d551
+@f2182bd627266300 sql 57 top:36
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_PLAIN(f)';
+=ok
+~by pg
+~stmts SET|0|56
+~lex 084327b3fd07d321
+@fa251a9c28a61ea8 sql 56 top:40
+SET LOCAL pg_plan_advice.advice = 'FOREIGN_JOIN((f d))';
+=ok
+~by pg
+~stmts SET|0|55
+~lex 125494a10a8e3cc7
+@921e3b311e0dd5ba sql 84 top:42
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_PLAIN(f) NESTED_LOOP_MATERIALIZE(f)';
+=ok
+~by pg
+~stmts SET|0|83
+~lex 0b2b5bc24442bcd7
+@304a3e3a94d6e0d2 sql 59 top:44
+SET LOCAL pg_plan_advice.advice = 'NESTED_LOOP_PLAIN(f d)';
+=ok
+~by pg
+~stmts SET|0|58
+~lex 097e0f5d692dcb25

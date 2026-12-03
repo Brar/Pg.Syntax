@@ -1,0 +1,1065 @@
+#pgo v1 source=capture:pg_regress/pg_trgm
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@879c849bc330ab74 sql 25 top:1
+CREATE EXTENSION pg_trgm;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|24
+~lex 58eafd542ae0f370
+@eb15003bf5f9eb26 sql 7881 nested:2
+/* contrib/pg_trgm/pg_trgm--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+-- Deprecated function
+CREATE FUNCTION set_limit(float4)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT VOLATILE PARALLEL UNSAFE;
+
+-- Deprecated function
+CREATE FUNCTION show_limit()
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;
+
+CREATE FUNCTION show_trgm(text)
+RETURNS _text
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION similarity(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION similarity_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;  -- stable because depends on pg_trgm.similarity_threshold
+
+CREATE OPERATOR % (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = similarity_op,
+        COMMUTATOR = '%',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE FUNCTION word_similarity(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION word_similarity_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE FUNCTION word_similarity_commutator_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE OPERATOR <% (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_op,
+        COMMUTATOR = '%>',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE OPERATOR %> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_commutator_op,
+        COMMUTATOR = '<%',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE FUNCTION similarity_dist(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR <-> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = similarity_dist,
+        COMMUTATOR = '<->'
+);
+
+CREATE FUNCTION word_similarity_dist_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION word_similarity_dist_commutator_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR <<-> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_op,
+        COMMUTATOR = '<->>'
+);
+
+CREATE OPERATOR <->> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = word_similarity_dist_commutator_op,
+        COMMUTATOR = '<<->'
+);
+
+-- gist key
+CREATE FUNCTION gtrgm_in(cstring)
+RETURNS gtrgm
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_out(gtrgm)
+RETURNS cstring
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE TYPE gtrgm (
+        INTERNALLENGTH = -1,
+        INPUT = gtrgm_in,
+        OUTPUT = gtrgm_out
+);
+
+-- support functions for gist
+CREATE FUNCTION gtrgm_consistent(internal,text,smallint,oid,internal)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_distance(internal,text,smallint,oid,internal)
+RETURNS float8
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_compress(internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_decompress(internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_penalty(internal,internal,internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_picksplit(internal, internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_union(internal, internal)
+RETURNS gtrgm
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gtrgm_same(gtrgm, gtrgm, internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- create the operator class for gist
+CREATE OPERATOR CLASS gist_trgm_ops
+FOR TYPE text USING gist
+AS
+        OPERATOR        1       % (text, text),
+        FUNCTION        1       gtrgm_consistent (internal, text, smallint, oid, internal),
+        FUNCTION        2       gtrgm_union (internal, internal),
+        FUNCTION        3       gtrgm_compress (internal),
+        FUNCTION        4       gtrgm_decompress (internal),
+        FUNCTION        5       gtrgm_penalty (internal, internal, internal),
+        FUNCTION        6       gtrgm_picksplit (internal, internal),
+        FUNCTION        7       gtrgm_same (gtrgm, gtrgm, internal),
+        STORAGE         gtrgm;
+
+-- Add operators and support functions that are new in 9.1.  We do it like
+-- this, leaving them "loose" in the operator family rather than bound into
+-- the gist_trgm_ops opclass, because that's the only state that could be
+-- reproduced during an upgrade from 9.0.
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        2       <-> (text, text) FOR ORDER BY pg_catalog.float_ops,
+        OPERATOR        3       pg_catalog.~~ (text, text),
+        OPERATOR        4       pg_catalog.~~* (text, text),
+        FUNCTION        8 (text, text)  gtrgm_distance (internal, text, smallint, oid, internal);
+
+-- Add operators that are new in 9.3.
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        5       pg_catalog.~ (text, text),
+        OPERATOR        6       pg_catalog.~* (text, text);
+
+-- Add operators that are new in 9.6 (pg_trgm 1.2).
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        7       %> (text, text),
+        OPERATOR        8       <->> (text, text) FOR ORDER BY pg_catalog.float_ops;
+
+-- support functions for gin
+CREATE FUNCTION gin_extract_value_trgm(text, internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gin_extract_query_trgm(text, internal, int2, internal, internal, internal, internal)
+RETURNS internal
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+CREATE FUNCTION gin_trgm_consistent(internal, int2, text, int4, internal, internal, internal, internal)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+-- create the operator class for gin
+CREATE OPERATOR CLASS gin_trgm_ops
+FOR TYPE text USING gin
+AS
+        OPERATOR        1       % (text, text),
+        FUNCTION        1       btint4cmp (int4, int4),
+        FUNCTION        2       gin_extract_value_trgm (text, internal),
+        FUNCTION        3       gin_extract_query_trgm (text, internal, int2, internal, internal, internal, internal),
+        FUNCTION        4       gin_trgm_consistent (internal, int2, text, int4, internal, internal, internal, internal),
+        STORAGE         int4;
+
+-- Add operators that are new in 9.1.
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        3       pg_catalog.~~ (text, text),
+        OPERATOR        4       pg_catalog.~~* (text, text);
+
+-- Add operators that are new in 9.3.
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        5       pg_catalog.~ (text, text),
+        OPERATOR        6       pg_catalog.~* (text, text);
+
+-- Add functions that are new in 9.6 (pg_trgm 1.2).
+
+CREATE FUNCTION gin_trgm_triconsistent(internal, int2, text, int4, internal, internal, internal)
+RETURNS "char"
+AS '$libdir/pg_trgm'
+LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        7       %> (text, text),
+        FUNCTION        6      (text,text) gin_trgm_triconsistent (internal, int2, text, int4, internal, internal, internal);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|140|252;CREATE FUNCTION|278|381;CREATE FUNCTION|384|492;CREATE FUNCTION|495|610;CREATE FUNCTION|613|726;CREATE OPERATOR|788|974;CREATE FUNCTION|977|1097;CREATE FUNCTION|1100|1218;CREATE FUNCTION|1285|1414;CREATE OPERATOR|1481|1674;CREATE OPERATOR|1677|1881;CREATE FUNCTION|1884|2004;CREATE OPERATOR|2007|2143;CREATE FUNCTION|2146|2274;CREATE FUNCTION|2277|2416;CREATE OPERATOR|2419|2565;CREATE OPERATOR|2568|2725;CREATE FUNCTION|2740|2850;CREATE FUNCTION|2853|2964;CREATE TYPE|2967|3070;CREATE FUNCTION|3103|3248;CREATE FUNCTION|3251|3396;CREATE FUNCTION|3399|3519;CREATE FUNCTION|3522|3644;CREATE FUNCTION|3647|3784;CREATE FUNCTION|3787|3918;CREATE FUNCTION|3921|4045;CREATE FUNCTION|4048|4178;CREATE OPERATOR CLASS|4219|4855;ALTER OPERATOR FAMILY|5126|5478;ALTER OPERATOR FAMILY|5520|5688;ALTER OPERATOR FAMILY|5744|5927;CREATE FUNCTION|5959|6093;CREATE FUNCTION|6096|6276;CREATE FUNCTION|6279|6458;CREATE OPERATOR CLASS|6498|7006;ALTER OPERATOR FAMILY|7048|7216;ALTER OPERATOR FAMILY|7258|7424;CREATE FUNCTION|7480|7654;ALTER OPERATOR FAMILY|7657|7879
+~lex 5d79f898ac3e9dc5
+@41aa46f93658d401 sql 1969 nested:3
+/* contrib/pg_trgm/pg_trgm--1.3--1.4.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION strict_word_similarity(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION strict_word_similarity_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE FUNCTION strict_word_similarity_commutator_op(text,text)
+RETURNS bool
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT STABLE PARALLEL SAFE;  -- stable because depends on pg_trgm.word_similarity_threshold
+
+CREATE OPERATOR <<% (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = strict_word_similarity_op,
+        COMMUTATOR = '%>>',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE OPERATOR %>> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = strict_word_similarity_commutator_op,
+        COMMUTATOR = '<<%',
+        RESTRICT = contsel,
+        JOIN = contjoinsel
+);
+
+CREATE FUNCTION strict_word_similarity_dist_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION strict_word_similarity_dist_commutator_op(text,text)
+RETURNS float4
+AS '$libdir/pg_trgm'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR <<<-> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = strict_word_similarity_dist_op,
+        COMMUTATOR = '<->>>'
+);
+
+CREATE OPERATOR <->>> (
+        LEFTARG = text,
+        RIGHTARG = text,
+        PROCEDURE = strict_word_similarity_dist_commutator_op,
+        COMMUTATOR = '<<<->'
+);
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        9       %>> (text, text),
+        OPERATOR        10       <->>> (text, text) FOR ORDER BY pg_catalog.float_ops;
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        9       %>> (text, text);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|121|248;CREATE FUNCTION|251|376;CREATE FUNCTION|443|579;CREATE OPERATOR|646|848;CREATE OPERATOR|851|1064;CREATE FUNCTION|1067|1202;CREATE FUNCTION|1205|1351;CREATE OPERATOR|1354|1509;CREATE OPERATOR|1512|1678;ALTER OPERATOR FAMILY|1681|1867;ALTER OPERATOR FAMILY|1870|1967
+~lex a5735139cfd9bc39
+@12face6808e9261d sql 782 nested:4
+/* contrib/pg_trgm/pg_trgm--1.4--1.5.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION gtrgm_options(internal)
+RETURNS void
+AS '$libdir/pg_trgm', 'gtrgm_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist
+ADD FUNCTION 10 (text) gtrgm_options (internal);
+
+ALTER OPERATOR % (text, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <% (text, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR %> (text, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <<% (text, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR %>> (text, text)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|121|246;ALTER OPERATOR FAMILY|249|343;ALTER OPERATOR|346|430;ALTER OPERATOR|432|517;ALTER OPERATOR|519|604;ALTER OPERATOR|606|692;ALTER OPERATOR|694|780
+~lex 23275094e6710310
+@6ed7e014a4e227a4 sql 342 nested:5
+/* contrib/pg_trgm/pg_trgm--1.5--1.6.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+ALTER OPERATOR FAMILY gin_trgm_ops USING gin ADD
+        OPERATOR        11       pg_catalog.= (text, text);
+
+ALTER OPERATOR FAMILY gist_trgm_ops USING gist ADD
+        OPERATOR        11       pg_catalog.= (text, text);
+
+=ok
+~by pg
+~stmts ALTER OPERATOR FAMILY|121|228;ALTER OPERATOR FAMILY|231|340
+~lex eb4e373841eaafb5
+@92d652c3ca41cdc7 sql 21 top:8
+select show_trgm('');
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex b5092cc317194ac0
+@027b84d6537b36ca sql 29 top:9
+select show_trgm('(*&^$@%@');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f03ab06bfb49541b
+@8a09a76aed102857 sql 26 top:10
+select show_trgm('a b c');
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex b835bb56c9a2fe9b
+@444824ef5272ec43 sql 28 top:11
+select show_trgm(' a b c ');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex e0a2d588ff041685
+@e4101443bf5ba84c sql 29 top:12
+select show_trgm('aA bB cC');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 38bb1cd5d53a500d
+@026c717a348c16da sql 31 top:13
+select show_trgm(' aA bB cC ');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex a2dd89fb0969e20e
+@a5dffc0b94c66db0 sql 30 top:14
+select show_trgm('a b C0*%^');
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex f09e6eaa104d38b2
+@ca6325cd1deb7c53 sql 33 top:15
+select similarity('wow','WOWa ');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 416f9a367fdcf65b
+@a15aa8479f018a59 sql 33 top:16
+select similarity('wow',' WOW ');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8d61fcf066c6749c
+@aacc3ce694049757 sql 36 top:17
+select similarity('---', '####---');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 3b9a0a7e61d1bc1d
+@2b03eb5e632a589b sql 43 top:18
+CREATE TABLE test_trgm(t text COLLATE "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex dc74ac9550081d5e
+@d52c770b6c370d0c sql 27 top:19
+COPY  test_trgm FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|27
+~lex cc088ebf839723ae
+@cdf824e4bdba8998 sql 104 top:20
+select t,similarity(t,'qwertyu0988') as sml from test_trgm where t % 'qwertyu0988' order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 1e690e1b946609ae
+@ce94c01e8e3cef2f sql 104 top:21
+select t,similarity(t,'gwertyu0988') as sml from test_trgm where t % 'gwertyu0988' order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 4ca9fe48d1a63687
+@8c18ac38c68789c3 sql 104 top:22
+select t,similarity(t,'gwertyu1988') as sml from test_trgm where t % 'gwertyu1988' order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 7a5d222aaadfad51
+@8dc96e4224955648 sql 90 top:23
+select t <-> 'q0987wertyu0988', t from test_trgm order by t <-> 'q0987wertyu0988' limit 2;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex ac1feab3f3f04147
+@83d3c29381e59eac sql 68 top:24
+select count(*) from test_trgm where t ~ '[qwerty]{2}-?[qwerty]{2}';
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 3c5b89a828b374a1
+@d1f773bda080c95d sql 64 top:25
+create index trgm_idx on test_trgm using gist (t gist_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex eede079017337262
+@450b0f97f8e2ccc5 sql 110 top:30
+explain (costs off)
+select t <-> 'q0987wertyu0988', t from test_trgm order by t <-> 'q0987wertyu0988' limit 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 2dcb762580c0bfba
+@44c945ecadb7f05e sql 20 top:33
+drop index trgm_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|19
+~lex b7a6c5c04e103056
+@0308e8bbaba99b32 sql 74 top:34
+create index trgm_idx on test_trgm using gist (t gist_trgm_ops(siglen=0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|73
+~lex f512c6d49842ee8c
+@03971517fe5312da sql 77 top:35
+create index trgm_idx on test_trgm using gist (t gist_trgm_ops(siglen=2025));
+=ok
+~by pg
+~stmts CREATE INDEX|0|76
+~lex a6d6b4a2488953db
+@2dd4c98a05a94c6c sql 77 top:36
+create index trgm_idx on test_trgm using gist (t gist_trgm_ops(siglen=2024));
+=ok
+~by pg
+~stmts CREATE INDEX|0|76
+~lex 37839083c9b1840a
+@91255142ff51f861 sql 55 top:38
+alter table test_trgm alter column t type varchar(768);
+=ok
+~by pg
+~stmts ALTER TABLE|0|54
+~lex deb414aaf4d65428
+@581bdd2f48b4a95a sql 86 nested:39
+CREATE INDEX trgm_idx ON public.test_trgm USING gist (t gist_trgm_ops (siglen='2024'))
+=ok
+~by pg
+~stmts CREATE INDEX|0|86
+~lex 6389b6956bf5dada
+@e7a4aaca701b6b2f sql 47 top:40
+alter table test_trgm alter column t type text;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 4da803dbf92bc9c9
+@8e891b563903f750 sql 62 top:49
+create index trgm_idx on test_trgm using gin (t gin_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex 102a0c8620cd143a
+@e9e46ce56530f01b sql 93 top:55
+explain (costs off)
+select count(*) from test_trgm where t like '%99%' and t like '%qwerty%';
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex 7ddc9f4ad90dbfa6
+@95ad78fadf571248 sql 73 top:56
+select count(*) from test_trgm where t like '%99%' and t like '%qwerty%';
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 7107741b22fbb70b
+@86e39343b10c71ba sql 89 top:57
+explain (costs off)
+select count(*) from test_trgm where t like '%99%' and t like '%qw%';
+=ok
+~by pg
+~stmts EXPLAIN|0|88
+~lex f8deaccfc563f3c3
+@a26d843350960d24 sql 69 top:58
+select count(*) from test_trgm where t like '%99%' and t like '%qw%';
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 442b70123129da59
+@b7b53ae219e4279a sql 85 top:59
+explain (costs off)
+select count(*) from test_trgm where t %> '' and t %> '%qwerty%';
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 492af230d41bea2e
+@849c9d9f82749de7 sql 65 top:60
+select count(*) from test_trgm where t %> '' and t %> '%qwerty%';
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4f629fcdae2d70a9
+@ff38f115a78d833e sql 50 top:61
+create temp table t_test_trgm(t text COLLATE "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex a168979068627f9f
+@99d83239c6b4b589 sql 66 top:62
+create index t_trgm_idx on t_test_trgm using gin (t gin_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|65
+~lex 76ad988278e2a3c1
+@f953cf6d29622192 sql 58 top:63
+insert into t_test_trgm values ('qwerty99'), ('qwerty01');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex d8021f18908f192c
+@35592b22baf52705 sql 95 top:64
+explain (costs off)
+select count(*) from t_test_trgm where t like '%99%' and t like '%qwerty%';
+=ok
+~by pg
+~stmts EXPLAIN|0|94
+~lex 23fe82084a22a31e
+@64cc63238626009f sql 75 top:65
+select count(*) from t_test_trgm where t like '%99%' and t like '%qwerty%';
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 4cee47b94e523a6a
+@bf7c6647cc9701a0 sql 91 top:66
+explain (costs off)
+select count(*) from t_test_trgm where t like '%99%' and t like '%qw%';
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 3a617518e1d141f8
+@7402a538b79de931 sql 71 top:67
+select count(*) from t_test_trgm where t like '%99%' and t like '%qw%';
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex d189b74167d80b48
+@b62495540a281f9a sql 87 top:68
+explain (costs off)
+select count(*) from t_test_trgm where t %> '' and t %> '%qwerty%';
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 88cb41d448d98e23
+@96fdf75bd2d453ca sql 67 top:69
+select count(*) from t_test_trgm where t %> '' and t %> '%qwerty%';
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 02d6bd7ab4c241f0
+@1d18f9af06c2b7bb sql 22 top:71
+set enable_seqscan=on;
+=ok
+~by pg
+~stmts SET|0|21
+~lex f243da1d9a9d4286
+@f9a6c050ee34cac6 sql 39 top:79
+create table test2(t text COLLATE "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 1435c9311d23874a
+@18775991eb388609 sql 36 top:80
+insert into test2 values ('abcdef');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 7e5813bfcccde09b
+@2b185a134734b558 sql 35 top:81
+insert into test2 values ('quark');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex d5762f5a087c06f8
+@c94f7592a9ad5003 sql 41 top:82
+insert into test2 values ('  z foo bar');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex ecf2bb0522489762
+@5163413083d72ed0 sql 39 top:83
+insert into test2 values ('/123/-45/');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex f74c42e5b18142b0
+@8ebcce005168946b sql 36 top:84
+insert into test2 values ('line 1');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex a04bf5ea9eb9d394
+@df62eaf392bae5ec sql 37 top:85
+insert into test2 values ('%line 2');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 25972a1105758eaf
+@ffdaf9e37f130d18 sql 37 top:86
+insert into test2 values ('line 3%');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex b23518db145ede0a
+@0dd22dbaedf47311 sql 38 top:87
+insert into test2 values ('%line 4%');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 3f734df907510feb
+@141bff90d0bf7862 sql 39 top:88
+insert into test2 values ('%li%ne 5%');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 8273e214be6106bb
+@d9481c3ccf3c6625 sql 36 top:89
+insert into test2 values ('li_e 6');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 4cfbd4ff9ebc15d5
+@29ea1e0e7f693307 sql 63 top:90
+create index test2_idx_gin on test2 using gin (t gin_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex 7a28ccbc3bad7b55
+@17b4dfe6b91412bf sql 63 top:92
+explain (costs off)
+  select * from test2 where t like '%BCD%';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex aedf366f0e6e4e6e
+@1633f3ed9e90a1f6 sql 64 top:93
+explain (costs off)
+  select * from test2 where t ilike '%BCD%';
+=ok
+~by pg
+~stmts EXPLAIN|0|63
+~lex 4a68db52023c96b2
+@328d3819c6a60308 sql 41 top:94
+select * from test2 where t like '%BCD%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 897456d4c7259b28
+@928cdf9099f37a2e sql 41 top:95
+select * from test2 where t like '%bcd%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex e51a83a59d933d06
+@2dd29e1de7e39271 sql 44 top:96
+select * from test2 where t like E'%\\bcd%';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 4304bf15ebfa52f7
+@2e9be4cced98c415 sql 42 top:97
+select * from test2 where t ilike '%BCD%';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f6ad722e01b2e0a2
+@61fd45f1863c8ddf sql 41 top:98
+select * from test2 where t ilike 'qua%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex f71d88fcc6b4b532
+@1f0b541ebf8021c5 sql 47 top:99
+select * from test2 where t like '%z foo bar%';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex c3cdee8d379e8405
+@1c5ff72dd653cfb9 sql 44 top:100
+select * from test2 where t like '  z foo%';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 778fdf7188ef5118
+@872ca77de0427bdb sql 63 top:101
+explain (costs off)
+  select * from test2 where t ~ '[abc]{3}';
+=ok
+~by pg
+~stmts EXPLAIN|0|62
+~lex dc188e7bfeee075b
+@fc6bbbdf617d5ebd sql 59 top:102
+explain (costs off)
+  select * from test2 where t ~* 'DEF';
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 3c6c2e280633cc7d
+@65476c269b705058 sql 41 top:103
+select * from test2 where t ~ '[abc]{3}';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 3a18208c6a70de5e
+@56961b22f9b137e3 sql 40 top:104
+select * from test2 where t ~ 'a[bc]+d';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d6da322c74da22c8
+@73089df880ddfb52 sql 40 top:105
+select * from test2 where t ~ '(abc)*$';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 93f1f72c0f5d4506
+@458bd885f2ab4391 sql 37 top:106
+select * from test2 where t ~* 'DEF';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex f9a6abf93c2d8031
+@62b281ce2d16f517 sql 36 top:107
+select * from test2 where t ~ 'dEf';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 25365c2405053ab5
+@cde785b2174cf0e3 sql 36 top:108
+select * from test2 where t ~* '^q';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 06823ea8e28b5933
+@c065e4a5b0e2262b sql 50 top:109
+select * from test2 where t ~* '[abc]{3}[def]{3}';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5193b33b9f8396a9
+@cf37887dc1282892 sql 44 top:110
+select * from test2 where t ~* 'ab[a-z]{3}';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 27520c03f6b8ff64
+@ef14cf247fdc6230 sql 42 top:111
+select * from test2 where t ~* '(^| )qua';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b4b5173307e14cfe
+@e1472f172ac7497e sql 39 top:112
+select * from test2 where t ~ 'q.*rk$';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex bb99eb594148333d
+@823f6897e3491971 sql 34 top:113
+select * from test2 where t ~ 'q';
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex d4eb2e5c16b11a12
+@5d0807229680f973 sql 41 top:114
+select * from test2 where t ~ '[a-z]{3}';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex fa57c222df3c33da
+@87411bab00fbb3c4 sql 57 top:115
+select * from test2 where t ~* '(a{10}|b{10}|c{10}){10}';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4be109c716a1e22e
+@4a73e0fdf0aeabdd sql 42 top:116
+select * from test2 where t ~ 'z foo bar';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex c0a564e571689376
+@7b0b32cd5bca6031 sql 43 top:117
+select * from test2 where t ~ ' z foo bar';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9d53931ff0f42252
+@73fb4f2b5e4522fb sql 44 top:118
+select * from test2 where t ~ '  z foo bar';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 9d56865dcdaf7204
+@c27f9fe7b3db6113 sql 40 top:119
+select * from test2 where t ~ '  z foo';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex e9373b2f82194b71
+@6082fa39cf0b2d69 sql 43 top:120
+select * from test2 where t ~ 'qua(?!foo)';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 5d089416c365c322
+@d5a2d16710e04aa7 sql 41 top:121
+select * from test2 where t ~ '/\d+/-\d';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex dbd25d995cc8287d
+@5a3938c15736a9d8 sql 61 top:122
+explain (costs off)
+  select * from test2 where t = 'abcdef';
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 8f0164134dfb5fda
+@abae6211bf8896c7 sql 39 top:123
+select * from test2 where t = 'abcdef';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3f2ae9b727bb264a
+@044fae2cd53ae450 sql 61 top:124
+explain (costs off)
+  select * from test2 where t = '%line%';
+=ok
+~by pg
+~stmts EXPLAIN|0|60
+~lex 0f8082c0b433b55c
+@b46f42b9e7f694ec sql 39 top:125
+select * from test2 where t = '%line%';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 86e7da6d3ab741c8
+@52dc4eb2fc4dd81a sql 39 top:126
+select * from test2 where t = 'li_e 1';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 0fd0585494610ff1
+@ebfbbfd8a22e0e8b sql 40 top:127
+select * from test2 where t = '%line 2';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f4a75d1c72da0369
+@a76fe1c6c8b1e59b sql 40 top:128
+select * from test2 where t = 'line 3%';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 499056ff7d7380ec
+@c71fc13ad42eb942 sql 41 top:129
+select * from test2 where t = '%line 3%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex a4615ba11f29f2ba
+@212fad6ae3e6c4ec sql 41 top:130
+select * from test2 where t = '%line 4%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 8d56d7d1454c94eb
+@0d2a6f7992009446 sql 41 top:131
+select * from test2 where t = '%line 5%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 1d750cf39f9f6c11
+@046befb7b5aa7850 sql 42 top:132
+select * from test2 where t = '%li_ne 5%';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 40f5eaf3ba550a6e
+@98cd99137881fb67 sql 42 top:133
+select * from test2 where t = '%li%ne 5%';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f0cdf1f6eb922155
+@773618ccfe59272f sql 39 top:134
+select * from test2 where t = 'line 6';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 4bbb4d2eba98389a
+@9f181315ce5df58d sql 39 top:135
+select * from test2 where t = 'li_e 6';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex a6d962d5ca018c81
+@5de6dd6757f3213c sql 25 top:136
+drop index test2_idx_gin;
+=ok
+~by pg
+~stmts DROP INDEX|0|24
+~lex 373bdfbc962f73ca
+@7938a37820cf4c3b sql 66 top:137
+create index test2_idx_gist on test2 using gist (t gist_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|65
+~lex c7126676c195595f
+@65ded79b05f6ffb3 sql 42 top:183
+CREATE TEMP TABLE restaurants (city text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 7886def993efdb32
+@6e0b4249c33bd82c sql 71 top:184
+INSERT INTO restaurants SELECT 'Warsaw' FROM generate_series(1, 10000);
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex d0fb358bd2a202bb
+@3de0bd1d9f12226d sql 73 top:185
+INSERT INTO restaurants SELECT 'Szczecin' FROM generate_series(1, 10000);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex f1f0f83d57898f78
+@dd83bf39f5f11d0e sql 59 top:186
+CREATE INDEX ON restaurants USING gist(city gist_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex 1ba0b38de11b11cd
+@9bd2c799b3711550 sql 40 top:187
+SELECT similarity('Szczecin', 'Warsaw');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 09aded14388b598c
+@8dffe027675b4c91 sql 124 top:188
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT city, similarity(city, 'Warsaw'), show_limit()
+  FROM restaurants WHERE city % 'Warsaw';
+=ok
+~by pg
+~stmts EXPLAIN|0|123
+~lex e7c595b870e1b041
+@c79a16849e464e69 sql 22 top:189
+SELECT set_limit(0.3);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 2f5ec4a65b982cd8
+@c3bc860ed8f752ef sql 104 top:190
+SELECT DISTINCT city, similarity(city, 'Warsaw'), show_limit()
+  FROM restaurants WHERE city % 'Warsaw';
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex c3b447dfe610409e
+@fcab0eced85dcf12 sql 22 top:191
+SELECT set_limit(0.5);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 8a91701f4c82a12f

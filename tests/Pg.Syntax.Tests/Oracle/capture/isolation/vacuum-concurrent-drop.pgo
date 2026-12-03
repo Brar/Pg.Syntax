@@ -1,0 +1,82 @@
+#pgo v1 source=capture:isolation/vacuum-concurrent-drop
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@75690aa6f5866332 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176693,176694}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 684159e11cdf31c7
+@acad993e5cac33ef sql 171 control connection top:2
+
+	CREATE TABLE parted (a INT) PARTITION BY LIST (a);
+	CREATE TABLE part1 PARTITION OF parted FOR VALUES IN (1);
+	CREATE TABLE part2 PARTITION OF parted FOR VALUES IN (2);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|51;CREATE TABLE|54|110;CREATE TABLE|113|169
+~lex d7c53c1c1d07b20b
+@eb48a61cd81b0de8 sql 31 control connection top:3
+
+	DROP TABLE IF EXISTS parted;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|29
+~lex d05e4b90869a7e07
+@0ded75fcb5f7fce7 sql 36 s1 top:1
+
+	BEGIN;
+	LOCK part1 IN SHARE MODE;
+
+=ok
+~by pg
+~stmts BEGIN|2|7;LOCK TABLE|10|34
+~lex 6c73261654bf5d31
+@2853dc4a28c5d894 sql 29 s1 top:2
+
+	DROP TABLE part2;
+	COMMIT;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|18;COMMIT|21|27
+~lex 14fa3e452255cc1b
+@3f92f3cdc0bf832e sql 20 s2 top:1
+VACUUM part1, part2;
+=ok
+~by pg
+~stmts VACUUM|0|19
+~lex b52cef166ce7bba9
+@1500143b7a5b6464 sql 14 s2 top:2
+VACUUM parted;
+=ok
+~by pg
+~stmts VACUUM|0|13
+~lex 69748d9081029a28
+@a07890466491cccf sql 21 s2 top:3
+ANALYZE part1, part2;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex a9cedaf442d1bda8
+@7f58157bb109d082 sql 15 s2 top:4
+ANALYZE parted;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex c543a84c35ceaf14
+@3b89cf9e8c611424 sql 28 s2 top:5
+VACUUM ANALYZE part1, part2;
+=ok
+~by pg
+~stmts VACUUM|0|27
+~lex 6511a4e4c4383609
+@8a0810ba2619db4e sql 22 s2 top:6
+VACUUM ANALYZE parted;
+=ok
+~by pg
+~stmts VACUUM|0|21
+~lex 28364c42c9c6afc5

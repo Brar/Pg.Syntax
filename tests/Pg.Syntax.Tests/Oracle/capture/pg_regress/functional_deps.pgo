@@ -1,0 +1,293 @@
+#pgo v1 source=capture:pg_regress/functional_deps
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e51ce206c61ba80d sql 170 top:1
+CREATE TEMP TABLE articles (
+    id int CONSTRAINT articles_pkey PRIMARY KEY,
+    keywords text,
+    title text UNIQUE NOT NULL,
+    body text UNIQUE,
+    created date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|169
+~lex ee37e40a25c83959
+@b042aa20471287f5 sql 144 top:2
+CREATE TEMP TABLE articles_in_category (
+    article_id int,
+    category_id int,
+    changed date,
+    PRIMARY KEY (article_id, category_id)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|143
+~lex 00d6fd0666eda39b
+@78379668b3b50aa9 sql 68 top:3
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY id;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 098a3736c2f4ecdc
+@5eb3c94be2cdcb02 sql 71 top:4
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY title;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 327f7624b898082c
+@4c3511c72026619b sql 70 top:5
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY body;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 006b5c1c32246dad
+@5025b790ce494bf8 sql 74 top:6
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY keywords;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 35bdbf9f1c4b63ac
+@f03621db88392898 sql 183 top:7
+SELECT a.id, a.keywords, a.title, a.body, a.created
+FROM articles AS a, articles_in_category AS aic
+WHERE a.id = aic.article_id AND aic.category_id in (14,62,70,53,138)
+GROUP BY a.id;
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex cba985cf012333e9
+@87f470c058549bab sql 210 top:8
+SELECT a.id, a.keywords, a.title, a.body, a.created
+FROM articles AS a, articles_in_category AS aic
+WHERE a.id = aic.article_id AND aic.category_id in (14,62,70,53,138)
+GROUP BY aic.article_id, aic.category_id;
+=ok
+~by pg
+~stmts SELECT|0|209
+~lex b6636c64438e9a5c
+@579236d88b11137f sql 186 top:9
+SELECT a.id, a.keywords, a.title, a.body, a.created
+FROM articles AS a JOIN articles_in_category AS aic ON a.id = aic.article_id
+WHERE aic.category_id in (14,62,70,53,138)
+GROUP BY a.id;
+=ok
+~by pg
+~stmts SELECT|0|185
+~lex 354798de5db2be41
+@ac3d2b8a62b53c8b sql 213 top:10
+SELECT a.id, a.keywords, a.title, a.body, a.created
+FROM articles AS a JOIN articles_in_category AS aic ON a.id = aic.article_id
+WHERE aic.category_id in (14,62,70,53,138)
+GROUP BY aic.article_id, aic.category_id;
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 2dd9b1343ead331a
+@aeb340c144183567 sql 180 top:11
+SELECT aic.changed
+FROM articles AS a JOIN articles_in_category AS aic ON a.id = aic.article_id
+WHERE aic.category_id in (14,62,70,53,138)
+GROUP BY aic.category_id, aic.article_id;
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex ad6e515cce97ea8d
+@40f4f7df945fab47 sql 163 top:12
+SELECT aic.changed
+FROM articles AS a JOIN articles_in_category AS aic ON a.id = aic.article_id
+WHERE aic.category_id in (14,62,70,53,138)
+GROUP BY aic.article_id;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 8fe75336d3387416
+@1fe686deaa72ad34 sql 70 top:13
+CREATE TEMP TABLE products (product_id int, name text, price numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 390ee09a4ab45ac2
+@d9f34c8f03a326b3 sql 52 top:14
+CREATE TEMP TABLE sales (product_id int, units int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 5bfbcad103b0ac41
+@de64a20ac71c6ad9 sql 159 top:15
+SELECT product_id, p.name, (sum(s.units) * p.price) AS sales
+    FROM products p LEFT JOIN sales s USING (product_id)
+    GROUP BY product_id, p.name, p.price;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 246f8d446a9c5bf9
+@2e8bddbfbb31fe9c sql 142 top:16
+SELECT product_id, p.name, (sum(s.units) * p.price) AS sales
+    FROM products p LEFT JOIN sales s USING (product_id)
+    GROUP BY product_id;
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 60d849a6a4998232
+@31bd57a79d4aca44 sql 50 top:17
+ALTER TABLE products ADD PRIMARY KEY (product_id);
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex be6aa323afe5e0b5
+@0825eb40f4bf28e9 sql 327 top:19
+CREATE TEMP TABLE node (
+    nid SERIAL,
+    vid integer NOT NULL default '0',
+    type varchar(32) NOT NULL default '',
+    title varchar(128) NOT NULL default '',
+    uid integer NOT NULL default '0',
+    status integer NOT NULL default '1',
+    created integer NOT NULL default '0',
+    -- snip
+    PRIMARY KEY (nid, vid)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|326
+~lex b19b0a9a792d213b
+@a21c2398a1da3566 sql 203 top:20
+CREATE TEMP TABLE users (
+    uid integer NOT NULL default '0',
+    name varchar(60) NOT NULL default '',
+    pass varchar(32) NOT NULL default '',
+    -- snip
+    PRIMARY KEY (uid),
+    UNIQUE (name)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|202
+~lex c9a227b84e4d4ba7
+@8ab95f7341dd5ce5 sql 131 top:21
+SELECT u.uid, u.name FROM node n
+INNER JOIN users u ON u.uid = n.uid
+WHERE n.type = 'blog' AND n.status = 1
+GROUP BY u.uid, u.name;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex d43165fbcb072aa7
+@30010fdd7d113ed3 sql 123 top:22
+SELECT u.uid, u.name FROM node n
+INNER JOIN users u ON u.uid = n.uid
+WHERE n.type = 'blog' AND n.status = 1
+GROUP BY u.uid;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 481d4eb6bcfc6241
+@1b55702d4d4e8f37 sql 95 top:23
+CREATE TEMP VIEW fdv1 AS
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY body;
+=ok
+~by pg
+~stmts CREATE VIEW|0|94
+~lex b972751a5f63a22d
+@b0e56bac7b8c973e sql 93 top:24
+CREATE TEMP VIEW fdv1 AS
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY id;
+=ok
+~by pg
+~stmts CREATE VIEW|0|92
+~lex b9f866294018b3ff
+@38388d2371bc7c67 sql 60 top:25
+ALTER TABLE articles DROP CONSTRAINT articles_pkey RESTRICT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex 7e06ce5a06e2642f
+@831ea8c2eb6a7fff sql 15 top:26
+DROP VIEW fdv1;
+=ok
+~by pg
+~stmts DROP VIEW|0|14
+~lex 146cccdf14f94f2b
+@80a2704840cddf3c sql 255 top:27
+CREATE TEMP VIEW fdv2 AS
+SELECT a.id, a.keywords, a.title, aic.category_id, aic.changed
+FROM articles AS a JOIN articles_in_category AS aic ON a.id = aic.article_id
+WHERE aic.category_id in (14,62,70,53,138)
+GROUP BY a.id, aic.category_id, aic.article_id;
+=ok
+~by pg
+~stmts CREATE VIEW|0|254
+~lex 939a9ac5f85201cb
+@e97cc601e4f7f95f sql 84 top:29
+ALTER TABLE articles_in_category DROP CONSTRAINT articles_in_category_pkey RESTRICT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|83
+~lex 72b47aa081aff6a4
+@46fe700afbafa101 sql 15 top:30
+DROP VIEW fdv2;
+=ok
+~by pg
+~stmts DROP VIEW|0|14
+~lex a65296ca3ceb25b5
+@f509bff5b9edea4b sql 167 top:31
+CREATE TEMP VIEW fdv3 AS
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY id
+UNION
+SELECT id, keywords, title, body, created
+FROM articles
+GROUP BY id;
+=ok
+~by pg
+~stmts CREATE VIEW|0|166
+~lex e163930acf134b7d
+@b5bbd6280c99abd5 sql 15 top:33
+DROP VIEW fdv3;
+=ok
+~by pg
+~stmts DROP VIEW|0|14
+~lex d7a8951d00ad6885
+@a8b3e620111fb7bd sql 104 top:34
+CREATE TEMP VIEW fdv4 AS
+SELECT * FROM articles WHERE title IN (SELECT title FROM articles GROUP BY id);
+=ok
+~by pg
+~stmts CREATE VIEW|0|103
+~lex 006641fb02e75ba8
+@579378fb5325056a sql 15 top:36
+DROP VIEW fdv4;
+=ok
+~by pg
+~stmts DROP VIEW|0|14
+~lex 2dc2c0b729a0150a
+@c162e35bfa8a31fb sql 89 top:37
+PREPARE foo AS
+  SELECT id, keywords, title, body, created
+  FROM articles
+  GROUP BY id;
+=ok
+~by pg
+~stmts PREPARE|0|88
+~lex 2a4d9e7a5e33e24f
+@c0e639cc52a05b75 sql 12 top:38
+EXECUTE foo;
+=ok
+~by pg
+~stmts EXECUTE|0|11
+~lex cd87c16c39c0bf59

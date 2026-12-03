@@ -1,0 +1,1438 @@
+#pgo v1 source=capture:pg_regress/test_predtest
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5e5aad3e09c15caa sql 31 top:1
+CREATE EXTENSION test_predtest;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex e450de9b578adbe6
+@739f59392e603a5d sql 430 nested:2
+/* src/test/modules/test_predtest/test_predtest--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION test_predtest(query text,
+  OUT strong_implied_by bool,
+  OUT weak_implied_by bool,
+  OUT strong_refuted_by bool,
+  OUT weak_refuted_by bool,
+  OUT s_i_holds bool,
+  OUT w_i_holds bool,
+  OUT s_r_holds bool,
+  OUT w_r_holds bool)
+STRICT
+AS '$libdir/test_predtest' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|138|428
+~lex 8a9b011f77f6079c
+@749b295971760b4d sql 345 top:3
+create table booleans as
+select
+  case i%3 when 0 then true when 1 then false else null end as x,
+  case (i/3)%3 when 0 then true when 1 then false else null end as y,
+  case (i/9)%3 when 0 then true when 1 then false else null end as z,
+  case (i/27)%3 when 0 then true when 1 then false else null end as w
+from generate_series(0, 3*3*3*3-1) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|344
+~lex a45f0a19c4161b41
+@ac0cb7e7b77c1c31 sql 176 top:4
+create table integers as
+select
+  case i%11 when 10 then null else i%11 end as x,
+  case (i/11)%11 when 10 then null else (i/11)%11 end as y
+from generate_series(0, 11*11-1) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|175
+~lex 9f2f5c2998782fe5
+@5a624ca759548fb2 sql 112 top:5
+create function strictf(bool, bool) returns bool
+language plpgsql as $$begin return $1 and not $2; end$$ strict;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|111
+~lex 533d67ef78b5a7a7
+@15890e7f33c89404 expr 13 nested:6
+$1 and not $2
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex f0bed02310588b03
+@3507255b643a26df sql 102 top:7
+create function opaque_array(int[]) returns int[]
+language plpgsql as $$begin return $1; end$$ strict;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|101
+~lex 0af2751fda520792
+@bb8e5d9f83bfa67a sql 61 top:8
+select * from test_predtest($$
+select x, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 1a53243519bad41e
+@0b8c0d91e9c183dc sql 27 nested:9
+
+select x, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|27
+~lex 75d541f59fa6c4ea
+@408f3fdf60a7af28 sql 65 top:10
+select * from test_predtest($$
+select x, not x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b514a16c16738d8b
+@1f15240f279de7b0 sql 31 nested:11
+
+select x, not x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|31
+~lex c078aa975d0c887e
+@c905f7a00cb3bda5 sql 65 top:12
+select * from test_predtest($$
+select not x, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 6e6f5e8b8ed1e3b4
+@3d5152c2489c5c71 sql 31 nested:13
+
+select not x, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|31
+~lex 23f7d985e4549904
+@945830407f43fe72 sql 69 top:14
+select * from test_predtest($$
+select not x, not x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f450b732bffecbb6
+@c3d6e8f1ad644a0e sql 35 nested:15
+
+select not x, not x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|35
+~lex bd4334616d969a68
+@f21c149d87552bd5 sql 73 top:16
+select * from test_predtest($$
+select x is not null, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 434ee54968f991bb
+@d1545b3ac85a26d0 sql 39 nested:17
+
+select x is not null, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex efe12b66ff822523
+@b1275080beca41e5 sql 81 top:18
+select * from test_predtest($$
+select x is not null, x is null
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 64cedfa72b3789bf
+@a048bf9db05cff9d sql 47 nested:19
+
+select x is not null, x is null
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|47
+~lex 30c8d2064ec33bfa
+@660f50f7bc89ea6f sql 81 top:20
+select * from test_predtest($$
+select x is null, x is not null
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 5ef817d46fcbbfc2
+@21b39c85c7dd81da sql 47 nested:21
+
+select x is null, x is not null
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|47
+~lex 30b9d9172cc6d0b8
+@b1b3b1aa9128fdf0 sql 73 top:22
+select * from test_predtest($$
+select x is not true, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 3bb6ddd940cf7bb0
+@5d70b77ffc79ddfc sql 39 nested:23
+
+select x is not true, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex aff74165d4b4ebfb
+@2250f53d7854b080 sql 73 top:24
+select * from test_predtest($$
+select x, x is not true
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 65d852f63244861f
+@3746f2456c952207 sql 39 nested:25
+
+select x, x is not true
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex d38faf107fdf8334
+@027522fd8d1c047e sql 70 top:26
+select * from test_predtest($$
+select x is false, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 6850ebc3d7fcf714
+@e8eecfbac1cf6f8f sql 36 nested:27
+
+select x is false, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex d55b54093afc82a4
+@6ddf8176226402bc sql 70 top:28
+select * from test_predtest($$
+select x, x is false
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex df86439c295da533
+@4ff6fbe01e525d41 sql 36 nested:29
+
+select x, x is false
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex fae0f0b560ba37f6
+@641356ad8470ceef sql 72 top:30
+select * from test_predtest($$
+select x is unknown, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex bfb4470d7a1102b7
+@9f454e0cfe2ff2e6 sql 38 nested:31
+
+select x is unknown, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|38
+~lex 6fbb12f2d1aff09e
+@116de43727e13664 sql 72 top:32
+select * from test_predtest($$
+select x, x is unknown
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 43f1f782e294dc7e
+@88b0adcb4bee2c20 sql 38 nested:33
+
+select x, x is unknown
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|38
+~lex 2987302368c12ab4
+@0e801b7ea7bce748 sql 69 top:34
+select * from test_predtest($$
+select x is null, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 32326590f18cc2eb
+@f6c2621195f21034 sql 35 nested:35
+
+select x is null, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|35
+~lex 8b97390f6bfb2357
+@b66343c8bfe4cfb9 sql 69 top:36
+select * from test_predtest($$
+select x, x is null
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 32433394346f6dc4
+@09b641f6ce31321a sql 35 nested:37
+
+select x, x is null
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|35
+~lex f5e162682e516a6c
+@7abc02a53ff75f1f sql 80 top:38
+select * from test_predtest($$
+select strictf(x,y), x is null
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 0aebc70c4abf0fb5
+@ef2c42bd04951426 sql 46 nested:39
+
+select strictf(x,y), x is null
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|46
+~lex a1d3c78584135533
+@12b0363b454d208f sql 87 top:41
+select * from test_predtest($$
+select (x is not null) is not true, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 7847ca60e3928d02
+@830a81e059f0194c sql 53 nested:42
+
+select (x is not null) is not true, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|53
+~lex 5c8b3ea208dd257a
+@920b1837c8eb5c32 sql 95 top:43
+select * from test_predtest($$
+select strictf(x,y), (x is not null) is false
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 9998c6ff4b25637e
+@5c21c94223f88ec9 sql 61 nested:44
+
+select strictf(x,y), (x is not null) is false
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|61
+~lex 33b06ebb21cbd449
+@2652e964842004bd sql 80 top:45
+select * from test_predtest($$
+select x > y, (y < x) is false
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex b2a7581be859bda3
+@b485195dcb22cb87 sql 46 nested:46
+
+select x > y, (y < x) is false
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|46
+~lex 6806f1ee818ac320
+@6e68acac2936540b sql 67 top:47
+select * from test_predtest($$
+select x, x and y
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 533e10b271edc729
+@73248e61b8534cb9 sql 33 nested:48
+
+select x, x and y
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|33
+~lex 75bcb648be41d2fa
+@70813c222f55a87d sql 71 top:49
+select * from test_predtest($$
+select not x, x and y
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 586b92cdca897452
+@bdf48592fd950c5e sql 37 nested:50
+
+select not x, x and y
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 1b4881d7563a1048
+@f79c23666ac39d67 sql 71 top:51
+select * from test_predtest($$
+select x, not x and y
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 30b99ec7490a83f7
+@73b50363316df2d4 sql 37 nested:52
+
+select x, not x and y
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 2eec6048e07389b0
+@44b50f720c6d71f0 sql 66 top:53
+select * from test_predtest($$
+select x or y, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a942f14d7f25a466
+@4920a882f66b5de2 sql 32 nested:54
+
+select x or y, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|32
+~lex 364e82da2ec1085e
+@2b080b2b9ca53d46 sql 67 top:55
+select * from test_predtest($$
+select x and y, x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex fc8cd0277e0b4330
+@abdb0db0d19c8b4f sql 33 nested:56
+
+select x and y, x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|33
+~lex 9701090b0af96c30
+@5665f776adae7291 sql 71 top:57
+select * from test_predtest($$
+select x and y, not x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 3e81484998bb6d77
+@a10cf9244df459e4 sql 37 nested:58
+
+select x and y, not x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 8f1ead92fa9e7c2e
+@6548ea2fd3929102 sql 73 top:59
+select * from test_predtest($$
+select x and y, y and x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex a5f73debd4e2eae3
+@29e2420faf8c97cf sql 39 nested:60
+
+select x and y, y and x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex 9e681d3312f104ff
+@d9e4f7da2099f4d5 sql 71 top:61
+select * from test_predtest($$
+select not y, y and x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 142d091fca3fcb4d
+@38e53e040c86bd7b sql 37 nested:62
+
+select not y, y and x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 672915332a4844d4
+@99de499292db03af sql 71 top:63
+select * from test_predtest($$
+select x or y, y or x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ae45f4c7325221d4
+@5dbd9c381ba13d58 sql 37 nested:64
+
+select x or y, y or x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 3e8a947f471f6587
+@f9f0db86a6c01218 sql 76 top:65
+select * from test_predtest($$
+select x or y or z, x or z
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 1417d49248f3e1e5
+@b7643e82abc954bc sql 42 nested:66
+
+select x or y or z, x or z
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|42
+~lex ea4ab8b3eb2795fb
+@a77531e4f9b106e6 sql 79 top:67
+select * from test_predtest($$
+select x and z, x and y and z
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 2fb6816a40c04829
+@636faa0fe1e8a60b sql 45 nested:68
+
+select x and z, x and y and z
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|45
+~lex 7fa6f37254aa437e
+@9ac8ff00494e57d7 sql 71 top:69
+select * from test_predtest($$
+select z or w, x or y
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ee81468e013ad95a
+@40a706572f3778e5 sql 37 nested:70
+
+select z or w, x or y
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex bf212c17128940ed
+@fc6885e853dd3dee sql 72 top:71
+select * from test_predtest($$
+select z and w, x or y
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex da995cc80cc619e6
+@c8524283106c0c78 sql 38 nested:72
+
+select z and w, x or y
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|38
+~lex 8a32a0f9cec84cb4
+@dd50c9882c1f4a5c sql 82 top:73
+select * from test_predtest($$
+select x, (x and y) or (x and z)
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex c58f45e2da1e07d8
+@6f514467f2955fde sql 48 nested:74
+
+select x, (x and y) or (x and z)
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|48
+~lex bcb3843a91eb2a52
+@975d80375a41c61b sql 80 top:75
+select * from test_predtest($$
+select (x and y) or z, y and x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex f704c2b864de2c84
+@16372db8886a64b4 sql 46 nested:76
+
+select (x and y) or z, y and x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|46
+~lex 0f46f11b1416da24
+@729bcae886692056 sql 88 top:77
+select * from test_predtest($$
+select (not x or not y) and z, y and x
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex ed46b9b5b74748dd
+@360628cc48fd3c3d sql 54 nested:78
+
+select (not x or not y) and z, y and x
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|54
+~lex 4aecc863f435484d
+@f67f5b2352b588e3 sql 79 top:79
+select * from test_predtest($$
+select y or x, (x or y) and z
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 9f94a754e3b83284
+@5252b14f803654c6 sql 45 nested:80
+
+select y or x, (x or y) and z
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|45
+~lex d26d31dcb9ccfaa9
+@cf834e077202ab82 sql 88 top:81
+select * from test_predtest($$
+select not x and not y, (x or y) and z
+from booleans
+$$);
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 8a42ec41be053617
+@b272cbd8e6fd37c2 sql 54 nested:82
+
+select not x and not y, (x or y) and z
+from booleans
+
+=ok
+~by pg
+~stmts SELECT|1|54
+~lex 5c3bd91f481c7236
+@36276f643c5e90c1 sql 70 top:83
+select * from test_predtest($$
+select x <= y, x < y
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex c13088c7197cb7bf
+@3622a3c045416aa7 sql 36 nested:84
+
+select x <= y, x < y
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex 64633dd12c93564f
+@c8df6f4c99d8c060 sql 70 top:85
+select * from test_predtest($$
+select x <= y, x > y
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex e1c71cc8d2a72527
+@0221cdc9cb1cbe66 sql 36 nested:86
+
+select x <= y, x > y
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex db1bd392b3ba21d5
+@425e4c32da2643b5 sql 71 top:87
+select * from test_predtest($$
+select x <= y, y >= x
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 141cda6ba42ba04f
+@df3b11eb58ddaea4 sql 37 nested:88
+
+select x <= y, y >= x
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex b920e25c30338006
+@917c811196a454c8 sql 82 top:89
+select * from test_predtest($$
+select x <= y, y > x and y < x+2
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 9cfc7feecfc96a31
+@eb70beb3387c71df sql 48 nested:90
+
+select x <= y, y > x and y < x+2
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|48
+~lex 24e6d76ca180ceb1
+@4deaad0ad14c7363 sql 71 top:91
+select * from test_predtest($$
+select x <= 5, x <= 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex e8b669c76eed4341
+@ad8a6cade1b41962 sql 37 nested:92
+
+select x <= 5, x <= 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|37
+~lex 04c92a1fbf1014a2
+@7840cb966552c94d sql 70 top:93
+select * from test_predtest($$
+select x <= 5, x > 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 6d40f26acafd2225
+@cbdfd92fd4c2922c sql 36 nested:94
+
+select x <= 5, x > 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex 63a7e9add115694e
+@2a5c8785435c9fe0 sql 70 top:95
+select * from test_predtest($$
+select x <= 5, 7 > x
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 32b5d03881eda649
+@291ae76cf3b26e01 sql 36 nested:96
+
+select x <= 5, 7 > x
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex d896a1c3a73ccf32
+@ac255fa8a7af080d sql 70 top:97
+select * from test_predtest($$
+select 5 >= x, 7 > x
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 38fe7a36b5d18626
+@d7b5c4a20034c4f7 sql 36 nested:98
+
+select 5 >= x, 7 > x
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex c36eb283bc6bf6bb
+@c2f61a13b02cc9fd sql 70 top:99
+select * from test_predtest($$
+select 5 >= x, x > 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex b219d63545893d4a
+@e9e5a312d63b5712 sql 36 nested:100
+
+select 5 >= x, x > 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|36
+~lex c533d316ece31107
+@e42bedb1138fcf5c sql 69 top:101
+select * from test_predtest($$
+select 5 = x, x = 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 61e717e1731b09e2
+@7cf5b5bcadc14c2d sql 35 nested:102
+
+select 5 = x, x = 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|35
+~lex ef918993d66d29b8
+@155de65c6f177212 sql 77 top:103
+select * from test_predtest($$
+select x is not null, x > 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex bfb3b7f07b4494e2
+@e0a3e8409976ac70 sql 43 nested:104
+
+select x is not null, x > 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|43
+~lex fb7c737b5e89eca3
+@5a0261ce1f502657 sql 83 top:105
+select * from test_predtest($$
+select x is not null, int4lt(x,8)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex c4b735aaca81ce28
+@3e28d37e90e84305 sql 49 nested:106
+
+select x is not null, int4lt(x,8)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|49
+~lex 8bb81696a5d61816
+@842138faf0b7333a sql 73 top:107
+select * from test_predtest($$
+select x is null, x > 7
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex f49b264ecd4660b8
+@ab57ea5bbf6a033d sql 39 nested:108
+
+select x is null, x > 7
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|39
+~lex 94f6902e13ca627e
+@aef863c4b35f5d10 sql 79 top:109
+select * from test_predtest($$
+select x is null, int4lt(x,8)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex b1a3263f4cae96e2
+@c7a856cc25d92251 sql 45 nested:110
+
+select x is null, int4lt(x,8)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|45
+~lex 725a2c2f10a971f6
+@389b111a257cd0aa sql 134 top:111
+select * from test_predtest($$
+select x is not null, x < 'foo'
+from (values
+  ('aaa'::varchar), ('zzz'::varchar), (null)) as v(x)
+$$);
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 09ecd6843a007dfc
+@6c633843aa4d7284 sql 100 nested:112
+
+select x is not null, x < 'foo'
+from (values
+  ('aaa'::varchar), ('zzz'::varchar), (null)) as v(x)
+
+=ok
+~by pg
+~stmts SELECT|1|100
+~lex 4028fcb05feeb91f
+@f28e8ff661870ec4 sql 77 top:113
+select * from test_predtest($$
+select x <= 5, x in (1,3,5)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 1b1254212ce82f62
+@3889f59ca896c33b sql 43 nested:114
+
+select x <= 5, x in (1,3,5)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|43
+~lex 57aa85bcdb738d3c
+@7f0ca8fd32646ea7 sql 79 top:115
+select * from test_predtest($$
+select x <= 5, x in (1,3,5,7)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex c03daee098905a88
+@2433c4e0d38d33aa sql 45 nested:116
+
+select x <= 5, x in (1,3,5,7)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|45
+~lex 2e41811f2db4bea8
+@5414a18a7fb3b8ae sql 82 top:117
+select * from test_predtest($$
+select x <= 5, x in (1,3,5,null)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 6fded44b4775321d
+@57f93e87d65517a0 sql 48 nested:118
+
+select x <= 5, x in (1,3,5,null)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|48
+~lex 54ff470a58eef451
+@79d6aeb2dde80d52 sql 90 top:119
+select * from test_predtest($$
+select x in (null,1,3,5,7), x in (1,3,5)
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 5c30c170dc3833af
+@35e6ae439a23b4b8 sql 56 nested:120
+
+select x in (null,1,3,5,7), x in (1,3,5)
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|56
+~lex 7df087c81f7b9a3f
+@a84b2a5b74154ce0 sql 86 top:121
+select * from test_predtest($$
+select x <= 5, x < all(array[1,3,5])
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex ffa912963631d1a6
+@2d04b7effdf1aee9 sql 52 nested:122
+
+select x <= 5, x < all(array[1,3,5])
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|52
+~lex a8a357b85e872cc6
+@2cb87fb024275d37 sql 86 top:123
+select * from test_predtest($$
+select x <= y, x = any(array[1,3,y])
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 21c4cae02aca47ef
+@20298544ca725c42 sql 52 nested:124
+
+select x <= y, x = any(array[1,3,y])
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|52
+~lex 03ca2ca74ff94dc2
+@cfe71215a73a72d1 sql 103 top:125
+select * from test_predtest($$
+select x is not null, x = any(opaque_array(array[1]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex e7eb8495dc9c1da1
+@450f3563a2c3b41c sql 69 nested:126
+
+select x is not null, x = any(opaque_array(array[1]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|69
+~lex 3ff57cf2cdaffe50
+@9acc153185fbdd77 sql 104 top:127
+select * from test_predtest($$
+select x is not null, x <> all(opaque_array(array[1]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex b77de1955212bdd9
+@bc87f803a1bb70b7 sql 70 nested:128
+
+select x is not null, x <> all(opaque_array(array[1]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|70
+~lex 694b8ec896601c5a
+@731a3e9e0f3f7ba4 sql 397 top:129
+select * from test_predtest($$
+select x is not null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101
+])
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|396
+~lex d7735cbebaa90a5d
+@222614ae1375411c sql 363 nested:130
+
+select x is not null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101
+])
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|363
+~lex 9138cbf33f623154
+@836f0767f716b964 sql 395 top:131
+select * from test_predtest($$
+select x is not null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,y
+])
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|394
+~lex 9a9b83a924d47991
+@790705ca17eba9a2 sql 361 nested:132
+
+select x is not null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,y
+])
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|361
+~lex 1c27902884ac30b1
+@84219ee28898acee sql 109 top:133
+select * from test_predtest($$
+select x is not null, x = any(opaque_array(array[]::int[]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex c67defb2c5a885f1
+@bbd5d5d0772726e5 sql 75 nested:134
+
+select x is not null, x = any(opaque_array(array[]::int[]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|75
+~lex b2964e044ca5e90a
+@4213aee9e1a29573 sql 110 top:135
+select * from test_predtest($$
+select x is not null, x <> all(opaque_array(array[]::int[]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex f00063309c98ca1c
+@ac666ae5bc7e0c11 sql 76 nested:136
+
+select x is not null, x <> all(opaque_array(array[]::int[]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|76
+~lex e023bd62a0103580
+@db70b0f2b48ce4f7 sql 124 top:137
+select * from test_predtest($$
+select x is not null, strictf(true, x = any(opaque_array(array[]::int[])))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 19091358568980ca
+@2157884d51701a51 sql 90 nested:138
+
+select x is not null, strictf(true, x = any(opaque_array(array[]::int[])))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|90
+~lex a886e09403acbbd7
+@82cef69aa3fdb81e sql 99 top:139
+select * from test_predtest($$
+select x is null, x = any(opaque_array(array[1]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 6415bb00178cd28e
+@e808bed388d5ffc9 sql 65 nested:140
+
+select x is null, x = any(opaque_array(array[1]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|65
+~lex 4a686cab33f5a2cf
+@26e2aa56326b4e5b sql 100 top:141
+select * from test_predtest($$
+select x is null, x <> all(opaque_array(array[1]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 0d069535a09544b2
+@9c31d39b180d9bda sql 66 nested:142
+
+select x is null, x <> all(opaque_array(array[1]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|66
+~lex d6e53af3c835c3d7
+@f142f4236ce82ff6 sql 393 top:143
+select * from test_predtest($$
+select x is null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101
+])
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|392
+~lex 0672c00d6d7dc226
+@84ae0b98b1cdb529 sql 359 nested:144
+
+select x is null, x <> all(array[
+  1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,
+  29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+  54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,
+  79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101
+])
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|359
+~lex 4c2366dad5c4d36b
+@2a09c167a7696e9b sql 105 top:145
+select * from test_predtest($$
+select x is null, x = any(opaque_array(array[]::int[]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 7bd8f1c8b9fe8c3e
+@773291ce366052e8 sql 71 nested:146
+
+select x is null, x = any(opaque_array(array[]::int[]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|71
+~lex aabeb6c0f8d10e35
+@a86f30b83d81ad80 sql 106 top:147
+select * from test_predtest($$
+select x is null, x <> all(opaque_array(array[]::int[]))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex f89d1f621991d13a
+@ae2e88efabea29db sql 72 nested:148
+
+select x is null, x <> all(opaque_array(array[]::int[]))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|72
+~lex 634c1a60fa78974f
+@8845d75bbcefc0fc sql 120 top:149
+select * from test_predtest($$
+select x is null, strictf(true, x = any(opaque_array(array[]::int[])))
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 6c142bf08d03e9d4
+@19ad7f1d77a7fec4 sql 86 nested:150
+
+select x is null, strictf(true, x = any(opaque_array(array[]::int[])))
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|86
+~lex c0caef3c4b1102cf
+@a8aa9ec2928994f7 sql 99 top:151
+select * from test_predtest($$
+select x = any(opaque_array(array[1])), x is null
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 5f46ecfac6acb5dd
+@aa0846a3e595bd42 sql 65 nested:152
+
+select x = any(opaque_array(array[1])), x is null
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|65
+~lex 817cd7d2bf40ac94
+@135f5a121808c1d4 sql 120 top:153
+select * from test_predtest($$
+select x = any(opaque_array(array[y])), opaque_array(array[y]) is null
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 5324ff45840a2116
+@02a17c55d4de0027 sql 86 nested:154
+
+select x = any(opaque_array(array[y])), opaque_array(array[y]) is null
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|86
+~lex ebf91ae1c8b3d8a9
+@6761274e6764c7dd sql 99 top:155
+select * from test_predtest($$
+select x = all(opaque_array(array[1])), x is null
+from integers
+$$);
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 1e87cd207a1eb312
+@c70a006c28ce2156 sql 65 nested:156
+
+select x = all(opaque_array(array[1])), x is null
+from integers
+
+=ok
+~by pg
+~stmts SELECT|1|65
+~lex 953d49112ea7d505

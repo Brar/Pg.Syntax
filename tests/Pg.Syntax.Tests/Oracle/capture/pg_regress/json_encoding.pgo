@@ -1,0 +1,269 @@
+#pgo v1 source=capture:pg_regress/json_encoding
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d30df456089b04a8 sql 78 top:1
+SELECT getdatabaseencoding() NOT IN ('UTF8', 'SQL_ASCII')
+       AS skip_test 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 50311509195be3ef dfe31aefa4f65f5b
+@a81a41bbaf82bf0e sql 29 top:2
+SELECT getdatabaseencoding();
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 338cd09cfa396063
+@3f9457388ac42874 sql 20 top:3
+SELECT '"\u"'::json;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 7abd4abb6bdcb357
+@020cfb913e0cb972 sql 22 top:4
+SELECT '"\u00"'::json;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 991952a8fb938b13
+@5e1cc2849e3961f5 sql 24 top:5
+SELECT '"\u000g"'::json;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 72b78dc8f33615f3
+@f02d91ed42067ed5 sql 24 top:6
+SELECT '"\u0000"'::json;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e389f8988237edca
+@296acb0eae5b3b71 sql 24 top:7
+SELECT '"\uaBcD"'::json;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 9bc8daf5d6e7d1f6
+@466621431c25e322 sql 77 top:8
+select json '{ "a":  "\ud83d\ude04\ud83d\udc36" }' -> 'a' as correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 331e327519f9aa3e
+@aedf910b4d98643f sql 46 top:9
+select json '{ "a":  "\ud83d\ud83d" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 7e61acb130c5521e
+@9e1d84a299a25d43 sql 46 top:10
+select json '{ "a":  "\ude04\ud83d" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex b8d78b2f0ac219b2
+@bead9341895732aa sql 41 top:11
+select json '{ "a":  "\ud83dX" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 71abacfb92daf818
+@1f3d0af33ec41665 sql 41 top:12
+select json '{ "a":  "\ude04X" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 95ebdc231585bab8
+@44581e1e8566a6e4 sql 71 top:13
+select json '{ "a":  "the Copyright \u00a9 sign" }' as correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 335a4409cf6707dd
+@4e3e4d86c81ef453 sql 72 top:14
+select json '{ "a":  "dollar \u0024 character" }' as correct_everywhere;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex d73318fad5f55c78
+@a98d62a5011c108d sql 68 top:15
+select json '{ "a":  "dollar \\u0024 character" }' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 4d43a708b94647b6
+@0198265e29b68e98 sql 62 top:16
+select json '{ "a":  "null \u0000 escape" }' as not_unescaped;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 3047736f8b436e9f
+@b58df63f039e1af3 sql 63 top:17
+select json '{ "a":  "null \\u0000 escape" }' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex a2f2c921b8960d8f
+@9c01613282929f42 sql 79 top:18
+select json '{ "a":  "the Copyright \u00a9 sign" }' ->> 'a' as correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 4fc19f28000cb666
+@18fcac64313d81af sql 80 top:19
+select json '{ "a":  "dollar \u0024 character" }' ->> 'a' as correct_everywhere;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 01adccdff03b5462
+@005ea5e1c8485898 sql 76 top:20
+select json '{ "a":  "dollar \\u0024 character" }' ->> 'a' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 028dd150ec803cfe
+@99beec9fcba3bd53 sql 62 top:21
+select json '{ "a":  "null \u0000 escape" }' ->> 'a' as fails;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex cbcb5cc1570168c9
+@99652caa887aa28b sql 71 top:22
+select json '{ "a":  "null \\u0000 escape" }' ->> 'a' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 9fa497cc6d17c120
+@a679edc1e2189b8b sql 21 top:23
+SELECT '"\u"'::jsonb;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 41dba63eb8e5396f
+@211d21640d8639e4 sql 23 top:24
+SELECT '"\u00"'::jsonb;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6b72cb6d01e8e806
+@2af7e5b6e63c4104 sql 25 top:25
+SELECT '"\u000g"'::jsonb;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 5e35dbbbf2ee0294
+@6d591a8d97ae036e sql 25 top:26
+SELECT '"\u0045"'::jsonb;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 8bcc49b5ecee7b5e
+@a6a7c29066fbb853 sql 25 top:27
+SELECT '"\u0000"'::jsonb;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c49b66023bac4058
+@3a1ff94326527c6c sql 45 top:28
+SELECT octet_length('"\uaBcD"'::jsonb::text);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex d854fbe66886fce1
+@a18f038e5fd8303d sql 100 top:29
+SELECT octet_length((jsonb '{ "a":  "\ud83d\ude04\ud83d\udc36" }' -> 'a')::text) AS correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex bd0487eae8f07e1b
+@f03f345413aff0be sql 47 top:30
+SELECT jsonb '{ "a":  "\ud83d\ud83d" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 4b3aab0f937aadc7
+@34897a132c9e7a75 sql 47 top:31
+SELECT jsonb '{ "a":  "\ude04\ud83d" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 8f997cf8c0ff1f01
+@347e2f2b6ddc5793 sql 42 top:32
+SELECT jsonb '{ "a":  "\ud83dX" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 4165a62685fdebc8
+@534bdc7d52008e17 sql 42 top:33
+SELECT jsonb '{ "a":  "\ude04X" }' -> 'a';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex eb511ebac95ea501
+@280cda237897b25f sql 72 top:34
+SELECT jsonb '{ "a":  "the Copyright \u00a9 sign" }' as correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fac97f3b5110578a
+@171dbc6d0c24a4a0 sql 73 top:35
+SELECT jsonb '{ "a":  "dollar \u0024 character" }' as correct_everywhere;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 21ea07a93155c6d2
+@1fbd93d66028831f sql 69 top:36
+SELECT jsonb '{ "a":  "dollar \\u0024 character" }' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 312436be4951aab9
+@68096675189f78b8 sql 55 top:37
+SELECT jsonb '{ "a":  "null \u0000 escape" }' as fails;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 3c1a14aa5a3453b3
+@2a9cdc9b2a04a034 sql 64 top:38
+SELECT jsonb '{ "a":  "null \\u0000 escape" }' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 2fef30974abb264b
+@8f9b8ae8678ac8e3 sql 80 top:39
+SELECT jsonb '{ "a":  "the Copyright \u00a9 sign" }' ->> 'a' as correct_in_utf8;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 2d894d3f2834e12c
+@0c78cb2b82232e3f sql 81 top:40
+SELECT jsonb '{ "a":  "dollar \u0024 character" }' ->> 'a' as correct_everywhere;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 42d321187bcf9507
+@2da16946456407ae sql 77 top:41
+SELECT jsonb '{ "a":  "dollar \\u0024 character" }' ->> 'a' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex c096c825ca02f3b4
+@9cd5f14efee7b51c sql 63 top:42
+SELECT jsonb '{ "a":  "null \u0000 escape" }' ->> 'a' as fails;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 6cfdbcb158ad7721
+@27384e7ae9b9a451 sql 72 top:43
+SELECT jsonb '{ "a":  "null \\u0000 escape" }' ->> 'a' as not_an_escape;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 9c17ddb8816d99a5
+@c39ecf7c5283d66e sql 83 top:44
+select * from pg_input_error_info('{ "a":  "\ud83d\ude04\ud83d\udc36" }', 'jsonb');
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex a6a8fccab8a24ef2

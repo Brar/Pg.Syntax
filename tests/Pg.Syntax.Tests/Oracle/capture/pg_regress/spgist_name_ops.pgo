@@ -1,0 +1,246 @@
+#pgo v1 source=capture:pg_regress/spgist_name_ops
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@166c8b1d390ea1da sql 33 top:1
+create extension spgist_name_ops;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|32
+~lex 0f542722772dcb07
+@9271b64958797cdd sql 1871 nested:2
+/* src/test/modules/spgist_name_ops/spgist_name_ops--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION spgist_name_config(internal, internal)
+RETURNS void IMMUTABLE PARALLEL SAFE STRICT
+AS '$libdir/spgist_name_ops' LANGUAGE C;
+
+CREATE FUNCTION spgist_name_choose(internal, internal)
+RETURNS void IMMUTABLE PARALLEL SAFE STRICT
+AS '$libdir/spgist_name_ops' LANGUAGE C;
+
+CREATE FUNCTION spgist_name_inner_consistent(internal, internal)
+RETURNS void IMMUTABLE PARALLEL SAFE STRICT
+AS '$libdir/spgist_name_ops' LANGUAGE C;
+
+CREATE FUNCTION spgist_name_leaf_consistent(internal, internal)
+RETURNS boolean IMMUTABLE PARALLEL SAFE STRICT
+AS '$libdir/spgist_name_ops' LANGUAGE C;
+
+CREATE FUNCTION spgist_name_compress(name)
+RETURNS text IMMUTABLE PARALLEL SAFE STRICT
+AS '$libdir/spgist_name_ops' LANGUAGE C;
+
+CREATE OPERATOR CLASS name_ops DEFAULT FOR TYPE name
+USING spgist AS
+	OPERATOR	1	< ,
+	OPERATOR	2	<= ,
+	OPERATOR	3	= ,
+	OPERATOR	4	>= ,
+	OPERATOR	5	> ,
+	FUNCTION	1	spgist_name_config(internal, internal),
+	FUNCTION	2	spgist_name_choose(internal, internal),
+	FUNCTION	3	spg_text_picksplit(internal, internal),
+	FUNCTION	4	spgist_name_inner_consistent(internal, internal),
+	FUNCTION	5	spgist_name_leaf_consistent(internal, internal),
+	FUNCTION	6	spgist_name_compress(name),
+	STORAGE text;
+
+-- Also test old-style where the STORAGE clause is disallowed
+CREATE OPERATOR CLASS name_ops_old FOR TYPE name
+USING spgist AS
+	OPERATOR	1	< ,
+	OPERATOR	2	<= ,
+	OPERATOR	3	= ,
+	OPERATOR	4	>= ,
+	OPERATOR	5	> ,
+	FUNCTION	1	spgist_name_config(internal, internal),
+	FUNCTION	2	spgist_name_choose(internal, internal),
+	FUNCTION	3	spg_text_picksplit(internal, internal),
+	FUNCTION	4	spgist_name_inner_consistent(internal, internal),
+	FUNCTION	5	spgist_name_leaf_consistent(internal, internal),
+	FUNCTION	6	spgist_name_compress(name);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|142|280;CREATE FUNCTION|283|421;CREATE FUNCTION|424|572;CREATE FUNCTION|575|725;CREATE FUNCTION|728|854;CREATE OPERATOR CLASS|857|1340;CREATE OPERATOR CLASS|1405|1869
+~lex 204816ed99378b3a
+@ca8a0ef0ac1df4c2 sql 141 top:3
+select opcname, amvalidate(opc.oid)
+from pg_opclass opc join pg_am am on am.oid = opcmethod
+where amname = 'spgist' and opcname = 'name_ops';
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex fbb1b9d814a69171
+@033820420ebf942c sql 145 top:4
+select opcname, amvalidate(opc.oid)
+from pg_opclass opc join pg_am am on am.oid = opcmethod
+where amname = 'spgist' and opcname = 'name_ops_old';
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex a6f048a17624a2f9
+@27acec2115699214 sql 45 top:5
+create table t(f1 name, f2 integer, f3 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex a187455f74bad6a2
+@beb877cad8868e24 sql 51 top:6
+create index on t using spgist(f1) include(f2, f3);
+=ok
+~by pg
+~stmts CREATE INDEX|0|50
+~lex 87f0d4d0d2ed7779
+@ab695528c362cf93 sql 319 top:7
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(t_f1_f2_f3_idx)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|318
+~lex b2b4f317be1ac86f
+@324953c55c491c2a sql 648 top:8
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '246353';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 92be6d1852f10547
+@f4418c0dabf02b7d sql 545 top:9
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  CASE WHEN a.attnum <= (SELECT i.indnkeyatts FROM pg_catalog.pg_index i WHERE i.indexrelid = '246353') THEN 'yes' ELSE 'no' END AS is_key,
+  pg_catalog.pg_get_indexdef(a.attrelid, a.attnum, TRUE) AS indexdef,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '246353' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|544
+~lex 77c54b8b416fe09d
+@c1d251954b532088 sql 785 top:10
+/* Get index details */
+SELECT i.indisunique, i.indisprimary, i.indisclustered, i.indisvalid,
+  (NOT i.indimmediate) AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x') AND condeferrable) AS condeferrable,
+  (NOT i.indimmediate) AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x') AND condeferred) AS condeferred,
+i.indisreplident,
+i.indnullsnotdistinct,
+  a.amname, c2.relname, pg_catalog.pg_get_expr(i.indpred, i.indrelid, true)
+FROM pg_catalog.pg_index i, pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_am a
+WHERE i.indexrelid = c.oid AND c.oid = '246353' AND c.relam = a.oid
+AND i.indrelid = c2.oid;
+=ok
+~by pg
+~stmts SELECT|24|784
+~lex bb4bf6f38958aaa1
+@2b871d0ed0a14640 sql 119 top:11
+insert into t select
+  proname,
+  case when length(proname) % 2 = 0 then pronargs else null end,
+  prosrc from pg_proc;
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex b46b5ac03df25ba9
+@9b33da5f00105caa sql 17 top:12
+vacuum analyze t;
+=ok
+~by pg
+~stmts VACUUM|0|16
+~lex 0355aeabdb5a1800
+@8c6a2a3a1a67b456 sql 117 top:13
+explain (costs off)
+select * from t
+  where f1 > 'binary_upgrade_set_n' and f1 < 'binary_upgrade_set_p'
+  order by 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 210c783f5cb33405
+@77ecfbb944667653 sql 97 top:14
+select * from t
+  where f1 > 'binary_upgrade_set_n' and f1 < 'binary_upgrade_set_p'
+  order by 1;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex af69b2b4d9be3262
+@2d698d33976f2936 sql 69 top:15
+insert into t values(repeat('xyzzy', 12), 42, repeat('xyzzy', 4000));
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex d1ad6c400d6d3188
+@430fdafba7e34d8b sql 26 top:16
+drop index t_f1_f2_f3_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|25
+~lex 63b6cccd61b1cb2a
+@44e6c981cee46706 sql 64 top:17
+create index on t using spgist(f1 name_ops_old) include(f2, f3);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 8bd0c26a6c1300ec
+@5b81936a305e5a80 sql 648 top:19
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '246356';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 42b86bddbfef33ff
+@e26e16839b030deb sql 545 top:20
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  CASE WHEN a.attnum <= (SELECT i.indnkeyatts FROM pg_catalog.pg_index i WHERE i.indexrelid = '246356') THEN 'yes' ELSE 'no' END AS is_key,
+  pg_catalog.pg_get_indexdef(a.attrelid, a.attnum, TRUE) AS indexdef,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '246356' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|544
+~lex 6e639ebaa988aa12
+@fc3f9eaa16431bfa sql 785 top:21
+/* Get index details */
+SELECT i.indisunique, i.indisprimary, i.indisclustered, i.indisvalid,
+  (NOT i.indimmediate) AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x') AND condeferrable) AS condeferrable,
+  (NOT i.indimmediate) AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = i.indrelid AND conindid = i.indexrelid AND contype IN ('p','u','x') AND condeferred) AS condeferred,
+i.indisreplident,
+i.indnullsnotdistinct,
+  a.amname, c2.relname, pg_catalog.pg_get_expr(i.indpred, i.indrelid, true)
+FROM pg_catalog.pg_index i, pg_catalog.pg_class c, pg_catalog.pg_class c2, pg_catalog.pg_am a
+WHERE i.indexrelid = c.oid AND c.oid = '246356' AND c.relam = a.oid
+AND i.indrelid = c2.oid;
+=ok
+~by pg
+~stmts SELECT|24|784
+~lex 4ba8cae61d3bb999

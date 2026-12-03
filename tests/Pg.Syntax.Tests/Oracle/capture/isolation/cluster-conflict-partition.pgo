@@ -1,0 +1,62 @@
+#pgo v1 source=capture:isolation/cluster-conflict-partition
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@00e9ae2dd4faf6c9 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176795,176796}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex ef7aea3377640465
+@5f56ba8ecd8224a0 sql 376 control connection top:2
+
+	CREATE ROLE regress_cluster_part;
+	CREATE TABLE cluster_part_tab (a int) PARTITION BY LIST (a);
+	CREATE TABLE cluster_part_tab1 PARTITION OF cluster_part_tab FOR VALUES IN (1);
+	CREATE TABLE cluster_part_tab2 PARTITION OF cluster_part_tab FOR VALUES IN (2);
+	CREATE INDEX cluster_part_ind ON cluster_part_tab(a);
+	ALTER TABLE cluster_part_tab OWNER TO regress_cluster_part;
+
+=ok
+~by pg
+~stmts CREATE ROLE|2|34;CREATE TABLE|37|96;CREATE TABLE|99|177;CREATE TABLE|180|258;CREATE INDEX|261|313;ALTER TABLE|316|374
+~lex a77ccc759e0e922b
+@acc39f217f1e9174 sql 64 control connection top:3
+
+	DROP TABLE cluster_part_tab;
+	DROP ROLE regress_cluster_part;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|29;DROP ROLE|32|62
+~lex d5a349d292fccd3f
+@da8ca24157adbbcb sql 53 s1 top:2
+LOCK cluster_part_tab IN SHARE UPDATE EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|52
+~lex 5d9facc2d3666fc1
+@722facd1dca23139 sql 54 s1 top:8
+LOCK cluster_part_tab1 IN SHARE UPDATE EXCLUSIVE MODE;
+=ok
+~by pg
+~stmts LOCK TABLE|0|53
+~lex a70ea1a634df193b
+@93548eb78aead130 sql 63 s2 top:1
+SET ROLE regress_cluster_part; SET client_min_messages = ERROR;
+=ok
+~by pg
+~stmts SET|0|29;SET|31|62
+~lex ab10cf4e59db9ce5
+@5ecfd6662ede6e4b sql 48 s2 top:2
+CLUSTER cluster_part_tab USING cluster_part_ind;
+=ok
+~by pg
+~stmts CLUSTER|0|47
+~lex b6b89a9009221ed2
+@56412790197f9873 sql 11 s2 top:3
+RESET ROLE;
+=ok
+~by pg
+~stmts RESET|0|10
+~lex 98981962f400c9da

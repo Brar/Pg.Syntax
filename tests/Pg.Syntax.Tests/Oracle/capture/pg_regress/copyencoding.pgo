@@ -1,0 +1,121 @@
+#pgo v1 source=capture:pg_regress/copyencoding
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d418cf36cc3047a0 sql 59 top:1
+SELECT getdatabaseencoding() <> 'UTF8'
+       AS skip_test 
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 72ab9e100387a162
+@8f12acfb83cb8bda sql 40 top:2
+CREATE TABLE copy_encoding_tab (t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 9bed81bd57dd91cf
+@6d5d25bb7a95b705 sql 115 top:3
+COPY (SELECT E'\u3042') TO '/pg/src/test/regress/results/copyencoding_utf8.csv' WITH (FORMAT csv, ENCODING 'UTF8');
+=ok
+~by pg
+~stmts COPY|0|114
+~lex 60889e37e03832f6
+@3fc2e9034c7442ec sql 118 top:4
+COPY copy_encoding_tab FROM '/pg/src/test/regress/results/copyencoding_utf8.csv' WITH (FORMAT csv, ENCODING 'LATIN1');
+=ok
+~by pg
+~stmts COPY|0|117
+~lex e0ca0f71270696ab
+@9982ed12bcef36b1 sql 122 top:5
+COPY (SELECT E'\u3042,') TO '/pg/src/test/regress/results/copyencoding_gb18030.csv' WITH (FORMAT csv, ENCODING 'GB18030');
+=ok
+~by pg
+~stmts COPY|0|121
+~lex 003d6fff7049b30f
+@d854deb1312b7387 sql 122 top:6
+COPY copy_encoding_tab FROM '/pg/src/test/regress/results/copyencoding_gb18030.csv' WITH (FORMAT csv, ENCODING 'GB18030');
+=ok
+~by pg
+~stmts COPY|0|121
+~lex f3d4f961c9d80608
+@55357508b7533588 sql 124 top:7
+COPY (SELECT E'\u3042,') TO '/pg/src/test/regress/results/copyencoding_gb18030.data' WITH (FORMAT text, ENCODING 'GB18030');
+=ok
+~by pg
+~stmts COPY|0|123
+~lex 36c3a52b2e313efa
+@d2c71f164fa5c881 sql 124 top:8
+COPY copy_encoding_tab FROM '/pg/src/test/regress/results/copyencoding_gb18030.data' WITH (FORMAT text, ENCODING 'GB18030');
+=ok
+~by pg
+~stmts COPY|0|123
+~lex d50a26e0990c91c9
+@8d52978d375cc807 sql 98 top:10
+COPY (SELECT E'\u3042') TO '/pg/src/test/regress/results/copyencoding_utf8.csv' WITH (FORMAT csv);
+=ok
+~by pg
+~stmts COPY|0|97
+~lex f8f8953d89be8f73
+@2eb3d973a10e0b75 sql 30 top:11
+SET client_encoding TO LATIN1;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 82293f71b95c2a50
+@e1476a7e9c6d3c64 sql 99 top:12
+COPY copy_encoding_tab FROM '/pg/src/test/regress/results/copyencoding_utf8.csv' WITH (FORMAT csv);
+=ok
+~by pg
+~stmts COPY|0|98
+~lex 66c8c1b928aa1805
+@a81e6d358ae80f4e sql 22 top:13
+RESET client_encoding;
+=ok
+~by pg
+~stmts RESET|0|21
+~lex c4e223bf45af35ca
+@9d8b6d8b27f0f22b sql 118 top:15
+COPY copy_encoding_tab FROM '/pg/src/test/regress/results/copyencoding_utf8.csv' WITH (FORMAT csv, ENCODING 'EUC_JP');
+=ok
+~by pg
+~stmts COPY|0|117
+~lex da9612065c509d6d
+@34fcade113c08204 sql 30 top:18
+SET client_encoding TO EUC_JP;
+=ok
+~by pg
+~stmts SET|0|29
+~lex ad686cef50d75273
+@d9cd8ce9c2e49ee2 sql 131 top:21
+COPY (SELECT E'\u00e9' AS c) TO '/pg/src/test/regress/results/copyencoding_json_latin1.json' WITH (FORMAT json, ENCODING 'LATIN1');
+=ok
+~by pg
+~stmts COPY|0|130
+~lex abdb36ef5a7d3f19 86bcf8ce387b832a
+@39e8ab0291e80da8 sql 276 top:22
+SELECT position('\xe9'::bytea  IN pg_read_binary_file('/pg/src/test/regress/results/copyencoding_json_latin1.json')) > 0 AS has_latin1_e9,
+       position('\xc3a9'::bytea IN pg_read_binary_file('/pg/src/test/regress/results/copyencoding_json_latin1.json')) > 0 AS has_utf8_e9;
+=ok
+~by pg
+~stmts SELECT|0|275
+~lex 5f454ace3b89173f
+@eb3fc5e4fe3d9a33 sql 121 top:24
+COPY (SELECT E'\u00e9' AS c) TO '/pg/src/test/regress/results/copyencoding_json_implicit_latin1.json' WITH (FORMAT json);
+=ok
+~by pg
+~stmts COPY|0|120
+~lex e8e964c601a533b1 c30d6c570ce09651
+@e574ea7e7e2e9a8d sql 294 top:26
+SELECT position('\xe9'::bytea  IN pg_read_binary_file('/pg/src/test/regress/results/copyencoding_json_implicit_latin1.json')) > 0 AS has_latin1_e9,
+       position('\xc3a9'::bytea IN pg_read_binary_file('/pg/src/test/regress/results/copyencoding_json_implicit_latin1.json')) > 0 AS has_utf8_e9;
+=ok
+~by pg
+~stmts SELECT|0|293
+~lex a0aded52edf5bf4e
+@ef258b51d01ee6f0 sql 29 top:27
+DROP TABLE copy_encoding_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex d320b0191a19383f

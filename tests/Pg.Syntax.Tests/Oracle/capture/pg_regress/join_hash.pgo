@@ -1,0 +1,816 @@
+#pgo v1 source=capture:pg_regress/join_hash
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5d5c79b039bcc978 sql 43 top:2
+set local min_parallel_table_scan_size = 0;
+=ok
+~by pg
+~stmts SET|0|42
+~lex 84e119ca600b1655
+@21b670f3fe78941c sql 34 top:3
+set local parallel_setup_cost = 0;
+=ok
+~by pg
+~stmts SET|0|33
+~lex 2831dbf3f8cd22e7
+@507130e93ccbb641 sql 31 top:4
+set local enable_hashjoin = on;
+=ok
+~by pg
+~stmts SET|0|30
+~lex 2a87555888bd9fed
+@952d08e764d18b15 sql 390 top:5
+create or replace function find_hash(node json)
+returns json language plpgsql
+as
+$$
+declare
+  x json;
+  child json;
+begin
+  if node->>'Node Type' = 'Hash' then
+    return node;
+  else
+    for child in select json_array_elements(node->'Plans')
+    loop
+      x := find_hash(child);
+      if x is not null then
+        return x;
+      end if;
+    end loop;
+    return null;
+  end if;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|389
+~lex 48af467af293e9fc
+@24b45e3d893328e7 expr 27 nested:8
+node->>'Node Type' = 'Hash'
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex f14282c61a4a49ef
+@d6040b6b35c7256c sql 41 nested:9
+select json_array_elements(node->'Plans')
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 3cf12587413712df
+@b4fcba7a1402b8bf assign1 21 nested:10
+x := find_hash(child)
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex b7a742fbf67a88ee
+@116fdf0d80afa84e expr 13 nested:11
+x is not null
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 398d93fe3b02c050
+@07682abb6bf84ae8 sql 460 top:13
+create or replace function hash_join_batches(query text)
+returns table (original int, final int) language plpgsql
+as
+$$
+declare
+  whole_plan json;
+  hash_node json;
+begin
+  for whole_plan in
+    execute 'explain (analyze, format ''json'') ' || query
+  loop
+    hash_node := find_hash(json_extract_path(whole_plan, '0', 'Plan'));
+    original := hash_node->>'Original Hash Batches';
+    final := hash_node->>'Hash Batches';
+    return next;
+  end loop;
+end;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|459
+~lex cb0a9e566468d432
+@afdc443cdbc0e1ed expr 46 nested:16
+'explain (analyze, format ''json'') ' || query
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 790484e44ed911df
+@0a0bde0d1fe71299 assign1 66 nested:17
+hash_node := find_hash(json_extract_path(whole_plan, '0', 'Plan'))
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex d7b0893082a853dc
+@618df4c6e5b308c9 assign1 47 nested:18
+original := hash_node->>'Original Hash Batches'
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 4e1589ae6b417a34
+@43326034d616a2e2 assign1 35 nested:19
+final := hash_node->>'Hash Batches'
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 78e787915d31cade
+@d26067e16efe91bf sql 102 top:20
+create table simple as
+  select generate_series(1, 20000) AS id, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|101
+~lex ae87a836b9411fa6
+@accb6fdd0584fa06 sql 39 top:21
+insert into simple values (null, null);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 573ac635044bdba3
+@195428e7c99222f6 sql 46 top:22
+alter table simple set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|45
+~lex 26240e8949c5ba25
+@af0429e150f9fee4 sql 15 top:23
+analyze simple;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 234d4ccf6448dd3f
+@b762445d08394f4f sql 116 top:24
+create table bigger_than_it_looks as
+  select generate_series(1, 20000) as id, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|115
+~lex 691124888d5fa2ef
+@2f9364247e95d6c7 sql 68 top:25
+alter table bigger_than_it_looks set (autovacuum_enabled = 'false');
+=ok
+~by pg
+~stmts ALTER TABLE|0|67
+~lex fac9d269d2dad9b2
+@12b7b93b5913bddd sql 60 top:26
+alter table bigger_than_it_looks set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|59
+~lex 6ae4f88477b91d81
+@c76dc543d57a2852 sql 29 top:27
+analyze bigger_than_it_looks;
+=ok
+~by pg
+~stmts ANALYZE|0|28
+~lex a3cfc6648d1ff86c
+@21146213ad713e2e sql 76 top:28
+update pg_class set reltuples = 1000 where relname = 'bigger_than_it_looks';
+=ok
+~by pg
+~stmts UPDATE|0|75
+~lex 01888fbeb2b64462
+@1148361b538dbe96 sql 47 top:29
+create table extremely_skewed (id int, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex ffd0947f3cc3e2b0
+@00ffaf6c94b1bd14 sql 64 top:30
+alter table extremely_skewed set (autovacuum_enabled = 'false');
+=ok
+~by pg
+~stmts ALTER TABLE|0|63
+~lex 9ad4788cee0be506
+@508d2618138e2375 sql 56 top:31
+alter table extremely_skewed set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex bacbd073360dc7b3
+@88d5430949b102f9 sql 25 top:32
+analyze extremely_skewed;
+=ok
+~by pg
+~stmts ANALYZE|0|24
+~lex cc00f7757bd40f24
+@9a255a1dee674713 sql 118 top:33
+insert into extremely_skewed
+  select 42 as id, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  from generate_series(1, 20000);
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 38cb994c53dbcb0b
+@c0ab352632bce167 sql 129 top:34
+update pg_class
+  set reltuples = 2, relpages = pg_relation_size('extremely_skewed') / 8192
+  where relname = 'extremely_skewed';
+=ok
+~by pg
+~stmts UPDATE|0|128
+~lex 7be0a6f7071d05cd
+@f40fc46a549bf2dd sql 84 top:35
+create table wide as select generate_series(1, 3) as id, rpad('', 320000, 'x') as t;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|83
+~lex adf9d068dccf1dc7
+@a55e121f7692135b sql 44 top:36
+alter table wide set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex 11c3ceacaffb2e5c
+@9922803bf5ae98ed sql 19 top:37
+savepoint settings;
+=ok
+~by pg
+~stmts SAVEPOINT|0|18
+~lex 6bba333d51ab66d8
+@942f5b2a1c73dfc5 sql 27 top:39
+set local work_mem = '4MB';
+=ok
+~by pg
+~stmts SET|0|26
+~lex 9278923fed21a746
+@376242e28fef5377 sql 36 top:40
+set local hash_mem_multiplier = 1.0;
+=ok
+~by pg
+~stmts SET|0|35
+~lex 760b2db4bc023ef8
+@05e57cca9008a4f5 sql 77 top:41
+explain (costs off)
+  select count(*) from simple r join simple s using (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex fe88108253010e62
+@30f45e4329c05755 sql 55 top:42
+select count(*) from simple r join simple s using (id);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 838379e6944d6708
+@3326a3c31e9934ad sql 174 top:43
+select original > 1 as initially_multibatch, final > original as increased_batches
+  from hash_join_batches(
+$$
+  select count(*) from simple r join simple s using (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 9728d397f3774297
+@dde39c60e794f250 sql 92 nested:47
+explain (analyze, format 'json') 
+  select count(*) from simple r join simple s using (id);
+
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex e1c27f14cdad89fa
+@dd360a4e40a72558 sql 21 top:56
+rollback to settings;
+=ok
+~by pg
+~stmts ROLLBACK|0|20
+~lex 121a05ff96be153e
+@99da4e74a1d6a487 sql 46 top:58
+set local max_parallel_workers_per_gather = 2;
+=ok
+~by pg
+~stmts SET|0|45
+~lex 367691162ea1b255
+@ba8c49ef29473da6 sql 37 top:61
+set local enable_parallel_hash = off;
+=ok
+~by pg
+~stmts SET|0|36
+~lex a0334a8c9510f156
+@03775083ff4ee7ff sql 36 top:71
+set local enable_parallel_hash = on;
+=ok
+~by pg
+~stmts SET|0|35
+~lex 4973d0c49fe19389
+@a4a320e1cce251ef sql 29 top:79
+set local work_mem = '128kB';
+=ok
+~by pg
+~stmts SET|0|28
+~lex 29591ac00fe046df
+@a80159ea2dcc9970 sql 29 top:98
+set local work_mem = '192kB';
+=ok
+~by pg
+~stmts SET|0|28
+~lex e89a2d47d6a75d99
+@32146bc63a13a0b2 sql 66 top:105
+select count(*) from simple r full outer join simple s using (id);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 17483447a9048a4b
+@67478816227c9ca8 sql 91 top:111
+explain (costs off)
+  select count(*) FROM simple r JOIN bigger_than_it_looks s USING (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 8cb4778fad56505a
+@55adc5bfc3487acd sql 69 top:112
+select count(*) FROM simple r JOIN bigger_than_it_looks s USING (id);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f7412ff809125491
+@b9a3eb6bdf4c3add sql 188 top:113
+select original > 1 as initially_multibatch, final > original as increased_batches
+  from hash_join_batches(
+$$
+  select count(*) FROM simple r JOIN bigger_than_it_looks s USING (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 3937151eceede977
+@f8bb5b60b446f477 sql 106 nested:114
+explain (analyze, format 'json') 
+  select count(*) FROM simple r JOIN bigger_than_it_looks s USING (id);
+
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex 85a509cdfdb7e3b8
+@8b4a8dd37e505717 sql 91 top:121
+explain (costs off)
+  select count(*) from simple r join bigger_than_it_looks s using (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|90
+~lex 8cb4778fad56505a
+@bd5132d44bc27db7 sql 69 top:122
+select count(*) from simple r join bigger_than_it_looks s using (id);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f7412ff809125491
+@e63a0c6564f26a3e sql 188 top:123
+select original > 1 as initially_multibatch, final > original as increased_batches
+  from hash_join_batches(
+$$
+  select count(*) from simple r join bigger_than_it_looks s using (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 9ace5a0c94c52e28
+@70e3cb49e43ba686 sql 106 nested:124
+explain (analyze, format 'json') 
+  select count(*) from simple r join bigger_than_it_looks s using (id);
+
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex 85a509cdfdb7e3b8
+@f24e21ad99da2990 sql 46 top:127
+set local max_parallel_workers_per_gather = 1;
+=ok
+~by pg
+~stmts SET|0|45
+~lex 9c93439bb81c430c
+@f89dfc0620200aa4 sql 87 top:140
+explain (costs off)
+  select count(*) from simple r join extremely_skewed s using (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex c258659ea7416f49
+@153e427ec2914ee4 sql 65 top:141
+select count(*) from simple r join extremely_skewed s using (id);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b33b47299f80971f
+@2271eae37d2f1fa6 sql 108 top:142
+select * from hash_join_batches(
+$$
+  select count(*) from simple r join extremely_skewed s using (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 22aa787372622808
+@8922cfe4af24f7b2 sql 102 nested:143
+explain (analyze, format 'json') 
+  select count(*) from simple r join extremely_skewed s using (id);
+
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 58e22167772370ae
+@8ec749af43208e71 sql 46 top:169
+set local parallel_leader_participation = off;
+=ok
+~by pg
+~stmts SET|0|45
+~lex fe78985f9d722df6
+@49767ede8bbc193f sql 98 top:170
+select * from hash_join_batches(
+$$
+  select count(*) from simple r join simple s using (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 93d61e830a5f65cd
+@c18dd9c2887317bd sql 80 top:173
+create table join_foo as select generate_series(1, 3) as id, 'xxxxx'::text as t;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|79
+~lex e8a6e55743f2df7d
+@312819220febbea1 sql 48 top:174
+alter table join_foo set (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex e1494228f36e7938
+@ffa96be66eae4430 sql 84 top:175
+create table join_bar as select generate_series(1, 10000) as id, 'xxxxx'::text as t;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|83
+~lex 2af37b7c928900ec
+@97afc1a1e6d8b4db sql 48 top:176
+alter table join_bar set (parallel_workers = 2);
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 877824f589d9de16
+@bb2f74a00aaface4 sql 27 top:177
+analyze join_foo, join_bar;
+=ok
+~by pg
+~stmts ANALYZE|0|26
+~lex 8bbeecdd1138151c
+@adbea93d49d8867e sql 31 top:179
+set enable_parallel_hash = off;
+=ok
+~by pg
+~stmts SET|0|30
+~lex 5b10b5106ed036f6
+@5c2f7a295734a2b7 sql 40 top:180
+set parallel_leader_participation = off;
+=ok
+~by pg
+~stmts SET|0|39
+~lex cf95f8c66b316c32
+@323fde9854bef130 sql 26 top:185
+set enable_material = off;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 606849f1aee95b45
+@b92dd8fa46edf140 sql 194 top:189
+explain (costs off)
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|193
+~lex a50550e671b187d9
+@05185aa1a81132f7 sql 168 top:190
+select count(*) from join_foo
+  left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+  on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex fc68f9ec9e53d803
+@034ab1dc86538af9 sql 239 top:191
+select final > 1 as multibatch
+  from hash_join_batches(
+$$
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
+$$);
+=ok
+~by pg
+~stmts SELECT|0|238
+~lex 278eef62655f1f7d
+@0ac27ed7050e1cc4 sql 209 nested:192
+explain (analyze, format 'json') 
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
+
+=ok
+~by pg
+~stmts EXPLAIN|0|207
+~lex 7c067c527adbd103
+@824bd67606137591 sql 21 top:203
+set work_mem = '4MB';
+=ok
+~by pg
+~stmts SET|0|20
+~lex 5d77f8aae1068453
+@a42e67b0f8ba9af0 sql 30 top:211
+set enable_parallel_hash = on;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 373ed02f9c850678
+@375b0865c2cb4e0e sql 92 top:244
+explain (costs off)
+     select  count(*) from simple r full outer join simple s using (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|91
+~lex a629ae70ad88c2e4
+@7ab8be4eff868da7 sql 67 top:245
+select  count(*) from simple r full outer join simple s using (id);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 5cfa7d1c190c7ff2
+@28b98500878860a4 sql 102 top:260
+explain (costs off)
+     select  count(*) from simple r full outer join simple s on (r.id = 0 - s.id);
+=ok
+~by pg
+~stmts EXPLAIN|0|101
+~lex a3322f87e5bd51b5
+@b29904ca88c99e94 sql 77 top:261
+select  count(*) from simple r full outer join simple s on (r.id = 0 - s.id);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex a35de3d544bc77f1
+@258546cb176b8f2c sql 23 top:277
+set work_mem = '128kB';
+=ok
+~by pg
+~stmts SET|0|22
+~lex 6ef779c33706381a
+@ad2f413a0d2a68fe sql 144 top:279
+explain (costs off)
+  select length(max(s.t))
+  from wide left join (select id, coalesce(t, '') || '' as t from wide where id < 3) s using (id);
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex a58ead5b13ce5f1e
+@a6aaf33d1685f24f sql 120 top:280
+select length(max(s.t))
+from wide left join (select id, coalesce(t, '') || '' as t from wide where id < 3) s using (id);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 18e6defc9b610a70
+@27d05b94872b4583 sql 189 top:281
+select final > 1 as multibatch
+  from hash_join_batches(
+$$
+  select length(max(s.t))
+  from wide left join (select id, coalesce(t, '') || '' as t from wide where id < 3) s using (id);
+$$);
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex f50b563bd9a6ed48
+@3c00b39ed93bb9d3 sql 159 nested:282
+explain (analyze, format 'json') 
+  select length(max(s.t))
+  from wide left join (select id, coalesce(t, '') || '' as t from wide where id < 3) s using (id);
+
+=ok
+~by pg
+~stmts EXPLAIN|0|157
+~lex d33833a4edc3a648
+@ea2982e3fa99df47 sql 19 top:284
+SAVEPOINT settings;
+=ok
+~by pg
+~stmts SAVEPOINT|0|18
+~lex 6bba333d51ab66d8
+@e65703fd9c24867d sql 30 top:285
+SET enable_parallel_hash = on;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 373ed02f9c850678
+@74d529f20a9afde6 sql 41 top:289
+CREATE TABLE hjtest_matchbits_t1(id int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex b094947d0fc3e471
+@259df28a95a77e03 sql 41 top:290
+CREATE TABLE hjtest_matchbits_t2(id int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 1d949d6404b09365
+@de4a20cc9bd1eed3 sql 43 top:291
+INSERT INTO hjtest_matchbits_t1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 1321a99104f63bf7
+@96e18f22e7f2559e sql 43 top:292
+INSERT INTO hjtest_matchbits_t2 VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 0e0e62dc94567be6
+@b323b356edadc681 sql 38 top:293
+UPDATE hjtest_matchbits_t2 set id = 2;
+=ok
+~by pg
+~stmts UPDATE|0|37
+~lex 7eb075d57f41cc6c
+@78113ed171f0ca4a sql 104 top:294
+SELECT * FROM hjtest_matchbits_t1 t1 FULL JOIN hjtest_matchbits_t2 t2 ON t1.id = t2.id
+  ORDER BY t1.id;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 1a991674cc9e82fe
+@c4f9229a49892784 sql 31 top:296
+SET enable_parallel_hash = off;
+=ok
+~by pg
+~stmts SET|0|30
+~lex 5b10b5106ed036f6
+@b2c767341cf14560 sql 87 top:297
+SELECT * FROM hjtest_matchbits_t1 t1 FULL JOIN hjtest_matchbits_t2 t2 ON t1.id = t2.id;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex e2c152cc4760c44c
+@74af743a98179fd9 sql 21 top:298
+ROLLBACK TO settings;
+=ok
+~by pg
+~stmts ROLLBACK|0|20
+~lex 121a05ff96be153e
+@3f5a06112991de64 sql 28 top:301
+SET LOCAL enable_sort = OFF;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 9492ae5b95d21ea7
+@8b71888b1bb046be sql 34 top:302
+SET LOCAL from_collapse_limit = 1;
+=ok
+~by pg
+~stmts SET|0|33
+~lex a515c7b25c9ae801
+@63fc99603c67419c sql 54 top:303
+CREATE TABLE hjtest_1 (a text, b int, id int, c bool);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 932b265316fa6074
+@9086f40a2ee6f2ef sql 54 top:304
+CREATE TABLE hjtest_2 (a bool, id int, b text, c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 989c366a2e7bb67a
+@1b3b7f17ccb2904a sql 63 top:305
+INSERT INTO hjtest_1(a, b, id, c) VALUES ('text', 2, 1, false);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 893a9ae3561f432c
+@3552f1581f8222b0 sql 63 top:306
+INSERT INTO hjtest_1(a, b, id, c) VALUES ('text', 1, 2, false);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 050ca19ef6d6bf94
+@95ac73fc488a0b63 sql 64 top:307
+INSERT INTO hjtest_1(a, b, id, c) VALUES ('text', 20, 1, false);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex cc809095eee74480
+@deefa013c527ba6f sql 63 top:308
+INSERT INTO hjtest_1(a, b, id, c) VALUES ('text', 1, 1, false);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 4ea813073d012107
+@d186faf32833afd7 sql 65 top:309
+INSERT INTO hjtest_2(a, id, b, c) VALUES (true, 1, 'another', 2);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex bbae7b19a0a15464
+@3da038040df05b97 sql 65 top:310
+INSERT INTO hjtest_2(a, id, b, c) VALUES (true, 3, 'another', 7);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 912eafad450b5002
+@bf2310b8cec9243b sql 66 top:311
+INSERT INTO hjtest_2(a, id, b, c) VALUES (true, 1, 'another', 90);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 5e7a3ce768ab7712
+@79b10794cf5b52be sql 65 top:312
+INSERT INTO hjtest_2(a, id, b, c) VALUES (true, 1, 'another', 3);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 8cf38f3ca1370ae9
+@96745974524601a1 sql 62 top:313
+INSERT INTO hjtest_2(a, id, b, c) VALUES (true, 1, 'text', 1);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex c81aa396cc3eb3c7
+@ba707ac8013e8569 sql 372 top:314
+EXPLAIN (COSTS OFF, VERBOSE)
+SELECT hjtest_1.a a1, hjtest_2.a a2,hjtest_1.tableoid::regclass t1, hjtest_2.tableoid::regclass t2
+FROM hjtest_1, hjtest_2
+WHERE
+    hjtest_1.id = (SELECT 1 WHERE hjtest_2.id = 1)
+    AND (SELECT hjtest_1.b * 5) = (SELECT hjtest_2.c*5)
+    AND (SELECT hjtest_1.b * 5) < 50
+    AND (SELECT hjtest_2.c * 5) < 55
+    AND hjtest_1.a <> hjtest_2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|371
+~lex 5dcc8a9f07d1a981
+@3e36a0e9ca09edf7 sql 343 top:315
+SELECT hjtest_1.a a1, hjtest_2.a a2,hjtest_1.tableoid::regclass t1, hjtest_2.tableoid::regclass t2
+FROM hjtest_1, hjtest_2
+WHERE
+    hjtest_1.id = (SELECT 1 WHERE hjtest_2.id = 1)
+    AND (SELECT hjtest_1.b * 5) = (SELECT hjtest_2.c*5)
+    AND (SELECT hjtest_1.b * 5) < 50
+    AND (SELECT hjtest_2.c * 5) < 55
+    AND hjtest_1.a <> hjtest_2.b;
+=ok
+~by pg
+~stmts SELECT|0|342
+~lex b3c3f658088acfad
+@d2d34c14c645377d sql 372 top:316
+EXPLAIN (COSTS OFF, VERBOSE)
+SELECT hjtest_1.a a1, hjtest_2.a a2,hjtest_1.tableoid::regclass t1, hjtest_2.tableoid::regclass t2
+FROM hjtest_2, hjtest_1
+WHERE
+    hjtest_1.id = (SELECT 1 WHERE hjtest_2.id = 1)
+    AND (SELECT hjtest_1.b * 5) = (SELECT hjtest_2.c*5)
+    AND (SELECT hjtest_1.b * 5) < 50
+    AND (SELECT hjtest_2.c * 5) < 55
+    AND hjtest_1.a <> hjtest_2.b;
+=ok
+~by pg
+~stmts EXPLAIN|0|371
+~lex 4ab4775f5b3db00d
+@547084d9ee5e7836 sql 343 top:317
+SELECT hjtest_1.a a1, hjtest_2.a a2,hjtest_1.tableoid::regclass t1, hjtest_2.tableoid::regclass t2
+FROM hjtest_2, hjtest_1
+WHERE
+    hjtest_1.id = (SELECT 1 WHERE hjtest_2.id = 1)
+    AND (SELECT hjtest_1.b * 5) = (SELECT hjtest_2.c*5)
+    AND (SELECT hjtest_1.b * 5) < 50
+    AND (SELECT hjtest_2.c * 5) < 55
+    AND hjtest_1.a <> hjtest_2.b;
+=ok
+~by pg
+~stmts SELECT|0|342
+~lex 95c52ec23b5ee178
+@5a8905e794dee6e5 sql 180 top:321
+explain (costs off)
+select i8.q2, ss.* from
+int8_tbl i8,
+lateral (select t1.fivethous, i4.f1 from tenk1 t1 join int4_tbl i4
+         on t1.fivethous = i4.f1+i8.q2 order by 1,2) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|179
+~lex 5eda51b82c37b6d3
+@626f0ce3edfaa92e sql 160 top:322
+select i8.q2, ss.* from
+int8_tbl i8,
+lateral (select t1.fivethous, i4.f1 from tenk1 t1 join int4_tbl i4
+         on t1.fivethous = i4.f1+i8.q2 order by 1,2) ss;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 123031dc1b05a2c1

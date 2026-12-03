@@ -1,0 +1,126 @@
+#pgo v1 source=capture:isolation/eval-plan-qual-rowtype-alter
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5b01c28a9de3964c sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176272,176273,176274}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 191fb46ffefb2d05
+@57bc0f40491a2bbe sql 440 control connection top:2
+
+    CREATE TYPE rta_type AS (b bytea);
+    CREATE FUNCTION rta_func() RETURNS rta_type LANGUAGE plpgsql AS $$
+    BEGIN
+        RETURN ROW('\x4649584d45'::bytea);
+    END;
+    $$;
+    CREATE FUNCTION rta_exec(cmd text) RETURNS int LANGUAGE plpgsql AS $$
+    BEGIN
+        EXECUTE cmd;
+        RETURN 1;
+    END;
+    $$;
+    CREATE TABLE rta_lockme ();
+    CREATE TABLE rta_tgt (s text, n int);
+    INSERT INTO rta_tgt VALUES (NULL, NULL);
+
+=ok
+~by pg
+~stmts CREATE TYPE|5|38;CREATE FUNCTION|44|179;CREATE FUNCTION|185|319;CREATE TABLE|325|351;CREATE TABLE|357|393;INSERT|399|438
+~lex 7e0aa66cda1153d4
+@b81319fc2c03f17d expr 26 control connection nested:3
+ROW('\x4649584d45'::bytea)
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 9c90d0eb029e3373
+@1e8d3852df9babe2 expr 3 control connection nested:4
+cmd
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex d6cbe6fc86895855
+@bb77acee97f90d6e expr 1 control connection nested:5
+1
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex ec7d1fb5eb3957eb
+@9695f17b9c13ef89 sql 107 control connection top:6
+
+    DROP TABLE rta_tgt, rta_lockme;
+    DROP FUNCTION rta_exec(text), rta_func();
+    DROP TYPE rta_type;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|35;DROP FUNCTION|41|81;DROP TYPE|87|105
+~lex 34c629b23e870de3
+@d29dcd25108e583c sql 161 s1 top:2
+
+    UPDATE rta_tgt
+    SET s = x::text,
+        n = (SELECT rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text'))
+    FROM rta_func() x
+    RETURNING s;
+
+=ok
+~by pg
+~stmts UPDATE|5|159
+~lex bf99340a0fb7c7cf
+@5defd2fdba82072a sql 47 s1 nested:5
+ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text
+=ok
+~by pg
+~stmts ALTER TYPE|0|47
+~lex ce4e5b2c4a042d96
+@a3669885e24651e7 sql 163 s1 top:14
+
+    UPDATE rta_tgt
+    SET s = x.b::text,
+        n = (SELECT rta_exec('ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text'))
+    FROM rta_func() x
+    RETURNING s;
+
+=ok
+~by pg
+~stmts UPDATE|5|161
+~lex 82602b675d2bc342
+@5037a7c601f9e47a sql 129 s1 top:20
+
+    UPDATE rta_tgt
+    SET s = x::text,
+        n = (SELECT rta_exec('LOCK rta_lockme'))
+    FROM rta_func() x
+    RETURNING s;
+
+=ok
+~by pg
+~stmts UPDATE|5|127
+~lex 7200130a734af207
+@a3c138f6181ac040 sql 15 s1 nested:23
+LOCK rta_lockme
+=ok
+~by pg
+~stmts LOCK TABLE|0|15
+~lex dccb655357d10c64
+@540b690140c9f19f sql 32 s2 top:1
+BEGIN; UPDATE rta_tgt SET n = 0;
+=ok
+~by pg
+~stmts BEGIN|0|5;UPDATE|7|31
+~lex 4d0474cc49b0ad69
+@8a298bb077028ed6 sql 23 s3 top:1
+BEGIN; LOCK rta_lockme;
+=ok
+~by pg
+~stmts BEGIN|0|5;LOCK TABLE|7|22
+~lex 49328267ef571f08
+@6ccea981381cdaca sql 56 s3 top:2
+ALTER TYPE rta_type ALTER ATTRIBUTE b TYPE text; COMMIT;
+=ok
+~by pg
+~stmts ALTER TYPE|0|47;COMMIT|49|55
+~lex 7f4a01cff932baf4

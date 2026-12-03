@@ -1,0 +1,48 @@
+#pgo v1 source=capture:isolation/lock-update-traversal
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ef421df53f4191fc sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176324,176325}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c535679b157d1fb8
+@ddcd812c1246f07a sql 119 control connection top:2
+
+  CREATE TABLE foo (
+	key		int,
+	value	int,
+	PRIMARY KEY (key) INCLUDE (value)
+  );
+
+  INSERT INTO foo VALUES (1, 1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|83;INSERT|88|117
+~lex 78cb7ae85083f945
+@881aff9bee7bbd38 sql 18 s1 top:2
+SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex b27f7f01d0f530d0
+@9243b433e73860fe sql 30 s2 top:4
+DELETE FROM foo WHERE key = 1;
+=ok
+~by pg
+~stmts DELETE|0|29
+~lex 0160109fb0aecefe
+@9323c6daf1620992 sql 37 s2 top:8
+UPDATE foo SET key = 3 WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|36
+~lex 97b8e240471f763b
+@38b7197453c2c9d1 sql 39 s2 top:12
+UPDATE foo SET value = 3 WHERE key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex 240968e3662cba03

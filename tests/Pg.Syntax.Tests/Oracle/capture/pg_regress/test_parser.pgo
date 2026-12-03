@@ -1,0 +1,85 @@
+#pgo v1 source=capture:pg_regress/test_parser
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@52ae5b6caeb2c267 sql 29 top:1
+CREATE EXTENSION test_parser;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|28
+~lex 8e29b863336ee4c3
+@97a62f49da26cc65 sql 774 nested:2
+/* src/test/modules/test_parser/test_parser--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION testprs_start(internal, int4)
+RETURNS internal
+AS '$libdir/test_parser'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION testprs_getlexeme(internal, internal, internal)
+RETURNS internal
+AS '$libdir/test_parser'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION testprs_end(internal)
+RETURNS void
+AS '$libdir/test_parser'
+LANGUAGE C STRICT;
+
+CREATE FUNCTION testprs_lextype(internal)
+RETURNS internal
+AS '$libdir/test_parser'
+LANGUAGE C STRICT;
+
+CREATE TEXT SEARCH PARSER testparser (
+    START    = testprs_start,
+    GETTOKEN = testprs_getlexeme,
+    END      = testprs_end,
+    HEADLINE = pg_catalog.prsd_headline,
+    LEXTYPES = testprs_lextype
+);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|134|239;CREATE FUNCTION|242|365;CREATE FUNCTION|368|461;CREATE FUNCTION|464|565;CREATE TEXT SEARCH PARSER|568|772
+~lex 73c3030d16270dd6
+@e882ae1d1599b364 sql 63 top:3
+CREATE TEXT SEARCH CONFIGURATION testcfg (PARSER = testparser);
+=ok
+~by pg
+~stmts CREATE TEXT SEARCH CONFIGURATION|0|62
+~lex 75a18a8cdf92953b
+@4a8b856affd93ce5 sql 73 top:4
+ALTER TEXT SEARCH CONFIGURATION testcfg ADD MAPPING FOR word WITH simple;
+=ok
+~by pg
+~stmts ALTER TEXT SEARCH CONFIGURATION|0|72
+~lex c39dcdeea8f2bf74
+@d45efba49d6b3400 sql 107 top:5
+SELECT * FROM ts_parse('testparser', 'That''s simple parser can''t parse urls like http://some.url/here/');
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 98de2267dbe4617d
+@a72d6409a63650d4 sql 60 top:6
+SELECT to_tsvector('testcfg','That''s my first own parser');
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 5205aa3377034166
+@8c934521a7eadcaa sql 37 top:7
+SELECT to_tsquery('testcfg', 'star');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex be9b6970d9f5967d
+@831356249b3528ae sql 128 top:8
+SELECT ts_headline('testcfg','Supernovae stars are the brightest phenomena in galaxies',
+       to_tsquery('testcfg', 'stars'));
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex fb328b1b5d57a0e6

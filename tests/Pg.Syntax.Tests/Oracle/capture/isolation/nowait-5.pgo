@@ -1,0 +1,95 @@
+#pgo v1 source=capture:isolation/nowait-5
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@491b5dc6fa900ef2 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176571,176572,176573}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 40d4b6b139862f52
+@e9a86debd695028d sql 190 control connection top:2
+
+
+  DROP TABLE IF EXISTS test_nowait;
+  CREATE TABLE test_nowait (
+	id integer PRIMARY KEY,
+	value integer not null
+  );
+
+  INSERT INTO test_nowait
+  SELECT x,x FROM generate_series(1,2) x;
+
+=ok
+~by pg
+~stmts DROP TABLE|4|36;CREATE TABLE|40|119;INSERT|124|188
+~lex 1ef3e6593723dc30
+@b0037cf1628e3783 sql 27 control connection top:3
+
+  DROP TABLE test_nowait;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|25
+~lex bb735271ecb068b1
+@cf383a08df161bab sql 105 sl1 top:1
+
+	PREPARE sl1_run AS SELECT id FROM test_nowait WHERE pg_advisory_lock(0) is not null FOR UPDATE NOWAIT;
+
+=ok
+~by pg
+~stmts PREPARE|2|103
+~lex 963b4f581c9f851c
+@b1ce746fe76fd8b8 sql 104 sl1 top:2
+
+	BEGIN ISOLATION LEVEL READ COMMITTED;
+	EXECUTE sl1_run;
+	SELECT xmin, xmax, ctid, * FROM test_nowait;
+
+=ok
+~by pg
+~stmts BEGIN|2|38;EXECUTE|41|56;SELECT|59|102
+~lex 0428606deabcab47
+@a7b9ac55792dcf38 sql 30 upd top:1
+
+	SELECT pg_advisory_lock(0);
+
+=ok
+~by pg
+~stmts SELECT|2|28
+~lex 4f7dbe6775872e69
+@3d57d3113d97d951 sql 105 upd top:2
+
+	BEGIN ISOLATION LEVEL READ COMMITTED;
+	UPDATE test_nowait SET value = value WHERE id % 2 = 0;
+	COMMIT;
+
+=ok
+~by pg
+~stmts BEGIN|2|38;UPDATE|41|94;COMMIT|97|103
+~lex ea6c4ad7e41a443e
+@2a8c74c17a2001ea sql 32 upd top:3
+
+	SELECT pg_advisory_unlock(0);
+
+=ok
+~by pg
+~stmts SELECT|2|30
+~lex 81df9a0b88e5036e
+@deec5539de18d66f sql 96 lk1 top:1
+
+	BEGIN ISOLATION LEVEL READ COMMITTED;
+	SELECT id FROM test_nowait WHERE id % 2 = 0 FOR SHARE;
+
+=ok
+~by pg
+~stmts BEGIN|2|38;SELECT|41|94
+~lex fe45e6ba4eaaa03d
+@243183a9286989da sql 10 lk1 top:2
+
+	COMMIT;
+
+=ok
+~by pg
+~stmts COMMIT|2|8
+~lex f25b776a4289a96a

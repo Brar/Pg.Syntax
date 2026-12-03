@@ -1,0 +1,3164 @@
+#pgo v1 source=capture:pg_regress/arrays
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@65a19a47106a2aaf sql 136 top:1
+CREATE TABLE arrtest (
+	a 			int2[],
+	b 			int4[][][],
+	c 			name[],
+	d			text[][],
+	e 			float8[],
+	f			char(5)[],
+	g			varchar(5)[]
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|135
+~lex 9072a423c7677221
+@e5da8d26041c3891 sql 70 top:2
+CREATE TABLE array_op_test (
+	seqno		int4,
+	i			int4[],
+	t			text[]
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 6ad24a67ab580245
+@2d570634e11dd6ba sql 63 top:3
+COPY array_op_test FROM '/pg/src/test/regress/data/array.data';
+=ok
+~by pg
+~stmts COPY|0|62
+~lex 954ddf88d5624ce5
+@f02417e9e19ae766 sql 22 top:4
+ANALYZE array_op_test;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex 3e371dc77ae9623b
+@7ed7d0fc2c9bf510 sql 128 top:5
+INSERT INTO arrtest (a[1:5], b[1:1][1:2][1:2], c, d, f, g)
+   VALUES ('{1,2,3,4,5}', '{{{0,0},{1,2}}}', '{}', '{}', '{}', '{}');
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex 2beee6d59ea201c3
+@c193331b5a804d02 sql 32 top:6
+UPDATE arrtest SET e[0] = '1.1';
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 6c5f77329d69db11
+@981a25e5cd4cbeba sql 32 top:7
+UPDATE arrtest SET e[1] = '2.2';
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 6da7bae89e3e9523
+@3076d845f2c392df sql 51 top:8
+INSERT INTO arrtest (f)
+   VALUES ('{"too long"}');
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex d80fc92a399217fd
+@01db5b72697b0761 sql 208 top:9
+INSERT INTO arrtest (a, b[1:2][1:2], c, d, e, f, g)
+   VALUES ('{11,12,23}', '{{3,4},{4,5}}', '{"foobar"}',
+           '{{"elt1", "elt2"}}', '{"3.4", "6.7"}',
+           '{"abc","abcde"}', '{"abc","abcde"}');
+=ok
+~by pg
+~stmts INSERT|0|207
+~lex 50dcc691f3be36ac
+@feb003c427e56cb1 sql 95 top:10
+INSERT INTO arrtest (a, b[1:2], c, d[1:2])
+   VALUES ('{}', '{3,4}', '{foo,bar}', '{bar,foo}');
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex 86b17c7b4a07a55f
+@8639485cc678ce5e sql 41 top:11
+INSERT INTO arrtest (b[2]) VALUES(now());
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex c1e325beca7a5c23
+@ce32dc5fab877268 sql 43 top:12
+INSERT INTO arrtest (b[1:2]) VALUES(now());
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 83c9228c27d60e0c
+@127dd3bea42d7e4b sql 22 top:13
+SELECT * FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 3089c2a6126c7086
+@3dc515cec5b9396e sql 141 top:14
+SELECT arrtest.a[1],
+          arrtest.b[1][1][1],
+          arrtest.c[1],
+          arrtest.d[1][1],
+          arrtest.e[0]
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 5ab529bfbd2b5864
+@52fd2be0281b121b sql 61 top:15
+SELECT a[1], b[1][1][1], c[1], d[1][1], e[0]
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex bf1e3bb008ceef7d
+@9e8d659792642b7e sql 99 top:16
+SELECT a[1:3],
+          b[1:1][1:2][1:2],
+          c[1:2],
+          d[1:1][1:2]
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 8cade5dbc077394a
+@615f772cbd87714d sql 83 top:17
+SELECT array_ndims(a) AS a,array_ndims(b) AS b,array_ndims(c) AS c
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 33d23fb3e5503749
+@bdae946e24735b78 sql 80 top:18
+SELECT array_dims(a) AS a,array_dims(b) AS b,array_dims(c) AS c
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex d1dbb1708f5d587b
+@f42298ca7365fba0 sql 80 top:19
+SELECT *
+   FROM arrtest
+   WHERE a[1] < 5 and
+         c = '{"foobar"}'::_name;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 6467b46a11912632
+@c239596944a84324 sql 68 top:20
+UPDATE arrtest
+  SET a[1:2] = '{16,25}'
+  WHERE NOT a = '{}'::_int2;
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 98cf52d754e19bbc
+@0b682ebeec1f0487 sql 134 top:21
+UPDATE arrtest
+  SET b[1:1][1:1][1:2] = '{113, 117}',
+      b[1:1][1:2][2:2] = '{142, 147}'
+  WHERE array_dims(b) = '[1:1][1:2][1:2]';
+=ok
+~by pg
+~stmts UPDATE|0|133
+~lex bb5c2833c39c0b33
+@c8036bbeae66c64e sql 79 top:22
+UPDATE arrtest
+  SET c[2:2] = '{"new_word"}'
+  WHERE array_dims(c) is not null;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex c68c8ce4165855c0
+@064b096cc8cc341d sql 26 top:23
+SELECT a,b,c FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 60f65f23b08b9958
+@4f3ba5f12100fc25 sql 99 top:24
+SELECT a[1:3],
+          b[1:1][1:2][1:2],
+          c[1:2],
+          d[1:1][2:2]
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex f722a6d70f3f7e48
+@eaeee9aaf3c4f570 sql 54 top:25
+SELECT b[1:1][2][2],
+       d[1:1][2]
+   FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 2791e16c63ab797e
+@1ae04392c86ce9ba sql 44 top:26
+INSERT INTO arrtest(a) VALUES('{1,null,3}');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 2ccd9e99f4ba7b05
+@1bc6f1a71c3c00f3 sql 22 top:27
+SELECT a FROM arrtest;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 9166c159f2605d9e
+@930c2404b45f8a96 sql 50 top:28
+UPDATE arrtest SET a[4] = NULL WHERE a[2] IS NULL;
+=ok
+~by pg
+~stmts UPDATE|0|49
+~lex 0ddd032904db5ec6
+@ef2bffe46aba2046 sql 41 top:29
+SELECT a FROM arrtest WHERE a[2] IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 1f61816ccfa16578
+@0d29f533d104dfb1 sql 53 top:30
+DELETE FROM arrtest WHERE a[2] IS NULL AND b IS NULL;
+=ok
+~by pg
+~stmts DELETE|0|52
+~lex baba46c27377be07
+@aeb47401dd7653dc sql 49 top:32
+SELECT pg_input_is_valid('{1,2,3}', 'integer[]');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 4c416eb3a8ab39ce
+@bcf26d49a220c256 type 9 nested:33
+integer[]
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex fc2a0c1f1aedcc46
+@3cc03419360503d1 sql 46 top:34
+SELECT pg_input_is_valid('{1,2', 'integer[]');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex a56508923302a917
+@be110a119c44ecd9 sql 49 top:36
+SELECT pg_input_is_valid('{1,zed}', 'integer[]');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 0833dd120c8c93b1
+@759d864067da56cd sql 58 top:38
+SELECT * FROM pg_input_error_info('{1,zed}', 'integer[]');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 1545ae3b1c307919
+@fbdc9c255471edd1 sql 42 top:40
+select '{{1,2,3},{4,5,6},{7,8,9}}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 178c4c66a92a568d
+@f492af20656e452e sql 52 top:41
+select ('{{1,2,3},{4,5,6},{7,8,9}}'::int[])[1:2][2];
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex b668ec395945d597
+@885e5fce460bbeea sql 53 top:42
+select '[0:2][0:2]={{1,2,3},{4,5,6},{7,8,9}}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex df1b23372373bade
+@268a119837132e1c sql 63 top:43
+select ('[0:2][0:2]={{1,2,3},{4,5,6},{7,8,9}}'::int[])[1:2][2];
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 63bf62a0ac4adb4e
+@5e01c286395fcbac sql 42 top:44
+SELECT ('{}'::int[])[1][2][3][4][5][6][7];
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 7b704ea780d7b9ff
+@8bedeb673805aac4 sql 60 top:45
+SELECT ('{{{1},{2},{3}},{{4},{5},{6}}}'::int[])[1][NULL][1];
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 95a5ff7867d70a4b
+@b3b0ada38ba5f2d4 sql 62 top:46
+SELECT ('{{{1},{2},{3}},{{4},{5},{6}}}'::int[])[1][NULL:1][1];
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 041da1a6afcd96c7
+@a0913199d3c189cb sql 62 top:47
+SELECT ('{{{1},{2},{3}},{{4},{5},{6}}}'::int[])[1][1:NULL][1];
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex db38396b364bce15
+@d02c2c44d39384c0 sql 85 top:48
+UPDATE arrtest
+  SET c[NULL] = '{"can''t assign"}'
+  WHERE array_dims(c) is not null;
+=ok
+~by pg
+~stmts UPDATE|0|84
+~lex 4ddab5fc8376ca43
+@3e6258194e6e71f7 sql 87 top:49
+UPDATE arrtest
+  SET c[NULL:1] = '{"can''t assign"}'
+  WHERE array_dims(c) is not null;
+=ok
+~by pg
+~stmts UPDATE|0|86
+~lex f7c3a40e95d3c99b
+@8bbba6be1cb1f90d sql 87 top:50
+UPDATE arrtest
+  SET c[1:NULL] = '{"can''t assign"}'
+  WHERE array_dims(c) is not null;
+=ok
+~by pg
+~stmts UPDATE|0|86
+~lex da9f4ec9ed995aae
+@0b36f3e093694ab2 sql 18 top:51
+SELECT (now())[1];
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 8d5af708c13f7f10
+@a0ce08952c3f5eb5 sql 69 top:52
+CREATE TEMP TABLE arrtest_s (
+  a       int2[],
+  b       int2[][]
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex cbf8605332aed491
+@fd1d2586077210d8 sql 76 top:53
+INSERT INTO arrtest_s VALUES ('{1,2,3,4,5}', '{{1,2,3}, {4,5,6}, {7,8,9}}');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 1b586a4538b59085
+@677bad979a93bb23 sql 93 top:54
+INSERT INTO arrtest_s VALUES ('[0:4]={1,2,3,4,5}', '[0:2][0:2]={{1,2,3}, {4,5,6}, {7,8,9}}');
+=ok
+~by pg
+~stmts INSERT|0|92
+~lex da2bf33e32789440
+@04da3f2e94bee0bf sql 24 top:55
+SELECT * FROM arrtest_s;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 2584f261143050c3
+@02fbc8c514801511 sql 39 top:56
+SELECT a[:3], b[:2][:2] FROM arrtest_s;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 10c4de5f42cb0644
+@da214bd0ce421ed4 sql 39 top:57
+SELECT a[2:], b[2:][2:] FROM arrtest_s;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 482fd71ac473e4d4
+@3573cbd3c237e38f sql 33 top:58
+SELECT a[:], b[:] FROM arrtest_s;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 40252eadfd510bc9
+@6f083faf77505084 sql 107 top:59
+UPDATE arrtest_s SET a[:3] = '{11, 12, 13}', b[:2][:2] = '{{11,12}, {14,15}}'
+  WHERE array_lower(a,1) = 1;
+=ok
+~by pg
+~stmts UPDATE|0|106
+~lex 98faeab98d4346a9
+@bdb5e8964b31403f sql 78 top:61
+UPDATE arrtest_s SET a[3:] = '{23, 24, 25}', b[2:][2:] = '{{25,26}, {28,29}}';
+=ok
+~by pg
+~stmts UPDATE|0|77
+~lex 78619d2a7e3b9e7f
+@de504b3e228e775d sql 51 top:63
+UPDATE arrtest_s SET a[:] = '{11, 12, 13, 14, 15}';
+=ok
+~by pg
+~stmts UPDATE|0|50
+~lex 881bc72af138609c
+@c283781c804ac0e6 sql 43 top:65
+UPDATE arrtest_s SET a[:] = '{23, 24, 25}';
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex eb42988000e00247
+@17582d017fc7798a sql 41 top:66
+INSERT INTO arrtest_s VALUES(NULL, NULL);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 1c1071283c8948d7
+@cf414c24fa59a270 sql 62 top:68
+CREATE TEMP TABLE point_tbl AS SELECT * FROM public.point_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|61
+~lex 3badcb44d73bfe82
+@df4b46cf41a3991f sql 40 top:69
+INSERT INTO POINT_TBL(f1) VALUES (NULL);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex e06a7d6444911d3e
+@785ef500dda92db7 sql 30 top:70
+SELECT f1[0:1] FROM POINT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex cf0ef85b48da352d
+@29b94dc467091dda sql 29 top:71
+SELECT f1[0:] FROM POINT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 89ecc7074c051aff
+@0287abc354537f95 sql 29 top:72
+SELECT f1[:1] FROM POINT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 16176ad22a41af72
+@26e448a26ab0fabe sql 28 top:73
+SELECT f1[:] FROM POINT_TBL;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a1e3cece2f8fd9c5
+@f9404afc74575280 sql 61 top:74
+UPDATE point_tbl SET f1[0] = 10 WHERE f1 IS NULL RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 1c2f9f1288cb450f
+@75ffe3aadc05a87b sql 51 top:75
+INSERT INTO point_tbl(f1[0]) VALUES(0) RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 745691f20ef6c66d
+@bb5b9b2998648e3f sql 86 top:76
+UPDATE point_tbl SET f1[0] = NULL WHERE f1::text = '(10,10)'::point::text RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|85
+~lex 83e132aac0028075
+@970bf69129828563 sql 98 top:77
+UPDATE point_tbl SET f1[0] = -10, f1[1] = -10 WHERE f1::text = '(10,10)'::point::text RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|97
+~lex 8e8250015261f4b1
+@b4f4edc5b2845fb3 sql 86 top:78
+UPDATE point_tbl SET f1[3] = 10 WHERE f1::text = '(-10,-10)'::point::text RETURNING *;
+=ok
+~by pg
+~stmts UPDATE|0|85
+~lex a40111705abc2f7b
+@6c08d109ddb627d7 sql 47 top:79
+CREATE TEMP TABLE arrtest1 (i int[], t text[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 8276c34074b085f1
+@e5dfc8c70b848f41 sql 79 top:80
+insert into arrtest1 values(array[1,2,null,4], array['one','two',null,'four']);
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex e4468951935a7b1d
+@00e19b92dfdf2d62 sql 23 top:81
+select * from arrtest1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c0b2e7da5ebe8d18
+@d78cf97c664bc1a3 sql 51 top:82
+update arrtest1 set i[2] = 22, t[2] = 'twenty-two';
+=ok
+~by pg
+~stmts UPDATE|0|50
+~lex 57342e2b00f8d57c
+@7430f1bab620e26a sql 44 top:84
+update arrtest1 set i[5] = 5, t[5] = 'five';
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex 6608ac6ed1ae6219
+@54c090f586644a51 sql 45 top:86
+update arrtest1 set i[8] = 8, t[8] = 'eight';
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex daccb53dd9a90509
+@477e26d6e6c94309 sql 44 top:88
+update arrtest1 set i[0] = 0, t[0] = 'zero';
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex de377048c38a1c89
+@0b357a470440aebe sql 54 top:90
+update arrtest1 set i[-3] = -3, t[-3] = 'minus-three';
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex 082c3da99cb040f4
+@c36623f6b862886b sql 86 top:92
+update arrtest1 set i[0:2] = array[10,11,12], t[0:2] = array['ten','eleven','twelve'];
+=ok
+~by pg
+~stmts UPDATE|0|85
+~lex 58ecf7abbf8bf182
+@66d4f9f1949ed1e0 sql 83 top:94
+update arrtest1 set i[8:10] = array[18,null,20], t[8:10] = array['p18',null,'p20'];
+=ok
+~by pg
+~stmts UPDATE|0|82
+~lex 6daafdf8901201a2
+@e7d2e2849e5aaf0c sql 76 top:96
+update arrtest1 set i[11:12] = array[null,22], t[11:12] = array[null,'p22'];
+=ok
+~by pg
+~stmts UPDATE|0|75
+~lex fafd72b462537c72
+@68b85c4c7216f2cc sql 76 top:98
+update arrtest1 set i[15:16] = array[null,26], t[15:16] = array[null,'p26'];
+=ok
+~by pg
+~stmts UPDATE|0|75
+~lex 13db39e278c1e803
+@c41f8c71683483c9 sql 87 top:100
+update arrtest1 set i[-5:-3] = array[-15,-14,-13], t[-5:-3] = array['m15','m14','m13'];
+=ok
+~by pg
+~stmts UPDATE|0|86
+~lex 63c392e9641ed442
+@fa48b2f04ab5ad1b sql 77 top:102
+update arrtest1 set i[-7:-6] = array[-17,null], t[-7:-6] = array['m17',null];
+=ok
+~by pg
+~stmts UPDATE|0|76
+~lex 7986c804c1c28086
+@c02d88f21b5507e3 sql 91 top:104
+update arrtest1 set i[-12:-10] = array[-22,null,-20], t[-12:-10] = array['m22',null,'m20'];
+=ok
+~by pg
+~stmts UPDATE|0|90
+~lex b6b21aff26d7e87e
+@b93ccc623c6c0fc5 sql 21 top:106
+delete from arrtest1;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 9f0d1f519e134ec7
+@31ed11090fdf39ec sql 97 top:109
+update arrtest1 set i[0:5] = array[0,1,2,null,4,5], t[0:5] = array['z','p1','p2',null,'p4','p5'];
+=ok
+~by pg
+~stmts UPDATE|0|96
+~lex 6f55b488cafd7a07
+@54d62481c42e3e0e sql 98 top:111
+CREATE TEMP TABLE arrtest2 (i integer ARRAY[4], f float8[], n numeric[], t text[], d timestamp[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 126a8331b49d33e8
+@51e42a659dd698bb sql 268 top:112
+INSERT INTO arrtest2 VALUES(
+  ARRAY[[[113,142],[1,147]]],
+  ARRAY[1.1,1.2,1.3]::float8[],
+  ARRAY[1.1,1.2,1.3],
+  ARRAY[[['aaa','aab'],['aba','abb'],['aca','acb']],[['baa','bab'],['bba','bbb'],['bca','bcb']]],
+  ARRAY['19620326','19931223','19970117']::timestamp[]
+);
+=ok
+~by pg
+~stmts INSERT|0|267
+~lex 509a9db4964b37fa
+@4f2307d4872e4416 sql 57 top:113
+CREATE TEMP TABLE arrtest_f (f0 int, f1 text, f2 float8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 100ff0a36af99980
+@49a39264ccfd9a93 sql 44 top:114
+insert into arrtest_f values(1,'cat1',1.21);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 9d8a92d5bd2f8c61
+@d1c0bc0d584e2a17 sql 44 top:115
+insert into arrtest_f values(2,'cat1',1.24);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 61bfae01d7460b31
+@7cb6e1b1488f3cb4 sql 44 top:116
+insert into arrtest_f values(3,'cat1',1.18);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 6edc7746e4d961b1
+@17fdacc2917056c4 sql 44 top:117
+insert into arrtest_f values(4,'cat1',1.26);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 6045efd9ca03e75c
+@7fac2ba0b84810cd sql 44 top:118
+insert into arrtest_f values(5,'cat1',1.15);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex b28e0f3c83d1ce7d
+@f2e91bf154ad20f4 sql 44 top:119
+insert into arrtest_f values(6,'cat2',1.15);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex e2723a4a0d4bb21c
+@3936dfb251b280aa sql 44 top:120
+insert into arrtest_f values(7,'cat2',1.26);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 978f638946f85178
+@7f847c67867219e8 sql 44 top:121
+insert into arrtest_f values(8,'cat2',1.32);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 91bac67b70021e08
+@cb50c04075c1a9a7 sql 44 top:122
+insert into arrtest_f values(9,'cat2',1.30);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 74dfe4b4e6faacb1
+@ad2367470d835a8e sql 54 top:123
+CREATE TEMP TABLE arrtest_i (f0 int, f1 text, f2 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 237809e60de708fa
+@11dd73ad60582db3 sql 42 top:124
+insert into arrtest_i values(1,'cat1',21);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 99b666c08a848f69
+@bb095463de578530 sql 42 top:125
+insert into arrtest_i values(2,'cat1',24);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 4f1df5926269c2c4
+@bffa93c357034a29 sql 42 top:126
+insert into arrtest_i values(3,'cat1',18);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 91c9d7111c91ecec
+@6052a379046c92d6 sql 42 top:127
+insert into arrtest_i values(4,'cat1',26);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex ae668607c6f798dd
+@31cb62005a94790c sql 42 top:128
+insert into arrtest_i values(5,'cat1',15);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 53120224c0b2ea51
+@cfbe849f4b0a5c94 sql 42 top:129
+insert into arrtest_i values(6,'cat2',15);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 5ba461702d3ef00c
+@96dd6df662cee56d sql 42 top:130
+insert into arrtest_i values(7,'cat2',26);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 45571bf197b38694
+@411c69169394f3bf sql 42 top:131
+insert into arrtest_i values(8,'cat2',32);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 7599b5eee44a94e4
+@c2c45909a0be7543 sql 42 top:132
+insert into arrtest_i values(9,'cat2',30);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex c4673f635a916c0e
+@f6a4c741883d5966 sql 151 top:133
+SELECT t.f[1][3][1] AS "131", t.f[2][2][1] AS "221" FROM (
+  SELECT ARRAY[[[111,112],[121,122],[131,132]],[[211,212],[221,122],[231,232]]] AS f
+) AS t;
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex 55c3468bc7174e83
+@3a18f7fb30c3bc90 sql 42 top:134
+SELECT ARRAY[[[[[['hello'],['world']]]]]];
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 166540c6a017c635
+@f09eb61714e928fb sql 44 top:135
+SELECT ARRAY[ARRAY['hello'],ARRAY['world']];
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 743d7bc25ad76829
+@d08e8642da327a25 sql 62 top:136
+SELECT ARRAY(select f2 from arrtest_f order by f2) AS "ARRAY";
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex b8a33b4756f4526e
+@2195e50a9d614d6b sql 27 top:137
+SELECT '{1,null,3}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 22982ed9c4c75c79
+@f8ec7df84bf881b6 sql 23 top:138
+SELECT ARRAY[1,NULL,3];
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 685a188bbda9a3a7
+@27bc57cd05773f1b sql 46 top:139
+SELECT array_append(array[42], 6) AS "{42,6}";
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex add6ce126b9c06f5
+@b99e9b2a872e47d2 sql 47 top:140
+SELECT array_prepend(6, array[42]) AS "{6,42}";
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 6fecce536b894291
+@f473529a17acb270 sql 56 top:141
+SELECT array_cat(ARRAY[1,2], ARRAY[3,4]) AS "{1,2,3,4}";
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex fe02cf9b375ec4d2
+@6ebf6879b015a050 sql 74 top:142
+SELECT array_cat(ARRAY[1,2], ARRAY[[3,4],[5,6]]) AS "{{1,2},{3,4},{5,6}}";
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 4764dec9d905a0e8
+@daf9ef59325e0c94 sql 74 top:143
+SELECT array_cat(ARRAY[[3,4],[5,6]], ARRAY[1,2]) AS "{{3,4},{5,6},{1,2}}";
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 098535d5fd0b04ee
+@a6542c4454812fd5 sql 43 top:144
+SELECT array_position(ARRAY[1,2,3,4,5], 4);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9578a4b7bd0c4cb3
+@3cecb3e6481b27e0 sql 43 top:145
+SELECT array_position(ARRAY[5,3,4,2,1], 4);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 71bd4619b539f261
+@2d6931f7ceeb7f1f sql 45 top:146
+SELECT array_position(ARRAY[[1,2],[3,4]], 3);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 7c48a761ce5b421a
+@fce03fa19a699c3a sql 79 top:147
+SELECT array_position(ARRAY['sun','mon','tue','wed','thu','fri','sat'], 'mon');
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 045350be10770c9a
+@fa4a04cff1140693 sql 79 top:148
+SELECT array_position(ARRAY['sun','mon','tue','wed','thu','fri','sat'], 'sat');
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 3b3c7ffa1ff7aa97
+@b6adbfb0eab28000 sql 78 top:149
+SELECT array_position(ARRAY['sun','mon','tue','wed','thu','fri','sat'], NULL);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3c063c448d09d0e9
+@a1541ac7cecab762 sql 83 top:150
+SELECT array_position(ARRAY['sun','mon','tue','wed','thu',NULL,'fri','sat'], NULL);
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 2180f16dc79672e3
+@57415b2fb6c7e941 sql 84 top:151
+SELECT array_position(ARRAY['sun','mon','tue','wed','thu',NULL,'fri','sat'], 'sat');
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex c9f545b46bbcc52e
+@594406052a2be1dd sql 33 top:152
+SELECT array_positions(NULL, 10);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex a07140a1ec3fe4b0
+@6a4212d5a59906c7 sql 40 top:153
+SELECT array_positions(NULL, NULL::int);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 830b9185dee052e7
+@5e24ebc10ee6930d sql 58 top:154
+SELECT array_positions(ARRAY[1,2,3,4,5,6,1,2,3,4,5,6], 4);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 0deeb2a9bae00a5a
+@7bc2c199f1df1c6b sql 46 top:155
+SELECT array_positions(ARRAY[[1,2],[3,4]], 4);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 939b9109322b80dd
+@a858cdf604a0b4eb sql 61 top:156
+SELECT array_positions(ARRAY[1,2,3,4,5,6,1,2,3,4,5,6], NULL);
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex cc4a0d8ddeaf4a66
+@845082f0b48d2367 sql 67 top:157
+SELECT array_positions(ARRAY[1,2,3,NULL,5,6,1,2,3,NULL,5,6], NULL);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b32baed15b8cabd9
+@e6d1162a5e7c1037 sql 238 top:158
+SELECT array_length(array_positions(ARRAY(SELECT 'AAAAAAAAAAAAAAAAAAAAAAAAA'::text || i % 10
+                                          FROM generate_series(1,100) g(i)),
+                                  'AAAAAAAAAAAAAAAAAAAAAAAAA5'), 1);
+=ok
+~by pg
+~stmts SELECT|0|237
+~lex 7394ce3c4a76c2f7
+@6ad7f0efedb2ba49 sql 221 top:160
+DO $$
+DECLARE
+  o int;
+  a int[] := ARRAY[1,2,3,2,3,1,2];
+BEGIN
+  o := array_position(a, 2);
+  WHILE o IS NOT NULL
+  LOOP
+    RAISE NOTICE '%', o;
+    o := array_position(a, 2, o + 1);
+  END LOOP;
+END
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts DO|0|220
+~lex 2f68ba1681a591de
+@06be743875a22798 type 3 nested:161
+int
+=ok
+~by pg
+~stmts TYPENAME|0|3
+~lex 106c620bd5b2f4ec
+@5910faf3675a853e type 6 nested:162
+int[] 
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex ab834edc20e3a3a9
+@1f91e55e5e372698 expr 20 nested:163
+ARRAY[1,2,3,2,3,1,2]
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 81fbb6f27923ba0d
+@4e45dde5b52ebf8f assign1 25 nested:164
+o := array_position(a, 2)
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex b9c78524ae77f465
+@c1122b0327912c24 expr 13 nested:165
+o IS NOT NULL
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 48e684a0b5182632
+@231294e87b011500 expr 1 nested:166
+o
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex c3cd280020c3734f
+@ef72c45188eddf7d assign1 32 nested:167
+o := array_position(a, 2, o + 1)
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 33f377ef74c6c6b1
+@3749fdde4533b8ee sql 49 top:173
+SELECT array_position('[2:4]={1,2,3}'::int[], 1);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3865e354c72ecd5b
+@c6b2980da19bb20e sql 50 top:174
+SELECT array_positions('[2:4]={1,2,3}'::int[], 1);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 78b4146b863913b6
+@a274c93c6ffdea9e sql 156 top:175
+SELECT
+    array_position(ids, (1, 1)),
+    array_positions(ids, (1, 1))
+        FROM
+(VALUES
+    (ARRAY[(0, 0), (1, 1)]),
+    (ARRAY[(1, 1)])
+) AS f (ids);
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 3ce99abe4d007329
+@8ac090f1f959b582 sql 59 top:176
+SELECT a FROM arrtest WHERE b = ARRAY[[[113,142],[1,147]]];
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 5a8406a12d652e33
+@2980b2feb3d07036 sql 62 top:177
+SELECT NOT ARRAY[1.1,1.2,1.3] = ARRAY[1.1,1.2,1.3] AS "FALSE";
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex a2d359ab90fc8b26
+@784dfd709a980b07 sql 36 top:178
+SELECT ARRAY[1,2] || 3 AS "{1,2,3}";
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 22adb80d2955b6eb
+@f1aedd0f87fe2bba sql 36 top:179
+SELECT 0 || ARRAY[1,2] AS "{0,1,2}";
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 578b19f3c83b5bb1
+@4ea7c7970d711832 sql 47 top:180
+SELECT ARRAY[1,2] || ARRAY[3,4] AS "{1,2,3,4}";
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2b890dec37f8611d
+@6e1a54425d690ed3 sql 78 top:181
+SELECT ARRAY[[['hello','world']]] || ARRAY[[['happy','birthday']]] AS "ARRAY";
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e4efdcedd2bbec74
+@bb98e190885280db sql 65 top:182
+SELECT ARRAY[[1,2],[3,4]] || ARRAY[5,6] AS "{{1,2},{3,4},{5,6}}";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 727bf88dc9449b98
+@2f994b83cf211ad2 sql 65 top:183
+SELECT ARRAY[0,0] || ARRAY[1,1] || ARRAY[2,2] AS "{0,0,1,1,2,2}";
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex f18a071e74cc700c
+@ced6ff9a67444afb sql 43 top:184
+SELECT 0 || ARRAY[1,2] || 3 AS "{0,1,2,3}";
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 9788148cd43ed565
+@8297d5954846bc03 sql 34 top:185
+SELECT ARRAY[1.1] || ARRAY[2,3,4];
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 8818aa9debab881b
+@baf231fd420335cd sql 78 top:186
+SELECT array_agg(x) || array_agg(x) FROM (VALUES (ROW(1,2)), (ROW(3,4))) v(x);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c0486dca1a999545
+@220e35b943dd93a2 sql 74 top:187
+SELECT ROW(1,2) || array_agg(x) FROM (VALUES (ROW(3,4)), (ROW(5,6))) v(x);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 4953fbf864980d07
+@95bc4d0136968d0d sql 61 top:188
+SELECT * FROM array_op_test WHERE i @> '{32}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 8b120b2058ba63d7
+@12f353b0fa664859 sql 61 top:189
+SELECT * FROM array_op_test WHERE i && '{32}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 4934f8e2f38bc0bf
+@ca6223d1ced771c8 sql 61 top:190
+SELECT * FROM array_op_test WHERE i @> '{17}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 5e1b7e50557dbd74
+@b84a5ea998c71c44 sql 61 top:191
+SELECT * FROM array_op_test WHERE i && '{17}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 35e434276e3327ca
+@e66ec4491e6527e2 sql 64 top:192
+SELECT * FROM array_op_test WHERE i @> '{32,17}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 251704218200e096
+@0815746fe88b779b sql 64 top:193
+SELECT * FROM array_op_test WHERE i && '{32,17}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 56d1cb479b3332f4
+@c5dabf2d9a50292c sql 70 top:194
+SELECT * FROM array_op_test WHERE i <@ '{38,34,32,89}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 02c940b808967cc1
+@0e9ca7d404e16356 sql 58 top:195
+SELECT * FROM array_op_test WHERE i = '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 933e5062ebb863f6
+@25a6e410499e64be sql 59 top:196
+SELECT * FROM array_op_test WHERE i @> '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 712068b8c53c7331
+@d27091ef38443a59 sql 59 top:197
+SELECT * FROM array_op_test WHERE i && '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 57ae3a195cea1811
+@ccebb99c87151816 sql 59 top:198
+SELECT * FROM array_op_test WHERE i <@ '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 18cef6b9c2030c5c
+@925fe999e595b191 sql 62 top:199
+SELECT * FROM array_op_test WHERE i = '{NULL}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex a31066f3c70bb1f1
+@dea637d42ea8de39 sql 63 top:200
+SELECT * FROM array_op_test WHERE i @> '{NULL}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex fb0b43634fea113c
+@03e7b8d5965a6389 sql 63 top:201
+SELECT * FROM array_op_test WHERE i && '{NULL}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex be80df7ed2a36da8
+@0ab5adb10bfe14c2 sql 63 top:202
+SELECT * FROM array_op_test WHERE i <@ '{NULL}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex bae3d1e4732c29a4
+@89d52ec02a4f73d8 sql 72 top:203
+SELECT * FROM array_op_test WHERE t @> '{AAAAAAAA72908}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex c41f815dfe41701e
+@70c36cb7c3a81314 sql 72 top:204
+SELECT * FROM array_op_test WHERE t && '{AAAAAAAA72908}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex b63de1fcb788e4c4
+@360ae16edaaf2ce9 sql 72 top:205
+SELECT * FROM array_op_test WHERE t @> '{AAAAAAAAAA646}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex b02b48da4ff906c5
+@59bf7687121f2739 sql 72 top:206
+SELECT * FROM array_op_test WHERE t && '{AAAAAAAAAA646}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex fbcd3052b2c901a5
+@40e5532363090085 sql 86 top:207
+SELECT * FROM array_op_test WHERE t @> '{AAAAAAAA72908,AAAAAAAAAA646}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 6e03815821293c59
+@8d0eca0d2ff9f682 sql 86 top:208
+SELECT * FROM array_op_test WHERE t && '{AAAAAAAA72908,AAAAAAAAAA646}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex d2bf72614f840c14
+@d02d64f4c5bc4121 sql 162 top:209
+SELECT * FROM array_op_test WHERE t <@ '{AAAAAAAA72908,AAAAAAAAAAAAAAAAAAA17075,AA88409,AAAAAAAAAAAAAAAAAA36842,AAAAAAA48038,AAAAAAAAAAAAAA10611}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex d1cdfd6614ea2083
+@3bfb7398252a3af1 sql 58 top:210
+SELECT * FROM array_op_test WHERE t = '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 2b746c51ab308f7a
+@146fccacb71adb4e sql 59 top:211
+SELECT * FROM array_op_test WHERE t @> '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a7c9f11411e9b3be
+@0dce4c61a80983e4 sql 59 top:212
+SELECT * FROM array_op_test WHERE t && '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3e0ccd276af3630b
+@83b5b8489dfb9805 sql 59 top:213
+SELECT * FROM array_op_test WHERE t <@ '{}' ORDER BY seqno;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex aa28f99a0e5d114d
+@0a97236b16128ede sql 58 top:214
+SELECT ARRAY[1,2,3]::text[]::int[]::float8[] AS "{1,2,3}";
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a6cc724d46d1bd62
+@6b2cbcd3b210c22d sql 80 top:215
+SELECT pg_typeof(ARRAY[1,2,3]::text[]::int[]::float8[]) AS "double precision[]";
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex e0ecf49648d558ab
+@3f8ca5ae72a9074a sql 84 top:216
+SELECT ARRAY[['a','bc'],['def','hijk']]::text[]::varchar[] AS "{{a,bc},{def,hijk}}";
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 2b63fd772c21dd4f
+@545d8a25603fa55a sql 95 top:217
+SELECT pg_typeof(ARRAY[['a','bc'],['def','hijk']]::text[]::varchar[]) AS "character varying[]";
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex c57917a63a12ec71
+@34e6a76eed77c8c9 sql 81 top:218
+SELECT CAST(ARRAY[[[[[['a','bb','ccc']]]]]] as text[]) as "{{{{{{a,bb,ccc}}}}}}";
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 33335ea486a35b90
+@a61e0c220e691487 sql 37 top:219
+SELECT NULL::text[]::int[] AS "NULL";
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex d025110dbf985b39
+@9e8256ffab69e0cb sql 28 top:220
+select 33 = any ('{1,2,3}');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a09f7ebff48aa78b
+@5f3440e82752888a sql 29 top:221
+select 33 = any ('{1,2,33}');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 7726c4de3148923b
+@8271cbc3cbc4af9a sql 29 top:222
+select 33 = all ('{1,2,33}');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 0e607d4e1c37fb9c
+@40d9ecefe6638cae sql 30 top:223
+select 33 >= all ('{1,2,33}');
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 09420c45eab7a91a
+@66c8530118cab82a sql 37 top:224
+select null::int >= all ('{1,2,33}');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 2fc83b5a2c6389a2
+@84299f32e1c76522 sql 31 top:225
+select null::int >= all ('{}');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex fb473fa650535635
+@e5890cf636dbe5af sql 31 top:226
+select null::int >= any ('{}');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 364ee58cf3422c4f
+@d41421ad299b0551 sql 33 top:227
+select 33.4 = any (array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 97613f8b909d6855
+@fa9b5b338cb8596a sql 33 top:228
+select 33.4 > all (array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 1dde9fbe69c3026d
+@659966dde851dafa sql 28 top:229
+select 33 * any ('{1,2,3}');
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 1a4c7be590e468e7
+@5102e5753338c889 sql 21 top:230
+select 33 * any (44);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 6ea7bcff76d3172f
+@c6c09ff5b52e393b sql 30 top:231
+select 33 = any (null::int[]);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex ae5926267700b6d7
+@8b78c4d2412d6b4e sql 35 top:232
+select null::int = any ('{1,2,3}');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 6745088f21b04662
+@5c99ea7cf2ac79f5 sql 31 top:233
+select 33 = any ('{1,null,3}');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 6f8c2c34d44a6afd
+@fb29b91978aac5fc sql 32 top:234
+select 33 = any ('{1,null,33}');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 6a2658e6733e1540
+@ada5feeeb84ed6f2 sql 30 top:235
+select 33 = all (null::int[]);
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 3f7312a1cf49d9a3
+@4f2030eee7aea4af sql 35 top:236
+select null::int = all ('{1,2,3}');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 34448d1cecadb4c9
+@51e2407d4e754213 sql 31 top:237
+select 33 = all ('{1,null,3}');
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 9dc26496dacaf695
+@6293dd3beeb10f72 sql 33 top:238
+select 33 = all ('{33,null,33}');
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e50786d633c25572
+@6f8d18621425d21c sql 83 top:239
+SELECT -1 != ALL(ARRAY(SELECT NULLIF(g.i, 900) FROM generate_series(1,1000) g(i)));
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 2442dfa6924008df
+@367e65be46681652 sql 44 top:240
+create temp table arr_tbl (f1 int[] unique);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 61c9961603d6ea99
+@e28db0241fc94b91 sql 39 top:241
+insert into arr_tbl values ('{1,2,3}');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 93967bf97a605932
+@bb39f01048016159 sql 37 top:242
+insert into arr_tbl values ('{1,2}');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex eb052110432eb9d8
+@e6458129405ecd41 sql 39 top:244
+insert into arr_tbl values ('{2,3,4}');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex b4affe29fd18f932
+@e441469978c4e205 sql 39 top:245
+insert into arr_tbl values ('{1,5,3}');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 61c8237d28dea168
+@fdc3126fb747cb72 sql 40 top:246
+insert into arr_tbl values ('{1,2,10}');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 7939247dd6b73adb
+@389ce9658c900b7d sql 63 top:249
+select * from arr_tbl where f1 > '{1,2,3}' and f1 <= '{1,5,3}';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex be20e04b7a18058d
+@28c4cbe4a59c14e7 sql 63 top:250
+select * from arr_tbl where f1 >= '{1,2,3}' and f1 < '{1,5,3}';
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 0b26959bfeee4946
+@b9b3e1094b97e124 sql 61 top:251
+create temp table arr_pk_tbl (pk int4 primary key, f1 int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 55c7c694a8c44317
+@cc8e5cc50119666f sql 45 top:252
+insert into arr_pk_tbl values (1, '{1,2,3}');
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex b21e56fce619c441
+@8213adb57db078ca sql 144 top:253
+insert into arr_pk_tbl values (1, '{3,4,5}') on conflict (pk)
+  do update set f1[1] = excluded.f1[1], f1[3] = excluded.f1[3]
+  returning pk, f1;
+=ok
+~by pg
+~stmts INSERT|0|143
+~lex 7633cd5c2ec671de
+@9fb084b37ac6e07b sql 189 top:254
+insert into arr_pk_tbl(pk, f1[1:2]) values (1, '{6,7,8}') on conflict (pk)
+  do update set f1[1] = excluded.f1[1],
+    f1[2] = excluded.f1[2],
+    f1[3] = excluded.f1[3]
+  returning pk, f1;
+=ok
+~by pg
+~stmts INSERT|0|188
+~lex 12e43eadab010a09
+@50cbdd87e5a208b2 sql 69 top:257
+insert into arr_pk_tbl values(10, '[-2147483648:-2147483647]={1,2}');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 4e1240e38cd791cd
+@e4cb5d6a1b6823a5 sql 56 top:258
+update arr_pk_tbl set f1[2147483647] = 42 where pk = 10;
+=ok
+~by pg
+~stmts UPDATE|0|55
+~lex fd266f3e4d2373fe
+@6af634fd2b1b10dd sql 75 top:259
+update arr_pk_tbl set f1[2147483646:2147483647] = array[4,2] where pk = 10;
+=ok
+~by pg
+~stmts UPDATE|0|74
+~lex a4700877318a924a
+@9cc30e941beecdf6 sql 62 top:260
+insert into arr_pk_tbl(pk, f1[0:2147483647]) values (2, '{}');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex ba1b2aefa3cfda89
+@5864c11bb3da5cd3 sql 72 top:261
+insert into arr_pk_tbl(pk, f1[-2147483648:2147483647]) values (2, '{}');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 59666a826dc87cc3
+@07ec769a013df1bf sql 108 top:262
+do $$ declare a int[];
+begin
+  a := '[-2147483648:-2147483647]={1,2}'::int[];
+  a[2147483647] := 42;
+end $$;
+=ok
+~by pg
+~stmts DO|0|107
+~lex 8f4115759f318842
+@495b86bb78fe176c type 5 nested:263
+int[]
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex dbb892f56e333130
+@e348c81e29cfff55 assign1 45 nested:264
+a := '[-2147483648:-2147483647]={1,2}'::int[]
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex bc24a560c663e266
+@a50be61a9d79315a assign1 19 nested:265
+a[2147483647] := 42
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex de75b6782b7f48cd
+@0e8e20f9a219c7fc sql 42 top:268
+select 'foo' like any (array['%a', '%o']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex a4f66366682ef96b
+@f8b3f879d44fcd00 sql 42 top:269
+select 'foo' like any (array['%a', '%b']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 8f2e8c57bfd42b33
+@f90f989cb04c71b6 sql 42 top:270
+select 'foo' like all (array['f%', '%o']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b9a4984285efa9d4
+@ec3d9fc5563361db sql 42 top:271
+select 'foo' like all (array['f%', '%b']);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex fb447e59216a119a
+@57db6cd48f8a3d41 sql 46 top:272
+select 'foo' not like any (array['%a', '%b']);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 25d732ea2cff8eb2 82444d3e0f7c947e
+@e4bf3c85a0750179 sql 46 top:273
+select 'foo' not like all (array['%a', '%o']);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex e5fc74aca91b7335 06ecc7c2972a8ec5
+@b1f64425211fe60f sql 43 top:274
+select 'foo' ilike any (array['%A', '%O']);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1d08e65f167b396c
+@aa2dbe2daabb5e0d sql 43 top:275
+select 'foo' ilike all (array['F%', '%O']);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex cde575c877c39c7a
+@63501ff6162fc9d7 sql 33 top:276
+select '{{1,{2}},{2,3}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex f98be6f1c7ab1334
+@b91b18eedb397108 sql 34 top:277
+select E'{{1,2},\\{2,3}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ea0156ea2a0620b6
+@c4f3e42a228fa2b2 sql 24 top:278
+select '{"a"b}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 0e9ddb03f290f36e
+@0dc6468e5308f22d sql 24 top:279
+select '{a"b"}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 4a312711ddbc3d59
+@ddef665e48647377 sql 26 top:280
+select '{"a""b"}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0e142cfc21c5596d
+@f30b73a5aff87bfc sql 33 top:281
+select '{{"1 2" x},{3}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 38c99a5c34b26899
+@ab7218ebf0a63d15 sql 33 top:282
+select '{{"1 2"} x,{3}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 6607b378732b2b78
+@401d8f9dbcbe6d9d sql 21 top:283
+select '{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex a4794675731ff1dd
+@dc981a1a102e92a2 sql 22 top:284
+select '{ }}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 41761afd7d2f1eaf
+@5c08b3b610d87832 sql 20 top:285
+select '}{'::text[];
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 097d2eb1e2ba91b3
+@884cd90055b3660f sql 25 top:286
+select '{foo{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex fd909231e12e62e4
+@70bedbd636a9d2d3 sql 27 top:287
+select '{"foo"{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 5003d53acb310f67
+@b277417a7fa99d9e sql 28 top:288
+select '{foo,,bar}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 811a24a8cd2f4689
+@584c5450211be156 sql 29 top:289
+select '{{1},{{2}}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex db37ed1f43823be4
+@09b574ed4e5aa954 sql 29 top:290
+select '{{{1}},{2}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex c504e3ebe1c83598
+@e0c1c538e0550921 sql 27 top:291
+select '{{},{{}}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex d07a6b1987daf074
+@ef1c450beffe654f sql 27 top:292
+select '{{{}},{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex cc830840f0d7b6c1
+@edde168c054b4a0c sql 26 top:293
+select '{{1},{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 9d710fa9a7d80721
+@cadebde819781a5d sql 26 top:294
+select '{{},{1}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 13814ef9d29ed889
+@ea28e6ebb8bc167a sql 25 top:295
+select '[1:0]={}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex fc5958d791249ef7
+@fcd7eb19a60cf663 sql 46 top:296
+select '[2147483646:2147483647]={1,2}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f5fbb8ac73e0816f
+@73ab17956557ad56 sql 26 top:297
+select '[1:-1]={}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 23e399f4fb054bf6
+@6327c2498a189a67 sql 24 top:298
+select '[2]={1}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex a440dd70c78a0d63
+@48b71702d0c3e256 sql 25 top:299
+select '[1:]={1}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d4d39fe3f43cf9cf
+@2d928f3821efe8fe sql 25 top:300
+select '[:1]={1}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 8ec3de7f29215ab9
+@2be8f6f89a8850b8 sql 15 top:301
+select array[];
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex a36850cc791492af
+@9898333cf1e0dfa1 sql 29 top:302
+select '{{1,},{1},}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex f1c328cba2417221
+@c6faee0eb43cd681 sql 28 top:303
+select '{{1,},{1}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 85a3aca627897c70
+@2b750f33188aafde sql 24 top:304
+select '{{1,}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 82d4b7a6e8b75f20
+@7811318ea9eb0420 sql 22 top:305
+select '{1,}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 44081e241ecdf706
+@1637e186aaec5985 sql 48 top:306
+select '[21474836488:21474836489]={1,2}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 63479307ee5a63f3
+@364e93361a9b9928 sql 48 top:307
+select '[-2147483649:-2147483648]={1,2}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 93c2f4125e187f48
+@6c3fa383bd356f71 sql 20 top:308
+select '{}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 029f07178201eac9
+@36e8dfa4ed749e0d sql 25 top:309
+select '{{},{}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 8f8c25a7915344dc
+@1b39ac145edcf2e7 sql 63 top:310
+select '{{{1,2,3,4},{2,3,4,5}},{{3,4,5,6},{4,5,6,7}}}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex d54bfdc05be27e50
+@38f69634a77d212d sql 37 top:311
+select '{null,n\ull,"null"}'::text[];
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 20280cb77cf2ca11
+@feefa711dd2f8fd4 sql 36 top:312
+select '{ ab\c , "ab\"c" }'::text[];
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6e43a2431c1072b7
+@99d6accd258a4b9c sql 43 top:313
+select '{0 second  ,0 second}'::interval[];
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex c820881abcbc5721
+@a65c15af3bf9f869 sql 37 top:314
+select '{ { "," } , { 3 } }'::text[];
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex a3b73e392f1d7c6e
+@2a40f800c096c745 sql 62 top:315
+select '  {   {  "  0 second  "   ,  0 second  }   }'::text[];
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 4072a30eee96d3aa
+@a3cd61984b2dae3d sql 101 top:316
+select '{
+           0 second,
+           @ 1 hour @ 42 minutes @ 20 seconds
+         }'::interval[];
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex dbdc221fc07b6648
+@e85eb5e165a3f752 sql 23 top:317
+select array[]::text[];
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 78923bd5049f100c
+@7a43a95bc4595a1f sql 26 top:318
+select '[2]={1,7}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 94fb830d47098fee
+@9eac12bdce2a92bc sql 35 top:319
+select '[0:1]={1.1,2.2}'::float8[];
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0369b17616bea5d2
+@c54057feba64e2e0 sql 44 top:320
+select '[2147483646:2147483646]={1}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 40a6aaf82206566c
+@c481eb8c29acc0a4 sql 48 top:321
+select '[-2147483648:-2147483647]={1,2}'::int[];
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 6a8c632a43ece99b
+@95bb17f0ba870a98 sql 26 top:322
+select array[]::oidvector;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2ce2f7490d64cda4
+@920d4bff25f44c85 sql 27 top:323
+select array[]::int2vector;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex b3ff3bda9cb95120
+@5379a9217a20b4a3 sql 66 top:324
+CREATE TEMP TABLE arraggtest ( f1 INT[], f2 TEXT[][], f3 FLOAT[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 93c68594090d4f37
+@c9d8e69df1809576 sql 97 top:325
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{1,2,3,4}','{{grey,red},{blue,blue}}','{1.6, 0.0}');
+=ok
+~by pg
+~stmts INSERT|0|96
+~lex f79e85381d83463e
+@340e152d75a40387 sql 90 top:326
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{1,2,3}','{{grey,red},{grey,blue}}','{1.6}');
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex 73e93f4f69fd6acc
+@509f905aeb201b9f sql 76 top:327
+SELECT max(f1), min(f1), max(f2), min(f2), max(f3), min(f3) FROM arraggtest;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex adf160d847348da6
+@8cb7869a5986fd66 sql 118 top:328
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{3,3,2,4,5,6}','{{white,yellow},{pink,orange}}','{2.1,3.3,1.8,1.7,1.6}');
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex c0093d1779a8fc7a
+@2be88b370f449735 sql 102 top:330
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{2}','{{black,red},{green,orange}}','{1.6,2.2,2.6,0.4}');
+=ok
+~by pg
+~stmts INSERT|0|101
+~lex 88381f5ce1b66eec
+@5bb6a6da6ed3e93a sql 107 top:332
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{4,2,6,7,8,1}','{{red},{black},{purple},{blue},{blue}}',NULL);
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex e71c004ba687bffc
+@1f5533f64426a4cc sql 109 top:334
+INSERT INTO arraggtest (f1, f2, f3) VALUES
+('{}','{{pink,white,blue,red,grey,orange}}','{2.1,1.87,1.4,2.2}');
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex d586da2066fd48b0
+@a887c5f00b4d4656 sql 52 top:336
+create type comptype as (f1 int, f2 text, f3 int[]);
+=ok
+~by pg
+~stmts CREATE TYPE|0|51
+~lex 88ce1d38d5f44c82
+@5c8ed7689979860c sql 52 top:337
+create table comptable (c1 comptype, c2 comptype[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 51331ca4af173d3d
+@ea33c27cf3717d45 sql 140 top:338
+insert into comptable
+  values (row(1,'foo',array[10,20]), array[row(2,'bar',array[30,40])::comptype, row(3,'baz',array[50,60])::comptype]);
+=ok
+~by pg
+~stmts INSERT|0|139
+~lex 34d9c84b5cc71793
+@08ccfedda3a7bf48 sql 39 top:339
+create type _comptype as enum('fooey');
+=ok
+~by pg
+~stmts CREATE TYPE|0|38
+~lex c38fbf32d29097f1
+@351402761d3f3b7e sql 24 top:340
+select * from comptable;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 3d64e68a75b8ea87
+@87fe217831b4b956 sql 31 top:341
+select c2[2].f2 from comptable;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 6b5930fb774913c3
+@4a6b634319ebec1f sql 31 top:342
+select c2[2].f3 from comptable;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex c4e5247d14d9a886
+@4476a22dd3ef448c sql 36 top:343
+select c2[2].f3[1:2] from comptable;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex fb77091b823e04fb
+@be56f839ec7f5deb sql 38 top:344
+select c2[1:2].f3[1:2] from comptable;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 8afd90bd4b63eb1c
+@be69ff34ff9734e5 sql 20 top:345
+drop type _comptype;
+=ok
+~by pg
+~stmts DROP TYPE|0|19
+~lex 84f98f5a0d188809
+@a8ec2b7a68dc414a sql 21 top:346
+drop table comptable;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 1be33e82d92c00a2
+@3abf1e748e881b9b sql 19 top:347
+drop type comptype;
+=ok
+~by pg
+~stmts DROP TYPE|0|18
+~lex 73b1ba95a83f08d1
+@d81838dd997111a3 sql 152 top:348
+create or replace function unnest1(anyarray)
+returns setof anyelement as $$
+select $1[s] from generate_subscripts($1,1) g(s);
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|151
+~lex bf585a71c8a38fe6
+@7bde07042257fdfb sql 51 nested:349
+
+select $1[s] from generate_subscripts($1,1) g(s);
+
+=ok
+~by pg
+~stmts SELECT|1|49
+~lex c494aa68eba11232
+@5e45854c08a9d1ed sql 212 top:350
+create or replace function unnest2(anyarray)
+returns setof anyelement as $$
+select $1[s1][s2] from generate_subscripts($1,1) g1(s1),
+                   generate_subscripts($1,2) g2(s2);
+$$ language sql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|211
+~lex df2ada53238e7d92
+@4913d4059375e928 sql 111 nested:351
+
+select $1[s1][s2] from generate_subscripts($1,1) g1(s1),
+                   generate_subscripts($1,2) g2(s2);
+
+=ok
+~by pg
+~stmts SELECT|1|109
+~lex e571ee6864426fc4
+@c910acf3da3434b3 sql 36 top:352
+select * from unnest1(array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex e974c1a8618c761f
+@1551755b5311bf85 sql 46 top:354
+select * from unnest2(array[[1,2,3],[4,5,6]]);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 3383e185b7164046
+@9524c67df938255a sql 32 top:356
+drop function unnest1(anyarray);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|31
+~lex 093a43107c1f6a7a
+@8449d3da693859ba sql 32 top:357
+drop function unnest2(anyarray);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|31
+~lex 2a0a7750c913cbaa
+@4720f906fcb9f969 sql 56 top:358
+select array_fill(null::integer, array[3,3],array[2,2]);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex fa5b5db5d1413501
+@0438149e1b00269a sql 45 top:359
+select array_fill(null::integer, array[3,3]);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4a1ef425f5960e5d
+@0578cedda5e9893c sql 53 top:360
+select array_fill(null::text, array[3,3],array[2,2]);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 7aae172838bdb9da
+@c8bec7a3e3381275 sql 42 top:361
+select array_fill(null::text, array[3,3]);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f1cd5e141471c2fb
+@e628b0565f193d35 sql 44 top:362
+select array_fill(7, array[3,3],array[2,2]);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex d36df100f7b6f897
+@bb2065cb51661736 sql 33 top:363
+select array_fill(7, array[3,3]);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex c23440b4875a3467
+@36b862375e55006d sql 55 top:364
+select array_fill('juhu'::text, array[3,3],array[2,2]);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex b6a1b22cc43baf98
+@33b87f5576f1e7fc sql 44 top:365
+select array_fill('juhu'::text, array[3,3]);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex fdad9aaeb4cde3b5
+@e254a356e8123a59 sql 92 top:366
+select a, a = '{}' as is_eq, array_dims(a)
+  from (select array_fill(42, array[0]) as a) ss;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex cdd54d1c90d08900
+@f50097ff03c60665 sql 88 top:367
+select a, a = '{}' as is_eq, array_dims(a)
+  from (select array_fill(42, '{}') as a) ss;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex ac6049eda8a12d19
+@819b9869b3159377 sql 94 top:368
+select a, a = '{}' as is_eq, array_dims(a)
+  from (select array_fill(42, '{}', '{}') as a) ss;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 003fd1ac03af8e87
+@cdb6cc98b49527fe sql 39 top:369
+select array_fill(1, null, array[2,2]);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3a54655e19b41b74
+@86f18916d84ec305 sql 39 top:370
+select array_fill(1, array[2,2], null);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8525dbcd79959b19
+@b8a506f7ea43d5fa sql 39 top:371
+select array_fill(1, array[2,2], '{}');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex b151f98d1d0d2781
+@7b5f741d34132ac3 sql 47 top:372
+select array_fill(1, array[3,3], array[1,1,1]);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 39a4d162193148c5
+@dda4bc03ebe5e718 sql 38 top:373
+select array_fill(1, array[1,2,null]);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 14c583c38703d2a4
+@82bab5b651f81535 sql 41 top:374
+select array_fill(1, array[[1,2],[3,4]]);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex dc021fb6062a5148
+@c5f95b044e3f8d9e sql 37 top:375
+select string_to_array('1|2|3', '|');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 7f91709203d74491
+@b0453d17b9cf317b sql 38 top:376
+select string_to_array('1|2|3|', '|');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex d771f17ebc0f82a7
+@f5bcfbcf6108383c sql 41 top:377
+select string_to_array('1||2|3||', '||');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 27552ea02320d38b
+@0c17e048f52d1649 sql 36 top:378
+select string_to_array('1|2|3', '');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex e8d9cff83b27a4a4
+@2e9234310fa122e6 sql 32 top:379
+select string_to_array('', '|');
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 39f636d874f1b9c2
+@5d13ca738509be7c sql 38 top:380
+select string_to_array('1|2|3', NULL);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ad81eef7f4978b2c
+@8647862dbe14081e sql 42 top:381
+select string_to_array(NULL, '|') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex eb8ba460af2d71f1
+@24f0d3d93acb8ef6 sql 34 top:382
+select string_to_array('abc', '');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex f9ebcf6d743ff85b
+@3b9679b681d0b32b sql 41 top:383
+select string_to_array('abc', '', 'abc');
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 49aef74f45ee60ff
+@9a0c8a48d9272619 sql 35 top:384
+select string_to_array('abc', ',');
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 98825c7cee0e534f
+@f4c3b941fbcd2a6e sql 42 top:385
+select string_to_array('abc', ',', 'abc');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 4813b42562c8d834
+@5715b1188f9b4052 sql 42 top:386
+select string_to_array('1,2,3,4,,6', ',');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex da1aff5993ba29fc
+@4bd9c3507310b806 sql 46 top:387
+select string_to_array('1,2,3,4,,6', ',', '');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 7a48b8c657a3aa85
+@1a2972d01b3f6175 sql 48 top:388
+select string_to_array('1,2,3,4,*,6', ',', '*');
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 3a2a4e2e2339efb4
+@8217c8f7994ff6dd sql 73 top:389
+select v, v is null as "is null" from string_to_table('1|2|3', '|') g(v);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 19600717ab7a262f
+@b09d80d12e95a58e sql 74 top:390
+select v, v is null as "is null" from string_to_table('1|2|3|', '|') g(v);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex ea099df3bcfd769b
+@af183e77bda5f8b4 sql 77 top:391
+select v, v is null as "is null" from string_to_table('1||2|3||', '||') g(v);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 6192e9e4ba41c7eb
+@c0b0fa11f9d6470f sql 72 top:392
+select v, v is null as "is null" from string_to_table('1|2|3', '') g(v);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex bb39ad88422f27a6
+@5ea880d3c21cc6ea sql 68 top:393
+select v, v is null as "is null" from string_to_table('', '|') g(v);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex fed90950b63b0380
+@232f8a658413893f sql 74 top:394
+select v, v is null as "is null" from string_to_table('1|2|3', NULL) g(v);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0d61c3053f900641
+@715afd66ac053ded sql 70 top:395
+select v, v is null as "is null" from string_to_table(NULL, '|') g(v);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9118750bf1f88558
+@a497d9a2419de7f0 sql 70 top:396
+select v, v is null as "is null" from string_to_table('abc', '') g(v);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 8cf32026f2c623ca
+@19c46a675f2f95a5 sql 77 top:397
+select v, v is null as "is null" from string_to_table('abc', '', 'abc') g(v);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex b9cffead5672f800
+@eba50b102cae27cc sql 71 top:398
+select v, v is null as "is null" from string_to_table('abc', ',') g(v);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 8e2ba542ebeae70e
+@7bcfe38620e4bd3d sql 78 top:399
+select v, v is null as "is null" from string_to_table('abc', ',', 'abc') g(v);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 02c4d12819ac87b5
+@ca999adea44a9b04 sql 78 top:400
+select v, v is null as "is null" from string_to_table('1,2,3,4,,6', ',') g(v);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 1bfed24292a4b2c5
+@d9791ef4819536eb sql 82 top:401
+select v, v is null as "is null" from string_to_table('1,2,3,4,,6', ',', '') g(v);
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 3dbabc50e470f183
+@76e465d4e762b68b sql 84 top:402
+select v, v is null as "is null" from string_to_table('1,2,3,4,*,6', ',', '*') g(v);
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 545c6363be889811
+@001715d0994968f8 sql 50 top:403
+select array_to_string(NULL::int4[], ',') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b432699e06c11702
+@2e9ca8d62e14f4cf sql 42 top:404
+select array_to_string('{}'::int4[], ',');
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 88e02555908d4c5f
+@752957a407d42336 sql 51 top:405
+select array_to_string(array[1,2,3,4,NULL,6], ',');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex b87aa18a8c535959
+@a9809d65f46c10d9 sql 56 top:406
+select array_to_string(array[1,2,3,4,NULL,6], ',', '*');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 0744e16c363331c1
+@a30e79d1e37b3f39 sql 52 top:407
+select array_to_string(array[1,2,3,4,NULL,6], NULL);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex ccd903ab55fa63c5
+@88281a722aaacb5a sql 57 top:408
+select array_to_string(array[1,2,3,4,NULL,6], ',', NULL);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2c8f285ca9640765
+@e8181a8e72415ebc sql 59 top:409
+select array_to_string(string_to_array('1|2|3', '|'), '|');
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex f6fca160b070ffba
+@e513336f709cebcb sql 37 top:410
+select array_length(array[1,2,3], 1);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex b35ac0dd9a4f90a2
+@dfd57964376bf275 sql 48 top:411
+select array_length(array[[1,2,3], [4,5,6]], 0);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 32c92de85f9eec06
+@c6b61954c11d264a sql 48 top:412
+select array_length(array[[1,2,3], [4,5,6]], 1);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 024d11e994ddef34
+@2aa066b22ea5e40a sql 48 top:413
+select array_length(array[[1,2,3], [4,5,6]], 2);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9dfc2cb14f00e2e3
+@9c561a15a1d14884 sql 48 top:414
+select array_length(array[[1,2,3], [4,5,6]], 3);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex be9480577c3ae1ac
+@8f8d743cebb8a353 sql 32 top:415
+select cardinality(NULL::int[]);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex c1167dadf84f7e6c
+@f454848fefd7e0b2 sql 32 top:416
+select cardinality('{}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex a007bf32041abf17
+@24b741e44b96800b sql 33 top:417
+select cardinality(array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 383753bc535c1176
+@ed38d75923b6be4d sql 43 top:418
+select cardinality('[2:4]={5,6,7}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 92dee1f316acbd71
+@7a1e07584864fbaa sql 37 top:419
+select cardinality('{{1,2}}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 9251d4bd2c7656cd
+@b8af764b3eb95d79 sql 49 top:420
+select cardinality('{{1,2},{3,4},{5,6}}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex f50ab2bca938e61e
+@d00046ab4bc1bdfb sql 59 top:421
+select cardinality('{{{1,9},{5,6}},{{2,3},{3,4}}}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex ce6a297bce161503
+@ba7fa7044eb05afe sql 98 top:422
+select array_agg(unique1) from (select unique1 from tenk1 where unique1 < 15 order by unique1) ss;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 2c4f797e72ec72f9
+@df5506c4c0e38454 sql 90 top:423
+select array_agg(ten) from (select ten from tenk1 where unique1 < 15 order by unique1) ss;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex cf061f286e9a2723
+@a9652d15605369d8 sql 101 top:424
+select array_agg(nullif(ten, 4)) from (select ten from tenk1 where unique1 < 15 order by unique1) ss;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex bc1cdc8e6655ac2c
+@b7466c91c51d444e sql 57 top:425
+select array_agg(unique1) from tenk1 where unique1 < -15;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex c578a5dc9f1bfde9
+@d75fd4e8471cc959 sql 78 top:426
+select array_agg(ar)
+  from (values ('{1,2}'::int[]), ('{3,4}'::int[])) v(ar);
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 741514551b40e9d8
+@4729e66ab33e140f sql 114 top:427
+select array_agg(distinct ar order by ar desc)
+  from (select array[i / 2] from generate_series(1,10) a(i)) b(ar);
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 9795452f771f65de
+@90ea3b6768314128 sql 112 top:428
+select array_agg(ar)
+  from (select array_agg(array[i, i+1, i-1])
+        from generate_series(1,2) a(i)) b(ar);
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 217ed25a351b2063
+@5739ef1dcf350dd0 sql 76 top:429
+select array_agg(array[i+1.2, i+1.3, i+1.4]) from generate_series(1,3) g(i);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex c1763e463c05c17d
+@f90ff01a8a9ad5f8 sql 74 top:430
+select array_agg(array['Hello', i::text]) from generate_series(9,11) g(i);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 5b75704d9a00db4f
+@12d5b6614ebabc89 sql 77 top:431
+select array_agg(array[i, nullif(i, 3), i+1]) from generate_series(1,4) g(i);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex b4e1fe8b96a56d41
+@93a316dd8809a371 sql 56 top:432
+select array_agg('{}'::int[]) from generate_series(1,2);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex dc1c902d07ab692b
+@0a26835239b516b8 sql 56 top:433
+select array_agg(null::int[]) from generate_series(1,2);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 0f13e2e62902491c
+@7015ce7ae4d2ebe1 sql 76 top:434
+select array_agg(ar)
+  from (values ('{1,2}'::int[]), ('{3}'::int[])) v(ar);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 611e19a26d97413c
+@5b327665c389135c sql 28 top:435
+select unnest(array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 25f6c02410278481
+@2a9c26304444488c sql 35 top:436
+select * from unnest(array[1,2,3]);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8a19ca5542a33ba4
+@b637b3010c04cbb9 sql 42 top:437
+select unnest(array[1,2,3,4.5]::float8[]);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 53c5470668f923ff
+@a6e3b045a7c9a34e sql 43 top:438
+select unnest(array[1,2,3,4.5]::numeric[]);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 936bc6dd2513a1d8
+@2c5ad52d93de49e6 sql 49 top:439
+select unnest(array[1,2,3,null,4,null,null,5,6]);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex ecaae2832ca32aa4
+@253d0bc6eb67a36d sql 57 top:440
+select unnest(array[1,2,3,null,4,null,null,5,6]::text[]);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 1e7aa4383ec871e9
+@527b48f79b1d1aa4 sql 39 top:441
+select abs(unnest(array[1,2,null,-3]));
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex c280959ccc65063c
+@6d5c93945c548c78 sql 39 top:442
+select array_remove(array[1,2,2,3], 2);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6634a7da429e7623
+@164deb4771e7be63 sql 39 top:443
+select array_remove(array[1,2,2,3], 5);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 37dee0715c86b83a
+@d73d93fcf324908f sql 48 top:444
+select array_remove(array[1,NULL,NULL,3], NULL);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 133c9b0091c08edf
+@8454ca6eff81e91b sql 56 top:445
+select array_remove(array['A','CC','D','C','RR'], 'RR');
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex fcd92ff0f5481ba5
+@bee8e9a9751f4034 sql 45 top:446
+select array_remove(array[1.0, 2.1, 3.3], 1);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 49ccc8fbf9f3a377
+@322aba60c4d310e6 sql 44 top:447
+select array_remove('{{1,2,2},{1,4,3}}', 2);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex a445e63e7705e7e5
+@d581e97a977ae3bb sql 52 top:448
+select array_remove(array['X','X','X'], 'X') = '{}';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 43e990f8274989bc
+@893a81108aa34f5d sql 41 top:449
+select array_replace(array[1,2,5,4],5,3);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 573998b12029fdef
+@5e872c790504d985 sql 44 top:450
+select array_replace(array[1,2,5,4],5,NULL);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 4fd5409b6d45500a
+@21984872546c96f0 sql 52 top:451
+select array_replace(array[1,2,NULL,4,NULL],NULL,5);
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 4636b4fa89f78134
+@b6d5ba845ba6cd69 sql 55 top:452
+select array_replace(array['A','B','DD','B'],'B','CC');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex fa7a4d1771c550c5
+@6ef40bd61d347d2f sql 48 top:453
+select array_replace(array[1,NULL,3],NULL,NULL);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 7996de2538e73d40
+@767d847be383437b sql 55 top:454
+select array_replace(array['AB',NULL,'CDE'],NULL,'12');
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex d159dcc3c0401674
+@0c6c5a0e5fe49db0 sql 62 top:455
+select array(select array[i,i/2] from generate_series(1,5) i);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 07cc4336d8f2a456
+@f9f10f4cb41dce85 sql 74 top:456
+select array(select array['Hello', i::text] from generate_series(9,11) i);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex eb39e342775b957e
+@af58df605f12263c sql 81 top:457
+select pg_typeof(array(select '11 22 33'::int2vector from generate_series(1,5)));
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 904f80884d673d56
+@2dea862885c032b9 sql 70 top:458
+select array(select '11 22 33'::int2vector from generate_series(1,5));
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 1cd0ee9faf7636ce
+@57dc5d16f7cd02e3 sql 78 top:459
+select unnest(array(select '11 22 33'::int2vector from generate_series(1,5)));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3f3d9c3dfeadf2f8
+@ca4b3219d1ffcb97 sql 80 top:460
+select pg_typeof(array(select '11 22 33'::oidvector from generate_series(1,5)));
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 018c290966b3ffc4
+@00e20f9a99f3c232 sql 69 top:461
+select array(select '11 22 33'::oidvector from generate_series(1,5));
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex f7a5f810fa542a68
+@d3cfeaaab48b816a sql 77 top:462
+select unnest(array(select '11 22 33'::oidvector from generate_series(1,5)));
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 9c63fbc2ef488524
+@90b1bb6dd5d8dde8 sql 48 top:463
+select pg_typeof(array['11 22 33'::int2vector]);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bc27050e9aeb98b5
+@6103f0a1815c7a44 sql 37 top:464
+select array['11 22 33'::int2vector];
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 7feb721dcde35a4d
+@e4c7653e08bd64d6 sql 56 top:465
+select pg_typeof(unnest(array['11 22 33'::int2vector]));
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7e52f730cdd56297
+@95c20f06f284ad35 sql 45 top:466
+select unnest(array['11 22 33'::int2vector]);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 89ace150fbcae089
+@a57c76dd0d998d04 sql 49 top:467
+select pg_typeof(unnest('11 22 33'::int2vector));
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 98a0eabda724ae43
+@d28f2e786f987c88 sql 38 top:468
+select unnest('11 22 33'::int2vector);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex a4fbb6d58b71330c
+@f6ad75625539bbe0 sql 47 top:469
+select pg_typeof(array['11 22 33'::oidvector]);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 72535678f652da28
+@b81281e1650b1f8f sql 36 top:470
+select array['11 22 33'::oidvector];
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b6f53528eec9f29a
+@8327aba69e8e0e54 sql 55 top:471
+select pg_typeof(unnest(array['11 22 33'::oidvector]));
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 5268651116099e71
+@9a4820c778d12068 sql 44 top:472
+select unnest(array['11 22 33'::oidvector]);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 32a8a88d73c54fa8
+@24988fe2ec25f5f1 sql 48 top:473
+select pg_typeof(unnest('11 22 33'::oidvector));
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9cc63457d1c20266
+@d98d6a0f2a592d59 sql 37 top:474
+select unnest('11 22 33'::oidvector);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e3bd03a4e5d0f162
+@2d81428ab05bceb4 sql 37 top:475
+create temp table t1 (f1 int8_tbl[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 86e3012ad62cb797
+@13e23c8fe4a921c5 sql 37 top:476
+insert into t1 (f1[5].q1) values(42);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 2abebce5ed34f87c
+@069c6b906ff48848 sql 28 top:478
+update t1 set f1[5].q2 = 43;
+=ok
+~by pg
+~stmts UPDATE|0|27
+~lex 01eb116f327eb482
+@974b7b8d6de255cc sql 32 top:480
+create temp table src (f1 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 69c56f6cd8db167c
+@c7a456f73b4064d6 sql 85 top:481
+insert into src
+  select string_agg(random()::text,'') from generate_series(1,10000);
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex 55083b352a10f11e
+@e2147752e177d39e sql 46 top:482
+create type textandtext as (c1 text, c2 text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|45
+~lex fec635f4e1894a5d
+@d7f5ebb427c0363b sql 42 top:483
+create temp table dest (f1 textandtext[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex f8dc0e425f24cd53
+@a0799c9d637235dd sql 64 top:484
+insert into dest select array[row(f1,f1)::textandtext] from src;
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 780474dbbfe02510
+@e7ad6606d6e21831 sql 46 top:485
+select length(fipshash((f1[1]).c2)) from dest;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 1c10d142e98938f1
+@1d6987c3584aec25 sql 16 top:486
+delete from src;
+=ok
+~by pg
+~stmts DELETE|0|15
+~lex c5e2864ec9927f68
+@6d2a983ffed3c31d sql 19 top:488
+truncate table src;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex 79c875ebfe2105d0
+@82727b09154c4ae8 sql 15 top:489
+drop table src;
+=ok
+~by pg
+~stmts DROP TABLE|0|14
+~lex 3c4f2339c4628d98
+@d455fb0deea7cb35 sql 16 top:491
+drop table dest;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex 765149c21a6ed82f
+@8bf223002bafcfa9 sql 22 top:492
+drop type textandtext;
+=ok
+~by pg
+~stmts DROP TYPE|0|21
+~lex f72e188535f7b0d0
+@59a91aeaa3e8e15d sql 686 top:493
+SELECT
+    op,
+    width_bucket(op::numeric, ARRAY[1, 3, 5, 10.0]::numeric[]) AS wb_n1,
+    width_bucket(op::numeric, ARRAY[0, 5.5, 9.99]::numeric[]) AS wb_n2,
+    width_bucket(op::numeric, ARRAY[-6, -5, 2.0]::numeric[]) AS wb_n3,
+    width_bucket(op::float8, ARRAY[1, 3, 5, 10.0]::float8[]) AS wb_f1,
+    width_bucket(op::float8, ARRAY[0, 5.5, 9.99]::float8[]) AS wb_f2,
+    width_bucket(op::float8, ARRAY[-6, -5, 2.0]::float8[]) AS wb_f3
+FROM (VALUES
+  (-5.2),
+  (-0.0000000001),
+  (0.000000000001),
+  (1),
+  (1.99999999999999),
+  (2),
+  (2.00000000000001),
+  (3),
+  (4),
+  (4.5),
+  (5),
+  (5.5),
+  (6),
+  (7),
+  (8),
+  (9),
+  (9.99999999999999),
+  (10),
+  (10.0000000000001)
+) v(op);
+=ok
+~by pg
+~stmts SELECT|0|685
+~lex 9de75089ae9c3450
+@99c9e5d425eabcea sql 170 top:494
+SELECT
+    op,
+    width_bucket(op, ARRAY[1, 3, 9, 'NaN', 'NaN']::float8[]) AS wb
+FROM (VALUES
+  (-5.2::float8),
+  (4::float8),
+  (77::float8),
+  ('NaN'::float8)
+) v(op);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 3cba8ba992078c9e
+@7230d77655cdf12b sql 97 top:495
+SELECT
+    op,
+    width_bucket(op, ARRAY[1, 3, 5, 10]) AS wb_1
+FROM generate_series(0,11) as op;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 572ab94f93b2eb3c
+@9eab1906a5cf5431 sql 103 top:496
+SELECT width_bucket(now(),
+                    array['yesterday', 'today', 'tomorrow']::timestamptz[]);
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 8bf41952e377baf1
+@1f3a91bcad51ce18 sql 33 top:497
+SELECT width_bucket(5, ARRAY[3]);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8e0415688ae42e56
+@ff84ec66613dfc7a sql 29 top:498
+SELECT width_bucket(5, '{}');
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 01caa01bcd769297
+@0d97db75f566f3e3 sql 55 top:499
+SELECT width_bucket('5'::text, ARRAY[3, 4]::integer[]);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 7256095da11fdc79
+@c00994d203079c12 sql 42 top:500
+SELECT width_bucket(5, ARRAY[3, 4, NULL]);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 3515880d6212e73b
+@04d6fc97c30f903f sql 56 top:501
+SELECT width_bucket(5, ARRAY[ARRAY[1, 2], ARRAY[3, 4]]);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 922cd1e8d22a22ce
+@f1f3efa1d8f1ba4c sql 216 top:502
+SELECT arr, trim_array(arr, 2)
+FROM
+(VALUES ('{1,2,3,4,5,6}'::bigint[]),
+        ('{1,2}'),
+        ('[10:16]={1,2,3,4,5,6,7}'),
+        ('[-15:-10]={1,2,3,4,5,6}'),
+        ('{{1,10},{2,20},{3,30},{4,40}}')) v(arr);
+=ok
+~by pg
+~stmts SELECT|0|215
+~lex e20c7bcf3aa2093c
+@68d76d63e63b3629 sql 38 top:503
+SELECT trim_array(ARRAY[1, 2, 3], -1);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex bc4c4c6e7b3c8ec1
+@5adaa27a64464867 sql 38 top:504
+SELECT trim_array(ARRAY[1, 2, 3], 10);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex a9c98ca4295f9874
+@57c7c5637e2dd360 sql 37 top:505
+SELECT trim_array(ARRAY[]::int[], 1);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e137a0f07b92713b
+@91a1aa6f1206063e sql 64 top:506
+SELECT array_shuffle('{1,2,3,4,5,6}'::int[]) <@ '{1,2,3,4,5,6}';
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex bed3d69c774f45d0
+@6f1f4ad2972d6f45 sql 64 top:507
+SELECT array_shuffle('{1,2,3,4,5,6}'::int[]) @> '{1,2,3,4,5,6}';
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8ed9fcd9ee052565
+@5a8ca85de75535f5 sql 84 top:508
+SELECT array_dims(array_shuffle('[-1:2][2:3]={{1,2},{3,NULL},{5,6},{7,8}}'::int[]));
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex f02e849790fe0dc2
+@6d867f7615400acc sql 93 top:509
+SELECT array_dims(array_shuffle('{{{1,2},{3,NULL}},{{5,6},{7,8}},{{9,10},{11,12}}}'::int[]));
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 4d2ae940badf8d85
+@acb17e980b2086c5 sql 66 top:510
+SELECT array_sample('{1,2,3,4,5,6}'::int[], 3) <@ '{1,2,3,4,5,6}';
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex d72f23a19504c40e
+@2283fb586e43fe71 sql 64 top:511
+SELECT array_length(array_sample('{1,2,3,4,5,6}'::int[], 3), 1);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 3e87537199663695
+@ae158b99bcc4c9ab sql 86 top:512
+SELECT array_dims(array_sample('[-1:2][2:3]={{1,2},{3,NULL},{5,6},{7,8}}'::int[], 3));
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 01a6bd08507905c4
+@b0625a45386b78a1 sql 95 top:513
+SELECT array_dims(array_sample('{{{1,2},{3,NULL}},{{5,6},{7,8}},{{9,10},{11,12}}}'::int[], 2));
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 39c65a0664fb5784
+@1890f75f9c8cd937 sql 48 top:514
+SELECT array_sample('{1,2,3,4,5,6}'::int[], -1);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 98f634cd9d5e8ce2
+@f9a29da6a6b20e88 sql 47 top:515
+SELECT array_sample('{1,2,3,4,5,6}'::int[], 7);
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex a82506b76b2407a8
+@76fb69818831b00f sql 34 top:516
+SELECT array_reverse('{}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 88a7a03292c6b3ef
+@1fec628a768c43ac sql 35 top:517
+SELECT array_reverse('{1}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 7883f8df7d1ca608
+@526a47cc607ce3b8 sql 37 top:518
+SELECT array_reverse('{1,2}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 34fad8ccca1e78fb
+@4e3a82e2e1179366 sql 50 top:519
+SELECT array_reverse('{1,2,3,NULL,4,5,6}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex bcf0e620a2abeb0e
+@d8f1a1c289b9d6d5 sql 57 top:520
+SELECT array_reverse('{{1,2},{3,4},{5,6},{7,8}}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 6e9a0d1323d5cca4
+@fdada34c0d5bf783 sql 31 top:521
+SELECT array_sort('{}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 9f090820f42b4415
+@b46db7ed8d62c574 sql 32 top:522
+SELECT array_sort('{1}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 4c2bdd1c7d322ab9
+@9ebabbd305ad9c00 sql 42 top:523
+SELECT array_sort('{1,3,5,2,4,6}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 7988d324a2e91440
+@231ce09bfac3dbb8 sql 58 top:524
+SELECT array_sort('{1.1,3.3,5.5,2.2,4.4,6.6}'::numeric[]);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 3cb27a1d83254027
+@ece271344ca8fe4d sql 63 top:525
+SELECT array_sort('{foo,bar,CCC,Abc,bbc}'::text[] COLLATE "C");
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 222148ffc8032e06
+@6c9e607c2c4fb87c sql 68 top:526
+SELECT array_sort('{foo,bar,null,CCC,Abc,bbc}'::text[] COLLATE "C");
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex d70b8d0aaead22db
+@86ec7ad61dcba9fd sql 86 top:527
+SELECT array_sort(ARRAY(SELECT '1 4'::int2vector UNION ALL SELECT '1 2'::int2vector));
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex c93f9df8c25d3d10
+@d783a095e29aaae2 sql 68 top:528
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], true);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 98f036a46b7a6f8a
+@2cb5dbed73fcdea9 sql 69 top:529
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], false);
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 7ad43b82c595eec2
+@a5e65c4411836ed9 sql 74 top:530
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], true, true);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex a207588d5efc37ef
+@0992393dfb492c15 sql 75 top:531
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], true, false);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 67fe5a49f5875fad
+@043bae046023e722 sql 75 top:532
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], false, true);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 46d69b879e690f2f
+@48d15cd14b4efcbd sql 76 top:533
+SELECT array_sort('{1.1,3.3,5.5,2.2,null,4.4,6.6}'::float8[], false, false);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 00a1f00021ee729b
+@cc773d1166e1d5db sql 34 top:534
+SELECT array_sort('{{1}}'::int[]);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 844efed5e1747752
+@15bb1e163f94ce54 sql 44 top:535
+SELECT array_sort(ARRAY[[2,4],[2,1],[6,5]]);
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex d262758e644b1cd5
+@58ade7f39d157a85 sql 68 top:536
+SELECT array_sort('{{"1 2","3 4"}, {"1 -2","-1 4"}}'::int2vector[]);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 4c7059ea728b5552
+@46fbefd808261139 sql 32 top:537
+SELECT array_sort('{1}'::xid[]);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 83096858c2510643
+@cba60cdab436aa49 sql 36 top:538
+SELECT array_sort('{1,2,3}'::xid[]);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 5ae5864512f3eb69
+@f2ad7892986c54c6 sql 46 top:539
+SELECT array_sort('{{1,2,3},{2,3,4}}'::xid[]);
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0239d2e81dffe0f6
+@6f4eb205f09c995e sql 88 top:540
+SELECT array_sort(a) FROM (VALUES ('[10:12][20:21]={{1,2},{10,20},{3,4}}'::int[])) v(a);
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex d555f1d852d13ab6
+@14f7fe4891fd430e sql 64 top:541
+SELECT array_sort(a) FROM (VALUES ('[-1:0]={7,1}'::int[])) v(a);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 5eb818ec8b90ec3e
+@53d9772e5ef25b94 sql 88 top:542
+SELECT array_sort(a) FROM (VALUES ('[-2:0][20:21]={{1,2},{10,20},{1,-4}}'::int[])) v(a);
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 4e7d5eed6dfce6bb
+@075f7d66c6a6d7a1 sql 95 top:543
+SELECT array_sort(a [-1:0]) FROM (VALUES ('[-2:0][20:21]={{1,2},{10,20},{1,-4}}'::int[])) v(a);
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 0e05f35cdbdab39d
+@aea7df34783f3265 sql 102 top:544
+SELECT array_sort(a [-1:0][20:20]) FROM (VALUES ('[-2:0][20:21]={{1,2},{10,20},{1,-4}}'::int[])) v(a);
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 6170649f79eadecc

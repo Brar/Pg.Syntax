@@ -1,0 +1,92 @@
+#pgo v1 source=capture:isolation/predicate-gist
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@36f432344015d2bc sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176731,176732}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex aa4b3119655a0fa2
+@44fb835849e11314 sql 212 control connection top:2
+
+  create table gist_point_tbl(id int4, p point);
+  create index gist_pointidx on gist_point_tbl using gist(p);
+  insert into gist_point_tbl (id, p)
+  select g, point(g*10, g*10) from generate_series(1, 1000) g;
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|48;CREATE INDEX|52|110;INSERT|114|210
+~lex 3c27c0df3e886242
+@5257c2f224a4e664 sql 30 control connection top:3
+
+  drop table gist_point_tbl;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|28
+~lex b663736702efe896
+@550c5598a737afed sql 125 s1 top:1
+
+  begin isolation level serializable;
+  set enable_seqscan=off;
+  set enable_bitmapscan=off;
+  set enable_indexonlyscan=on;
+
+=ok
+~by pg
+~stmts BEGIN|3|37;SET|41|63;SET|67|92;SET|96|123
+~lex 5f53df54e91675df
+@0968be99fbc9b7f0 sql 66 s1 top:2
+select sum(p[0]) from gist_point_tbl where p << point(2500, 2500);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex bcd638af440a31d6
+@942b6e20bf644b9e sql 101 s1 top:3
+insert into gist_point_tbl (id, p)
+			  select g, point(g*500, g*500) from generate_series(15, 20) g;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 06709316ed501693
+@b8c964a15006be0a sql 65 s1 top:10
+select sum(p[0]) from gist_point_tbl where p >> point(6000,6000);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e4929517eb2b85c5
+@450e3a24fe0c6e88 sql 101 s1 top:11
+insert into gist_point_tbl (id, p)
+			  select g, point(g*500, g*500) from generate_series(12, 18) g;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 83ef767c0b38db53
+@57111cc2c9f88087 sql 65 s2 top:2
+select sum(p[0]) from gist_point_tbl where p >> point(7500,7500);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ec99ac248b90ea86
+@b633e706070473bd sql 99 s2 top:3
+insert into gist_point_tbl (id, p)
+			  select g, point(g*500, g*500) from generate_series(1, 5) g;
+=ok
+~by pg
+~stmts INSERT|0|98
+~lex 9b3e8823b6dd169a
+@2fc6d1bf400419b5 sql 65 s2 top:10
+select sum(p[0]) from gist_point_tbl where p << point(1000,1000);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 734d03b5cd93e4d7
+@96086a731bc089c0 sql 98 s2 top:11
+insert into gist_point_tbl (id, p)
+			  select g, point(g*50, g*50) from generate_series(1, 20) g;
+=ok
+~by pg
+~stmts INSERT|0|97
+~lex d43e3b3209be2501

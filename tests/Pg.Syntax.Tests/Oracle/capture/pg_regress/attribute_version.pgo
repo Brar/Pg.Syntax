@@ -1,0 +1,774 @@
+#pgo v1 source=capture:pg_regress/attribute_version
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d02a6e6ab97bbd1f sql 129 top:1
+CREATE FUNCTION make_tuple_unversioned(anyelement)
+  RETURNS anyelement
+  AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex d4b96fb9eb05b557
+@eb7ca836e2e51189 sql 380 top:2
+CREATE FUNCTION make_type_unversioned(p_rt regtype)
+  RETURNS void
+  LANGUAGE plpgsql
+  STRICT
+  AS $$
+DECLARE
+   p_rc regclass;
+BEGIN
+   SELECT typrelid INTO STRICT p_rc FROM pg_type WHERE typtype = 'c' AND oid = p_rt;
+
+   -- assume that there are no column options here, simplifies the code
+   UPDATE pg_catalog.pg_attribute SET attoptions = NULL WHERE attrelid = p_rc;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|379
+~lex 641bd786d499e44d
+@775b0184fc529a3b type 8 nested:3
+regclass
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex 7e01cb97c3db9348
+@3678fb763f8b215a sql 80 nested:4
+SELECT typrelid                  FROM pg_type WHERE typtype = 'c' AND oid = p_rt
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 75c475e246d6abe7
+@092468caa80c26af sql 74 nested:5
+UPDATE pg_catalog.pg_attribute SET attoptions = NULL WHERE attrelid = p_rc
+=ok
+~by pg
+~stmts UPDATE|0|74
+~lex e416a5c084b6f363
+@0987c72e9f820a28 sql 1078 top:6
+CREATE FUNCTION type_versions(p_rt regtype, OUT rc regclass, OUT rt regtype, OUT attnum int2, OUT attname name, OUT attversion int)
+  RETURNS SETOF RECORD
+  LANGUAGE plpgsql
+  STRICT
+  AS $$
+DECLARE
+   p_rc regclass;
+   p_r record;
+   p_lastver numeric = 0;
+   p_lastnum int = 0;
+   p_ver int;
+   p_attversion numeric;
+BEGIN
+   SELECT typrelid INTO STRICT p_rc FROM pg_type WHERE typtype = 'c' AND oid = p_rt;
+
+   FOR p_r IN SELECT * FROM pg_attribute pa WHERE attrelid = p_rc ORDER BY pa.attnum LOOP
+     p_attversion = COALESCE((SELECT pg_catalog.substr(o, length('pg_attver') + 2)::numeric FROM pg_catalog.unnest(p_r.attoptions) o WHERE pg_catalog.starts_with(o, 'pg_attver=')), 0);
+
+     IF p_attversion = 0 THEN
+       p_ver = 0;
+     ELSIF p_attversion = p_lastver THEN
+       p_ver = p_lastnum;
+     ELSE
+       p_lastnum = p_lastnum + 1;
+       p_lastver = p_attversion;
+       p_ver = p_lastnum;
+     END IF;
+
+     rc = p_r.attrelid;
+     rt = p_rt;
+     attnum = p_r.attnum;
+     attname = p_r.attname;
+     attversion = p_ver;
+
+     RETURN NEXT;
+   END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1077
+~lex 1bc09aec5b637b56
+@cc2ba805e30d04d4 type 8 nested:9
+numeric 
+=ok
+~by pg
+~stmts TYPENAME|0|8
+~lex f80867eb3b5c31d6
+@99060dcf4871333c expr 1 nested:10
+0
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 1b8bbcf801645539
+@6feac06e17cbd6e7 type 4 nested:11
+int 
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex da9aa7cef8361d8e
+@0970e4a252a4a5cb type 7 nested:14
+numeric
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 3f4100d4d268ef06
+@08dfe4af698f1880 sql 70 nested:16
+SELECT * FROM pg_attribute pa WHERE attrelid = p_rc ORDER BY pa.attnum
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex be7db39cef2fd633
+@aec525b5d9039e9c assign1 178 nested:17
+p_attversion = COALESCE((SELECT pg_catalog.substr(o, length('pg_attver') + 2)::numeric FROM pg_catalog.unnest(p_r.attoptions) o WHERE pg_catalog.starts_with(o, 'pg_attver=')), 0)
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 01285176e4f98cb1
+@3bc9ee2f5ca8f53b expr 16 nested:18
+p_attversion = 0
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 78adbc43267a4d89
+@ffc522a69128a144 assign1 9 nested:19
+p_ver = 0
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 24bc6d6b6aea3a31
+@c97edb7df4a66d0d expr 24 nested:20
+p_attversion = p_lastver
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex cb9eccf21cf2b7b7
+@0132a3feddca55c4 assign1 17 nested:21
+p_ver = p_lastnum
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 352b409efa20419d
+@8476527c3b1c392b assign1 25 nested:22
+p_lastnum = p_lastnum + 1
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 9b1614bceab09a71
+@933a0c9324f091d6 assign1 24 nested:23
+p_lastver = p_attversion
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex f66544dc30dfe5e7
+@33d7abd02518b2fa assign1 17 nested:25
+rc = p_r.attrelid
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 09f1ddbe98e8d125
+@b3646a5519709da7 assign1 9 nested:26
+rt = p_rt
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex abc6affa0503f047
+@5ccf4f4c3191f162 assign1 19 nested:27
+attnum = p_r.attnum
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex a6383a760eb50756
+@857afec6e1718198 assign1 21 nested:28
+attname = p_r.attname
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex dbbfeb138af12845
+@622860275728a017 assign1 18 nested:29
+attversion = p_ver
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 034183ddc54668be
+@e4bed23840927ebc sql 36 top:30
+CREATE TYPE rowold_comp AS (c1 int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|35
+~lex 5281928d89d782bc
+@e72b0cd708bcff2b sql 50 top:31
+CREATE TABLE rowold_tbl (key text, c rowold_comp);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 31b9cfa32b9ab7a7
+@72000a3ecb69fe21 sql 145 top:32
+INSERT INTO rowold_tbl
+  VALUES
+    ('1-cols-unver', make_tuple_unversioned(ROW(1)::rowold_comp)),
+    ('1-cols-wrongver', ROW(1)::rowold_comp)
+;
+=ok
+~by pg
+~stmts INSERT|0|144
+~lex 44ed387d85dca2b0
+@7904bc5923ae7566 sql 46 top:33
+ALTER TYPE rowold_comp ADD ATTRIBUTE c2 bytea;
+=ok
+~by pg
+~stmts ALTER TYPE|0|45
+~lex 2fb02d2116c1fc02
+@6a7db8c648b8b361 sql 177 top:34
+INSERT INTO rowold_tbl
+  VALUES
+    ('2-cols-unver', make_tuple_unversioned(ROW(2, '\x4649584d45')::rowold_comp)),
+    ('2-cols-wrongver', ROW(2, '\x4649584d45')::rowold_comp)
+;
+=ok
+~by pg
+~stmts INSERT|0|176
+~lex f89fe911acdff374
+@3d8331d11ce8f404 sql 43 top:35
+SELECT * FROM type_versions('rowold_comp');
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex a2e6f1a23d6c15b7
+@65ae54de15326f57 type 11 nested:36
+rowold_comp
+=ok
+~by pg
+~stmts TYPENAME|0|11
+~lex 7bc68299e8da569b
+@2a9ec34875b4df12 sql 44 top:52
+SELECT make_type_unversioned('rowold_comp');
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex c6e0cd5043120652
+@608f9f6c8028870c sql 85 top:59
+INSERT INTO rowold_tbl
+  VALUES ('2-cols-ver0', ROW(2, '\x4649584d45')::rowold_comp);
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex de526704a9ed528f
+@647becd85c1428bd sql 44 top:60
+ALTER TYPE rowold_comp ADD ATTRIBUTE c3 int;
+=ok
+~by pg
+~stmts ALTER TYPE|0|43
+~lex d0081ebb1580f27b
+@1ba46827c5f90ac6 sql 182 top:63
+INSERT INTO rowold_tbl
+  VALUES
+    ('3-cols-unver', make_tuple_unversioned(ROW(3, '\x4649584d45', 333)::rowold_comp)),
+    ('3-cols-ver', ROW(3, '\x4649584d45', 333)::rowold_comp)
+;
+=ok
+~by pg
+~stmts INSERT|0|181
+~lex 9da2a1c6942b08dc
+@84051fddd0f70079 sql 52 top:64
+SELECT c FROM rowold_tbl WHERE key = '1-cols-unver';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex cc374f49b2b6ea1f
+@a0feb91c52bff11f sql 52 top:65
+SELECT c FROM rowold_tbl WHERE key = '2-cols-unver';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d071877295a0f562
+@85370e66fac0c296 sql 51 top:66
+SELECT c FROM rowold_tbl WHERE key = '2-cols-ver0';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex fbd1f7a310efedbe
+@981f2a5a38e733f8 sql 52 top:67
+SELECT c FROM rowold_tbl WHERE key = '3-cols-unver';
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex d12a99a6c30067d6
+@d7ca194cb4fe524d sql 55 top:68
+SELECT c FROM rowold_tbl WHERE key = '1-cols-wrongver';
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex f8e5ccd5dfc52668
+@83b3fb89f23220df sql 55 top:69
+SELECT c FROM rowold_tbl WHERE key = '2-cols-wrongver';
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 540c9d31274dae61
+@b261f711872ecd07 sql 50 top:70
+SELECT c FROM rowold_tbl WHERE key = '3-cols-ver';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex a1949108991cf800
+@e8ac73eb0b33c489 sql 454 top:71
+DO $$
+DECLARE
+  r1 record;
+  r2 record;
+BEGIN
+  SELECT c INTO r1 FROM rowold_tbl WHERE key = '1-cols-unver';
+  SELECT c INTO r2 FROM rowold_tbl WHERE key = '2-cols-unver';
+
+  DROP TABLE rowold_tbl;
+  ALTER TYPE rowold_comp ALTER ATTRIBUTE c2 TYPE text;
+
+  -- should work
+  RAISE NOTICE 'r1: %', r1;
+
+  -- should fail
+  BEGIN
+    RAISE NOTICE 'r2: %', r2;
+  EXCEPTION WHEN others THEN
+    RAISE NOTICE 'r2 failed: %', sqlerrm;
+  END;
+
+  ROLLBACK;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|453
+~lex a7579b1b5cf0986f
+@b153f73128156234 sql 59 nested:74
+SELECT c         FROM rowold_tbl WHERE key = '1-cols-unver'
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex ced0100b7c3e4ede
+@66e4559cdd79646d sql 59 nested:75
+SELECT c         FROM rowold_tbl WHERE key = '2-cols-unver'
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 4f6b5df4478f7e11
+@c0a004905278a3ed sql 21 nested:76
+DROP TABLE rowold_tbl
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex e5b2855486b40ed4
+@3154c2ed5837a6a5 sql 51 nested:77
+ALTER TYPE rowold_comp ALTER ATTRIBUTE c2 TYPE text
+=ok
+~by pg
+~stmts ALTER TYPE|0|51
+~lex 9773adce95bdf2f8
+@066d0fdeaff59a78 expr 7 nested:80
+sqlerrm
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 68d2c3affa651117
+@52e51815f0be6cd7 sql 92 top:89
+DECLARE c1_unver CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '1-cols-unver';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|91
+~lex b865aec613f61010
+@46f02c7765a12bff sql 98 top:90
+DECLARE c1_wrongver CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '1-cols-wrongver';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|97
+~lex 56e356cde558f19a
+@e63643c0d8636351 sql 92 top:91
+DECLARE c2_unver CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '2-cols-unver';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|91
+~lex a12d82aea2f33449
+@4d8964598c9de430 sql 98 top:92
+DECLARE c2_wrongver CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '2-cols-wrongver';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|97
+~lex c563daac0a05a20f
+@fc11bd13e76972d2 sql 90 top:93
+DECLARE c2_ver0 CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '2-cols-ver0';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|89
+~lex f86f8f3f22ac8c66
+@dc117deb839b059b sql 88 top:94
+DECLARE c3_ver CURSOR WITH HOLD FOR
+  SELECT c FROM rowold_tbl WHERE key = '3-cols-ver';
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|87
+~lex a657a89e89a90dd0
+@ab46eae767193fea sql 24 top:97
+FETCH FIRST FROM c3_ver;
+=ok
+~by pg
+~stmts FETCH|0|23
+~lex 7fd697ea95361bbe
+@3020075e2e5e8bcf sql 22 top:98
+DROP TABLE rowold_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 8eaeb37b23f5904a
+@a3b283702ec3d0df sql 52 top:99
+ALTER TYPE rowold_comp ALTER ATTRIBUTE c2 TYPE text;
+=ok
+~by pg
+~stmts ALTER TYPE|0|51
+~lex ad65385108bfb976
+@6ad727ad07d9c48b sql 20 top:100
+SAVEPOINT after_ddl;
+=ok
+~by pg
+~stmts SAVEPOINT|0|19
+~lex fb8940d4b971d4a3
+@c207c8d5141aa66b sql 26 top:101
+FETCH FIRST FROM c1_unver;
+=ok
+~by pg
+~stmts FETCH|0|25
+~lex a4dd6b373af6a441
+@9bffa94b9c6811c7 sql 29 top:102
+FETCH FIRST FROM c1_wrongver;
+=ok
+~by pg
+~stmts FETCH|0|28
+~lex 7f1dadaa4dbaab60
+@4a4d029bc7d81ccb sql 32 top:103
+ROLLBACK TO SAVEPOINT after_ddl;
+=ok
+~by pg
+~stmts ROLLBACK|0|31
+~lex dddb91d2564485d6
+@d15e023467a3acdc sql 26 top:104
+FETCH FIRST FROM c2_unver;
+=ok
+~by pg
+~stmts FETCH|0|25
+~lex d49233599f5901a1
+@3fa0bf354d216445 sql 29 top:106
+FETCH FIRST FROM c2_wrongver;
+=ok
+~by pg
+~stmts FETCH|0|28
+~lex 59d09d9450ea60e3
+@1c12684de8df2714 sql 25 top:108
+FETCH FIRST FROM c2_ver0;
+=ok
+~by pg
+~stmts FETCH|0|24
+~lex 264501cef4fc6568
+@3086e8211ebaa6ef sql 31 top:116
+CREATE TYPE rowzero_comp AS ();
+=ok
+~by pg
+~stmts CREATE TYPE|0|30
+~lex 22c498c391d6d771
+@eb2f624f2249dba0 sql 42 top:117
+CREATE TABLE rowzero_tbl (c rowzero_comp);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex a557d456767401d0
+@228680b3250f3d48 sql 53 top:118
+INSERT INTO rowzero_tbl VALUES (ROW()::rowzero_comp);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 1be4b0d51cf45bcf
+@2a5e978278f884ba sql 44 top:119
+ALTER TYPE rowzero_comp ADD ATTRIBUTE a int;
+=ok
+~by pg
+~stmts ALTER TYPE|0|43
+~lex 638cc6bd2775286b
+@5b880675d43d431e sql 33 top:120
+SELECT c, (c).a FROM rowzero_tbl;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 3a9da3f7089eaaa1
+@6cce771ca206226c sql 45 top:121
+CREATE TYPE rowdirect_comp AS (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|44
+~lex 0f5b8dbd6be821f1
+@6a502f4c7b1eb2be sql 47 top:122
+SELECT make_type_unversioned('rowdirect_comp');
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 59a31d979bd1f918
+@bd31b591a841e9bc type 14 nested:123
+rowdirect_comp
+=ok
+~by pg
+~stmts TYPENAME|0|14
+~lex 022280e2e3eb50cd
+@7d11530552fe3f81 sql 61 top:124
+SELECT (make_tuple_unversioned(ROW(1, 2)::rowdirect_comp)).b;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex c5d4fc5368136195
+@8dbb3019da19455e sql 49 top:125
+CREATE TYPE rowdirect_ver_comp AS (a int, b int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|48
+~lex 73194febf5030113
+@39601674de8f75af sql 65 top:126
+SELECT (make_tuple_unversioned(ROW(1, 2)::rowdirect_ver_comp)).b;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 5e7d18bab254668d
+@a0322c01269f9de8 sql 49 top:127
+CREATE TYPE rowignore_comp AS (a bytea, b bytea);
+=ok
+~by pg
+~stmts CREATE TYPE|0|48
+~lex 15779e2a1baae001
+@1d4259945fd7bd6f sql 108 top:129
+DECLARE c_ignore SCROLL CURSOR WITH HOLD FOR
+  SELECT ROW('\x4649584d45', '\x464958544f4f')::rowignore_comp;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|107
+~lex 9d17580ec7140ddf
+@3ed4a32d811f4867 sql 55 top:131
+ALTER TYPE rowignore_comp ALTER ATTRIBUTE a TYPE bytea;
+=ok
+~by pg
+~stmts ALTER TYPE|0|54
+~lex 89b290d157bfc3d6
+@522cfa0c76ff7ed9 sql 29 top:132
+SHOW composite_type_mismatch;
+=ok
+~by pg
+~stmts SHOW|0|28
+~lex 9ec9c34513e8148e
+@aa5d474baab7c93b sql 35 top:133
+SET composite_type_mismatch = warn;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 24e9027cd652f610
+@830e0b658af065bd sql 26 top:134
+FETCH FIRST FROM c_ignore;
+=ok
+~by pg
+~stmts FETCH|0|25
+~lex d96b53f13b0df344
+@6688b7766f1c2ff7 sql 39 top:135
+SET composite_type_mismatch = disabled;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 56ac54a066252c9b
+@ce9e85c3a9748411 sql 30 top:137
+RESET composite_type_mismatch;
+=ok
+~by pg
+~stmts RESET|0|29
+~lex ea075ccdb8ba98c7
+@d63df17b70961ce0 sql 31 top:139
+CREATE ROLE regress_av_nosuper;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 44c001002b89cd6b
+@59279765b6da7415 sql 28 top:140
+SET ROLE regress_av_nosuper;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 09b549b65ea51615
+@0967bd8d69217196 sql 186 top:143
+CREATE TABLE rowself_tbl (a int, b int, k int)
+  PARTITION BY LIST ((CASE WHEN k > 0 THEN '(1,2,0)'::rowself_tbl
+                                       ELSE '(3,4,0)'::rowself_tbl END));
+=ok
+~by pg
+~stmts CREATE TABLE|0|185
+~lex 740f288de71a7559
+@5c976809828b77f0 sql 78 top:144
+CREATE TABLE rowself_tbl_1 PARTITION OF rowself_tbl FOR VALUES IN ('(1,2,0)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 3c45b39c7646b503
+@c535d4f5975daadd sql 78 top:145
+CREATE TABLE rowself_tbl_2 PARTITION OF rowself_tbl FOR VALUES IN ('(3,4,0)');
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex bc7056c66a97559d
+@0287df066197ba87 sql 54 top:146
+INSERT INTO rowself_tbl VALUES (7, 8, 1), (9, 10, -1);
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex c5cbcc306b44a6cf
+@84e1225ed1fcb422 sql 57 top:147
+SELECT tableoid::regclass, * FROM rowself_tbl ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 58af7d3979ad379f
+@145a9db06bcc610e sql 73 top:148
+CREATE TABLE rowself_def (a int, b int DEFAULT ('(5,6)'::rowself_def).a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex bacf7bfd3a9f4e9c
+@db270784dc033487 sql 39 top:149
+INSERT INTO rowself_def (a) VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex c0dd3f9212d873c6
+@a27fac3181bdbaaa sql 26 top:150
+SELECT * FROM rowself_def;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2c3bf79b1a45ebcf
+@ee4b31c7fc9d2824 sql 40 top:151
+CREATE TABLE rowfunc_tbl (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 85fa7e5f602d2762
+@d895a65a0cf70a14 sql 80 top:152
+CREATE FUNCTION rowfunc() RETURNS rowfunc_tbl
+  LANGUAGE sql AS $$SELECT 1, 2$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|79
+~lex 6186e6fb5c32efad
+@46069bf534ba2171 sql 11 nested:153
+SELECT 1, 2
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 3f0a36c261f3262d
+@709264786e419e1d sql 21 top:154
+SELECT (rowfunc()).b;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex d00a7a3ec0561057
+@339b4ad8b2bd32a8 sql 48 top:157
+ALTER TABLE rowfunc_tbl ALTER COLUMN b TYPE int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex 84cd10a4f07c27b6
+@cf780830abac147b sql 10 top:166
+CLOSE ALL;
+=ok
+~by pg
+~stmts CLOSE CURSOR ALL|0|9
+~lex ba726367afa41f8c
+@f7c94c8c413b027d sql 32 top:167
+DROP TABLE IF EXISTS rowold_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex e25997dc5b9dffd5
+@183e4b76a3a111d4 sql 32 top:168
+DROP TYPE IF EXISTS rowold_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|31
+~lex 75cd7bdb100fb321
+@b5ad50574c73d21c sql 33 top:169
+DROP TABLE IF EXISTS rowzero_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 61bea3b311f2a6c0
+@fd1999f17e82fab6 sql 33 top:170
+DROP TYPE IF EXISTS rowzero_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|32
+~lex 5d0f65e6eead6b97
+@47b2375e4db3ffe4 sql 35 top:171
+DROP TYPE IF EXISTS rowdirect_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|34
+~lex 5d5af4105aa8be9e
+@017eb9c208924d6c sql 39 top:172
+DROP TYPE IF EXISTS rowdirect_ver_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|38
+~lex 6ffb8d6a7c196164
+@328a7491754d9b6f sql 35 top:173
+DROP TYPE IF EXISTS rowignore_comp;
+=ok
+~by pg
+~stmts DROP TYPE|0|34
+~lex 7753843e8fad2968
+@e1195f930ee3503f sql 34 top:174
+DROP FUNCTION IF EXISTS rowfunc();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 4206a5fdd5e8a537
+@024d864b2f6d9c0d sql 33 top:175
+DROP TABLE IF EXISTS rowfunc_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 75551cbea70db808
+@c604c48b81a97441 sql 46 top:176
+DROP TABLE IF EXISTS rowself_tbl, rowself_def;
+=ok
+~by pg
+~stmts DROP TABLE|0|45
+~lex b05969fb835e7db0
+@5d341d9b6e6f9e82 sql 60 top:177
+DROP FUNCTION IF EXISTS make_type_unversioned(p_rt regtype);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|59
+~lex b8f335be65a6e20c
+@8b6b2a185091c590 sql 52 top:178
+DROP FUNCTION IF EXISTS type_versions(p_rt regtype);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|51
+~lex 45d0b969b5923dbd
+@156237cf673980c0 sql 49 top:179
+DROP FUNCTION make_tuple_unversioned(anyelement);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|48
+~lex 8f24d3e054dc455e
+@377d362a57af6b1a sql 29 top:180
+DROP ROLE regress_av_nosuper;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex 79f3750298ccde1c

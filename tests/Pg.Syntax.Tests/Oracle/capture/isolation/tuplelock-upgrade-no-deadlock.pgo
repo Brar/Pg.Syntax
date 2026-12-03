@@ -1,0 +1,101 @@
+#pgo v1 source=capture:isolation/tuplelock-upgrade-no-deadlock
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7fc68d935e7ad414 sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176525,176526,176527,176528}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex c018a2edc84c37bb
+@1d022ec271697b4a sql 138 control connection top:2
+
+    drop table if exists tlu_job;
+    create table tlu_job (id integer primary key, name text);
+
+    insert into tlu_job values(1, 'a');
+
+=ok
+~by pg
+~stmts DROP TABLE|5|33;CREATE TABLE|39|95;INSERT|102|136
+~lex cd6f62b8370b182e
+@c6705ad220a9a02f sql 25 control connection top:3
+
+    drop table tlu_job;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|23
+~lex b2afad7722dc98ea
+@bbe8e15403261cb0 sql 50 s0 top:2
+select id from tlu_job where id = 1 for key share;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 2b4689559023b3d8
+@fd6e31736c897ab7 sql 9 s0 top:4
+rollback;
+=ok
+~by pg
+~stmts ROLLBACK|0|8
+~lex 868316bd666bf4a5
+@29d0728114c66adf sql 46 s1 top:2
+select id from tlu_job where id = 1 for share;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex db8f59f5e622867a
+@c54d12383037ce50 sql 43 s1 top:6
+update tlu_job set name = 'b' where id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex 8c9bf750dd2184cb
+@6da9b98dd3c460c9 sql 15 s1 top:29
+savepoint s1_e;
+=ok
+~by pg
+~stmts SAVEPOINT|0|14
+~lex 7680d510070ca74e
+@ecddd1175d377b13 sql 15 s1 top:31
+savepoint s1_f;
+=ok
+~by pg
+~stmts SAVEPOINT|0|14
+~lex 4bc930431112ff04
+@c4332119285dd2d0 sql 54 s1 top:32
+select id from tlu_job where id = 1 for no key update;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 419b15e6b6b27c27
+@e22cab76bf99747c sql 17 s1 top:33
+rollback to s1_f;
+=ok
+~by pg
+~stmts ROLLBACK|0|16
+~lex 7b80ff4b20c17847
+@be58933cc3effdd9 sql 17 s1 top:34
+rollback to s1_e;
+=ok
+~by pg
+~stmts ROLLBACK|0|16
+~lex c7ee7d9a312fda9c
+@a580ba3ff14d3f00 sql 47 s2 top:2
+select id from tlu_job where id = 1 for update;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 17b59d5ae08622d1
+@497a0880f459498f sql 33 s2 top:23
+delete from tlu_job where id = 1;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 1a427854b7bc47c1
+@9b48ee86a53bb178 sql 43 s3 top:7
+update tlu_job set name = 'c' where id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|42
+~lex a7b30dc187725266

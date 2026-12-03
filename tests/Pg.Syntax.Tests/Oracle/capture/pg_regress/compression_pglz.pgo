@@ -1,0 +1,122 @@
+#pgo v1 source=capture:pg_regress/compression_pglz
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ab92a331b2659e66 sql 115 top:1
+CREATE FUNCTION test_pglz_compress(bytea)
+  RETURNS bytea
+  AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|114
+~lex c6376afb4125d439
+@306bebbea343cbee sql 129 top:2
+CREATE FUNCTION test_pglz_decompress(bytea, int4, bool)
+  RETURNS bytea
+  AS '/pg/src/test/regress/regress.so' LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|128
+~lex ad6380ae480066fa
+@f6fb97c7f694c0d7 sql 164 top:3
+SELECT test_pglz_decompress(test_pglz_compress(
+    decode(repeat('abcd', 100), 'escape')), 400, false) =
+    decode(repeat('abcd', 100), 'escape') AS roundtrip_ok;
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 2b8aa9989493f54d
+@1933012d680778c1 sql 163 top:4
+SELECT test_pglz_decompress(test_pglz_compress(
+    decode(repeat('abcd', 100), 'escape')), 400, true) =
+    decode(repeat('abcd', 100), 'escape') AS roundtrip_ok;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex c4e22c111449949f
+@cb5d460f5db3e3ba sql 103 top:5
+SELECT test_pglz_decompress(test_pglz_compress(
+    decode(repeat('abcd', 100), 'escape')), 500, true);
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 8996ac26983d7931
+@054f44c0dd5d4743 sql 103 top:6
+SELECT test_pglz_decompress(test_pglz_compress(
+    decode(repeat('abcd', 100), 'escape')), 100, true);
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 5319b6af7a5ec00c
+@1c76a9ad07f2f870 sql 81 top:7
+SELECT length(test_pglz_decompress('\x01'::bytea, 1024, false)) AS ctrl_only_len;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 5a4c3d9023620bfe
+@ee5d425ed71157a2 sql 55 top:8
+SELECT test_pglz_decompress('\x01'::bytea, 1024, true);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 3455a8413c5f9ddd
+@bf2e95592f81cb71 sql 58 top:9
+SELECT test_pglz_decompress('\x01ff'::bytea, 1024, false);
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 9ffcb68d87648f8e
+@4c3608eae674a763 sql 57 top:10
+SELECT test_pglz_decompress('\x01ff'::bytea, 1024, true);
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex b23f655fcb3e074b
+@be33fec2220dbbe8 sql 60 top:11
+SELECT test_pglz_decompress('\x010f01'::bytea, 1024, false);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9189f2526cb1d419
+@c40702ba3524c469 sql 59 top:12
+SELECT test_pglz_decompress('\x010f01'::bytea, 1024, true);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 07c7ecde99faaad4
+@b050aa6dd6d83ed0 sql 60 top:13
+SELECT test_pglz_decompress('\x011001'::bytea, 1024, false);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex b96ae5ba26f92974
+@3b9a307ded1234b3 sql 59 top:14
+SELECT test_pglz_decompress('\x011001'::bytea, 1024, true);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex b38722ece327f9c3
+@3d4c92833af089b7 sql 60 top:15
+SELECT test_pglz_decompress('\x010300'::bytea, 1024, false);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 4deb6364d39a216c
+@69bf2733d0425772 sql 59 top:16
+SELECT test_pglz_decompress('\x010300'::bytea, 1024, true);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex b558a3b465a04461
+@296f2271358cbfb2 sql 33 top:17
+DROP FUNCTION test_pglz_compress;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|32
+~lex d4b4a5bf45e8eade
+@bb5b388e8882c15f sql 35 top:18
+DROP FUNCTION test_pglz_decompress;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|34
+~lex acaa28e8dd150e46

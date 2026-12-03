@@ -1,0 +1,71 @@
+#pgo v1 source=capture:isolation/propagate-lock-delete
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@46a72d4dbdf9e27e sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176504,176505,176506}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 743bc568791caf87
+@4bc8674b7a2fee93 sql 178 control connection top:2
+
+	create table parent (i int, c char(3));
+	create unique index parent_idx on parent (i);
+	insert into parent values (1, 'AAA');
+	create table child (i int references parent(i));
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|40;CREATE INDEX|43|87;INSERT|90|126;CREATE TABLE|129|176
+~lex ab5602c739567ab5
+@27b7dca2b63e50a1 sql 28 control connection top:3
+
+	drop table child, parent;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|26
+~lex ff70b7fa995a6c6a
+@130c1b61ec25b89a sql 29 s1 top:2
+INSERT INTO child VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex e6c5613aeac9773b
+@4326aeb72d0a77ef sql 29 s3 top:2
+UPDATE parent SET c=lower(c);
+=ok
+~by pg
+~stmts UPDATE|0|28
+~lex b5255aad962eca77
+@4c696a438fdd6835 sql 19 s3 top:3
+DELETE FROM parent;
+=ok
+~by pg
+~stmts DELETE|0|18
+~lex d8d65270b253eeab
+@88fd002cbbd7f62c sql 93 s3 nested:4
+SELECT 1 FROM ONLY "public"."parent" x WHERE "i" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 52616ceb707abc61
+@130680c9ca48a491 sql 92 s3 nested:5
+SELECT 1 FROM ONLY "public"."child" x WHERE $1 OPERATOR(pg_catalog.=) "i" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 4f3cb67d68b77647
+@f5876d6c3250b164 sql 56 s3 top:9
+SAVEPOINT f; UPDATE parent SET c = 'bbb'; ROLLBACK TO f;
+=ok
+~by pg
+~stmts SAVEPOINT|0|11;UPDATE|13|40;ROLLBACK|42|55
+~lex d6da69b64252fce1
+@accd1eb135297c82 sql 24 s3 top:15
+UPDATE parent SET i = i;
+=ok
+~by pg
+~stmts UPDATE|0|23
+~lex 0646cdf074a67885

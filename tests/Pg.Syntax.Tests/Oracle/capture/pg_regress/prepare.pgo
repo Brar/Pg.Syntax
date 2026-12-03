@@ -1,0 +1,179 @@
+#pgo v1 source=capture:pg_regress/prepare
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@0f433e7ace2932f5 sql 82 top:1
+SELECT name, statement, parameter_types, result_types FROM pg_prepared_statements;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 98e19bfb77f1b79b
+@732abef0ac27ef87 sql 28 top:2
+PREPARE q1 AS SELECT 1 AS a;
+=ok
+~by pg
+~stmts PREPARE|0|27
+~lex 1476e3a1683a66a9
+@e1eb19dee76a0143 sql 11 top:3
+EXECUTE q1;
+=ok
+~by pg
+~stmts EXECUTE|0|10
+~lex f6b5b0b2ab7c7aab
+@cd83f122723b6338 sql 23 top:5
+PREPARE q1 AS SELECT 2;
+=ok
+~by pg
+~stmts PREPARE|0|22
+~lex a16c0e8d6dcdd5af
+@90f15959e7976da9 sql 14 top:6
+DEALLOCATE q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|13
+~lex 1bba2126617bce9b
+@969e5a75d0ce70ae sql 28 top:9
+PREPARE q2 AS SELECT 2 AS b;
+=ok
+~by pg
+~stmts PREPARE|0|27
+~lex 8752e04359bd4b72
+@c754e4b5028d9002 sql 22 top:11
+DEALLOCATE PREPARE q1;
+=ok
+~by pg
+~stmts DEALLOCATE|0|21
+~lex 1ae8e9940da5bd81
+@08753aa024b0d90f sql 22 top:13
+DEALLOCATE PREPARE q2;
+=ok
+~by pg
+~stmts DEALLOCATE|0|21
+~lex 64eaa0ac2d5c484a
+@5728c878f29d6743 sql 102 top:15
+PREPARE q2(text) AS
+	SELECT datname, datistemplate, datallowconn
+	FROM pg_database WHERE datname = $1;
+=ok
+~by pg
+~stmts PREPARE|0|101
+~lex 9592be8968094d7b
+@03c8509d0694b12d sql 23 top:16
+EXECUTE q2('postgres');
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex d3343ea2a30bd57f
+@c1d2ec05599dc97f sql 176 top:17
+PREPARE q3(text, int, float, boolean, smallint) AS
+	SELECT * FROM tenk1 WHERE string4 = $1 AND (four = $2 OR
+	ten = $3::bigint OR true = $4 OR odd = $5::int)
+	ORDER BY unique1;
+=ok
+~by pg
+~stmts PREPARE|0|175
+~lex 3106de22ff6018cc
+@bb6894cb51f7bcdf sql 65 top:18
+EXECUTE q3('AAAAxx', 5::smallint, 10.5::float, false, 4::bigint);
+=ok
+~by pg
+~stmts EXECUTE|0|64
+~lex c68118a66cda764c
+@378963b28da2558a sql 19 top:19
+EXECUTE q3('bool');
+=ok
+~by pg
+~stmts EXECUTE|0|18
+~lex 54eda8939b602602
+@58f984a503816305 sql 70 top:20
+EXECUTE q3('bytea', 5::smallint, 10.5::float, false, 4::bigint, true);
+=ok
+~by pg
+~stmts EXECUTE|0|69
+~lex 69b890a479086516
+@4b660b072bc6f951 sql 64 top:21
+EXECUTE q3(5::smallint, 10.5::float, false, 4::bigint, 'bytea');
+=ok
+~by pg
+~stmts EXECUTE|0|63
+~lex 0a07f438cecb7050
+@c1657f2179dce98b sql 41 top:22
+PREPARE q4(nonexistenttype) AS SELECT $1;
+=ok
+~by pg
+~stmts PREPARE|0|40
+~lex a19752c7e1a24e69
+@d828260e3cb17f9d sql 100 top:23
+PREPARE q5(int, text) AS
+	SELECT * FROM tenk1 WHERE unique1 = $1 OR stringu1 = $2
+	ORDER BY unique1;
+=ok
+~by pg
+~stmts PREPARE|0|99
+~lex 1e1ef7084bcde90c
+@4235565fccd5ffc5 sql 68 top:24
+CREATE TEMPORARY TABLE q5_prep_results AS EXECUTE q5(200, 'DTAAAA');
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|67
+~lex 53504620df1cc8d3
+@d2866dd1e6e18c1f sql 30 top:25
+SELECT * FROM q5_prep_results;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex a9314a1a51839dd2
+@d8ac476b4fbf5975 sql 84 top:26
+CREATE TEMPORARY TABLE q5_prep_nodata AS EXECUTE q5(200, 'DTAAAA')
+    WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|83
+~lex de840ac2b6393d55
+@964dbe808186ab5c sql 29 top:27
+SELECT * FROM q5_prep_nodata;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 16b18a57d2313fc1
+@0bb6de7c891144f4 sql 75 top:28
+PREPARE q6 AS
+    SELECT * FROM tenk1 WHERE unique1 = $1 AND stringu1 = $2;
+=ok
+~by pg
+~stmts PREPARE|0|74
+~lex f510296ad382e982
+@a568fec0282eb5a7 sql 65 top:29
+PREPARE q7(unknown) AS
+    SELECT * FROM road WHERE thepath = $1;
+=ok
+~by pg
+~stmts PREPARE|0|64
+~lex 5bc30deedca2732f
+@43db48aafac423cf sql 68 top:30
+PREPARE q8 AS
+    UPDATE tenk1 SET stringu1 = $2 WHERE unique1 = $1;
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex 94ae7af0a545c0bb
+@f456a0e0bf113958 sql 100 top:31
+SELECT name, statement, parameter_types, result_types FROM pg_prepared_statements
+    ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 78fd8e4c5c8739b5
+@64086e4c6b3a5938 sql 15 top:32
+DEALLOCATE ALL;
+=ok
+~by pg
+~stmts DEALLOCATE ALL|0|14
+~lex d5241d9ceb9f115f
+@33f0aaa6abbaf5aa sql 86 top:33
+SELECT name, statement, parameter_types FROM pg_prepared_statements
+    ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex 56a1de92274a04ac

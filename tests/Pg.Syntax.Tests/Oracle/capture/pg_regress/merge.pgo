@@ -1,0 +1,3326 @@
+#pgo v1 source=capture:pg_regress/merge
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cb1cdf2b8749773b sql 32 top:1
+CREATE USER regress_merge_privs;
+=ok
+~by pg
+~stmts CREATE ROLE|0|31
+~lex bad17f92d88bcc9a
+@a635098fd3b7ba03 sql 35 top:2
+CREATE USER regress_merge_no_privs;
+=ok
+~by pg
+~stmts CREATE ROLE|0|34
+~lex b0515d5ec7128cdc
+@4ba784865f7f4d33 sql 31 top:3
+CREATE USER regress_merge_none;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex b3659e3ea0c19bab
+@787cb98c4410cda7 sql 28 top:4
+DROP TABLE IF EXISTS target;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 10d3e8549ffc3ed2
+@f4865d904c8d147e sql 28 top:5
+DROP TABLE IF EXISTS source;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 832129084fecb70c
+@1759517af4f6c680 sql 83 top:6
+CREATE TABLE target (tid integer, balance integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 7d973746f9dd5569
+@895b9349c6162008 sql 93 top:7
+CREATE TABLE source (sid integer, delta integer) -- no index
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|92
+~lex 2c49064a9ae6ecd5
+@ba12224455a2b4ad sql 34 top:8
+INSERT INTO target VALUES (1, 10);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 9ec7cb7a7787f85b
+@4f747a9077ac5c28 sql 34 top:9
+INSERT INTO target VALUES (2, 20);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex eeb708b1e491c810
+@a8191a8f790cc1fb sql 34 top:10
+INSERT INTO target VALUES (3, 30);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 0f215ecab34cd6b4
+@fe8ac4a7a9d3e48b sql 125 top:11
+SELECT t.ctid is not null as matched, t.*, s.* FROM source s FULL OUTER JOIN target t ON s.sid = t.tid ORDER BY t.tid, s.sid;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 71014456e3fb6e29
+@7f73c005f522cb99 sql 48 top:12
+ALTER TABLE target OWNER TO regress_merge_privs;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex d4d24ac6cc1c813f
+@18b6b66081cd4669 sql 48 top:13
+ALTER TABLE source OWNER TO regress_merge_privs;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex b6fbdd694361e6bc
+@13b77799f89d2f0d sql 84 top:14
+CREATE TABLE target2 (tid integer, balance integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 0b9edaf7fe0b8abd
+@3edb72a6a0034f49 sql 82 top:15
+CREATE TABLE source2 (sid integer, delta integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 714c555b37712fa2
+@c2ca327bb736b5e3 sql 52 top:16
+ALTER TABLE target2 OWNER TO regress_merge_no_privs;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex ecc3edf7a74a8581
+@5f8c75cc2780d0af sql 52 top:17
+ALTER TABLE source2 OWNER TO regress_merge_no_privs;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 406617f54af28389
+@049ba56c16b69959 sql 49 top:18
+GRANT INSERT ON target TO regress_merge_no_privs;
+=ok
+~by pg
+~stmts GRANT|0|48
+~lex c87f337fdaba4903
+@0e4f37cfc6cdf54f sql 46 top:19
+SET SESSION AUTHORIZATION regress_merge_privs;
+=ok
+~by pg
+~stmts SET|0|45
+~lex cbde6b34ecea0e31
+@8aa3e6a695241cb5 sql 101 top:20
+EXPLAIN (COSTS OFF)
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 0cdfaff6c62e2d2b
+@ee0579c85d6cd9ac sql 108 top:21
+MERGE INTO target t RANDOMWORD
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=err 42601 21 syntax error at or near "RANDOMWORD"
+~by pg
+~lex 86b5a8d42a20bc08
+~src scanner_yyerror
+@18f01c23adbac1e4 sql 96 top:22
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	INSERT DEFAULT VALUES;
+=err 42601 75 syntax error at or near "INSERT"
+~by pg
+~lex bbf0c1aa49bdc686
+~src scanner_yyerror
+@68c6985f18e2ec6f sql 110 top:23
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED BY SOURCE THEN
+	INSERT DEFAULT VALUES;
+=err 42601 89 syntax error at or near "INSERT"
+~by pg
+~lex 74abd094d590b8e3
+~src scanner_yyerror
+@abbdd3eda2726296 sql 112 top:24
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT INTO target DEFAULT VALUES;
+=err 42601 86 syntax error at or near "INTO"
+~by pg
+~lex 7447916799101ab5
+~src scanner_yyerror
+@9287a2f8b31020c6 sql 105 top:25
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (1,1), (2,2);
+=err 42601 98 syntax error at or near ","
+~by pg
+~lex dfe808632d9a0df0
+~src scanner_yyerror
+@792f3573763de367 sql 99 top:26
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT SELECT (1, 1);
+=err 42601 86 syntax error at or near "SELECT"
+~by pg
+~lex 4b4de82b8397d8a5
+~src scanner_yyerror
+@dfd93d606e44d864 sql 101 top:27
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	UPDATE SET balance = 0;
+=err 42601 79 syntax error at or near "UPDATE"
+~by pg
+~lex 1ee52b9bc98c7321
+~src scanner_yyerror
+@e3866ea5d6f45028 sql 111 top:28
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED BY TARGET THEN
+	UPDATE SET balance = 0;
+=err 42601 89 syntax error at or near "UPDATE"
+~by pg
+~lex 187e858786a0b5eb
+~src scanner_yyerror
+@28454be298f40c03 sql 104 top:29
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE target SET balance = 0;
+=err 42601 82 syntax error at or near "target"
+~by pg
+~lex 46e1ff91c9428c67
+~src scanner_yyerror
+@32a42870811bf8c2 sql 73 top:30
+MERGE INTO target
+USING target
+ON tid = tid
+WHEN MATCHED THEN DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|72
+~lex 3eb5392b7e1549e5
+@d91e52b1e48a4d14 sql 104 top:31
+WITH foo AS (
+  MERGE INTO target USING source ON (true)
+  WHEN MATCHED THEN DELETE
+) SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 9542a3bc897b53cb
+@f1c2484007960639 sql 89 top:32
+COPY (
+  MERGE INTO target USING source ON (true)
+  WHEN MATCHED THEN DELETE
+) TO stdout;
+=ok
+~by pg
+~stmts COPY|0|88
+~lex d5b5609dbb985f45
+@f4a8cfd119517f24 sql 52 top:33
+CREATE MATERIALIZED VIEW mv AS SELECT * FROM target;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|51
+~lex efcfd32e0f8c5e6c
+@440150fbdbf7bbe7 sql 93 top:34
+MERGE INTO mv t
+USING source s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT DEFAULT VALUES;
+=ok
+~by pg
+~stmts MERGE|0|92
+~lex 914fe524c2fd29bf
+@f9fc28a6d8e6906f sql 26 top:35
+DROP MATERIALIZED VIEW mv;
+=ok
+~by pg
+~stmts DROP MATERIALIZED VIEW|0|25
+~lex 18a70ff2a0cb0a55
+@0bf2d64ebda48c8f sql 45 top:36
+SET SESSION AUTHORIZATION regress_merge_none;
+=ok
+~by pg
+~stmts SET|0|44
+~lex f7ae8a14f4dc2653
+@1a54babda54e7865 sql 73 top:37
+MERGE INTO target
+USING (SELECT 1)
+ON true
+WHEN MATCHED THEN
+	DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|72
+~lex a30cbcb080bceaa4
+@b3c1f1329e41d4b6 sql 102 top:39
+MERGE INTO target
+USING source2
+ON target.tid = source2.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex 6922eed6e8cdfaa1
+@43f456c6ba5333b6 sql 49 top:41
+SET SESSION AUTHORIZATION regress_merge_no_privs;
+=ok
+~by pg
+~stmts SET|0|48
+~lex dd1a7a5c9aeee15f
+@efd14fa7cef87186 sql 47 top:43
+GRANT UPDATE ON target2 TO regress_merge_privs;
+=ok
+~by pg
+~stmts GRANT|0|46
+~lex 4aba800d1d607e31
+@a9e5b71f4ca7828a sql 86 top:45
+MERGE INTO target2
+USING source
+ON target2.tid = source.sid
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|85
+~lex 4b7339b53bdb7471
+@9c5cc72583a420d3 sql 105 top:46
+MERGE INTO target2
+USING source
+ON target2.tid = source.sid
+WHEN NOT MATCHED THEN
+	INSERT DEFAULT VALUES;
+=ok
+~by pg
+~stmts MERGE|0|104
+~lex 9303c4eb253a1a5e
+@093a8b46ce409e71 sql 131 top:47
+MERGE INTO target t
+USING (SELECT * FROM source WHERE t.tid > sid) s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT DEFAULT VALUES;
+=ok
+~by pg
+~stmts MERGE|0|130
+~lex 4fbe7f171966e7f6
+@6f9dcd604d476901 sql 100 top:48
+MERGE INTO target
+USING source
+ON target.tid = source.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=ok
+~by pg
+~stmts MERGE|0|99
+~lex 5529094d51e259b2
+@734264ab6b83a025 sql 97 top:49
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=ok
+~by pg
+~stmts MERGE|0|96
+~lex e5f5b8036d319bdb
+@766482b7c8b4fbee sql 81 top:50
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|80
+~lex 49cfff9eaa818fbe
+@9e775dad96e16c26 sql 100 top:52
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT DEFAULT VALUES;
+=ok
+~by pg
+~stmts MERGE|0|99
+~lex 07f38de43384bfaa
+@69973554c9ba810c sql 34 top:54
+INSERT INTO source VALUES (4, 40);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 649cbff1b42bed97
+@f15d2baad8dbdb93 sql 34 top:55
+SELECT * FROM source ORDER BY sid;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex ec40b298d83295ba
+@ed78171980941a95 sql 34 top:56
+SELECT * FROM target ORDER BY tid;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 4515544b430fe2ec
+@505718cc2f2b8932 sql 89 top:57
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|88
+~lex e29b223bddaf7817
+@d48ac12f382f5287 sql 199 top:65
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED BY SOURCE THEN
+	DELETE
+WHEN NOT MATCHED BY TARGET THEN
+	INSERT VALUES (s.sid, s.delta)
+RETURNING merge_action(), old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|198
+~lex 56a459ad72e0e8e5
+@affabd44af82d53c sql 56 top:68
+INSERT INTO target SELECT generate_series(1000,2500), 0;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 7002f3a1b33d76c8
+@f20502ff034798c0 sql 41 top:69
+ALTER TABLE target ADD PRIMARY KEY (tid);
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex d2c9a8e50dcd8f44
+@d419055f7735431b sql 15 top:70
+ANALYZE target;
+=ok
+~by pg
+~stmts ANALYZE|0|14
+~lex 8d94b6de4e6f1f3f
+@7f2658f428ca9386 sql 117 top:71
+EXPLAIN (COSTS OFF)
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex cf9acccd35c6f47a
+@f72408762259cdc4 sql 122 top:73
+EXPLAIN (COSTS OFF)
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (4, NULL);
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex e12bf9ba75d4198d
+@9c389b7f34cb79df sql 35 top:74
+DELETE FROM target WHERE tid > 100;
+=ok
+~by pg
+~stmts DELETE|0|34
+~lex 34c665f3a887b880
+@6e7c94ffcaccc164 sql 33 top:76
+INSERT INTO source VALUES (2, 5);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 690fc76849217df2
+@b1de0203fc41233d sql 34 top:77
+INSERT INTO source VALUES (3, 20);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex f8f1d5feeb7513e6
+@84055f887b6a7cf9 sql 85 top:89
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|84
+~lex 9d182ef0c1a80992
+@2935f0ff57cc9482 sql 102 top:93
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (4, NULL);
+=ok
+~by pg
+~stmts MERGE|0|101
+~lex 34051067c074f41d
+@aa06bfbc38c05f39 sql 33 top:105
+DELETE FROM source WHERE sid = 2;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 942bf031c2e05be3
+@8211c4edf37b5e9e sql 103 top:111
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+  INSERT VALUES (4, NULL);
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex 82f6e031549e66b0
+@4ee64b5dfdcb7b70 sql 33 top:114
+DELETE FROM source WHERE sid = 4;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 762273dbabc646ed
+@ac9971efde937fe8 sql 47 top:118
+alter table target drop CONSTRAINT target_pkey;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex ed3923844bfebbdf
+@7c9622e46cbea2a4 sql 50 top:119
+alter table target alter column tid drop not null;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 08122391863e3744
+@8569fa030d4fcd23 sql 141 top:121
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (4, 4)
+WHEN MATCHED THEN
+	UPDATE SET balance = 0;
+=ok
+~by pg
+~stmts MERGE|0|140
+~lex 16d6761edf3b5a3a
+@1201648a9a47102f sql 141 top:125
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = 0
+WHEN NOT MATCHED THEN
+	INSERT VALUES (4, 4);
+=ok
+~by pg
+~stmts MERGE|0|140
+~lex 8f3751306baf7b10
+@7e6de5e45c2d7c8c sql 115 top:129
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = t.balance + s.delta;
+=ok
+~by pg
+~stmts MERGE|0|114
+~lex 439fe7a1f1373fb3
+@9c3dc24eceb06db9 sql 109 top:133
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|108
+~lex 03a345401639db76
+@e79cbcae70e7dfa0 sql 34 top:136
+INSERT INTO source VALUES (5, 50);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex d6255061c5afaca0
+@915eb1f51441572f sql 110 top:139
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+  INSERT VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|109
+~lex 01d35029c8e96790
+@133d29109e92082b sql 33 top:142
+DELETE FROM source WHERE sid = 5;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 441282afc7d113b0
+@d71b60dbebd43bd9 sql 124 top:144
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|123
+~lex 46a04d443fda982e
+@23080a003cdb2b1d sql 124 top:147
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (t.tid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|123
+~lex d145b5c855b83fa6
+@178f4eedd947191b sql 124 top:149
+MERGE INTO target t
+USING source AS s
+ON (SELECT true)
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (t.tid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|123
+~lex b91ccc80ddee342b
+@2928d2d63e55e687 sql 169 top:153
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = t.balance + s.delta
+WHEN NOT MATCHED THEN
+	INSERT VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|168
+~lex e35a4eced0be273e
+@05c81cf514197ac0 sql 180 top:157
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN /* Terminal WHEN clause for MATCHED */
+	DELETE
+WHEN MATCHED THEN
+	UPDATE SET balance = t.balance - s.delta;
+=ok
+~by pg
+~stmts MERGE|0|179
+~lex 2e134bb5d4984200
+@4ec052ecc7746db5 sql 106 top:159
+CREATE TABLE wq_target (tid integer not null, balance integer DEFAULT -1)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex df71d989bb8bdbc1
+@119fe1b6ab5cc3cd sql 86 top:160
+CREATE TABLE wq_source (balance integer, sid integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 47a8ce7f6a1e3cd7
+@5292be9b24f18458 sql 53 top:161
+INSERT INTO wq_source (sid, balance) VALUES (1, 100);
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex f44f485c80e60a3e
+@c4c509fec5b5d52c sql 109 top:163
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid) VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|108
+~lex 6cc3da00bd660a9d
+@45d3d6fc53766344 sql 24 top:164
+SELECT * FROM wq_target;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex f410d1c73e173bc7
+@dfa3965fabf62745 sql 119 top:166
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED AND FALSE THEN
+	INSERT (tid) VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|118
+~lex 9b2bf7d70be6f488
+@dae1ee71fcb461e9 sql 130 top:168
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED AND s.balance <> 100 THEN
+	INSERT (tid) VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|129
+~lex 08768d69a2d47cff
+@0dae7bc3cfca152e sql 129 top:171
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED AND s.balance = 100 THEN
+	INSERT (tid) VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|128
+~lex c7cccf35dd6d3c22
+@90d5d7ad2497b27a sql 129 top:175
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED AND t.balance = 100 THEN
+	INSERT (tid) VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|128
+~lex ef974f5a32750639
+@6aa0cd8f2f623daf sql 118 top:180
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED BY SOURCE AND s.balance = 100 THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|117
+~lex 3fa192db218feb77
+@004e301ff3459661 sql 121 top:181
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN NOT MATCHED BY SOURCE AND t.balance = 100 THEN
+    DELETE;
+=ok
+~by pg
+~stmts MERGE|0|120
+~lex afa2c3cecbf34af3
+@92f5713252c77333 sql 24 top:182
+SELECT * FROM wq_source;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e9b57bf3782daf17
+@f4d45c7123d7e637 sql 140 top:183
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND s.balance = 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex e8562090c1d44ae7
+@a4f1b88b4381ef72 sql 140 top:185
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance = 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex 80b72448bbcffaad
+@81b8c6a4a00ef6cf sql 159 top:187
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance = 99 AND s.balance > 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|158
+~lex 327f5f72b14a6ced
+@cd4a02c0ebe33194 sql 159 top:189
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance = 99 AND s.balance = 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|158
+~lex f6e45d7641e614f6
+@43871fa11f1eeb11 sql 158 top:191
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance = 99 OR s.balance > 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|157
+~lex bdca8d5b7626958e
+@5407a8e0b63992be sql 159 top:193
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance = 199 OR s.balance > 100 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|158
+~lex 962a6c5c4b72a4c4
+@026ec05486842ec9 sql 149 top:196
+MERGE INTO wq_target t
+USING wq_source s ON (t.tid = s.sid)
+WHEN matched and t = s or t.tid = s.sid THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|148
+~lex b654731c8285fd53
+@3c9c932c2712cbd6 sql 170 top:199
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.balance > (SELECT max(balance) FROM target) THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|169
+~lex 9e11363ea1e8884c
+@5c639c6d1158e523 sql 140 top:200
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.xmin = t.xmax THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex eb6b81fad538c59a
+@7319540ae7d077a6 sql 140 top:201
+MERGE INTO wq_target t
+USING wq_source s ON t.tid = s.sid
+WHEN MATCHED AND t.tableoid >= 0 THEN
+	UPDATE SET balance = t.balance + s.balance;
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex 923df96ee4971485
+@d0cdddb6697c89ec sql 32 top:203
+DROP TABLE wq_target, wq_source;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex aeddfe27deb2f0d7
+@221188475da5c87f sql 631 top:204
+create or replace function merge_trigfunc () returns trigger
+language plpgsql as
+$$
+DECLARE
+	line text;
+BEGIN
+	SELECT INTO line format('%s %s %s trigger%s',
+		TG_WHEN, TG_OP, TG_LEVEL, CASE
+		WHEN TG_OP = 'INSERT' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s', NEW)
+		WHEN TG_OP = 'UPDATE' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s -> %s', OLD, NEW)
+		WHEN TG_OP = 'DELETE' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s', OLD)
+		END);
+
+	RAISE NOTICE '%', line;
+	IF (TG_WHEN = 'BEFORE' AND TG_LEVEL = 'ROW') THEN
+		IF (TG_OP = 'DELETE') THEN
+			RETURN OLD;
+		ELSE
+			RETURN NEW;
+		END IF;
+	ELSE
+		RETURN NULL;
+	END IF;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|630
+~lex 50e10890961c2a8b
+@6a3393122248c86c sql 327 nested:206
+SELECT           format('%s %s %s trigger%s',
+		TG_WHEN, TG_OP, TG_LEVEL, CASE
+		WHEN TG_OP = 'INSERT' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s', NEW)
+		WHEN TG_OP = 'UPDATE' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s -> %s', OLD, NEW)
+		WHEN TG_OP = 'DELETE' AND TG_LEVEL = 'ROW'
+			THEN format(' row: %s', OLD)
+		END)
+=ok
+~by pg
+~stmts SELECT|0|327
+~lex 89d722fd31852776
+@d9b085e1f48a7485 expr 4 nested:207
+line
+=ok
+~by pg
+~stmts SELECT|0|4
+~lex 9fd36f7061f8c01e
+@478860246cb5ce01 expr 41 nested:208
+(TG_WHEN = 'BEFORE' AND TG_LEVEL = 'ROW')
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex ef503bbc4a2f889e
+@e6a5d0a473f6129f expr 18 nested:209
+(TG_OP = 'DELETE')
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 5ac50b410242e43c
+@b661630b22e1649d sql 104 top:211
+CREATE TRIGGER merge_bsi BEFORE INSERT ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|103
+~lex e373ec68b141fc54
+@0ce002e9682145e1 sql 104 top:212
+CREATE TRIGGER merge_bsu BEFORE UPDATE ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|103
+~lex 02d392d2964ab36e
+@ff18a5a9d1f1758c sql 104 top:213
+CREATE TRIGGER merge_bsd BEFORE DELETE ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|103
+~lex 6b2ec9a3edcfea32
+@1943d1a6156a59eb sql 103 top:214
+CREATE TRIGGER merge_asi AFTER INSERT ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|102
+~lex b84f24387824e034
+@b02c31c3849be716 sql 103 top:215
+CREATE TRIGGER merge_asu AFTER UPDATE ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|102
+~lex a27ea45c9f9faf61
+@d41d0e9a4e2bd629 sql 103 top:216
+CREATE TRIGGER merge_asd AFTER DELETE ON target FOR EACH STATEMENT EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|102
+~lex 48d5960f922be385
+@39804bfa78e2b158 sql 98 top:217
+CREATE TRIGGER merge_bri BEFORE INSERT ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|97
+~lex 3315e69c7e34f330
+@501c2ef1c81b9266 sql 98 top:218
+CREATE TRIGGER merge_bru BEFORE UPDATE ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|97
+~lex ca7111413a1069f3
+@2c03a7d65efea764 sql 98 top:219
+CREATE TRIGGER merge_brd BEFORE DELETE ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|97
+~lex c4f8a2fbdec120d7
+@58ce49087c381613 sql 97 top:220
+CREATE TRIGGER merge_ari AFTER INSERT ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|96
+~lex f069200486be66cd
+@622dbc30c979da83 sql 97 top:221
+CREATE TRIGGER merge_aru AFTER UPDATE ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|96
+~lex 204bf0f172448d9a
+@fa6d6110e1cec412 sql 97 top:222
+CREATE TRIGGER merge_ard AFTER DELETE ON target FOR EACH ROW EXECUTE PROCEDURE merge_trigfunc ();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|96
+~lex 0a2144ce2847cc34
+@0b8780385f1db9fa sql 44 top:224
+UPDATE target SET balance = 0 WHERE tid = 3;
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex e96e1e7f116c251c
+@3954d47e4daa8e58 sql 219 top:245
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND t.balance > s.delta THEN
+	UPDATE SET balance = t.balance - s.delta
+WHEN MATCHED THEN
+	DELETE
+WHEN NOT MATCHED THEN
+	INSERT VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|218
+~lex 1cc9dd46078e6771
+@23c50d95fcf82a30 sql 33 top:289
+DELETE FROM SOURCE WHERE sid = 2;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex 942bf031c2e05be3
+@779a52ed8a900192 sql 389 top:290
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND t.balance > s.delta THEN
+    UPDATE SET balance = t.balance - s.delta
+WHEN MATCHED THEN
+	UPDATE SET balance = 0
+WHEN NOT MATCHED THEN
+    INSERT VALUES (s.sid, s.delta)
+WHEN NOT MATCHED BY SOURCE AND tid = 1 THEN
+	UPDATE SET balance = 0
+WHEN NOT MATCHED BY SOURCE THEN
+	DELETE
+RETURNING merge_action(), old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|388
+~lex 7b3093b6a47b7c91
+@3b686250adc5f8e4 sql 110 top:293
+create or replace function skip_merge_op() returns trigger
+language plpgsql as
+$$
+BEGIN
+	RETURN NULL;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|109
+~lex b4599f8f42028263
+@3e09ccb0b7ffa96d sql 59 top:295
+SELECT * FROM target full outer join source on (sid = tid);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 98aa6465aab7327b
+@385f49c4a043cd00 sql 118 top:296
+create trigger merge_skip BEFORE INSERT OR UPDATE or DELETE
+  ON target FOR EACH ROW EXECUTE FUNCTION skip_merge_op();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|117
+~lex 6f69b765c9c651f0
+@e1f3ea609d047422 sql 403 top:297
+DO $$
+DECLARE
+  result integer;
+BEGIN
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND s.sid = 3 THEN UPDATE SET balance = t.balance + s.delta
+WHEN MATCHED THEN DELETE
+WHEN NOT MATCHED THEN INSERT VALUES (sid, delta);
+IF FOUND THEN
+  RAISE NOTICE 'Found';
+ELSE
+  RAISE NOTICE 'Not found';
+END IF;
+GET DIAGNOSTICS result := ROW_COUNT;
+RAISE NOTICE 'ROW_COUNT = %', result;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|402
+~lex 5c5ddd782b0ed973
+@f1e9ad30e95a1a4d type 7 nested:298
+integer
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex a3c6f871616c6d7f
+@3ddc6511727d6fdf sql 201 nested:299
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND s.sid = 3 THEN UPDATE SET balance = t.balance + s.delta
+WHEN MATCHED THEN DELETE
+WHEN NOT MATCHED THEN INSERT VALUES (sid, delta)
+=ok
+~by pg
+~stmts MERGE|0|201
+~lex 5069012e0a57b0f2
+@acf7128596c9ebe8 sql 59 top:306
+SELECT * FROM target FULL OUTER JOIN source ON (sid = tid);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 98aa6465aab7327b
+@5fa8c9715129da6b sql 34 top:307
+DROP TRIGGER merge_skip ON target;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|33
+~lex c32707765e850c54
+@c0836d4a178ba775 sql 30 top:308
+DROP FUNCTION skip_merge_op();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 9c0febc818f87a28
+@1156f347a8e88e19 sql 177 top:310
+DO LANGUAGE plpgsql $$
+BEGIN
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND t.balance > s.delta THEN
+	UPDATE SET balance = t.balance - s.delta;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|176
+~lex 0c101679eaedfa7e
+@aa8e416fcca4e72e sql 138 nested:311
+MERGE INTO target t
+USING source AS s
+ON t.tid = s.sid
+WHEN MATCHED AND t.balance > s.delta THEN
+	UPDATE SET balance = t.balance - s.delta
+=ok
+~by pg
+~stmts MERGE|0|138
+~lex 47e94e2e9143e685
+@4c1cffd2887d6400 sql 148 top:315
+MERGE INTO target t
+USING (SELECT 9 AS sid, 57 AS delta) AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|147
+~lex cc1a36a2d46a7ad7
+@a080b53180801ea1 sql 165 top:319
+MERGE INTO target t
+USING (SELECT sid, delta FROM source WHERE delta > 0) AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|164
+~lex 9fd023e303cf3cd0
+@722e91db87d7ce2b sql 178 top:323
+MERGE INTO target t
+USING (SELECT sid, delta as newname FROM source WHERE delta > 0) AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.newname);
+=ok
+~by pg
+~stmts MERGE|0|177
+~lex 3d4b49e6cf05228d
+@55826514f9eed09f sql 178 top:327
+MERGE INTO target t1
+USING target t2
+ON t1.tid = t2.tid
+WHEN MATCHED THEN
+	UPDATE SET balance = t1.balance + t2.balance
+WHEN NOT MATCHED THEN
+	INSERT VALUES (t2.tid, t2.balance);
+=ok
+~by pg
+~stmts MERGE|0|177
+~lex cda9dfa418011fcf
+@b799696d5de19357 sql 185 top:331
+MERGE INTO target t
+USING (SELECT tid as sid, balance as delta FROM target WHERE balance > 0) AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|184
+~lex d6bef0f14bedda10
+@8db3f2402d481f02 sql 217 top:335
+MERGE INTO target t
+USING
+(SELECT sid, max(delta) AS delta
+ FROM source
+ GROUP BY sid
+ HAVING count(*) = 1
+ ORDER BY sid ASC) AS s
+ON t.tid = s.sid
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance) VALUES (s.sid, s.delta);
+=ok
+~by pg
+~stmts MERGE|0|216
+~lex 00ee3b62dad07f81
+@2626b8d389090308 sql 338 top:339
+CREATE FUNCTION merge_func (p_id integer, p_bal integer)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+ result integer;
+BEGIN
+MERGE INTO target t
+USING (SELECT p_id AS sid) AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = t.balance - p_bal;
+IF FOUND THEN
+	GET DIAGNOSTICS result := ROW_COUNT;
+END IF;
+RETURN result;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|337
+~lex 657c79c102fcebf9
+@bcdeeb6e6aaa2d73 sql 126 nested:341
+MERGE INTO target t
+USING (SELECT p_id AS sid) AS s
+ON t.tid = s.sid
+WHEN MATCHED THEN
+	UPDATE SET balance = t.balance - p_bal
+=ok
+~by pg
+~stmts MERGE|0|126
+~lex b041be59c0be8520
+@92812508f599efce sql 24 top:343
+SELECT merge_func(3, 4);
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 8ce4e4d0974ed207
+@0d81a79a7e9ad14b sql 122 top:349
+prepare foom as merge into target t using (select 1 as sid) s on (t.tid = s.sid) when matched then update set balance = 1;
+=ok
+~by pg
+~stmts PREPARE|0|121
+~lex 7404f0dd11d117ae
+@f099e510d3d5ab27 sql 13 top:350
+execute foom;
+=ok
+~by pg
+~stmts EXECUTE|0|12
+~lex a339781b788d452a
+@16016680e4033e18 sql 131 top:354
+PREPARE foom2 (integer, integer) AS
+MERGE INTO target t
+USING (SELECT 1) s
+ON t.tid = $1
+WHEN MATCHED THEN
+UPDATE SET balance = $2;
+=ok
+~by pg
+~stmts PREPARE|0|130
+~lex e9d091a1884ff37d
+@fe2ef57082e41ad5 sql 21 top:355
+execute foom2 (1, 1);
+=ok
+~by pg
+~stmts EXECUTE|0|20
+~lex 70328ebc356e5d14
+@be838f5463bad5c7 sql 95 top:358
+CREATE TABLE sq_target (tid integer NOT NULL, balance integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|94
+~lex 66969ce2cec8824d
+@0afbadbcfe3f4851 sql 111 top:359
+CREATE TABLE sq_source (delta integer, sid integer, balance integer DEFAULT 0)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|110
+~lex e115b5f7da81db36
+@0266e718e3967ece sql 69 top:360
+INSERT INTO sq_target(tid, balance) VALUES (1,100), (2,200), (3,300);
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex dc6ec416710d034c
+@9dac172e8a6eaa2b sql 64 top:361
+INSERT INTO sq_source(sid, delta) VALUES (1,10), (2,20), (4,40);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 173281fc5be92e26
+@078c8523bc943090 sql 150 top:363
+MERGE INTO sq_target t
+USING (SELECT * FROM sq_source) s
+ON tid = sid
+WHEN MATCHED AND t.balance > delta THEN
+	UPDATE SET balance = t.balance + delta;
+=ok
+~by pg
+~stmts MERGE|0|149
+~lex 786c5622df588582
+@134025a804cf28b9 sql 24 top:364
+SELECT * FROM sq_target;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex d5a53b3e9f065713
+@a714518b0e469e4c sql 55 top:366
+CREATE VIEW v AS SELECT * FROM sq_source WHERE sid < 2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex 0fb85d7a2e78a9dd
+@d839fb13dbf42e5c sql 103 top:368
+MERGE INTO sq_target
+USING v
+ON tid = sid
+WHEN MATCHED THEN
+    UPDATE SET balance = v.balance + delta;
+=ok
+~by pg
+~stmts MERGE|0|102
+~lex 52e47c8203e6c873
+@cb8d7ad6ba6003e7 sql 227 top:372
+MERGE INTO sq_target
+USING v
+ON tid = sid
+WHEN MATCHED AND tid >= 2 THEN
+    UPDATE SET balance = balance + delta
+WHEN NOT MATCHED THEN
+	INSERT (balance, tid) VALUES (balance + delta, sid)
+WHEN MATCHED AND tid < 2 THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|226
+~lex e2664dfe7b180572
+@0df55a927ad267ef sql 65 top:375
+INSERT INTO sq_source (sid, balance, delta) VALUES (-1, -1, -10);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 14ebb14cae4a7ce6
+@183bc61feb1f9542 sql 231 top:376
+MERGE INTO sq_target t
+USING v
+ON tid = sid
+WHEN MATCHED AND tid >= 2 THEN
+    UPDATE SET balance = t.balance + delta
+WHEN NOT MATCHED THEN
+	INSERT (balance, tid) VALUES (balance + delta, sid)
+WHEN MATCHED AND tid < 2 THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|230
+~lex 0b413c9127fc1841
+@343239026e42b59b sql 266 top:381
+WITH targq AS (
+	SELECT * FROM v
+)
+MERGE INTO sq_target t
+USING v
+ON tid = sid
+WHEN MATCHED AND tid >= 2 THEN
+    UPDATE SET balance = t.balance + delta
+WHEN NOT MATCHED THEN
+	INSERT (balance, tid) VALUES (balance + delta, sid)
+WHEN MATCHED AND tid < 2 THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|265
+~lex dfc02f4d60a621b7
+@e74e95da784e197e sql 37 top:383
+SELECT * FROM sq_source ORDER BY sid;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 29d1bf8201aa21a0
+@fb931aa2764d9b4a sql 37 top:384
+SELECT * FROM sq_target ORDER BY tid;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex cd1e7b1beb37cfbd
+@3c9d8e190001964d sql 53 top:386
+CREATE TABLE merge_actions(action text, abbrev text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex ef44692a2139621c
+@a98b8d160e6a7cb4 sql 89 top:387
+INSERT INTO merge_actions VALUES ('INSERT', 'ins'), ('UPDATE', 'upd'), ('DELETE', 'del');
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex b78a61e73613df53
+@6a0f5c2e74c5abbe sql 747 top:388
+MERGE INTO sq_target t
+USING sq_source s
+ON tid = sid
+WHEN MATCHED AND tid >= 2 THEN
+    UPDATE SET balance = t.balance + delta
+WHEN NOT MATCHED THEN
+    INSERT (balance, tid) VALUES (balance + delta, sid)
+WHEN MATCHED AND tid < 2 THEN
+    DELETE
+RETURNING (SELECT abbrev FROM merge_actions
+            WHERE action = merge_action()) AS action,
+          old.tid AS old_tid, old.balance AS old_balance,
+          new.tid AS new_tid, new.balance AS new_balance,
+          (SELECT new.balance - old.balance AS delta_balance), t.*,
+          CASE merge_action()
+              WHEN 'INSERT' THEN 'Inserted '||t
+              WHEN 'UPDATE' THEN 'Added '||delta||' to balance'
+              WHEN 'DELETE' THEN 'Removed '||t
+          END AS description;
+=ok
+~by pg
+~stmts MERGE|0|746
+~lex 1d92ff9f2b73b801
+@0dfe9b709f63050d sql 37 top:393
+SELECT merge_action() FROM sq_target;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 91dcba2dbe4ff15f
+@e6370f728113adb4 sql 68 top:394
+UPDATE sq_target SET balance = balance + 1 RETURNING merge_action();
+=ok
+~by pg
+~stmts UPDATE|0|67
+~lex 12473fd13a3d6c78
+@259453829870bd2c sql 74 top:395
+CREATE TABLE sq_target_merge_log (tid integer NOT NULL, last_change text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 2c9236cf86b5fcee
+@7124d8f86cd8d7f5 sql 61 top:396
+INSERT INTO sq_target_merge_log VALUES (1, 'Original value');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 4dba7174ce71840c
+@08e31498169ec08f sql 933 top:398
+WITH m AS (
+    MERGE INTO sq_target t
+    USING sq_source s
+    ON tid = sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (balance + delta, sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action() AS action, old AS old_data, new AS new_data, t.*,
+              CASE merge_action()
+                  WHEN 'INSERT' THEN 'Inserted '||t
+                  WHEN 'UPDATE' THEN 'Added '||delta||' to balance'
+                  WHEN 'DELETE' THEN 'Removed '||t
+              END AS description
+), m2 AS (
+    MERGE INTO sq_target_merge_log l
+    USING m
+    ON l.tid = m.tid
+    WHEN MATCHED THEN
+        UPDATE SET last_change = description
+    WHEN NOT MATCHED THEN
+        INSERT VALUES (m.tid, description)
+    RETURNING m.*, merge_action() AS log_action, old AS old_log, new AS new_log, l.*
+)
+SELECT * FROM m2;
+=ok
+~by pg
+~stmts SELECT|0|932
+~lex c73f6b282d47a689
+@4fb7c69d8c5e300a sql 47 top:402
+SELECT * FROM sq_target_merge_log ORDER BY tid;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 2050816c83afca4e
+@8bfd12cb3471d631 sql 345 top:405
+COPY (
+    MERGE INTO sq_target t
+    USING sq_source s
+    ON tid = sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (balance + delta, sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), old.*, new.*
+) TO stdout;
+=ok
+~by pg
+~stmts COPY|0|344
+~lex 9d8f35ef219ca53b
+@063a35f58408f77f sql 544 top:408
+CREATE FUNCTION merge_into_sq_target(sid int, balance int, delta int,
+                                     OUT action text, OUT tid int, OUT new_balance int)
+LANGUAGE sql AS
+$$
+    MERGE INTO sq_target t
+    USING (VALUES ($1, $2, $3)) AS v(sid, balance, delta)
+    ON tid = v.sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + v.delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (v.balance + v.delta, v.sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.*;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|543
+~lex 534f4a996ab0a758
+@917e934678b63284 sql 365 nested:409
+
+    MERGE INTO sq_target t
+    USING (VALUES ($1, $2, $3)) AS v(sid, balance, delta)
+    ON tid = v.sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + v.delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (v.balance + v.delta, v.sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.*;
+
+=ok
+~by pg
+~stmts MERGE|5|363
+~lex 3407857f6af21f96
+@c526cf33db743f3b sql 179 top:410
+SELECT m.*
+FROM (VALUES (1, 0, 0), (3, 0, 20), (4, 100, 10)) AS v(sid, balance, delta),
+LATERAL (SELECT action, tid, new_balance FROM merge_into_sq_target(sid, balance, delta)) m;
+=ok
+~by pg
+~stmts SELECT|0|178
+~lex 588664621d1c370a
+@e0b2f12ca77197b6 sql 439 top:414
+CREATE FUNCTION merge_sq_source_into_sq_target()
+RETURNS TABLE (action text, tid int, balance int)
+LANGUAGE sql AS
+$$
+    MERGE INTO sq_target t
+    USING sq_source s
+    ON tid = sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (balance + delta, sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.*;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|438
+~lex 5920a645951d30c3
+@09eed493358f777f sql 319 nested:415
+
+    MERGE INTO sq_target t
+    USING sq_source s
+    ON tid = sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (balance + delta, sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.*;
+
+=ok
+~by pg
+~stmts MERGE|5|317
+~lex fa2e80200599de34
+@3365b1a0bd6adeb2 sql 47 top:416
+SELECT * FROM merge_sq_source_into_sq_target();
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 26a8c2e4ffdd7c1f
+@f216272effeb5d9e sql 593 top:420
+CREATE FUNCTION merge_into_sq_target(sid int, balance int, delta int,
+                                     OUT r_action text, OUT r_tid int, OUT r_balance int)
+LANGUAGE plpgsql AS
+$$
+BEGIN
+    MERGE INTO sq_target t
+    USING (VALUES ($1, $2, $3)) AS v(sid, balance, delta)
+    ON tid = v.sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + v.delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (v.balance + v.delta, v.sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.* INTO r_action, r_tid, r_balance;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|592
+~lex 52826638ba67718b
+@ca61e74f002e9d00 sql 358 nested:421
+MERGE INTO sq_target t
+    USING (VALUES ($1, $2, $3)) AS v(sid, balance, delta)
+    ON tid = v.sid
+    WHEN MATCHED AND tid >= 2 THEN
+        UPDATE SET balance = t.balance + v.delta
+    WHEN NOT MATCHED THEN
+        INSERT (balance, tid) VALUES (v.balance + v.delta, v.sid)
+    WHEN MATCHED AND tid < 2 THEN
+        DELETE
+    RETURNING merge_action(), t.*
+=ok
+~by pg
+~stmts MERGE|0|358
+~lex a1733bf05a32a780
+@f1b7018cf51c704d sql 181 top:422
+SELECT m.*
+FROM (VALUES (1, 0, 0), (3, 0, 20), (4, 100, 10)) AS v(sid, balance, delta),
+LATERAL (SELECT r_action, r_tid, r_balance FROM merge_into_sq_target(sid, balance, delta)) m;
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex f9b2674d0437fb56
+@197447975bffcf49 sql 71 top:425
+CREATE TABLE ex_mtarget (a int, b int)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 7b0ef78dc78da901
+@07d2c057c68e91f9 sql 71 top:426
+CREATE TABLE ex_msource (a int, b int)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 1c4cb2da60ba5685
+@4dea964d438c3626 sql 70 top:427
+INSERT INTO ex_mtarget SELECT i, i*10 FROM generate_series(1,100,2) i;
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 4eb20c8bc704ace6
+@b37b5ce106f60ffd sql 70 top:428
+INSERT INTO ex_msource SELECT i, i*10 FROM generate_series(1,100,1) i;
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex ba219dfdb330ff40
+@6c0a25bf34b03406 sql 368 top:429
+CREATE FUNCTION explain_merge(query text) RETURNS SETOF text
+LANGUAGE plpgsql AS
+$$
+DECLARE ln text;
+BEGIN
+    FOR ln IN
+        EXECUTE 'explain (analyze, timing off, summary off, costs off, buffers off) ' ||
+		  query
+    LOOP
+        ln := regexp_replace(ln, '(Memory( Usage)?|Buckets|Batches): \S*',  '\1: xxx', 'g');
+        RETURN NEXT ln;
+    END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|367
+~lex dfec6f39b016ea25
+@3cd87c06b9405e60 expr 82 nested:431
+'explain (analyze, timing off, summary off, costs off, buffers off) ' ||
+		  query
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex e30afce2902e30e2
+@b152b8e793ad1b1c assign1 83 nested:432
+ln := regexp_replace(ln, '(Memory( Usage)?|Buckets|Batches): \S*',  '\1: xxx', 'g')
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 173a2a9600096b22
+@92ee9d5d82facb80 sql 123 top:433
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED THEN
+	UPDATE SET b = t.b + 1');
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 55c944f37fc65402
+@925bf21953028afe sql 165 nested:436
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED THEN
+	UPDATE SET b = t.b + 1
+=ok
+~by pg
+~stmts EXPLAIN|0|165
+~lex a025f408f16b94eb
+@dfe9b9fa430a8e10 sql 136 top:438
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1');
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex c97c7df62148019a
+@ec77ac09d8bd55e3 sql 178 nested:439
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1
+=ok
+~by pg
+~stmts EXPLAIN|0|178
+~lex 308a0d1971ead711
+@c9c1d33bbe4c314e sql 190 top:440
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1
+WHEN MATCHED AND t.a >= 10 AND t.a <= 20 THEN
+	DELETE');
+=ok
+~by pg
+~stmts SELECT|0|189
+~lex 2fd23d5f8c0b5d56
+@1b7e46c728c9edc8 sql 232 nested:441
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1
+WHEN MATCHED AND t.a >= 10 AND t.a <= 20 THEN
+	DELETE
+=ok
+~by pg
+~stmts EXPLAIN|0|232
+~lex f56b7508a9c27066
+@f4e93e338e883ea7 sql 138 top:442
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED AND s.a < 10 THEN
+	INSERT VALUES (a, b)');
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex afcbd8206f1a9076
+@a8e15fd601ab5ece sql 180 nested:443
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED AND s.a < 10 THEN
+	INSERT VALUES (a, b)
+=ok
+~by pg
+~stmts EXPLAIN|0|180
+~lex c4880a7b1f084547
+@e20f70312f831f36 sql 247 top:444
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1
+WHEN MATCHED AND t.a >= 30 AND t.a <= 40 THEN
+	DELETE
+WHEN NOT MATCHED AND s.a < 20 THEN
+	INSERT VALUES (a, b)');
+=ok
+~by pg
+~stmts SELECT|0|246
+~lex b95b68300125c7ee
+@afd6bfd9caefd6cb sql 289 nested:445
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN MATCHED AND t.a < 10 THEN
+	UPDATE SET b = t.b + 1
+WHEN MATCHED AND t.a >= 30 AND t.a <= 40 THEN
+	DELETE
+WHEN NOT MATCHED AND s.a < 20 THEN
+	INSERT VALUES (a, b)
+=ok
+~by pg
+~stmts EXPLAIN|0|289
+~lex 9f68e36aa5957002
+@042a29aad1a1b3f8 sql 134 top:446
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED BY SOURCE and t.a < 10 THEN
+	DELETE');
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex aad4ef236ee6d69c
+@c8a3e60651308b9d sql 176 nested:447
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED BY SOURCE and t.a < 10 THEN
+	DELETE
+=ok
+~by pg
+~stmts EXPLAIN|0|176
+~lex 5aa2d6b24c46278f
+@f04c0f7c498a61b6 sql 201 top:448
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED BY SOURCE AND t.a < 10 THEN
+	DELETE
+WHEN NOT MATCHED BY TARGET AND s.a < 20 THEN
+	INSERT VALUES (a, b)');
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 4d4b8ad9e89b6e87
+@bea67a55cc4e9532 sql 243 nested:449
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a
+WHEN NOT MATCHED BY SOURCE AND t.a < 10 THEN
+	DELETE
+WHEN NOT MATCHED BY TARGET AND s.a < 20 THEN
+	INSERT VALUES (a, b)
+=ok
+~by pg
+~stmts EXPLAIN|0|243
+~lex 0aca51578bdfaefa
+@05ebc1c2c9cc2118 sql 140 top:450
+SELECT explain_merge('
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a AND t.a < -1000
+WHEN MATCHED AND t.a < 10 THEN
+	DO NOTHING');
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 66f6c6b286831558
+@ead2660a73d7c000 sql 182 nested:451
+explain (analyze, timing off, summary off, costs off, buffers off) 
+MERGE INTO ex_mtarget t USING ex_msource s ON t.a = s.a AND t.a < -1000
+WHEN MATCHED AND t.a < 10 THEN
+	DO NOTHING
+=ok
+~by pg
+~stmts EXPLAIN|0|182
+~lex a90c50a2316a3b1e
+@2326362292b75ba4 sql 34 top:452
+DROP TABLE ex_msource, ex_mtarget;
+=ok
+~by pg
+~stmts DROP TABLE|0|33
+~lex 15d990827a9e273f
+@d4dc74884f5432f0 sql 34 top:453
+DROP FUNCTION explain_merge(text);
+=ok
+~by pg
+~stmts DROP FUNCTION|0|33
+~lex 36729d3c3f21b0e4
+@4fbe625c0ce2916a sql 46 top:454
+CREATE TABLE src (a int, b int, c int, d int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 7d00942f298ab79f
+@70cf6f0aad57a100 sql 46 top:455
+CREATE TABLE tgt (a int, b int, c int, d int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex a5e49dca596cf486
+@4b15819a817a1e9a sql 34 top:456
+CREATE TABLE ref (ab int, cd int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex ea8201f64167a774
+@e0ebbf1e30c1de5b sql 308 top:457
+EXPLAIN (verbose, costs off)
+MERGE INTO tgt t
+USING (SELECT *, (SELECT count(*) FROM ref r
+                   WHERE r.ab = s.a + s.b
+                     AND r.cd = s.c - s.d) cnt
+         FROM src s) s
+ON t.a = s.a AND t.b < s.cnt
+WHEN MATCHED AND t.c > s.cnt THEN
+  UPDATE SET (b, c) = (SELECT s.b, s.cnt);
+=ok
+~by pg
+~stmts EXPLAIN|0|307
+~lex 0ccd31769bdb46f3
+@65e69b9b97bd4e5b sql 25 top:458
+DROP TABLE src, tgt, ref;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 0f0dae81d9aab710
+@4d56fc72c25b0f3c sql 120 top:460
+MERGE INTO sq_target t
+USING v
+ON tid = sid
+WHEN MATCHED THEN
+    UPDATE SET balance = (SELECT count(*) FROM sq_target);
+=ok
+~by pg
+~stmts MERGE|0|119
+~lex dc64f29ee9a1351f
+@b764a992d56275b3 sql 38 top:461
+SELECT * FROM sq_target WHERE tid = 1;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6c3da558400c3530
+@b5a2f36346a5bd71 sql 131 top:464
+MERGE INTO sq_target t
+USING v
+ON tid = sid
+WHEN MATCHED AND (SELECT count(*) > 0 FROM sq_target) THEN
+    UPDATE SET balance = 42;
+=ok
+~by pg
+~stmts MERGE|0|130
+~lex 9be49441d63541c9
+@aa5f245c14f513a3 sql 131 top:468
+MERGE INTO sq_target t
+USING v
+ON tid = sid AND (SELECT count(*) > 0 FROM sq_target)
+WHEN MATCHED THEN
+    UPDATE SET balance = 42;
+=ok
+~by pg
+~stmts MERGE|0|130
+~lex 7173a71958d197ff
+@b723ed049bb51b2a sql 61 top:471
+DROP TABLE sq_target, sq_target_merge_log, sq_source CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|60
+~lex a010c97fb25b1c2d
+@d5b685a30d3fb9a2 sql 87 top:472
+CREATE TABLE pa_target (tid integer, balance float, val text)
+	PARTITION BY LIST (tid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 4bfd359e49a3caa4
+@d94c156e665fbb4c sql 94 top:473
+CREATE TABLE part1 PARTITION OF pa_target FOR VALUES IN (1,4)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 2f06d4b48163ecdf
+@b266f0bb13bab894 sql 96 top:474
+CREATE TABLE part2 PARTITION OF pa_target FOR VALUES IN (2,5,6)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|95
+~lex 6d662433aca83a41
+@9fe09552cc79c9ee sql 96 top:475
+CREATE TABLE part3 PARTITION OF pa_target FOR VALUES IN (3,8,9)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|95
+~lex 02698de49ac61ad5
+@7e2e2b72143dd6ed sql 82 top:476
+CREATE TABLE part4 PARTITION OF pa_target DEFAULT
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 295be957b00c056a
+@1ff3271b0c3c5b2f sql 50 top:477
+CREATE TABLE pa_source (sid integer, delta float);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 7a14083137a2bc66
+@faabe53af14bfd79 sql 75 top:478
+INSERT INTO pa_source SELECT id, id * 10  FROM generate_series(1,14) AS id;
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex f4604bbeffef200d
+@f78d71d6fcd092d4 sql 88 top:479
+INSERT INTO pa_target SELECT id, id * 100, 'initial' FROM generate_series(1,15,2) AS id;
+=ok
+~by pg
+~stmts INSERT|0|87
+~lex b5b0c67195f32d68
+@20ecbfdc6d0bef28 sql 320 top:481
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source';
+=ok
+~by pg
+~stmts MERGE|0|319
+~lex e71bf41cbf1f437f
+@54ed747d9efcd83b sql 42 top:482
+SELECT * FROM pa_target ORDER BY tid, val;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 03e64905aabd04c1
+@e8f64086a0a7553c sql 332 top:485
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid AND tid = 1
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source';
+=ok
+~by pg
+~stmts MERGE|0|331
+~lex fe6f2e4d6172bde6
+@835f6c3d07c4d1e0 sql 529 top:489
+CREATE FUNCTION merge_func() RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE
+  result integer;
+BEGIN
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET tid = 1, val = val || ' not matched by source';
+IF FOUND THEN
+  GET DIAGNOSTICS result := ROW_COUNT;
+END IF;
+RETURN result;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|528
+~lex b73a697bef51b18f
+@0e330c1ae2510fc1 sql 343 nested:491
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET tid = 1, val = val || ' not matched by source'
+=ok
+~by pg
+~stmts MERGE|0|343
+~lex a43c7c8d5cd3d269
+@0c329451b89d327f sql 20 top:493
+SELECT merge_func();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex cc7df17ce64a6b48
+@b753a1aa24c00a61 sql 228 top:499
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid AND t.tid = 1
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  RETURNING merge_action(), old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|227
+~lex 7e60a3a0232f276e
+@986f329b6acaae43 sql 37 top:500
+SELECT * FROM pa_target ORDER BY tid;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 0947e36e3bb209dd
+@5b5c26b6b8f158c8 sql 19 top:503
+TRUNCATE pa_target;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex bf2de0129e10a498
+@fcf1aae8b00279b7 sql 192 top:504
+MERGE INTO pa_target t
+  USING (VALUES (10, 100)) AS s(sid, delta)
+  ON t.tid = s.sid
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (1, 10, 'inserted by merge')
+  WHEN MATCHED THEN
+    DO NOTHING;
+=ok
+~by pg
+~stmts MERGE|0|191
+~lex 224f5776956cd214
+@88c3f9ecf13724a7 sql 29 top:507
+DROP TABLE pa_target CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 9e9b7dc52a58e84d
+@9aab4aaeff7a02bd sql 90 top:509
+CREATE TABLE part1 (tid integer, balance float, val text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 3213018aa8efe08c
+@4a8fa001d057b1df sql 90 top:510
+CREATE TABLE part2 (balance float, tid integer, val text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 6601f240e20dd8b0
+@a09d5c3cddee904d sql 90 top:511
+CREATE TABLE part3 (tid integer, balance float, val text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|89
+~lex 1bb8307db475eccb
+@f4e4491a2a9732f5 sql 104 top:512
+CREATE TABLE part4 (extraid text, tid integer, balance float, val text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex 2e413f0973df7024
+@9e5008dd6439d36a sql 38 top:513
+ALTER TABLE part4 DROP COLUMN extraid;
+=ok
+~by pg
+~stmts ALTER TABLE|0|37
+~lex 0f9197dc78125c5d
+@feca36c9de8fdd91 sql 65 top:514
+ALTER TABLE pa_target ATTACH PARTITION part1 FOR VALUES IN (1,4);
+=ok
+~by pg
+~stmts ALTER TABLE|0|64
+~lex c46b03fc367ee6c9
+@e123eb6d925f2f39 sql 67 top:515
+ALTER TABLE pa_target ATTACH PARTITION part2 FOR VALUES IN (2,5,6);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 65e5802fe1c93d7b
+@86f7a544a48ea925 sql 67 top:516
+ALTER TABLE pa_target ATTACH PARTITION part3 FOR VALUES IN (3,8,9);
+=ok
+~by pg
+~stmts ALTER TABLE|0|66
+~lex 91ba2350f2bee0e2
+@ca2702024c94b4c6 sql 53 top:517
+ALTER TABLE pa_target ATTACH PARTITION part4 DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 4451cd5b9622d80f
+@c6305ce2e1b5e51d sql 442 top:520
+DO $$
+DECLARE
+  result integer;
+BEGIN
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source';
+GET DIAGNOSTICS result := ROW_COUNT;
+RAISE NOTICE 'ROW_COUNT = %', result;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|441
+~lex b6daa85302f94f20
+@461b9e79277990cf sql 319 nested:522
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source'
+=ok
+~by pg
+~stmts MERGE|0|319
+~lex d065f02a0267eb2e
+@504d8bee9b465f01 sql 381 top:529
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid AND tid IN (1, 5)
+  WHEN MATCHED AND tid % 5 = 0 THEN DELETE
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source';
+=ok
+~by pg
+~stmts MERGE|0|380
+~lex f6f8f85f6146e925
+@1dcb7982d0754b95 sql 466 top:533
+DO $$
+DECLARE
+  result integer;
+BEGIN
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET tid = 1, val = val || ' not matched by source';
+GET DIAGNOSTICS result := ROW_COUNT;
+RAISE NOTICE 'ROW_COUNT = %', result;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|465
+~lex 59411f8e9d750ee2
+@ce5c7ba6042e4f4b sql 94 top:542
+CREATE FUNCTION trig_fn() RETURNS trigger LANGUAGE plpgsql AS
+  $$ BEGIN RETURN NULL; END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex 2651efa6cd0b633f
+@3658d434572a7dd4 sql 94 top:544
+CREATE TRIGGER del_trig BEFORE DELETE ON pa_target
+  FOR EACH ROW EXECUTE PROCEDURE trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|93
+~lex 01876cd7331549ed
+@1a77e16cd85d3642 sql 457 top:545
+DO $$
+DECLARE
+  result integer;
+BEGIN
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source';
+GET DIAGNOSTICS result := ROW_COUNT;
+RAISE NOTICE 'ROW_COUNT = %', result;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|456
+~lex fd3ec3e5b5ebe342
+@8c7b30c0f8de48ab sql 334 nested:547
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid + 1, balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (sid, delta, 'inserted by merge')
+  WHEN NOT MATCHED BY SOURCE THEN
+    UPDATE SET val = val || ' not matched by source'
+=ok
+~by pg
+~stmts MERGE|0|334
+~lex e7be83459f096588
+@38edf8b0a7dbc778 sql 94 top:559
+CREATE TRIGGER ins_trig BEFORE INSERT ON pa_target
+  FOR EACH ROW EXECUTE PROCEDURE trig_fn();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|93
+~lex fbb9bc450e40f2b2
+@34e0510880c5a934 sql 48 top:573
+ALTER TABLE pa_target ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex b998f5fa96589cbf
+@8f329d4a6b5fc0e4 sql 47 top:574
+ALTER TABLE pa_target FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex 9a10ba0423395bea
+@254ed3bc5db14d91 sql 58 top:575
+CREATE POLICY pa_target_pol ON pa_target USING (tid != 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|57
+~lex 5676384f0f4d9ddf
+@942471b5b62c4e2a sql 134 top:576
+MERGE INTO pa_target t
+  USING pa_source s
+  ON t.tid = s.sid AND t.tid IN (1,2,3,4)
+  WHEN MATCHED THEN
+    UPDATE SET tid = tid - 1;
+=ok
+~by pg
+~stmts MERGE|0|133
+~lex 10b7fd4e842bbfa2
+@4f453d473e041b4d sql 208 top:579
+MERGE INTO pa_target t
+  USING (SELECT true AS c OFFSET 0) s ON t.tid IS NULL
+  WHEN MATCHED THEN
+    UPDATE SET val = (SELECT NULL WHERE s.c)
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (1, 0, 'subplan test');
+=ok
+~by pg
+~stmts MERGE|0|207
+~lex 6fdc7550cf32c284
+@41a9b546cf195f11 sql 51 top:580
+SELECT * FROM pa_target WHERE val = 'subplan test';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 3cb62d2d353a4fa4
+@d35c2513bb4e8228 sql 21 top:582
+DROP TABLE pa_source;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex b57bd254f2cf00b5
+@211ba193e696d7dc sql 107 top:584
+CREATE TABLE pa_target (logts timestamp, tid integer, balance float, val text)
+	PARTITION BY RANGE (logts);
+=ok
+~by pg
+~stmts CREATE TABLE|0|106
+~lex 280c7714cdd54f4c
+@9aa3e4f4615abed9 sql 120 top:585
+CREATE TABLE part_m01 PARTITION OF pa_target
+	FOR VALUES FROM ('2017-01-01') TO ('2017-02-01')
+	PARTITION BY LIST (tid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|119
+~lex b99329f5b6f3cece
+@15438f1406cc1a17 sql 105 top:586
+CREATE TABLE part_m01_odd PARTITION OF part_m01
+	FOR VALUES IN (1,3,5,7,9) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|104
+~lex e9d2068e1123f83d
+@b805adb33f6ba6ef sql 104 top:587
+CREATE TABLE part_m01_even PARTITION OF part_m01
+	FOR VALUES IN (2,4,6,8) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex c668ff235ad1c4d0
+@4d096535170a84c4 sql 120 top:588
+CREATE TABLE part_m02 PARTITION OF pa_target
+	FOR VALUES FROM ('2017-02-01') TO ('2017-03-01')
+	PARTITION BY LIST (tid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|119
+~lex eb4d2cd87e68fa65
+@fe885a472297cadf sql 105 top:589
+CREATE TABLE part_m02_odd PARTITION OF part_m02
+	FOR VALUES IN (1,3,5,7,9) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|104
+~lex 561b47c7be3d4657
+@5c7b4b9ebbc2449d sql 104 top:590
+CREATE TABLE part_m02_even PARTITION OF part_m02
+	FOR VALUES IN (2,4,6,8) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex 40b29b4f05047e65
+@5fd50346670ff9e4 sql 82 top:591
+CREATE TABLE pa_source (sid integer, delta float)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 5f0cb9bac6797ef8
+@f81d4291661842ca sql 101 top:593
+INSERT INTO pa_target SELECT '2017-01-31', id, id * 100, 'initial' FROM generate_series(1,9,3) AS id;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex d0c658083e6a467d
+@d93d3c1a52d0f95e sql 101 top:594
+INSERT INTO pa_target SELECT '2017-02-28', id, id * 100, 'initial' FROM generate_series(2,9,3) AS id;
+=ok
+~by pg
+~stmts INSERT|0|100
+~lex 2b766853dc80e5b5
+@191fe4a3f0fe2df5 sql 349 top:596
+MERGE INTO pa_target t
+  USING (SELECT '2017-01-15' AS slogts, * FROM pa_source WHERE sid < 10) s
+  ON t.tid = s.sid
+  WHEN MATCHED THEN
+    UPDATE SET balance = balance + delta, val = val || ' updated by merge'
+  WHEN NOT MATCHED THEN
+    INSERT VALUES (slogts::timestamp, sid, delta, 'inserted by merge')
+  RETURNING merge_action(), old, new, t.*;
+=ok
+~by pg
+~stmts MERGE|0|348
+~lex a7ba62536750a708
+@04713ee9d33f2f7f sql 73 top:601
+CREATE TABLE pa_target (tid integer PRIMARY KEY) PARTITION BY LIST (tid);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 076193339e879d6e
+@77436c78e4942b33 sql 55 top:602
+CREATE TABLE pa_targetp PARTITION OF pa_target DEFAULT;
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 18014018730a8b3b
+@02f991e95ad3a23b sql 37 top:603
+CREATE TABLE pa_source (sid integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex e91667120862805a
+@ee4a2d5b797b9c1d sql 38 top:604
+INSERT INTO pa_source VALUES (1), (2);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 0972189f7f3f4e9a
+@c78a15783a70b4a9 sql 133 top:605
+EXPLAIN (VERBOSE, COSTS OFF)
+MERGE INTO pa_target t USING pa_source s ON t.tid = s.sid
+  WHEN NOT MATCHED THEN INSERT VALUES (s.sid);
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 13a3fdef66ee9f04
+@358b70ceee2f4e4f sql 104 top:606
+MERGE INTO pa_target t USING pa_source s ON t.tid = s.sid
+  WHEN NOT MATCHED THEN INSERT VALUES (s.sid);
+=ok
+~by pg
+~stmts MERGE|0|103
+~lex ee8510963a31a86d
+@41491796abc5d98f sql 16 top:607
+TABLE pa_target;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex ea8085b591d6799c
+@8189744000760565 sql 22 top:608
+DROP TABLE pa_targetp;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex e9b7eaff0b0d7abb
+@ba6f3c0c7a856931 sql 94 top:613
+CREATE TABLE cj_target (tid integer, balance float, val text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 75a378e8cbbf70b4
+@6e3043bc1b1fb970 sql 100 top:614
+CREATE TABLE cj_source1 (sid1 integer, scat integer, delta integer)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 2d1595eea1f5a8dc
+@62236a8bb032f355 sql 82 top:615
+CREATE TABLE cj_source2 (sid2 integer, sval text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex d36dbf8a5df7d4f6
+@94296144384b1a84 sql 43 top:616
+INSERT INTO cj_source1 VALUES (1, 10, 100);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 51ad9cd8921baabb
+@cff0c769214f2f6f sql 43 top:617
+INSERT INTO cj_source1 VALUES (1, 20, 200);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 2d8fbae65860d70c
+@3e0859bf4ac80711 sql 43 top:618
+INSERT INTO cj_source1 VALUES (2, 20, 300);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 85ba6a8ca61ca50e
+@113899038de1cba9 sql 43 top:619
+INSERT INTO cj_source1 VALUES (3, 10, 400);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 9a7d4fa7580debab
+@2fb910bb916360ac sql 53 top:620
+INSERT INTO cj_source2 VALUES (1, 'initial source2');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 12339718fec01891
+@f9f42fd1959c9df6 sql 53 top:621
+INSERT INTO cj_source2 VALUES (2, 'initial source2');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 02278e9d0efdbff4
+@044721643602f788 sql 53 top:622
+INSERT INTO cj_source2 VALUES (3, 'initial source2');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex abf478060df0e26c
+@cab9b2cecd0c291d sql 157 top:623
+MERGE INTO cj_target t
+USING cj_source1 s1
+	INNER JOIN cj_source2 s2 ON sid1 = sid2
+ON t.tid = sid1
+WHEN NOT MATCHED THEN
+	INSERT VALUES (sid1, delta, sval);
+=ok
+~by pg
+~stmts MERGE|0|156
+~lex 7b62a8b268b82f46
+@87cebf130ff761bd sql 197 top:624
+MERGE INTO cj_target t
+USING cj_source2 s2
+	INNER JOIN cj_source1 s1 ON sid1 = sid2 AND scat = 20
+ON t.tid = sid1
+WHEN NOT MATCHED THEN
+	INSERT VALUES (sid2, delta, sval)
+WHEN MATCHED THEN
+	DELETE;
+=ok
+~by pg
+~stmts MERGE|0|196
+~lex 56ea098ca6b0f482
+@2e010ae72a757792 sql 227 top:625
+MERGE INTO cj_target t
+USING cj_source2 s2
+	INNER JOIN cj_source1 s1 ON sid1 = sid2
+ON t.tid = sid1
+WHEN NOT MATCHED THEN
+	INSERT VALUES (sid2, delta + scat, sval)
+WHEN MATCHED THEN
+	UPDATE SET val = val || ' updated by merge';
+=ok
+~by pg
+~stmts MERGE|0|226
+~lex 696093bf37611ed7
+@f3761ed06cb8c485 sql 176 top:626
+MERGE INTO cj_target t
+USING cj_source2 s2
+	INNER JOIN cj_source1 s1 ON sid1 = sid2 AND scat = 20
+ON t.tid = sid1
+WHEN MATCHED THEN
+	UPDATE SET val = val || ' ' || delta::text;
+=ok
+~by pg
+~stmts MERGE|0|175
+~lex 9251bfbff116c11a
+@9ebd536574ea7ea1 sql 24 top:627
+SELECT * FROM cj_target;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex fe112a59dca6ab31
+@e65fe5ad8bd03e62 sql 243 top:628
+MERGE INTO cj_target t
+USING (SELECT *, 'join input'::text AS phv FROM cj_source1) fj
+	FULL JOIN cj_source2 fj2 ON fj.scat = fj2.sid2 * 10
+ON t.tid = fj.scat
+WHEN NOT MATCHED THEN
+	INSERT (tid, balance, val) VALUES (fj.scat, fj.delta, fj.phv);
+=ok
+~by pg
+~stmts MERGE|0|242
+~lex b4e64f586cdd71d9
+@3ba64217388fa8ba sql 49 top:630
+ALTER TABLE cj_source1 RENAME COLUMN sid1 TO sid;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex 39c751c77c3cd5de
+@3f4ce6cf0562236a sql 49 top:631
+ALTER TABLE cj_source2 RENAME COLUMN sid2 TO sid;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex 2b44943e27ca696c
+@5b2560797af072de sql 19 top:632
+TRUNCATE cj_target;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|18
+~lex dfa5d13d9f04e939
+@8a1b486c814703ec sql 165 top:633
+MERGE INTO cj_target t
+USING cj_source1 s1
+	INNER JOIN cj_source2 s2 ON s1.sid = s2.sid
+ON t.tid = s1.sid
+WHEN NOT MATCHED THEN
+	INSERT VALUES (s2.sid, delta, sval);
+=ok
+~by pg
+~stmts MERGE|0|164
+~lex 5464b2893db7c138
+@5173e89fdb2004e8 sql 45 top:634
+DROP TABLE cj_source2, cj_source1, cj_target;
+=ok
+~by pg
+~stmts DROP TABLE|0|44
+~lex c9c59715cc11e181
+@0fb2e058bc395ff1 sql 78 top:635
+CREATE TABLE fs_target (a int, b int, c text)
+  WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 149e13294b3b4963
+@4403f004261dff1d sql 159 top:636
+MERGE INTO fs_target t
+USING generate_series(1,100,1) AS id
+ON t.a = id
+WHEN MATCHED THEN
+	UPDATE SET b = b + id
+WHEN NOT MATCHED THEN
+	INSERT VALUES (id, -1);
+=ok
+~by pg
+~stmts MERGE|0|158
+~lex c837bd2661fba907
+@2d9f3cb58067a792 sql 215 top:637
+MERGE INTO fs_target t
+USING generate_series(1,100,2) AS id
+ON t.a = id
+WHEN MATCHED THEN
+	UPDATE SET b = b + id, c = 'updated '|| id.*::text
+WHEN NOT MATCHED THEN
+	INSERT VALUES (id, -1, 'inserted ' || id.*::text);
+=ok
+~by pg
+~stmts MERGE|0|214
+~lex 92a81dc776379d48
+@678c1f06152b9802 sql 31 top:638
+SELECT count(*) FROM fs_target;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 9ba82845be3fdc01
+@33a9ae7dbddf8f73 sql 21 top:639
+DROP TABLE fs_target;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 44754d17bd66ed41
+@85332599b565a7bb sql 177 top:640
+CREATE TABLE measurement (
+    city_id         int not null,
+    logdate         date not null,
+    peaktemp        int,
+    unitsales       int
+) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|176
+~lex 7b11cdda1b081cb9
+@e6b0eebb998c35f1 sql 166 top:641
+CREATE TABLE measurement_y2006m02 (
+    CHECK ( logdate >= DATE '2006-02-01' AND logdate < DATE '2006-03-01' )
+) INHERITS (measurement) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|165
+~lex 21fa9abfcea97bf6
+@9eb1a40a6d079f08 sql 166 top:642
+CREATE TABLE measurement_y2006m03 (
+    CHECK ( logdate >= DATE '2006-03-01' AND logdate < DATE '2006-04-01' )
+) INHERITS (measurement) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|165
+~lex 1ac7da243533372a
+@7a5d3ff461700c99 sql 286 top:643
+CREATE TABLE measurement_y2007m01 (
+    filler          text,
+    peaktemp        int,
+    logdate         date not null,
+    city_id         int not null,
+    unitsales       int
+    CHECK ( logdate >= DATE '2007-01-01' AND logdate < DATE '2007-02-01')
+) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|285
+~lex b6392a505c3c083f
+@388623706019b3a9 sql 52 top:644
+ALTER TABLE measurement_y2007m01 DROP COLUMN filler;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 237aa3d6df62fa24
+@be5945c906bd0848 sql 53 top:645
+ALTER TABLE measurement_y2007m01 INHERIT measurement;
+=ok
+~by pg
+~stmts ALTER TABLE|0|52
+~lex 2980748a6b52b87f
+@5d3aa54771a61207 sql 56 top:646
+INSERT INTO measurement VALUES (0, '2005-07-21', 5, 15);
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 7bfd66c30b87d306
+@6116779b4357845b sql 759 top:647
+CREATE OR REPLACE FUNCTION measurement_insert_trigger()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF ( NEW.logdate >= DATE '2006-02-01' AND
+         NEW.logdate < DATE '2006-03-01' ) THEN
+        INSERT INTO measurement_y2006m02 VALUES (NEW.*);
+    ELSIF ( NEW.logdate >= DATE '2006-03-01' AND
+            NEW.logdate < DATE '2006-04-01' ) THEN
+        INSERT INTO measurement_y2006m03 VALUES (NEW.*);
+    ELSIF ( NEW.logdate >= DATE '2007-01-01' AND
+            NEW.logdate < DATE '2007-02-01' ) THEN
+        INSERT INTO measurement_y2007m01 (city_id, logdate, peaktemp, unitsales)
+            VALUES (NEW.*);
+    ELSE
+        RAISE EXCEPTION 'Date out of range.  Fix the measurement_insert_trigger() function!';
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql ;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|758
+~lex 9aee7163106e3302
+@2efc20280ded9637 expr 81 nested:648
+( NEW.logdate >= DATE '2006-02-01' AND
+         NEW.logdate < DATE '2006-03-01' )
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 893acadeaaed396d
+@097d0c173037e4f0 sql 47 nested:649
+INSERT INTO measurement_y2006m02 VALUES (NEW.*)
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 32f903db7f72a0d1
+@583bf4e897efd0ab expr 84 nested:650
+( NEW.logdate >= DATE '2006-03-01' AND
+            NEW.logdate < DATE '2006-04-01' )
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 456916280e35285b
+@ef7d51d7a4f8136c sql 47 nested:651
+INSERT INTO measurement_y2006m03 VALUES (NEW.*)
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 097001e2417eff57
+@21024078f654f182 expr 84 nested:652
+( NEW.logdate >= DATE '2007-01-01' AND
+            NEW.logdate < DATE '2007-02-01' )
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 1ff29aaf6180c363
+@f0b3b3f0392c965d sql 99 nested:653
+INSERT INTO measurement_y2007m01 (city_id, logdate, peaktemp, unitsales)
+            VALUES (NEW.*)
+=ok
+~by pg
+~stmts INSERT|0|99
+~lex 4368d0844918015f
+@71895880f95b42a0 sql 139 top:655
+CREATE TRIGGER insert_measurement_trigger
+    BEFORE INSERT ON measurement
+    FOR EACH ROW EXECUTE PROCEDURE measurement_insert_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|138
+~lex 2b769a28bce4f123
+@96b632ff126cf144 sql 57 top:656
+INSERT INTO measurement VALUES (1, '2006-02-10', 35, 10);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 0a82fa6eb4ebaf2f
+@f9371acd079d3ac7 sql 57 top:660
+INSERT INTO measurement VALUES (1, '2006-02-16', 45, 20);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 23f3d02f7fbb3944
+@d10e510d34cd6703 sql 57 top:661
+INSERT INTO measurement VALUES (1, '2006-03-17', 25, 10);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 3001e28770a59763
+@d17fed9bc825ae8c sql 57 top:664
+INSERT INTO measurement VALUES (1, '2006-03-27', 15, 40);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex abeb48616180646b
+@12a2bde5fc377ed4 sql 57 top:665
+INSERT INTO measurement VALUES (1, '2007-01-15', 10, 10);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex b24a676ab47c712b
+@e93253fe26cd574a sql 57 top:668
+INSERT INTO measurement VALUES (1, '2007-01-17', 10, 10);
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 928d573061909e49
+@348dd5297a885a28 sql 72 top:669
+SELECT tableoid::regclass, * FROM measurement ORDER BY city_id, logdate;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex f4bf22eeb4748a5d
+@516356cb4166f8ec sql 78 top:670
+CREATE TABLE new_measurement (LIKE measurement) WITH (autovacuum_enabled=off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 6b2a3f0f1c8bca2c
+@812de1a8459fc245 sql 61 top:671
+INSERT INTO new_measurement VALUES (0, '2005-07-21', 25, 20);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 42395e75bf89684d
+@a569e6d61fc913c1 sql 61 top:672
+INSERT INTO new_measurement VALUES (1, '2006-03-01', 20, 10);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 480b379e040c02ad
+@6a010d2f296f5a1a sql 61 top:673
+INSERT INTO new_measurement VALUES (1, '2006-02-16', 50, 10);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 9b599b3a30bcc0f1
+@0e549497a517e3c0 sql 61 top:674
+INSERT INTO new_measurement VALUES (2, '2006-02-10', 20, 20);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex acb9b3aeb3a9101e
+@faf4493b865a247a sql 65 top:675
+INSERT INTO new_measurement VALUES (1, '2006-03-27', NULL, NULL);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex f07620896169e647
+@3c169672b16b314e sql 65 top:676
+INSERT INTO new_measurement VALUES (1, '2007-01-17', NULL, NULL);
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 2f9a47fe5efdbd11
+@56ec3e024a3ddde2 sql 62 top:677
+INSERT INTO new_measurement VALUES (1, '2007-01-15', 5, NULL);
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex d78b24370640d828
+@a547f795995535c1 sql 61 top:678
+INSERT INTO new_measurement VALUES (1, '2007-01-16', 10, 10);
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 7343a0cd5b5fbbbf
+@400421fe075149cb sql 428 top:680
+MERGE INTO ONLY measurement m
+ USING new_measurement nm ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN MATCHED AND nm.peaktemp IS NULL THEN DELETE
+WHEN MATCHED THEN UPDATE
+     SET peaktemp = greatest(m.peaktemp, nm.peaktemp),
+        unitsales = m.unitsales + coalesce(nm.unitsales, 0)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id, logdate, peaktemp, unitsales);
+=ok
+~by pg
+~stmts MERGE|0|427
+~lex cbbc613921e78d9c
+@e68fa80b8ea928fd sql 82 top:681
+SELECT tableoid::regclass, * FROM measurement ORDER BY city_id, logdate, peaktemp;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 61f2970ea1b6cc70
+@a3d54365ac0c102a sql 423 top:683
+MERGE into measurement m
+ USING new_measurement nm ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN MATCHED AND nm.peaktemp IS NULL THEN DELETE
+WHEN MATCHED THEN UPDATE
+     SET peaktemp = greatest(m.peaktemp, nm.peaktemp),
+        unitsales = m.unitsales + coalesce(nm.unitsales, 0)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id, logdate, peaktemp, unitsales);
+=ok
+~by pg
+~stmts MERGE|0|422
+~lex c59858445e0889c7
+@17ae792e74350b16 sql 140 top:686
+MERGE INTO new_measurement nm
+ USING ONLY measurement m ON
+      (nm.city_id = m.city_id and nm.logdate=m.logdate)
+WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|139
+~lex eabf3a742310d77c
+@52d44277033bced8 sql 56 top:687
+SELECT * FROM new_measurement ORDER BY city_id, logdate;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 0068d56b7fa9054b
+@28218e789be7096e sql 135 top:689
+MERGE INTO new_measurement nm
+ USING measurement m ON
+      (nm.city_id = m.city_id and nm.logdate=m.logdate)
+WHEN MATCHED THEN DELETE;
+=ok
+~by pg
+~stmts MERGE|0|134
+~lex 2a1300770c55bb65
+@8925f0b9633ac1a8 sql 55 top:691
+DROP TRIGGER insert_measurement_trigger ON measurement;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|54
+~lex d3ab85dc9ff90fd6
+@104151d687739d22 sql 77 top:692
+ALTER TABLE measurement ADD CONSTRAINT mcheck CHECK (city_id = 0) NO INHERIT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|76
+~lex 414a5c941546958a
+@adbed4b3bd923e3d sql 281 top:693
+EXPLAIN (COSTS OFF)
+MERGE INTO measurement m
+ USING (VALUES (1, '01-17-2007'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id - 1, logdate, 25, 100);
+=ok
+~by pg
+~stmts EXPLAIN|0|280
+~lex 1e4a7d3ef1af78bd
+@f1c5cd97f4507cd5 sql 261 top:695
+MERGE INTO measurement m
+ USING (VALUES (1, '01-17-2007'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id - 1, logdate, 25, 100);
+=ok
+~by pg
+~stmts MERGE|0|260
+~lex 9e738a11cc24f2ad
+@4e26b5baf5e288ee sql 57 top:696
+SELECT * FROM ONLY measurement ORDER BY city_id, logdate;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 0d16e3b63b135b5d
+@287754bc81cd5f63 sql 50 top:698
+ALTER TABLE measurement ENABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|49
+~lex 836e37f6e879a465
+@2c2f36c78dfd00b3 sql 49 top:699
+ALTER TABLE measurement FORCE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex acb758a155a84368
+@778b4de63300dc1f sql 72 top:700
+CREATE POLICY measurement_p ON measurement USING (peaktemp IS NOT NULL);
+=ok
+~by pg
+~stmts CREATE POLICY|0|71
+~lex 808003ccdeeecff3
+@6fbb2879219d8481 sql 263 top:701
+MERGE INTO measurement m
+ USING (VALUES (1, '01-17-2007'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id - 1, logdate, NULL, 100);
+=ok
+~by pg
+~stmts MERGE|0|262
+~lex c8b4e9c8f5dd71cd
+@7fbe3bede02fb058 sql 291 top:704
+MERGE INTO measurement m
+ USING (VALUES (1, '01-18-2007'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id and m.logdate=nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (city_id - 1, logdate, 25, 200)
+RETURNING merge_action(), m.*;
+=ok
+~by pg
+~stmts MERGE|0|290
+~lex 43f85e31f8cbb35c
+@21b8973c1e65daaf sql 58 top:705
+ALTER TABLE measurement_y2007m01 ADD COLUMN extra integer;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 1742a0377823fdc0
+@9bfb60458aafbcd8 sql 36 top:707
+SET LOCAL constraint_exclusion = on;
+=ok
+~by pg
+~stmts SET|0|35
+~lex d81a67a1df1947ac
+@aec2189bb258d9f7 sql 256 top:708
+MERGE INTO measurement m
+ USING (VALUES (1, '2007-01-19'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id AND m.logdate = nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (0, nm.logdate, 25, 100);
+=ok
+~by pg
+~stmts MERGE|0|255
+~lex f384fa3c7f6fa914
+@950e30a2e56872b5 sql 258 top:709
+MERGE INTO measurement m
+ USING (VALUES (1, '2007-01-19'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id AND m.logdate = nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (0, nm.logdate, NULL, 100);
+=ok
+~by pg
+~stmts MERGE|0|257
+~lex 066fb37349bb2341
+@335c7c4397372182 sql 51 top:713
+ALTER TABLE measurement DISABLE ROW LEVEL SECURITY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex b121cc9eb659af51
+@0753f477435e56f2 sql 291 top:714
+MERGE INTO measurement m
+ USING (VALUES (1, '2007-01-19'::date)) nm(city_id, logdate) ON
+      (m.city_id = nm.city_id AND m.logdate = nm.logdate)
+WHEN NOT MATCHED THEN INSERT
+     (city_id, logdate, peaktemp, unitsales)
+   VALUES (0, nm.logdate, 25, 100)
+RETURNING m.city_id, m.peaktemp, m;
+=ok
+~by pg
+~stmts MERGE|0|290
+~lex 68d401a3cff069a6
+@6cd091d3ece81f2f sql 48 top:716
+DROP TABLE measurement, new_measurement CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|47
+~lex 60cc404627779d43
+@e4fe45ce157c0b76 sql 43 top:717
+DROP FUNCTION measurement_insert_trigger();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|42
+~lex a19c3b67ef67c1c6
+@f652f71fb1b3479c sql 33 top:718
+CREATE TABLE src (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex e065108b1699bed1
+@6355fd7ed230bfb1 sql 38 top:719
+INSERT INTO src VALUES (1, 'src row');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex cb37bc121db90c64
+@4aa96dc14a7a29d4 sql 33 top:720
+CREATE TABLE tgt (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex a9dd7e55530619c3
+@a904bd1e9f5a4408 sql 41 top:721
+INSERT INTO tgt VALUES (NULL, 'tgt row');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex af1f052ec13f892e
+@82e515b8416c5925 sql 195 top:722
+MERGE INTO tgt USING src ON tgt.a IS NOT DISTINCT FROM src.a
+  WHEN MATCHED THEN UPDATE SET a = src.a, b = src.b
+  WHEN NOT MATCHED BY SOURCE THEN DELETE
+  RETURNING merge_action(), src.*, tgt.*;
+=ok
+~by pg
+~stmts MERGE|0|194
+~lex 3b27563f0b6d7998
+@f280bb64331c6f96 sql 20 top:724
+DROP TABLE src, tgt;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 594c7cbd630e8d71
+@a1ae0de211749c88 sql 46 top:725
+CREATE TABLE bug18634t (a int, b int, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 0ea954b44b5921a3
+@e03b3df01d3f93a2 sql 61 top:726
+INSERT INTO bug18634t VALUES(1, 10, 'tgt1'), (2, 20, 'tgt2');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 37511f8f80fad1ac
+@11011809d54c6901 sql 90 top:727
+CREATE VIEW bug18634v AS
+  SELECT * FROM bug18634t WHERE EXISTS (SELECT 1 FROM bug18634t);
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex 91b595e8e3d00d17
+@dc86bafaeae4678b sql 46 top:728
+CREATE TABLE bug18634s (a int, b int, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex e8e88e1d2d7e942a
+@03273e6d0d2399e0 sql 44 top:729
+INSERT INTO bug18634s VALUES (1, 2, 'src1');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 475071bca8712fa8
+@7185097304fb088d sql 171 top:731
+MERGE INTO bug18634v t USING bug18634s s ON s.a = t.a
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED BY SOURCE THEN DELETE
+  RETURNING merge_action(), s.c, t.*;
+=ok
+~by pg
+~stmts MERGE|0|170
+~lex 46e0230d0f33cb40
+@2d5cbd83c752eef9 sql 24 top:732
+SELECT * FROM bug18634t;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 80a5014844ef4a5c
+@d056a80b94dee895 sql 56 top:734
+CREATE TABLE bug18634s2 (a int, b int, c text NOT NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex fac5371de9bebf4c
+@cf6bffffdbb8154c sql 45 top:735
+INSERT INTO bug18634s2 VALUES (1, 2, 'src2');
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 29f27f3de96c63dc
+@ae286f5a853ea3dd sql 277 top:737
+MERGE INTO bug18634t t
+  USING (bug18634s s JOIN bug18634s2 s2 ON s.a = s2.a) ON s.a = t.a
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED BY SOURCE THEN DELETE
+  RETURNING merge_action(), s.c, s2.c AS c2,
+            s.c IS NULL AS c_null, s2.c IS NULL c2_null, t.*;
+=ok
+~by pg
+~stmts MERGE|0|276
+~lex 6781b0661895c349
+@6431b7af7bc0ae8f sql 277 top:740
+MERGE INTO bug18634v t
+  USING (bug18634s s JOIN bug18634s2 s2 ON s.a = s2.a) ON s.a = t.a
+  WHEN MATCHED THEN UPDATE SET b = s.b
+  WHEN NOT MATCHED BY SOURCE THEN DELETE
+  RETURNING merge_action(), s.c, s2.c AS c2,
+            s.c IS NULL AS c_null, s2.c IS NULL c2_null, t.*;
+=ok
+~by pg
+~stmts MERGE|0|276
+~lex c3715cb0e6694307
+@22924e31f5ba224e sql 29 top:742
+DROP TABLE bug18634t CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|28
+~lex 4f917353c7e8e9fb
+@c03729869e68bd2a sql 33 top:743
+DROP TABLE bug18634s, bug18634s2;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex 4b9a7c7f5ca934cd
+@7248073207ba130d sql 160 top:745
+MERGE INTO pg_class c
+USING (SELECT 'pg_depend'::regclass AS oid) AS j
+ON j.oid = c.oid
+WHEN MATCHED THEN
+	UPDATE SET reltuples = reltuples + 1
+RETURNING j.oid;
+=ok
+~by pg
+~stmts MERGE|0|159
+~lex d4b9cd10bc558679
+@12b088f9062346fd sql 45 top:746
+CREATE VIEW classv AS SELECT * FROM pg_class;
+=ok
+~by pg
+~stmts CREATE VIEW|0|44
+~lex ec6abbb9f39a0e55
+@38e696d8c40dffc2 sql 173 top:747
+MERGE INTO classv c
+USING pg_namespace n
+ON n.oid = c.relnamespace
+WHEN MATCHED AND c.oid = 'pg_depend'::regclass THEN
+	UPDATE SET reltuples = reltuples - 1
+RETURNING c.oid;
+=ok
+~by pg
+~stmts MERGE|0|172
+~lex b0826de254ead6cb
+@af911bcd00dcadae sql 27 top:748
+DROP TABLE target, target2;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex b20ff02c5683bfd2
+@69ac26268f8ed018 sql 27 top:749
+DROP TABLE source, source2;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 405d5e5adb07610d
+@7b3a78c6746935d4 sql 31 top:750
+DROP FUNCTION merge_trigfunc();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|30
+~lex ca4f839a48687aee
+@6ca5f074625ecdaf sql 30 top:751
+DROP USER regress_merge_privs;
+=ok
+~by pg
+~stmts DROP ROLE|0|29
+~lex 891b44a1a65dcecc
+@d542cd43e6bdab05 sql 33 top:752
+DROP USER regress_merge_no_privs;
+=ok
+~by pg
+~stmts DROP ROLE|0|32
+~lex b30b8ee9922d3efa
+@0b2ac3a9a951d7a7 sql 29 top:753
+DROP USER regress_merge_none;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex f864ea3774500b09

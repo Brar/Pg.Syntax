@@ -1,0 +1,166 @@
+#pgo v1 source=capture:pg_regress/check_gin
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b0f631c3ae880d64 sql 18 top:1
+SELECT setseed(1);
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 150a8d2ccf9e1c89
+@0682114ad3424fcf sql 42 top:2
+CREATE TABLE "gin_check"("Column1" int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 258a6a16e7ab1e6e
+@04776aef690ba1fd sql 117 top:3
+INSERT INTO gin_check select array_agg(round(random()*255) ) from generate_series(1, 100000) as i group by i % 10000;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 0f92ba1b7b4ce53b
+@006ebc8ad0813882 sql 117 top:4
+INSERT INTO gin_check select array_agg(255 + round(random()*100)) from generate_series(1, 100) as i group by i % 100;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 9132c124c558208f
+@bf96d51597b6bd02 sql 63 top:5
+CREATE INDEX gin_check_idx on "gin_check" USING GIN("Column1");
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex f8651597fd65b985
+@187637cf97243316 sql 40 top:6
+SELECT gin_index_check('gin_check_idx');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c9869ded99d9a23b
+@4ff947e952e3e28c sql 21 top:7
+DROP TABLE gin_check;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex c23595a0443a91a4
+@11bfc76504b3020f sql 51 top:11
+ALTER INDEX gin_check_idx SET (fastupdate = false);
+=ok
+~by pg
+~stmts ALTER INDEX|0|50
+~lex c10f21ea14a10c26
+@9f6c462ffc67f8e6 sql 117 top:13
+INSERT INTO gin_check select array_agg(100 + round(random()*255)) from generate_series(1, 100) as i group by i % 100;
+=ok
+~by pg
+~stmts INSERT|0|116
+~lex 45dc86e90ab514ec
+@c808661438646127 sql 54 top:17
+CREATE TABLE "gin_check_text_array"("Column1" text[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 3ad40dc8803971a2
+@e9ea64bf85c04729 sql 154 top:18
+INSERT INTO gin_check_text_array select array_agg(sha256(round(random()*300)::text::bytea)::text) from generate_series(1, 100000) as i group by i % 10000;
+=ok
+~by pg
+~stmts INSERT|0|153
+~lex 8db97766596b953d
+@c065334eec93da61 sql 157 top:19
+INSERT INTO gin_check_text_array select array_agg(sha256(round(random()*300 + 300)::text::bytea)::text) from generate_series(1, 10000) as i group by i % 100;
+=ok
+~by pg
+~stmts INSERT|0|156
+~lex 94a00b08fe5d76ca
+@25959154fabae7be sql 85 top:20
+CREATE INDEX gin_check_text_array_idx on "gin_check_text_array" USING GIN("Column1");
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex 857ad602cd1eb3b4
+@2d3ef7ebf3ed54a5 sql 51 top:21
+SELECT gin_index_check('gin_check_text_array_idx');
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 8708c6c1eaaae7d5
+@8fdb9f4bc7ee9042 sql 32 top:22
+DROP TABLE gin_check_text_array;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex 92c8104963ef363b
+@b56c2a2998134276 sql 42 top:23
+CREATE TABLE "gin_check_jsonb"("j" jsonb);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 8e1da164cf001970
+@2d622f6dff186d32 sql 81 top:24
+INSERT INTO gin_check_jsonb values ('{"a":[["b",{"x":1}],["b",{"x":2}]],"c":3}');
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 7f6923bbdf9a305f
+@37ea6f90aca08fdb sql 50 top:25
+INSERT INTO gin_check_jsonb values ('[[14,2,3]]');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 8e0b3811c9042782
+@57361da1b9841047 sql 52 top:26
+INSERT INTO gin_check_jsonb values ('[1,[14,2,3]]');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex e37c6bce968c68d5
+@03dae0305fb624ba sql 84 top:27
+CREATE INDEX "gin_check_jsonb_idx" on gin_check_jsonb USING GIN("j" jsonb_path_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex 64b65897636f8b08
+@699f23cbcefc3134 sql 46 top:28
+SELECT gin_index_check('gin_check_jsonb_idx');
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 06b281fdd5209bd1
+@1a1345419ad4916d sql 27 top:29
+DROP TABLE gin_check_jsonb;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex d9cd66200aeadb80
+@91b29147dffcfea7 sql 57 top:30
+CREATE TABLE "gin_check_multicolumn"(a text[], b text[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex e9ee7028d920b279
+@cf01e921b692e4b2 sql 69 top:31
+INSERT INTO gin_check_multicolumn (a,b) values ('{a,c,e}','{b,d,f}');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 3de592da1c6dc566
+@5640958a230ae0f7 sql 81 top:32
+CREATE INDEX "gin_check_multicolumn_idx" on gin_check_multicolumn USING GIN(a,b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|80
+~lex 501bfd2d0ec32f47
+@58d030f21172975f sql 52 top:33
+SELECT gin_index_check('gin_check_multicolumn_idx');
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex c159e4c763621842
+@681a3b5b760742d5 sql 33 top:34
+DROP TABLE gin_check_multicolumn;
+=ok
+~by pg
+~stmts DROP TABLE|0|32
+~lex a53db079564eca99

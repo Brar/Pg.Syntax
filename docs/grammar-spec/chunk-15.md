@@ -457,7 +457,7 @@ Each test gives the expected outcome (`accept` or `reject`), the exact input, an
 - **T-15-001** · reject · `CREATE ROLE none`  
   RoleSpec action: role name "none" is reserved, 42939, position 13.
 - **T-15-002** · reject · `CREATE ROLE none 'oops`  
-  Same 42939 error at 13. The consistent LALR states reduce RoleSpec without lexing the unterminated string, so the lexer must be lazy.
+  Same 42939 error at position 13. The consistent LALR states reduce RoleSpec without lexing the unterminated string, so the lexer must be lazy.
 - **T-15-003** · accept · `DROP ROLE IF EXISTS "NONE", "Public"`  
   The public/none checks are case-sensitive string compares; quoted "NONE" and "Public" are ordinary names.
 - **T-15-004** · reject · `CREATE ROLE public`  

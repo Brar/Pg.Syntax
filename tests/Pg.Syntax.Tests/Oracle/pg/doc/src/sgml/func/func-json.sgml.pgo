@@ -1,0 +1,1086 @@
+#pgo v1 source=pg:doc/src/sgml/func/func-json.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@dd8d28acbe363a67 sql 205 func-json.sgml:904
+SELECT js,
+  js IS JSON "json?",
+  js IS JSON SCALAR "scalar?",
+  js IS JSON OBJECT "object?",
+  js IS JSON ARRAY "array?"
+FROM (VALUES
+      ('123'), ('"abc"'), ('{"a": "b"}'), ('[1,2]'),('abc')) foo(js);
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex fc02c97c0ffb1d53
+@a17089716e571340 sql 313 func-json.sgml:911
+js     | json? | scalar? | object? | array?
+------------+-------+---------+---------+--------
+ 123        | t     | t       | f       | f
+ "abc"      | t     | t       | f       | f
+ {"a": "b"} | t     | f       | t       | f
+ [1,2]      | t     | f       | f       | t
+ abc        | f     | f       | f       | f
+=err 42601 1 syntax error at or near "js"
+~by pg
+~lex 695c47abef9de24c
+~src scanner_yyerror
+@e8e7189d6ce46a78 sql 236 func-json.sgml:922
+SELECT js,
+  js IS JSON OBJECT "object?",
+  js IS JSON ARRAY "array?",
+  js IS JSON ARRAY WITH UNIQUE KEYS "array w. UK?",
+  js IS JSON ARRAY WITHOUT UNIQUE KEYS "array w/o UK?"
+FROM (VALUES ('[{"a":"1"},
+ {"b":"2","b":"3"}]')) foo(js);
+=ok
+~by pg
+~stmts SELECT|0|235
+~lex e064ecdd43cad6e8
+@e9a00b288d5390bb sql 180 func-json.sgml:929
+-[ RECORD 1 ]-+--------------------
+js            | [{"a":"1"},        +
+              |  {"b":"2","b":"3"}]
+object?       | f
+array?        | t
+array w. UK?  | f
+array w/o UK? | t
+=err 42601 1 syntax error at or near "-"
+~by pg
+~lex d20cd8161794eed8
+~src scanner_yyerror
+@61945151c5dafc5f sql 306 func-json.sgml:1907
+SELECT '{
+  "track": {
+    "segments": [
+      {
+        "location":   [ 47.763, 13.4034 ],
+        "start time": "2018-10-14 10:05:14",
+        "HR": 73
+      },
+      {
+        "location":   [ 47.706, 13.2635 ],
+        "start time": "2018-10-14 10:39:21",
+        "HR": 135
+      }
+    ]
+  }
+}' AS json 
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex 589a290904b40bf3
+@6bb424223e53f87f sql 35 func-json.sgml:3902
+CREATE TABLE my_films ( js jsonb );
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex d9217739e6bbcc8c
+@6aff6637cd84d8e9 sql 563 func-json.sgml:3904
+INSERT INTO my_films VALUES (
+'{ "favorites" : [
+   { "kind" : "comedy", "films" : [
+     { "title" : "Bananas",
+       "director" : "Woody Allen"},
+     { "title" : "The Dinner Game",
+       "director" : "Francis Veber" } ] },
+   { "kind" : "horror", "films" : [
+     { "title" : "Psycho",
+       "director" : "Alfred Hitchcock" } ] },
+   { "kind" : "thriller", "films" : [
+     { "title" : "Vertigo",
+       "director" : "Alfred Hitchcock" } ] },
+   { "kind" : "drama", "films" : [
+     { "title" : "Yojimbo",
+       "director" : "Akira Kurosawa" } ] }
+  ] }');
+=ok
+~by pg
+~stmts INSERT|0|562
+~lex f5de7808a081e37e
+@7291d2f53c16743f sql 239 func-json.sgml:3932
+SELECT jt.* FROM
+ my_films,
+ JSON_TABLE (js, '$.favorites[*]' COLUMNS (
+   id FOR ORDINALITY,
+   kind text PATH '$.kind',
+   title text PATH '$.films[*].title' WITH WRAPPER,
+   director text PATH '$.films[*].director' WITH WRAPPER)) AS jt;
+=ok
+~by pg
+~stmts SELECT|0|238
+~lex 2e297220a92be8a2
+@70231f0f614a37fe sql 337 func-json.sgml:3959
+SELECT jt.* FROM
+ my_films,
+ JSON_TABLE (js, '$.favorites[*] ? (@.films[*].director == $filter)'
+   PASSING 'Alfred Hitchcock' AS filter
+     COLUMNS (
+     id FOR ORDINALITY,
+     kind text PATH '$.kind',
+     title text FORMAT JSON PATH '$.films[*].title' OMIT QUOTES,
+     director text PATH '$.films[*].director' KEEP QUOTES)) AS jt;
+=ok
+~by pg
+~stmts SELECT|0|336
+~lex 277fd1c1032aaed4 a24f0794111aaa33
+@2f554a5e9b1bb734 sql 358 func-json.sgml:3986
+SELECT jt.* FROM
+ my_films,
+ JSON_TABLE ( js, '$.favorites[*] ? (@.films[*].director == $filter)'
+   PASSING 'Alfred Hitchcock' AS filter
+   COLUMNS (
+    id FOR ORDINALITY,
+    kind text PATH '$.kind',
+    NESTED PATH '$.films[*]' COLUMNS (
+      title text FORMAT JSON PATH '$.title' OMIT QUOTES,
+      director text PATH '$.director' KEEP QUOTES))) AS jt;
+=ok
+~by pg
+~stmts SELECT|0|357
+~lex f6dedecad5377a38 916fb0d00d90bfcf
+@d2f769a915eed6b2 sql 283 func-json.sgml:4013
+SELECT jt.* FROM
+ my_films,
+ JSON_TABLE ( js, '$.favorites[*]'
+   COLUMNS (
+    id FOR ORDINALITY,
+    kind text PATH '$.kind',
+    NESTED PATH '$.films[*]' COLUMNS (
+      title text FORMAT JSON PATH '$.title' OMIT QUOTES,
+      director text PATH '$.director' KEEP QUOTES))) AS jt;
+=ok
+~by pg
+~stmts SELECT|0|282
+~lex 4ddadf79f0aebfdf 89b42eb5f8a17f1d
+@a8d923fe6ded96c8 sql 726 func-json.sgml:4047
+SELECT * FROM JSON_TABLE (
+'{"favorites":
+    [{"movies":
+      [{"name": "One", "director": "John Doe"},
+       {"name": "Two", "director": "Don Joe"}],
+     "books":
+      [{"name": "Mystery", "authors": [{"name": "Brown Dan"}]},
+       {"name": "Wonder", "authors": [{"name": "Jun Murakami"}, {"name":"Craig Doe"}]}]
+}]}'::json, '$.favorites[*]'
+COLUMNS (
+  user_id FOR ORDINALITY,
+  NESTED '$.movies[*]'
+    COLUMNS (
+    movie_id FOR ORDINALITY,
+    mname text PATH '$.name',
+    director text),
+  NESTED '$.books[*]'
+    COLUMNS (
+      book_id FOR ORDINALITY,
+      bname text PATH '$.name',
+      NESTED '$.authors[*]'
+        COLUMNS (
+          author_id FOR ORDINALITY,
+          author_name text PATH '$.name'))));
+=ok
+~by pg
+~stmts SELECT|0|725
+~lex 2fd24c958d92515e
+@fb8731cc8701be4c sql 57 func-json.sgml:131 example
+SELECT '[{"a":"foo"},{"b":"bar"},{"c":"baz"}]'::json -> 2
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex c6f28b98e333497d
+@e40ab8a81d1622b2 sql 58 func-json.sgml:135 example
+SELECT '[{"a":"foo"},{"b":"bar"},{"c":"baz"}]'::json -> -3
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 5141b018966eb4c4
+@0da7547653cccd51 sql 40 func-json.sgml:153 example
+SELECT '{"a": {"b":"foo"}}'::json -> 'a'
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 0d6d287975c09a9a
+@5dcfbe2197f9c02d sql 28 func-json.sgml:172 example
+SELECT '[1,2,3]'::json ->> 2
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex d52d4a6882949de2
+@e401cc4f59b92804 sql 36 func-json.sgml:190 example
+SELECT '{"a":1,"b":2}'::json ->> 'b'
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 0d021cb925d8f090
+@1eaa25302aba0b87 sql 55 func-json.sgml:209 example
+SELECT '{"a": {"b": ["foo","bar"]}}'::json #> '{a,b,1}'
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex ae052225e4919dc6
+@c4abcc562fa99e09 sql 56 func-json.sgml:227 example
+SELECT '{"a": {"b": ["foo","bar"]}}'::json #>> '{a,b,1}'
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex d6a129f3d047aa54
+@c1338824029eb47e sql 50 func-json.sgml:279 example
+SELECT '{"a":1, "b":2}'::jsonb @> '{"b":2}'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex c3d9eeeea234dd2f
+@5c37808bbd8debdd sql 50 func-json.sgml:293 example
+SELECT '{"b":2}'::jsonb <@ '{"a":1, "b":2}'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 06c3ea7a8dd8d1e8
+@9efc1a40aa9b06b3 sql 36 func-json.sgml:308 example
+SELECT '{"a":1, "b":2}'::jsonb ? 'b'
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 4f5fd8d21746576d
+@d695f95188252360 sql 37 func-json.sgml:312 example
+SELECT '["a", "b", "c"]'::jsonb ? 'b'
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex c2476b17df9afc4e
+@05ddb98ae71a6141 sql 56 func-json.sgml:327 example
+SELECT '{"a":1, "b":2, "c":3}'::jsonb ?| array['b', 'd']
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 3bd6f3f5fa9d1aaf
+@d5e282806dffc613 sql 50 func-json.sgml:342 example
+SELECT '["a", "b", "c"]'::jsonb ?& array['a', 'b']
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex ed8b4bea320d56f2
+@1b0b2b54ae57248a sql 49 func-json.sgml:364 example
+SELECT '["a", "b"]'::jsonb || '["a", "d"]'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 3615b06d7350a3b8
+@0f77b6b3fa670f31 sql 49 func-json.sgml:368 example
+SELECT '{"a": "b"}'::jsonb || '{"c": "d"}'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 56c6fd87c91c348e
+@1a6e1cbd7914c906 sql 36 func-json.sgml:372 example
+SELECT '[1, 2]'::jsonb || '3'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 541aeb8631c768fd
+@d1a407cf61760b11 sql 41 func-json.sgml:376 example
+SELECT '{"a": "b"}'::jsonb || '42'::jsonb
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 5628d1fe9ff30d2e
+@0bb30a7d4dd3734d sql 60 func-json.sgml:384 example
+SELECT '[1, 2]'::jsonb || jsonb_build_array('[3, 4]'::jsonb)
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex bc755684b6e47b75
+@0d84586f5b2713ba sql 42 func-json.sgml:399 example
+SELECT '{"a": "b", "c": "d"}'::jsonb - 'a'
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f1d1f7fce42fb529
+@a0fe6b20b036d478 sql 42 func-json.sgml:403 example
+SELECT '["a", "b", "c", "b"]'::jsonb - 'b'
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 2f9b1f84fd3c449c
+@cb310bbab0351c07 sql 54 func-json.sgml:417 example
+SELECT '{"a": "b", "c": "d"}'::jsonb - '{a,c}'::text[]
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex be2f27fbb0c27200
+@c08686005e817ea1 sql 30 func-json.sgml:433 example
+SELECT '["a", "b"]'::jsonb - 1
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 3733b7bfb42c5b8f
+@4090b78beea8458d sql 41 func-json.sgml:448 example
+SELECT '["a", {"b":1}]'::jsonb #- '{1,b}'
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 19a7f803ff81b471
+@39799b7f601a50f0 sql 55 func-json.sgml:465 example
+SELECT '{"a":[1,2,3,4,5]}'::jsonb @? '$.a[*] ? (@ > 2)'
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5430dbd9a7e00113
+@f3ee4d1cff6f231f sql 49 func-json.sgml:485 example
+SELECT '{"a":[1,2,3,4,5]}'::jsonb @@ '$.a[*] > 2'
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 2bd0574150f3a610
+@a2f415bec1f67aa9 sql 39 func-json.sgml:567 example
+SELECT to_json('Fred said "Hi."'::text)
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d2016efe9e6e8aca
+@39a074f73472ab8c sql 49 func-json.sgml:571 example
+SELECT to_jsonb(row(42, 'Fred said "Hi."'::text))
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex f555280bf92f6964
+@e75ac0051e18388f sql 47 func-json.sgml:591 example
+SELECT array_to_json('{{1,5},{99,100}}'::int[])
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1eb3db6a2058e530
+@5abe13ac7b32115c sql 43 func-json.sgml:627 example
+SELECT json_array(1,true,json '{"a":null}')
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex edaa9d665bd1d13c
+@75017bb14578be46 sql 50 func-json.sgml:631 example
+SELECT json_array(SELECT * FROM (VALUES(1),(2)) t)
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 94fe27949667a945
+@0bebb917e9cedeb5 sql 32 func-json.sgml:651 example
+SELECT row_to_json(row(1,'foo'))
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex d980c25ee87e4d12
+@594411221e748c0c sql 42 func-json.sgml:677 example
+SELECT json_build_array(1, 2, 'foo', 4, 5)
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 813147bf89fb5b79
+@d2d49f461fe509bb sql 51 func-json.sgml:704 example
+SELECT json_build_object('foo', 1, 2, row(3,'bar'))
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 72f322a15f2d7ddb
+@25603b7299e8a960 sql 56 func-json.sgml:736 example
+SELECT json_object('code' VALUE 'P123', 'title': 'Jaws')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4b41fef91c837250
+@c5a9919b367f46f7 sql 46 func-json.sgml:765 example
+SELECT json_object('{a, 1, b, "def", c, 3.5}')
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 5f92c73f37a44ae8
+@d05042b0e904dd09 sql 52 func-json.sgml:768 example
+SELECT json_object('{{a, 1}, {b, "def"}, {c, 3.5}}')
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex e4c993237d736ab0
+@cefa47ebdff9b038 sql 36 func-json.sgml:788 example
+SELECT json_object('{a,b}', '{1,2}')
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 09a2a657ca9e0123
+@1765efe5e2ae8f55 sql 53 func-json.sgml:812 example
+SELECT json('{"a":123, "b":[true,"foo"], "a":"bar"}')
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 985d433c18b5ba86
+@32e3791ee3fb81e1 sql 26 func-json.sgml:831 example
+SELECT json_scalar(123.45)
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex e239ce56b29e1f6a
+@50dd3c46ab40a09e sql 37 func-json.sgml:835 example
+SELECT json_scalar(CURRENT_TIMESTAMP)
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b7acbcf1e8a39047
+@a335b00480127924 sql 53 func-json.sgml:855 example
+SELECT json_serialize('{ "a" : 1 } ' RETURNING bytea)
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ea3d6827c29cff27
+@16ee4a4c58134010 sql 56 func-json.sgml:985 example
+SELECT * FROM json_array_elements('[1,true, [2,false]]')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 5980ecc7bd01de91
+@bfb3296b6b9220d5 sql 56 func-json.sgml:1016 example
+SELECT * FROM json_array_elements_text('["foo", "bar"]')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex c36ea12060687e49
+@13b9036ff35dabeb sql 57 func-json.sgml:1046 example
+SELECT json_array_length('[1,2,3,{"f1":1,"f2":[5,6]},4]')
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex d63e3e3242ee232d
+@1841648d413ef292 sql 31 func-json.sgml:1050 example
+SELECT jsonb_array_length('[]')
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 8cdf09afa4d53c47
+@a4456ef7019934b5 sql 49 func-json.sgml:1078 example
+SELECT * FROM json_each('{"a":"foo", "b":"bar"}')
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b9e8bab91b3c8504
+@a59da665268e8b73 sql 54 func-json.sgml:1114 example
+SELECT * FROM json_each_text('{"a":"foo", "b":"bar"}')
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 9fd595337d9dcffc
+@97889acb422514a4 sql 81 func-json.sgml:1147 example
+SELECT json_extract_path('{"f2":{"f3":1},"f4":{"f5":99,"f6":"foo"}}', 'f4', 'f6')
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 7278ff767b5b6909
+@eba7af065aa93fca sql 86 func-json.sgml:1173 example
+SELECT json_extract_path_text('{"f2":{"f3":1},"f4":{"f5":99,"f6":"foo"}}', 'f4', 'f6')
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex a071781cb8768bfc
+@0d13c937e6b85765 sql 72 func-json.sgml:1197 example
+SELECT * FROM json_object_keys('{"f1":"abc","f2":{"f3":"a", "f4":"b"}}')
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 635ee1bdf8682b25
+@624c3852e097498f sql 133 func-json.sgml:1294 example
+SELECT * FROM json_populate_record(NULL::myrowtype,
+         '{"a": 1, "b": ["2", "a b"], "c": {"d": 4, "e": "a  b c"}, "x": "foo"}')
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 880d38d357183d41
+@227663506baa782b sql 68 func-json.sgml:1323 example
+SELECT jsonb_populate_record_valid(NULL::jsb_char2, '{"a": "aaa"}');
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 351f668ddfc9ac0b
+@aed8032a99c98349 sql 71 func-json.sgml:1332 example
+SELECT * FROM jsonb_populate_record(NULL::jsb_char2, '{"a": "aaa"}') q;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex f70eac1f4ae43d05
+@2de1b09ee87eb690 sql 67 func-json.sgml:1337 example
+SELECT jsonb_populate_record_valid(NULL::jsb_char2, '{"a": "aa"}');
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 739bcdbbeef88736
+@6791d0b537339818 sql 70 func-json.sgml:1346 example
+SELECT * FROM jsonb_populate_record(NULL::jsb_char2, '{"a": "aa"}') q;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex fa532cdee6ce5b52
+@3536e384067fc856 sql 86 func-json.sgml:1382 example
+SELECT * FROM json_populate_recordset(NULL::twoints, '[{"a":1,"b":2}, {"a":3,"b":4}]')
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 054a42c33b210513
+@ea54235b2e1224e2 sql 153 func-json.sgml:1422 example
+SELECT * FROM json_to_record('{"a":1,"b":[1,2,3],"c":[1,2,3],"e":"bar","r": {"a": 123, "b": "a b c"}}') AS x(a int, b text, c int[], d text, r myrowtype)
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 93aa2be257066384
+@4effbdc108bc0a99 sql 95 func-json.sgml:1457 example
+SELECT * FROM json_to_recordset('[{"a":1,"b":"foo"}, {"a":"2","c":"bar"}]') AS x(a int, b text)
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 54997ee19928c3d2
+@29061776ba5f387c sql 77 func-json.sgml:1495 example
+SELECT jsonb_set('[{"f1":1,"f2":null},2,null,3]', '{0,f1}', '[2,3,4]', false)
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex d8a252b2066b50e0
+@4326dd71449934e7 sql 63 func-json.sgml:1499 example
+SELECT jsonb_set('[{"f1":1,"f2":null},2]', '{0,f3}', '[2,3,4]')
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ffe182a314ceb66b
+@b0c7f4d0bb9f0b15 sql 69 func-json.sgml:1523 example
+SELECT jsonb_set_lax('[{"f1":1,"f2":null},2,null,3]', '{0,f1}', null)
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 0f527b8ad538c010
+@1f6d9cc44e325a21 sql 86 func-json.sgml:1527 example
+SELECT jsonb_set_lax('[{"f1":99,"f2":null},2]', '{0,f3}', null, true, 'return_target')
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex ef4b5e89c96aecfa
+@f29755067039beff sql 62 func-json.sgml:1561 example
+SELECT jsonb_insert('{"a": [0,1,2]}', '{a, 1}', '"new_value"')
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 997dd32a76b0cf30
+@db528453f948afd6 sql 68 func-json.sgml:1565 example
+SELECT jsonb_insert('{"a": [0,1,2]}', '{a, 1}', '"new_value"', true)
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 76de99ab4c7731ae
+@3b181cd018e3402f sql 60 func-json.sgml:1593 example
+SELECT json_strip_nulls('[{"f1":1, "f2":null}, 2, null, 3]')
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 02d62bc6357ad17d
+@eeb6faca3fac6e12 sql 48 func-json.sgml:1597 example
+SELECT jsonb_strip_nulls('[1,2,null,3,4]', true)
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex e0f44df8b87a9820
+@f4169c84d2d403cc sql 104 func-json.sgml:1625 example
+SELECT jsonb_path_exists('{"a":[1,2,3,4,5]}', '$.a[*] ? (@ >= $min && @ <= $max)', '{"min":2, "max":4}')
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex 140bf34cc0057977
+@3d8a486b654c0a83 sql 111 func-json.sgml:1651 example
+SELECT jsonb_path_match('{"a":[1,2,3,4,5]}', 'exists($.a[*] ? (@ >= $min && @ <= $max))', '{"min":2, "max":4}')
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 957f37646e8e64e2
+@a987805b9dba9bc0 sql 110 func-json.sgml:1678 example
+SELECT * FROM jsonb_path_query('{"a":[1,2,3,4,5]}', '$.a[*] ? (@ >= $min && @ <= $max)', '{"min":2, "max":4}')
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 945551a14ab05ad3
+@b18ac77f0713b22e sql 109 func-json.sgml:1705 example
+SELECT jsonb_path_query_array('{"a":[1,2,3,4,5]}', '$.a[*] ? (@ >= $min && @ <= $max)', '{"min":2, "max":4}')
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 97e3eb87be9afcaa
+@f92f104a53e23000 sql 109 func-json.sgml:1726 example
+SELECT jsonb_path_query_first('{"a":[1,2,3,4,5]}', '$.a[*] ? (@ >= $min && @ <= $max)', '{"min":2, "max":4}')
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 5d710800cc1a2268
+@0a8d8203ae7c7b8b sql 108 func-json.sgml:1781 example
+SELECT jsonb_path_exists_tz('["2015-08-01 12:00:00-05"]', '$[*] ? (@.datetime() < "2015-08-02".datetime())')
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 4b3cb814fa5d9bc4
+@a5c0852d5d2f9b16 sql 46 func-json.sgml:1798 example
+SELECT jsonb_pretty('[{"f1":1,"f2":null}, 2]')
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex a8c1fc817e631a5f
+@901a9e048d218f66 sql 28 func-json.sgml:1837 example
+SELECT json_typeof('-123.4')
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 85b06d5266336bb2
+@8cdbf1881287f004 sql 32 func-json.sgml:1841 example
+SELECT json_typeof('null'::json)
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex e69afc28a12787fa
+@7e0542ed8c452712 sql 38 func-json.sgml:1845 example
+SELECT json_typeof(NULL::json) IS NULL
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8c6528b75e939a79
+@dcb9b9f95acd421a sql 42 func-json.sgml:2339 example
+SELECT jsonb_path_query('[2]', '$[0] + 3')
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 865a88664dd3d8de
+@4b410dafdd8a5c9a sql 56 func-json.sgml:2354 example
+SELECT jsonb_path_query_array('{"x": [2,3,4]}', '+ $.x')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex fa382e09291dd566
+@8f91328d94bcffa3 sql 42 func-json.sgml:2368 example
+SELECT jsonb_path_query('[2]', '7 - $[0]')
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 614672fed1ad83d2
+@af272faca8da87e6 sql 56 func-json.sgml:2383 example
+SELECT jsonb_path_query_array('{"x": [2,3,4]}', '- $.x')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 318c41bf6488d130
+@8a789c760109adf1 sql 42 func-json.sgml:2397 example
+SELECT jsonb_path_query('[4]', '2 * $[0]')
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f9dd01fd25c1d099
+@7c3502f4ba218895 sql 44 func-json.sgml:2411 example
+SELECT jsonb_path_query('[8.5]', '$[0] / 2')
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 189535a370663e58
+@29ae50c8cb3a629a sql 44 func-json.sgml:2425 example
+SELECT jsonb_path_query('[32]', '$[0] % 10')
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 3d24e005895604d9
+@b47273b5faf9f0e8 sql 60 func-json.sgml:2439 example
+SELECT jsonb_path_query_array('[1, "2", {}]', '$[*].type()')
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 65448f85e0d1b515
+@42c7612d02cc6935 sql 56 func-json.sgml:2454 example
+SELECT jsonb_path_query('{"m": [11, 15]}', '$.m.size()')
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex e930a97d147ff349
+@eb62e9770fe749d1 sql 68 func-json.sgml:2468 example
+SELECT jsonb_path_query_array('[1, "yes", false]', '$[*].boolean()')
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 97f96f57fc94b542
+@313aa2f23a344598 sql 70 func-json.sgml:2483 example
+SELECT jsonb_path_query_array('[1.23, "xyz", false]', '$[*].string()')
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 1590ce442d4bced6
+@5c2f1018ad4b3461 sql 74 func-json.sgml:2487 example
+SELECT jsonb_path_query('"2023-08-15 12:34:56"', '$.timestamp().string()')
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 4327f1d9a14a77ed
+@33a33acad0fffe97 sql 63 func-json.sgml:2502 example
+SELECT jsonb_path_query('{"len": "1.9"}', '$.len.double() * 2')
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 43ddb21e6384b7df
+@f83db82ae125b78a sql 54 func-json.sgml:2516 example
+SELECT jsonb_path_query('{"h": 1.3}', '$.h.ceiling()')
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a44b6949226b10ef
+@fc859cb525f5a99b sql 52 func-json.sgml:2530 example
+SELECT jsonb_path_query('{"h": 1.7}', '$.h.floor()')
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 3c9822de61e5d16d
+@a8caf8a24fbc597b sql 51 func-json.sgml:2544 example
+SELECT jsonb_path_query('{"z": -0.3}', '$.z.abs()')
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e686b0ca70e63c6c
+@2d11b2f87a8045c9 sql 66 func-json.sgml:2558 example
+SELECT jsonb_path_query('{"len": "9876543219"}', '$.len.bigint()')
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 32a0245ed01cb333
+@a8477145afb86780 sql 55 func-json.sgml:2574 example
+SELECT jsonb_path_query('1234.5678', '$.decimal(6, 2)')
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 3d58bc049dda52ff
+@72a20268ff6ebce2 sql 62 func-json.sgml:2588 example
+SELECT jsonb_path_query('{"len": "12345"}', '$.len.integer()')
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 034bdb5b5dcec25a
+@59659cc509879dfd sql 62 func-json.sgml:2602 example
+SELECT jsonb_path_query('{"len": "123.45"}', '$.len.number()')
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 28d71269f99c7d78
+@0c8654426877ce1a sql 103 func-json.sgml:2617 example
+SELECT jsonb_path_query('["2015-8-1", "2015-08-12"]', '$[*] ? (@.datetime() < "2015-08-2".datetime())')
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 45b5b873e8e21d69
+@f68a7af49d55e2e6 sql 79 func-json.sgml:2633 example
+SELECT jsonb_path_query_array('["12:30", "18:40"]', '$[*].datetime("HH24:MI")')
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex d7e2b3fce5a7c40a
+@29873aab739e0728 sql 51 func-json.sgml:2647 example
+SELECT jsonb_path_query('"2023-08-15"', '$.date()')
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 660dc892a7f46b34
+@28e00672f557d8ec sql 49 func-json.sgml:2661 example
+SELECT jsonb_path_query('"12:34:56"', '$.time()')
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex a7f7ff72fe0b1ac4
+@73a13fbbdacc9b35 sql 54 func-json.sgml:2676 example
+SELECT jsonb_path_query('"12:34:56.789"', '$.time(2)')
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 052afb7980dcf17a
+@956de5b454a7c18a sql 59 func-json.sgml:2690 example
+SELECT jsonb_path_query('"12:34:56 +05:30"', '$.time_tz()')
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 37224cc794aa2058
+@8ceadfdac389ee6e sql 64 func-json.sgml:2705 example
+SELECT jsonb_path_query('"12:34:56.789 +05:30"', '$.time_tz(2)')
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex eb8fd1f0ff223121
+@2d06bf8b35ada053 sql 65 func-json.sgml:2719 example
+SELECT jsonb_path_query('"2023-08-15 12:34:56"', '$.timestamp()')
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 2d0e80799408d132
+@cb1eaa01692d6708 sql 70 func-json.sgml:2734 example
+SELECT jsonb_path_query('"2023-08-15 12:34:56.789"', '$.timestamp(2)')
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 5fc55c4a620be42a
+@5b9c1b47d4cf57b2 sql 75 func-json.sgml:2748 example
+SELECT jsonb_path_query('"2023-08-15 12:34:56 +05:30"', '$.timestamp_tz()')
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex a6dfb430bffaa7ce
+@31f1b32ae8ea906b sql 80 func-json.sgml:2763 example
+SELECT jsonb_path_query('"2023-08-15 12:34:56.789 +05:30"', '$.timestamp_tz(2)')
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a44d066e662e2ccc
+@df39ff3cd8b52bea sql 69 func-json.sgml:2781 example
+SELECT jsonb_path_query_array('{"x": "20", "y": 32}', '$.keyvalue()')
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 0b5660696a48a084
+@f7afe37d81678efc sql 45 func-json.sgml:2795 example
+SELECT jsonb_path_query('"TOM"', '$.lower()')
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex c58e8554f067de3e
+@e70234184e769d70 sql 45 func-json.sgml:2809 example
+SELECT jsonb_path_query('"tom"', '$.upper()')
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0333315343596e63
+@cf9266f0fe5f0832 sql 53 func-json.sgml:2825 example
+SELECT jsonb_path_query('"hi THOMAS"', '$.initcap()')
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b931cc039e2ca82e
+@d2c240dc740f52a6 sql 66 func-json.sgml:2839 example
+SELECT jsonb_path_query('"abcdefabcdef"', '$.replace("cd", "XX")')
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 5608f93db046da35
+@c20ad730a73a3e36 sql 70 func-json.sgml:2856 example
+SELECT jsonb_path_query('"abc~@~def~@~ghi"', '$.split_part("~@~", 2)')
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 9771f156a184c228
+@c03048d645ed60a2 sql 68 func-json.sgml:2860 example
+SELECT jsonb_path_query('"abc,def,ghi,jkl"', '$.split_part(",", 3)')
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 3f86118f7217fcbe
+@9b994e8384b8c254 sql 49 func-json.sgml:2876 example
+SELECT jsonb_path_query('"  hello"', '$.ltrim()')
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b28af3d77cb91c4c
+@0083d307f1921552 sql 55 func-json.sgml:2880 example
+SELECT jsonb_path_query('"zzzytest"', '$.ltrim("xyz")')
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 086acfe8dc966287
+@a9140d1d30c311e4 sql 49 func-json.sgml:2896 example
+SELECT jsonb_path_query('"hello  "', '$.rtrim()')
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 95ecbaef1aa5dde6
+@e8beba6e7b7b8752 sql 55 func-json.sgml:2900 example
+SELECT jsonb_path_query('"testxxzx"', '$.rtrim("xyz")')
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 6c32f93f0dff3a6b
+@dedd26a6a61b842c sql 51 func-json.sgml:2916 example
+SELECT jsonb_path_query('"  hello  "', '$.btrim()')
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 749d9979b9013836
+@0da9c5e5c68f164e sql 57 func-json.sgml:2920 example
+SELECT jsonb_path_query('"xyxtrimyyx"', '$.btrim("xyz")')
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 3bf96046cc83440e
+@618993708891c3fd sql 66 func-json.sgml:3009 example
+SELECT jsonb_path_query_array('[1, "a", 1, 3]', '$[*] ? (@ == 1)')
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b66b874639f9f6a2
+@5d16041c372e7864 sql 68 func-json.sgml:3013 example
+SELECT jsonb_path_query_array('[1, "a", 1, 3]', '$[*] ? (@ == "a")')
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 80a4c49f3750dd81
+@2adf5fe6efef45b8 sql 64 func-json.sgml:3031 example
+SELECT jsonb_path_query_array('[1, 2, 1, 3]', '$[*] ? (@ != 1)')
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex daa930d7cb5d0aba
+@149b5f184fd3a33b sql 69 func-json.sgml:3035 example
+SELECT jsonb_path_query_array('["a", "b", "c"]', '$[*] ? (@ <> "b")')
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 77c8af9371538ace
+@3bd6c378bea53a21 sql 60 func-json.sgml:3049 example
+SELECT jsonb_path_query_array('[1, 2, 3]', '$[*] ? (@ < 2)')
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 9b9fcd23a3fa6d42
+@6da961c300c90d4c sql 69 func-json.sgml:3063 example
+SELECT jsonb_path_query_array('["a", "b", "c"]', '$[*] ? (@ <= "b")')
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 39798a6c01e7c023
+@6222548084fdd7fd sql 60 func-json.sgml:3077 example
+SELECT jsonb_path_query_array('[1, 2, 3]', '$[*] ? (@ > 2)')
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 6b66205b43390f63
+@a75a25352aa86bb4 sql 61 func-json.sgml:3091 example
+SELECT jsonb_path_query_array('[1, 2, 3]', '$[*] ? (@ >= 2)')
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 5069c4062feffe34
+@d7ca010e255b8728 sql 126 func-json.sgml:3105 example
+SELECT jsonb_path_query('[{"name": "John", "parent": false}, {"name": "Chris", "parent": true}]', '$[*] ? (@.parent == true)')
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 8dbe35b44c5fb79e
+@c6a8a6827cce7e59 sql 127 func-json.sgml:3119 example
+SELECT jsonb_path_query('[{"name": "John", "parent": false}, {"name": "Chris", "parent": true}]', '$[*] ? (@.parent == false)')
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 737b2e15e46f934a
+@fcdd1065ea17348d sql 128 func-json.sgml:3134 example
+SELECT jsonb_path_query('[{"name": "Mary", "job": null}, {"name": "Michael", "job": "driver"}]', '$[*] ? (@.job == null) .name')
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 50e2112515402570
+@34c26c7a74726e85 sql 63 func-json.sgml:3148 example
+SELECT jsonb_path_query('[1, 3, 7]', '$[*] ? (@ > 1 && @ < 5)')
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 5531e17af76eafb7
+@37f70a0de098f44a sql 63 func-json.sgml:3162 example
+SELECT jsonb_path_query('[1, 3, 7]', '$[*] ? (@ < 1 || @ > 5)')
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 0e767004c160010e
+@ce3077b51415589a sql 57 func-json.sgml:3176 example
+SELECT jsonb_path_query('[1, 3, 7]', '$[*] ? (!(@ < 5))')
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a3c61d9201bf6836
+@484a2fafecc5e141 sql 75 func-json.sgml:3190 example
+SELECT jsonb_path_query('[-1, 2, 7, "foo"]', '$[*] ? ((@ > 0) is unknown)')
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 492718e856a51541
+@1facf01d108c27fd sql 107 func-json.sgml:3207 example
+SELECT jsonb_path_query_array('["abc", "abd", "aBdC", "abdacb", "babc"]', '$[*] ? (@ like_regex "^ab.*c")')
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 0c8b12883039682c
+@847f5b1e3fec80bb sql 116 func-json.sgml:3211 example
+SELECT jsonb_path_query_array('["abc", "abd", "aBdC", "abdacb", "babc"]', '$[*] ? (@ like_regex "^ab.*c" flag "i")')
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 1048265e4ea07b61
+@07bdbc004b6ba8c4 sql 103 func-json.sgml:3226 example
+SELECT jsonb_path_query('["John Smith", "Mary Stone", "Bob Johnson"]', '$[*] ? (@ starts with "John")')
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 91eac274944ac009
+@2a64a785842b7a0e sql 95 func-json.sgml:3243 example
+SELECT jsonb_path_query('{"x": [1, 2], "y": [2, 4]}', 'strict $.* ? (exists (@ ? (@[*] > 2)))')
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 7a03898d54253e45
+@cac32d6d970d2c6c sql 84 func-json.sgml:3247 example
+SELECT jsonb_path_query_array('{"value": 41}', 'strict $ ? (exists (@.name)) .name')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 69f15c7e6b58ac98
+@8a57c42dfc3302af sql 91 func-json.sgml:3386 example
+SELECT JSON_EXISTS(jsonb '{"key1": [1,2,3]}', 'strict $.key1[*] ? (@ > $x)' PASSING 2 AS x)
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex e49a6c525158249e
+@e4b4fc9ecfe26c2c sql 71 func-json.sgml:3390 example
+SELECT JSON_EXISTS(jsonb '{"a": [1,2,3]}', 'lax $.a[5]' ERROR ON ERROR)
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 0f947397b7a7b432
+@2cb337f909073b1e sql 74 func-json.sgml:3394 example
+SELECT JSON_EXISTS(jsonb '{"a": [1,2,3]}', 'strict $.a[5]' ERROR ON ERROR)
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex f627c05cda7e3d80
+@24b790e24135dd34 sql 101 func-json.sgml:3485 example
+SELECT JSON_QUERY(jsonb '[1,[2,3],null]', 'lax $[*][$off]' PASSING 1 AS off WITH CONDITIONAL WRAPPER)
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 4cae5b071cb40431
+@f6cc3c23b1b50adc sql 65 func-json.sgml:3489 example
+SELECT JSON_QUERY(jsonb '{"a": "[1, 2]"}', 'lax $.a' OMIT QUOTES)
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a2eb6c384e6213b5
+@5d9bfa1465f805b8 sql 96 func-json.sgml:3493 example
+SELECT JSON_QUERY(jsonb '{"a": "[1, 2]"}', 'lax $.a' RETURNING int[] OMIT QUOTES ERROR ON ERROR)
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex fb157e83173694ce
+@210461487a0ebd76 sql 56 func-json.sgml:3559 example
+SELECT JSON_VALUE(jsonb '"123.45"', '$' RETURNING float)
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex c82545afd25a7ebc
+@6720092eeab8bb47 sql 101 func-json.sgml:3563 example
+SELECT JSON_VALUE(jsonb '"03:04 2015-02-01"', '$.datetime("HH24:MI&nbsp;YYYY-MM-DD")' RETURNING date)
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex e73006a54b1eb3e4
+@19c460018a7562b3 sql 67 func-json.sgml:3567 example
+SELECT JSON_VALUE(jsonb '[1,2]', 'strict $[$off]' PASSING 1 AS off)
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex c6b4604193eb270c
+@047e546ac047cb0c sql 66 func-json.sgml:3571 example
+SELECT JSON_VALUE(jsonb '[1,2]', 'strict $[*]' DEFAULT 9 ON ERROR)
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex f1287ee6ba9876ce

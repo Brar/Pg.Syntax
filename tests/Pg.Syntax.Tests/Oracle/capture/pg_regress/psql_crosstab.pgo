@@ -1,0 +1,201 @@
+#pgo v1 source=capture:pg_regress/psql_crosstab
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@bb59c1481a1ad37a sql 330 top:1
+CREATE TABLE ctv_data (v, h, c, i, d) AS
+VALUES
+   ('v1','h2','foo', 3, '2015-04-01'::date),
+   ('v2','h1','bar', 3, '2015-01-02'),
+   ('v1','h0','baz', NULL, '2015-07-12'),
+   ('v0','h4','qux', 4, '2015-07-15'),
+   ('v0','h4','dbl', -3, '2014-12-15'),
+   ('v0',NULL,'qux', 5, '2014-07-15'),
+   ('v1','h2','quux',7, '2015-04-04');
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|329
+~lex c06ed502d15fc0eb
+@79cccc782e79911b sql 17 top:2
+ANALYZE ctv_data;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex af1674e7da0caa1b
+@a533df09c3c965d6 sql 86 top:3
+SELECT v, EXTRACT(year FROM d), count(*)
+ FROM ctv_data
+ GROUP BY 1, 2
+ ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|85
+~lex ff2d245091ea03ba
+@19394bdc3d84fe57 sql 127 top:5
+SELECT v, to_char(d, 'Mon') AS "month name", EXTRACT(month FROM d) AS num,
+ count(*) FROM ctv_data  GROUP BY 1,2,3 ORDER BY 1
+ 
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex bfbde95541654f99
+@a2fbb0bc33ae0d75 sql 268 top:6
+SELECT EXTRACT(year FROM d) AS year, to_char(d,'Mon') AS """month"" name",
+  EXTRACT(month FROM d) AS month,
+  format('sum=%s avg=%s', sum(i), avg(i)::numeric(2,1))
+  FROM ctv_data
+  GROUP BY EXTRACT(year FROM d), to_char(d,'Mon'), EXTRACT(month FROM d)
+ORDER BY month
+=ok
+~by pg
+~stmts SELECT|0|268
+~lex f5e8607f0ed1a0f4
+@10a654c2d2fe9ff4 sql 78 top:7
+SELECT v, h, string_agg(c, E'\n') FROM ctv_data GROUP BY v, h ORDER BY 1,2,3
+ 
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 024e02b49fae6003
+@7d1100e9b062b7b0 sql 118 top:8
+SELECT v,h, string_agg(c, E'\n') AS c, row_number() OVER(ORDER BY h) AS r
+FROM ctv_data GROUP BY v, h ORDER BY 1,3,2
+ 
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 86567d20788ad029
+@9232666c8929bab7 sql 124 top:9
+SELECT v, h, string_agg(c, E'\n') AS c, row_number() OVER(ORDER BY h DESC) AS r
+FROM ctv_data GROUP BY v, h ORDER BY 1,3,2
+ 
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 792856f2c316f5d9
+@6a9fbc478cd02f72 sql 129 top:10
+SELECT v,h, string_agg(c, E'\n') AS c, row_number() OVER(ORDER BY h NULLS LAST) AS r
+FROM ctv_data GROUP BY v, h ORDER BY 1,3,2
+ 
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 9d47899bbbaf3363 1df9528bc81b94fc
+@714bfc59be38f7e9 sql 17 top:11
+SELECT null,null 
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 48bfb5d40f74bbf1
+@455c9b111fe3b768 sql 22 top:12
+SELECT null,null,null 
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 2223d823eb157edb
+@c5a15ed6e47f22f4 sql 86 top:13
+SELECT v,h, string_agg(i::text, E'\n') AS i FROM ctv_data
+GROUP BY v, h ORDER BY h,v
+ 
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 023ae8dbf6766885
+@08c7a3ead7c2e366 sql 226 top:14
+with rows (display_bools, col_key, val) as (values
+	(false, false, false),
+	(true, true, true),
+	(null, null, null),
+	(null, true, false),
+	(null, false, true),
+	(true, null, false),
+	(false, null, true)
+) select * from rows
+ 
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex 6cc36e4805737282
+@86856e1bc0257978 sql 99 top:15
+with rows (tst, col, val) as (values
+	(true, null, 42), (true, null, 142857)
+) select * from rows
+ 
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex e7972a3116dd835c
+@3ddc4b9906aa7460 sql 102 top:16
+SELECT v,h,string_agg(i::text, E'\n'), string_agg(c, E'\n')
+FROM ctv_data GROUP BY v, h ORDER BY h,v
+ 
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex ea5e9ed658f37e91
+@fc8e69ff4f74a6b4 sql 113 top:17
+SELECT v,h, string_agg(i::text, E'\n') AS i, string_agg(c, E'\n') AS c
+FROM ctv_data GROUP BY v, h ORDER BY h,v
+ 
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 31adaa0e75fcae2c
+@893bdc71169b4ee2 sql 38 top:18
+SELECT 1 as "22", 2 as b, 3 as "Foo"
+ 
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 782ebbaed9784896
+@3e8a84685976e1d4 sql 30 top:19
+SELECT v,h,c,i FROM ctv_data
+ 
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 2bce98d08ae2a534
+@101d53522aae5fe5 sql 30 top:22
+SELECT v,h,i,c FROM ctv_data
+ 
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 9e972eb1d90ed881
+@d6c3e699386e248c sql 48 top:24
+SELECT a,a,1 FROM generate_series(1,3000) AS a
+ 
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex ebca951fa01ce5d7
+@5890dc56850cedff sql 20 top:26
+DROP TABLE ctv_data;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 04815be2eb6476b7
+@dabad0756c2f5c2e sql 45 top:27
+CREATE TABLE ctv_data (x int, y int, v text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex beb88783ece11bba
+@d7f4f9052b39c895 sql 72 top:28
+INSERT INTO ctv_data SELECT 1, x, '*' || x FROM generate_series(1,10) x;
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 2f8207329dc188ad
+@27aadff7e515575b sql 23 top:30
+SELECT * FROM ctv_data 
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 75ee7397cc608249
+@dcae985f1a1e1cda sql 41 top:31
+INSERT INTO ctv_data VALUES (1, 10, '*');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex c008fdc8e3cd7f35

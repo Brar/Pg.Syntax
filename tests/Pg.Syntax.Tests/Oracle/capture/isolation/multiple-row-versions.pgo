@@ -1,0 +1,71 @@
+#pgo v1 source=capture:isolation/multiple-row-versions
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d754e7c2f66a0fab sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176068,176069,176070,176071}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 499a43d120ae3d44
+@0715e5fbfddec51f sql 191 control connection top:2
+
+ CREATE TABLE t (id int NOT NULL, txt text) WITH (fillfactor=50);
+ INSERT INTO t (id)
+   SELECT x FROM (SELECT * FROM generate_series(1, 1000000)) a(x);
+ ALTER TABLE t ADD PRIMARY KEY (id);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|65;INSERT|68|152;ALTER TABLE|155|189
+~lex 43476413cba345e2
+@764017338bb95996 sql 16 control connection top:3
+
+ DROP TABLE t;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|14
+~lex 1a664dfa69d2fbce
+@e55ebfeb6dcfa040 sql 35 s1 top:2
+SELECT * FROM t WHERE id = 1000000;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8ea3aff924b71009
+@079ffa4f9f604e1c sql 36 s1 top:3
+UPDATE t SET txt = 'a' WHERE id = 1;
+=ok
+~by pg
+~stmts UPDATE|0|35
+~lex 94e52d89953eb8ed
+@a7f9a2a7e3969f09 sql 42 s2 top:2
+UPDATE t SET txt = 'b' WHERE id = 1000000;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex 02e1a36b2d3557d3
+@95dfa1fef26dffc3 sql 42 s3 top:2
+UPDATE t SET txt = 'c' WHERE id = 1000000;
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex e0c1737a7a959e6f
+@cf3c02cce01d6614 sql 34 s3 top:3
+SELECT * FROM t WHERE id = 500000;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex e547cba681c2f04e
+@262d5f7d8f4da766 sql 41 s4 top:2
+UPDATE t SET txt = 'd' WHERE id = 500000;
+=ok
+~by pg
+~stmts UPDATE|0|40
+~lex a8599a897da8adfe
+@d4200827ff105121 sql 29 s4 top:3
+SELECT * FROM t WHERE id = 1;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex bbce223f72da8cf9

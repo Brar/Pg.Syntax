@@ -1,0 +1,447 @@
+#pgo v1 source=capture:pg_regress/select_into
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@3021b90ddac32a0d sql 69 top:1
+SELECT *
+   INTO TABLE sitmp1
+   FROM onek
+   WHERE onek.unique1 < 2;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 09a4a8a1065149ad
+@f0056c084570fad8 sql 18 top:2
+DROP TABLE sitmp1;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex 92ea71e3fbcdb863
+@32b4d800e10d03a6 sql 71 top:3
+SELECT *
+   INTO TABLE sitmp1
+   FROM onek2
+   WHERE onek2.unique1 < 2;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ee61032e0cf6993f
+@6288134133afe4b4 sql 29 top:5
+CREATE SCHEMA selinto_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|28
+~lex 4d48f3f8792058dd
+@834cb024219d2542 sql 33 top:6
+CREATE USER regress_selinto_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|32
+~lex 78f5eaa0d764b7e6
+@0e36fc671357ff35 sql 108 top:7
+ALTER DEFAULT PRIVILEGES FOR ROLE regress_selinto_user
+	  REVOKE INSERT ON TABLES FROM regress_selinto_user;
+=ok
+~by pg
+~stmts ALTER DEFAULT PRIVILEGES|0|107
+~lex 7f781c2d8ab26cec
+@7919e2645262e6fd sql 45 top:8
+GRANT ALL ON SCHEMA selinto_schema TO public;
+=ok
+~by pg
+~stmts GRANT|0|44
+~lex 51401590e6ba10ab
+@57eed723d4b3fff6 sql 47 top:9
+SET SESSION AUTHORIZATION regress_selinto_user;
+=ok
+~by pg
+~stmts SET|0|46
+~lex 3087d15f7ebc6c67
+@92d0e335d4718aaa sql 89 top:10
+CREATE TABLE selinto_schema.tbl_withdata1 (a)
+  AS SELECT generate_series(1,3) WITH DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|88
+~lex e551103f38f8532e
+@997e5ad1d0dcdb8d sql 52 top:11
+INSERT INTO selinto_schema.tbl_withdata1 VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 3076e6b9cc6d5030
+@fe8c35dfb0f13f37 sql 158 top:12
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE TABLE selinto_schema.tbl_withdata2 (a) AS
+  SELECT generate_series(1,3) WITH DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|157
+~lex 057d9352940cb1d3
+@902e98fbeb194553 sql 90 top:13
+CREATE TABLE selinto_schema.tbl_nodata1 (a) AS
+  SELECT generate_series(1,3) WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|89
+~lex 8ca7fbe04c1ac092
+@9d5e642563d49c64 sql 159 top:14
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE TABLE selinto_schema.tbl_nodata2 (a) AS
+  SELECT generate_series(1,3) WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 0818877b698324f9
+@3d9452ae523cd7bb sql 48 top:15
+PREPARE data_sel AS SELECT generate_series(1,3);
+=ok
+~by pg
+~stmts PREPARE|0|47
+~lex 1785ae20fc7f2e60
+@3dd668bcffea812d sql 78 top:16
+CREATE TABLE selinto_schema.tbl_withdata3 (a) AS
+  EXECUTE data_sel WITH DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|77
+~lex 493c81b8171c3f4d
+@2c7b51f0bb918995 sql 147 top:17
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE TABLE selinto_schema.tbl_withdata4 (a) AS
+  EXECUTE data_sel WITH DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|146
+~lex c05760d1642e5666
+@9bfe08333178ba87 sql 79 top:18
+CREATE TABLE selinto_schema.tbl_nodata3 (a) AS
+  EXECUTE data_sel WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|78
+~lex a755e56da5aea8be
+@2f626cf602f30433 sql 148 top:19
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF, BUFFERS OFF)
+  CREATE TABLE selinto_schema.tbl_nodata4 (a) AS
+  EXECUTE data_sel WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 6c8a1166fcaee6cf
+@a7e87f9a66fdf08e sql 105 top:21
+ALTER DEFAULT PRIVILEGES FOR ROLE regress_selinto_user
+	  GRANT INSERT ON TABLES TO regress_selinto_user;
+=ok
+~by pg
+~stmts ALTER DEFAULT PRIVILEGES|0|104
+~lex 5c07050ebcdfeb62
+@0415e13b10900084 sql 20 top:24
+DEALLOCATE data_sel;
+=ok
+~by pg
+~stmts DEALLOCATE|0|19
+~lex bf2f315cb4d637d9
+@c24d25ad36bd7b63 sql 35 top:25
+DROP SCHEMA selinto_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|34
+~lex 0c1482818d8297ae
+@cb5627f5188f3474 sql 31 top:26
+DROP USER regress_selinto_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|30
+~lex 5f75a310c47d6ccc
+@62633156a3f4efa7 sql 38 top:27
+CREATE TABLE ctas_base (i int, j int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex c64cf59e3e34a073
+@d93779a4cf3c08c8 sql 36 top:28
+INSERT INTO ctas_base VALUES (1, 2);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex ea459720eac2e651
+@eb7c5518b234f7f4 sql 68 top:29
+CREATE TABLE ctas_nodata (ii, jj, kk) AS SELECT i, j FROM ctas_base;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|67
+~lex b06316ca8ea31019
+@ec7da16ce877dafe sql 81 top:30
+CREATE TABLE ctas_nodata (ii, jj, kk) AS SELECT i, j FROM ctas_base WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|80
+~lex 23eb5dee398ae480
+@eee4b817564e9d92 sql 64 top:31
+CREATE TABLE ctas_nodata (ii, jj) AS SELECT i, j FROM ctas_base;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|63
+~lex 04fe747aad38b3ca
+@41797af9ab26f418 sql 79 top:32
+CREATE TABLE ctas_nodata_2 (ii, jj) AS SELECT i, j FROM ctas_base WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|78
+~lex 514cb570b7c70d5c
+@7a121c13eecea8a4 sql 62 top:33
+CREATE TABLE ctas_nodata_3 (ii) AS SELECT i, j FROM ctas_base;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|61
+~lex 2f0055bddcd4daec
+@6646595e473c3862 sql 75 top:34
+CREATE TABLE ctas_nodata_4 (ii) AS SELECT i, j FROM ctas_base WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|74
+~lex 0da7e22fa4cbe609
+@ff3822e03c715f01 sql 26 top:35
+SELECT * FROM ctas_nodata;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0d71d7cd40d5917e
+@da4bc2f2f6462b22 sql 28 top:36
+SELECT * FROM ctas_nodata_2;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 1202a786bc837b66
+@1d97589c6772b486 sql 28 top:37
+SELECT * FROM ctas_nodata_3;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 3d46cbbe600024d5
+@bd23889eee48678d sql 28 top:38
+SELECT * FROM ctas_nodata_4;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 9b484d4b86fbd8c5
+@59bd30a88c925059 sql 21 top:39
+DROP TABLE ctas_base;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex fb50249f9efbc703
+@2a1b64256a564ecb sql 23 top:40
+DROP TABLE ctas_nodata;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 6d8080f20a8fce2d
+@49d65526596623d6 sql 25 top:41
+DROP TABLE ctas_nodata_2;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 885e47c3fcc186af
+@a3f159f1b76936e8 sql 25 top:42
+DROP TABLE ctas_nodata_3;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex dd441bb864a67c42
+@0c1f05a99a45f51d sql 25 top:43
+DROP TABLE ctas_nodata_4;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 5e61092b3415fb3a
+@83907c870c54c06d sql 120 top:44
+CREATE FUNCTION make_table() RETURNS VOID
+AS $$
+  CREATE TABLE created_table AS SELECT * FROM int8_tbl;
+$$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|119
+~lex 03ec71071b402950
+@0481d7bf12c086ff sql 57 nested:45
+
+  CREATE TABLE created_table AS SELECT * FROM int8_tbl;
+
+=ok
+~by pg
+~stmts CREATE TABLE AS|3|55
+~lex 8febc6f99324305b
+@85372a9196929f6d sql 20 top:46
+SELECT make_table();
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 550f8546709636ae
+@262ac4eafdc919d7 sql 28 top:49
+SELECT * FROM created_table;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex dec9edc8d3d78652
+@e3be9f1433eacf4b sql 171 top:50
+DO $$
+BEGIN
+	EXECUTE 'EXPLAIN ANALYZE SELECT * INTO TABLE easi FROM int8_tbl';
+	EXECUTE 'EXPLAIN ANALYZE CREATE TABLE easi2 AS SELECT * FROM int8_tbl WITH NO DATA';
+END$$;
+=ok
+~by pg
+~stmts DO|0|170
+~lex 0b6192a3e347000a
+@ecb6a0de377aacd4 expr 56 nested:51
+'EXPLAIN ANALYZE SELECT * INTO TABLE easi FROM int8_tbl'
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 76b04fb0f074cf3e
+@5db72752007a8c49 expr 75 nested:52
+'EXPLAIN ANALYZE CREATE TABLE easi2 AS SELECT * FROM int8_tbl WITH NO DATA'
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex c8c162351d9db4ad
+@dc569bee46ad720e sql 54 nested:54
+EXPLAIN ANALYZE SELECT * INTO TABLE easi FROM int8_tbl
+=ok
+~by pg
+~stmts EXPLAIN|0|54
+~lex ef5e4200ac8b145a
+@7d97256d38f41892 sql 73 nested:56
+EXPLAIN ANALYZE CREATE TABLE easi2 AS SELECT * FROM int8_tbl WITH NO DATA
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex e59b62854281534a
+@ca1d6b289f2bd932 sql 25 top:57
+DROP TABLE created_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex ed0ef76263f760d0
+@7216fe11a9571fb9 sql 23 top:58
+DROP TABLE easi, easi2;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex fd1434b55f116e1a
+@b4ce1deba17ed7c8 sql 46 top:59
+DECLARE foo CURSOR FOR SELECT 1 INTO int4_tbl;
+=ok
+~by pg
+~stmts DECLARE CURSOR|0|45
+~lex ffc370b20428f0bc
+@ece61d41a64765d9 sql 51 top:60
+COPY (SELECT 1 INTO frak UNION SELECT 2) TO 'blob';
+=ok
+~by pg
+~stmts COPY|0|50
+~lex 734ba3f6cf03efbc
+@c0c7237a925808f4 sql 36 top:61
+SELECT * FROM (SELECT 1 INTO f) bar;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex feb381faf4e615a9
+@8780ac4b1fd50f33 sql 42 top:62
+CREATE VIEW foo AS SELECT 1 INTO int4_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|41
+~lex 28dc26ebaaf007e0
+@efcf2ae5ec243a12 sql 37 top:63
+INSERT INTO int4_tbl SELECT 1 INTO f;
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex c98b6d02156fb5c3
+@529cc4c3887e0485 sql 38 top:64
+CREATE TABLE ctas_ine_tbl AS SELECT 1;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|37
+~lex 5c922e7487f5c1b3
+@a313bba6f236fcd0 sql 42 top:65
+CREATE TABLE ctas_ine_tbl AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|41
+~lex faaeba0f904dc022
+@4bd776099dc4a0a0 sql 56 top:66
+CREATE TABLE IF NOT EXISTS ctas_ine_tbl AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|55
+~lex 45d8c1b345543f9b
+@ecbd0475ff533036 sql 55 top:67
+CREATE TABLE ctas_ine_tbl AS SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|54
+~lex 435ccf9c7d645db7
+@65d6648c8ecbed26 sql 69 top:68
+CREATE TABLE IF NOT EXISTS ctas_ine_tbl AS SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|68
+~lex c96d6f9395f1ee31
+@5e6750616b5af377 sql 98 top:69
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE ctas_ine_tbl AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|97
+~lex b165b23d37ca45c0
+@c624429205d4fece sql 112 top:70
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE IF NOT EXISTS ctas_ine_tbl AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 8b8f71577981ae43
+@e014c2c675fcf4f2 sql 111 top:71
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE ctas_ine_tbl AS SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex aa013525d76f021a
+@ab79db814e12abf6 sql 125 top:72
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE IF NOT EXISTS ctas_ine_tbl AS SELECT 1 / 0 WITH NO DATA;
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 34b3aa0b4fb147aa
+@9d154330c3b1df56 sql 39 top:73
+PREPARE ctas_ine_query AS SELECT 1 / 0;
+=ok
+~by pg
+~stmts PREPARE|0|38
+~lex 1e59bbc2bc7fb5ac
+@d26b7bbcf9103cb4 sql 108 top:74
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE ctas_ine_tbl AS EXECUTE ctas_ine_query;
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex aabe2fd89c459c6f
+@bdc1533887058f20 sql 122 top:75
+EXPLAIN (ANALYZE, COSTS OFF, SUMMARY OFF, TIMING OFF)
+  CREATE TABLE IF NOT EXISTS ctas_ine_tbl AS EXECUTE ctas_ine_query;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 7ffe331c49cdccfb
+@3a7b8f40de5bcc30 sql 24 top:76
+DROP TABLE ctas_ine_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex b33787026787887b

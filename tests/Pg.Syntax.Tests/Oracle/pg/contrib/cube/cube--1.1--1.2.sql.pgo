@@ -1,0 +1,355 @@
+#pgo v1 source=pg:contrib/cube/cube--1.1--1.2.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@f82d6951f372ea14 sql 3742 cube--1.1--1.2.sql:1 script
+/* contrib/cube/cube--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+-- Update procedure signatures the hard way.
+-- We use to_regprocedure() so that query doesn't fail if run against 9.6beta1 definitions,
+-- wherein the signatures have been updated already.  In that case to_regprocedure() will
+-- return NULL and no updates will happen.
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('g_cube_consistent(internal,SCH.cube,int4,oid,internal)', '{internal,SCH.cube,int2,oid,internal}'),
+('g_cube_distance(internal,SCH.cube,smallint,oid)', '{internal,SCH.cube,smallint,oid,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+
+ALTER FUNCTION cube_in(cstring) PARALLEL SAFE;
+ALTER FUNCTION cube(float8[], float8[]) PARALLEL SAFE;
+ALTER FUNCTION cube(float8[]) PARALLEL SAFE;
+ALTER FUNCTION cube_out(cube) PARALLEL SAFE;
+ALTER FUNCTION cube_eq(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_ne(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_lt(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_gt(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_le(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_ge(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_cmp(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_contains(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_contained(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_overlap(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_union(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_inter(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_size(cube) PARALLEL SAFE;
+ALTER FUNCTION cube_subset(cube, int4[]) PARALLEL SAFE;
+ALTER FUNCTION cube_distance(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION distance_chebyshev(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION distance_taxicab(cube, cube) PARALLEL SAFE;
+ALTER FUNCTION cube_dim(cube) PARALLEL SAFE;
+ALTER FUNCTION cube_ll_coord(cube, int4) PARALLEL SAFE;
+ALTER FUNCTION cube_ur_coord(cube, int4) PARALLEL SAFE;
+ALTER FUNCTION cube_coord(cube, int4) PARALLEL SAFE;
+ALTER FUNCTION cube_coord_llur(cube, int4) PARALLEL SAFE;
+ALTER FUNCTION cube(float8) PARALLEL SAFE;
+ALTER FUNCTION cube(float8, float8) PARALLEL SAFE;
+ALTER FUNCTION cube(cube, float8) PARALLEL SAFE;
+ALTER FUNCTION cube(cube, float8, float8) PARALLEL SAFE;
+ALTER FUNCTION cube_is_point(cube) PARALLEL SAFE;
+ALTER FUNCTION cube_enlarge(cube, float8, int4) PARALLEL SAFE;
+ALTER FUNCTION g_cube_consistent(internal, cube, smallint, oid, internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_compress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_decompress(internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_penalty(internal, internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_picksplit(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_union(internal, internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_same(cube, cube, internal) PARALLEL SAFE;
+ALTER FUNCTION g_cube_distance(internal, cube, smallint, oid, internal) PARALLEL SAFE;
+
+=ok
+~by pg
+~stmts DO|385|1504;ALTER FUNCTION|1507|1552;ALTER FUNCTION|1554|1607;ALTER FUNCTION|1609|1652;ALTER FUNCTION|1654|1697;ALTER FUNCTION|1699|1747;ALTER FUNCTION|1749|1797;ALTER FUNCTION|1799|1847;ALTER FUNCTION|1849|1897;ALTER FUNCTION|1899|1947;ALTER FUNCTION|1949|1997;ALTER FUNCTION|1999|2048;ALTER FUNCTION|2050|2104;ALTER FUNCTION|2106|2161;ALTER FUNCTION|2163|2216;ALTER FUNCTION|2218|2269;ALTER FUNCTION|2271|2322;ALTER FUNCTION|2324|2368;ALTER FUNCTION|2370|2424;ALTER FUNCTION|2426|2480;ALTER FUNCTION|2482|2541;ALTER FUNCTION|2543|2600;ALTER FUNCTION|2602|2645;ALTER FUNCTION|2647|2701;ALTER FUNCTION|2703|2757;ALTER FUNCTION|2759|2810;ALTER FUNCTION|2812|2868;ALTER FUNCTION|2870|2911;ALTER FUNCTION|2913|2962;ALTER FUNCTION|2964|3011;ALTER FUNCTION|3013|3068;ALTER FUNCTION|3070|3118;ALTER FUNCTION|3120|3181;ALTER FUNCTION|3183|3270;ALTER FUNCTION|3272|3326;ALTER FUNCTION|3328|3384;ALTER FUNCTION|3386|3459;ALTER FUNCTION|3461|3526;ALTER FUNCTION|3528|3589;ALTER FUNCTION|3591|3653;ALTER FUNCTION|3655|3740
+~lex 77c23791733809a1
+@db69e733949321ea sql 1120 cube--1.1--1.2.sql:10
+DO LANGUAGE plpgsql
+$$
+DECLARE
+  my_schema pg_catalog.text := pg_catalog.quote_ident(pg_catalog.current_schema());
+  old_path pg_catalog.text := pg_catalog.current_setting('search_path');
+BEGIN
+-- for safety, transiently set search_path to just pg_catalog+pg_temp
+PERFORM pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);
+
+UPDATE pg_catalog.pg_proc SET
+  proargtypes = pg_catalog.array_to_string(newtypes::pg_catalog.oid[], ' ')::pg_catalog.oidvector,
+  pronargs = pg_catalog.array_length(newtypes, 1)
+FROM (VALUES
+(NULL::pg_catalog.text, NULL::pg_catalog.text[]), -- establish column types
+('g_cube_consistent(internal,SCH.cube,int4,oid,internal)', '{internal,SCH.cube,int2,oid,internal}'),
+('g_cube_distance(internal,SCH.cube,smallint,oid)', '{internal,SCH.cube,smallint,oid,internal}')
+) AS update_data (oldproc, newtypestext),
+LATERAL (
+  SELECT array_agg(replace(typ, 'SCH', my_schema)::regtype) as newtypes FROM unnest(newtypestext) typ
+) ls
+WHERE oid = to_regprocedure(my_schema || '.' || replace(oldproc, 'SCH', my_schema));
+
+PERFORM pg_catalog.set_config('search_path', old_path, true);
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|1119
+~lex b93bb3b31ee35c37
+@3e813e1818c1d716 sql 46 cube--1.1--1.2.sql:36
+ALTER FUNCTION cube_in(cstring) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|45
+~lex e67e0c964c20d3cf
+@39bd393a54b6863c sql 54 cube--1.1--1.2.sql:37
+ALTER FUNCTION cube(float8[], float8[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 09e2242501aa053e
+@90bbc376b4397401 sql 44 cube--1.1--1.2.sql:38
+ALTER FUNCTION cube(float8[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 8624326cfed655e0
+@b2a510dc7ec0cadd sql 44 cube--1.1--1.2.sql:39
+ALTER FUNCTION cube_out(cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 2b862748a6878482
+@2822c6a12a4d4822 sql 49 cube--1.1--1.2.sql:40
+ALTER FUNCTION cube_eq(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 8a3a309f58cb8890
+@f87d3ad935256a0a sql 49 cube--1.1--1.2.sql:41
+ALTER FUNCTION cube_ne(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 03a31ec2898904c5
+@c13bb8620cffa1b4 sql 49 cube--1.1--1.2.sql:42
+ALTER FUNCTION cube_lt(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex a0178a54496dc379
+@dc311a5fbf26d52a sql 49 cube--1.1--1.2.sql:43
+ALTER FUNCTION cube_gt(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 097f99d290b4b3d2
+@6f793cb2dbe82b65 sql 49 cube--1.1--1.2.sql:44
+ALTER FUNCTION cube_le(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex c16af3cb5e01cdb2
+@ef6d08436d3b8cb1 sql 49 cube--1.1--1.2.sql:45
+ALTER FUNCTION cube_ge(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex 965b71573d8a3618
+@420e258bb3b4ad93 sql 50 cube--1.1--1.2.sql:46
+ALTER FUNCTION cube_cmp(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 8ee1fe24b8956087
+@3f74753ba26159d6 sql 55 cube--1.1--1.2.sql:47
+ALTER FUNCTION cube_contains(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex b3f46030e3b42926
+@79cb64b4c3c72cd4 sql 56 cube--1.1--1.2.sql:48
+ALTER FUNCTION cube_contained(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 8d6e4be01995d335
+@9847a306b1af7d41 sql 54 cube--1.1--1.2.sql:49
+ALTER FUNCTION cube_overlap(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|53
+~lex 80d0e94ea6c4ccdc
+@282b1515b9d13565 sql 52 cube--1.1--1.2.sql:50
+ALTER FUNCTION cube_union(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex c7c35085a57ec0b4
+@0fdf3e1866bdee6b sql 52 cube--1.1--1.2.sql:51
+ALTER FUNCTION cube_inter(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 3326dc242e1c8fa6
+@e5c775989887716d sql 45 cube--1.1--1.2.sql:52
+ALTER FUNCTION cube_size(cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|44
+~lex d6b1b5c022389b77
+@9ebdba3707ca4adb sql 55 cube--1.1--1.2.sql:53
+ALTER FUNCTION cube_subset(cube, int4[]) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 1a86452d8814f960
+@579c5c13101887bc sql 55 cube--1.1--1.2.sql:54
+ALTER FUNCTION cube_distance(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex df2a256cad221897
+@87758e57e42f455d sql 60 cube--1.1--1.2.sql:55
+ALTER FUNCTION distance_chebyshev(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|59
+~lex e62c0ec3181e516f
+@199585a0122df225 sql 58 cube--1.1--1.2.sql:56
+ALTER FUNCTION distance_taxicab(cube, cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|57
+~lex b4f0cb4332ddb9e3
+@77baf8baca7a8e91 sql 44 cube--1.1--1.2.sql:57
+ALTER FUNCTION cube_dim(cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|43
+~lex 7ab842d47dd8907c
+@e48b93175402b6b7 sql 55 cube--1.1--1.2.sql:58
+ALTER FUNCTION cube_ll_coord(cube, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex b49954b1930e53ca
+@e57e4d4df808fc57 sql 55 cube--1.1--1.2.sql:59
+ALTER FUNCTION cube_ur_coord(cube, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 9bbab8e3f7cc1365
+@7d7a22c0268a0004 sql 52 cube--1.1--1.2.sql:60
+ALTER FUNCTION cube_coord(cube, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|51
+~lex 0fde550c332870fc
+@c7b8845407fd1f96 sql 57 cube--1.1--1.2.sql:61
+ALTER FUNCTION cube_coord_llur(cube, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex 3a5e7ca22848f7f8
+@0505a3d1a3ba6f6b sql 42 cube--1.1--1.2.sql:62
+ALTER FUNCTION cube(float8) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|41
+~lex 1781db6812b0e19e
+@97dd08938fdb1573 sql 50 cube--1.1--1.2.sql:63
+ALTER FUNCTION cube(float8, float8) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|49
+~lex 7df11e50955dfe92
+@d63bb234ab876fb9 sql 48 cube--1.1--1.2.sql:64
+ALTER FUNCTION cube(cube, float8) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|47
+~lex 88ce41e7de555f48
+@8450a0025feb1783 sql 56 cube--1.1--1.2.sql:65
+ALTER FUNCTION cube(cube, float8, float8) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|55
+~lex 10af40972b00f486
+@7f1f88d273306d8f sql 49 cube--1.1--1.2.sql:66
+ALTER FUNCTION cube_is_point(cube) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|48
+~lex b7d2ca703b976042
+@622b36fd41a26458 sql 62 cube--1.1--1.2.sql:67
+ALTER FUNCTION cube_enlarge(cube, float8, int4) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex c640d0ffd632932b
+@512655ec0c3620a7 sql 88 cube--1.1--1.2.sql:68
+ALTER FUNCTION g_cube_consistent(internal, cube, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|87
+~lex 0aac4389af0c6e8a
+@b6f8f365b6cd7bb3 sql 55 cube--1.1--1.2.sql:69
+ALTER FUNCTION g_cube_compress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|54
+~lex 36d57c727b8aeb4a
+@46289cccfdfaeaf1 sql 57 cube--1.1--1.2.sql:70
+ALTER FUNCTION g_cube_decompress(internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|56
+~lex a93ed2a6ba2f4960
+@20dbdba13aa50fd2 sql 74 cube--1.1--1.2.sql:71
+ALTER FUNCTION g_cube_penalty(internal, internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|73
+~lex 295b92f7962d2a21
+@f0a6512f87b7f641 sql 66 cube--1.1--1.2.sql:72
+ALTER FUNCTION g_cube_picksplit(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|65
+~lex 69a8f170d1c9c1cb
+@b648224db91e3734 sql 62 cube--1.1--1.2.sql:73
+ALTER FUNCTION g_cube_union(internal, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|61
+~lex e66d8297aa4d7393
+@6c448afe9f8b196a sql 63 cube--1.1--1.2.sql:74
+ALTER FUNCTION g_cube_same(cube, cube, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|62
+~lex 760243f5a8554838
+@290b098f9d79b840 sql 86 cube--1.1--1.2.sql:75
+ALTER FUNCTION g_cube_distance(internal, cube, smallint, oid, internal) PARALLEL SAFE;
+=ok
+~by pg
+~stmts ALTER FUNCTION|0|85
+~lex e5ab429447411a79

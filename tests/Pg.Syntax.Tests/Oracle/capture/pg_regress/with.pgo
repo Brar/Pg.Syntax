@@ -1,0 +1,2647 @@
+#pgo v1 source=capture:pg_regress/with
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@5034aaaf3b25de75 sql 56 top:1
+WITH q1(x,y) AS (SELECT 1,2)
+SELECT * FROM q1, q1 AS q2;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 50a931a2b586a3f9
+@9cc4181ff2031688 sql 139 top:2
+SELECT count(*) FROM (
+  WITH q1(x) AS (SELECT random() FROM generate_series(1, 5))
+    SELECT * FROM q1
+  UNION
+    SELECT * FROM q1
+) ss;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 48429463101cec91
+@0df304c879b5361f sql 109 top:3
+WITH RECURSIVE t(n) AS (
+    VALUES (1)
+UNION ALL
+    SELECT n+1 FROM t WHERE n < 100
+)
+SELECT sum(n) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex 4759ddfdaa2dd6c3
+@c2817185a237fa80 sql 110 top:4
+WITH RECURSIVE t(n) AS (
+    SELECT (VALUES(1))
+UNION ALL
+    SELECT n+1 FROM t WHERE n < 5
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 90fbf5a14a51444b
+@38a70926d8aae2ad sql 135 top:5
+WITH RECURSIVE t(n) AS (
+    VALUES ('01'::varbit)
+UNION
+    SELECT n || '10'::varbit FROM t WHERE n < '100'::varbit
+)
+SELECT n FROM t;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 5b364360f973fabc
+@3dbddd7755e0bba5 sql 96 top:6
+CREATE RECURSIVE VIEW nums (n) AS
+    VALUES (1)
+UNION ALL
+    SELECT n+1 FROM nums WHERE n < 5;
+=ok
+~by pg
+~stmts CREATE VIEW|0|95
+~lex 91ab706720c3f8b5
+@e19d16d86ae3fae2 sql 19 top:7
+SELECT * FROM nums;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 21bca17e9fe03c83
+@8981a7a7874ef671 sql 107 top:8
+CREATE OR REPLACE RECURSIVE VIEW nums (n) AS
+    VALUES (1)
+UNION ALL
+    SELECT n+1 FROM nums WHERE n < 6;
+=ok
+~by pg
+~stmts CREATE VIEW|0|106
+~lex c655212f12c9b93d
+@69636ef5174b4ed2 sql 84 top:10
+WITH RECURSIVE t(n) AS (
+    SELECT 1
+UNION
+    SELECT 10-n FROM t)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 159628220741fcd4
+@da9ae940061eb049 sql 98 top:11
+WITH RECURSIVE t(n) AS (
+    VALUES (1)
+UNION ALL
+    SELECT n+1 FROM t)
+SELECT * FROM t LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 6e70659615dd4061
+@1d586bac6f612130 sql 92 top:12
+WITH RECURSIVE t(n) AS (
+    SELECT 1
+UNION
+    SELECT n+1 FROM t)
+SELECT * FROM t LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 6574962b7e7da17c
+@75ba0758b8b0ad3c sql 60 top:13
+WITH q AS (SELECT 'foo' AS x)
+SELECT x, pg_typeof(x) FROM q;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 9352b6c6d25d5418
+@7d5e4d29d370e35a sql 135 top:14
+WITH RECURSIVE t(n) AS (
+    SELECT 'foo'
+UNION ALL
+    SELECT n || ' bar' FROM t WHERE length(n) < 20
+)
+SELECT n, pg_typeof(n) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 3e819d0ad007b660
+@473e4902efdd2f9d sql 117 top:15
+WITH RECURSIVE t(n) AS (
+    SELECT '7'
+UNION ALL
+    SELECT n+1 FROM t WHERE n < 10
+)
+SELECT n, pg_typeof(n) FROM t;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex d28270c6f1a9ad31
+@c7b688c4b9ae99fe sql 372 top:16
+WITH RECURSIVE w1(c1) AS
+ (WITH w2(c2) AS
+  (WITH w3(c3) AS
+   (WITH w4(c4) AS
+    (WITH w5(c5) AS
+     (WITH RECURSIVE w6(c6) AS
+      (WITH w6(c6) AS
+       (WITH w8(c8) AS
+        (SELECT 1)
+        SELECT * FROM w8)
+       SELECT * FROM w6)
+      SELECT * FROM w6)
+     SELECT * FROM w5)
+    SELECT * FROM w4)
+   SELECT * FROM w3)
+  SELECT * FROM w2)
+SELECT * FROM w1;
+=ok
+~by pg
+~stmts SELECT|0|371
+~lex 2abb21b9f8f14d06
+@436f908d949dbe95 sql 572 top:17
+WITH RECURSIVE outermost(x) AS (
+ SELECT 1
+ UNION (WITH innermost1 AS (
+  SELECT 2
+  UNION (WITH innermost2 AS (
+   SELECT 3
+   UNION (WITH innermost3 AS (
+    SELECT 4
+    UNION (WITH innermost4 AS (
+     SELECT 5
+     UNION (WITH innermost5 AS (
+      SELECT 6
+      UNION (WITH innermost6 AS
+       (SELECT 7)
+       SELECT * FROM innermost6))
+      SELECT * FROM innermost5))
+     SELECT * FROM innermost4))
+    SELECT * FROM innermost3))
+   SELECT * FROM innermost2))
+  SELECT * FROM outermost
+  UNION SELECT * FROM innermost1)
+ )
+ SELECT * FROM outermost ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|571
+~lex 20b5977706021bfb
+@6fdd89fb78ee703a sql 179 top:18
+CREATE TEMP TABLE department (
+	id INTEGER PRIMARY KEY,  -- department ID
+	parent_department INTEGER REFERENCES department, -- upper department ID
+	name TEXT -- department name
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|178
+~lex 7dbb528b5e73eeff
+@6d680eb4dfb65626 sql 48 top:19
+INSERT INTO department VALUES (0, NULL, 'ROOT');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 0f0b1709f9c6eec9
+@c55cb5f85cf296ab sql 42 top:20
+INSERT INTO department VALUES (1, 0, 'A');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex e01d6ab4678142b0
+@86b56d8cf256f1f4 sql 42 top:21
+INSERT INTO department VALUES (2, 1, 'B');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 1227a9ac5946bd31
+@d137406e8b13c861 sql 42 top:22
+INSERT INTO department VALUES (3, 2, 'C');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex e3b8f0862e260d35
+@92d5a03285acc3fd sql 42 top:23
+INSERT INTO department VALUES (4, 2, 'D');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex ff2536087e116722
+@7e9b1ca0645f8532 sql 42 top:24
+INSERT INTO department VALUES (5, 0, 'E');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 846cd850c1cb1770
+@b546a5459b6e7139 sql 42 top:25
+INSERT INTO department VALUES (6, 4, 'F');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 16e1aecfa43a50f4
+@01a8fa67751d048a sql 42 top:26
+INSERT INTO department VALUES (7, 5, 'G');
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 9d98ebfea57985ce
+@fb3e401e0957a261 sql 297 top:27
+WITH RECURSIVE subdepartment AS
+(
+	-- non recursive term
+	SELECT name as root_name, * FROM department WHERE name = 'A'
+	UNION ALL
+	-- recursive term
+	SELECT sd.root_name, d.* FROM department AS d, subdepartment AS sd
+		WHERE d.parent_department = sd.id
+)
+SELECT * FROM subdepartment ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|296
+~lex 7cd1746a0733995f
+@4cc9c34d8d223e05 sql 317 top:28
+WITH RECURSIVE subdepartment(level, id, parent_department, name) AS
+(
+	-- non recursive term
+	SELECT 1, * FROM department WHERE name = 'A'
+	UNION ALL
+	-- recursive term
+	SELECT sd.level + 1, d.* FROM department AS d, subdepartment AS sd
+		WHERE d.parent_department = sd.id
+)
+SELECT * FROM subdepartment ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|316
+~lex 949f1df4aea89dbf
+@301f2661ea8b0d3b sql 334 top:29
+WITH RECURSIVE subdepartment(level, id, parent_department, name) AS
+(
+	-- non recursive term
+	SELECT 1, * FROM department WHERE name = 'A'
+	UNION ALL
+	-- recursive term
+	SELECT sd.level + 1, d.* FROM department AS d, subdepartment AS sd
+		WHERE d.parent_department = sd.id
+)
+SELECT * FROM subdepartment WHERE level >= 2 ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|333
+~lex 13e386c0a440e97b
+@5bacbee795ab5540 sql 164 top:30
+WITH RECURSIVE subdepartment AS
+(
+	-- note lack of recursive UNION structure
+	SELECT * FROM department WHERE name = 'A'
+)
+SELECT * FROM subdepartment ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex e5abed8a3c885d3c
+@57823a2ea85146da sql 349 top:31
+WITH RECURSIVE subdepartment AS
+(
+	-- select all columns to prevent projection
+	SELECT id, parent_department, name FROM department WHERE name = 'A'
+	UNION
+	-- joins do projection
+	SELECT d.id, d.parent_department, d.name FROM department AS d
+	INNER JOIN subdepartment AS sd ON d.parent_department = sd.id
+)
+SELECT * FROM subdepartment ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|348
+~lex 1ad7427fa9664780
+@6019d748b730c869 sql 390 top:32
+SELECT count(*) FROM (
+    WITH RECURSIVE t(n) AS (
+        SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 500
+    )
+    SELECT * FROM t) AS t WHERE n < (
+        SELECT count(*) FROM (
+            WITH RECURSIVE t(n) AS (
+                   SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 100
+                )
+            SELECT * FROM t WHERE n < 50000
+         ) AS t WHERE n < 100);
+=ok
+~by pg
+~stmts SELECT|0|389
+~lex 4a009e60b2f3200a
+@d2176ea8e5af2db3 sql 146 top:33
+WITH q1(x,y) AS (
+    SELECT hundred, sum(ten) FROM tenk1 GROUP BY hundred
+  )
+SELECT count(*) FROM q1 WHERE y > (SELECT sum(y)/100 FROM q1 qsub);
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 88a0a1261c9f83ab
+@e9734c981168cfcc sql 301 top:34
+CREATE TEMPORARY VIEW vsubdepartment AS
+	WITH RECURSIVE subdepartment AS
+	(
+		 -- non recursive term
+		SELECT * FROM department WHERE name = 'A'
+		UNION ALL
+		-- recursive term
+		SELECT d.* FROM department AS d, subdepartment AS sd
+			WHERE d.parent_department = sd.id
+	)
+	SELECT * FROM subdepartment;
+=ok
+~by pg
+~stmts CREATE VIEW|0|300
+~lex c23ea52b46f85e93
+@8e5d9f24c2367dbf sql 43 top:35
+SELECT * FROM vsubdepartment ORDER BY name;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 62a36010bb58e24a
+@47c32a5e673a17de sql 50 top:36
+SELECT pg_get_viewdef('vsubdepartment'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 4526f22b8398c5fb
+@2f7b5485e8a16275 sql 56 top:38
+SELECT pg_get_viewdef('vsubdepartment'::regclass, true);
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5dd5efa16462629a
+@c9af64bd9b1e9ab6 sql 135 top:39
+CREATE VIEW sums_1_100 AS
+WITH RECURSIVE t(n) AS (
+    VALUES (1)
+UNION ALL
+    SELECT n+1 FROM t WHERE n < 100
+)
+SELECT sum(n) FROM t;
+=ok
+~by pg
+~stmts CREATE VIEW|0|134
+~lex 1664fbdef35129af
+@f53d45d375f2a05f sql 315 top:40
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(sums_1_100)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|314
+~lex 032ac7d9f1866345
+@ddfbbac589c73440 sql 648 top:41
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '199578';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 4112eeb112919b00
+@789c3745b5f698b2 sql 702 top:42
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '199578' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex e491df8b05c40559
+@357b7e1377f8613d sql 93 top:43
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('199578'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex f837d8ec1f0f58b4
+@8bf8cbe5fe9d77ed sql 208 top:44
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '199578' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 0f39b794f388889c
+@56c9ad76e93979e7 sql 157 top:45
+with recursive q as (
+      select * from department
+    union all
+      (with x as (select * from q)
+       select * from x)
+    )
+select * from q limit 24;
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex a5244de9ad2b86da
+@8a1f3d37b35b6290 sql 271 top:46
+with recursive q as (
+      select * from department
+    union all
+      (with recursive x as (
+           select * from department
+         union all
+           (select * from q union all select * from x)
+        )
+       select * from x)
+    )
+select * from q limit 32;
+=ok
+~by pg
+~stmts SELECT|0|270
+~lex 1668628ebe8a6cdc
+@830f14718211ab84 sql 170 top:47
+WITH RECURSIVE t(i,j) AS (
+	VALUES (1,2)
+	UNION ALL
+	SELECT t2.i, t.j+1 FROM
+		(SELECT 2 AS i UNION ALL SELECT 3 AS i) AS t2
+		JOIN t ON (t2.i = t.i+1))
+	SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 65d4cc7ef8bf4e69
+@0b74bf2d953adcb7 sql 101 top:48
+CREATE TEMPORARY TABLE tree(
+    id INTEGER PRIMARY KEY,
+    parent_id INTEGER REFERENCES tree(id)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|100
+~lex 524cea7b81a3671b
+@f73574f5fe8dcd25 sql 157 top:49
+INSERT INTO tree
+VALUES (1, NULL), (2, 1), (3,1), (4,2), (5,2), (6,2), (7,3), (8,3),
+       (9,4), (10,4), (11,7), (12,7), (13,7), (14, 9), (15,11), (16,11);
+=ok
+~by pg
+~stmts INSERT|0|156
+~lex 2b337aa4338b5b84
+@93f7b1a9c58d4e4f sql 324 top:50
+WITH RECURSIVE t(id, path) AS (
+    VALUES(1,ARRAY[]::integer[])
+UNION ALL
+    SELECT tree.id, t.path || tree.id
+    FROM tree JOIN t ON (tree.parent_id = t.id)
+)
+SELECT t1.*, t2.* FROM t AS t1 JOIN t AS t2 ON
+	(t1.path[1] = t2.path[1] AND
+	array_upper(t1.path,1) = 1 AND
+	array_upper(t2.path,1) > 1)
+	ORDER BY t1.id, t2.id;
+=ok
+~by pg
+~stmts SELECT|0|323
+~lex 631ccd7ae281be8d
+@2b4da501b537df02 sql 341 top:51
+WITH RECURSIVE t(id, path) AS (
+    VALUES(1,ARRAY[]::integer[])
+UNION ALL
+    SELECT tree.id, t.path || tree.id
+    FROM tree JOIN t ON (tree.parent_id = t.id)
+)
+SELECT t1.id, count(t2.*) FROM t AS t1 JOIN t AS t2 ON
+	(t1.path[1] = t2.path[1] AND
+	array_upper(t1.path,1) = 1 AND
+	array_upper(t2.path,1) > 1)
+	GROUP BY t1.id
+	ORDER BY t1.id;
+=ok
+~by pg
+~stmts SELECT|0|340
+~lex 32c35c75b79cbc51
+@5773078160c1d346 sql 232 top:52
+WITH RECURSIVE t(id, path) AS (
+    VALUES(1,ARRAY[]::integer[])
+UNION ALL
+    SELECT tree.id, t.path || tree.id
+    FROM tree JOIN t ON (tree.parent_id = t.id)
+)
+SELECT t1.id, t2.path, t2 FROM t AS t1 JOIN t AS t2 ON
+(t1.id=t2.id);
+=ok
+~by pg
+~stmts SELECT|0|231
+~lex 96d199e1f8edd5e1
+@a8fd4b068dc500f0 sql 46 top:53
+CREATE TEMP TABLE duplicates (a INT NOT NULL);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 72923492e4a7b03f
+@1aa465c5b082bbfc sql 38 top:54
+INSERT INTO duplicates VALUES(1), (1);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 143c406d0137a5e7
+@fb2be08e8162b8e9 sql 100 top:55
+WITH RECURSIVE cte (a) as (
+	SELECT a FROM duplicates
+	UNION
+	SELECT a FROM cte
+)
+SELECT a FROM cte;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 7a70c3779f8469ee
+@5c5939f4b4b754e5 sql 139 top:56
+explain (costs off)
+with x as materialized (select unique1 from tenk1 b)
+select count(*) from tenk1 a
+  where unique1 in (select * from x);
+=ok
+~by pg
+~stmts EXPLAIN|0|138
+~lex ce11d6b6089ce315
+@96090e7ab8229fd6 sql 162 top:57
+explain (costs off)
+with x as materialized (insert into tenk1 default values returning unique1)
+select count(*) from tenk1 a
+  where unique1 in (select * from x);
+=ok
+~by pg
+~stmts EXPLAIN|0|161
+~lex 943209fef66cb985
+@00b856f114fbf630 sql 156 top:58
+explain (costs off)
+with x as materialized (select unique1 from tenk1 b order by unique1)
+select count(*) from tenk1 a
+  where unique1 in (select * from x);
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex fc481767c8679f1f
+@ec82590a4a21ab99 sql 53 top:59
+create temp table graph0( f int, t int, label text );
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 71a6c17c498d9383
+@eaa234929f00816b sql 140 top:60
+insert into graph0 values
+	(1, 2, 'arc 1 -> 2'),
+	(1, 3, 'arc 1 -> 3'),
+	(2, 3, 'arc 2 -> 3'),
+	(1, 4, 'arc 1 -> 4'),
+	(4, 5, 'arc 4 -> 5');
+=ok
+~by pg
+~stmts INSERT|0|139
+~lex 71caa65b2124b39b
+@d5a34a9001204b7b sql 249 top:61
+explain (verbose, costs off)
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts EXPLAIN|0|248
+~lex ccdb3f0730b20a2c
+@149eb3de4249dc27 sql 220 top:62
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex 0eca7c1f399da587
+@a1f9bebf0a698142 sql 225 top:63
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union distinct
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex 854a27e1e99f09e7
+@5fb2992bf71bbbdc sql 251 top:64
+explain (verbose, costs off)
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search breadth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts EXPLAIN|0|250
+~lex 5385f929fcab9d53
+@c49ee3a479761bb9 sql 222 top:65
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search breadth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|221
+~lex 290426373b155e3b
+@a72f229ecdb62621 sql 227 top:66
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union distinct
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search breadth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex aa6a6a9bef83f59f
+@588de4cb0aaf2f8e sql 168 top:67
+explain (verbose, costs off)
+with recursive test as (
+  select 1 as x
+  union all
+  select x + 1
+  from test
+) search depth first by x set y
+select * from test limit 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|167
+~lex 24f2f906f70abb68
+@7b5b485c20feacee sql 139 top:68
+with recursive test as (
+  select 1 as x
+  union all
+  select x + 1
+  from test
+) search depth first by x set y
+select * from test limit 5;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 76bc2526e86e9f2e
+@3921d0b4e0b38fc5 sql 170 top:69
+explain (verbose, costs off)
+with recursive test as (
+  select 1 as x
+  union all
+  select x + 1
+  from test
+) search breadth first by x set y
+select * from test limit 5;
+=ok
+~by pg
+~stmts EXPLAIN|0|169
+~lex edb9c4d36905cf52
+@35aafb55cbc14d0d sql 141 top:70
+with recursive test as (
+  select 1 as x
+  union all
+  select x + 1
+  from test
+) search breadth first by x set y
+select * from test limit 5;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex ccdc8d755c75b6f6
+@e199d658587a6388 sql 211 top:71
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by foo, tar set seq
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 911fc2ccb49fa5d2
+@6fdb86841808ef92 sql 209 top:72
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set label
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex d86fb2e26e565a72
+@57ef6259c05e3f09 sql 210 top:73
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t, f set seq
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|209
+~lex 402b76ad8fcb057c
+@da084d8badf5a09e sql 255 top:74
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|254
+~lex a8941fb60338a2d2
+@5e1311569066d94c sql 257 top:75
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	(select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t)
+) search depth first by f, t set seq
+select * from search_graph order by seq;
+=ok
+~by pg
+~stmts SELECT|0|256
+~lex 82a345e575c1cd08
+@c9021ceee58697df sql 145 top:76
+with recursive x(col) as (
+	select 1
+	union
+	(with x as (select * from x)
+	 select * from x)
+) search depth first by col set seq
+select * from x;
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 64628d31abdb6ce4
+@7d47f4754dd6d203 sql 246 top:77
+create temp view v_search as
+with recursive search_graph(f, t, label) as (
+	select * from graph0 g
+	union all
+	select g.*
+	from graph0 g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+select f, t, label from search_graph;
+=ok
+~by pg
+~stmts CREATE VIEW|0|245
+~lex 53a9d3f5baf49c03
+@edc29776fca54982 sql 34 top:78
+select pg_get_viewdef('v_search');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 70be1a7da2bb6f72
+@3be1f960613293e4 sql 23 top:79
+select * from v_search;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 7e1b4a508cf1073c
+@904952cbc1785204 sql 52 top:80
+create temp table graph( f int, t int, label text );
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex fe5b1b0f30871ccb
+@a08f6ec0e65f98e7 sql 162 top:81
+insert into graph values
+	(1, 2, 'arc 1 -> 2'),
+	(1, 3, 'arc 1 -> 3'),
+	(2, 3, 'arc 2 -> 3'),
+	(1, 4, 'arc 1 -> 4'),
+	(4, 5, 'arc 4 -> 5'),
+	(5, 1, 'arc 5 -> 1');
+=ok
+~by pg
+~stmts INSERT|0|161
+~lex c8e779c6df2bbf15
+@6f52d691c22d111b sql 282 top:82
+with recursive search_graph(f, t, label, is_cycle, path) as (
+	select *, false, array[row(g.f, g.t)] from graph g
+	union all
+	select g.*, row(g.f, g.t) = any(path), path || row(g.f, g.t)
+	from graph g, search_graph sg
+	where g.f = sg.t and not is_cycle
+)
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|281
+~lex c9576462619c512e
+@a1cc3a08c4817374 sql 287 top:83
+with recursive search_graph(f, t, label, is_cycle, path) as (
+	select *, false, array[row(g.f, g.t)] from graph g
+	union distinct
+	select g.*, row(g.f, g.t) = any(path), path || row(g.f, g.t)
+	from graph g, search_graph sg
+	where g.f = sg.t and not is_cycle
+)
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex 14484b670f4fd558
+@34ba43d3cfeba0ea sql 296 top:84
+with recursive search_graph(f, t, label, is_cycle, path) as (
+	select *, false, array[row(g.f, g.t)] from graph g
+	union all
+	select g.*, row(g.f, g.t) = any(path), path || row(g.f, g.t)
+	from graph g, search_graph sg
+	where g.f = sg.t and not is_cycle
+)
+select * from search_graph order by path;
+=ok
+~by pg
+~stmts SELECT|0|295
+~lex c84a4a740414c952
+@a50f482e3dcaf161 sql 234 top:85
+explain (verbose, costs off)
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle using path
+select * from search_graph;
+=ok
+~by pg
+~stmts EXPLAIN|0|233
+~lex 57a09bd4441337b4
+@c8be681d706048b4 sql 205 top:86
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|204
+~lex e6f4ba61b6fb7c6d
+@9821e5df89af40f1 sql 229 top:87
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union distinct
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle to 'Y' default 'N' using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|228
+~lex d58535a6bf4d475d
+@204257e925787d9d sql 169 top:88
+explain (verbose, costs off)
+with recursive test as (
+  select 0 as x
+  union all
+  select (x + 1) % 10
+  from test
+) cycle x set is_cycle using path
+select * from test;
+=ok
+~by pg
+~stmts EXPLAIN|0|168
+~lex 333bffc4a2e719d6
+@e8d877f33d832a97 sql 140 top:89
+with recursive test as (
+  select 0 as x
+  union all
+  select (x + 1) % 10
+  from test
+) cycle x set is_cycle using path
+select * from test;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 74d3ac4103959dec
+@b5e93cf03b51954f sql 188 top:90
+with recursive test as (
+  select 0 as x
+  union all
+  select (x + 1) % 10
+  from test
+    where not is_cycle  -- redundant, but legal
+) cycle x set is_cycle using path
+select * from test;
+=ok
+~by pg
+~stmts SELECT|0|187
+~lex 29b0db68961dd47c
+@77e6bab162cd56c7 sql 484 top:91
+with recursive
+graph(f, t, label) as (
+  values (1, 2, 'arc 1 -> 2'),
+         (1, 3, 'arc 1 -> 3'),
+         (2, 3, 'arc 2 -> 3'),
+         (1, 4, 'arc 1 -> 4'),
+         (4, 5, 'arc 4 -> 5'),
+         (5, 1, 'arc 5 -> 1')
+),
+search_graph(f, t, label) as (
+        select * from graph g
+        union all
+        select g.*
+        from graph g, search_graph sg
+        where g.f = sg.t
+) cycle f, t set is_cycle to true default false using path
+select f, t, label from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|483
+~lex 3fe09c3135fd0a15
+@0e4b52e394e8c389 sql 105 top:92
+with recursive a as (
+	select 1 as b
+	union all
+	select * from a
+) cycle b set c using p
+select * from a;
+=ok
+~by pg
+~stmts SELECT|0|104
+~lex dd3ec83d8d0c7964
+@618307227fe3ae61 sql 242 top:93
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set seq
+  cycle f, t set is_cycle using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|241
+~lex 2b826eba19088a14
+@ab049eef019d6c14 sql 244 top:94
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) search breadth first by f, t set seq
+  cycle f, t set is_cycle using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex c2aa4b4b5555615d
+@02b447d167df48f2 sql 209 top:95
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle foo, tar set is_cycle using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 272f50cb188bc23a
+@2817ae6023c28548 sql 224 top:96
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle to true default 55 using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|223
+~lex 431eb190941e093f
+@35dd609a2988f437 sql 244 top:97
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle to point '(1,1)' default point '(0,0)' using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex b32e0b4d5159c473
+@06d115f5346c9df5 sql 224 top:98
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set label to true default false using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|223
+~lex 1ee9188a685997e0
+@eb5e4e869932933f sql 228 top:99
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle to true default false using label
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex ae0b64ee936dd705
+@a55c40b9bb786051 sql 221 top:100
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set foo to true default false using foo
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|220
+~lex cc4cc0efe8d87e0d
+@1cdbce1d33a91c84 sql 230 top:101
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t, f set is_cycle to true default false using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|229
+~lex 65ad042ad4cfcfdc
+@30c619817307dd07 sql 259 top:102
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set foo
+  cycle f, t set foo to true default false using path
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|258
+~lex 16c31320158b12fe
+@20e0b73ecb719f8c sql 263 top:103
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) search depth first by f, t set foo
+  cycle f, t set is_cycle to true default false using foo
+select * from search_graph;
+=ok
+~by pg
+~stmts SELECT|0|262
+~lex 56bc7b95e3983e80
+@89b68ebb1eb0c1cd sql 244 top:104
+create temp view v_cycle1 as
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle using path
+select f, t, label from search_graph;
+=ok
+~by pg
+~stmts CREATE VIEW|0|243
+~lex 784a201cd4901dcc
+@e854705018a72e3b sql 263 top:105
+create temp view v_cycle2 as
+with recursive search_graph(f, t, label) as (
+	select * from graph g
+	union all
+	select g.*
+	from graph g, search_graph sg
+	where g.f = sg.t
+) cycle f, t set is_cycle to 'Y' default 'N' using path
+select f, t, label from search_graph;
+=ok
+~by pg
+~stmts CREATE VIEW|0|262
+~lex ac05c75e9bee83cb
+@edfed79714725a71 sql 34 top:106
+select pg_get_viewdef('v_cycle1');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex f8b72ebb9ac4fbc0
+@c20da0492e15874a sql 34 top:107
+select pg_get_viewdef('v_cycle2');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 6631e94f96641dd7
+@7b9fe62f1624a919 sql 23 top:108
+select * from v_cycle1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 6e1ec8748466b12f
+@52a143cd8a9db917 sql 23 top:109
+select * from v_cycle2;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9c99e1e6bb48e9e2
+@0e2d88d1751a23ef sql 129 top:110
+WITH RECURSIVE
+  y (id) AS (VALUES (1)),
+  x (id) AS (SELECT * FROM y UNION ALL SELECT id+1 FROM x WHERE id < 5)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 133b67f869d61f1f
+@7e8f58cffad0d983 sql 132 top:111
+WITH RECURSIVE
+    x(id) AS (SELECT * FROM y UNION ALL SELECT id+1 FROM x WHERE id < 5),
+    y(id) AS (values (1))
+ SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex cb1616a8c61f3eef
+@78b18836fec2fba7 sql 208 top:112
+WITH RECURSIVE
+   x(id) AS
+     (VALUES (1) UNION ALL SELECT id+1 FROM x WHERE id < 5),
+   y(id) AS
+     (VALUES (1) UNION ALL SELECT id+1 FROM y WHERE id < 10)
+ SELECT y.*, x.* FROM y LEFT JOIN x USING (id);
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex f5f2ddc347eb33aa
+@27e33c0474c2ddae sql 208 top:113
+WITH RECURSIVE
+   x(id) AS
+     (VALUES (1) UNION ALL SELECT id+1 FROM x WHERE id < 5),
+   y(id) AS
+     (VALUES (1) UNION ALL SELECT id+1 FROM x WHERE id < 10)
+ SELECT y.*, x.* FROM y LEFT JOIN x USING (id);
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex 3aec75da4c6e8d83
+@8217f7f5c9d8e2ec sql 244 top:114
+WITH RECURSIVE
+   x(id) AS
+     (SELECT 1 UNION ALL SELECT id+1 FROM x WHERE id < 3 ),
+   y(id) AS
+     (SELECT * FROM x UNION ALL SELECT * FROM x),
+   z(id) AS
+     (SELECT * FROM x UNION ALL SELECT id+1 FROM z WHERE id < 10)
+ SELECT * FROM z;
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex af00a9177464f1c4
+@014e4750531f2b36 sql 244 top:115
+WITH RECURSIVE
+   x(id) AS
+     (SELECT 1 UNION ALL SELECT id+1 FROM x WHERE id < 3 ),
+   y(id) AS
+     (SELECT * FROM x UNION ALL SELECT * FROM x),
+   z(id) AS
+     (SELECT * FROM y UNION ALL SELECT id+1 FROM z WHERE id < 10)
+ SELECT * FROM z;
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex 34910f47ced89dd0
+@9383528cfc7bbf46 sql 37 top:116
+CREATE TEMPORARY TABLE y (a INTEGER);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 57a303e9398edca2
+@8a741d7f7ec93d20 sql 44 top:117
+INSERT INTO y SELECT generate_series(1, 10);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 301c4ee3c5b0205e
+@20f0ce06dcd0da9e sql 76 top:118
+WITH t AS (
+	SELECT a FROM y
+)
+INSERT INTO y
+SELECT a+20 FROM t RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 942d8f8ecbcc374a
+@2a3f598f4e8979ca sql 16 top:119
+SELECT * FROM y;
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 083b4f0a7265d7a5
+@34af945d170f80d0 sql 105 top:120
+WITH t AS (
+	SELECT a FROM y
+)
+UPDATE y SET a = y.a-10 FROM t WHERE y.a > 20 AND t.a = y.a RETURNING y.a;
+=ok
+~by pg
+~stmts UPDATE|0|104
+~lex bab12ef5e1d3eccb
+@3b7676c8718ad9ed sql 133 top:122
+WITH RECURSIVE t(a) AS (
+	SELECT 11
+	UNION ALL
+	SELECT a+1 FROM t WHERE a < 50
+)
+DELETE FROM y USING t WHERE t.a = y.a RETURNING y.a;
+=ok
+~by pg
+~stmts DELETE|0|132
+~lex a60beea4a6019122
+@0512f2cb45ab29ee sql 13 top:124
+DROP TABLE y;
+=ok
+~by pg
+~stmts DROP TABLE|0|12
+~lex 75a90d937c8e9df4
+@62508498129d023a sql 43 top:125
+WITH x(n, b) AS (SELECT 1)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f764738b05dc3ac4
+@5283b1c9abec7678 sql 79 top:126
+WITH RECURSIVE x(n) AS (SELECT 1 INTERSECT SELECT n+1 FROM x)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 1fcef70ef7f79c69
+@e293e61f6281ed63 sql 83 top:127
+WITH RECURSIVE x(n) AS (SELECT 1 INTERSECT ALL SELECT n+1 FROM x)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex dda88d7a1548c8f0
+@7633e00bc3f1522d sql 76 top:128
+WITH RECURSIVE x(n) AS (SELECT 1 EXCEPT SELECT n+1 FROM x)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex d8353c1b6d05cdc1
+@c5d1353ff7d1e172 sql 80 top:129
+WITH RECURSIVE x(n) AS (SELECT 1 EXCEPT ALL SELECT n+1 FROM x)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 4ed4932d86766f5e
+@079ae167e7e85c07 sql 58 top:130
+WITH RECURSIVE x(n) AS (SELECT n FROM x)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a0c27a3c6ece5f60
+@b2d07b5ba6d4f3a2 sql 77 top:131
+WITH RECURSIVE x(n) AS (SELECT n FROM x UNION ALL SELECT 1)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex b8530b5faefd0b69
+@d17c0e26c7689a2c sql 116 top:132
+WITH RECURSIVE x(n) AS (
+  WITH x1 AS (SELECT 1 AS n)
+    SELECT 0
+    UNION
+    SELECT * FROM x1)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex fe7d3a54af9736dd
+@a7e4ff3c87666290 sql 118 top:133
+WITH RECURSIVE x(n) AS (
+  WITH x1 AS (SELECT 1 FROM x)
+    SELECT 0
+    UNION
+    SELECT * FROM x1)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 3a5916ccba4d1257
+@62121a1bcc31112e sql 112 top:134
+WITH RECURSIVE x(n) AS (
+  (WITH x1 AS (SELECT 1 FROM x) SELECT * FROM x1)
+  UNION
+  SELECT 0)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 2e615f8d02a96807
+@7eecf49f6790b926 sql 98 top:135
+WITH RECURSIVE x(n) AS (
+  SELECT 0 UNION SELECT 1
+  ORDER BY (SELECT n FROM x))
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 27ff3643742bc382
+@3132f1cbd51d2a00 sql 111 top:136
+WITH RECURSIVE x(n) AS (
+  WITH sub_cte AS (SELECT * FROM x)
+  DELETE FROM graph RETURNING f)
+	SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex f35aa5b58a1644d5
+@db0399769475913c sql 139 top:139
+WITH RECURSIVE x(n) AS (SELECT a FROM y WHERE a = 1
+	UNION ALL
+	SELECT x.n+1 FROM y LEFT JOIN x ON x.n = y.a WHERE n < 10)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 3e9573a51426e8d3
+@fe986346399fa2a9 sql 140 top:140
+WITH RECURSIVE x(n) AS (SELECT a FROM y WHERE a = 1
+	UNION ALL
+	SELECT x.n+1 FROM x RIGHT JOIN y ON x.n = y.a WHERE n < 10)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 92ab5feecc3921e8
+@2ee1368a14d35129 sql 139 top:141
+WITH RECURSIVE x(n) AS (SELECT a FROM y WHERE a = 1
+	UNION ALL
+	SELECT x.n+1 FROM x FULL JOIN y ON x.n = y.a WHERE n < 10)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 4fd7f8527228ce7b
+@d139fc658c7c87c3 sql 135 top:142
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM x
+                          WHERE n IN (SELECT * FROM x))
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 99f6a8b30270a896
+@9fe8b3c29e11cc53 sql 85 top:143
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT count(*) FROM x)
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex dc5835d4cc3abb12
+@6f25813a28d65d27 sql 83 top:144
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT sum(n) FROM x)
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 5d98ddea3f3fd99f
+@8d1a19eb32dd0525 sql 91 top:145
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM x ORDER BY 1)
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 02bc7710247b2a2f
+@e86de31206a63425 sql 98 top:146
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM x LIMIT 10 OFFSET 1)
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 2609270cae078102
+@1d5350ea70a3a26d sql 91 top:147
+WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM x FOR UPDATE)
+  SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 2408d8b9de9c3e14
+@45ec41a2fcc92b72 sql 117 top:148
+WITH RECURSIVE x(id) AS (values (1)
+    UNION ALL
+    SELECT (SELECT * FROM x) FROM x WHERE id < 5
+) SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex a75ada0c7c9df8c7
+@4d39a1619725c131 sql 162 top:149
+WITH RECURSIVE
+  x (id) AS (SELECT 1 UNION ALL SELECT id+1 FROM y WHERE id < 5),
+  y (id) AS (SELECT 1 UNION ALL SELECT id+1 FROM x WHERE id < 5)
+SELECT * FROM x;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 98cf1f5f0ca39409
+@2dd24f339a1d71f7 sql 176 top:150
+WITH RECURSIVE foo(i) AS
+    (values (1)
+    UNION ALL
+       (SELECT i+1 FROM foo WHERE i < 10
+          UNION ALL
+       SELECT i+1 FROM foo WHERE i < 5)
+) SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 323f87043af09e7f
+@71385086e1dec85d sql 199 top:151
+WITH RECURSIVE foo(i) AS
+    (values (1)
+    UNION ALL
+	   SELECT * FROM
+       (SELECT i+1 FROM foo WHERE i < 10
+          UNION ALL
+       SELECT i+1 FROM foo WHERE i < 5) AS t
+) SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex 6266047f94d0497c
+@f8348e5bc0240d1a sql 173 top:152
+WITH RECURSIVE foo(i) AS
+    (values (1)
+    UNION ALL
+       (SELECT i+1 FROM foo WHERE i < 10
+          EXCEPT
+       SELECT i+1 FROM foo WHERE i < 5)
+) SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 39e9d5079e015487
+@0335a07dba3ca01b sql 176 top:153
+WITH RECURSIVE foo(i) AS
+    (values (1)
+    UNION ALL
+       (SELECT i+1 FROM foo WHERE i < 10
+          INTERSECT
+       SELECT i+1 FROM foo WHERE i < 5)
+) SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 3df5cfb68f3213d4
+@ee5af2b9ab18ece8 sql 149 top:154
+WITH RECURSIVE foo(i) AS
+   (SELECT i FROM (VALUES(1),(2)) t(i)
+   UNION ALL
+   SELECT (i+1)::numeric(10,0) FROM foo WHERE i < 10)
+SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 31af1857475fedcb
+@b78b13814a28b2b7 sql 163 top:155
+WITH RECURSIVE foo(i) AS
+   (SELECT i::numeric(3,0) FROM (VALUES(1),(2)) t(i)
+   UNION ALL
+   SELECT (i+1)::numeric(10,0) FROM foo WHERE i < 10)
+SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex f28e04490260292a
+@e22416de52b5288d sql 37 top:156
+CREATE TEMPORARY TABLE x (n integer);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex ff491abf051cec23
+@c4b0d626fff08c03 sql 101 top:157
+CREATE RULE r2 AS ON UPDATE TO x DO INSTEAD
+    WITH t AS (SELECT OLD.*) UPDATE y SET a = t.n FROM t;
+=ok
+~by pg
+~stmts CREATE RULE|0|100
+~lex 9e61b51b86f05031
+@9124b957d003aeb8 sql 62 top:158
+with cte(foo) as ( values(42) ) values((select foo from cte));
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex e4235c26217495ff
+@bc5cf07824e89bc0 sql 71 top:159
+with cte(foo) as ( select 42 ) select * from ((select foo from cte)) q;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex ac261b7e2ff9c292
+@994eae999a40d92a sql 95 top:160
+select ( with cte(foo) as ( values(f1) )
+         select (select foo from cte) )
+from int4_tbl;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex a0f1872c65a75b28
+@d10261f70306bda9 sql 97 top:161
+select ( with cte(foo) as ( values(f1) )
+          values((select foo from cte)) )
+from int4_tbl;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 223db9691a6b5022
+@671d324ef1d6e32d sql 118 top:162
+select f1, (with cte1(x,y) as (select 1,2)
+            select count((select i4.f1 from cte1))) as ss
+from int4_tbl i4;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex d8d19c29fad0f46e
+@7bf7a9f977b88a6c sql 161 top:163
+explain (verbose, costs off)
+with a as ( select id from (values (1), (2)) as v(id) ),
+     b as ( select max((select sum(id) from a)) as agg )
+select agg from b;
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 71f2367ff231d442
+@479d8e5ade435a76 sql 132 top:164
+with a as ( select id from (values (1), (2)) as v(id) ),
+     b as ( select max((select sum(id) from a)) as agg )
+select agg from b;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 30ed37e1e945b792
+@42b1976d7b198a2e sql 223 top:165
+WITH RECURSIVE t(j) AS (
+    WITH RECURSIVE s(i) AS (
+        VALUES (1)
+        UNION ALL
+        SELECT i+1 FROM s WHERE i < 10
+    )
+    SELECT i FROM s
+    UNION ALL
+    SELECT j+1 FROM t WHERE j < 10
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|222
+~lex a2ae23157e554b35
+@7d37470ffc569c1c sql 167 top:166
+WITH outermost(x) AS (
+  SELECT 1
+  UNION (WITH innermost as (SELECT 2)
+         SELECT * FROM innermost
+         UNION SELECT 3)
+)
+SELECT * FROM outermost ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex fcd704fd697dce63
+@26a4cf64548df30b sql 191 top:167
+WITH outermost(x) AS (
+  SELECT 1
+  UNION (WITH innermost as (SELECT 2)
+         SELECT * FROM outermost  -- fail
+         UNION SELECT * FROM innermost)
+)
+SELECT * FROM outermost ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|190
+~lex 9cacc6e306727959
+@5d0f44acaa966f31 sql 192 top:168
+WITH RECURSIVE outermost(x) AS (
+  SELECT 1
+  UNION (WITH innermost as (SELECT 2)
+         SELECT * FROM outermost
+         UNION SELECT * FROM innermost)
+)
+SELECT * FROM outermost ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex 4c9b7f8b4fe1c447
+@72bc8553020f76a7 sql 186 top:169
+WITH RECURSIVE outermost(x) AS (
+  WITH innermost as (SELECT 2 FROM outermost) -- fail
+    SELECT * FROM innermost
+    UNION SELECT * from outermost
+)
+SELECT * FROM outermost ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|185
+~lex f22ff8a1b1c33e5e
+@4035a6f49d60bf16 sql 221 top:170
+with
+A as ( select q2 as id, (select q1) as x from int8_tbl ),
+B as ( select id, row_number() over (partition by id) as r from A ),
+C as ( select A.id, array(select B.id from B where B.id = A.id) from A )
+select * from C;
+=ok
+~by pg
+~stmts SELECT|0|220
+~lex 757f6542b562f445
+@1a9be38cd9db63ee sql 802 top:171
+WITH RECURSIVE
+  tab(id_key,link) AS (VALUES (1,17), (2,17), (3,17), (4,17), (6,17), (5,17)),
+  iter (id_key, row_type, link) AS (
+      SELECT 0, 'base', 17
+    UNION ALL (
+      WITH remaining(id_key, row_type, link, min) AS (
+        SELECT tab.id_key, 'true'::text, iter.link, MIN(tab.id_key) OVER ()
+        FROM tab INNER JOIN iter USING (link)
+        WHERE tab.id_key > iter.id_key
+      ),
+      first_remaining AS (
+        SELECT id_key, row_type, link
+        FROM remaining
+        WHERE id_key=min
+      ),
+      effect AS (
+        SELECT tab.id_key, 'new'::text, tab.link
+        FROM first_remaining e INNER JOIN tab ON e.id_key=tab.id_key
+        WHERE e.row_type = 'false'
+      )
+      SELECT * FROM first_remaining
+      UNION ALL SELECT * FROM effect
+    )
+  )
+SELECT * FROM iter;
+=ok
+~by pg
+~stmts SELECT|0|801
+~lex 155f927f8c29160e
+@a200f6b73a60b9de sql 798 top:172
+WITH RECURSIVE
+  tab(id_key,link) AS (VALUES (1,17), (2,17), (3,17), (4,17), (6,17), (5,17)),
+  iter (id_key, row_type, link) AS (
+      SELECT 0, 'base', 17
+    UNION (
+      WITH remaining(id_key, row_type, link, min) AS (
+        SELECT tab.id_key, 'true'::text, iter.link, MIN(tab.id_key) OVER ()
+        FROM tab INNER JOIN iter USING (link)
+        WHERE tab.id_key > iter.id_key
+      ),
+      first_remaining AS (
+        SELECT id_key, row_type, link
+        FROM remaining
+        WHERE id_key=min
+      ),
+      effect AS (
+        SELECT tab.id_key, 'new'::text, tab.link
+        FROM first_remaining e INNER JOIN tab ON e.id_key=tab.id_key
+        WHERE e.row_type = 'false'
+      )
+      SELECT * FROM first_remaining
+      UNION ALL SELECT * FROM effect
+    )
+  )
+SELECT * FROM iter;
+=ok
+~by pg
+~stmts SELECT|0|797
+~lex df73d11e4b7df00e
+@ab28445fd70e002f sql 214 top:173
+WITH t AS (
+    INSERT INTO y
+    VALUES
+        (11),
+        (12),
+        (13),
+        (14),
+        (15),
+        (16),
+        (17),
+        (18),
+        (19),
+        (20)
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|213
+~lex c8d2ced6229cfe00
+@f1e6048a15a0146a sql 73 top:175
+WITH t AS (
+    UPDATE y
+    SET a=a+1
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 55cf138120ce1f58
+@1a8df3490f8c0e8f sql 82 top:177
+WITH t AS (
+    DELETE FROM y
+    WHERE a <= 10
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 25e7cc67acbc60b5
+@1343ca3575e023f8 sql 172 top:179
+WITH RECURSIVE t AS (
+	INSERT INTO y
+		SELECT a+5 FROM t2 WHERE a > 5
+	RETURNING *
+), t2 AS (
+	UPDATE y SET a=a-11 RETURNING *
+)
+SELECT * FROM t
+UNION ALL
+SELECT * FROM t2;
+=ok
+~by pg
+~stmts SELECT|0|171
+~lex 23d26945fcc57dda
+@042b37af33776ab5 sql 87 top:181
+CREATE RULE y_rule AS ON DELETE TO y DO INSTEAD
+  INSERT INTO y VALUES(42) RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|86
+~lex f7a390a7c2d6b369
+@9d7576503e2ec142 sql 57 top:182
+WITH t AS (
+	DELETE FROM y RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex ff2a523a858e8875
+@da60e59e2052426f sql 22 top:184
+DROP RULE y_rule ON y;
+=ok
+~by pg
+~stmts DROP RULE|0|21
+~lex 5d1ff8a4eeb3270d
+@0706b3fc9601aa84 sql 74 top:185
+CREATE TEMP TABLE bug6051 AS
+  select i from generate_series(1,3) as t(i);
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|73
+~lex caebd253160296ab
+@c1fe3bd25f8c7679 sql 22 top:186
+SELECT * FROM bug6051;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex e1c63134baadd518
+@41532330f4beb8b5 sql 84 top:187
+WITH t1 AS ( DELETE FROM bug6051 RETURNING * )
+INSERT INTO bug6051 SELECT * FROM t1;
+=ok
+~by pg
+~stmts INSERT|0|83
+~lex 86e09baccb2e667b
+@1beae42bc13fffe2 sql 36 top:189
+CREATE TEMP TABLE bug6051_2 (i int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex c4533ec856f630d4
+@4ca75849b80ab957 sql 97 top:190
+CREATE RULE bug6051_ins AS ON INSERT TO bug6051 DO INSTEAD
+ INSERT INTO bug6051_2
+ VALUES(NEW.i);
+=ok
+~by pg
+~stmts CREATE RULE|0|96
+~lex 953ffcd537bf7e0f
+@ff07f99ca34e8e0b sql 24 top:193
+SELECT * FROM bug6051_2;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 2e13fc6ed56110ec
+@3f6b1533ae575814 sql 107 top:194
+CREATE OR REPLACE RULE bug6051_ins AS ON INSERT TO bug6051 DO INSTEAD
+ INSERT INTO bug6051_2
+ SELECT NEW.i;
+=ok
+~by pg
+~stmts CREATE RULE|0|106
+~lex 269206650a82a10f
+@fa9c2c600442f245 sql 75 top:196
+CREATE TEMP TABLE bug6051_3 AS
+  SELECT a FROM generate_series(11,13) AS a;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|74
+~lex 79863910766c5a19
+@b3c877ba2c458b6e sql 89 top:197
+CREATE RULE bug6051_3_ins AS ON INSERT TO bug6051_3 DO INSTEAD
+  SELECT i FROM bug6051_2;
+=ok
+~by pg
+~stmts CREATE RULE|0|88
+~lex 5027e573272812b3
+@ca9bfbd05e23dceb sql 36 top:199
+SET LOCAL debug_parallel_query = on;
+=ok
+~by pg
+~stmts SET|0|35
+~lex e4624d57c233711e
+@d3a5d0f2dcb21690 sql 90 top:200
+WITH t1 AS ( DELETE FROM bug6051_3 RETURNING * )
+  INSERT INTO bug6051_3 SELECT * FROM t1;
+=ok
+~by pg
+~stmts INSERT|0|89
+~lex cbfbb59ad0f18d7b
+@d27638e536d1f1e7 sql 24 top:202
+SELECT * FROM bug6051_3;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 97430f43217f9047
+@6bd4ed4465137f01 sql 63 top:203
+CREATE TEMP TABLE id_alw1 (i int GENERATED ALWAYS AS IDENTITY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 37e1647ee400c9c4
+@9f15c983b3c1f854 sql 63 top:204
+CREATE TEMP TABLE id_alw2 (i int GENERATED ALWAYS AS IDENTITY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 11252593cb69d01a
+@ca86ca8804ff87ab sql 55 top:205
+CREATE TEMP VIEW id_alw2_view AS SELECT * FROM id_alw2;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex f6a49efca7af57d6
+@0efd1f0a72b0a696 sql 63 top:206
+CREATE TEMP TABLE id_alw3 (i int GENERATED ALWAYS AS IDENTITY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 5e2fa13ca1dd2392
+@8b460b4789ae395c sql 177 top:207
+CREATE RULE id_alw3_ins AS ON INSERT TO id_alw3 DO INSTEAD
+  WITH t1 AS (INSERT INTO id_alw1 DEFAULT VALUES RETURNING i)
+    INSERT INTO id_alw2_view DEFAULT VALUES RETURNING i;
+=ok
+~by pg
+~stmts CREATE RULE|0|176
+~lex 9ef7917b1df43645
+@390346320326c600 sql 55 top:208
+CREATE TEMP VIEW id_alw3_view AS SELECT * FROM id_alw3;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex 57869cd81f859ed6
+@f9631fb024e4a454 sql 63 top:209
+CREATE TEMP TABLE id_alw4 (i int GENERATED ALWAYS AS IDENTITY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex a091ba7a928487cc
+@d329952d57ef8577 sql 114 top:210
+WITH t4 AS (INSERT INTO id_alw4 DEFAULT VALUES RETURNING i)
+  INSERT INTO id_alw3_view DEFAULT VALUES RETURNING i;
+=ok
+~by pg
+~stmts INSERT|0|113
+~lex d6423379d5920479
+@1bfef225e448179f sql 22 top:211
+SELECT * from id_alw1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 51cf48778d5a35af
+@8b0b5f2d55132a6c sql 22 top:212
+SELECT * from id_alw2;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 85985d90371f9493
+@5f0e12a720c03dd5 sql 22 top:213
+SELECT * from id_alw3;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 279b818305a1dd41
+@5a385555037cbaaf sql 22 top:214
+SELECT * from id_alw4;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex cf2e567598c28fe5
+@cf269731a304ed49 sql 181 top:215
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT q1 FROM
+(
+  WITH t_cte AS (SELECT * FROM int8_tbl t)
+  SELECT q1, (SELECT q2 FROM t_cte WHERE t_cte.q1 = i8.q1) AS t_sub
+  FROM int8_tbl i8
+) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|180
+~lex 48786f4873284ee5
+@3098d886f2d3dc25 sql 152 top:216
+SELECT q1 FROM
+(
+  WITH t_cte AS (SELECT * FROM int8_tbl t)
+  SELECT q1, (SELECT q2 FROM t_cte WHERE t_cte.q1 = i8.q1) AS t_sub
+  FROM int8_tbl i8
+) ss;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 895757df0acacf96
+@d7a9125d36017db2 sql 194 top:217
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT q1 FROM
+(
+  WITH t_cte AS MATERIALIZED (SELECT * FROM int8_tbl t)
+  SELECT q1, (SELECT q2 FROM t_cte WHERE t_cte.q1 = i8.q1) AS t_sub
+  FROM int8_tbl i8
+) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|193
+~lex b78ceea958fc1a7d
+@bfc01981fb7b48f0 sql 165 top:218
+SELECT q1 FROM
+(
+  WITH t_cte AS MATERIALIZED (SELECT * FROM int8_tbl t)
+  SELECT q1, (SELECT q2 FROM t_cte WHERE t_cte.q1 = i8.q1) AS t_sub
+  FROM int8_tbl i8
+) ss;
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex 90006c5ac22405f1
+@22944aab26a96422 sql 183 top:219
+WITH RECURSIVE t(a) AS (
+	SELECT 0
+		UNION ALL
+	SELECT a+1 FROM t WHERE a+1 < 5
+), t2 as (
+	INSERT INTO y
+		SELECT * FROM t RETURNING *
+)
+SELECT * FROM t2 JOIN y USING (a) ORDER BY a;
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex 6d7ce2871d0db4e9
+@2c83fddca1e32164 sql 109 top:221
+WITH t AS (
+    DELETE FROM y
+    WHERE a <= 10
+    RETURNING *
+)
+INSERT INTO y SELECT -a FROM t RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|108
+~lex 7937e3a232e54f11
+@2e975faba0dda7b4 sql 80 top:223
+WITH t AS (
+    UPDATE y SET a = a * 100 RETURNING *
+)
+SELECT * FROM t LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex e1034468355143db
+@6da674d2ade7944c sql 90 top:225
+CREATE TABLE withz AS SELECT i AS k, (i || ' v')::text v FROM generate_series(1, 16, 3) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|89
+~lex 36272a6955ffd85e
+@6d7abff098d4b3f2 sql 33 top:227
+ALTER TABLE withz ADD UNIQUE (k);
+=ok
+~by pg
+~stmts ALTER TABLE|0|32
+~lex 3464f751792f7f21
+@720e8264407d47f9 sql 219 top:228
+WITH t AS (
+    INSERT INTO withz SELECT i, 'insert'
+    FROM generate_series(0, 16) i
+    ON CONFLICT (k) DO UPDATE SET v = withz.v || ', now update'
+    RETURNING *
+)
+SELECT * FROM t JOIN y ON t.k = y.a ORDER BY a, k;
+=ok
+~by pg
+~stmts SELECT|0|218
+~lex 6af7f8305903b5d4
+@f1d31650078a27da sql 160 top:229
+WITH aa AS (
+    INSERT INTO withz VALUES(1, 5) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v
+    WHERE withz.k != EXCLUDED.k
+    RETURNING *
+)
+SELECT * FROM aa;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 52e1001e572008e2
+@3aabd99f4b21f074 sql 31 top:230
+SELECT * FROM withz ORDER BY k;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 8f3af043180ba069
+@2687c0f433384fad sql 153 top:231
+WITH aa AS (SELECT 1 a, 2 b)
+INSERT INTO withz VALUES(1, 'insert')
+ON CONFLICT (k) DO UPDATE SET v = (SELECT b || ' update' FROM aa WHERE a = 1 LIMIT 1);
+=ok
+~by pg
+~stmts INSERT|0|152
+~lex 279d76d7b8b53047
+@af9e5e67b355062d sql 146 top:233
+WITH aa AS (SELECT 1 a, 2 b)
+INSERT INTO withz VALUES(1, 'insert')
+ON CONFLICT (k) DO UPDATE SET v = ' update' WHERE withz.k = (SELECT a FROM aa);
+=ok
+~by pg
+~stmts INSERT|0|145
+~lex 0e766a7a83d87fcc
+@0fb06372c5349ec0 sql 189 top:236
+WITH aa AS (SELECT 'a' a, 'b' b UNION ALL SELECT 'a' a, 'b' b)
+INSERT INTO withz VALUES(1, 'insert')
+ON CONFLICT (k) DO UPDATE SET v = (SELECT b || ' update' FROM aa WHERE a = 'a' LIMIT 1);
+=ok
+~by pg
+~stmts INSERT|0|188
+~lex 756ac3575df3c2e1
+@ec0bf71aa6e51dbd sql 189 top:237
+WITH aa AS (SELECT 1 a, 2 b)
+INSERT INTO withz VALUES(1, (SELECT b || ' insert' FROM aa WHERE a = 1 ))
+ON CONFLICT (k) DO UPDATE SET v = (SELECT b || ' update' FROM aa WHERE a = 1 LIMIT 1);
+=ok
+~by pg
+~stmts INSERT|0|188
+~lex 97fb643c9b37b397
+@8322891a2a95a8a7 sql 368 top:240
+WITH simpletup AS (
+  SELECT 2 k, 'Green' v),
+upsert_cte AS (
+  INSERT INTO withz VALUES(2, 'Blue') ON CONFLICT (k) DO
+    UPDATE SET (k, v) = (SELECT k, v FROM simpletup WHERE simpletup.k = withz.k)
+    RETURNING k, v)
+INSERT INTO withz VALUES(2, 'Red') ON CONFLICT (k) DO
+UPDATE SET (k, v) = (SELECT k, v FROM upsert_cte WHERE upsert_cte.k = withz.k)
+RETURNING k, v;
+=ok
+~by pg
+~stmts INSERT|0|367
+~lex 9152aa95b496f687
+@6c68bbbc51f13965 sql 17 top:241
+DROP TABLE withz;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex aa9ee9b1489ea99c
+@68fce06b660c7e08 sql 86 top:242
+CREATE TABLE m AS SELECT i AS k, (i || ' v')::text v FROM generate_series(1, 16, 3) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|85
+~lex 9c620c014d33bc68
+@3420218f96d238d3 sql 29 top:244
+ALTER TABLE m ADD UNIQUE (k);
+=ok
+~by pg
+~stmts ALTER TABLE|0|28
+~lex 49a064a1f7831377
+@8e04114086f8937a sql 287 top:245
+WITH RECURSIVE cte_basic AS (SELECT 1 a, 'cte_basic val' b)
+MERGE INTO m USING (select 0 k, 'merge source SubPlan' v) o ON m.k=o.k
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_basic WHERE cte_basic.a = m.k LIMIT 1)
+WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
+=ok
+~by pg
+~stmts MERGE|0|286
+~lex 765c99fc75675ab3
+@05817a690d107f90 sql 299 top:246
+WITH cte_basic AS MATERIALIZED (SELECT 1 a, 'cte_basic val' b)
+MERGE INTO m USING (select 0 k, 'merge source SubPlan' v offset 0) o ON m.k=o.k
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_basic WHERE cte_basic.a = m.k LIMIT 1)
+WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
+=ok
+~by pg
+~stmts MERGE|0|298
+~lex a644a56332141e64
+@a194eaf5a6335e0c sql 28 top:247
+SELECT * FROM m where k = 0;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 529859b401e973b1
+@3c90d214590c07e5 sql 328 top:248
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH cte_basic AS MATERIALIZED (SELECT 1 a, 'cte_basic val' b)
+MERGE INTO m USING (select 0 k, 'merge source SubPlan' v offset 0) o ON m.k=o.k
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_basic WHERE cte_basic.a = m.k LIMIT 1)
+WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
+=ok
+~by pg
+~stmts EXPLAIN|0|327
+~lex 87cef0e031f93737
+@6aba28cd298aabd9 sql 285 top:249
+WITH cte_init AS MATERIALIZED (SELECT 1 a, 'cte_init val' b)
+MERGE INTO m USING (select 1 k, 'merge source InitPlan' v offset 0) o ON m.k=o.k
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_init WHERE a = 1 LIMIT 1)
+WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
+=ok
+~by pg
+~stmts MERGE|0|284
+~lex aac5efb2269db51a
+@530fa0d1f3568fae sql 28 top:250
+SELECT * FROM m where k = 1;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex ad75d0aca42d5a66
+@1920939264e47b2b sql 314 top:251
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH cte_init AS MATERIALIZED (SELECT 1 a, 'cte_init val' b)
+MERGE INTO m USING (select 1 k, 'merge source InitPlan' v offset 0) o ON m.k=o.k
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_init WHERE a = 1 LIMIT 1)
+WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
+=ok
+~by pg
+~stmts EXPLAIN|0|313
+~lex 33fcb94275949831
+@5bc2a6ce852a27bd sql 393 top:252
+WITH merge_source_cte AS MATERIALIZED (SELECT 15 a, 'merge_source_cte val' b)
+MERGE INTO m USING (select * from merge_source_cte) o ON m.k=o.a
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || merge_source_cte.*::text || ' merge update' FROM merge_source_cte WHERE a = 15)
+WHEN NOT MATCHED THEN INSERT VALUES(o.a, o.b || (SELECT merge_source_cte.*::text || ' merge insert' FROM merge_source_cte));
+=ok
+~by pg
+~stmts MERGE|0|392
+~lex 0b2e9759977897f9
+@cf77122cd8752b10 sql 29 top:253
+SELECT * FROM m where k = 15;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 0c266dd8b4ff469b
+@0dc72895a82da9be sql 422 top:254
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH merge_source_cte AS MATERIALIZED (SELECT 15 a, 'merge_source_cte val' b)
+MERGE INTO m USING (select * from merge_source_cte) o ON m.k=o.a
+WHEN MATCHED THEN UPDATE SET v = (SELECT b || merge_source_cte.*::text || ' merge update' FROM merge_source_cte WHERE a = 15)
+WHEN NOT MATCHED THEN INSERT VALUES(o.a, o.b || (SELECT merge_source_cte.*::text || ' merge insert' FROM merge_source_cte));
+=ok
+~by pg
+~stmts EXPLAIN|0|421
+~lex 920f434abf7e5f5f
+@29fb809e889ce8ff sql 17 top:256
+TRUNCATE TABLE y;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|16
+~lex 34db6fc8aa2a3d0e
+@993356794c187e79 sql 43 top:257
+INSERT INTO y SELECT generate_series(1, 3);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 1cb7a1245b36c677
+@e47f1d39f2ae43d9 sql 38 top:258
+CREATE TEMPORARY TABLE yy (a INTEGER);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex bf12be61dee5fe61
+@6e14d3380468fa8a sql 135 top:259
+WITH RECURSIVE t1 AS (
+  INSERT INTO y SELECT * FROM y RETURNING *
+), t2 AS (
+  INSERT INTO yy SELECT * FROM t1 RETURNING *
+)
+SELECT 1;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex bafac12268b4b7da
+@17e8b1c32c4a28b2 sql 17 top:261
+SELECT * FROM yy;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex e180b8a2c1aa96a7
+@e1f072eb905166b8 sql 135 top:262
+WITH RECURSIVE t1 AS (
+  INSERT INTO yy SELECT * FROM t2 RETURNING *
+), t2 AS (
+  INSERT INTO y SELECT * FROM y RETURNING *
+)
+SELECT 1;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 3a002340cb4e4140
+@7104a44712255d0c sql 137 top:267
+CREATE FUNCTION y_trigger() RETURNS trigger AS $$
+begin
+  raise notice 'y_trigger: a = %', new.a;
+  return new;
+end;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|136
+~lex 1c1b9f066d894718
+@dcb0c1e924b603da sql 88 top:269
+CREATE TRIGGER y_trig BEFORE INSERT ON y FOR EACH ROW
+    EXECUTE PROCEDURE y_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|87
+~lex f3345e19c4ede1eb
+@96e444a5a16cca7a sql 116 top:270
+WITH t AS (
+    INSERT INTO y
+    VALUES
+        (21),
+        (22),
+        (23)
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 792caaa2a364f6f8
+@a14fdc1247bbe27b sql 25 top:273
+DROP TRIGGER y_trig ON y;
+=ok
+~by pg
+~stmts DROP TRIGGER|0|24
+~lex 6a17c00b9e59cd82
+@5ff742be1b0c005e sql 87 top:274
+CREATE TRIGGER y_trig AFTER INSERT ON y FOR EACH ROW
+    EXECUTE PROCEDURE y_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|86
+~lex 36f46384e1d9d5e9
+@914b172ba7060359 sql 124 top:275
+WITH t AS (
+    INSERT INTO y
+    VALUES
+        (31),
+        (32),
+        (33)
+    RETURNING *
+)
+SELECT * FROM t LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex e8e8e29dc4133ec5
+@dfae08f3ab07c7c3 sql 135 top:279
+CREATE OR REPLACE FUNCTION y_trigger() RETURNS trigger AS $$
+begin
+  raise notice 'y_trigger';
+  return null;
+end;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|134
+~lex 0193b3e4ac39fd08
+@733d435049eeefe3 sql 93 top:281
+CREATE TRIGGER y_trig AFTER INSERT ON y FOR EACH STATEMENT
+    EXECUTE PROCEDURE y_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|92
+~lex 9728401653567af7
+@04ee2cbe5b46b5fe sql 116 top:282
+WITH t AS (
+    INSERT INTO y
+    VALUES
+        (41),
+        (42),
+        (43)
+    RETURNING *
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 317bb245afc2ea0c
+@d3cba1cbe7a3d355 sql 26 top:286
+DROP FUNCTION y_trigger();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|25
+~lex 067d44595453b33d
+@d038c02f53b8a7f9 sql 46 top:287
+CREATE TEMP TABLE parent ( id int, val text );
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex d3fc954b9347f18c
+@4f6731da2499acb5 sql 49 top:288
+CREATE TEMP TABLE child1 ( ) INHERITS ( parent );
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex d08e08367f296296
+@5efa2c05ccc7b894 sql 49 top:289
+CREATE TEMP TABLE child2 ( ) INHERITS ( parent );
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 64790c8c29385426
+@a7269a74bdf432ea sql 38 top:290
+INSERT INTO parent VALUES ( 1, 'p1' );
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 39429a691e241eb2
+@542db1fe551186d3 sql 54 top:291
+INSERT INTO child1 VALUES ( 11, 'c11' ),( 12, 'c12' );
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 60a66e59e5a30adb
+@c5ba9094b766743c sql 54 top:292
+INSERT INTO child2 VALUES ( 23, 'c21' ),( 24, 'c22' );
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 451af7aa7ae55fc3
+@831bb131b2caacf9 sql 101 top:293
+WITH rcte AS ( SELECT sum(id) AS totalid FROM parent )
+UPDATE parent SET id = id + totalid FROM rcte;
+=ok
+~by pg
+~stmts UPDATE|0|100
+~lex af4bdd5f3eb50e87
+@c8e4f368627f34d1 sql 123 top:295
+WITH wcte AS ( INSERT INTO child1 VALUES ( 42, 'new' ) RETURNING id AS newid )
+UPDATE parent SET id = id + newid FROM wcte;
+=ok
+~by pg
+~stmts UPDATE|0|122
+~lex 9bd8b833c0b2ee23
+@28c89768f84a4643 sql 100 top:297
+WITH rcte AS ( SELECT max(id) AS maxid FROM parent )
+DELETE FROM parent USING rcte WHERE id = maxid;
+=ok
+~by pg
+~stmts DELETE|0|99
+~lex d0394a2c757ef2b6
+@5d7945a3f75fd8a4 sql 127 top:299
+WITH wcte AS ( INSERT INTO child2 VALUES ( 42, 'new2' ) RETURNING id AS newid )
+DELETE FROM parent USING wcte WHERE id = newid;
+=ok
+~by pg
+~stmts DELETE|0|126
+~lex 83e469760d62cf37
+@fe6403a17caef2c8 sql 142 top:301
+EXPLAIN (VERBOSE, COSTS OFF)
+WITH wcte AS ( INSERT INTO int8_tbl VALUES ( 42, 47 ) RETURNING q2 )
+DELETE FROM a_star USING wcte WHERE aa = q2;
+=ok
+~by pg
+~stmts EXPLAIN|0|141
+~lex 01246154505173fd
+@3eb3791bc87ebb13 sql 71 top:302
+WITH RECURSIVE t AS (
+	INSERT INTO y
+		SELECT * FROM t
+)
+VALUES(FALSE);
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex a7ba3e04b230f6ab
+@6cb1b15f7bab0a39 sql 55 top:303
+WITH t AS (
+	INSERT INTO y VALUES(0)
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 869532a757a5ec73
+@12fde5d1c6ff2db6 sql 193 top:304
+WITH RECURSIVE t(action, a) AS (
+	MERGE INTO y USING (VALUES (11)) v(a) ON y.a = v.a
+		WHEN NOT MATCHED THEN INSERT VALUES (v.a)
+		RETURNING merge_action(), (SELECT a FROM t)
+)
+SELECT * FROM t;
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex d296b1409b91c412
+@d1f9728a6c7c17a9 sql 82 top:305
+SELECT * FROM (
+	WITH t AS (UPDATE y SET a=a+1 RETURNING *)
+	SELECT * FROM t
+) ss;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 5bb53a9ace178476
+@a0c656b894e4a971 sql 72 top:306
+CREATE RULE y_rule AS ON INSERT TO y WHERE a=0 DO INSTEAD DELETE FROM y;
+=ok
+~by pg
+~stmts CREATE RULE|0|71
+~lex b126156c075bb830
+@8f3cda1aa973ddb6 sql 53 top:307
+WITH t AS (
+	INSERT INTO y VALUES(0)
+)
+VALUES(FALSE);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 7a226bb6700bb704
+@2a39e27ca6c66745 sql 67 top:308
+CREATE OR REPLACE RULE y_rule AS ON INSERT TO y DO INSTEAD NOTHING;
+=ok
+~by pg
+~stmts CREATE RULE|0|66
+~lex cadd44a88757a334
+@cfd3c6d555e177b3 sql 70 top:310
+CREATE OR REPLACE RULE y_rule AS ON INSERT TO y DO INSTEAD NOTIFY foo;
+=ok
+~by pg
+~stmts CREATE RULE|0|69
+~lex 74be6cdfa7ff5596
+@71a88bb25ea5c1d0 sql 67 top:312
+CREATE OR REPLACE RULE y_rule AS ON INSERT TO y DO ALSO NOTIFY foo;
+=ok
+~by pg
+~stmts CREATE RULE|0|66
+~lex f0374686f01eabe5
+@316ce538eb168c2e sql 86 top:314
+CREATE OR REPLACE RULE y_rule AS ON INSERT TO y
+  DO INSTEAD (NOTIFY foo; NOTIFY bar);
+=ok
+~by pg
+~stmts CREATE RULE|0|85
+~lex 5bd68b22a332efdb
+@b3b410b9eacc255f sql 28 top:317
+create table foo (with baz);
+=err 42601 19 syntax error at or near "with"
+~by pg
+~lex 7f919348b5d3c1e5
+~src scanner_yyerror
+@2c3cd607c2969a00 sql 35 top:318
+create table foo (with ordinality);
+=err 42601 19 syntax error at or near "with"
+~by pg
+~lex 3e6187ccd83bd1bd 92e5ad197184665c
+~src scanner_yyerror
+@c18ea600a2bffcff sql 60 top:319
+with ordinality as (select 1 as x) select * from ordinality;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e7aed90bbe3b2059 80ebd8f9711369ef
+@4e2a46c7f7f4f5a0 sql 63 top:320
+WITH with_test AS (SELECT 42) INSERT INTO with_test VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 3000d6d88cb95733
+@5665e682bc6e2985 sql 36 top:321
+create temp table with_test (i int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex f84893600b038cf3
+@f177fd8e5a3f6af0 sql 76 top:322
+with with_test as (select 42) insert into with_test select * from with_test;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 18addfe4d3a250e2
+@15758ee93b55ecaf sql 24 top:323
+select * from with_test;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 6cec1d5454fadf25
+@6726c8df5db4666c sql 21 top:324
+drop table with_test;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex f15b4a44f1358131

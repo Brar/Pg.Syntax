@@ -1,0 +1,637 @@
+#pgo v1 source=capture:pg_regress/gist
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@92e282e817e3c3bc sql 46 top:1
+create table gist_point_tbl(id int4, p point);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex ad2e29c24aaa56e0
+@48b7a9b06f663339 sql 59 top:2
+create index gist_pointidx on gist_point_tbl using gist(p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex 642ff988847ad7c2
+@343fc11b9011e05b sql 97 top:3
+create index gist_pointidx2 on gist_point_tbl using gist(p) with (buffering = on, fillfactor=50);
+=ok
+~by pg
+~stmts CREATE INDEX|0|96
+~lex d54f769f1883f3ff
+@7f0fdcaa4c811e07 sql 83 top:4
+create index gist_pointidx3 on gist_point_tbl using gist(p) with (buffering = off);
+=ok
+~by pg
+~stmts CREATE INDEX|0|82
+~lex 08dc5b7c1b961dd8
+@d27fcefdad3031e3 sql 84 top:5
+create index gist_pointidx4 on gist_point_tbl using gist(p) with (buffering = auto);
+=ok
+~by pg
+~stmts CREATE INDEX|0|83
+~lex 04ed4d6fdb49ab8e
+@a29d1c77e3720438 sql 58 top:6
+drop index gist_pointidx2, gist_pointidx3, gist_pointidx4;
+=ok
+~by pg
+~stmts DROP INDEX|0|57
+~lex 5bb575682272383b
+@fe6ea6ba5ef68658 sql 93 top:7
+create index gist_pointidx5 on gist_point_tbl using gist(p) with (buffering = invalid_value);
+=ok
+~by pg
+~stmts CREATE INDEX|0|92
+~lex 99fb08fc9af27ab5
+@9bb873ba77875d80 sql 80 top:8
+create index gist_pointidx5 on gist_point_tbl using gist(p) with (fillfactor=9);
+=ok
+~by pg
+~stmts CREATE INDEX|0|79
+~lex 801bedfc12993d01
+@dc2e79e65b7d0f74 sql 82 top:9
+create index gist_pointidx5 on gist_point_tbl using gist(p) with (fillfactor=101);
+=ok
+~by pg
+~stmts CREATE INDEX|0|81
+~lex ef2625981f3304f9
+@2b2494f16fa3bc56 sql 103 top:10
+insert into gist_point_tbl (id, p)
+select g,        point(g*10, g*10) from generate_series(1, 10000) g;
+=ok
+~by pg
+~stmts INSERT|0|102
+~lex 1131e7917bf3be98
+@3c04d1f7e75f0bc3 sql 107 top:11
+insert into gist_point_tbl (id, p)
+select g+100000, point(g*10+1, g*10+1) from generate_series(1, 10000) g;
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex 5ecd00051232c3d2
+@1ddfaff13735a6bc sql 44 top:12
+delete from gist_point_tbl where id % 2 = 1;
+=ok
+~by pg
+~stmts DELETE|0|43
+~lex 816cab38d9feae14
+@0f08dcdce68bc561 sql 43 top:13
+delete from gist_point_tbl where id > 5000;
+=ok
+~by pg
+~stmts DELETE|0|42
+~lex 61658d8c6ba19613
+@482a44d38a8c953a sql 30 top:14
+vacuum analyze gist_point_tbl;
+=ok
+~by pg
+~stmts VACUUM|0|29
+~lex 84c45cadf197af22
+@be86bdfd4656a6ea sql 48 top:15
+alter index gist_pointidx SET (fillfactor = 40);
+=ok
+~by pg
+~stmts ALTER INDEX|0|47
+~lex 5394981253701b6e
+@f9de934af3426f9f sql 28 top:16
+reindex index gist_pointidx;
+=ok
+~by pg
+~stmts REINDEX|0|27
+~lex 6c74117ef8b7e5ff
+@2ec891ee573ef95c sql 49 top:17
+create table gist_tbl (b box, p point, c circle);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex a1387a6caad8acec
+@238c3a06e4ef45c2 sql 186 top:18
+insert into gist_tbl
+select box(point(0.05*i, 0.05*i), point(0.05*i, 0.05*i)),
+       point(0.05*i, 0.05*i),
+       circle(point(0.05*i, 0.05*i), 1.0)
+from generate_series(0,10000) as i;
+=ok
+~by pg
+~stmts INSERT|0|185
+~lex 3d993ebe87844f7b
+@0299586532a54889 sql 24 top:19
+vacuum analyze gist_tbl;
+=ok
+~by pg
+~stmts VACUUM|0|23
+~lex b389e5aa1765cb6c
+@b8c47a7bc4e9f93f sql 26 top:21
+set enable_bitmapscan=off;
+=ok
+~by pg
+~stmts SET|0|25
+~lex d846e3216b0930bb
+@1550b295afb6d462 sql 28 top:22
+set enable_indexonlyscan=on;
+=ok
+~by pg
+~stmts SET|0|27
+~lex d7818b7ab1e5f1f1
+@4a4c1cf55eb93d97 sql 61 top:23
+create index gist_tbl_point_index on gist_tbl using gist (p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 288d6bda18b7c5f8
+@6aebb976921bb324 sql 87 top:24
+explain (costs off)
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5));
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex c094689800ec9088
+@b21df6922ff25ae4 sql 67 top:25
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5));
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 3624cf6408fcb8ad
+@145a2866457076d6 sql 122 top:26
+explain (costs off)
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5))
+order by p <-> point(0.201, 0.201);
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex d7060ddf60586c12
+@fe47a34cb1fa2a82 sql 102 top:27
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5))
+order by p <-> point(0.201, 0.201);
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 4ec42d44c1be45ea
+@2d15206c6166c6e0 sql 122 top:28
+explain (costs off)
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5))
+order by point(0.101, 0.101) <-> p;
+=ok
+~by pg
+~stmts EXPLAIN|0|121
+~lex 2d697cfdff01b4d1
+@e7e93e4852b18833 sql 102 top:29
+select p from gist_tbl where p <@ box(point(0,0), point(0.5, 0.5))
+order by point(0.101, 0.101) <-> p;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex ffce2696cf07367e
+@524c0dba327fe368 sql 280 top:30
+explain (costs off)
+select p from
+  (values (box(point(0,0), point(0.5,0.5))),
+          (box(point(0.5,0.5), point(0.75,0.75))),
+          (box(point(0.8,0.8), point(1.0,1.0)))) as v(bb)
+cross join lateral
+  (select p from gist_tbl where p <@ bb order by p <-> bb[0] limit 2) ss;
+=ok
+~by pg
+~stmts EXPLAIN|0|279
+~lex 235ed94f4832aea8
+@4096b1193ebbf742 sql 260 top:31
+select p from
+  (values (box(point(0,0), point(0.5,0.5))),
+          (box(point(0.5,0.5), point(0.75,0.75))),
+          (box(point(0.8,0.8), point(1.0,1.0)))) as v(bb)
+cross join lateral
+  (select p from gist_tbl where p <@ bb order by p <-> bb[0] limit 2) ss;
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex 9c93e3320198f4bc
+@477339a7b866aa5f sql 32 top:32
+drop index gist_tbl_point_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|31
+~lex 173058e9fb6ea94c
+@475295f2d72de4c5 sql 59 top:33
+create index gist_tbl_box_index on gist_tbl using gist (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex 79f85be214f9e4ea
+@ba11bf2323c216b4 sql 82 top:34
+explain (costs off)
+select b from gist_tbl where b <@ box(point(5,5), point(6,6));
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex d9ab3ab04ba95fd0
+@d211762ec4f2d02a sql 62 top:35
+select b from gist_tbl where b <@ box(point(5,5), point(6,6));
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 865e6d471de376bd
+@186f155db7cd20dd sql 114 top:36
+explain (costs off)
+select b from gist_tbl where b <@ box(point(5,5), point(6,6))
+order by b <-> point(5.2, 5.91);
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 6eba4b4d2132ca81
+@bff411987114c781 sql 94 top:37
+select b from gist_tbl where b <@ box(point(5,5), point(6,6))
+order by b <-> point(5.2, 5.91);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 8cc739d04cb3f35b
+@c292e2ecc4d10393 sql 114 top:38
+explain (costs off)
+select b from gist_tbl where b <@ box(point(5,5), point(6,6))
+order by point(5.2, 5.91) <-> b;
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 4ff907ffa2d124d8
+@9fc963c597c97f54 sql 94 top:39
+select b from gist_tbl where b <@ box(point(5,5), point(6,6))
+order by point(5.2, 5.91) <-> b;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex bc8c64f6016d1df6
+@ed08f98e3457de3d sql 30 top:40
+drop index gist_tbl_box_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|29
+~lex 24eca26bfcb6440d
+@e9ee1ebd2125bad6 sql 64 top:41
+create index gist_tbl_multi_index on gist_tbl using gist (p, c);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 65bbd41ad6ff7ae8
+@8f37c67c2e2ccc30 sql 86 top:42
+explain (costs off)
+select p, c from gist_tbl
+where p <@ box(point(5,5), point(6, 6));
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 9c8b85c68aacd419
+@676c0f94c99852f5 sql 113 top:43
+select b, p from gist_tbl
+where b <@ box(point(4.5, 4.5), point(5.5, 5.5))
+and p <@ box(point(5,5), point(6, 6));
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 087f6b2e013a10b8
+@6612bd5970b158b6 sql 32 top:44
+drop index gist_tbl_multi_index;
+=ok
+~by pg
+~stmts DROP INDEX|0|31
+~lex 0f7998df8098e7c4
+@bd1ca8999672051b sql 74 top:45
+create index gist_tbl_multi_index on gist_tbl using gist (circle(p,1), p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|73
+~lex 893560135e4dce19
+@8785673798c1699d sql 107 top:46
+explain (verbose, costs off)
+select circle(p,1) from gist_tbl
+where p <@ box(point(5, 5), point(5.3, 5.3));
+=ok
+~by pg
+~stmts EXPLAIN|0|106
+~lex ac5019e88fedd939
+@159438eca73df92e sql 78 top:47
+select circle(p,1) from gist_tbl
+where p <@ box(point(5, 5), point(5.3, 5.3));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 062aaa3fe5d2f28c
+@f098893dc789c46c sql 97 top:48
+explain (verbose, costs off)
+select p from gist_tbl where circle(p,1) @> circle(point(0,0),0.95);
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex e456d8fe152e81ea
+@61ebcf3bb7e11df9 sql 68 top:49
+select p from gist_tbl where circle(p,1) @> circle(point(0,0),0.95);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 4cffef766d704f71
+@9c101d28368d1879 sql 59 top:50
+explain (verbose, costs off)
+select count(*) from gist_tbl;
+=ok
+~by pg
+~stmts EXPLAIN|0|58
+~lex 074bf5b9a956a0cd
+@3802886579ad1112 sql 30 top:51
+select count(*) from gist_tbl;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 0925a76ecf686eae
+@f34865eba0739aca sql 96 top:52
+explain (verbose, costs off)
+select p from gist_tbl order by circle(p,1) <-> point(0,0) limit 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|95
+~lex 76c0a7d6cb422572
+@61df7b1fc7859d92 sql 67 top:53
+select p from gist_tbl order by circle(p,1) <-> point(0,0) limit 1;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 106fc0424f00a673
+@713a0009cb6e7017 sql 56 top:54
+create temp table gist_ios_tupdesc (a inet, r numrange);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex c53142f3a4e8db9f
+@63ae4cbfa7e48f05 sql 171 top:55
+insert into gist_ios_tupdesc
+values (
+        '::1', -- shifts "r" datum value to differing offset
+        numrange(repeat('7', 200)::numeric, repeat('8', 200)::numeric));
+=ok
+~by pg
+~stmts INSERT|0|170
+~lex 3dc672dc05ed771a
+@4723a64d81739f6d sql 60 top:56
+create index on gist_ios_tupdesc using gist (a inet_ops, r);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex 5716180a26a8b9ac
+@e9f44f9e836ab9f5 sql 32 top:57
+vacuum analyze gist_ios_tupdesc;
+=ok
+~by pg
+~stmts VACUUM|0|31
+~lex d2b793b4ff37764e
+@b75de57e68c66a1b sql 189 top:58
+explain (costs off)
+select lower(r) = repeat('7', 200)::numeric as lower_ok,
+       upper(r) = repeat('8', 200)::numeric as upper_ok
+  from gist_ios_tupdesc where r && numrange(null, null);
+=ok
+~by pg
+~stmts EXPLAIN|0|188
+~lex 7e1e226982b047af
+@a804ffb3df57a4c5 sql 169 top:59
+select lower(r) = repeat('7', 200)::numeric as lower_ok,
+       upper(r) = repeat('8', 200)::numeric as upper_ok
+  from gist_ios_tupdesc where r && numrange(null, null);
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 44eaf346b8fb63c2
+@086d46ed16baf57b sql 28 top:60
+drop table gist_ios_tupdesc;
+=ok
+~by pg
+~stmts DROP TABLE|0|27
+~lex 0734e895564f4af4
+@bc68c192da5b4e27 sql 45 top:61
+create table gist_prune_tbl (k int, p point);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 20e056da5a176278
+@37c24e1efce35372 sql 69 top:62
+create index gist_prune_tbl_p_index on gist_prune_tbl using gist (p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex 30e4160a42709991
+@4cd1d727ae21c88a sql 80 top:64
+insert into gist_prune_tbl select i, point(1, i) from generate_series(1, 600) i;
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 3aeef760e6d2f800
+@424ca1b22c1fe16d sql 28 top:66
+set enable_bitmapscan = off;
+=ok
+~by pg
+~stmts SET|0|27
+~lex a46d21f083e1ace7
+@023b698a976cfb54 sql 31 top:67
+set enable_indexonlyscan = off;
+=ok
+~by pg
+~stmts SET|0|30
+~lex aa4689c6f74c4a3a
+@57fbc12e3a1f1df5 sql 78 top:69
+select count(*) from gist_prune_tbl where p <@ box(point(0,0), point(2,1000));
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 3093742e632e8a71
+@30bbb6191999c5b9 sql 27 top:73
+reset enable_indexonlyscan;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 9e54a0cd7d67cd4f
+@24e0acd6687eed0f sql 26 top:75
+drop table gist_prune_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex 6f8e64d7b3c0de66
+@ec29d08eefcb0a72 sql 114 top:76
+create index gist_tbl_box_index_forcing_buffering on gist_tbl using gist (p)
+  with (buffering=on, fillfactor=50);
+=ok
+~by pg
+~stmts CREATE INDEX|0|113
+~lex 394c5bbd15dc14e0
+@6556ab60723f414a sql 20 top:80
+drop table gist_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 96720774a3f50566
+@06def38966709b9a sql 39 top:81
+create unlogged table gist_tbl (b box);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 5e41eec563e87cbc
+@e9d36965b9cb80ea sql 89 top:83
+insert into gist_tbl
+  select box(point(0.05*i, 0.05*i)) from generate_series(0,10) as i;
+=ok
+~by pg
+~stmts INSERT|0|88
+~lex 647cd2ef9e685afe
+@e73ddf3034e5a475 sql 101 top:85
+CREATE UNLOGGED TABLE test_gist AS SELECT point(i,i) p, i::text t FROM
+    generate_series(1,1000) i;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|100
+~lex 5e47ea199d0c388a
+@b0c6cd07f6d6becc sql 55 top:86
+CREATE INDEX test_gist_idx ON test_gist USING gist (p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex 7871d91be2bdaf39
+@0055ecd058777f2e sql 70 top:87
+SELECT * FROM gist_page_opaque_info(get_raw_page('test_gist_idx', 0));
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 2e2f46109e0a7252
+@243f0766df1b9589 sql 70 top:88
+SELECT * FROM gist_page_opaque_info(get_raw_page('test_gist_idx', 1));
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex d305ec49b136adcc
+@6b74a1c156d5cf4f sql 70 top:89
+SELECT * FROM gist_page_opaque_info(get_raw_page('test_gist_idx', 2));
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 504bc17b04dd00c5
+@523423cb26efcf34 sql 81 top:90
+SELECT * FROM gist_page_items(get_raw_page('test_gist_idx', 0), 'test_gist_idx');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 5512d1098b102ab4
+@a57d621ed3d26c45 sql 89 top:91
+SELECT * FROM gist_page_items(get_raw_page('test_gist_idx', 1), 'test_gist_idx') LIMIT 5;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 9c7ff27c8284167c
+@3538df23277b8e75 sql 94 top:92
+SELECT itemoffset, ctid, itemlen FROM gist_page_items_bytea(get_raw_page('test_gist_idx', 0));
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex db11201e1426d706
+@8a4c305cb63892bd sql 45 top:93
+CREATE INDEX test_gist_btree on test_gist(t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|44
+~lex 0c10cd11ad6e6954
+@e76cd5999689acf6 sql 78 top:94
+SELECT gist_page_items(get_raw_page('test_gist_btree', 0), 'test_gist_btree');
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c16355c0e39421d1
+@a010c6fa999d5cf4 sql 76 top:95
+SELECT gist_page_items(get_raw_page('test_gist_btree', 0), 'test_gist_idx');
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 4cde8643db2b6958
+@e55b3ac85182b67d sql 43 top:96
+SELECT gist_page_items_bytea('aaa'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex b9205c07979cfa1e
+@0bab5975000cced1 sql 64 top:97
+SELECT gist_page_items('aaa'::bytea, 'test_gist_idx'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 0d1d3f71ba267a65
+@9b476f272317e69c sql 43 top:98
+SELECT gist_page_opaque_info('aaa'::bytea);
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 67ffa45e03869595
+@463e44f3f80ac0d4 sql 66 top:99
+SELECT * FROM gist_page_opaque_info(get_raw_page('test_gist', 0));
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 60267633003035df
+@bf386b8155261ad5 sql 59 top:100
+SELECT gist_page_items_bytea(get_raw_page('test_gist', 0));
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 08b6d8c6f2b545e6
+@f1b3476555dda271 sql 65 top:101
+SELECT gist_page_items_bytea(get_raw_page('test_gist_btree', 0));
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 716e19b71aa2da20
+@4de8bb8467d3a005 sql 64 top:103
+SELECT gist_page_items_bytea(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex b9aa5acfa579bf2f
+@3012c4e64051dc37 sql 85 top:104
+SELECT gist_page_items(decode(repeat('00', 8192), 'hex'), 'test_gist_idx'::regclass);
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex ad6c435bea64acaa
+@a516e614e1db27eb sql 64 top:105
+SELECT gist_page_opaque_info(decode(repeat('00', 8192), 'hex'));
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 47f49bcf32b72d2c
+@fc1cf4714c3c0c6d sql 52 top:106
+ALTER TABLE test_gist ADD COLUMN i int DEFAULT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex d40f2cac1848a3b9
+@9e8208a03ad7604c sql 76 top:107
+CREATE INDEX test_gist_idx_inc ON test_gist
+  USING gist (p) INCLUDE (t, i);
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 8a4cd2d06fb83d69
+@01a51318bf6428c6 sql 189 top:108
+SELECT regexp_replace(keys, '\(p\)=\("(.*?)"\)', '(p)=("<val>")') AS keys_nonleaf_1
+  FROM gist_page_items(get_raw_page('test_gist_idx_inc', 0), 'test_gist_idx_inc')
+  WHERE itemoffset = 1;
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 4be5c0237e16ef6b
+@4fb939cccdf86f33 sql 132 top:109
+SELECT keys AS keys_leaf_1
+  FROM gist_page_items(get_raw_page('test_gist_idx_inc', 1), 'test_gist_idx_inc')
+  WHERE itemoffset = 1;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 7c9d25489fed63e7
+@658e29e03fc354bd sql 21 top:110
+DROP TABLE test_gist;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 96e848a1cc221831

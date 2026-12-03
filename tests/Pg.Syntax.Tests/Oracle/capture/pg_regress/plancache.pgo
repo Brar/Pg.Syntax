@@ -1,0 +1,498 @@
+#pgo v1 source=capture:pg_regress/plancache
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@68493f051207c338 sql 55 top:1
+CREATE TEMP TABLE pcachetest AS SELECT * FROM int8_tbl;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|54
+~lex ed0d98c5f6405571
+@ba378c92cb86fa6d sql 45 top:2
+PREPARE prepstmt AS SELECT * FROM pcachetest;
+=ok
+~by pg
+~stmts PREPARE|0|44
+~lex 0e1374bda4e28d72
+@13c97373c68674c3 sql 17 top:3
+EXECUTE prepstmt;
+=ok
+~by pg
+~stmts EXECUTE|0|16
+~lex 780a4c53f00a434f
+@78419d675b14cd63 sql 68 top:4
+PREPARE prepstmt2(bigint) AS SELECT * FROM pcachetest WHERE q1 = $1;
+=ok
+~by pg
+~stmts PREPARE|0|67
+~lex 0ed3b0cbc39b1412
+@8764e0246ff72357 sql 23 top:5
+EXECUTE prepstmt2(123);
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex 99ad0eb2e958476f
+@499663be59d43aa8 sql 22 top:6
+DROP TABLE pcachetest;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex d56f99a349cb8100
+@e1bf06c0e47e66ee sql 66 top:9
+CREATE TEMP TABLE pcachetest AS SELECT * FROM int8_tbl ORDER BY 2;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|65
+~lex 94ff65450581d8d5
+@96b8d0216daedd7d sql 44 top:12
+ALTER TABLE pcachetest ADD COLUMN q3 bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex bb86dd1b04ff4518
+@9b483b892dfe4ec1 sql 38 top:15
+ALTER TABLE pcachetest DROP COLUMN q3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|37
+~lex 1a41d92c0cddf325
+@f02a0450b4882df1 sql 58 top:18
+CREATE TEMP VIEW pcacheview AS
+  SELECT * FROM pcachetest;
+=ok
+~by pg
+~stmts CREATE VIEW|0|57
+~lex 736b54a423ed5dfa
+@17a8be5edf2bb7f0 sql 42 top:19
+PREPARE vprep AS SELECT * FROM pcacheview;
+=ok
+~by pg
+~stmts PREPARE|0|41
+~lex 4a5a7f6c79885ab4
+@6e01a9a3c6b49b61 sql 14 top:20
+EXECUTE vprep;
+=ok
+~by pg
+~stmts EXECUTE|0|13
+~lex c312c9820adae94b
+@2e9ae07b12cf67be sql 82 top:21
+CREATE OR REPLACE TEMP VIEW pcacheview AS
+  SELECT q1, q2/2 AS q2 FROM pcachetest;
+=ok
+~by pg
+~stmts CREATE VIEW|0|81
+~lex ccecdda25fcf6cd8
+@b57a91fc9f0e16cc sql 309 top:23
+create function cache_test(int) returns int as $$
+declare total int;
+begin
+	create temp table t1(f1 int);
+	insert into t1 values($1);
+	insert into t1 values(11);
+	insert into t1 values(12);
+	insert into t1 values(13);
+	select sum(f1) into total from t1;
+	drop table t1;
+	return total;
+end
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|308
+~lex 6549e8725d9d99d8
+@e30353fd55c3f113 sql 28 nested:25
+create temp table t1(f1 int)
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 425af38d58b582ee
+@e1eae6f0cfdf67cf sql 25 nested:26
+insert into t1 values($1)
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex ea570b9c3be3fafd
+@36f4c3c33236568e sql 25 nested:27
+insert into t1 values(11)
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 4794c0d22e9bd0de
+@b36134f39dbbf8b6 sql 25 nested:28
+insert into t1 values(12)
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex d354e7df75a25317
+@75415ef7ca12ba70 sql 25 nested:29
+insert into t1 values(13)
+=ok
+~by pg
+~stmts INSERT|0|25
+~lex 7d83d0e5b28bccaa
+@dd45f07f5c4daa18 sql 33 nested:30
+select sum(f1)            from t1
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 66896d8acafdeea7
+@24e478e79eda5efb sql 13 nested:31
+drop table t1
+=ok
+~by pg
+~stmts DROP TABLE|0|13
+~lex 2d5d562383ce1760
+@f095beaa611c1692 sql 21 top:32
+select cache_test(1);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 0c0c81a95a17c6e3
+@d31e5432b2609f9b sql 21 top:40
+select cache_test(2);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 47051fcd035a8b88
+@553b84982ebfff27 sql 21 top:41
+select cache_test(3);
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 44601696a8c3c3fd
+@621c2fb3ccf13765 sql 42 top:42
+create temp view v1 as
+  select 2+2 as f1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|41
+~lex 33538f41b18bb676
+@fb826eecbe6f2a3f sql 98 top:43
+create function cache_test_2() returns int as $$
+begin
+	return f1 from v1;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex a5f1cfa887252c3b
+@75488caaf0b450f7 expr 10 nested:44
+f1 from v1
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex 7f003bd4d407c8a3
+@e68edfe43dfe5685 sql 22 top:45
+select cache_test_2();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 9f385a9ff33622ad
+@d6f38174b2beebbc sql 55 top:47
+create or replace temp view v1 as
+  select 2+2+4 as f1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex 639250f6291a0d4c
+@4510cba31ec91c0e sql 88 top:49
+create or replace temp view v1 as
+  select 2+2+4+(select max(unique1) from tenk1) as f1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|87
+~lex 1af60e720f2918b4
+@c99f6b6aa51ff862 sql 45 top:51
+create schema s1
+  create table abc (f1 int);
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|44
+~lex 18a587da97cbfcbb
+@fc4145408d81e18a sql 45 top:52
+create schema s2
+  create table abc (f1 int);
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|44
+~lex c2d1325e2780fc19
+@27abb51280cc609d sql 31 top:53
+insert into s1.abc values(123);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex 47941c5bc963ea2d
+@3039419ae8fc4c11 sql 31 top:54
+insert into s2.abc values(456);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex a991ed37b1a02566
+@a84f0317405b6fa4 sql 21 top:55
+set search_path = s1;
+=ok
+~by pg
+~stmts SET|0|20
+~lex 0c6d302787d6da7c
+@d7afcc653453dcd8 sql 33 top:56
+prepare p1 as select f1 from abc;
+=ok
+~by pg
+~stmts PREPARE|0|32
+~lex 69913fad46ead110
+@8e1d105a2a42be80 sql 11 top:57
+execute p1;
+=ok
+~by pg
+~stmts EXECUTE|0|10
+~lex 6cd1f8b2e6e1325a
+@5a25b9d42b7080a2 sql 21 top:58
+set search_path = s2;
+=ok
+~by pg
+~stmts SET|0|20
+~lex d8f320d1c0a85195
+@84d67248c7b6e088 sql 19 top:59
+select f1 from abc;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 3a68f0fe66479c8b
+@268c7a2133d5a263 sql 40 top:61
+alter table s1.abc add column f2 float8;
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex 2b29fb6976fd3526
+@0093e2b0b260eb90 sql 23 top:63
+drop schema s1 cascade;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|22
+~lex 7cbc473c1b141828
+@e84cfe132b174c15 sql 23 top:64
+drop schema s2 cascade;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|22
+~lex 15096dc19b13bd63
+@eb1d38f6ab826752 sql 25 top:66
+create temp sequence seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|24
+~lex ae7281f403b6dcf1
+@5781ff92fa7fb5ef sql 36 top:67
+prepare p2 as select nextval('seq');
+=ok
+~by pg
+~stmts PREPARE|0|35
+~lex 6be3cd1d56b91385
+@a93116c364d2c02d sql 11 top:68
+execute p2;
+=ok
+~by pg
+~stmts EXECUTE|0|10
+~lex de073845dd8a6242
+@238182a3c81dc319 sql 18 top:69
+drop sequence seq;
+=ok
+~by pg
+~stmts DROP SEQUENCE|0|17
+~lex 355f6e1d9d9faead
+@e2c42719cff78f97 sql 327 top:72
+create function cachebug() returns void as $$
+declare r int;
+begin
+  drop table if exists temptable cascade;
+  create temp table temptable as select * from generate_series(1,3) as f1;
+  create temp view vv as select * from temptable;
+  for r in select * from vv loop
+    raise notice '%', r;
+  end loop;
+end$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|326
+~lex 49fb261754c30068
+@e6089102114b4c0d sql 38 nested:74
+drop table if exists temptable cascade
+=ok
+~by pg
+~stmts DROP TABLE|0|38
+~lex 2e5e08de89f73108
+@f951886db1cd74f6 sql 71 nested:75
+create temp table temptable as select * from generate_series(1,3) as f1
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|71
+~lex 5ad288aa6b110bfc
+@b9ff7b33d3c4bf29 sql 46 nested:76
+create temp view vv as select * from temptable
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex b56b0d6c398b464c
+@99e4b5b9e7d375f9 sql 16 nested:77
+select * from vv
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex c80c4d13734e2528
+@fdc844f57663fc1a sql 18 top:79
+select cachebug();
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 0505609ae485a9f1
+@2ca6346bf8f705dd sql 57 top:86
+create table pc_list_parted (a int) partition by list(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 75b19cae3fcab31d
+@521bcd8b497985f5 sql 80 top:87
+create table pc_list_part_null partition of pc_list_parted for values in (null);
+=ok
+~by pg
+~stmts CREATE TABLE|0|79
+~lex 3b01753e354cc926
+@45b04fc24c65fd02 sql 74 top:88
+create table pc_list_part_1 partition of pc_list_parted for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 463a207e56bb6828
+@b68aee50ee71140b sql 66 top:89
+create table pc_list_part_def partition of pc_list_parted default;
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 3718a43735cedb28
+@190f8c41088c0245 sql 74 top:90
+prepare pstmt_def_insert (int) as insert into pc_list_part_def values($1);
+=ok
+~by pg
+~stmts PREPARE|0|73
+~lex 59f455d02bfc5354
+@432ee582c1d137fd sql 31 top:91
+execute pstmt_def_insert(null);
+=ok
+~by pg
+~stmts EXECUTE|0|30
+~lex 2073088d6ee53032
+@6c4517f02cecc18c sql 28 top:92
+execute pstmt_def_insert(1);
+=ok
+~by pg
+~stmts EXECUTE|0|27
+~lex 8cb712186b0f0460
+@b40aa47910bb7681 sql 74 top:93
+create table pc_list_part_2 partition of pc_list_parted for values in (2);
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex c628d8afdfdfaf01
+@059d5e4241e6dd57 sql 28 top:94
+execute pstmt_def_insert(2);
+=ok
+~by pg
+~stmts EXECUTE|0|27
+~lex 5cd08dbc0846b7d1
+@0a4a196e1c4dd519 sql 62 top:95
+alter table pc_list_parted detach partition pc_list_part_null;
+=ok
+~by pg
+~stmts ALTER TABLE|0|61
+~lex acdd6c4c52f22081
+@68ec7c8ed31d58e2 sql 26 top:97
+drop table pc_list_part_1;
+=ok
+~by pg
+~stmts DROP TABLE|0|25
+~lex e94f855c989a17ad
+@873822a6d5b0549f sql 45 top:99
+drop table pc_list_parted, pc_list_part_null;
+=ok
+~by pg
+~stmts DROP TABLE|0|44
+~lex 7027d8573567c467
+@970f5a54b31bf060 sql 28 top:100
+deallocate pstmt_def_insert;
+=ok
+~by pg
+~stmts DEALLOCATE|0|27
+~lex 3b72f2cf169e9adb
+@9095ea9dee86362b sql 65 top:101
+create table test_mode (a int) with (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 9fa0ca3b8a757012
+@e1291e3245f29de0 sql 79 top:102
+insert into test_mode select 1 from generate_series(1,1000) union all select 2;
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 9afa8cb7bc2b3aac
+@20531dfb74bbd062 sql 18 top:103
+analyze test_mode;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 53b14e1287e9e0e1
+@40651ed1d799a39b sql 30 top:104
+create index on test_mode (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|29
+~lex cdecc81ade141621
+@1db81b3da312896d sql 74 top:105
+prepare test_mode_pp (int) as select count(*) from test_mode where a = $1;
+=ok
+~by pg
+~stmts PREPARE|0|73
+~lex 08e77565798fe568
+@4d08042be0fe5217 sql 100 top:106
+select name, generic_plans, custom_plans from pg_prepared_statements
+  where  name = 'test_mode_pp';
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 93cc774d604bfad6
+@68db459d63ec86a1 sql 28 top:107
+set plan_cache_mode to auto;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 24346d49cd7f06ea
+@eb18564dad9d3867 sql 44 top:108
+explain (costs off) execute test_mode_pp(2);
+=ok
+~by pg
+~stmts EXPLAIN|0|43
+~lex 8165bf33f3df44b7
+@e905ba99747d190d sql 42 top:110
+set plan_cache_mode to force_generic_plan;
+=ok
+~by pg
+~stmts SET|0|41
+~lex e932ce19ec3ada20
+@ee9215475fe02116 sql 24 top:114
+execute test_mode_pp(1);
+=ok
+~by pg
+~stmts EXECUTE|0|23
+~lex cfe92110183124a8
+@1027f05b21337f7c sql 41 top:122
+set plan_cache_mode to force_custom_plan;
+=ok
+~by pg
+~stmts SET|0|40
+~lex 5921a1b132cc76d1
+@7a686f57e9e58cda sql 21 top:125
+drop table test_mode;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 35269de3f1592b1f

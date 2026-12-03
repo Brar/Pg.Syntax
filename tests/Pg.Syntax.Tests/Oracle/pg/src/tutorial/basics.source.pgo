@@ -1,0 +1,208 @@
+#pgo v1 source=pg:src/tutorial/basics.source
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@56af5ba2f5ded6ed sql 159 basics.source:18
+CREATE TABLE weather (
+	city		varchar(80),
+	temp_lo		int,		-- low temperature
+	temp_hi		int,		-- high temperature
+	prcp		real,		-- precipitation
+	date		date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|158
+~lex cd49bcdb7e23ae45
+@54066e61f63b29bd sql 60 basics.source:26
+CREATE TABLE cities (
+	name		varchar(80),
+	location	point
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 2c191b92a14c70b2
+@bf256f89c43cba67 sql 77 basics.source:41
+INSERT INTO weather
+    VALUES ('San Francisco', 46, 50, 0.25, '1994-11-27');
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 67fd40461905693e
+@1b1cf6a5a8339358 sql 66 basics.source:44
+INSERT INTO cities
+    VALUES ('San Francisco', '(-194.0, 53.0)');
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 9eee494125b45d70
+@56ab2ea83ea260b8 sql 113 basics.source:51
+INSERT INTO weather (city, temp_lo, temp_hi, prcp, date)
+    VALUES ('San Francisco', 43, 57, 0.0, '1994-11-29');
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 2b76a74a2707ff44
+@02173590a5e39265 sql 96 basics.source:54
+INSERT INTO weather (date, city, temp_hi, temp_lo)
+    VALUES ('1994-11-29', 'Hayward', 54, 37);
+=ok
+~by pg
+~stmts INSERT|0|95
+~lex 843044701715ad6e
+@428de07fd739799b sql 22 basics.source:66
+SELECT * FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 1fc69eed1f4279f9
+@9add089d7d7cc963 sql 64 basics.source:71
+SELECT city, (temp_hi+temp_lo)/2 AS temp_avg, date FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex c42b3c3da88de164
+@35d7e00d9130f2b6 sql 82 basics.source:77
+SELECT *
+    FROM weather
+    WHERE city = 'San Francisco'
+        AND prcp > 0.0;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 045878faee765c0c
+@24244fb89af37327 sql 49 basics.source:84
+SELECT * FROM weather
+    ORDER BY city, temp_lo;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 23375f9f7a9144ee
+@76c50509ae911504 sql 56 basics.source:91
+SELECT DISTINCT city
+    FROM weather
+    ORDER BY city;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 54bb16a90f01dc77
+@23e50ce38102729f sql 49 basics.source:105
+SELECT * FROM weather JOIN cities ON city = name;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex a7ee35bb358e8e02
+@a61fdfaa73c3e842 sql 96 basics.source:109
+SELECT city, temp_lo, temp_hi, prcp, date, location
+    FROM weather JOIN cities ON city = name;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 05769addc8f7d2c5
+@ae82e0057ff0263a sql 165 basics.source:116
+SELECT weather.city, weather.temp_lo, weather.temp_hi,
+       weather.prcp, weather.date, cities.location
+    FROM weather JOIN cities ON weather.city = cities.name;
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex db6ee147c0f31308
+@56b3971a5336696a sql 56 basics.source:122
+SELECT *
+    FROM weather, cities
+    WHERE city = name;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 79a7e4bf2dc2ace2
+@43132a55b584ce23 sql 79 basics.source:128
+SELECT *
+    FROM weather LEFT OUTER JOIN cities ON weather.city = cities.name;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 876c92f0c34bc2b9
+@42b9fce6339b959d sql 200 basics.source:134
+SELECT w1.city, w1.temp_lo AS low, w1.temp_hi AS high,
+       w2.city, w2.temp_lo AS low, w2.temp_hi AS high
+FROM weather w1 JOIN weather w2
+    ON w1.temp_lo < w2.temp_lo AND w1.temp_hi > w2.temp_hi;
+=ok
+~by pg
+~stmts SELECT|0|199
+~lex d5e67305239b9778
+@4fed2f272a297a6b sql 37 basics.source:144
+SELECT max(temp_lo)
+    FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 14723e24fa0f3f3a
+@9e66ed47de13fdd1 sql 80 basics.source:147
+SELECT city FROM weather
+    WHERE temp_lo = (SELECT max(temp_lo) FROM weather);
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex ec0cd6ae8b86c52a
+@b6dd74330e75a8d7 sql 71 basics.source:151
+SELECT city, count(*), max(temp_lo)
+    FROM weather
+    GROUP BY city;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 4fd096ccad4d39d4
+@01d3cca996e4d41f sql 100 basics.source:156
+SELECT city, count(*), max(temp_lo)
+    FROM weather
+    GROUP BY city
+    HAVING max(temp_lo) < 40;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex e3f7ef6f37fd6118
+@7e20792e708da8bb sql 96 basics.source:162
+SELECT city, count(*), max(temp_lo)
+    FROM weather
+    WHERE city LIKE 'S%'
+    GROUP BY city;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex dcca4d38b504ff83
+@22ee52c33f3b8a33 sql 99 basics.source:168
+SELECT city, count(*) FILTER (WHERE temp_lo < 45), max(temp_lo)
+    FROM weather
+    GROUP BY city;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex bdbdcd5a1cd6d331
+@c3d73d9df24ce0d7 sql 99 basics.source:181
+UPDATE weather
+    SET temp_hi = temp_hi - 2,  temp_lo = temp_lo - 2
+    WHERE date > '1994-11-28';
+=ok
+~by pg
+~stmts UPDATE|0|98
+~lex 93fc9be0bb157449
+@0d5b4a95a9d3d5e1 sql 43 basics.source:196
+DELETE FROM weather WHERE city = 'Hayward';
+=ok
+~by pg
+~stmts DELETE|0|42
+~lex faf1d60e7d713bbd
+@b4028cde3574cb9a sql 20 basics.source:204
+DELETE FROM weather;
+=ok
+~by pg
+~stmts DELETE|0|19
+~lex 352bdfbf65c9fcbf
+@00f0c7e6a853bdbb sql 27 basics.source:215
+DROP TABLE weather, cities;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 49ce9e5b42d34e35

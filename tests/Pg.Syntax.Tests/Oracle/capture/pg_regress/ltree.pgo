@@ -1,0 +1,2113 @@
+#pgo v1 source=capture:pg_regress/ltree
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@94e36cb9523eb6df sql 23 top:1
+CREATE EXTENSION ltree;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|22
+~lex 09afa0accec82327
+@e3301cfc53af0c9f sql 5127 nested:3
+/* contrib/ltree/ltree--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION ltree_recv(internal)
+RETURNS ltree
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION ltree_send(ltree)
+RETURNS bytea
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER TYPE ltree SET ( RECEIVE = ltree_recv, SEND = ltree_send );
+
+CREATE FUNCTION lquery_recv(internal)
+RETURNS lquery
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION lquery_send(lquery)
+RETURNS bytea
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER TYPE lquery SET ( RECEIVE = lquery_recv, SEND = lquery_send );
+
+CREATE FUNCTION ltxtq_recv(internal)
+RETURNS ltxtquery
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION ltxtq_send(ltxtquery)
+RETURNS bytea
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+ALTER TYPE ltxtquery SET ( RECEIVE = ltxtq_recv, SEND = ltxtq_send );
+
+
+CREATE FUNCTION ltree_gist_options(internal)
+RETURNS void
+AS '$libdir/ltree', 'ltree_gist_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION _ltree_gist_options(internal)
+RETURNS void
+AS '$libdir/ltree', '_ltree_gist_options'
+LANGUAGE C IMMUTABLE PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY gist_ltree_ops USING gist
+ADD FUNCTION 10 (ltree) ltree_gist_options (internal);
+
+ALTER OPERATOR FAMILY gist__ltree_ops USING gist
+ADD FUNCTION 10 (_ltree) _ltree_gist_options (internal);
+
+ALTER OPERATOR < (ltree, ltree)
+  SET (RESTRICT = scalarltsel, JOIN = scalarltjoinsel);
+ALTER OPERATOR <= (ltree, ltree)
+  SET (RESTRICT = scalarlesel, JOIN = scalarlejoinsel);
+ALTER OPERATOR >= (ltree, ltree)
+  SET (RESTRICT = scalargesel, JOIN = scalargejoinsel);
+ALTER OPERATOR > (ltree, ltree)
+  SET (RESTRICT = scalargtsel, JOIN = scalargtjoinsel);
+
+ALTER OPERATOR @> (ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@> (ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <@ (ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^<@ (ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ~ (ltree, lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ~ (lquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^~ (ltree, lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^~ (lquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ? (ltree, _lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ? (_lquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^? (ltree, _lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^? (_lquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @ (ltree, ltxtquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @ (ltxtquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@ (ltree, ltxtquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@ (ltxtquery, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @> (_ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <@ (ltree, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR <@ (_ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @> (ltree, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ~ (_ltree, lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ~ (lquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ? (_ltree, _lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ? (_lquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @ (_ltree, ltxtquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR @ (ltxtquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@> (_ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^<@ (ltree, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^<@ (_ltree, ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@> (ltree, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^~ (_ltree, lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^~ (lquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^? (_ltree, _lquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^? (_lquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@ (_ltree, ltxtquery)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+ALTER OPERATOR ^@ (ltxtquery, _ltree)
+  SET (RESTRICT = matchingsel, JOIN = matchingjoinsel);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|117|228;CREATE FUNCTION|231|339;ALTER TYPE|342|406;CREATE FUNCTION|409|522;CREATE FUNCTION|525|635;ALTER TYPE|638|705;CREATE FUNCTION|708|823;CREATE FUNCTION|826|938;ALTER TYPE|941|1009;CREATE FUNCTION|1013|1146;CREATE FUNCTION|1149|1284;ALTER OPERATOR FAMILY|1287|1388;ALTER OPERATOR FAMILY|1391|1495;ALTER OPERATOR|1498|1584;ALTER OPERATOR|1586|1673;ALTER OPERATOR|1675|1762;ALTER OPERATOR|1764|1850;ALTER OPERATOR|1853|1940;ALTER OPERATOR|1942|2030;ALTER OPERATOR|2032|2119;ALTER OPERATOR|2121|2209;ALTER OPERATOR|2211|2298;ALTER OPERATOR|2300|2387;ALTER OPERATOR|2389|2477;ALTER OPERATOR|2479|2567;ALTER OPERATOR|2569|2657;ALTER OPERATOR|2659|2747;ALTER OPERATOR|2749|2838;ALTER OPERATOR|2840|2929;ALTER OPERATOR|2931|3021;ALTER OPERATOR|3023|3113;ALTER OPERATOR|3115|3206;ALTER OPERATOR|3208|3299;ALTER OPERATOR|3301|3389;ALTER OPERATOR|3391|3479;ALTER OPERATOR|3481|3569;ALTER OPERATOR|3571|3659;ALTER OPERATOR|3661|3749;ALTER OPERATOR|3751|3839;ALTER OPERATOR|3841|3930;ALTER OPERATOR|3932|4021;ALTER OPERATOR|4023|4114;ALTER OPERATOR|4116|4207;ALTER OPERATOR|4209|4298;ALTER OPERATOR|4300|4389;ALTER OPERATOR|4391|4480;ALTER OPERATOR|4482|4571;ALTER OPERATOR|4573|4662;ALTER OPERATOR|4664|4753;ALTER OPERATOR|4755|4845;ALTER OPERATOR|4847|4937;ALTER OPERATOR|4939|5031;ALTER OPERATOR|5033|5125
+~lex 5b4f93f921037edc
+@142cd96ab244693c sql 574 nested:4
+/* contrib/ltree/ltree--1.2--1.3.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+
+
+CREATE FUNCTION hash_ltree(ltree)
+RETURNS integer
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE FUNCTION hash_ltree_extended(ltree, bigint)
+RETURNS bigint
+AS '$libdir/ltree'
+LANGUAGE C STRICT IMMUTABLE PARALLEL SAFE;
+
+CREATE OPERATOR CLASS hash_ltree_ops
+DEFAULT FOR TYPE ltree USING hash
+AS
+	OPERATOR	1	= ,
+	FUNCTION	1	hash_ltree(ltree),
+	FUNCTION	2	hash_ltree_extended(ltree, bigint);
+
+ALTER OPERATOR =(ltree, ltree) SET (HASHES);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|117|227;CREATE FUNCTION|230|356;CREATE OPERATOR CLASS|359|526;ALTER OPERATOR|529|572
+~lex be408632beb21cf4
+@be59118071884001 sql 17 top:6
+SELECT ''::ltree;
+=ok
+~by pg
+~stmts SELECT|0|16
+~lex 8cd05ffe0da4f683
+@170c79d41a1139a2 sql 18 top:7
+SELECT '1'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex ecfdc782fa4ccd3f
+@e02e7d42958bf847 sql 20 top:8
+SELECT '1.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex bbed9ed64daedfe4
+@363942551df6cdd3 sql 23 top:9
+SELECT '1.2.-3'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 42b5e2d6e292418b
+@d9b747f58ce98b21 sql 23 top:10
+SELECT '1.2._3'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 3831b5cae44d9c4c
+@1edc9ffaa92bb468 sql 21 top:11
+SELECT '.2.3'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 2e611de8fa7fccb1
+@16ef8b050b739830 sql 21 top:12
+SELECT '1..3'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 63e8a636988fce41
+@021447bf805f8c23 sql 21 top:13
+SELECT '1.2.'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 787779c95bedfdaf
+@af63f444400279e4 sql 32 top:14
+SELECT repeat('x', 1000)::ltree;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 5a4459987e91bfbc
+@f58597f0b52e90cd sql 36 top:15
+SELECT repeat('x', 1000 + 1)::ltree;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 69d15934242477f8
+@6b32b9e6732cbcfa sql 34 top:16
+SELECT ltree2text('1.2.3.34.sdf');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 455b8118089d9e6c
+@aaf1f63ee58330db sql 34 top:17
+SELECT text2ltree('1.2.3.34.sdf');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 5d04566d3dc2d2e9
+@560d4720b2356fb7 sql 41 top:18
+SELECT subltree('Top.Child1.Child2',1,2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ea6004b450cf4bbe
+@2c554039c5a33c41 sql 40 top:19
+SELECT subpath('Top.Child1.Child2',1,2);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 2107b29980c4b7ed
+@aca45b69a9711a2c sql 41 top:20
+SELECT subpath('Top.Child1.Child2',-1,1);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex bdb39e95eb6c8d6e
+@a2db779dce1d08bc sql 41 top:21
+SELECT subpath('Top.Child1.Child2',0,-2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 7607f606d5791a5c
+@ed66b6cfddec05cb sql 41 top:22
+SELECT subpath('Top.Child1.Child2',0,-1);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 9a6b7aace56d92cf
+@7a918a7180720abc sql 40 top:23
+SELECT subpath('Top.Child1.Child2',0,0);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 1549e25288cf1a2c
+@aba9702794e4934a sql 40 top:24
+SELECT subpath('Top.Child1.Child2',1,0);
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8d987d3751e79aa4
+@6b2e8e599d7f7dd9 sql 38 top:25
+SELECT subpath('Top.Child1.Child2',0);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 61b0e2c78a5cc2b5
+@984dc1e649da4aa6 sql 38 top:26
+SELECT subpath('Top.Child1.Child2',1);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 858fda35b2f9b7ae
+@b8a2a6b8fc8b9b8b sql 39 top:27
+SELECT subpath('Top.Child1.Child2',-4);
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 4b7d1a92a328d819
+@9d5b84b4c5bf5a0f sql 34 top:28
+SELECT index('1.2.3.4.5.6','1.2');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex f951a1ce84f8d3cd
+@934f7b10e8b721ca sql 36 top:29
+SELECT index('a.1.2.3.4.5.6','1.2');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6bdcc5fd90f7da74
+@c434380f2cc41ab9 sql 38 top:30
+SELECT index('a.1.2.3.4.5.6','1.2.3');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 45f660529b3017e8
+@e1e8f83b44a577db sql 40 top:31
+SELECT index('a.1.2.3.4.5.6','1.2.3.j');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 052448ec0d90b875
+@86a7c37468987028 sql 54 top:32
+SELECT index('a.1.2.3.4.5.6','1.2.3.j.4.5.5.5.5.5.5');
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f89e913ad65ce3ac
+@97f4c6c28b6dfd2c sql 34 top:34
+SELECT index('a.1.2.3.4.5.6','6');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex abcc2b2ebfe0cf70
+@194013ff3867c8da sql 36 top:35
+SELECT index('a.1.2.3.4.5.6','6.1');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex b71110e4f9c9737d
+@c946248a4204987b sql 36 top:36
+SELECT index('a.1.2.3.4.5.6','5.6');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 28b3339211dfecb4
+@947ea6812a848aa8 sql 38 top:37
+SELECT index('0.1.2.3.5.4.5.6','5.6');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 2d6c0ae3f2e73ca7
+@d3427a48ba011482 sql 48 top:38
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',3);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 66c4f7f62d7061ef
+@91c83deb7a627a00 sql 48 top:39
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',6);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 60d6b6d2f8da224f
+@64af7c885943314b sql 48 top:40
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',7);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 8a1628ab412c1a8f
+@aa7ff33b7e323d74 sql 49 top:41
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',-7);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b2900c174577da59
+@f80dcc1be4385a96 sql 49 top:42
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',-4);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 9a009b6e1655f237
+@213c8f0c3558109c sql 49 top:43
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',-3);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 357d5698f4bc8f67
+@38a6be2669e551d8 sql 49 top:44
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',-2);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex acaa947644322686
+@7e45a324eef280a0 sql 53 top:45
+SELECT index('0.1.2.3.5.4.5.6.8.5.6.8','5.6',-20000);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d0c415d311fb4411
+@a17396128e7a79a4 sql 52 top:46
+SELECT 'Top.Child1.Child2'::ltree || 'Child3'::text;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 40320c2cd82f32b7
+@7e6f7957fe06700b sql 53 top:47
+SELECT 'Top.Child1.Child2'::ltree || 'Child3'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 52f8cae194a69561
+@e14bcc1f63314d1f sql 52 top:48
+SELECT 'Top_0'::ltree || 'Top.Child1.Child2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e1721927253355ba
+@42744e7cb6f7854b sql 47 top:49
+SELECT 'Top.Child1.Child2'::ltree || ''::ltree;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex dab98cbde0eff807
+@b4a71850ee353d7f sql 47 top:50
+SELECT ''::ltree || 'Top.Child1.Child2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex ceab3b7d191dac80
+@90f29f42749ed3cd sql 46 top:51
+SELECT lca('{la.2.3,1.2.3.4.5.6,""}') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex d423894aec7b3ab3
+@da4326edcfece148 sql 43 top:52
+SELECT lca('{la.2.3,1.2.3.4.5.6}') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 86445e3d44c0d85c
+@0dadff727b6ac311 sql 37 top:53
+SELECT lca('{1.la.2.3,1.2.3.4.5.6}');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 588e3a6044296d33
+@c0b63c0c6e887ff7 sql 34 top:54
+SELECT lca('{1.2.3,1.2.3.4.5.6}');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 7a3aa5f8e793fc2c
+@7211a67470ba3e9a sql 22 top:55
+SELECT lca('{1.2.3}');
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex c3d676fc34dce6e3
+@e8253fc2cc123811 sql 38 top:56
+SELECT lca('{1}'), lca('{1}') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 18dd8220f06e1399
+@f1c919fdd613ba00 sql 25 top:57
+SELECT lca('{}') IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex bbf69e87bcb57be7
+@b7ec30247e339252 sql 37 top:58
+SELECT lca('1.la.2.3','1.2.3.4.5.6');
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex b6851df52faee793
+@d7ec64c2d82ce82f sql 34 top:59
+SELECT lca('1.2.3','1.2.3.4.5.6');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex d3c7fa46a647d34c
+@bfdae72b62ba846e sql 36 top:60
+SELECT lca('1.2.2.3','1.2.3.4.5.6');
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 6f34c00561ebbb74
+@dd445475749ca93e sql 39 top:61
+SELECT lca('1.2.2.3','1.2.3.4.5.6','');
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 4c9808755520b487
+@716faaf66e82d004 sql 40 top:62
+SELECT lca('1.2.2.3','1.2.3.4.5.6','2');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex f932b820993b5540
+@800dddbd1e952adb sql 40 top:63
+SELECT lca('1.2.2.3','1.2.3.4.5.6','1');
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 1819bab5daf86e89
+@390d7a602d13bc13 sql 19 top:64
+SELECT '1'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|18
+~lex 9fc145f29f8c89bd
+@2496e9c355842ff7 sql 23 top:65
+SELECT '4|3|2'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 4e4582e3a89c5bd5
+@73de72735bbb4e10 sql 21 top:66
+SELECT '1.2'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex d1b80a709bcf1aae
+@36281757735cb3b8 sql 25 top:67
+SELECT '1.4|3|2'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 107ffaca0d281420
+@e54a839ff35c0d10 sql 21 top:68
+SELECT '1.0'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex ca1b2b08a683fb29
+@d8dbdc61efdbb668 sql 25 top:69
+SELECT '4|3|2.0'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 94630f3876ec9d02
+@0989318db2a1bda5 sql 23 top:70
+SELECT '1.2.0'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c3342d9e3ddc0112
+@b20be9e750bff93a sql 27 top:71
+SELECT '1.4|3|2.0'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 222f9f4983b772b0
+@778ca0698624f5f5 sql 21 top:72
+SELECT '1.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 2b6c2dfc54451e77
+@72cce0e9f8501576 sql 25 top:73
+SELECT '4|3|2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex b84a2267f08b331c
+@5b1838dcb4685894 sql 23 top:74
+SELECT '1.2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c47a78cf1252c04e
+@1b53d6698b66c249 sql 27 top:75
+SELECT '1.4|3|2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex c711d2a5c24118d4
+@98b82a0c6ef62624 sql 23 top:76
+SELECT '*.1.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c4e0bf86c759a7d3
+@4142c2304d76e0fa sql 27 top:77
+SELECT '*.4|3|2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 826bc8e13929a16b
+@848ae34156b9810a sql 25 top:78
+SELECT '*.1.2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex e07be5f82977a1fb
+@216a351ea164cdda sql 29 top:79
+SELECT '*.1.4|3|2.*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex a25bfa9d02f3ddc0
+@1553c8fd12f9b97e sql 27 top:80
+SELECT '1.*.4|3|2'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 28198cf85621dec1
+@ee6d1b291e93e74e sql 29 top:81
+SELECT '1.*.4|3|2.0'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 04a1b4b9d0ff0305
+@9907e435fbd3a70e sql 34 top:82
+SELECT '1.*.4|3|2.*{1,4}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 20eb4dba3dc1a665
+@ad68d23b4beea465 sql 33 top:83
+SELECT '1.*.4|3|2.*{,4}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 8184c43def571fbf
+@af118e78b68ec206 sql 33 top:84
+SELECT '1.*.4|3|2.*{1,}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex bdddd1607307189a
+@f318b54ab3e8fefc sql 32 top:85
+SELECT '1.*.4|3|2.*{1}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex cfe1ff8cad0246b0
+@41bfe1d674467e5b sql 52 top:86
+SELECT 'foo.bar{,}.!a*|b{1,}.c{,44}.d{3,4}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex f4f4a32a439ecda6
+@bc3f741104526d09 sql 25 top:87
+SELECT 'foo*@@*'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex dfa9b7a8f11ef8ec
+@0b6ae1bd4f81ecb0 sql 30 top:88
+SELECT 'qwerty%@*.tu'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 5f820ff74c35fbb6
+@9091e802d3d9e8e4 sql 22 top:89
+SELECT '.2.3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 60304afa61f3c70c
+@6a436c09deb3b9be sql 22 top:90
+SELECT '1..3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 6db5270854657b1d
+@6c474a0a6ed7a727 sql 22 top:91
+SELECT '1.2.'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 9033d01dc2b3df6d
+@87e574da9e6a1b65 sql 23 top:92
+SELECT '@.2.3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex d71df505080bc665
+@f9fafec10f4b5d33 sql 23 top:93
+SELECT '1.@.3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 4ce2f7805365adb8
+@b5efac8b78254a88 sql 23 top:94
+SELECT '1.2.@'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 154751b5653da824
+@b4f194b9d5da95e9 sql 23 top:95
+SELECT '!.2.3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 11c8659ce9b0c18a
+@e149ac920c04b1b8 sql 23 top:96
+SELECT '1.!.3'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0da3e79d4f8af088
+@5ed63e91d5b854e1 sql 23 top:97
+SELECT '1.2.!'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c3587169f539b9b7
+@c5298489a7a523b9 sql 27 top:98
+SELECT '1.2.3|@.4'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex b82d5985dfdcf3ef
+@85ddcadde87f8be0 sql 45 top:99
+SELECT (repeat('x', 1000) || '*@@*')::lquery;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 95605e188012863f
+@e9eac48e34bd073f sql 49 top:100
+SELECT (repeat('x', 1000 + 1) || '*@@*')::lquery;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 031739ec787359f6
+@0a98f39dab13a7be sql 42 top:101
+SELECT ('!' || repeat('x', 1000))::lquery;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 28f8d023ca0cb058
+@60468c50c62a995f sql 46 top:102
+SELECT ('!' || repeat('x', 1000 + 1))::lquery;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 0720a250ae8b86a5
+@033a69d094bfb6cb sql 25 top:103
+SELECT nlevel('1.2.3.4');
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 75d6d23be6f7e2e7
+@024f95464f837ee4 sql 51 top:104
+SELECT nlevel(('1' || repeat('.1', 65534))::ltree);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 2546c307761e0430
+@399fa0304d348cbf sql 51 top:105
+SELECT nlevel(('1' || repeat('.1', 65535))::ltree);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 40807b1e3ea20ec2
+@9d894a055323666f sql 58 top:106
+SELECT nlevel(('1' || repeat('.1', 65534))::ltree || '1');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex cf038a5f59273ed2
+@be270020360c5389 sql 52 top:107
+SELECT ('1' || repeat('.1', 65534))::lquery IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 7e3e2a3b9b689ad8
+@e45f4e62574ad825 sql 52 top:108
+SELECT ('1' || repeat('.1', 65535))::lquery IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 42cb66fc6579c767
+@014f25591a5a49df sql 26 top:109
+SELECT '*{65535}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex f12988c5e3d76d38
+@644327ca8304edbe sql 26 top:110
+SELECT '*{65536}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0f06acbb75a92d9a
+@fea301fa1e28ab63 sql 27 top:111
+SELECT '*{,65534}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex ea6fc5d5c1f3c1fc
+@64a63f3ca224ac06 sql 27 top:112
+SELECT '*{,65535}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex cbc528dbc213894e
+@e7d2002d08fa19f5 sql 27 top:113
+SELECT '*{,65536}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex cd35fb62ab386ad1
+@34a45e8908409a4d sql 24 top:114
+SELECT '*{4,3}'::lquery;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 0f565126a1cd7894
+@ca9997b7dce3b5bd sql 36 top:115
+SELECT '1.2'::ltree  < '2.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 66fe39c049ad6b21
+@224a3b4511e74499 sql 37 top:116
+SELECT '1.2'::ltree  <= '2.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 1d6f44eb8c9e753d
+@5c936617eab83e0c sql 36 top:117
+SELECT '2.2'::ltree  = '2.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex df737f11cf50320e
+@5636cc7b7d0ea5c9 sql 37 top:118
+SELECT '3.2'::ltree  >= '2.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex af5cfed05d2c6e80
+@a13a060b6b149223 sql 36 top:119
+SELECT '3.2'::ltree  > '2.2'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 4111621bc436d816
+@b79eeb13825707eb sql 42 top:120
+SELECT '1.2.3'::ltree @> '1.2.3.4'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex cdcb5b27611e3f8c
+@f99fa24526217309 sql 44 top:121
+SELECT '1.2.3.4'::ltree @> '1.2.3.4'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 4229a41ec5193945
+@b0043bad1e4b42c6 sql 46 top:122
+SELECT '1.2.3.4.5'::ltree @> '1.2.3.4'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 99bc6c773e820247
+@a412bd6c4a639b2f sql 42 top:123
+SELECT '1.3.3'::ltree @> '1.2.3.4'::ltree;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 03031a411e725bef
+@2d1670bf3194f93c sql 40 top:124
+SELECT 'a.b.c.d.e'::ltree ~ 'a.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex dc84085a0fd13f37
+@4a3e052344d2d5c2 sql 40 top:125
+SELECT 'a.b.c.d.e'::ltree ~ 'A.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8f593f111ebabd01
+@fac4442c54376277 sql 41 top:126
+SELECT 'a.b.c.d.e'::ltree ~ 'A@.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex e7602a4b2703f46b
+@3c3a902112d7ad31 sql 42 top:127
+SELECT 'aa.b.c.d.e'::ltree ~ 'A@.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex a1967da21a1fc2e2
+@68bfccf9001a575b sql 42 top:128
+SELECT 'aa.b.c.d.e'::ltree ~ 'A*.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 1d755c7377aec0ba
+@e18ce3ee2f3d970e sql 43 top:129
+SELECT 'aa.b.c.d.e'::ltree ~ 'A*@.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 5d1bb13fe8ab3812
+@f527e088b1702d62 sql 45 top:130
+SELECT 'aa.b.c.d.e'::ltree ~ 'A*@|g.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 90ff81efcd514897
+@7fe235a5724e2e36 sql 44 top:131
+SELECT 'g.b.c.d.e'::ltree ~ 'A*@|g.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 50e4afe88c913be5
+@971210829608d2ec sql 36 top:133
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*.e';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 8d3e0216aabff014
+@483f92b9707f68fe sql 39 top:134
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{3}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex d8b2738d99fed14b
+@83edc44fd6074c48 sql 39 top:135
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 919ed0f0ba204c17
+@4df90fb98666765c sql 39 top:136
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{4}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex cb9c3012dc161203
+@b22e67721d20f076 sql 40 top:137
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{,4}.e';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 2a894ea4689c179d
+@2d0f145b64806c48 sql 40 top:138
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,}.e';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 057b31fedaadf061
+@bf72703bf1a06a0c sql 41 top:139
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,4}.e';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex ab34aee1d3b77824
+@f696b69d8e003c8d sql 41 top:140
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,3}.e';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 641a922740057754
+@9dd29de1d368bb7c sql 39 top:141
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,3}';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 67c2d83cd59033df
+@fb5fba83a352b15c sql 39 top:142
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,4}';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 3be8734a0e966a31
+@28d37162f83797e6 sql 39 top:143
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2,5}';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 0429f119e51d7997
+@8d1c9e2830d940a3 sql 39 top:144
+SELECT 'a.b.c.d.e'::ltree ~ '*{2,3}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 16f80dda6b5e0e80
+@046c84faed00ba0c sql 39 top:145
+SELECT 'a.b.c.d.e'::ltree ~ '*{2,4}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 7ec5e20ed946d5ad
+@a4d9daa35aa9cca0 sql 39 top:146
+SELECT 'a.b.c.d.e'::ltree ~ '*{2,5}.e';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex dcca428d13458c90
+@3fd40bf7b1b11c21 sql 34 top:147
+SELECT 'a.b.c.d.e'::ltree ~ '*.e';
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex d023c81f800599cf
+@d44f4e0d9e16d7f2 sql 36 top:148
+SELECT 'a.b.c.d.e'::ltree ~ '*.e.*';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 33c0353a7d6d78b2
+@38ec301b4634319c sql 36 top:149
+SELECT 'a.b.c.d.e'::ltree ~ '*.d.*';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex 5e3c92a18616065a
+@269c06936411e4c9 sql 40 top:150
+SELECT 'a.b.c.d.e'::ltree ~ '*.a.*.d.*';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex a6a1ab44837ce6f9
+@fee777592b84242d sql 37 top:151
+SELECT 'a.b.c.d.e'::ltree ~ '*.!d.*';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 1756d3e6457852c2
+@085ceede0e36bb12 sql 35 top:152
+SELECT 'a.b.c.d.e'::ltree ~ '*.!d';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex a3ee01049d027ae0
+@d04595daa50b42ea sql 35 top:153
+SELECT 'a.b.c.d.e'::ltree ~ '!d.*';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0bfabdc5b3af01ad
+@82699d9f61e52017 sql 35 top:154
+SELECT 'a.b.c.d.e'::ltree ~ '!a.*';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 6a8c632fbaee0ece
+@4ec6bfc346fb4a07 sql 35 top:155
+SELECT 'a.b.c.d.e'::ltree ~ '*.!e';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 23c63d4fafdded91
+@1b02b07c71eea77a sql 37 top:156
+SELECT 'a.b.c.d.e'::ltree ~ '*.!e.*';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e0098cc1d3505a32
+@58207c9740daf836 sql 37 top:157
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*.!e';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e4743a0c823ca7e2
+@774201d60b822f3b sql 37 top:158
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*.!d';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 6053730203678d83
+@949baa39631a023f sql 39 top:159
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*.!d.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex a16787c36b7e8548
+@a8be25b25cf0ecdd sql 39 top:160
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*.!f.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 6e2efcf7b2165017
+@cdbc4bc73b381cb8 sql 41 top:161
+SELECT 'a.b.c.d.e'::ltree ~ '*.a.*.!f.*';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 89d86befb86024cb
+@94e01b4a1fab7367 sql 41 top:162
+SELECT 'a.b.c.d.e'::ltree ~ '*.a.*.!d.*';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex cbca4db00fb39635
+@4ba9589be40abecc sql 39 top:163
+SELECT 'a.b.c.d.e'::ltree ~ '*.a.!d.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 1711c58fca687fb9
+@738cacd930945e9c sql 37 top:164
+SELECT 'a.b.c.d.e'::ltree ~ '*.a.!d';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 2ff4b0d33862a562
+@49e1af854a4c3687 sql 37 top:165
+SELECT 'a.b.c.d.e'::ltree ~ 'a.!d.*';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 984e1143aa6fea49
+@fe66c22d970253dd sql 37 top:167
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 497ca0634fdfeb2a
+@b25457cf6c6133b6 sql 39 top:168
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.c.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex e2ce32139aee6e77
+@92f4f2d54e0384f0 sql 41 top:169
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*.c.*';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex bf9896e3077abcf9
+@42afc1e5a00162dd sql 39 top:170
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*.c.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 8882ddbc4fa31d3c
+@c8fcecebf04067a5 sql 37 top:171
+SELECT 'a.b.c.d.e'::ltree ~ '!b.b.*';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 7441c806724fb2f4
+@6bca22ce82e485d3 sql 37 top:172
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*.e';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 29dd6fe3c81eeae1
+@9f25403826f99669 sql 40 top:173
+SELECT 'a.b.c.d.e'::ltree ~ '!b.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex dcf31eff57f1d0c4
+@7891cf3cc0984480 sql 42 top:174
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b3559aeba49bd533
+@2491c3c39d33b02f sql 47 top:175
+SELECT 'a.b.c.d.e'::ltree ~ '*{2}.!b.*.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 00dd8fea90e99438
+@ceb88b2068e1b344 sql 47 top:176
+SELECT 'a.b.c.d.e'::ltree ~ '*{1}.!b.*.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 1fbea75bad0a355b
+@f42fbbd14016ac1c sql 50 top:177
+SELECT 'a.b.c.d.e'::ltree ~ '*{1}.!b.*{1}.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 325d72ebff7f8dd0
+@005d34566d766f26 sql 47 top:178
+SELECT 'a.b.c.d.e'::ltree ~ 'a.!b.*{1}.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 161307228a90f5e0
+@82cf35d1a85a225a sql 45 top:179
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*{1}.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 28afba592cf50bab
+@99564585d90a2376 sql 47 top:180
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*{1}.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 120e4c8b2c384777
+@d98474ec90d53da1 sql 44 top:181
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*.!c.*.e';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex b9f6027ce442dbe4
+@3bc50898f55c655c sql 38 top:182
+SELECT 'a.b.c.d.e'::ltree ~ '!b.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 47ef09d973abd938
+@9090ac3794c0b96c sql 40 top:183
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 5cc0299614b71bd7
+@4d2693a028562fb4 sql 45 top:184
+SELECT 'a.b.c.d.e'::ltree ~ '*{2}.!b.*.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 0044457a5060b0c7
+@c445498e3b841020 sql 45 top:185
+SELECT 'a.b.c.d.e'::ltree ~ '*{1}.!b.*.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e59beaeb45bee7be
+@e206129023c0ef1b sql 48 top:186
+SELECT 'a.b.c.d.e'::ltree ~ '*{1}.!b.*{1}.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 1e33d0618df88288
+@a0cee6e22b973d13 sql 45 top:187
+SELECT 'a.b.c.d.e'::ltree ~ 'a.!b.*{1}.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 4bc6a6ed32c5645c
+@c827395aec3c18da sql 43 top:188
+SELECT 'a.b.c.d.e'::ltree ~ '!b.*{1}.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex e9abe5e7a9ca59ea
+@5d6d22f383e39079 sql 45 top:189
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*{1}.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 7b76d81c47f39c1f
+@a4272ab171a00926 sql 42 top:190
+SELECT 'a.b.c.d.e'::ltree ~ '*.!b.*.!c.*';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex d2e3a034708ccf1c
+@61ec252e1901afe7 sql 42 top:191
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{2}.*{2}';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 4c0e4b9b9577cb52
+@b1a04081bb0f76af sql 44 top:192
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{1}.*{2}.e';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex db302d70e62011fc
+@1fa2e13d04adc5f3 sql 42 top:193
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{1}.*{4}';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 25cd1663f61fd8a5
+@d85faeaa30fd25ae sql 39 top:194
+SELECT 'a.b.c.d.e'::ltree ~ 'a.*{5}.*';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 54e3f56e273ec21a
+@7fb804ff08dd4ba5 sql 38 top:195
+SELECT '5.0.1.0'::ltree ~ '5.!0.!0.0';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex f628e9e6f94597da
+@1dbe709c160ea8af sql 30 top:196
+SELECT 'a.b'::ltree ~ '!a.!a';
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 9613b4b9dcd9217c
+@37f3c8de3448b60c sql 35 top:197
+SELECT 'a.b.c.d.e'::ltree ~ 'a{,}';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex ea6b6721f55f8125
+@dbe3f66bbbd0f682 sql 38 top:198
+SELECT 'a.b.c.d.e'::ltree ~ 'a{1,}.*';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 79c87af71e1493fd
+@99e34df5db3a32fe sql 41 top:199
+SELECT 'a.b.c.d.e'::ltree ~ 'a{,}.!a{,}';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 33e8bcf3fa4e91e6
+@23a86260f4e2aacc sql 41 top:200
+SELECT 'a.b.c.d.a'::ltree ~ 'a{,}.!a{,}';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex c3ce0daad0e6c533
+@f6224bc0609c76b0 sql 43 top:201
+SELECT 'a.b.c.d.a'::ltree ~ 'a{,2}.!a{1,}';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 1100f5adb1da3141
+@c7990665f14ec566 sql 43 top:202
+SELECT 'a.b.c.d.e'::ltree ~ 'a{,2}.!a{1,}';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex c6f3ead60dc1c43c
+@992b1fbb9eaf305e sql 36 top:203
+SELECT 'a.b.c.d.e'::ltree ~ '!x{,}';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex a18a5e3f81381713
+@ecf1d6398586ed60 sql 36 top:204
+SELECT 'a.b.c.d.e'::ltree ~ '!c{,}';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex d4c01ecb307b43e1
+@d2cfd01a259d2d02 sql 45 top:205
+SELECT 'a.b.c.d.e'::ltree ~ '!c{0,3}.!a{2,}';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex d03a9c80c1af1b86
+@d025ce4203cbe326 sql 47 top:206
+SELECT 'a.b.c.d.e'::ltree ~ '!c{0,3}.!d{2,}.*';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex e7eb10fa17173c84
+@f02d122260a06d14 sql 33 top:207
+SELECT 'QWER_TY'::ltree ~ 'q%@*';
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b939f95224cfe642
+@b709bce6f932d95d sql 36 top:208
+SELECT 'QWER_TY'::ltree ~ 'q%@*%@*';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex cec9daee5a572558
+@6bc74f44f692c5b2 sql 35 top:209
+SELECT 'QWER_TY'::ltree ~ 'Q_t%@*';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 61e5bea15cd9049f
+@be155305ede70f24 sql 35 top:210
+SELECT 'QWER_GY'::ltree ~ 'q_t%@*';
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 0e364f323409c128
+@fd027db468c18bdd sql 35 top:211
+SELECT '!tree & aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex f28616b725f60225
+@df5da37ae91f9699 sql 35 top:212
+SELECT 'tree & aw_qw%*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex f9845847e090796c
+@211912f4043613e2 sql 35 top:213
+SELECT 'tree & aw-qw%*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 8323043e05014fe7
+@05bd6ae4a2205a1f sql 58 top:214
+SELECT 'ltree.awdfg'::ltree @ '!tree & aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b330fada794b5935
+@0f59804c51041df6 sql 57 top:215
+SELECT 'tree.awdfg'::ltree @ '!tree & aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 71d2d6c392798b26
+@825c0ad8f3521f3f sql 57 top:216
+SELECT 'tree.awdfg'::ltree @ '!tree | aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex fbb76886dd21b384
+@63037e3a235b1a36 sql 56 top:217
+SELECT 'tree.awdfg'::ltree @ 'tree | aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 8d1f7a0ab00f147b
+@3f8340ff91759ac7 sql 56 top:218
+SELECT 'tree.awdfg'::ltree @ 'tree & aWdf@*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 13b68e389b43faca
+@1415c3db7288ffa8 sql 55 top:219
+SELECT 'tree.awdfg'::ltree @ 'tree & aWdf@'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 1e8a05758b80095d
+@3bb85f05024ea690 sql 55 top:220
+SELECT 'tree.awdfg'::ltree @ 'tree & aWdf*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 34433ce84060718c
+@08d973adab06f747 sql 54 top:221
+SELECT 'tree.awdfg'::ltree @ 'tree & aWdf'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex bec001a2920a80bb
+@c031e4e9ab4ac1e7 sql 55 top:222
+SELECT 'tree.awdfg'::ltree @ 'tree & awdf*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 074a4c40e1c92a4a
+@27917f330d6d03a1 sql 56 top:223
+SELECT 'tree.awdfg'::ltree @ 'tree & aWdfg@'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 1262f48eaf6bd16d
+@2ff81b8f98e0d6c0 sql 64 top:224
+SELECT 'tree.awdfg_qwerty'::ltree @ 'tree & aw_qw%*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 1d664eb3032c51f7
+@eeece59848ccbcae sql 64 top:225
+SELECT 'tree.awdfg_qwerty'::ltree @ 'tree & aw_rw%*'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex cd9dde9c21633b90
+@ba7ede6e2998ab5e sql 151 top:226
+DO $$
+DECLARE
+  e text := 'a';
+BEGIN
+  FOR i IN 1..14 LOOP
+    e := '(' || e || '&' || e || ')';
+  END LOOP;
+  PERFORM ('b|' || e)::ltxtquery;
+END;
+$$;
+=ok
+~by pg
+~stmts DO|0|150
+~lex 7406c60759348bd6
+@1099048612e849b8 expr 3 nested:228
+'a'
+=ok
+~by pg
+~stmts SELECT|0|3
+~lex eeb20aa5b8964e89
+@81e7891918b7786d expr 2 nested:230
+14
+=ok
+~by pg
+~stmts SELECT|0|2
+~lex 77aa6e25c115f990
+@26e4061677489665 sql 29 nested:232
+SELECT ('b|' || e)::ltxtquery
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex 05990c85f4a3a61d
+@f6c646cc6ed997f9 sql 39 top:238
+SELECT '{1.2.3}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 93d2b1556ea933e5
+@2c145e18fcdf7730 sql 41 top:239
+SELECT '{1.2.3.4}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 11d5ca99b411e058
+@7e2aa92bb270258e sql 43 top:240
+SELECT '{1.2.3.4.5}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex cd1dbd04c119013f
+@b0a03141fc0c3fe8 sql 39 top:241
+SELECT '{1.3.3}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 700079d4be766095
+@f0774549907fb522 sql 47 top:242
+SELECT '{5.67.8, 1.2.3}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 79cfc4e754464005
+@27a09596c1af81c3 sql 49 top:243
+SELECT '{5.67.8, 1.2.3.4}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 07f2814f55e70920
+@ca813753d477a58a sql 51 top:244
+SELECT '{5.67.8, 1.2.3.4.5}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 1ac10026abd419b1
+@6639b5eb62ade397 sql 47 top:245
+SELECT '{5.67.8, 1.3.3}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex decdf9c4fb176077
+@9e4849c1f14cdcf9 sql 49 top:246
+SELECT '{1.2.3, 7.12.asd}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex daa346494822132b
+@20a6e3f6455a038c sql 51 top:247
+SELECT '{1.2.3.4, 7.12.asd}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex c34bf99fc2c6df7b
+@1625fead0fe7279d sql 53 top:248
+SELECT '{1.2.3.4.5, 7.12.asd}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 95efea84fc0a0a67
+@13a4a9530096cb2e sql 49 top:249
+SELECT '{1.3.3, 7.12.asd}'::ltree[] @> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 71da2b4823a4d30a
+@693f6f52657f60e6 sql 71 top:250
+SELECT '{ltree.asd, tree.awdfg}'::ltree[] @ 'tree & aWdfg@'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex 11e889095c4f46ad
+@5a42254fa69023fb sql 57 top:251
+SELECT '{j.k.l.m, g.b.c.d.e}'::ltree[] ~ 'A*@|g.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4eccd0619a8ae136
+@048624032b0fd782 sql 42 top:252
+SELECT 'a.b.c.d.e'::ltree ? '{A.b.c.d.e}';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 447f904e9578e766
+@2685eb2c23be77ea sql 42 top:253
+SELECT 'a.b.c.d.e'::ltree ? '{a.b.c.d.e}';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex de0f0d811fe8e74b
+@69c3192ec1217c7e sql 47 top:254
+SELECT 'a.b.c.d.e'::ltree ? '{A.b.c.d.e, a.*}';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 48e13dfec163d6a8
+@c6e93ab5c09a81c9 sql 51 top:255
+SELECT '{a.b.c.d.e,B.df}'::ltree[] ? '{A.b.c.d.e}';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 9f2b4d42a7359dbd
+@c0d379abf70e9ad7 sql 56 top:256
+SELECT '{a.b.c.d.e,B.df}'::ltree[] ? '{A.b.c.d.e,*.df}';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 9391942483f7817f
+@6a7ad0c1af8c4205 sql 58 top:257
+SELECT ('{3456,1.2.3.34}'::ltree[] ?@> '1.2.3.4') is null;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex b8777d74047ebe40
+@add00313202afea1 sql 45 top:258
+SELECT '{3456,1.2.3}'::ltree[] ?@> '1.2.3.4';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 752f10dfbaef30c3
+@8a26acad79ddd32b sql 45 top:259
+SELECT '{3456,1.2.3.4}'::ltree[] ?<@ '1.2.3';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex c9f694a11f280457
+@5d706395d270ca33 sql 55 top:260
+SELECT ('{3456,1.2.3.4}'::ltree[] ?<@ '1.2.5') is null;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex b7df68d9249d1fe6
+@f3bb17addf63a73e sql 72 top:261
+SELECT '{ltree.asd, tree.awdfg}'::ltree[] ?@ 'tree & aWdfg@'::ltxtquery;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 18a27d404a32c8b1
+@b5d4c9f7cc71b733 sql 58 top:262
+SELECT '{j.k.l.m, g.b.c.d.e}'::ltree[] ?~ 'A*@|g.b.c.d.e';
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 89dc1ba15d3daf84
+@4072c94b13997a2d sql 445 top:263
+SELECT v as value, hash_ltree(v)::bit(32) as standard,
+       hash_ltree_extended(v, 0)::bit(32) as extended0,
+       hash_ltree_extended(v, 1)::bit(32) as extended1
+FROM   (VALUES (NULL::ltree), (''::ltree), ('0'::ltree), ('0.1'::ltree),
+       ('0.1.2'::ltree), ('0'::ltree), ('0_asd.1_ASD'::ltree)) x(v)
+WHERE  hash_ltree(v)::bit(32) != hash_ltree_extended(v, 0)::bit(32)
+       OR hash_ltree(v)::bit(32) = hash_ltree_extended(v, 1)::bit(32);
+=ok
+~by pg
+~stmts SELECT|0|444
+~lex 555dce1525486c11
+@508e0b28aef2d79f sql 33 top:264
+CREATE TABLE ltreetest (t ltree);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 455e23c727b9a43a
+@ae44813a9fb3df63 sql 27 top:265
+COPY  ltreetest FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|27
+~lex 053e1ed04fc75718
+@eed8d2ea00b93000 sql 31 top:266
+SELECT count(*) from ltreetest;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 44e4e49a664024c6
+@406dca5f35d8dcae sql 57 top:267
+SELECT * FROM ltreetest WHERE t <  '12.3' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 1166351f6d9a12fe
+@f09e67c51ed13aac sql 57 top:268
+SELECT * FROM ltreetest WHERE t <= '12.3' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex c714fdad6769b0ce
+@4cee7d3a6b836ad9 sql 57 top:269
+SELECT * FROM ltreetest WHERE t =  '12.3' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex d832d656c3a581ca
+@719a726bcf781dc4 sql 57 top:270
+SELECT * FROM ltreetest WHERE t >= '12.3' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 2970891723eef86b
+@f372171e6ce1033d sql 57 top:271
+SELECT * FROM ltreetest WHERE t >  '12.3' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex d513a7a2187a529f
+@a8d69c274b8276fd sql 58 top:272
+SELECT * FROM ltreetest WHERE t @> '1.1.1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a490ff4bf542c1c0
+@2c652b1adb28e141 sql 58 top:273
+SELECT * FROM ltreetest WHERE t <@ '1.1.1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex c8d9e3242378cc82
+@b68df51858d7825f sql 58 top:274
+SELECT * FROM ltreetest WHERE t @ '23 & 1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 1079d0ebc7df3996
+@5ab2e6878102b29b sql 59 top:275
+SELECT * FROM ltreetest WHERE t ~ '1.1.1.*' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex f608afc86f3c09a8
+@02e40f3b50381817 sql 55 top:276
+SELECT * FROM ltreetest WHERE t ~ '*.1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex fc4b4012cef8a5aa
+@e84d3364d7714b16 sql 61 top:277
+SELECT * FROM ltreetest WHERE t ~ '23.*{1}.1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 24e63867c0dce0e8
+@83964310de97c94e sql 58 top:278
+SELECT * FROM ltreetest WHERE t ~ '23.*.1' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 12b0c57cd3db96c9
+@65355503c2855dec sql 58 top:279
+SELECT * FROM ltreetest WHERE t ~ '23.*.2' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 99c9b8a62eff764e
+@2033e7ddec4b870b sql 67 top:280
+SELECT * FROM ltreetest WHERE t ? '{23.*.1,23.*.2}' order by t asc;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex b948a4f7191b5527
+@3bc022cda6ff16d9 sql 44 top:281
+create unique index tstidx on ltreetest (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|43
+~lex f8cef13c4658556a
+@41ba0583c600a318 sql 18 top:288
+drop index tstidx;
+=ok
+~by pg
+~stmts DROP INDEX|0|17
+~lex 8c00d53c6f321142
+@64fd2e8e2b522f36 sql 48 top:289
+create index tstidx on ltreetest using gist (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex 5cbf556f04ef7ce4
+@e093544bf2d08854 sql 48 top:306
+create index tstidx on ltreetest using hash (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|47
+~lex c9dc0e2640873da1
+@908578ff2f67f25e sql 77 top:309
+EXPLAIN (COSTS OFF)
+SELECT * FROM ltreetest WHERE t =  '12.3' order by t asc;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex b95200b3589785a8
+@680aa070f9665e89 sql 22 top:313
+set enable_hashagg=on;
+=ok
+~by pg
+~stmts SET|0|21
+~lex 403899a024f5321b
+@f496df36b1877538 sql 20 top:314
+set enable_sort=off;
+=ok
+~by pg
+~stmts SET|0|19
+~lex 3ce2de72c1aa12dc
+@df4cd74cdba352f7 sql 136 top:315
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM (
+SELECT t FROM (SELECT * FROM ltreetest UNION ALL SELECT * FROM ltreetest) t1 GROUP BY t
+) t2;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex a9bf88942fabe786
+@21201de996036c2d sql 116 top:316
+SELECT count(*) FROM (
+SELECT t FROM (SELECT * FROM ltreetest UNION ALL SELECT * FROM ltreetest) t1 GROUP BY t
+) t2;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 402b06544d184ded
+@0a911c662b3b91aa sql 73 top:320
+create index tstidx on ltreetest using gist (t gist_ltree_ops(siglen=0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|72
+~lex c041f593f36fe07a
+@a97574002fbc056f sql 76 top:321
+create index tstidx on ltreetest using gist (t gist_ltree_ops(siglen=2025));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex d3f8f3ba33cc8a32
+@c830a121a1c93b7b sql 76 top:322
+create index tstidx on ltreetest using gist (t gist_ltree_ops(siglen=2028));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 07a97d6413d63788
+@615af7011244aa28 sql 76 top:323
+create index tstidx on ltreetest using gist (t gist_ltree_ops(siglen=2019));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex eacab6b2b61e4718
+@5a4550533d91efd7 sql 76 top:324
+create index tstidx on ltreetest using gist (t gist_ltree_ops(siglen=2024));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 3c9e6bf27d3f0c7e
+@5871f4de45d51e80 sql 49 top:325
+SELECT count(*) FROM ltreetest WHERE t <  '12.3';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex a05bebcbdf3ec4fc
+@78ef44e33504c5f1 sql 49 top:326
+SELECT count(*) FROM ltreetest WHERE t <= '12.3';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 9234f346c484fac8
+@a4aafdc32c196898 sql 49 top:327
+SELECT count(*) FROM ltreetest WHERE t =  '12.3';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 55b70c96bc593ec0
+@7cdb18c6bb991d1d sql 49 top:328
+SELECT count(*) FROM ltreetest WHERE t >= '12.3';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 5d1a84839d17602d
+@83d0725787952c81 sql 49 top:329
+SELECT count(*) FROM ltreetest WHERE t >  '12.3';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b308ed14227f4c7a
+@aeded28ea1d14676 sql 50 top:330
+SELECT count(*) FROM ltreetest WHERE t @> '1.1.1';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex cbdab90096a8c702
+@d8a7485424b08cbe sql 50 top:331
+SELECT count(*) FROM ltreetest WHERE t <@ '1.1.1';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex b37c95e056d99c18
+@57bbe14f93e9d64b sql 50 top:332
+SELECT count(*) FROM ltreetest WHERE t @ '23 & 1';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 13e74254fb3a5a35
+@57d5a24868c4f490 sql 51 top:333
+SELECT count(*) FROM ltreetest WHERE t ~ '1.1.1.*';
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 1e5a3b08777a375a
+@f4079d84a1837585 sql 47 top:334
+SELECT count(*) FROM ltreetest WHERE t ~ '*.1';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 7025e6f74ce9f4be
+@06c7fc0705fbda16 sql 53 top:335
+SELECT count(*) FROM ltreetest WHERE t ~ '23.*{1}.1';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex d0f6578e200c3fe8
+@6dedfec1f2e503d9 sql 50 top:336
+SELECT count(*) FROM ltreetest WHERE t ~ '23.*.1';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex dce9de24d41c3404
+@39fefbc55f6091ce sql 50 top:337
+SELECT count(*) FROM ltreetest WHERE t ~ '23.*.2';
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex d7c94603bd59dbd5
+@bc05c9d3e7999d7c sql 59 top:338
+SELECT count(*) FROM ltreetest WHERE t ? '{23.*.1,23.*.2}';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 616415868439b524
+@d4b134d8c370e3e0 sql 36 top:339
+create table _ltreetest (t ltree[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|35
+~lex ad77cf2b79fe6b98
+@2f84f8c41357d04b sql 28 top:340
+COPY  _ltreetest FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|28
+~lex ee8b4b51d21578a9
+@1b0bda811c0d5220 sql 52 top:341
+SELECT count(*) FROM _ltreetest WHERE t @> '1.1.1' ;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex fbd8147fdaf1ca10
+@ee4891d051ad23d9 sql 52 top:342
+SELECT count(*) FROM _ltreetest WHERE t <@ '1.1.1' ;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 20b3276c63744155
+@06bffd4be333dd05 sql 52 top:343
+SELECT count(*) FROM _ltreetest WHERE t @ '23 & 1' ;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex c3e9efa3ae4e8707
+@435ca8a5d3228dba sql 53 top:344
+SELECT count(*) FROM _ltreetest WHERE t ~ '1.1.1.*' ;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 7ab11ca59b9857d2
+@d6c764bf1eed6e1f sql 49 top:345
+SELECT count(*) FROM _ltreetest WHERE t ~ '*.1' ;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3af84d77176eb33a
+@44ef7a7af6d40540 sql 55 top:346
+SELECT count(*) FROM _ltreetest WHERE t ~ '23.*{1}.1' ;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 9d8dfbcb83b30874
+@8ba494552caf11c7 sql 52 top:347
+SELECT count(*) FROM _ltreetest WHERE t ~ '23.*.1' ;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex e646022ebf185508
+@1e1218cc0fd2d46c sql 52 top:348
+SELECT count(*) FROM _ltreetest WHERE t ~ '23.*.2' ;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 1cff74f7743cdc3f
+@5cd25a80fb4da939 sql 61 top:349
+SELECT count(*) FROM _ltreetest WHERE t ? '{23.*.1,23.*.2}' ;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 521e75d30629ffc2
+@e81a35bc20688163 sql 50 top:350
+create index _tstidx on _ltreetest using gist (t);
+=ok
+~by pg
+~stmts CREATE INDEX|0|49
+~lex f77e419813dad3ce
+@dce3828f39752aec sql 19 top:361
+drop index _tstidx;
+=ok
+~by pg
+~stmts DROP INDEX|0|18
+~lex 42dd90e1992015c6
+@05ad23309bf93e58 sql 76 top:362
+create index _tstidx on _ltreetest using gist (t gist__ltree_ops(siglen=0));
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 5a3da5a2460898a3
+@4c3cac1e1a0036e2 sql 79 top:363
+create index _tstidx on _ltreetest using gist (t gist__ltree_ops(siglen=2025));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 14e09c938112610b
+@82033d944015444e sql 79 top:364
+create index _tstidx on _ltreetest using gist (t gist__ltree_ops(siglen=2024));
+=ok
+~by pg
+~stmts CREATE INDEX|0|78
+~lex 287bb30e6606c275
+@6a3fdf4eb14cfb8a sql 541 top:374
+SELECT str as "value", typ as "type",
+       pg_input_is_valid(str,typ) as ok,
+       errinfo.sql_error_code,
+       errinfo.message,
+       errinfo.detail,
+       errinfo.hint
+FROM (VALUES ('.2.3', 'ltree'),
+             ('1.2.', 'ltree'),
+             ('1.2.3','ltree'),
+             ('@.2.3','lquery'),
+             (' 2.3', 'lquery'),
+             ('1.2.3','lquery'),
+             ('$tree & aWdf@*','ltxtquery'),
+             ('!tree & aWdf@*','ltxtquery'))
+      AS a(str,typ),
+     LATERAL pg_input_error_info(a.str, a.typ) as errinfo;
+=ok
+~by pg
+~stmts SELECT|0|540
+~lex 2616726adfcdb584
+@1ecccb7fc992c3d2 type 5 nested:375
+ltree
+=ok
+~by pg
+~stmts TYPENAME|0|5
+~lex 545b75f9a7723349
+@3889ba89e87f49eb type 6 nested:381
+lquery
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex fe6714bae45dd8b7
+@09f4a2621b5260e4 type 9 nested:387
+ltxtquery
+=ok
+~by pg
+~stmts TYPENAME|0|9
+~lex bc4ef1f839201348
+@cd78f4b453980e67 sql 74 top:391
+SELECT (repeat('x', 255) || repeat('|' || repeat('x', 255), 256))::lquery;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 7a74a14af14aa2df
+@1570d76fb6715eaa sql 44 top:392
+SELECT (repeat('a|', 65535) || 'a')::lquery;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex f2cbb5bbe28d1da8
+@1f2fe67586f0e81f sql 180 top:393
+WITH s AS (SELECT 'a'::ltree AS v),
+     l AS (SELECT (repeat('a.', 14999) || 'a')::ltree AS v)
+SELECT (l.v > s.v) AS gt_ok, (l.v < s.v) AS lt_ok, (l.v = s.v) AS eq_ok
+  FROM s, l;
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 5f54dba17fbe812d

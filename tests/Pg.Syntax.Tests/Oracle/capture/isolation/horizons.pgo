@@ -1,0 +1,132 @@
+#pgo v1 source=capture:isolation/horizons
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@d0f5cb69c5a69bfe sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176719,176720}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex 7b62efc3e2764bba
+@96835e7e836a9cb1 sql 246 control connection top:2
+
+    CREATE OR REPLACE FUNCTION explain_json(p_query text)
+    RETURNS json
+    LANGUAGE plpgsql AS $$
+        DECLARE
+            v_ret json;
+        BEGIN
+            EXECUTE p_query INTO STRICT v_ret;
+            RETURN v_ret;
+        END;$$;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|5|244
+~lex 9acbeeda8635ca78
+@5d4feaeaf0c40add type 4 control connection nested:3
+json
+=ok
+~by pg
+~stmts TYPENAME|0|4
+~lex 9ac2e8ad2d1c1a82
+@c3517ab9b9d61259 expr 7 control connection nested:4
+p_query
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex 0e6f81852d08774e
+@bb99ec6a5397f0f0 sql 39 control connection top:5
+
+    DROP FUNCTION explain_json(text);
+
+=ok
+~by pg
+~stmts DROP FUNCTION|5|37
+~lex 5f7fcbb81dcc1b0e
+@86f2285d52f28dc0 sql 70 lifeline top:1
+
+    BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+    SELECT 1;
+
+=ok
+~by pg
+~stmts BEGIN|5|54;SELECT|60|68
+~lex c85eaec976262eef
+@3df24a19f73fd5f1 sql 68 pruner top:1
+
+    SET enable_seqscan = false;
+    SET enable_bitmapscan = false;
+
+=ok
+~by pg
+~stmts SET|5|31;SET|37|66
+~lex 1ded22f93a4d1782
+@00ad5929ef8787a5 sql 132 pruner top:2
+
+    CREATE TABLE horizons_tst (data int unique) WITH (autovacuum_enabled = off);
+    INSERT INTO horizons_tst(data) VALUES(1),(2);
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|80;INSERT|86|130
+~lex 3ded794e39b6d0f2
+@dec492b651248abf sql 67 pruner top:3
+
+    EXPLAIN (COSTS OFF) SELECT * FROM horizons_tst ORDER BY data;
+
+=ok
+~by pg
+~stmts EXPLAIN|5|65
+~lex 0a34f4a5958a7906
+@564613a322e7e93b sql 152 pruner top:4
+
+    SELECT explain_json($$
+        EXPLAIN (FORMAT json, BUFFERS, ANALYZE)
+	  SELECT * FROM horizons_tst ORDER BY data;$$)->0->'Plan'->'Heap Fetches';
+
+=ok
+~by pg
+~stmts SELECT|5|150
+~lex 5d6ab2ee0fc57105
+@5520c58aafe93de5 sql 93 pruner nested:7
+
+        EXPLAIN (FORMAT json, BUFFERS, ANALYZE)
+	  SELECT * FROM horizons_tst ORDER BY data;
+=ok
+~by pg
+~stmts EXPLAIN|9|92
+~lex ccdcb8a649174cb5 1bd947471c055eb1
+@150c25dc4364ef43 sql 31 pruner top:10
+
+    DELETE FROM horizons_tst;
+
+=ok
+~by pg
+~stmts DELETE|5|29
+~lex 27f0cdc15e302629
+@71e242f6d5b92ed7 sql 30 pruner top:15
+
+    DROP TABLE horizons_tst;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|28
+~lex 27fab00b6ca63e7d
+@24eab53b4f8e6085 sql 142 pruner top:17
+
+    CREATE TEMPORARY TABLE horizons_tst (data int unique) WITH (autovacuum_enabled = off);
+    INSERT INTO horizons_tst(data) VALUES(1),(2);
+
+=ok
+~by pg
+~stmts CREATE TABLE|5|90;INSERT|96|140
+~lex 95393ab2d45e06fc
+@6e24e9803fd150d0 sql 26 pruner top:56
+
+    VACUUM horizons_tst;
+
+=ok
+~by pg
+~stmts VACUUM|5|24
+~lex 687628c059b01044

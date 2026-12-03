@@ -1,0 +1,136 @@
+#pgo v1 source=capture:isolation/deadlock-parallel
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@01c11416952b5b84 sql 91 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176136,176137,176138,176139}')
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 78f0878281c1e0f8
+@a29fde7b4bf53b35 sql 798 control connection top:2
+
+-- The alias functions themselves.  Really these return "void", but
+-- the implementation is such that we can declare them to return "int",
+-- and we will get a zero result.
+  create function lock_share(bigint) returns int language internal as
+  'pg_advisory_xact_lock_shared_int8' strict parallel safe;
+
+  create function lock_excl(bigint) returns int language internal as
+  'pg_advisory_xact_lock_int8' strict parallel safe;
+
+-- Inline-able wrappers that will produce an integer "1" result:
+  create function lock_share(int,int) returns int language sql as
+  'select 1 - lock_share($1)' parallel safe;
+
+  create function lock_excl(int,int) returns int language sql as
+  'select 1 - lock_excl($1)' parallel safe;
+
+  create table bigt as select x from generate_series(1, 10000) x;
+  analyze bigt;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|177|303;CREATE FUNCTION|308|426;CREATE FUNCTION|496|603;CREATE FUNCTION|608|713;CREATE TABLE AS|718|780;ANALYZE|784|796
+~lex a0728cd1f6eba0fb
+@84a376820e7918d5 sql 25 control connection nested:3
+select 1 - lock_share($1)
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex b9ae42c29d504e93
+@cc885583904b1777 sql 24 control connection nested:4
+select 1 - lock_excl($1)
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 6a461eb571c319ee
+@e38d31b8d92beb05 sql 93 control connection top:5
+
+  drop function lock_share(int,int);
+  drop function lock_excl(int,int);
+  drop table bigt;
+
+=ok
+~by pg
+~stmts DROP FUNCTION|3|36;DROP FUNCTION|40|72;DROP TABLE|76|91
+~lex d2d9b9561ef218e1
+@fe66a9998650e3d5 sql 111 d1 top:1
+BEGIN isolation level repeatable read;
+			  SET debug_parallel_query = off;
+			  SET deadlock_timeout = '10s';
+
+=ok
+~by pg
+~stmts BEGIN|0|37;SET|44|74;SET|81|109
+~lex 27ae3f1ed10c716a
+@5619887812367f21 sql 57 d1 top:2
+SELECT lock_share(1,x), lock_excl(3,x) FROM bigt LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex a9ca249156c66e01
+@76d936f51a6d744b sql 277 d1 top:5
+SET debug_parallel_query = on;
+			  SET parallel_setup_cost = 0;
+			  SET parallel_tuple_cost = 0;
+			  SET min_parallel_table_scan_size = 0;
+			  SET parallel_leader_participation = off;
+			  SET max_parallel_workers_per_gather = 3;
+			  SELECT sum(lock_share(2,x)) FROM bigt;
+=ok
+~by pg
+~stmts SET|0|29;SET|36|63;SET|70|97;SET|104|140;SET|147|186;SET|193|232;SELECT|239|276
+~lex 1c85c4d091aa97d2
+@06e433fa60150dfe sql 112 d2 top:1
+BEGIN isolation level repeatable read;
+			  SET debug_parallel_query = off;
+			  SET deadlock_timeout = '10ms';
+
+=ok
+~by pg
+~stmts BEGIN|0|37;SET|44|74;SET|81|110
+~lex 1c264e02af38ad46
+@0edfcfe73866357c sql 41 d2 top:2
+select lock_share(2,x) FROM bigt LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex d6885dbcb0ea693e
+@6cdf210b76661d28 sql 425 d2 top:4
+SET debug_parallel_query = on;
+			  SET parallel_setup_cost = 0;
+			  SET parallel_tuple_cost = 0;
+			  SET min_parallel_table_scan_size = 0;
+			  SET parallel_leader_participation = off;
+			  SET max_parallel_workers_per_gather = 3;
+			  SELECT sum(lock_share(1,x)) FROM bigt;
+			  SET debug_parallel_query = off;
+			  RESET parallel_setup_cost;
+			  RESET parallel_tuple_cost;
+			  SELECT lock_share(3,x) FROM bigt LIMIT 1;
+=ok
+~by pg
+~stmts SET|0|29;SET|36|63;SET|70|97;SET|104|140;SET|147|186;SET|193|232;SELECT|239|276;SET|283|313;RESET|320|345;RESET|352|377;SELECT|384|424
+~lex 4f124e4d90bb3305
+@cf780eab1f5e080c sql 110 e1 top:1
+BEGIN isolation level repeatable read;
+			  SET debug_parallel_query = on;
+			  SET deadlock_timeout = '10s';
+
+=ok
+~by pg
+~stmts BEGIN|0|37;SET|44|73;SET|80|108
+~lex cad3c6bc33023bda
+@48715175e8a39781 sql 40 e1 top:2
+SELECT lock_excl(1,x) FROM bigt LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 8691c829d40cdc36
+@8fba60b9b8729a9f sql 40 e2 top:2
+SELECT lock_excl(2,x) FROM bigt LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c3444565b3a37a88

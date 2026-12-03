@@ -1,0 +1,118 @@
+#pgo v1 source=pg:doc/src/sgml/query.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@e7751ec20a84efe9 sql 244 query.sgml:117
+CREATE TABLE weather (
+    city            varchar(80),
+    temp_lo         int,           -- low temperature
+    temp_hi         int,           -- high temperature
+    prcp            real,          -- precipitation
+    date            date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|243
+~lex e7903fdfa96e7cfc
+@c116f85382afe6ef sql 83 query.sgml:171
+CREATE TABLE cities (
+    name            varchar(80),
+    location        point
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex f8f278669fad5a99
+@8fbe03fc027d3875 sql 73 query.sgml:207
+INSERT INTO weather VALUES ('San Francisco', 46, 50, 0.25, '1994-11-27');
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex bea354460bcfaf05
+@cfa428d587971332 sql 62 query.sgml:223
+INSERT INTO cities VALUES ('San Francisco', '(-194.0, 53.0)');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 094e0f07effb4a6c
+@ad8169b0387e5933 sql 43 query.sgml:262
+COPY weather FROM '/home/user/weather.txt';
+=ok
+~by pg
+~stmts COPY|0|42
+~lex 17920276f4395dce
+@28a69ec0a67b9106 sql 55 query.sgml:312
+SELECT city, temp_lo, temp_hi, prcp, date FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 63f23755ef9dd861
+@92183640c89c67a2 sql 70 query.sgml:357
+SELECT * FROM weather
+    WHERE city = 'San Francisco' AND prcp > 0.0;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 80e27fc8a838b29f
+@40848ca1f1ddb50e sql 40 query.sgml:376
+SELECT * FROM weather
+    ORDER BY city;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 854e77e2e405f95d
+@b4090fe8a260ffdb sql 38 query.sgml:406
+SELECT DISTINCT city
+    FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 6a264b8dce6a498d
+@a44f4c9bea7d3145 sql 208 query.sgml:616
+SELECT w1.city, w1.temp_lo AS low, w1.temp_hi AS high,
+       w2.city, w2.temp_lo AS low, w2.temp_hi AS high
+    FROM weather w1 JOIN weather w2
+        ON w1.temp_lo < w2.temp_lo AND w1.temp_hi > w2.temp_hi;
+=ok
+~by pg
+~stmts SELECT|0|207
+~lex 51ee428e0391e620
+@215f49c9c8a27535 sql 61 query.sgml:635
+SELECT *
+    FROM weather w JOIN cities c ON w.city = c.name;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex d6a263b849bc6fb5
+@19883a53b16bf48d sql 33 query.sgml:666
+SELECT max(temp_lo) FROM weather;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 4ae3b97429467ad4
+@410a2915094405ca sql 54 query.sgml:684
+SELECT city FROM weather WHERE temp_lo = max(temp_lo);
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex db53f39b4d576296
+@6b27753bb7d88dc8 sql 111 query.sgml:761
+SELECT city, count(*), max(temp_lo)
+    FROM weather
+    WHERE city LIKE 'S%'            -- 
+    GROUP BY city;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 54850980a326f83c
+@f59c461d56030828 sql 276 query.sgml:866
+city      | temp_lo | temp_hi | prcp |    date
+---------------+---------+---------+------+------------
+ San Francisco |      46 |      50 | 0.25 | 1994-11-27
+ San Francisco |      41 |      55 |    0 | 1994-11-29
+ Hayward       |      35 |      52 |      | 1994-11-29
+(3 rows)
+=err 42601 1 syntax error at or near "city"
+~by pg
+~lex 16ca96835ab0250f
+~src scanner_yyerror

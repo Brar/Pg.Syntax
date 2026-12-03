@@ -1,0 +1,86 @@
+#pgo v1 source=capture:pg_regress/vacuum_parallel
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@47577c24e6102998 sql 42 top:1
+SET max_parallel_maintenance_workers TO 4;
+=ok
+~by pg
+~stmts SET|0|41
+~lex 96621a82a1bfe369
+@59c74e3daf342646 sql 44 top:2
+SET min_parallel_index_scan_size TO '128kB';
+=ok
+~by pg
+~stmts SET|0|43
+~lex 06eec4523c150cff
+@b8d62d0159e74bd2 sql 75 top:3
+CREATE TABLE parallel_vacuum_table (a int) WITH (autovacuum_enabled = off);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 43153f887b1d7e4b
+@0ff5521f9e5ec3a8 sql 76 top:4
+INSERT INTO parallel_vacuum_table SELECT i from generate_series(1, 10000) i;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex db86964816fb3c33
+@3f6705d5b92fee6a sql 61 top:5
+CREATE INDEX regular_sized_index ON parallel_vacuum_table(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 003b956e084cded4
+@c6c0669363da2c22 sql 63 top:6
+CREATE INDEX typically_sized_index ON parallel_vacuum_table(a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|62
+~lex 5ae65201bd18891a
+@4723f359a4f1d540 sql 72 top:7
+CREATE INDEX vacuum_in_leader_small_index ON parallel_vacuum_table((1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex 5ec30ed41231f55a
+@5327d8866b7bed68 sql 223 top:8
+SELECT EXISTS (
+SELECT 1
+FROM pg_class
+WHERE oid = 'vacuum_in_leader_small_index'::regclass AND
+  pg_relation_size(oid) <
+  pg_size_bytes(current_setting('min_parallel_index_scan_size'))
+) as leader_will_handle_small_index;
+=ok
+~by pg
+~stmts SELECT|0|222
+~lex 9ef33d437ccf63ac
+@9bd6fec74d563120 sql 244 top:9
+SELECT count(*) as trigger_parallel_vacuum_nindexes
+FROM pg_class
+WHERE oid in ('regular_sized_index'::regclass, 'typically_sized_index'::regclass) AND
+  pg_relation_size(oid) >=
+  pg_size_bytes(current_setting('min_parallel_index_scan_size'));
+=ok
+~by pg
+~stmts SELECT|0|243
+~lex 1fc3d416cb149f24
+@016008f99536abae sql 34 top:10
+DELETE FROM parallel_vacuum_table;
+=ok
+~by pg
+~stmts DELETE|0|33
+~lex 883a21a653798af4
+@21a12dadb9fa49b3 sql 60 top:11
+VACUUM (PARALLEL 4, INDEX_CLEANUP ON) parallel_vacuum_table;
+=ok
+~by pg
+~stmts VACUUM|0|59
+~lex 31a47c2860bc108b
+@3870d89718edb34c sql 76 top:12
+INSERT INTO parallel_vacuum_table SELECT i FROM generate_series(1, 10000) i;
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex db86964816fb3c33

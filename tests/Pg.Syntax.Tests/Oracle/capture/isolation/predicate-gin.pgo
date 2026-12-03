@@ -1,0 +1,106 @@
+#pgo v1 source=capture:isolation/predicate-gin
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@710e0a1a651acb42 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176737,176738,176739}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 6376a5ceb47f5aa4
+@4860f276550686cc sql 281 control connection top:2
+
+  create table gin_tbl(p int4[]);
+  insert into gin_tbl select array[1] from generate_series(1, 8192) g;
+  insert into gin_tbl select array[g] from generate_series(2, 800) g;
+  create index ginidx on gin_tbl using gin(p) with (fastupdate = off);
+  create table other_tbl(v int4);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|33;INSERT|37|104;INSERT|108|174;CREATE INDEX|178|245;CREATE TABLE|249|279
+~lex b25cb3942faa5c54
+@4cdbc67eede1ad54 sql 47 control connection top:3
+
+  drop table gin_tbl;
+  drop table other_tbl;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|21;DROP TABLE|25|45
+~lex 1d501c8645949996
+@3351374e9aed6a84 sql 65 s1 top:1
+
+  begin isolation level serializable;
+  set enable_seqscan=off;
+
+=ok
+~by pg
+~stmts BEGIN|3|37;SET|41|63
+~lex a4ab6fe289e0ad3a
+@150690c38665833f sql 50 s1 top:2
+select * from gin_tbl where p @> array[1] limit 1;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 1b1a417d845ef842
+@de00fa4e7cd44856 sql 33 s1 top:3
+insert into other_tbl values (1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex e1949f54d8b096ce
+@f1b8c0649677e31e sql 49 s1 top:18
+select count(*) from gin_tbl where p @> array[2];
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex a53832aae6f11d8a
+@1727dc32394353e9 sql 51 s1 top:34
+select count(*) from gin_tbl where p @> array[800];
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 1e10eec4d631f285
+@134bf4d9698a9601 sql 52 s1 top:110
+select count(*) from gin_tbl where p @> array[2000];
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 3ffd4a7cdd1d1dc6
+@52bc17fad21ae9e9 sql 31 s2 top:2
+select count(*) from other_tbl;
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 5f31053ef53f6633
+@d0eb80d242a21b24 sql 38 s2 top:3
+insert into gin_tbl values (array[1]);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex 5fbb665e67c42a92
+@3a617edce5ca86a8 sql 38 s2 top:19
+insert into gin_tbl values (array[2]);
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex b304f0a8cdbb4a69
+@774f53659f1d81e3 sql 40 s2 top:35
+insert into gin_tbl values (array[800]);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 131d36a4bd14353a
+@e2861afb4d668276 sql 41 s2 top:111
+insert into gin_tbl values (array[2000]);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 5e3b850078836fa4
+@4d0787c60ebf7dc5 sql 41 s3 top:1
+alter index ginidx set (fastupdate = on);
+=ok
+~by pg
+~stmts ALTER INDEX|0|40
+~lex ac9ddcc0a91ef4a5

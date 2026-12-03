@@ -1,0 +1,28 @@
+#pgo v1 source=pg:src/test/modules/test_extensions/test_ext7--2.0--2.1bad.sql
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@70ed3e999a7664ae sql 288 test_ext7--2.0--2.1bad.sql:1
+/* src/test/modules/test_extensions/test_ext7--2.0--2.1bad.sql */
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+-- test reporting of a simple syntax error in an extension script
+CREATE FUNCTION my_okay_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|206|287
+~lex 1e49a0abdf6e1a63
+@c97931d243712fcd sql 86 test_ext7--2.0--2.1bad.sql:10
+CREATE FUNCTIN my_erroneous_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+=err 42601 8 syntax error at or near "FUNCTIN"
+~by pg
+~lex 70bbfd0bf51f2e4e
+~src scanner_yyerror
+@783798ba5c08f0a3 sql 83 test_ext7--2.0--2.1bad.sql:13
+CREATE FUNCTION my_other_func(int) RETURNS int LANGUAGE SQL
+AS $$ SELECT $1 + 1 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|82
+~lex a0d7ee5c607180dc

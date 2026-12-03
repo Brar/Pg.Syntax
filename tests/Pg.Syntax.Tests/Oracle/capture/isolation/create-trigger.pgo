@@ -1,0 +1,38 @@
+#pgo v1 source=capture:isolation/create-trigger
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@92bd5abe1c890ee9 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176648,176649}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e60ae0a485595bee
+@09bce70afdd7dc59 sql 152 control connection top:2
+
+ CREATE TABLE a (i int);
+ CREATE FUNCTION f() RETURNS TRIGGER LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END;';
+ INSERT INTO a VALUES (0), (1), (2), (3);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|24;CREATE FUNCTION|27|108;INSERT|111|150
+~lex 8263d9b8b9e0f1a4
+@b16be8d892e2b984 sql 57 s1 top:2
+CREATE TRIGGER t AFTER UPDATE ON a EXECUTE PROCEDURE f();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|56
+~lex 745bde102b70d4af
+@8514356a8eb45d90 sql 39 s2 top:2
+SELECT * FROM a WHERE i = 1 FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 26d26f0351705c91
+@d218c9c33c0cb59a sql 31 s2 top:3
+UPDATE a SET i = 4 WHERE i = 3;
+=ok
+~by pg
+~stmts UPDATE|0|30
+~lex a1c7e9c9e8e645fb

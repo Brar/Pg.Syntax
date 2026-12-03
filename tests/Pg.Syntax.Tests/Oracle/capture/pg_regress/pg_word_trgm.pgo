@@ -1,0 +1,71 @@
+#pgo v1 source=capture:pg_regress/pg_word_trgm
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@ac0777df75675ce0 sql 44 top:1
+CREATE TABLE test_trgm2(t text COLLATE "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 8288804390c56191
+@5012858adf2840c2 sql 28 top:2
+COPY  test_trgm2 FROM STDIN 
+=ok
+~by pg
+~stmts COPY|0|28
+~lex 5383f3a31ee74087
+@02da4cd70101de51 sql 101 top:4
+select t,word_similarity('Baykal',t) as sml from test_trgm2 where 'Baykal' <% t order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 2adf56d3481ea875
+@7fd9da3436aa9f40 sql 107 top:5
+select t,word_similarity('Kabankala',t) as sml from test_trgm2 where 'Kabankala' <% t order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 236cc5c0e50392f0
+@3ac5c06b84e4d056 sql 101 top:6
+select t,word_similarity('Baykal',t) as sml from test_trgm2 where t %> 'Baykal' order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex d7b5070fc1c9c538
+@d72cfd3493138d3c sql 107 top:7
+select t,word_similarity('Kabankala',t) as sml from test_trgm2 where t %> 'Kabankala' order by sml desc, t;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 2be504965f64fb7c
+@4e339a5983301754 sql 81 top:8
+select t <->> 'Kabankala', t from test_trgm2 order by t <->> 'Kabankala' limit 7;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex bb18bf1d65263674
+@ca4d626e8f59944f sql 101 top:15
+explain (costs off)
+select t <->> 'Kabankala', t from test_trgm2 order by t <->> 'Kabankala' limit 7;
+=ok
+~by pg
+~stmts EXPLAIN|0|100
+~lex 466196ce37ad8470
+@621c113c4325e771 sql 47 top:24
+set "pg_trgm.word_similarity_threshold" to 0.5;
+=ok
+~by pg
+~stmts SET|0|46
+~lex 6d367c56ed1d6dad
+@a64ca8ec11627c21 sql 47 top:29
+set "pg_trgm.word_similarity_threshold" to 0.3;
+=ok
+~by pg
+~stmts SET|0|46
+~lex a6295cadeb439808
+@e21f89ef575d7eb3 sql 42 top:34
+select * from test_trgm2 where t ~ '.*$x';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 7aaf9fcfa05498e1

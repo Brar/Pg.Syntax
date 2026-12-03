@@ -1,0 +1,4320 @@
+#pgo v1 source=capture:pg_regress/rules
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@561746f55c316270 sql 39 top:1
+create table rtest_t1 (a int4, b int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex b6d3c8475f66bef3
+@437576586dd71041 sql 39 top:2
+create table rtest_t2 (a int4, b int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex c666036746fc77fc
+@11f55914f6b6ca67 sql 39 top:3
+create table rtest_t3 (a int4, b int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 2877ef52ec1cd82b
+@e9ee5838b64e256d sql 47 top:4
+create view rtest_v1 as select * from rtest_t1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|46
+~lex 62a2841536008b1d
+@43ced20c13874b28 sql 105 top:5
+create rule rtest_v1_ins as on insert to rtest_v1 do instead
+	insert into rtest_t1 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|104
+~lex 9b009ad053d3394c
+@c9d76811d1cfd48b sql 120 top:6
+create rule rtest_v1_upd as on update to rtest_v1 do instead
+	update rtest_t1 set a = new.a, b = new.b
+	where a = old.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|119
+~lex 3aa43ff01f2bddb4
+@43a611ff741db9bc sql 99 top:7
+create rule rtest_v1_del as on delete to rtest_v1 do instead
+	delete from rtest_t1 where a = old.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|98
+~lex c47d1c0443202b65
+@126f47e3480c0a5e sql 55 top:8
+COMMENT ON RULE rtest_v1_bad ON rtest_v1 IS 'bad rule';
+=ok
+~by pg
+~stmts COMMENT|0|54
+~lex 92fa5b7ed81b6052
+@f669835f5ae52b3b sql 58 top:9
+COMMENT ON RULE rtest_v1_del ON rtest_v1 IS 'delete rule';
+=ok
+~by pg
+~stmts COMMENT|0|57
+~lex 727bbb22b7da5fd0
+@db020f274026718c sql 49 top:10
+COMMENT ON RULE rtest_v1_del ON rtest_v1 IS NULL;
+=ok
+~by pg
+~stmts COMMENT|0|48
+~lex 707779befafb82f4
+@130e7160e6f33ce8 sql 55 top:11
+create table rtest_system (sysname text, sysdesc text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex facd7bdfe8aa39a3
+@dfc6eb1207ad4578 sql 57 top:12
+create table rtest_interface (sysname text, ifname text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 07022f377ea87b01
+@848bcbfe6773b7f3 sql 51 top:13
+create table rtest_person (pname text, pdesc text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex b8829aca0678b7be
+@0b6be765914aee2e sql 52 top:14
+create table rtest_admin (pname text, sysname text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex bd299a3afa8d7fc7
+@d470198620a5310b sql 225 top:15
+create rule rtest_sys_upd as on update to rtest_system do also (
+	update rtest_interface set sysname = new.sysname
+		where sysname = old.sysname;
+	update rtest_admin set sysname = new.sysname
+		where sysname = old.sysname
+	);
+=ok
+~by pg
+~stmts CREATE RULE|0|224
+~lex b7e5dda4e54eb47c
+@b7b728ebd5c5005d sql 180 top:16
+create rule rtest_sys_del as on delete to rtest_system do also (
+	delete from rtest_interface where sysname = old.sysname;
+	delete from rtest_admin where sysname = old.sysname;
+	);
+=ok
+~by pg
+~stmts CREATE RULE|0|179
+~lex 085c4d776204e423
+@33a4b7374316702b sql 130 top:17
+create rule rtest_pers_upd as on update to rtest_person do also
+	update rtest_admin set pname = new.pname where pname = old.pname;
+=ok
+~by pg
+~stmts CREATE RULE|0|129
+~lex e70085bed0bbab6d
+@323ecd5533bfb181 sql 113 top:18
+create rule rtest_pers_del as on delete to rtest_person do also
+	delete from rtest_admin where pname = old.pname;
+=ok
+~by pg
+~stmts CREATE RULE|0|112
+~lex d40c2b4be9ec3d02
+@70f61a682c2f07fa sql 56 top:19
+create table rtest_emp (ename char(20), salary numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 4ba571791bad44d2
+@99113af688a68b79 sql 102 top:20
+create table rtest_emplog (ename char(20), who name, action char(10), newsal numeric, oldsal numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex d5195a58fb3244ca
+@772368982088e934 sql 60 top:21
+create table rtest_empmass (ename char(20), salary numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex ac2fb935b4299e29
+@b4f8301e6dce3d7b sql 146 top:22
+create rule rtest_emp_ins as on insert to rtest_emp do
+	insert into rtest_emplog values (new.ename, current_user,
+			'hired', new.salary, '0.00');
+=ok
+~by pg
+~stmts CREATE RULE|0|145
+~lex 7feb64d6a8b3e495
+@4ec9b35ae38bdb47 sql 183 top:23
+create rule rtest_emp_upd as on update to rtest_emp where new.salary != old.salary do
+	insert into rtest_emplog values (new.ename, current_user,
+			'honored', new.salary, old.salary);
+=ok
+~by pg
+~stmts CREATE RULE|0|182
+~lex 96fae455b87714a0
+@a5783095abba7c31 sql 146 top:24
+create rule rtest_emp_del as on delete to rtest_emp do
+	insert into rtest_emplog values (old.ename, current_user,
+			'fired', '0.00', old.salary);
+=ok
+~by pg
+~stmts CREATE RULE|0|145
+~lex c5a82186b9728e12
+@1d90cbc55c16fc77 sql 39 top:25
+create table rtest_t4 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 52d8f6028c6fcf34
+@29769402af55dcab sql 39 top:26
+create table rtest_t5 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 59ef34056be4977c
+@15c637667cd8a369 sql 39 top:27
+create table rtest_t6 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 2422e5a50852618c
+@7630e1879980e1bf sql 39 top:28
+create table rtest_t7 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 7b9b267a9751f343
+@b4e10884ecee44d6 sql 39 top:29
+create table rtest_t8 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 55bf86f3dd5886bb
+@dae14d9abc302967 sql 39 top:30
+create table rtest_t9 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 374dd5202e51fced
+@c50fc77dbbfad19f sql 141 top:31
+create rule rtest_t4_ins1 as on insert to rtest_t4
+		where new.a >= 10 and new.a < 20 do instead
+	insert into rtest_t5 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|140
+~lex f3acf70383229e71
+@7c893c94393145b4 sql 133 top:32
+create rule rtest_t4_ins2 as on insert to rtest_t4
+		where new.a >= 20 and new.a < 30 do
+	insert into rtest_t6 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|132
+~lex dabb5210a352cfbc
+@0475f840c020226d sql 116 top:33
+create rule rtest_t5_ins as on insert to rtest_t5
+		where new.a > 15 do
+	insert into rtest_t7 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|115
+~lex 006ebcd61a98e8a4
+@13da5e2fba3a2c34 sql 124 top:34
+create rule rtest_t6_ins as on insert to rtest_t6
+		where new.a > 25 do instead
+	insert into rtest_t8 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|123
+~lex 9c5d64204461a009
+@13f96fe82c9ad374 sql 35 top:35
+create table rtest_order1 (a int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex f4a5e6f6fa2442fe
+@253431d97001e7b2 sql 51 top:36
+create table rtest_order2 (a int4, b int4, c text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex effa6127af7a0e30
+@e44268cd84dcadfa sql 26 top:37
+create sequence rtest_seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|25
+~lex bdfbbcc8aef1035d
+@df940deb2cda6ec8 sql 164 top:38
+create rule rtest_order_r3 as on insert to rtest_order1 do instead
+	insert into rtest_order2 values (new.a, nextval('rtest_seq'),
+		'rule 3 - this should run 3rd');
+=ok
+~by pg
+~stmts CREATE RULE|0|163
+~lex 58ccec99dfab24b1
+@cce337cca0ac1905 sql 180 top:39
+create rule rtest_order_r4 as on insert to rtest_order1
+		where a < 100 do instead
+	insert into rtest_order2 values (new.a, nextval('rtest_seq'),
+		'rule 4 - this should run 4th');
+=ok
+~by pg
+~stmts CREATE RULE|0|179
+~lex fdb6bac41464b03f
+@94c2f7d93c72058a sql 156 top:40
+create rule rtest_order_r2 as on insert to rtest_order1 do
+	insert into rtest_order2 values (new.a, nextval('rtest_seq'),
+		'rule 2 - this should run 2nd');
+=ok
+~by pg
+~stmts CREATE RULE|0|155
+~lex b375dc226b576487
+@c236e0dd35c07022 sql 164 top:41
+create rule rtest_order_r1 as on insert to rtest_order1 do instead
+	insert into rtest_order2 values (new.a, nextval('rtest_seq'),
+		'rule 1 - this should run 1st');
+=ok
+~by pg
+~stmts CREATE RULE|0|163
+~lex 7b0f0e46e183fef3
+@26e2b0906a9a8465 sql 43 top:42
+create table rtest_nothn1 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 92deec1c1cc7c1a1
+@a817023640bb3aa8 sql 43 top:43
+create table rtest_nothn2 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 2d60ab948df523ae
+@048dd96a182fe4ae sql 43 top:44
+create table rtest_nothn3 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex e234df0cb6231fda
+@7b62d77bc1484744 sql 43 top:45
+create table rtest_nothn4 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 025d6bfee2b97672
+@3d84f13c693652ab sql 109 top:46
+create rule rtest_nothn_r1 as on insert to rtest_nothn1
+	where new.a >= 10 and new.a < 20 do instead nothing;
+=ok
+~by pg
+~stmts CREATE RULE|0|108
+~lex c16c0a2dc0f3f2db
+@5049e20b1341dc13 sql 109 top:47
+create rule rtest_nothn_r2 as on insert to rtest_nothn1
+	where new.a >= 30 and new.a < 40 do instead nothing;
+=ok
+~by pg
+~stmts CREATE RULE|0|108
+~lex 464cb210d5710270
+@c933c7781a8aa799 sql 135 top:48
+create rule rtest_nothn_r3 as on insert to rtest_nothn2
+	where new.a >= 100 do instead
+	insert into rtest_nothn3 values (new.a, new.b);
+=ok
+~by pg
+~stmts CREATE RULE|0|134
+~lex 859a3bc8ba092743
+@7ecddf87e1958a42 sql 76 top:49
+create rule rtest_nothn_r4 as on insert to rtest_nothn2
+	do instead nothing;
+=ok
+~by pg
+~stmts CREATE RULE|0|75
+~lex ca4d8ea3d3a95e21
+@04114614f44141e4 sql 36 top:50
+insert into rtest_t2 values (1, 21);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 2bfd440f94720d79
+@0e7229bffc623c1b sql 36 top:51
+insert into rtest_t2 values (2, 22);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 0ae210ba97668baa
+@afb809e19aedf146 sql 36 top:52
+insert into rtest_t2 values (3, 23);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex e65ba7f141169364
+@49cdfccd912e2730 sql 36 top:53
+insert into rtest_t3 values (1, 31);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 54f4f063c8f0947a
+@b77b4616bd3d069a sql 36 top:54
+insert into rtest_t3 values (2, 32);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 16697cfd94180941
+@a75e985bce171fdb sql 36 top:55
+insert into rtest_t3 values (3, 33);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex ea106140217a2afe
+@38c332da5b2b0cac sql 36 top:56
+insert into rtest_t3 values (4, 34);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex b011df434ef9939d
+@c7d2fc0fb724541c sql 36 top:57
+insert into rtest_t3 values (5, 35);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex ebb84a50977283a5
+@657b71da0f2f2cc5 sql 36 top:58
+insert into rtest_v1 values (1, 11);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 43129e8c2d325c34
+@8b93768a1d29bc77 sql 36 top:59
+insert into rtest_v1 values (2, 12);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 1cd6466c9fa3c354
+@276084988f172960 sql 23 top:60
+select * from rtest_v1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex b3adc4334157705b
+@10c9b9bc265e6240 sql 33 top:61
+delete from rtest_v1 where a = 1;
+=ok
+~by pg
+~stmts DELETE|0|32
+~lex ccc826944df64521
+@904f8d5d4c8517ea sql 34 top:64
+delete from rtest_v1 where b = 12;
+=ok
+~by pg
+~stmts DELETE|0|33
+~lex c7347bf9a4ae365c
+@ee100faec652f191 sql 36 top:67
+insert into rtest_v1 values (2, 13);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 75bbcb5c97ef652d
+@1b757d8c5841479b sql 21 top:71
+delete from rtest_v1;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex f9ef1a15b7f03109
+@1f70fda60d4619c6 sql 44 top:72
+insert into rtest_v1 select * from rtest_t2;
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 74a42ca5ced6a0dd
+@4c035d194bad391d sql 54 top:75
+insert into rtest_v1 (b, a) select b, a from rtest_t2;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex d5e55969127051ee
+@eea8a5b95408fa07 sql 48 top:77
+insert into rtest_v1 (a) select a from rtest_t3;
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 5e59ff1694e36280
+@e383906049feca60 sql 38 top:79
+select * from rtest_v1 where b isnull;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 2bfe75f22008ad98
+@4fa5d6af490ea7b5 sql 46 top:80
+update rtest_t1 set a = a + 10 where b isnull;
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 3f88e051aa926ad9
+@e17c277a6c319dde sql 36 top:81
+delete from rtest_v1 where b isnull;
+=ok
+~by pg
+~stmts DELETE|0|35
+~lex f3108c22ec5babfa
+@9be8b99bf33fa335 sql 39 top:83
+update rtest_v1 set b = 42 where a = 2;
+=ok
+~by pg
+~stmts UPDATE|0|38
+~lex af943917a3089440
+@185b91ea0982ad6b sql 40 top:85
+update rtest_v1 set b = 99 where b = 42;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex 2dbdde6d7bc847db
+@5d9253f6e1ab2aef sql 40 top:87
+update rtest_v1 set b = 88 where b < 50;
+=ok
+~by pg
+~stmts UPDATE|0|39
+~lex 0ebf4b95ff4dc33a
+@2371edd287513113 sql 113 top:90
+insert into rtest_v1 select rtest_t2.a, rtest_t3.b
+    from rtest_t2, rtest_t3
+    where rtest_t2.a = rtest_t3.a;
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex 3946349e1bd9367e
+@3445bc90c1671cf9 sql 79 top:92
+update rtest_v1 set b = rtest_t2.b from rtest_t2 where rtest_v1.a = rtest_t2.a;
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex c2119c75ad081b3e
+@b387537bbbbf2dca sql 44 top:94
+insert into rtest_v1 select * from rtest_t3;
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 7f81f8f6db1a5de0
+@b3427600e19a789b sql 44 top:96
+update rtest_t1 set a = a + 10 where b > 30;
+=ok
+~by pg
+~stmts UPDATE|0|43
+~lex 34f31c335b72737f
+@ee6c18e79dbd07d1 sql 84 top:98
+update rtest_v1 set a = rtest_t3.a + 20 from rtest_t3 where rtest_v1.b = rtest_t3.b;
+=ok
+~by pg
+~stmts UPDATE|0|83
+~lex b8d8e369e20617eb
+@d25589cd8a6b680a sql 61 top:100
+insert into rtest_system values ('orion', 'Linux Jan Wieck');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex 4eb45c7b5a5a1e7a
+@90d9bdf3d7db60c0 sql 72 top:101
+insert into rtest_system values ('notjw', 'WinNT Jan Wieck (notebook)');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex ac4d664c6f20e832
+@c51f65668136b539 sql 57 top:102
+insert into rtest_system values ('neptun', 'Fileserver');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 99f5801cce07174d
+@50ce86ca87e14c38 sql 53 top:103
+insert into rtest_interface values ('orion', 'eth0');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex da50676fa3e7d5b1
+@272f44b6a4eaecde sql 53 top:104
+insert into rtest_interface values ('orion', 'eth1');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 7a8a36577fe5f9f3
+@eb77ead118fd128f sql 53 top:105
+insert into rtest_interface values ('notjw', 'eth0');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 8580961077419af2
+@6121cbc7c5b375f8 sql 54 top:106
+insert into rtest_interface values ('neptun', 'eth0');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 1f8ed661441e8cf8
+@26e4f943d9d3084b sql 52 top:107
+insert into rtest_person values ('jw', 'Jan Wieck');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 7590e8ea39a2f1de
+@affc0fb7b4761058 sql 56 top:108
+insert into rtest_person values ('bm', 'Bruce Momjian');
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex e7c116dfcadab115
+@b1faa79361b4eb04 sql 47 top:109
+insert into rtest_admin values ('jw', 'orion');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 039065a1e43383e2
+@72d2d64540e965e6 sql 47 top:110
+insert into rtest_admin values ('jw', 'notjw');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 1bcacb48bad92f38
+@44fe894caefdc826 sql 48 top:111
+insert into rtest_admin values ('bm', 'neptun');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 9e71cb82cc920892
+@88d041759ec14eb9 sql 67 top:112
+update rtest_system set sysname = 'pluto' where sysname = 'neptun';
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex d6585b464dcda9e2
+@7fe5a994dbe1cf49 sql 30 top:113
+select * from rtest_interface;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex f35281b0b1203261
+@c7eb14143074c036 sql 26 top:114
+select * from rtest_admin;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 2aa90d02af3a3bb4
+@305d32a71a0194cc sql 67 top:115
+update rtest_person set pname = 'jwieck' where pdesc = 'Jan Wieck';
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex dc7314223bccf6c9
+@d0513a61b76436cf sql 50 top:116
+select * from rtest_admin order by pname, sysname;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 7535a9abed68788a
+@20e694dbb264fc3f sql 49 top:117
+delete from rtest_system where sysname = 'orion';
+=ok
+~by pg
+~stmts DELETE|0|48
+~lex 3805741d5d649901
+@20ccd65e5d99e587 sql 50 top:120
+insert into rtest_emp values ('wiecc', '5000.00');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 4e22fe646e048c58
+@33c90b1720064a7f sql 51 top:121
+insert into rtest_emp values ('gates', '80000.00');
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex 139e71ffc8f3a486
+@1ce424fa91552000 sql 59 top:122
+update rtest_emp set ename = 'wiecx' where ename = 'wiecc';
+=ok
+~by pg
+~stmts UPDATE|0|58
+~lex 5d7910f97d565af1
+@305c0077d7d8faaa sql 79 top:123
+update rtest_emp set ename = 'wieck', salary = '6000.00' where ename = 'wiecx';
+=ok
+~by pg
+~stmts UPDATE|0|78
+~lex fc1389513b5e8a22
+@cf20a446717f3cde sql 62 top:124
+update rtest_emp set salary = '7000.00' where ename = 'wieck';
+=ok
+~by pg
+~stmts UPDATE|0|61
+~lex 53c33a7153eeeeb5
+@7c6297cc260c244f sql 44 top:125
+delete from rtest_emp where ename = 'gates';
+=ok
+~by pg
+~stmts DELETE|0|43
+~lex 67fef6739c973254
+@8bd4b083478bdb73 sql 124 top:126
+select ename, who = current_user as "matches user", action, newsal, oldsal from rtest_emplog order by ename, action, newsal;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex 7aa1fb77a90b3b4b
+@a90fe10b92ad069a sql 54 top:127
+insert into rtest_empmass values ('meyer', '4000.00');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 8b66af8fd49a6c81
+@3bbea4f1fc4fa3a8 sql 54 top:128
+insert into rtest_empmass values ('maier', '5000.00');
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex e0e94d1bb84a52d9
+@999e15beb6fabdbc sql 53 top:129
+insert into rtest_empmass values ('mayr', '6000.00');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex a83796dc3fa81d62
+@08709ff0c8f6d2ee sql 50 top:130
+insert into rtest_emp select * from rtest_empmass;
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex a8d6fbe1d3575a3f
+@74a029b38a00948d sql 53 top:132
+update rtest_empmass set salary = salary + '1000.00';
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 8f3d0a1a78d18e15
+@b2d9b8022f634bae sql 114 top:133
+update rtest_emp set salary = rtest_empmass.salary from rtest_empmass where rtest_emp.ename = rtest_empmass.ename;
+=ok
+~by pg
+~stmts UPDATE|0|113
+~lex 84c856b07dd625a7
+@1be3ec270eddcad4 sql 86 top:135
+delete from rtest_emp using rtest_empmass where rtest_emp.ename = rtest_empmass.ename;
+=ok
+~by pg
+~stmts DELETE|0|85
+~lex 6453b29ce62ee8f5
+@5313e9579ad8ad6e sql 64 top:137
+insert into rtest_t4 values (1, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 00cf8aaf3e2f32f9
+@83d49eef4d1e5033 sql 64 top:138
+insert into rtest_t4 values (2, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 9e60303b88d12975
+@f4977c6e0b44429b sql 65 top:139
+insert into rtest_t4 values (10, 'Record should go to rtest_t5');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 4542b4aa4d26ee39
+@241cf1dd05b5c955 sql 65 top:140
+insert into rtest_t4 values (15, 'Record should go to rtest_t5');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 23133669f4483a11
+@9acc9f22a2b684e3 sql 72 top:141
+insert into rtest_t4 values (19, 'Record should go to rtest_t5 and t7');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex bc120f69a386440c
+@61de3a0de467172f sql 72 top:142
+insert into rtest_t4 values (20, 'Record should go to rtest_t4 and t6');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 302358f8e8679c2f
+@d5a88d930e03325d sql 72 top:143
+insert into rtest_t4 values (26, 'Record should go to rtest_t4 and t8');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 16ae36bb685f35ca
+@580204388f1e88b8 sql 72 top:144
+insert into rtest_t4 values (28, 'Record should go to rtest_t4 and t8');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 11085ae85b3fc96b
+@563d12f1edefab65 sql 65 top:145
+insert into rtest_t4 values (30, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex aaaf31112c1ec137
+@99132a87bc03c0c7 sql 65 top:146
+insert into rtest_t4 values (40, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 0bf87e667ce9fb04
+@4627893c9718c585 sql 23 top:147
+select * from rtest_t4;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex a8b4185630ea775b
+@ef00aefc60d08257 sql 23 top:148
+select * from rtest_t5;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0613b1952d60b266
+@c3762f204b8efb03 sql 23 top:149
+select * from rtest_t6;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 9b4cb4cc023a855f
+@65d1395da242ae8a sql 23 top:150
+select * from rtest_t7;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex f083211e4d658e30
+@ef0507adccba8286 sql 23 top:151
+select * from rtest_t8;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex fa431df63e747370
+@b853b3c4a41a0ec5 sql 21 top:152
+delete from rtest_t4;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 5cf2c52bb134ebd7
+@6ade656353240559 sql 21 top:153
+delete from rtest_t5;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 54eb3de2f38f735a
+@c4b0c00819007f99 sql 21 top:154
+delete from rtest_t6;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex aca4508f29e7ac11
+@b1922b80cc8859d9 sql 21 top:155
+delete from rtest_t7;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex 103d543d00853cd6
+@7a4aeaaa64ddb138 sql 21 top:156
+delete from rtest_t8;
+=ok
+~by pg
+~stmts DELETE|0|20
+~lex d26d0617c5dc5c7f
+@050d63666fdf028b sql 64 top:157
+insert into rtest_t9 values (1, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 10a0264e217e0c64
+@6c2e5d50f05e5fb1 sql 64 top:158
+insert into rtest_t9 values (2, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 799d8af80994099d
+@aaf13c01322cc1ec sql 65 top:159
+insert into rtest_t9 values (10, 'Record should go to rtest_t5');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 90e968f582d4dfc2
+@efe999186dde40c2 sql 65 top:160
+insert into rtest_t9 values (15, 'Record should go to rtest_t5');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 5bc4f1c131c75186
+@353173e4d0ced4c8 sql 72 top:161
+insert into rtest_t9 values (19, 'Record should go to rtest_t5 and t7');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex 46b023842d9cc5c8
+@1ce71950bf2dd331 sql 72 top:162
+insert into rtest_t9 values (20, 'Record should go to rtest_t4 and t6');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex a1f1820e4ffc496b
+@d97b0576cb5d6c43 sql 72 top:163
+insert into rtest_t9 values (26, 'Record should go to rtest_t4 and t8');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex ace73306abdcc07e
+@71a22041db5760d8 sql 72 top:164
+insert into rtest_t9 values (28, 'Record should go to rtest_t4 and t8');
+=ok
+~by pg
+~stmts INSERT|0|71
+~lex d324bb186494a322
+@3e937f7e8b774512 sql 65 top:165
+insert into rtest_t9 values (30, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex ffdc828321a1eeef
+@d154ccffe4552557 sql 65 top:166
+insert into rtest_t9 values (40, 'Record should go to rtest_t4');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex cafd794ee4e0c6e3
+@8638f11ffa307c9f sql 57 top:167
+insert into rtest_t4 select * from rtest_t9 where a < 20;
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 69f418178e13737b
+@1461b9e6e1b68476 sql 63 top:173
+insert into rtest_t4 select * from rtest_t9 where b ~ 'and t8';
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 32b110b133449295
+@f2e49f7dda7db0e6 sql 75 top:179
+insert into rtest_t4 select a + 1, b from rtest_t9 where a in (20, 30, 40);
+=ok
+~by pg
+~stmts INSERT|0|74
+~lex 55650305f0698ea7
+@e30a16594b5d2a74 sql 36 top:185
+insert into rtest_order1 values (1);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 47df120fee56eda1
+@404abbe07f12528a sql 27 top:186
+select * from rtest_order2;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 23cf035d6ce931a4
+@9e8df4e116f7e286 sql 49 top:187
+insert into rtest_nothn1 values (1, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex e3d8e3cc500caa59
+@6b78b3003d1b6a16 sql 49 top:188
+insert into rtest_nothn1 values (2, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex fdc56f90bcec9447
+@a00663d7d7935520 sql 57 top:189
+insert into rtest_nothn1 values (10, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex c80f9e94567e767f
+@271250d4783e745e sql 57 top:190
+insert into rtest_nothn1 values (19, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex afe9a3f2d0f4a22e
+@44e499d7ee786e2f sql 50 top:191
+insert into rtest_nothn1 values (20, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex d6ce402c01736f5b
+@0b415835063c6bad sql 50 top:192
+insert into rtest_nothn1 values (29, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex b2732917006ca29a
+@55b5776a53a4e8b7 sql 57 top:193
+insert into rtest_nothn1 values (30, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex c52a74da51675dd0
+@abf873befedd3fb7 sql 57 top:194
+insert into rtest_nothn1 values (39, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex f1b78d476b56b42d
+@d39b42044dc27c9d sql 50 top:195
+insert into rtest_nothn1 values (40, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex e32990445d192ccc
+@cf10fb5edc0396fd sql 50 top:196
+insert into rtest_nothn1 values (50, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex b46d3bf8c43818de
+@d83ad15f9c99f39f sql 50 top:197
+insert into rtest_nothn1 values (60, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex c9e46beeaeefd2fb
+@45f6d7847f74c374 sql 27 top:198
+select * from rtest_nothn1;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex c08fca591a64b3f2
+@2d9ad5ea924186d1 sql 50 top:199
+insert into rtest_nothn2 values (10, 'too small');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 220695e7b27b4c2e
+@03f43af307ad43a9 sql 50 top:200
+insert into rtest_nothn2 values (50, 'too small');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 17029f63007454c0
+@301e5b60ec18f27f sql 44 top:201
+insert into rtest_nothn2 values (100, 'OK');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex c9daf3129e7860d8
+@e02e9055d53e2bf1 sql 44 top:202
+insert into rtest_nothn2 values (200, 'OK');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 67e6f666635863db
+@9143419d84b80b3a sql 27 top:203
+select * from rtest_nothn2;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 795165c54266298a
+@1bbf056d836bdc3c sql 27 top:204
+select * from rtest_nothn3;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 8e29e3daf5582183
+@d5d12b180f1b859f sql 25 top:205
+delete from rtest_nothn1;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex ba35f8a3d9bd7214
+@ffcdc78a75b81463 sql 25 top:206
+delete from rtest_nothn2;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex 0ba7507281fbd046
+@61c719ea78a1fe1d sql 25 top:207
+delete from rtest_nothn3;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex 7f93725b20152fc6
+@89423cf02e5ccca5 sql 49 top:208
+insert into rtest_nothn4 values (1, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 84f3d603a2694fff
+@ca956d7aef510bf7 sql 49 top:209
+insert into rtest_nothn4 values (2, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex f80f00b249050638
+@5cce4527eb4704c1 sql 57 top:210
+insert into rtest_nothn4 values (10, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 87712ada1eab82c5
+@793a9656873e78ee sql 57 top:211
+insert into rtest_nothn4 values (19, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex cb64a2cc78426730
+@283d831b969cf4b4 sql 50 top:212
+insert into rtest_nothn4 values (20, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 958e04bba2cc3c3b
+@d6e08507b2588285 sql 50 top:213
+insert into rtest_nothn4 values (29, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 50a10d5f359e5a0d
+@d4b075fbc29d6cf6 sql 57 top:214
+insert into rtest_nothn4 values (30, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex aa54ea0b88b9d4a3
+@e28bced52fa4b7ed sql 57 top:215
+insert into rtest_nothn4 values (39, 'don''t want this');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex 5e89bc673aff1aa5
+@236db305297968df sql 50 top:216
+insert into rtest_nothn4 values (40, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 42850f57303e5faa
+@55396650137d4fad sql 50 top:217
+insert into rtest_nothn4 values (50, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 7ee15c9101f60f64
+@58b4e87bfb0da884 sql 50 top:218
+insert into rtest_nothn4 values (60, 'want this');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex e55e0c86efc51d7e
+@31d30400fcc3f54e sql 52 top:219
+insert into rtest_nothn1 select * from rtest_nothn4;
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 608fe29b62dd3edd
+@1d73c537b1124263 sql 25 top:221
+delete from rtest_nothn4;
+=ok
+~by pg
+~stmts DELETE|0|24
+~lex e85fb7e10f91a77c
+@fee97d51607ed2d6 sql 50 top:222
+insert into rtest_nothn4 values (10, 'too small');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 742f81608f718247
+@d2627e02c6abbcae sql 50 top:223
+insert into rtest_nothn4 values (50, 'too small');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 94a7de697d60b22c
+@1236f573004162b8 sql 44 top:224
+insert into rtest_nothn4 values (100, 'OK');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 62e2f15d9cfa7f5d
+@b07917f0e8ec7206 sql 44 top:225
+insert into rtest_nothn4 values (200, 'OK');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex b44aec952ff92bb3
+@2ae918b76848292e sql 52 top:226
+insert into rtest_nothn2 select * from rtest_nothn4;
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 171ed0b16ec9e196
+@f83bd3d5b58b50c9 sql 50 top:229
+create table rtest_view1 (a int4, b text, v bool);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 92de35bb43678477
+@b65ae725e9c4a859 sql 34 top:230
+create table rtest_view2 (a int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|33
+~lex bcbd047eb3c85b21
+@d662e455254225f4 sql 42 top:231
+create table rtest_view3 (a int4, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex f662f17d27454fa9
+@6cff17c54b083897 sql 50 top:232
+create table rtest_view4 (a int4, b text, c int4);
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex 08605f4b9e83e296
+@09875e686d52db60 sql 123 top:233
+create view rtest_vview1 as select a, b from rtest_view1 X
+	where 0 < (select count(*) from rtest_view2 Y where Y.a = X.a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|122
+~lex ef94476105208b6b
+@6ac5c9609cc724fe sql 65 top:234
+create view rtest_vview2 as select a, b from rtest_view1 where v;
+=ok
+~by pg
+~stmts CREATE VIEW|0|64
+~lex b8b7fefff13d3efe
+@22fb27a4c05a8ba9 sql 124 top:235
+create view rtest_vview3 as select a, b from rtest_vview2 X
+	where 0 < (select count(*) from rtest_view2 Y where Y.a = X.a);
+=ok
+~by pg
+~stmts CREATE VIEW|0|123
+~lex c445db1e192b2f84
+@aba14728243119ea sql 139 top:236
+create view rtest_vview4 as select X.a, X.b, count(Y.a) as refcount
+	from rtest_view1 X, rtest_view2 Y
+	where X.a = Y.a
+	group by X.a, X.b;
+=ok
+~by pg
+~stmts CREATE VIEW|0|138
+~lex 2829edca6f972646
+@93a6157e741cff51 sql 123 top:237
+create function rtest_viewfunc1(int4) returns int4 as
+	'select count(*)::int4 from rtest_view2 where a = $1'
+	language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|122
+~lex 068cf9ded8dc4d92
+@5e8c54be33e891d2 sql 51 nested:238
+select count(*)::int4 from rtest_view2 where a = $1
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 7a0488cec8ad0ddc
+@b282edcab8e07db7 sql 90 top:239
+create view rtest_vview5 as select a, b, rtest_viewfunc1(a) as refcount
+	from rtest_view1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex fe407f4c88aa8db2
+@8cb8f1f085dfbbe4 sql 50 top:240
+insert into rtest_view1 values (1, 'item 1', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 2996451cc7f11cd4
+@af4258110fd12b38 sql 50 top:241
+insert into rtest_view1 values (2, 'item 2', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 5356c9ad93f299e5
+@e8765403943273d2 sql 50 top:242
+insert into rtest_view1 values (3, 'item 3', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 0924cc25ce4e0003
+@33e8ea511d3e410b sql 50 top:243
+insert into rtest_view1 values (4, 'item 4', 'f');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 7cb2f2e0263b260f
+@5820062250cc47b7 sql 50 top:244
+insert into rtest_view1 values (5, 'item 5', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 0e3c4d1c328f1c31
+@f1e906dda674e737 sql 50 top:245
+insert into rtest_view1 values (6, 'item 6', 'f');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex a00db30a89d504c2
+@c0bd3ed6fae99742 sql 50 top:246
+insert into rtest_view1 values (7, 'item 7', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 60363ff3f4009939
+@0bdb051588d98557 sql 50 top:247
+insert into rtest_view1 values (8, 'item 8', 't');
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 5dad8a05ad0b45cf
+@034774321a2bb42e sql 35 top:248
+insert into rtest_view2 values (2);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex aed4f23682d41204
+@1fadbf32a4224af1 sql 35 top:250
+insert into rtest_view2 values (4);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex f26e944fb64d8493
+@1d2f3735e7b0559c sql 35 top:251
+insert into rtest_view2 values (5);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 006aabaa49a046ee
+@824f66ec9397a236 sql 35 top:252
+insert into rtest_view2 values (7);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex ea6588063ff4ed61
+@48b19b66f59f66c5 sql 27 top:256
+select * from rtest_vview1;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 64cd196cb98f5b03
+@ddf014a15f2e37e0 sql 27 top:257
+select * from rtest_vview2;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex b7b3921de0c391e8
+@5a1406398d959837 sql 27 top:258
+select * from rtest_vview3;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 950c7b9937c13034
+@6320e4437ea163bb sql 41 top:259
+select * from rtest_vview4 order by a, b;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 1dbf1113691bb2b2
+@7182e3483b7a988e sql 27 top:260
+select * from rtest_vview5;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 9c53e6bca0896be5
+@d9a07bc05ab743b8 sql 63 top:263
+insert into rtest_view3 select * from rtest_vview1 where a < 7;
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 3130f7301adde514
+@660f1c6abd6e6f66 sql 26 top:264
+select * from rtest_view3;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 6f874b081d878e71
+@f1441bc519713884 sql 24 top:265
+delete from rtest_view3;
+=ok
+~by pg
+~stmts DELETE|0|23
+~lex fd5645c6ce5741eb
+@2f5f99989baf9ee3 sql 77 top:266
+insert into rtest_view3 select * from rtest_vview2 where a != 5 and b !~ '2';
+=ok
+~by pg
+~stmts INSERT|0|76
+~lex 46de54e4ba64950f
+@be56b6c2aa768faa sql 51 top:269
+insert into rtest_view3 select * from rtest_vview3;
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex f2d8376e21b024cb
+@e212c2129b0e166b sql 70 top:272
+insert into rtest_view4 select * from rtest_vview4 where 3 > refcount;
+=ok
+~by pg
+~stmts INSERT|0|69
+~lex 19f77b34eb180bf9
+@1a18cac9f07091e2 sql 40 top:273
+select * from rtest_view4 order by a, b;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 9e5baf5a5ef97b05
+@7b0856d3904914fd sql 24 top:274
+delete from rtest_view4;
+=ok
+~by pg
+~stmts DELETE|0|23
+~lex 1ba0e97fb45667ab
+@1c5b02703091cf8e sql 80 top:275
+insert into rtest_view4 select * from rtest_vview5 where a > 2 and refcount = 0;
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 4e373707313d3efa
+@6fdd287a760e3821 sql 26 top:277
+select * from rtest_view4;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 9cd05e942d79cbce
+@6134cda19e405f3a sql 67 top:279
+create table rtest_comp (
+	part	text,
+	unit	char(4),
+	size	float
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex d35c1166ac4cae87
+@6fc836143fa6f99d sql 61 top:280
+create table rtest_unitfact (
+	unit	char(4),
+	factor	float
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex d33e71acf8b899a0
+@f4b91fd728ef800c sql 141 top:281
+create view rtest_vcomp as
+	select X.part, (X.size * Y.factor) as size_in_cm
+			from rtest_comp X, rtest_unitfact Y
+			where X.unit = Y.unit;
+=ok
+~by pg
+~stmts CREATE VIEW|0|140
+~lex 98c9f37981697797
+@e17871a7e45b2a4c sql 47 top:282
+insert into rtest_unitfact values ('m', 100.0);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex aa8fab53b2875740
+@0246c2259521bdd0 sql 46 top:283
+insert into rtest_unitfact values ('cm', 1.0);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex c4eee1657a80dc9c
+@6296dc0651d8445a sql 49 top:284
+insert into rtest_unitfact values ('inch', 2.54);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex acb7dff4a6ebe8a2
+@d19b85355366fc67 sql 47 top:285
+insert into rtest_comp values ('p1', 'm', 5.0);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 3757a6f5f7762580
+@7d4937cf2451b47e sql 47 top:286
+insert into rtest_comp values ('p2', 'm', 3.0);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 134a912d6a5945ab
+@7e82b5bede6c2db7 sql 48 top:287
+insert into rtest_comp values ('p3', 'cm', 5.0);
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex a6fdd9bc65d9f9a5
+@fd11b5404900f467 sql 49 top:288
+insert into rtest_comp values ('p4', 'cm', 15.0);
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex 586e082c20d4e85f
+@b784889b20e21cd0 sql 50 top:289
+insert into rtest_comp values ('p5', 'inch', 7.0);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex c274970ce865aa18
+@654f657e7937eaf5 sql 50 top:290
+insert into rtest_comp values ('p6', 'inch', 4.4);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 5503d9b856121928
+@2750e906ed25579b sql 40 top:291
+select * from rtest_vcomp order by part;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 4d4a65fb7973698e
+@5d07d9abdf80ec3a sql 78 top:292
+select * from rtest_vcomp where size_in_cm > 10.0 order by size_in_cm using >;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex c2003b89e7ee3651
+@66367dc73a9b85bf sql 325 top:293
+CREATE TABLE shoe_data (
+	shoename   char(10),      -- primary key
+	sh_avail   integer,       -- available # of pairs
+	slcolor    char(10),      -- preferred shoelace color
+	slminlen   float,         -- minimum shoelace length
+	slmaxlen   float,         -- maximum shoelace length
+	slunit     char(8)        -- length unit
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|324
+~lex e79b6eb8815627ad
+@c0ab4f921a5f2417 sql 257 top:294
+CREATE TABLE shoelace_data (
+	sl_name    char(10),      -- primary key
+	sl_avail   integer,       -- available # of pairs
+	sl_color   char(10),      -- shoelace color
+	sl_len     float,         -- shoelace length
+	sl_unit    char(8)        -- length unit
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|256
+~lex 598cd2ef41882dc7
+@3eb14128e61bd32b sql 124 top:295
+CREATE TABLE unit (
+	un_name    char(8),       -- the primary key
+	un_fact    float          -- factor to transform to cm
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|123
+~lex dbee819231668c73
+@a381e6b3011db79e sql 280 top:296
+CREATE VIEW shoe AS
+	SELECT sh.shoename,
+		   sh.sh_avail,
+		   sh.slcolor,
+		   sh.slminlen,
+		   sh.slminlen * un.un_fact AS slminlen_cm,
+		   sh.slmaxlen,
+		   sh.slmaxlen * un.un_fact AS slmaxlen_cm,
+		   sh.slunit
+	  FROM shoe_data sh, unit un
+	 WHERE sh.slunit = un.un_name;
+=ok
+~by pg
+~stmts CREATE VIEW|0|279
+~lex edf0167c05db0383
+@ce96e24512d2f971 sql 209 top:297
+CREATE VIEW shoelace AS
+	SELECT s.sl_name,
+		   s.sl_avail,
+		   s.sl_color,
+		   s.sl_len,
+		   s.sl_unit,
+		   s.sl_len * u.un_fact AS sl_len_cm
+	  FROM shoelace_data s, unit u
+	 WHERE s.sl_unit = u.un_name;
+=ok
+~by pg
+~stmts CREATE VIEW|0|208
+~lex 2bdd5e74ab9726ca
+@2c95c8008862340d sql 312 top:298
+CREATE VIEW shoe_ready AS
+	SELECT rsh.shoename,
+		   rsh.sh_avail,
+		   rsl.sl_name,
+		   rsl.sl_avail,
+		   int4smaller(rsh.sh_avail, rsl.sl_avail) AS total_avail
+	  FROM shoe rsh, shoelace rsl
+	 WHERE rsl.sl_color = rsh.slcolor
+	   AND rsl.sl_len_cm >= rsh.slminlen_cm
+	   AND rsl.sl_len_cm <= rsh.slmaxlen_cm;
+=ok
+~by pg
+~stmts CREATE VIEW|0|311
+~lex 46b20720b5d6eb43
+@764b053e93cf85db sql 36 top:299
+INSERT INTO unit VALUES ('cm', 1.0);
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex f98e7b6b920c6285
+@ee2c3c821c34da55 sql 37 top:300
+INSERT INTO unit VALUES ('m', 100.0);
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 87685440e9738428
+@e081bdbec81106d5 sql 39 top:301
+INSERT INTO unit VALUES ('inch', 2.54);
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 3d5add72b20b50bc
+@b3166ab4fb75e684 sql 67 top:302
+INSERT INTO shoe_data VALUES ('sh1', 2, 'black', 70.0, 90.0, 'cm');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex e9b8844220dd6443
+@fed844d9549b0ffa sql 69 top:303
+INSERT INTO shoe_data VALUES ('sh2', 0, 'black', 30.0, 40.0, 'inch');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 2750f0506b71fc7b
+@8a52d5b98c7df46f sql 67 top:304
+INSERT INTO shoe_data VALUES ('sh3', 4, 'brown', 50.0, 65.0, 'cm');
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex c8d61f5752f1af0a
+@dd049c408ff8b003 sql 69 top:305
+INSERT INTO shoe_data VALUES ('sh4', 3, 'brown', 40.0, 50.0, 'inch');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex ba29f0cc8a283f79
+@26cb7d9021c569eb sql 65 top:306
+INSERT INTO shoelace_data VALUES ('sl1', 5, 'black', 80.0, 'cm');
+=ok
+~by pg
+~stmts INSERT|0|64
+~lex 4588f0caad0abccf
+@c0bd37bfb173dc8b sql 66 top:307
+INSERT INTO shoelace_data VALUES ('sl2', 6, 'black', 100.0, 'cm');
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 501e56fca89a843f
+@24efbcfeabc441d6 sql 68 top:308
+INSERT INTO shoelace_data VALUES ('sl3', 0, 'black', 35.0 , 'inch');
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex b56ac3db936a3487
+@950ca974e0deeacc sql 68 top:309
+INSERT INTO shoelace_data VALUES ('sl4', 8, 'black', 40.0 , 'inch');
+=ok
+~by pg
+~stmts INSERT|0|67
+~lex bc7f7c01f22f4e10
+@8abdeb858d6a8a51 sql 64 top:310
+INSERT INTO shoelace_data VALUES ('sl5', 4, 'brown', 1.0 , 'm');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 2b7b72df9d1dba13
+@1767c2806130319e sql 64 top:311
+INSERT INTO shoelace_data VALUES ('sl6', 0, 'brown', 0.9 , 'm');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 2c5cacf48291362f
+@7cf075b42bb8a634 sql 64 top:312
+INSERT INTO shoelace_data VALUES ('sl7', 7, 'brown', 60 , 'cm');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 940c076222e544d8
+@f59010ff396579af sql 66 top:313
+INSERT INTO shoelace_data VALUES ('sl8', 1, 'brown', 40 , 'inch');
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex b0510c31d3586153
+@5e24695677dcf843 sql 40 top:314
+SELECT * FROM shoelace ORDER BY sl_name;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex d6c8f3028f38e531
+@30a999d1ea99770e sql 59 top:315
+SELECT * FROM shoe_ready WHERE total_avail >= 2 ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex ef7c2c240e196827
+@bf5e33c1b1e6de99 sql 235 top:316
+CREATE TABLE shoelace_log (
+        sl_name    char(10),      -- shoelace changed
+        sl_avail   integer,       -- new available value
+        log_who    name,          -- who did it
+        log_when   timestamp      -- when
+    );
+=ok
+~by pg
+~stmts CREATE TABLE|0|234
+~lex 5185e3a0bd4f976b
+@b3560f7cc1819c7c sql 388 top:317
+CREATE RULE log_shoelace AS ON UPDATE TO shoelace_data
+        WHERE NEW.sl_avail != OLD.sl_avail
+        DO INSERT INTO shoelace_log VALUES (
+                                        NEW.sl_name,
+                                        NEW.sl_avail,
+                                        'Al Bundy',
+                                        'epoch'
+                                    );
+=ok
+~by pg
+~stmts CREATE RULE|0|387
+~lex b9462f17c77ccf66
+@2035f190903fc12a sql 61 top:318
+UPDATE shoelace_data SET sl_avail = 6 WHERE  sl_name = 'sl7';
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 9ad29b2551ea528b
+@1631738cc45969c3 sql 27 top:319
+SELECT * FROM shoelace_log;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 3ef98fcdc577b6b0
+@c1a8804093aeb026 sql 253 top:320
+CREATE RULE shoelace_ins AS ON INSERT TO shoelace
+        DO INSTEAD
+        INSERT INTO shoelace_data VALUES (
+               NEW.sl_name,
+               NEW.sl_avail,
+               NEW.sl_color,
+               NEW.sl_len,
+               NEW.sl_unit);
+=ok
+~by pg
+~stmts CREATE RULE|0|252
+~lex 2eaa4dd38cfe650f
+@66d374c086990e59 sql 330 top:321
+CREATE RULE shoelace_upd AS ON UPDATE TO shoelace
+        DO INSTEAD
+        UPDATE shoelace_data SET
+               sl_name = NEW.sl_name,
+               sl_avail = NEW.sl_avail,
+               sl_color = NEW.sl_color,
+               sl_len = NEW.sl_len,
+               sl_unit = NEW.sl_unit
+         WHERE sl_name = OLD.sl_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|329
+~lex a9d1fc576fda58c1
+@6f2c531d543bcb74 sql 140 top:322
+CREATE RULE shoelace_del AS ON DELETE TO shoelace
+        DO INSTEAD
+        DELETE FROM shoelace_data
+         WHERE sl_name = OLD.sl_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|139
+~lex ccf68768730d8be9
+@ed3721a8cdc80794 sql 95 top:323
+CREATE TABLE shoelace_arrive (
+        arr_name    char(10),
+        arr_quant   integer
+    );
+=ok
+~by pg
+~stmts CREATE TABLE|0|94
+~lex e1511330d54ca13e
+@d22f1b61925d04e3 sql 91 top:324
+CREATE TABLE shoelace_ok (
+        ok_name     char(10),
+        ok_quant    integer
+    );
+=ok
+~by pg
+~stmts CREATE TABLE|0|90
+~lex 924f5c74ec8eb5ce
+@3094ee19f07b3559 sql 190 top:325
+CREATE RULE shoelace_ok_ins AS ON INSERT TO shoelace_ok
+        DO INSTEAD
+        UPDATE shoelace SET
+               sl_avail = sl_avail + NEW.ok_quant
+         WHERE sl_name = NEW.ok_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|189
+~lex 49bb49af89bfe123
+@900a695a265ada63 sql 47 top:326
+INSERT INTO shoelace_arrive VALUES ('sl3', 10);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex edf8053e2709fd6b
+@2ee2edb82b2201e4 sql 47 top:327
+INSERT INTO shoelace_arrive VALUES ('sl6', 20);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 81ab57d0a4757461
+@b72201f5562ed74f sql 47 top:328
+INSERT INTO shoelace_arrive VALUES ('sl8', 20);
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 16b910a0aa7c294a
+@92ed44036e68c234 sql 54 top:330
+insert into shoelace_ok select * from shoelace_arrive;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 2323c2d1f1c5e34a
+@21a020ad0d6587cb sql 44 top:332
+SELECT * FROM shoelace_log ORDER BY sl_name;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 27e1e9b52b5707ca
+@1e06c1e6339ac9a3 sql 132 top:333
+CREATE VIEW shoelace_obsolete AS
+	SELECT * FROM shoelace WHERE NOT EXISTS
+	    (SELECT shoename FROM shoe WHERE slcolor = sl_color);
+=ok
+~by pg
+~stmts CREATE VIEW|0|131
+~lex 000f183986a26d9b
+@599184bd5c21dce7 sql 86 top:334
+CREATE VIEW shoelace_candelete AS
+	SELECT * FROM shoelace_obsolete WHERE sl_avail = 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|85
+~lex 8fdbaf328873d255
+@0fc167e9b6b11534 sql 66 top:335
+insert into shoelace values ('sl9', 0, 'pink', 35.0, 'inch', 0.0);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 4f2590cd441604da
+@2ec0cebf7cbacd97 sql 73 top:336
+insert into shoelace values ('sl10', 1000, 'magenta', 40.0, 'inch', 0.0);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 96671ba5750b129c
+@1866f24ad30b7dd2 sql 98 top:337
+insert into shoelace values ('sl10', 1000, 'magenta', 40.0, 'inch', 0.0)
+  on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|97
+~lex 444b23310b30aced
+@5534d265a47d0f66 sql 51 top:338
+SELECT * FROM shoelace_obsolete ORDER BY sl_len_cm;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 7730d95a3c18bb45
+@77ed5eb662113962 sql 33 top:339
+SELECT * FROM shoelace_candelete;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 0d50d778f6f133cb
+@4de9f8c9793bd02f sql 119 top:340
+DELETE FROM shoelace WHERE EXISTS
+    (SELECT * FROM shoelace_candelete
+             WHERE sl_name = shoelace.sl_name);
+=ok
+~by pg
+~stmts DELETE|0|118
+~lex 1be8a9fe8821dde4
+@8bc75d5ad83edbc2 sql 37 top:342
+SELECT * FROM shoe ORDER BY shoename;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex facff0bcbddabaf5
+@6ba860b01fbe24d7 sql 26 top:343
+SELECT count(*) FROM shoe;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0b118ba9d47ac7a5
+@21d9b803d7dbb994 sql 32 top:344
+create table rules_foo (f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 2e16ed06fcc764e2
+@f3edf5ea22383f72 sql 33 top:345
+create table rules_foo2 (f1 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 2868a32c63d1a06e
+@b9ed8e8bdd5dac0f sql 86 top:346
+create rule rules_foorule as on insert to rules_foo where f1 < 100
+do instead nothing;
+=ok
+~by pg
+~stmts CREATE RULE|0|85
+~lex e3e5fe7fac445bb7
+@002fcd6f406a935a sql 32 top:347
+insert into rules_foo values(1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 03051d219f96c0dd
+@dc6397d30de5f92d sql 35 top:348
+insert into rules_foo values(1001);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex d3e67fcb47f956b1
+@be17883d1c3c18ac sql 24 top:349
+select * from rules_foo;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 1ffc4670d6adf2c6
+@a96d7dd6d75e5d72 sql 37 top:350
+drop rule rules_foorule on rules_foo;
+=ok
+~by pg
+~stmts DROP RULE|0|36
+~lex fa62c9669d9f0768
+@1c93aa81a368895d sql 113 top:351
+create rule rules_foorule as on insert to rules_foo where f1 < 100
+do instead insert into rules_foo2 values (f1);
+=ok
+~by pg
+~stmts CREATE RULE|0|112
+~lex 24b435c2f65d21fb
+@85af05ff5804c741 sql 117 top:352
+create rule rules_foorule as on insert to rules_foo where f1 < 100
+do instead insert into rules_foo2 values (new.f1);
+=ok
+~by pg
+~stmts CREATE RULE|0|116
+~lex 796e063f68c6a4d3
+@c5ea3fc0ed659fc0 sql 32 top:353
+insert into rules_foo values(2);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 3bde3aa95f4cf678
+@93f70cd8d7f6e077 sql 34 top:354
+insert into rules_foo values(100);
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 0b9c4b19efea2524
+@70f01510570f9438 sql 25 top:356
+select * from rules_foo2;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex c0c8bd9f43564651
+@f153ded69ebcaa13 sql 21 top:358
+drop table rules_foo;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 753c27b24f7ad6c1
+@ff22a7eaed4997e4 sql 22 top:359
+drop table rules_foo2;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 1c89c328de31e2e4
+@3f05eec3f1c76a5a sql 41 top:360
+create table pparent (pid int, txt text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 928e9fd677c16d0a
+@3cf32f6d4c69970f sql 41 top:361
+insert into pparent values (1,'parent1');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex e4574aa146e15f86
+@0a6d7f38da88b622 sql 41 top:362
+insert into pparent values (2,'parent2');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 631e5397d876dc30
+@62fd8717a19f373a sql 44 top:363
+create table cchild (pid int, descrip text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|43
+~lex 937e0d88254ffb64
+@47e746656cc72f94 sql 41 top:364
+insert into cchild values (1,'descrip1');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 9c6548b18f5cbdd9
+@3623e9bc8ae73be8 sql 102 top:365
+create view vview as
+  select pparent.pid, txt, descrip from
+    pparent left join cchild using (pid);
+=ok
+~by pg
+~stmts CREATE VIEW|0|101
+~lex 535735eef833a812
+@74b45afc4222c590 sql 221 top:366
+create rule rrule as
+  on update to vview do instead
+(
+  insert into cchild (pid, descrip)
+    select old.pid, new.descrip where old.descrip isnull;
+  update cchild set descrip = new.descrip where cchild.pid = old.pid;
+);
+=ok
+~by pg
+~stmts CREATE RULE|0|220
+~lex 1336bf77f23bdff3
+@21c346cb0f7aee91 sql 20 top:367
+select * from vview;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 9b7f94636654de22
+@dfda57ca23d67075 sql 45 top:368
+update vview set descrip='test1' where pid=1;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex 8061fb19e8f81ed6
+@3770c25a38d93700 sql 45 top:370
+update vview set descrip='test2' where pid=2;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex d9b776b2556e1ed2
+@23d02c7fdc391d84 sql 45 top:372
+update vview set descrip='test3' where pid=3;
+=ok
+~by pg
+~stmts UPDATE|0|44
+~lex bf206b03af9e039a
+@38173c26cce41af8 sql 21 top:374
+select * from cchild;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex 40fec712bac2fbff
+@ec78c7c37c642c62 sql 25 top:375
+drop rule rrule on vview;
+=ok
+~by pg
+~stmts DROP RULE|0|24
+~lex 15598e440befd264
+@7ced38f6fa5673bf sql 16 top:376
+drop view vview;
+=ok
+~by pg
+~stmts DROP VIEW|0|15
+~lex 49162a4a8b957684
+@c019381ebd437d26 sql 19 top:377
+drop table pparent;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex a0ed28a65a1396bd
+@88306b2d7482593f sql 18 top:378
+drop table cchild;
+=ok
+~by pg
+~stmts DROP TABLE|0|17
+~lex edf4b3eba971f652
+@3b89f78c19388b7d sql 92 top:379
+SELECT viewname, definition FROM pg_views
+WHERE schemaname = 'pg_catalog'
+ORDER BY viewname;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex c10cf54fdb327d17
+@02579fece6991167 sql 114 top:381
+SELECT tablename, rulename, definition FROM pg_rules
+WHERE schemaname = 'pg_catalog'
+ORDER BY tablename, rulename;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex ca1c58928248a531
+@e613eb8daec37678 sql 41 top:383
+CREATE TABLE ruletest_tbl (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 271fa3115ddeceda
+@f024564b9e3d1896 sql 42 top:384
+CREATE TABLE ruletest_tbl2 (a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex ee9728caa6307083
+@202c34303ed95cf8 sql 113 top:385
+CREATE OR REPLACE RULE myrule AS ON INSERT TO ruletest_tbl
+	DO INSTEAD INSERT INTO ruletest_tbl2 VALUES (10, 10);
+=ok
+~by pg
+~stmts CREATE RULE|0|112
+~lex 87e300c97a60adeb
+@67aef7ea55b349bd sql 41 top:386
+INSERT INTO ruletest_tbl VALUES (99, 99);
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 4b47805660d2353a
+@afe5f00944f64323 sql 117 top:387
+CREATE OR REPLACE RULE myrule AS ON INSERT TO ruletest_tbl
+	DO INSTEAD INSERT INTO ruletest_tbl2 VALUES (1000, 1000);
+=ok
+~by pg
+~stmts CREATE RULE|0|116
+~lex f168e7f205ed6a79
+@dc356cfeb98a96cc sql 28 top:389
+SELECT * FROM ruletest_tbl2;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 43efcef23d210f94
+@1ce55eaf7ca507cd sql 92 top:390
+create table rule_and_refint_t1 (
+	id1a integer,
+	id1b integer,
+	primary key (id1a, id1b)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 616e75c622bdfe54
+@8fb60ac84985badb sql 92 top:391
+create table rule_and_refint_t2 (
+	id2a integer,
+	id2c integer,
+	primary key (id2a, id2c)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|91
+~lex 34872215422585dd
+@23f1368640bc8200 sql 265 top:392
+create table rule_and_refint_t3 (
+	id3a integer,
+	id3b integer,
+	id3c integer,
+	data text,
+	primary key (id3a, id3b, id3c),
+	foreign key (id3a, id3b) references rule_and_refint_t1 (id1a, id1b),
+	foreign key (id3a, id3c) references rule_and_refint_t2 (id2a, id2c)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|264
+~lex ffe42a06a6185ae4
+@36d79a7e9c339ac4 sql 46 top:393
+insert into rule_and_refint_t1 values (1, 11);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 53e65c5e356c19a0
+@5f418183d8d1bc10 sql 46 top:394
+insert into rule_and_refint_t1 values (1, 12);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex f897adce45e1e019
+@d0a445a3d7d5e4b1 sql 46 top:395
+insert into rule_and_refint_t1 values (2, 21);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 88f3ea2cbb6eaa6d
+@8fde4a17e6293279 sql 46 top:396
+insert into rule_and_refint_t1 values (2, 22);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 41932e3ff5232960
+@72072e605b9952d4 sql 46 top:397
+insert into rule_and_refint_t2 values (1, 11);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex e67bf4baa602a2f1
+@08424804d90297e5 sql 46 top:398
+insert into rule_and_refint_t2 values (1, 12);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex a2546c1c9ca447c2
+@1a14628d605a34a7 sql 46 top:399
+insert into rule_and_refint_t2 values (2, 21);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 5b450130c041a69f
+@92530328413b4f06 sql 46 top:400
+insert into rule_and_refint_t2 values (2, 22);
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex be4af6fa0b488370
+@ae795bac1a391ff7 sql 58 top:401
+insert into rule_and_refint_t3 values (1, 11, 11, 'row1');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex e99fa2bf3c57b775
+@f56563dca979e7dd sql 58 top:402
+insert into rule_and_refint_t3 values (1, 11, 12, 'row2');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 08b652784568ccb2
+@aabec3ebac993da9 sql 58 top:403
+insert into rule_and_refint_t3 values (1, 12, 11, 'row3');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 1073ed8038edffe3
+@e530b4b3a4c9dd29 sql 58 top:404
+insert into rule_and_refint_t3 values (1, 12, 12, 'row4');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex f4eea05fc9af2a26
+@c035f4e707fba9ad sql 58 top:405
+insert into rule_and_refint_t3 values (1, 11, 13, 'row5');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 9da0fa0ce157faff
+@982e67007322a5cd sql 58 top:406
+insert into rule_and_refint_t3 values (1, 13, 11, 'row6');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 5b924950db9b1d43
+@a46efab996dadfb4 sql 83 top:407
+insert into rule_and_refint_t3 values (1, 13, 11, 'row6')
+  on conflict do nothing;
+=ok
+~by pg
+~stmts INSERT|0|82
+~lex a93c68b8de509eef
+@fa49cacad812d3b0 sql 128 top:408
+insert into rule_and_refint_t3 values (1, 13, 11, 'row6')
+  on conflict (id3a, id3b, id3c) do update
+  set id3b = excluded.id3b;
+=ok
+~by pg
+~stmts INSERT|0|127
+~lex a81607b5435d77e7
+@9d57926faa03d429 sql 135 top:409
+insert into shoelace values ('sl9', 0, 'pink', 35.0, 'inch', 0.0)
+  on conflict (sl_name) do update
+  set sl_avail = excluded.sl_avail;
+=ok
+~by pg
+~stmts INSERT|0|134
+~lex f16aaef2a223d5ae
+@dc02a2cbaf0b6999 sql 449 top:410
+create rule rule_and_refint_t3_ins as on insert to rule_and_refint_t3
+	where (exists (select 1 from rule_and_refint_t3
+			where (((rule_and_refint_t3.id3a = new.id3a)
+			and (rule_and_refint_t3.id3b = new.id3b))
+			and (rule_and_refint_t3.id3c = new.id3c))))
+	do instead update rule_and_refint_t3 set data = new.data
+	where (((rule_and_refint_t3.id3a = new.id3a)
+	and (rule_and_refint_t3.id3b = new.id3b))
+	and (rule_and_refint_t3.id3c = new.id3c));
+=ok
+~by pg
+~stmts CREATE RULE|0|448
+~lex 06f3f461719c5c7c
+@30af60546c67eed2 sql 58 top:411
+insert into rule_and_refint_t3 values (1, 11, 13, 'row7');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex c914b97bced0a2d4
+@6df34890d2023454 sql 58 top:412
+insert into rule_and_refint_t3 values (1, 13, 11, 'row8');
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 16dd93bd30d0857b
+@dca7ee885c7c5aa0 sql 54 top:413
+create view rules_fooview as select 'rules_foo'::text;
+=ok
+~by pg
+~stmts CREATE VIEW|0|53
+~lex 71d1ea1f3eb860e8
+@cac919a6a0fe4c05 sql 37 top:414
+drop rule "_RETURN" on rules_fooview;
+=ok
+~by pg
+~stmts DROP RULE|0|36
+~lex b7d701c5628f9c70
+@124a484a3999f1ed sql 24 top:415
+drop view rules_fooview;
+=ok
+~by pg
+~stmts DROP VIEW|0|23
+~lex e7883498e67e4e45
+@cc9536210620fdb4 sql 43 top:416
+create table rules_fooview (x int, y text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 0e6498591761b6f1
+@a635b59a333af9ea sql 97 top:417
+create rule "_RETURN" as on select to rules_fooview do instead
+  select 1 as x, 'aaa'::text as y;
+=ok
+~by pg
+~stmts CREATE RULE|0|96
+~lex 587e065143bed9e1
+@d5d3356ca4032f23 sql 25 top:418
+drop table rules_fooview;
+=ok
+~by pg
+~stmts DROP TABLE|0|24
+~lex 1b9079ceafccbb47
+@44f1fe7a6aa5bd4f sql 65 top:419
+create table rules_fooview (x int, y text) partition by list (x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 03a577ee586d2186
+@74de4517426795a4 sql 77 top:421
+create table rules_fooview_part partition of rules_fooview for values in (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex af74f639f94456cb
+@2eeb31280b1092d1 sql 102 top:422
+create rule "_RETURN" as on select to rules_fooview_part do instead
+  select 1 as x, 'aaa'::text as y;
+=ok
+~by pg
+~stmts CREATE RULE|0|101
+~lex c297b6a5223c7ff6
+@98f0db5d7455e886 sql 51 top:424
+create table id (id serial primary key, name text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex f3e78ef7be48f3f6
+@6181e0fadaedc7a7 sql 59 top:425
+create table test_1 (id integer primary key) inherits (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex cc6f80d2ebd18483
+@50ce64d6a4fcb875 sql 59 top:426
+create table test_2 (id integer primary key) inherits (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 754d024ba96e2ed0
+@167580741d8a5acb sql 59 top:427
+create table test_3 (id integer primary key) inherits (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex c985aa4dabe479c5
+@14f7d7a563ef00ac sql 44 top:428
+insert into test_1 (name) values ('Test 1');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 6b125a13cfc50e4a
+@3ff4bd3621007c89 sql 44 top:429
+insert into test_1 (name) values ('Test 2');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 5c75223cb990c194
+@746d96b7c274bca8 sql 44 top:430
+insert into test_2 (name) values ('Test 3');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex fa76610dee00954e
+@a59b391712ac1dd6 sql 44 top:431
+insert into test_2 (name) values ('Test 4');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 4bd0ffa8cb2acc24
+@8122d3dde94f9de1 sql 44 top:432
+insert into test_3 (name) values ('Test 5');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex fc3717b744624584
+@1c58a55efae8b59e sql 44 top:433
+insert into test_3 (name) values ('Test 6');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 092acd8f0ee1fcf2
+@bbae7f2ec0e94ccb sql 55 top:434
+create view id_ordered as select * from id order by id;
+=ok
+~by pg
+~stmts CREATE VIEW|0|54
+~lex 039c12819b19900b
+@d3c1f47a5c46b4ca sql 117 top:435
+create rule update_id_ordered as on update to id_ordered
+	do instead update id set name = new.name where id = old.id;
+=ok
+~by pg
+~stmts CREATE RULE|0|116
+~lex 9a9cb9720f400fa1
+@63670021053fa31b sql 25 top:436
+select * from id_ordered;
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 3650cfd9bd465dc6
+@91ff6da52b2c5c8c sql 53 top:437
+update id_ordered set name = 'update 2' where id = 2;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex e41074987832a9e8
+@5cbdaa561e98c840 sql 53 top:438
+update id_ordered set name = 'update 4' where id = 4;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 3a5e51c56166571b
+@22801370e4bafbc2 sql 53 top:439
+update id_ordered set name = 'update 5' where id = 5;
+=ok
+~by pg
+~stmts UPDATE|0|52
+~lex 8f603e80e222e39e
+@6af5478afff25e24 sql 22 top:441
+drop table id cascade;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 8ea2c36562faf8cb
+@fb5a376673f82c66 sql 45 top:442
+create temp table t1 (a integer primary key);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 3e2546ee5d9002f6
+@9410f423dab30a93 sql 65 top:443
+create temp table t1_1 (check (a >= 0 and a < 10)) inherits (t1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 4cd69e01d10c3295
+@2de1f9aee5758e00 sql 66 top:444
+create temp table t1_2 (check (a >= 10 and a < 20)) inherits (t1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 38cf0e9ce71e62f1
+@62d8432aed17f573 sql 118 top:445
+create rule t1_ins_1 as on insert to t1
+	where new.a >= 0 and new.a < 10
+	do instead
+	insert into t1_1 values (new.a);
+=ok
+~by pg
+~stmts CREATE RULE|0|117
+~lex 3c70d093c357934d
+@b2b90e28238c7ba6 sql 119 top:446
+create rule t1_ins_2 as on insert to t1
+	where new.a >= 10 and new.a < 20
+	do instead
+	insert into t1_2 values (new.a);
+=ok
+~by pg
+~stmts CREATE RULE|0|118
+~lex f7c8f276132efd1f
+@858cabc27756fc3a sql 128 top:447
+create rule t1_upd_1 as on update to t1
+	where old.a >= 0 and old.a < 10
+	do instead
+	update t1_1 set a = new.a where a = old.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|127
+~lex e3b2dd7b3735a0bc
+@c4058b8801c60b76 sql 129 top:448
+create rule t1_upd_2 as on update to t1
+	where old.a >= 10 and old.a < 20
+	do instead
+	update t1_2 set a = new.a where a = old.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|128
+~lex 995f544f68ea1c2a
+@34aded75cbfdf8ed sql 55 top:450
+insert into t1 select * from generate_series(5,19,1) g;
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 2daeef41fc262ef3
+@be2fb36c3dcf4cdc sql 32 top:451
+update t1 set a = 4 where a = 5;
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 6a97084583bef350
+@b16ce4cf6ffdd3bb sql 22 top:452
+select * from only t1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 0fbf99ad424e5175
+@c424c5334e7a697d sql 24 top:453
+select * from only t1_1;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 07e588d559bdccdf
+@f4d5261c1c271704 sql 24 top:454
+select * from only t1_2;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex b00631e0fa3f230f
+@e1b5816c6391c606 sql 40 top:456
+create table rules_base(f1 int, f2 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|39
+~lex 083a49e5109e6595
+@d1414a3c50bf1df4 sql 44 top:457
+insert into rules_base values(1,2), (11,12);
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex d7ee39fcab50aec6
+@c44f918ec6774e22 sql 104 top:458
+create rule r1 as on update to rules_base do instead
+  select * from rules_base where f1 = 1 for update;
+=ok
+~by pg
+~stmts CREATE RULE|0|103
+~lex a39ef07152649912
+@2cde34e759568916 sql 34 top:459
+update rules_base set f2 = f2 + 1;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex 5b308c52936654ea
+@704bb906262996c7 sql 130 top:460
+create or replace rule r1 as on update to rules_base do instead
+  select * from rules_base where f1 = 11 for update of rules_base;
+=ok
+~by pg
+~stmts CREATE RULE|0|129
+~lex 27b08a5f3708510e
+@9f66ddeeb99b09c0 sql 123 top:462
+create or replace rule r1 as on update to rules_base do instead
+  select * from rules_base where f1 = 11 for update of old;
+=ok
+~by pg
+~stmts CREATE RULE|0|122
+~lex 2b40b36cbde4ebf9
+@bdbdd5b728a44d6f sql 22 top:463
+drop table rules_base;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 88e93bc8c753e4b3
+@92bc3f0087d155eb sql 52 top:464
+select pg_get_viewdef('shoe'::regclass) as unpretty;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex aa6e4f0c2635099e
+@b8c15335a152c740 sql 55 top:465
+select pg_get_viewdef('shoe'::regclass,true) as pretty;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 207534e6621500aa
+@6988c6ca72dad836 sql 54 top:466
+select pg_get_viewdef('shoe'::regclass,0) as prettier;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex d8e645a3d06a3429
+@d190a59c63194a6f sql 49 top:467
+create table rules_src(f1 int, f2 int default 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|48
+~lex 8c46827beb53407b
+@558751cb116f85fc sql 60 top:468
+create table rules_log(f1 int, f2 int, tag text, id serial);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 5f72b15599e2fcf1
+@bab2fe9b464acd3b sql 43 top:469
+insert into rules_src values(1,2), (11,12);
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 8eecb27e33abf3c6
+@a372895ba9792cc2 sql 128 top:470
+create rule r1 as on update to rules_src do also
+  insert into rules_log values(old.*, 'old', default), (new.*, 'new', default);
+=ok
+~by pg
+~stmts CREATE RULE|0|127
+~lex d4b2951b1b79fa40
+@ad17ad783dd814b5 sql 33 top:471
+update rules_src set f2 = f2 + 1;
+=ok
+~by pg
+~stmts UPDATE|0|32
+~lex debe40eb1530c9bb
+@6faad193c6804c37 sql 34 top:472
+update rules_src set f2 = f2 * 10;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex b77e525307910619
+@fb65701b5720dabd sql 24 top:473
+select * from rules_src;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 11e8ce423fb0467d
+@66b6e90a8ff372a7 sql 24 top:474
+select * from rules_log;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 473fc7a39bf5353f
+@3c50ef32e4f606d7 sql 88 top:475
+create rule r2 as on update to rules_src do also
+  values(old.*, 'old'), (new.*, 'new');
+=ok
+~by pg
+~stmts CREATE RULE|0|87
+~lex f565fe6e9917cd21
+@5e31c129b16278e5 sql 34 top:476
+update rules_src set f2 = f2 / 10;
+=ok
+~by pg
+~stmts UPDATE|0|33
+~lex c773644054f2bc04
+@273514d60a7da271 sql 131 top:477
+create rule r3 as on insert to rules_src do also
+  insert into rules_log values(null, null, '-', default), (new.*, 'new', default);
+=ok
+~by pg
+~stmts CREATE RULE|0|130
+~lex 2220ecedce438f20
+@250b0c3e682ac22d sql 50 top:478
+insert into rules_src values(22,23), (33,default);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex c9f153a535dc123c
+@2c6e7e55f373da86 sql 70 top:481
+create rule r4 as on delete to rules_src do notify rules_src_deletion;
+=ok
+~by pg
+~stmts CREATE RULE|0|69
+~lex 38f034c15b06f9ca
+@13955015a22cad4f sql 122 top:482
+create rule r5 as on insert to rules_src do instead insert into rules_log AS trgt SELECT NEW.* RETURNING trgt.f1, trgt.f2;
+=ok
+~by pg
+~stmts CREATE RULE|0|121
+~lex 75a92601e2a19531
+@d994f1ec18b3e62e sql 120 top:483
+create rule r6 as on update to rules_src do instead UPDATE rules_log AS trgt SET tag = 'updated' WHERE trgt.f1 = new.f1;
+=ok
+~by pg
+~stmts CREATE RULE|0|119
+~lex dd15019dc9bf9175
+@11f9dbb0a23f128a sql 351 top:484
+create rule r7 as on delete to rules_src do instead
+  with wins as (insert into int4_tbl as trgt values (0) returning *),
+       wupd as (update int4_tbl trgt set f1 = f1+1 returning *),
+       wdel as (delete from int4_tbl trgt where f1 = 0 returning *)
+  insert into rules_log AS trgt select old.* from wins, wupd, wdel
+  returning trgt.f1, trgt.f2;
+=ok
+~by pg
+~stmts CREATE RULE|0|350
+~lex 1dc46a9b873b4fd4
+@143db098f526a230 sql 314 top:485
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(rules_src)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|313
+~lex bf7c856ef5279dae
+@5638a88e05837cb9 sql 648 top:486
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192806';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 3004cf820c59f155
+@cf1029f26a265877 sql 786 top:487
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192806' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex f858e1ecd22816b5
+@b9f89bdc9c5d7f2d sql 306 top:488
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '192806' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex f38c7f58f09d8e38
+@ed1c6650b0ba059c sql 403 top:489
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('192806')
+                     UNION ALL VALUES ('192806'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex ce5a2781bd5eabb6
+@3725aaa98f4faa94 sql 580 top:490
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '192806' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 84e838408ce3f28e
+@2b40a8cb8c6de1e9 sql 429 top:491
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '192806'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex d45329b0d98ff898
+@31580c6994fa3aba sql 196 top:492
+/* Get rules for this relation */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true)), ev_enabled
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192806' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|34|195
+~lex b6624979c1465136
+@d1b5eb5f4dd5e2f1 sql 1293 top:493
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='192806' and pg_catalog.pg_relation_is_publishable('192806')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '192806'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('192806')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '192806' OR pr.prrelid = pg_catalog.pg_partition_root('192806')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex bc6b0ccbab682ed2
+@d51fd8a3ccbc275f sql 267 top:494
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '192806' OR pr.prrelid = pg_catalog.pg_partition_root('192806'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex ec3168aa88c5b6aa
+@a135c30be1304138 sql 357 top:495
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '192806'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex 660f7437593e54b7
+@2b984ad07a548bbb sql 237 top:496
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '192806'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 7aefb8395f095075
+@8f401217d92ca425 sql 350 top:497
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '192806'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 06451e4a5a000922
+@e2081906379bd2ee sql 37 top:498
+create table rule_t1(f1 int, f2 int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 7091a08c15e84a46
+@197e02f1bb7f6420 sql 51 top:499
+create table rule_dest(f1 int, f2 int[], tag text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 83a0edab8e3e63c5
+@b9dcdb3da7387022 sql 182 top:500
+create rule rr as on update to rule_t1 do instead UPDATE rule_dest trgt
+  SET (f2[1], f1, tag) = (SELECT new.f2, new.f1, 'updated'::varchar)
+  WHERE trgt.f1 = new.f1 RETURNING new.*;
+=ok
+~by pg
+~stmts CREATE RULE|0|181
+~lex a1b2c370143a4b18
+@1d32a835d67c52d3 sql 312 top:501
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(rule_t1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|311
+~lex 8586e17e6c92fb18
+@d785821a0fe690c3 sql 648 top:502
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192836';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex c924c56e695f21ea
+@23d2ceea0a3cfefd sql 786 top:503
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  CASE WHEN a.attstattarget=-1 THEN NULL ELSE a.attstattarget END AS attstattarget,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192836' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|785
+~lex 37717cacf40252e0
+@de7e51068cc131cc sql 306 top:504
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '192836' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex b8f9ff36a799b3bb
+@559ad7fb49f8374e sql 403 top:505
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('192836')
+                     UNION ALL VALUES ('192836'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex f422679b8843aaa1
+@b75216a563553881 sql 580 top:506
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '192836' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 6918354861d1c0cd
+@8f4c665dd126c974 sql 429 top:507
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '192836'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex a78e199008815efe
+@53240ca3c36251cb sql 196 top:508
+/* Get rules for this relation */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true)), ev_enabled
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192836' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|34|195
+~lex aa40349e94221bfb
+@bab76f5c4136bfb3 sql 1293 top:509
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='192836' and pg_catalog.pg_relation_is_publishable('192836')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '192836'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('192836')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '192836' OR pr.prrelid = pg_catalog.pg_partition_root('192836')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 37a3d76c3dee62b0
+@b9c3fd73a4128055 sql 267 top:510
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '192836' OR pr.prrelid = pg_catalog.pg_partition_root('192836'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 0772eb49e1221035
+@3bc0d5ba4bfc73f2 sql 357 top:511
+/* Get not-null constraints for this table */
+SELECT c.conname, a.attname, c.connoinherit,
+  c.conislocal, c.coninhcount <> 0,
+  c.convalidated
+FROM pg_catalog.pg_constraint c JOIN
+  pg_catalog.pg_attribute a ON
+    (a.attrelid = c.conrelid AND a.attnum = c.conkey[1])
+WHERE c.contype = 'n' AND
+  c.conrelid = '192836'::pg_catalog.regclass
+ORDER BY a.attnum
+=ok
+~by pg
+~stmts SELECT|46|357
+~lex c24f9d828c816e9f
+@c5e4bae97c827ee8 sql 237 top:512
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '192836'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 519682a26defd284
+@8677a45d15d01aa8 sql 350 top:513
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '192836'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex 143bc106ec2ac6b2
+@4cf8d8789675a51d sql 30 top:514
+drop table rule_t1, rule_dest;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex ee7e4d8a3150c163
+@8fdc54a7a240b6cb sql 57 top:515
+CREATE TABLE rule_t1(a int, b text DEFAULT 'xxx', c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 23e5bb24860aff5b
+@7b6e176fcc4430c2 sql 45 top:516
+CREATE VIEW rule_v1 AS SELECT * FROM rule_t1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|44
+~lex d7dbbd2f947cfc3e
+@172da371c65cd19f sql 137 top:517
+CREATE RULE v1_ins AS ON INSERT TO rule_v1
+  DO ALSO INSERT INTO rule_t1
+  SELECT * FROM (SELECT a + 10 FROM rule_t1 WHERE a = NEW.a) tt;
+=ok
+~by pg
+~stmts CREATE RULE|0|136
+~lex 21a8ba6b2be4502e
+@e72a0b02c82b1cb8 sql 157 top:518
+CREATE RULE v1_upd AS ON UPDATE TO rule_v1
+  DO ALSO UPDATE rule_t1 t
+  SET c = tt.a * 10
+  FROM (SELECT a FROM rule_t1 WHERE a = OLD.a) tt WHERE t.a = tt.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|156
+~lex e00d004bdaaf43a9
+@319507832aec16b9 sql 46 top:519
+INSERT INTO rule_v1 VALUES (1, 'a'), (2, 'b');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex a56e7576203532ad
+@a27a57f711ab65d7 sql 32 top:520
+UPDATE rule_v1 SET b = upper(b);
+=ok
+~by pg
+~stmts UPDATE|0|31
+~lex 3bf501fd022c7359
+@58c6df282f7d3515 sql 22 top:521
+SELECT * FROM rule_t1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex eddb4fa4d4206b09
+@60f8a8b323b310da sql 27 top:522
+DROP TABLE rule_t1 CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex 530ddf3d4e52ee0c
+@08cfa0ab60a100aa sql 29 top:523
+CREATE TABLE rule_t1 (a INT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|28
+~lex 37391c8ea30aee84
+@2593a90a6d4e76c0 sql 108 top:525
+CREATE RULE InsertRule AS
+    ON INSERT TO rule_v1
+    DO INSTEAD
+        INSERT INTO rule_t1 VALUES(new.a);
+=ok
+~by pg
+~stmts CREATE RULE|0|107
+~lex 280f545d9fc8d343
+@4f1921f5f0b1da25 sql 57 top:526
+ALTER RULE InsertRule ON rule_v1 RENAME to NewInsertRule;
+=ok
+~by pg
+~stmts ALTER RULE|0|56
+~lex 7a0def8fbec7e524
+@67374f77980abc0b sql 30 top:527
+INSERT INTO rule_v1 VALUES(1);
+=ok
+~by pg
+~stmts INSERT|0|29
+~lex 0c9858f9e1037621
+@287bcad6c939fec7 sql 22 top:528
+SELECT * FROM rule_v1;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 77c74ee821491c2e
+@d3a26eff12256dfe sql 312 top:529
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(rule_v1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|311
+~lex 6e496e8a0ea60360
+@f871c8a726e4c8cb sql 648 top:530
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192866';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 1eb81e0ba07d1aa4
+@dc7d49214213d9ba sql 702 top:531
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192866' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 569803f3bfa447da
+@0e4320e7829be047 sql 93 top:532
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('192866'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 01afab39602c2051
+@fd9ba60b8b738472 sql 208 top:533
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192866' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex c54c989506aa73e4
+@061bcf25b5065ff0 sql 57 top:534
+ALTER RULE InsertRule ON rule_v1 RENAME TO NewInsertRule;
+=ok
+~by pg
+~stmts ALTER RULE|0|56
+~lex 7a0def8fbec7e524
+@03600ac7f55507ae sql 56 top:535
+ALTER RULE NewInsertRule ON rule_v1 RENAME TO "_RETURN";
+=ok
+~by pg
+~stmts ALTER RULE|0|55
+~lex cc9af4f9f6a0e79c
+@3b0abe8bc2c61ee6 sql 46 top:536
+ALTER RULE "_RETURN" ON rule_v1 RENAME TO abc;
+=ok
+~by pg
+~stmts ALTER RULE|0|45
+~lex 1c6599be2c70843d
+@b0da1989524698b0 sql 57 top:537
+ALTER RULE rtest_t4_ins1 ON rtest_t4 RENAME TO "_RETURN";
+=ok
+~by pg
+~stmts ALTER RULE|0|56
+~lex a338f01741e27187
+@f761b9f4e28eca40 sql 18 top:538
+DROP VIEW rule_v1;
+=ok
+~by pg
+~stmts DROP VIEW|0|17
+~lex 2bdc44bfe444822e
+@3136e84f1f327ba2 sql 19 top:539
+DROP TABLE rule_t1;
+=ok
+~by pg
+~stmts DROP TABLE|0|18
+~lex c666f6c2b10cc882
+@366f9f53ed0a7fba sql 35 top:540
+create view rule_v1 as values(1,2);
+=ok
+~by pg
+~stmts CREATE VIEW|0|34
+~lex d68b75e25aaa5e6f
+@6277983eff7692a8 sql 648 top:542
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192871';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 5c1a591246186b37
+@b0b5e86858c0db71 sql 702 top:543
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192871' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 014a5f8d300defcf
+@330be0a4a00acec0 sql 93 top:544
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('192871'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex c48ca5f816ffa229
+@8072437e7d4f1c0c sql 208 top:545
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192871' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex da60074ea0afb292
+@b9415e9bea114aba sql 48 top:546
+alter table rule_v1 rename column column2 to q2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex d847c30167f2162e
+@0109271cec6ad1e6 sql 18 top:552
+drop view rule_v1;
+=ok
+~by pg
+~stmts DROP VIEW|0|17
+~lex 2bdc44bfe444822e
+@8d54957c8464659e sql 38 top:553
+create view rule_v1(x) as values(1,2);
+=ok
+~by pg
+~stmts CREATE VIEW|0|37
+~lex 73ed83dd115c1f2d
+@c745ea3a5eb6ce61 sql 648 top:555
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192876';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 913b25ecc8177d4a
+@204359876126c2ea sql 702 top:556
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192876' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex f61dae7d5d0710df
+@973da964e9049352 sql 93 top:557
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('192876'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 0f1f181cddee3423
+@479d7e0acfefec1f sql 208 top:558
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192876' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 238279002a7df468
+@27a43700b6bae660 sql 56 top:560
+create view rule_v1(x) as select * from (values(1,2)) v;
+=ok
+~by pg
+~stmts CREATE VIEW|0|55
+~lex 1b8235bb2041b748
+@50c367d0bfbcca7b sql 648 top:562
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192883';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 266172d7087ba642
+@603dc0d443a5401a sql 702 top:563
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192883' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex d1e79a8538c45026
+@234a17cd0ea5831f sql 93 top:564
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('192883'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 946f900e77bb7bad
+@c36bf50336da7666 sql 208 top:565
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192883' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 7f0b4c480abea735
+@3cf7e626574a6d21 sql 61 top:567
+create view rule_v1(x) as select * from (values(1,2)) v(q,w);
+=ok
+~by pg
+~stmts CREATE VIEW|0|60
+~lex 5e1d3793f195b585
+@18a2ba25ccfb5eb8 sql 648 top:569
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '192887';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex a8b0ea17c2df7883
+@3ceb5bc3983f3106 sql 702 top:570
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '192887' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex d699729725af935d
+@f8488bf61772548f sql 93 top:571
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('192887'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 54761b190115f3c6
+@4a157cdef56db565 sql 208 top:572
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '192887' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 60b0471956fe1871
+@0aa2b87230930e72 sql 97 top:574
+CREATE TABLE hats (
+	hat_name    char(10) primary key,
+	hat_color   char(10)      -- hat color
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex ee7b0587c7914806
+@0b8ab6d0d65bc7f9 sql 89 top:575
+CREATE TABLE hat_data (
+	hat_name    char(10),
+	hat_color   char(10)      -- hat color
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|88
+~lex 52a9fd3ece351d7c
+@22e534d5f38e2b55 sql 96 top:576
+create unique index hat_data_unique_idx
+  on hat_data (hat_name COLLATE "C" bpchar_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|95
+~lex f89a2d324712c438
+@5d8a41167f906529 sql 271 top:577
+CREATE RULE hat_nosert AS ON INSERT TO hats
+    DO INSTEAD
+    INSERT INTO hat_data VALUES (
+           NEW.hat_name,
+           NEW.hat_color)
+        ON CONFLICT (hat_name COLLATE "C" bpchar_pattern_ops) WHERE hat_color = 'green'
+        DO NOTHING
+        RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|270
+~lex 3457ba92a51c3d55
+@85ec575b1e9ae3a8 sql 75 top:578
+SELECT definition FROM pg_rules WHERE tablename = 'hats' ORDER BY rulename;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 128a89e570f55c1c
+@ad3e66f247d68da1 sql 52 top:579
+INSERT INTO hats VALUES ('h7', 'black') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex b8c6555717bb9fb4
+@c397f0406f00feec sql 79 top:581
+SELECT tablename, rulename, definition FROM pg_rules
+	WHERE tablename = 'hats';
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex f262841203959035
+@6dd35869aaa695d9 sql 29 top:582
+DROP RULE hat_nosert ON hats;
+=ok
+~by pg
+~stmts DROP RULE|0|28
+~lex 57e42acd0b94221d
+@6f3a5d66f66c0fb0 sql 207 top:583
+CREATE RULE hat_nosert_all AS ON INSERT TO hats
+    DO INSTEAD
+    INSERT INTO hat_data VALUES (
+           NEW.hat_name,
+           NEW.hat_color)
+        ON CONFLICT
+        DO NOTHING
+        RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|206
+~lex 8010469218ea8c47
+@4f096ef31c61406d sql 33 top:585
+DROP RULE hat_nosert_all ON hats;
+=ok
+~by pg
+~stmts DROP RULE|0|32
+~lex 1547b822bacea8e8
+@26edce2d4bccd9c0 sql 370 top:587
+CREATE RULE hat_upsert AS ON INSERT TO hats
+    DO INSTEAD
+    INSERT INTO hat_data VALUES (
+           NEW.hat_name,
+           NEW.hat_color)
+        ON CONFLICT (hat_name)
+        DO UPDATE
+           SET hat_name = hat_data.hat_name, hat_color = excluded.hat_color
+           WHERE excluded.hat_color <>  'forbidden' AND hat_data.* != excluded.*
+        RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|369
+~lex 4d879ba0bef1b5b9
+@fd428ba239d547c8 sql 52 top:589
+INSERT INTO hats VALUES ('h8', 'black') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex f18ffa56031495fb
+@87c41000209dec05 sql 45 top:590
+SELECT * FROM hat_data WHERE hat_name = 'h8';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex ccb39e3c2d59a947
+@775b7ec193a7a2cd sql 52 top:591
+INSERT INTO hats VALUES ('h8', 'white') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 6592dfede8d1c467
+@c427a3f88eb34f43 sql 56 top:593
+INSERT INTO hats VALUES ('h8', 'forbidden') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 7dd3b5e40bb68842
+@36b4edfd5d604453 sql 76 top:596
+explain (costs off) INSERT INTO hats VALUES ('h8', 'forbidden') RETURNING *;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 9c86914d85b03ac1
+@3ef7330fc4449349 sql 183 top:597
+WITH data(hat_name, hat_color) AS MATERIALIZED (
+    VALUES ('h8', 'green'),
+        ('h9', 'blue'),
+        ('h7', 'forbidden')
+)
+INSERT INTO hats
+    SELECT * FROM data
+RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|182
+~lex f5de4888dff0c4b5
+@2651ba769a28b19f sql 203 top:598
+EXPLAIN (costs off)
+WITH data(hat_name, hat_color) AS MATERIALIZED (
+    VALUES ('h8', 'green'),
+        ('h9', 'blue'),
+        ('h7', 'forbidden')
+)
+INSERT INTO hats
+    SELECT * FROM data
+RETURNING *;
+=ok
+~by pg
+~stmts EXPLAIN|0|202
+~lex bdd0dca1d4946f68
+@b79c64d6b1c88511 sql 78 top:599
+SELECT * FROM hat_data WHERE hat_name IN ('h8', 'h9', 'h7') ORDER BY hat_name;
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex e47744c90c31b290
+@6ef281e281abd3a0 sql 29 top:600
+DROP RULE hat_upsert ON hats;
+=ok
+~by pg
+~stmts DROP RULE|0|28
+~lex cef02b85f6873a63
+@382ff447155fea32 sql 306 top:601
+CREATE RULE hat_confsel AS ON INSERT TO hats
+    DO INSTEAD
+    INSERT INTO hat_data VALUES (
+           NEW.hat_name,
+           NEW.hat_color)
+        ON CONFLICT (hat_name)
+        DO SELECT FOR UPDATE
+           WHERE excluded.hat_color <>  'forbidden' AND hat_data.* != excluded.*
+        RETURNING *;
+=ok
+~by pg
+~stmts CREATE RULE|0|305
+~lex 1ee572234be26aee
+@2845c0ce8028de5c sql 39 top:603
+INSERT INTO hats VALUES ('h7', 'blue');
+=ok
+~by pg
+~stmts INSERT|0|38
+~lex 42e1a138dbe3948a
+@d86533955b26ad6e sql 71 top:604
+EXPLAIN (costs off)
+INSERT INTO hats VALUES ('h7', 'blue') RETURNING *;
+=ok
+~by pg
+~stmts EXPLAIN|0|70
+~lex a7778a924f8213fb
+@fff8edc57d6b6598 sql 51 top:605
+INSERT INTO hats VALUES ('h7', 'blue') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex b88119cf1074122e
+@51fb4443ff588451 sql 56 top:606
+INSERT INTO hats VALUES ('h7', 'forbidden') RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 649799e29271ec74
+@395edf1116d26ada sql 30 top:608
+DROP RULE hat_confsel ON hats;
+=ok
+~by pg
+~stmts DROP RULE|0|29
+~lex f04ea6117abe7faa
+@128d3156a5c85f7f sql 16 top:609
+drop table hats;
+=ok
+~by pg
+~stmts DROP TABLE|0|15
+~lex afcb8cadd6dbb625
+@762ba8c9a89a52dd sql 20 top:610
+drop table hat_data;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex d3f3f6b8c3bfa6b5
+@eaff9229966f9d5d sql 439 top:611
+CREATE FUNCTION func_with_set_params() RETURNS integer
+    AS 'select 1;'
+    LANGUAGE SQL
+    SET search_path TO PG_CATALOG
+    SET extra_float_digits TO 2
+    SET work_mem TO '4MB'
+    SET datestyle to iso, mdy
+    SET temp_tablespaces to NULL
+    SET local_preload_libraries TO "Mixed/Case", 'c:/''a"/path', '', '0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789'
+    IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|438
+~lex 0bf5c5d041ba8baa
+@92bcdf746abc4a4a sql 66 top:613
+SELECT pg_get_functiondef('func_with_set_params()'::regprocedure);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex c55843fac182ca10
+@23375b970518bbec sql 31 top:614
+SELECT pg_get_constraintdef(0);
+=ok
+~by pg
+~stmts SELECT|0|30
+~lex 1268a48ce5322319
+@3f4df3a33581e1a9 sql 29 top:615
+SELECT pg_get_functiondef(0);
+=ok
+~by pg
+~stmts SELECT|0|28
+~lex 36e4fd7ec49cd1e3
+@e22a3861bbbbfc98 sql 26 top:616
+SELECT pg_get_indexdef(0);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex dcadb661d39956bc
+@fe22af4250fb52be sql 25 top:617
+SELECT pg_get_ruledef(0);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 234030643dbe03f8
+@f64b44e874c61c9f sql 34 top:618
+SELECT pg_get_statisticsobjdef(0);
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 99e30155ac6cbb54
+@51939a0f013db39a sql 28 top:619
+SELECT pg_get_triggerdef(0);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex a597c7789856e688
+@841ffcc7cacd1a7f sql 25 top:620
+SELECT pg_get_viewdef(0);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex d1dd45e8070c0b23
+@347b000857bfa8a0 sql 36 top:621
+SELECT pg_get_function_arguments(0);
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex e4ef61ab7a1e19fe
+@29912b8066861ffb sql 45 top:622
+SELECT pg_get_function_identity_arguments(0);
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 7b411e5b91871686
+@1f20b779c2f56b9d sql 33 top:623
+SELECT pg_get_function_result(0);
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex d311e680d34aa9b1
+@d3084add9b7643b2 sql 41 top:624
+SELECT pg_get_function_arg_default(0, 0);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 227db6ab68617e76
+@9274aeb0ea34dda6 sql 60 top:625
+SELECT pg_get_function_arg_default('pg_class'::regclass, 0);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e945f8463798521a
+@19c6148f8c3549f9 sql 28 top:626
+SELECT pg_get_partkeydef(0);
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex d67ddd29bb9d193e
+@d8eae5d0c06e59e4 sql 62 top:627
+CREATE TABLE rules_parted_table (a int) PARTITION BY LIST (a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex c11732f25ccf2986
+@b0371b63ab3f57f5 sql 84 top:628
+CREATE TABLE rules_parted_table_1 PARTITION OF rules_parted_table FOR VALUES IN (1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 4a3e67c7593ce89f
+@cca9e545a5b9a952 sql 136 top:629
+CREATE RULE rules_parted_table_insert AS ON INSERT to rules_parted_table
+    DO INSTEAD INSERT INTO rules_parted_table_1 VALUES (NEW.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|135
+~lex 529ad63bd896062c
+@4a7d5a8d962ed4e2 sql 104 top:630
+ALTER RULE rules_parted_table_insert ON rules_parted_table RENAME TO rules_parted_table_insert_redirect;
+=ok
+~by pg
+~stmts ALTER RULE|0|103
+~lex 4ad089555c8ce78d
+@aad048993a151669 sql 30 top:631
+DROP TABLE rules_parted_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 78587fb0c777b41b
+@49f1b1e5dcc14c5f sql 41 top:632
+CREATE TABLE rule_merge1 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 84619136be0cc700
+@22866b93cae33f08 sql 41 top:633
+CREATE TABLE rule_merge2 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 9df319e25e6b0b22
+@43f59685dabd4cc2 sql 97 top:634
+CREATE RULE rule1 AS ON INSERT TO rule_merge1
+	DO INSTEAD INSERT INTO rule_merge2 VALUES (NEW.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|96
+~lex 4125522aad9243db
+@2e88dc378afd6121 sql 119 top:635
+CREATE RULE rule2 AS ON UPDATE TO rule_merge1
+	DO INSTEAD UPDATE rule_merge2 SET a = NEW.a, b = NEW.b
+	WHERE a = OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|118
+~lex d92340becb7dd3be
+@63c7393275cb457b sql 98 top:636
+CREATE RULE rule3 AS ON DELETE TO rule_merge1
+	DO INSTEAD DELETE FROM rule_merge2 WHERE a = OLD.a;
+=ok
+~by pg
+~stmts CREATE RULE|0|97
+~lex dad341fe90386d0e
+@bf4f1e688023ad6b sql 225 top:637
+MERGE INTO rule_merge1 t USING (SELECT 1 AS a) s
+	ON t.a = s.a
+	WHEN MATCHED AND t.a < 2 THEN
+		UPDATE SET b = b || ' updated by merge'
+	WHEN MATCHED AND t.a > 2 THEN
+		DELETE
+	WHEN NOT MATCHED THEN
+		INSERT VALUES (s.a, '');
+=ok
+~by pg
+~stmts MERGE|0|224
+~lex 3fd0c6c833809ec6
+@26097750a44fa0c3 sql 225 top:638
+MERGE INTO rule_merge2 t USING (SELECT 1 AS a) s
+	ON t.a = s.a
+	WHEN MATCHED AND t.a < 2 THEN
+		UPDATE SET b = b || ' updated by merge'
+	WHEN MATCHED AND t.a > 2 THEN
+		DELETE
+	WHEN NOT MATCHED THEN
+		INSERT VALUES (s.a, '');
+=ok
+~by pg
+~stmts MERGE|0|224
+~lex 45735fa9f4f69032
+@3931371f726b130a sql 43 top:639
+ALTER TABLE rule_merge1 DISABLE RULE rule1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 4520b17ea11756bf
+@71fead00d5b6dc33 sql 43 top:640
+ALTER TABLE rule_merge1 DISABLE RULE rule2;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex c77a17ef1250d074
+@0cfc47800bfcc37d sql 43 top:641
+ALTER TABLE rule_merge1 DISABLE RULE rule3;
+=ok
+~by pg
+~stmts ALTER TABLE|0|42
+~lex 03be44dfda9c7a25
+@d3c58d0f4a62163e sql 57 top:643
+CREATE TABLE sf_target(id int, data text, filling int[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|56
+~lex 9573ce1c98fa8b08
+@2dca0146b86b14a1 sql 1163 top:644
+CREATE FUNCTION merge_sf_test()
+ RETURNS TABLE(action text, a int, b text,
+               id int, data text, filling int[],
+               old_id int, old_data text, old_filling int[],
+               new_id int, new_data text, new_filling int[])
+ LANGUAGE sql
+BEGIN ATOMIC
+ MERGE INTO sf_target t
+   USING rule_merge1 s
+   ON (s.a = t.id)
+WHEN MATCHED
+   AND (s.a + t.id) = 42
+   THEN UPDATE SET data = repeat(t.data, s.a) || s.b, id = length(s.b)
+WHEN NOT MATCHED
+   AND (s.b IS NOT NULL)
+   THEN INSERT (data, id)
+   VALUES (s.b, s.a)
+WHEN MATCHED
+   AND length(s.b || t.data) > 10
+   THEN UPDATE SET data = s.b
+WHEN MATCHED
+   AND s.a > 200
+   THEN UPDATE SET filling[s.a] = t.id
+WHEN MATCHED
+   AND s.a > 100
+   THEN DELETE
+WHEN MATCHED
+   THEN DO NOTHING
+WHEN NOT MATCHED
+   AND s.a > 200
+   THEN INSERT DEFAULT VALUES
+WHEN NOT MATCHED
+   AND s.a > 100
+   THEN INSERT (id, data) OVERRIDING USER VALUE
+   VALUES (s.a, DEFAULT)
+WHEN NOT MATCHED
+   AND s.a > 0
+   THEN INSERT
+   VALUES (s.a, s.b, DEFAULT)
+WHEN NOT MATCHED
+   THEN INSERT (filling[1], id)
+   VALUES (s.a, s.a)
+RETURNING
+   WITH (OLD AS o, NEW AS n)
+   merge_action() AS action, *, o.*, n.*;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|1162
+~lex 8c6a3653e0c86329
+@1c0ebdec8fd3566b sql 83 top:645
+/* Get function's OID */
+SELECT 'merge_sf_test'::pg_catalog.regproc::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|83
+~lex 6d308b0e2e438f61
+@1e82d1227fbd12b9 sql 76 top:646
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(192944)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex be68b63c984fb3e7
+@363130b3688a85f0 sql 294 top:647
+CREATE FUNCTION merge_sf_test2()
+ RETURNS void
+ LANGUAGE sql
+BEGIN ATOMIC
+ MERGE INTO sf_target t
+   USING rule_merge1 s
+   ON (s.a = t.id)
+WHEN NOT MATCHED
+   THEN INSERT (data, id)
+   VALUES (s.a, s.a)
+WHEN MATCHED
+   THEN UPDATE SET data = s.b
+WHEN NOT MATCHED BY SOURCE
+   THEN DELETE;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|293
+~lex 18bcd3e3e57bb20d
+@e3096e20187571c5 sql 84 top:648
+/* Get function's OID */
+SELECT 'merge_sf_test2'::pg_catalog.regproc::pg_catalog.oid
+=ok
+~by pg
+~stmts SELECT|25|84
+~lex c6b0dc7fe24aff76
+@6d7f6c72733f01a9 sql 76 top:649
+/* Get function's definition */
+SELECT pg_catalog.pg_get_functiondef(192946)
+=ok
+~by pg
+~stmts SELECT|32|76
+~lex 91e13f741e1dff56
+@0e159a08cff753f1 sql 28 top:650
+DROP FUNCTION merge_sf_test;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|27
+~lex 66f51c712d60154e
+@c37867689ab05d20 sql 29 top:651
+DROP FUNCTION merge_sf_test2;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|28
+~lex 18c5371d6057d31c
+@732ecb28350e428d sql 21 top:652
+DROP TABLE sf_target;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 539418db389680a0
+@26f2e8606a28d9ed sql 31 top:653
+CREATE TABLE ruletest1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 5a4471c2b5ab20e4
+@bf6df43f81e4ca73 sql 31 top:654
+CREATE TABLE ruletest2 (b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 1c3fb3f9f84c12ef
+@068898bf9acf5482 sql 96 top:655
+CREATE RULE rule1 AS ON INSERT TO ruletest1
+    DO INSTEAD INSERT INTO ruletest2 VALUES (NEW.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|95
+~lex 695b86ba9256c322
+@173d4f92ee42a616 sql 33 top:656
+INSERT INTO ruletest1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 2b35197037bc9c15
+@aa07d82811458f4b sql 41 top:657
+ALTER TABLE ruletest1 DISABLE RULE rule1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|40
+~lex a9085291ed575b02
+@fa39151dc1318600 sql 33 top:658
+INSERT INTO ruletest1 VALUES (2);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex d9c23e3be095db3e
+@927c42c129c5a0b3 sql 40 top:659
+ALTER TABLE ruletest1 ENABLE RULE rule1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|39
+~lex 517ce10a35e0ba94
+@171866fe7087d27e sql 39 top:660
+SET session_replication_role = replica;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 01711aa42de724a1
+@872b1ecc4ad80ba9 sql 33 top:661
+INSERT INTO ruletest1 VALUES (3);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex cdb141725977e755
+@455c33121fd317e4 sql 48 top:662
+ALTER TABLE ruletest1 ENABLE REPLICA RULE rule1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|47
+~lex a6d6c47e1e95691e
+@c2be9c838f60d525 sql 33 top:663
+INSERT INTO ruletest1 VALUES (4);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 0568e7eb69fb2d99
+@0fa1a9c3b4ceb2db sql 31 top:664
+RESET session_replication_role;
+=ok
+~by pg
+~stmts RESET|0|30
+~lex fafad22afc6cafce
+@f54bc158beb771a9 sql 33 top:665
+INSERT INTO ruletest1 VALUES (5);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 6136531ccd100b29
+@3dbacc0126a912f8 sql 24 top:666
+SELECT * FROM ruletest1;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 03ff74332058945b
+@5f94814f89ef0cc6 sql 24 top:667
+SELECT * FROM ruletest2;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex 041a3fee4dbbc827
+@331615e2518c8a85 sql 21 top:668
+DROP TABLE ruletest1;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 6b5681601ab513fd
+@4853761361414c90 sql 21 top:669
+DROP TABLE ruletest2;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 6587744468b22e53
+@92cfe3fa3c0f8ed3 sql 31 top:670
+CREATE USER regress_rule_user1;
+=ok
+~by pg
+~stmts CREATE ROLE|0|30
+~lex 93e02aece7d3fc56
+@1e4466ceb27c4468 sql 33 top:671
+CREATE TABLE ruletest_t1 (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex e272bcd131822e24
+@ee15b6d0e221cb8f sql 33 top:672
+CREATE TABLE ruletest_t2 (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 6802cb89d29a240b
+@68acadd550259b76 sql 86 top:673
+CREATE VIEW ruletest_v1 WITH (security_invoker=true) AS
+    SELECT * FROM ruletest_t1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|85
+~lex a05883325ab7633f
+@b96144a898eb88e1 sql 50 top:674
+GRANT INSERT ON ruletest_v1 TO regress_rule_user1;
+=ok
+~by pg
+~stmts GRANT|0|49
+~lex 0c205f4cd2297d41
+@8d1b122a01dded6a sql 100 top:675
+CREATE RULE rule1 AS ON INSERT TO ruletest_v1
+    DO INSTEAD INSERT INTO ruletest_t2 VALUES (NEW.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|99
+~lex ab79748d90128bf9
+@b00fd1b03ec59ff9 sql 45 top:676
+SET SESSION AUTHORIZATION regress_rule_user1;
+=ok
+~by pg
+~stmts SET|0|44
+~lex 07ac9c130aeac529
+@f1233abeca4a8bbd sql 35 top:677
+INSERT INTO ruletest_v1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex febb0eff0e764355
+@c4c10e2e81b429f7 sql 33 top:679
+CREATE TABLE ruletest_t3 (x int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|32
+~lex 59dddeac5c5bf56b
+@6bd845ec8b91ff5d sql 100 top:680
+CREATE RULE rule2 AS ON UPDATE TO ruletest_t1
+    DO INSTEAD INSERT INTO ruletest_t2 VALUES (OLD.*);
+=ok
+~by pg
+~stmts CREATE RULE|0|99
+~lex 648131017d5d0178
+@f539887cf7479ed3 sql 50 top:681
+REVOKE ALL ON ruletest_t2 FROM regress_rule_user1;
+=ok
+~by pg
+~stmts REVOKE|0|49
+~lex c4e21b6279412b60
+@f59009db9ef15095 sql 50 top:682
+REVOKE ALL ON ruletest_t3 FROM regress_rule_user1;
+=ok
+~by pg
+~stmts REVOKE|0|49
+~lex 9d70dbe4dbb815be
+@af248a77add91780 sql 52 top:683
+ALTER TABLE ruletest_t1 OWNER TO regress_rule_user1;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex a98f3db664269877
+@50b92540146e53cd sql 70 top:685
+UPDATE ruletest_t1 t1 SET x = 0 FROM ruletest_t3 t3 WHERE t1.x = t3.x;
+=ok
+~by pg
+~stmts UPDATE|0|69
+~lex cdef2e3f62054d18
+@3c54e0e96adf8fc0 sql 26 top:687
+SELECT * FROM ruletest_t1;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 9235588e409e6088
+@f59868108ba5e76c sql 26 top:688
+SELECT * FROM ruletest_t2;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e530d85fdd287156
+@3cf9016e0c31b535 sql 22 top:689
+DROP VIEW ruletest_v1;
+=ok
+~by pg
+~stmts DROP VIEW|0|21
+~lex 03ba9e94e4381f8d
+@01a59d84be179d01 sql 31 top:690
+DROP RULE rule2 ON ruletest_t1;
+=ok
+~by pg
+~stmts DROP RULE|0|30
+~lex bf42120c71f13782
+@1c6a56ffc53c3cff sql 23 top:691
+DROP TABLE ruletest_t3;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex ae98e815d478808b
+@7ca9fb456d739842 sql 23 top:692
+DROP TABLE ruletest_t2;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex ec41adc282d04f0d
+@cd01245b096c841c sql 23 top:693
+DROP TABLE ruletest_t1;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex 7ca6a2d0bf4e6780
+@21fdd76cf62bcc76 sql 29 top:694
+DROP USER regress_rule_user1;
+=ok
+~by pg
+~stmts DROP ROLE|0|28
+~lex ebff1b0608b5fdc6

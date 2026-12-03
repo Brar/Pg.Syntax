@@ -1,0 +1,346 @@
+#pgo v1 source=pg:doc/src/sgml/indices.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@99c082b49af6795b sql 59 indices.sgml:25
+CREATE TABLE test1 (
+    id integer,
+    content varchar
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex de0015bc43a08418
+@177649b1aabbaafe sql 46 indices.sgml:32
+SELECT content FROM test1 WHERE id = constant;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex e6e0a7eb068cdc01
+@cffbc990207a9827 sql 42 indices.sgml:61
+CREATE INDEX test1_id_index ON test1 (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|41
+~lex 9de3f5000d943af0
+@b850237bb73254f1 sql 47 indices.sgml:164
+CREATE INDEX name ON table USING HASH (column);
+=err 42601 22 syntax error at or near "table"
+~by pg
+~lex 612c1590beeaa908
+~src scanner_yyerror
+@4c030b12791f400f sql 70 indices.sgml:285
+SELECT * FROM places ORDER BY location <-> point '(101,456)' LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 53139cda6fea3e3c
+@f43ff2324cea0855 sql 64 indices.sgml:428
+CREATE TABLE test2 (
+  major int,
+  minor int,
+  name varchar
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex 9cb62bb88d6f8135
+@35a35e730ec40034 sql 67 indices.sgml:437
+SELECT name FROM test2 WHERE major = constant AND minor = constant;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 3bf59858f2fff510
+@d1716270887d5ff6 sql 50 indices.sgml:443
+CREATE INDEX test2_mm_idx ON test2 (major, minor);
+=ok
+~by pg
+~stmts CREATE INDEX|0|49
+~lex a5d098d70f7bd9c8
+@d435fefc273d3d5f sql 62 indices.sgml:609
+CREATE INDEX test2_info_nulls_low ON test2 (info NULLS FIRST);
+=ok
+~by pg
+~stmts CREATE INDEX|0|61
+~lex 671a6f2ea985f27e 30adf9c0e0293e03
+@f79f0af2baba4a8c sql 60 indices.sgml:610
+CREATE INDEX test3_desc_index ON test3 (id DESC NULLS LAST);
+=ok
+~by pg
+~stmts CREATE INDEX|0|59
+~lex 90b2bb96bff5086c cd4be1a45fe920d5
+@c770ac8338d16ce6 sql 48 indices.sgml:791
+SELECT * FROM test1 WHERE lower(col1) = 'value';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9c957106182c17c6
+@b54f0c4613dc70a8 sql 57 indices.sgml:797
+CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));
+=ok
+~by pg
+~stmts CREATE INDEX|0|56
+~lex 76ee8dc2b68a00e0
+@dd0c8b9f853afb24 sql 75 indices.sgml:812
+SELECT * FROM people WHERE (first_name || ' ' || last_name) = 'John Smith';
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex deb16de97d2a3959
+@1fa93ec5b1a70063 sql 71 indices.sgml:816
+CREATE INDEX people_names ON people ((first_name || ' ' || last_name));
+=ok
+~by pg
+~stmts CREATE INDEX|0|70
+~lex 454385071ab1cccb
+@142fbef26a091a83 sql 73 indices.sgml:885
+CREATE TABLE access_log (
+    url varchar,
+    client_ip inet,
+    ...
+);
+=err 42601 68 syntax error at or near ".."
+~by pg
+~lex bd0813fec05f795b
+~src scanner_yyerror
+@7139d221fc04aee5 sql 158 indices.sgml:897
+CREATE INDEX access_log_client_ip_ix ON access_log (client_ip)
+WHERE NOT (client_ip > inet '192.168.100.0' AND
+           client_ip < inet '192.168.100.255');
+=ok
+~by pg
+~stmts CREATE INDEX|0|157
+~lex 38057c638024bf42
+@4352f5dde0f253eb sql 87 indices.sgml:906
+SELECT *
+FROM access_log
+WHERE url = '/index.html' AND client_ip = inet '212.78.10.32';
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex edb98596779459d5
+@9fe0bc816bf6a452 sql 89 indices.sgml:914
+SELECT *
+FROM access_log
+WHERE url = '/index.html' AND client_ip = inet '192.168.100.23';
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 817a176ce7a338e6
+@00249d10007cf29f sql 85 indices.sgml:951
+CREATE INDEX orders_unbilled_index ON orders (order_nr)
+    WHERE billed IS NOT TRUE;
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex 45122b3654d272fd
+@5736ebfac0ad3852 sql 67 indices.sgml:959
+SELECT * FROM orders WHERE billed IS NOT TRUE AND order_nr < 10000;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 9490b6a2dc6e6f27
+@efe060221d045f37 sql 67 indices.sgml:964
+SELECT * FROM orders WHERE billed IS NOT TRUE AND amount > 5000.00;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 978c926f2c24885b
+@1be013b3388136ef sql 43 indices.sgml:976
+SELECT * FROM orders WHERE order_nr = 3501;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex e75d301bffd23ca2
+@fc6bd08792b9270f sql 87 indices.sgml:1029
+CREATE TABLE tests (
+    subject text,
+    target text,
+    success boolean,
+    ...
+);
+=err 42601 82 syntax error at or near ".."
+~by pg
+~lex 7329531f38d3febf
+~src scanner_yyerror
+@6b50bc1540043d8b sql 90 indices.sgml:1036
+CREATE UNIQUE INDEX tests_success_constraint ON tests (subject, target)
+    WHERE success;
+=ok
+~by pg
+~stmts CREATE INDEX|0|89
+~lex b1a577fcd43e5b2c
+@ea3c02c4faa77a40 sql 64 indices.sgml:1079
+CREATE INDEX mytable_cat_1 ON mytable (data) WHERE category = 1;
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 5b77104c9d542ed4
+@c4310a04b308b318 sql 64 indices.sgml:1080
+CREATE INDEX mytable_cat_2 ON mytable (data) WHERE category = 2;
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex b629bcd4bfaa6e5c
+@9fdc2f8824d2fe1c sql 64 indices.sgml:1081
+CREATE INDEX mytable_cat_3 ON mytable (data) WHERE category = 3;
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex a1c96bc0793dbd11
+@6761fde2b00df837 sql 68 indices.sgml:1082
+...
+CREATE INDEX mytable_cat_N ON mytable (data) WHERE category = N;
+=err 42601 1 syntax error at or near ".."
+~by pg
+~lex 7e9571b83bffef6a
+~src scanner_yyerror
+@a37a898f3038cfba sql 58 indices.sgml:1090
+CREATE INDEX mytable_cat_data ON mytable (category, data);
+=ok
+~by pg
+~stmts CREATE INDEX|0|57
+~lex e40c46d205661d76
+@0642d31143d1df48 sql 37 indices.sgml:1186
+SELECT x, y FROM tab WHERE x = 'key';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 03de34391616ef34
+@8d9f63b443ca448d sql 45 indices.sgml:1187
+SELECT x FROM tab WHERE x = 'key' AND y < 42;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex bcb13b46dfb32a4b
+@60561ccca2ae9b48 sql 37 indices.sgml:1191
+SELECT x, z FROM tab WHERE x = 'key';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex e1fac79691b1138f
+@9c9cf7ce481fe6a6 sql 45 indices.sgml:1192
+SELECT x FROM tab WHERE x = 'key' AND z < 42;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 6f90fc364880232f
+@e96c95f2214e1a4a sql 34 indices.sgml:1252
+SELECT y FROM tab WHERE x = 'key';
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex a31dddaee1be4be2
+@16e55e99062595be sql 43 indices.sgml:1257
+CREATE INDEX tab_x_y ON tab(x) INCLUDE (y);
+=ok
+~by pg
+~stmts CREATE INDEX|0|42
+~lex 086cc5524364dd77
+@37fc90341c3ff09b sql 50 indices.sgml:1270
+CREATE UNIQUE INDEX tab_x_y ON tab(x) INCLUDE (y);
+=ok
+~by pg
+~stmts CREATE INDEX|0|49
+~lex 8dc37892beb8e763
+@3d846a9f93c76477 sql 34 indices.sgml:1301
+CREATE INDEX tab_x_y ON tab(x, y);
+=ok
+~by pg
+~stmts CREATE INDEX|0|33
+~lex e73c488ba6c30676
+@928fca0a3d0c0402 sql 36 indices.sgml:1331
+SELECT f(x) FROM tab WHERE f(x) < 1;
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex e7db45185fd242a5
+@41a5805b0bc28bcb sql 47 indices.sgml:1345
+CREATE INDEX tab_f_x ON tab (f(x)) INCLUDE (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|46
+~lex e120bfce7c3211d7
+@706198f7b36c4e55 sql 68 indices.sgml:1366
+SELECT target FROM tests WHERE subject = 'some-subject' AND success;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 6cc98aa425642b67
+@8742e6f5f23edef7 sql 64 indices.sgml:1435
+CREATE INDEX test_index ON test_table (col varchar_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex 804e80319f73926f
+@970ed5cf8904d0f0 sql 260 indices.sgml:1458
+SELECT am.amname AS index_method,
+       opc.opcname AS opclass_name,
+       opc.opcintype::regtype AS indexed_type,
+       opc.opcdefault AS is_default
+    FROM pg_am am, pg_opclass opc
+    WHERE opc.opcmethod = am.oid
+    ORDER BY index_method, opclass_name;
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex 1406ba492c8a818c
+@248f1a33ccc8620f sql 352 indices.sgml:1482
+SELECT am.amname AS index_method,
+       opc.opcname AS opclass_name,
+       opf.opfname AS opfamily_name,
+       opc.opcintype::regtype AS indexed_type,
+       opc.opcdefault AS is_default
+    FROM pg_am am, pg_opclass opc, pg_opfamily opf
+    WHERE opc.opcmethod = am.oid AND
+          opc.opcfamily = opf.oid
+    ORDER BY index_method, opclass_name;
+=ok
+~by pg
+~stmts SELECT|0|351
+~lex 77550336e6f12c47
+@c68d2fdc79fdd48f sql 307 indices.sgml:1498
+SELECT am.amname AS index_method,
+       opf.opfname AS opfamily_name,
+       amop.amopopr::regoperator AS opfamily_operator
+    FROM pg_am am, pg_opfamily opf, pg_amop amop
+    WHERE opf.opfmethod = am.oid AND
+          amop.amopfamily = opf.oid
+    ORDER BY index_method, opfamily_name, opfamily_operator;
+=ok
+~by pg
+~stmts SELECT|0|306
+~lex 928291842fe5e77d
+@53038b3605b8660e sql 72 indices.sgml:1530
+CREATE TABLE test1c (
+    id integer,
+    content varchar COLLATE "x"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex e2cd8f60b7e3dc43
+@d173ba3e50f31d20 sql 54 indices.sgml:1535
+CREATE INDEX test1c_content_index ON test1c (content);
+=ok
+~by pg
+~stmts CREATE INDEX|0|53
+~lex aac222090cec5ba8
+@89a1e27301aaaf53 sql 46 indices.sgml:1540
+SELECT * FROM test1c WHERE content > constant;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 92f9dc8f27353ba5
+@c1d4e41404faab8e sql 58 indices.sgml:1546
+SELECT * FROM test1c WHERE content > constant COLLATE "y";
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 790140124e2c1e2c
+@b2c5ad6d9b06772d sql 68 indices.sgml:1551
+CREATE INDEX test1c_content_y_index ON test1c (content COLLATE "y");
+=ok
+~by pg
+~stmts CREATE INDEX|0|67
+~lex adb654528acef2e0

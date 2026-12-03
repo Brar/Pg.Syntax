@@ -1,0 +1,146 @@
+#pgo v1 source=capture:isolation/detach-partition-concurrently-3
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6813b182a416f327 sql 77 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176165,176166}')
+=ok
+~by pg
+~stmts SELECT|0|77
+~lex ceadfed919bbb7de
+@69a24741b60afe00 sql 255 control connection top:2
+
+  CREATE TABLE d3_listp (a int) PARTITION BY LIST(a);
+  CREATE TABLE d3_listp1 PARTITION OF d3_listp FOR VALUES IN (1);
+  CREATE TABLE d3_listp2 PARTITION OF d3_listp FOR VALUES IN (2);
+  CREATE TABLE d3_pid (pid int);
+  INSERT INTO d3_listp VALUES (1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|53;CREATE TABLE|57|119;CREATE TABLE|123|185;CREATE TABLE|189|218;INSERT|222|253
+~lex 953a334d4e9a696c
+@e3d13a8fbe2059b6 sql 66 control connection top:3
+
+    DROP TABLE IF EXISTS d3_listp, d3_listp1, d3_listp2, d3_pid;
+
+=ok
+~by pg
+~stmts DROP TABLE|5|64
+~lex c56ffbea81ef8201
+@7a178fe9de3a0980 sql 23 s1 top:2
+SELECT * FROM d3_listp;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0b8e44ccfafd0a69
+@985b88b22b671485 sql 42 s1 top:3
+SELECT pg_cancel_backend(pid) FROM d3_pid;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 54a61467a92c30ee
+@27ef09c9c33ca304 sql 139 s1 top:5
+SELECT 'd3_listp' AS root, * FROM pg_partition_tree('d3_listp')
+					  UNION ALL SELECT 'd3_listp1', * FROM pg_partition_tree('d3_listp1');
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex 5c333b5347af26d9
+@7c31271b8691d777 sql 44 s1 top:6
+ALTER TABLE d3_listp1 ALTER a DROP NOT NULL;
+=ok
+~by pg
+~stmts ALTER TABLE|0|43
+~lex e8ab2137f4eeb284
+@7b9d22918c57f9c3 sql 32 s1 top:10
+INSERT INTO d3_listp VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 94b3ecac4ae92caf
+@61f7315f458d5196 sql 24 s1 top:17
+SELECT * FROM d3_listp1;
+=ok
+~by pg
+~stmts SELECT|0|23
+~lex e98e697d1655468e
+@e51ec46f5510b21a sql 33 s1 top:22
+INSERT INTO d3_listp1 VALUES (1);
+=ok
+~by pg
+~stmts INSERT|0|32
+~lex 1ccbe9d939589c01
+@04f389c54fb617c4 sql 27 s1 top:27
+UPDATE d3_listp1 SET a = 1;
+=ok
+~by pg
+~stmts UPDATE|0|26
+~lex 4957002af2a2a4c5
+@b2127cfd95c9004c sql 22 s1 top:28
+DELETE FROM d3_listp1;
+=ok
+~by pg
+~stmts DELETE|0|21
+~lex 5960f3cb1dc10107
+@56cb823b5365f63e sql 66 s1 top:29
+CREATE PUBLICATION pub_d3 FOR ALL TABLES EXCEPT (TABLE d3_listp1);
+=ok
+~by pg
+~stmts CREATE PUBLICATION|0|65
+~lex 67682b43138154b8
+@ea1e6e0225bc3f46 sql 20 s1 top:52
+DROP TABLE d3_listp;
+=ok
+~by pg
+~stmts DROP TABLE|0|19
+~lex 3592b31bc5c5a683
+@8faf2a80d371100b sql 89 s1 top:53
+SELECT relname FROM pg_catalog.pg_class
+					  WHERE relname LIKE 'd3_listp%' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 6c3df1427f5c7319
+@e032814d6bc57f62 sql 24 s1 top:58
+TRUNCATE TABLE d3_listp;
+=ok
+~by pg
+~stmts TRUNCATE TABLE|0|23
+~lex 39ee68783eba3608
+@6e340b9cffb37a98 sql 0 s1 top:63
+
+=ok
+~by pg
+~stmts 
+~lex 26d535c845b33f1c
+@05528f84bda85c85 sql 21 s1 top:74
+DROP TABLE d3_listp1;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 6ef086a5c0c2ba14
+@a9bb5569aa64cebf sql 43 s2 top:1
+INSERT INTO d3_pid SELECT pg_backend_pid();
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 9932bd2b3fa639d5
+@7012c2a0b92a7b89 sql 61 s2 top:2
+ALTER TABLE d3_listp DETACH PARTITION d3_listp1 CONCURRENTLY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex fe10399e59cb72a0
+@5b8ca554d7dd7401 sql 61 s2 top:12
+ALTER TABLE d3_listp DETACH PARTITION d3_listp2 CONCURRENTLY;
+=ok
+~by pg
+~stmts ALTER TABLE|0|60
+~lex 91b05fbeffae0597
+@cb83382db9db7241 sql 57 s2 top:24
+ALTER TABLE d3_listp DETACH PARTITION d3_listp1 FINALIZE;
+=ok
+~by pg
+~stmts ALTER TABLE|0|56
+~lex c5f7f549ac905cae

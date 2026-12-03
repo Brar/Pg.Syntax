@@ -1,0 +1,253 @@
+#pgo v1 source=capture:pg_regress/heap_surgery
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cfdd372700d47cbc sql 28 top:1
+create extension pg_surgery;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|27
+~lex f00443ee84d4a9f4
+@d1adddfb81aea16d sql 550 nested:2
+/* contrib/pg_surgery/pg_surgery--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION heap_force_kill(reloid regclass, tids tid[])
+RETURNS VOID
+AS '$libdir/pg_surgery', 'heap_force_kill'
+LANGUAGE C STRICT;
+
+REVOKE EXECUTE ON FUNCTION heap_force_kill(regclass, tid[]) FROM PUBLIC;
+
+CREATE FUNCTION heap_force_freeze(reloid regclass, tids tid[])
+RETURNS VOID
+AS '$libdir/pg_surgery', 'heap_force_freeze'
+LANGUAGE C STRICT;
+
+REVOKE EXECUTE ON FUNCTION heap_force_freeze(regclass, tid[]) FROM PUBLIC;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|123|257;REVOKE|260|331;CREATE FUNCTION|334|472;REVOKE|475|548
+~lex d0bce168aa997c3e
+@a078e3cc1576bf00 sql 31 top:3
+create temp table htab (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 782616c26a6eaa9a
+@c393e5c87ffe4f0f sql 58 top:4
+insert into htab values (100), (200), (300), (400), (500);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex 1675aa138357c233
+@c5a7ce4e59deba6f sql 59 top:5
+select heap_force_freeze('htab'::regclass, ARRAY[]::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 9af869c97cf781ad
+@3c04980136cedb0d sql 34 top:6
+select * from htab where xmin = 2;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 4bef150256efde6f
+@2dd6eb10f0c18d1e sql 67 top:7
+select heap_force_freeze('htab'::regclass, ARRAY['(0, 4)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 60f8291990787a40
+@5a7f10ffb8fbb7b2 sql 43 top:8
+select ctid, xmax from htab where xmin = 2;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 815cae3482dc9127
+@2115bdb4addd52d4 sql 65 top:9
+select heap_force_kill('htab'::regclass, ARRAY['(0, 4)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 41d1f390cbd96b2c
+@844f58b713ebede7 sql 41 top:10
+select * from htab where ctid = '(0, 4)';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex d2d983d527f8b6b7
+@ff9bfd32ea2bd396 sql 94 top:13
+select heap_force_freeze('htab'::regclass,
+						 ARRAY['(0, 1)', '(0, 3)', '(1, 1)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex d25c0f5fa5bbeb3e
+@e7bf4d93fb234b75 sql 77 top:15
+select heap_force_freeze('htab'::regclass, ARRAY['(0, 0)', '(0, 6)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 9f524c6107cb1fcb
+@5f216e9c1f27e3c5 sql 31 top:16
+create temp table htab2(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 19ee93854dd4cf3e
+@4aee4e57cdca0756 sql 31 top:17
+insert into htab2 values (100);
+=ok
+~by pg
+~stmts INSERT|0|30
+~lex b30fa28c1d4c0c1c
+@1cd8f46ddf9d6cf8 sql 25 top:18
+update htab2 set a = 200;
+=ok
+~by pg
+~stmts UPDATE|0|24
+~lex 7c87761ef94bd130
+@ed35044de3fc064f sql 13 top:19
+vacuum htab2;
+=ok
+~by pg
+~stmts VACUUM|0|12
+~lex 58cc94bb7a90670c
+@9148236b96be3fc5 sql 66 top:20
+select heap_force_kill('htab2'::regclass, ARRAY['(0, 1)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 351ec2ab9709432e
+@68f35f48f02d940c sql 23 top:21
+select ctid from htab2;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex c98054d063b74eb9
+@3a3bf0362a956b74 sql 25 top:22
+update htab2 set a = 300;
+=ok
+~by pg
+~stmts UPDATE|0|24
+~lex e8b63e2e37e598d1
+@40ea36a41a0a3ce5 sql 20 top:24
+vacuum freeze htab2;
+=ok
+~by pg
+~stmts VACUUM|0|19
+~lex 76fff8b904167f13
+@bf1fba0317882eb7 sql 66 top:25
+select heap_force_kill('htab2'::regclass, ARRAY['(0, 2)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 23a7225e5187b566
+@d7846b8c226c117d sql 68 top:26
+select heap_force_kill('htab2'::regclass, ARRAY[['(0, 2)']]::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 129eef6fef821833
+@6d72a9af8a52ffa8 sql 62 top:27
+select heap_force_kill('htab2'::regclass, ARRAY[NULL]::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex e6b4e664a97c3c15
+@cf1f0f4460fb1f8d sql 66 top:28
+select heap_force_kill('htab2'::regclass, ARRAY['(0, 3)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 85fbe8605b98f92a
+@57164b8d5bb64056 sql 31 top:29
+create temp table htab3(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 2d3314f9101dd774
+@57eefb03012a3ff3 sql 29 top:30
+insert into htab3 values (1);
+=ok
+~by pg
+~stmts INSERT|0|28
+~lex c17309eae6c09c76
+@74dc442e29b93d80 sql 104 top:31
+select heap_force_kill(
+	'htab3'::regclass,
+	array(select '(0,1)'::tid from generate_series(1, 65536)));
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 2d1199161d100f0f
+@8591e7304ad612c1 sql 27 top:32
+select count(*) from htab3;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 12f0fa64aee425ca
+@5a89545492143bd3 sql 70 top:34
+create materialized view mvw as select a from generate_series(1, 3) a;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|69
+~lex 4f85f876ee26e2fa
+@b4ffdc70d2e31cfb sql 33 top:35
+select * from mvw where xmin = 2;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 311a228fcd0cb07e
+@5e8749ee8a0be32b sql 66 top:36
+select heap_force_freeze('mvw'::regclass, ARRAY['(0, 3)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 39cbb6985cd554bd
+@1ad4ab5c44c6692e sql 64 top:38
+select heap_force_kill('mvw'::regclass, ARRAY['(0, 3)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex cdd90fe8d50707d4
+@e99afb7cbce89ec9 sql 40 top:39
+select * from mvw where ctid = '(0, 3)';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex df15771908946848
+@39ab16848a10743d sql 27 top:41
+create view vw as select 1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|26
+~lex 223971d434b641d9
+@495e6e31f4918ab7 sql 63 top:42
+select heap_force_kill('vw'::regclass, ARRAY['(0, 1)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex 0f36b210b200e494
+@8273311f48382be3 sql 65 top:43
+select heap_force_freeze('vw'::regclass, ARRAY['(0, 1)']::tid[]);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e41cd3244abcf800
+@12aedb7f1e65e085 sql 13 top:44
+drop view vw;
+=ok
+~by pg
+~stmts DROP VIEW|0|12
+~lex 036b95b39918471b
+@788c7f8172e28fe7 sql 26 top:45
+drop extension pg_surgery;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|25
+~lex d4cbbb287f9ec54f

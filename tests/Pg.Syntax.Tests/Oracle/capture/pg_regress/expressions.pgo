@@ -1,0 +1,643 @@
+#pgo v1 source=capture:pg_regress/expressions
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@80d305f90397322d sql 46 top:1
+SELECT date(now())::text = current_date::text;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 2168ff646a558391
+@9c72edcadc4d7cf9 sql 48 top:2
+SELECT now()::timetz::text = current_time::text;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex bd8408665ec6262e
+@682f5e6b6e027a48 sql 54 top:3
+SELECT now()::timetz(4)::text = current_time(4)::text;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex cc9274a33396df5d
+@c27f476d8bada5e6 sql 43 top:4
+SELECT now()::time::text = localtime::text;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 0e696c4880ad9186
+@1fa395a6ab31fe47 sql 49 top:5
+SELECT now()::time(3)::text = localtime(3)::text;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 03d867c46f28599a
+@71b4ad8a00dc4f9b sql 33 top:6
+SELECT current_timestamp = NOW();
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex d8fc766224b74132
+@976314d6b5dc393e sql 77 top:7
+SELECT length(current_timestamp::text) >= length(current_timestamp(0)::text);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex 6909902807ef7657
+@69e8f610effbaf29 sql 53 top:8
+SELECT now()::timestamp::text = localtimestamp::text;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex a71322edca4e63a8
+@de78ba2bde0cb22e sql 38 top:9
+SELECT current_time = current_time(7);
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex a46c920e34101a6c
+@a18aa456091821ea sql 48 top:10
+SELECT current_timestamp = current_timestamp(7);
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex f24cdd5a4fdc6533
+@140b067449f98850 sql 32 top:11
+SELECT localtime = localtime(7);
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 2774726ac8440417
+@c4d74079404660df sql 42 top:12
+SELECT localtimestamp = localtimestamp(7);
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 444868cc1cc32d72
+@223edd10e97b86d0 sql 44 top:13
+SELECT current_catalog = current_database();
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex fba52f4da35f3933
+@8475c1c5ca6ebec0 sql 22 top:14
+SELECT current_schema;
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 4d212c33aa624122
+@73e651d14287adc8 sql 26 top:15
+SET search_path = 'notme';
+=ok
+~by pg
+~stmts SET|0|25
+~lex 740c7389dd8aa7a0
+@5a0ab3d5ab020f46 sql 31 top:17
+SET search_path = 'pg_catalog';
+=ok
+~by pg
+~stmts SET|0|30
+~lex 29a6cc2b9152fc8f
+@591ba1dc7a0693f9 sql 56 top:21
+create table numeric_tbl (f1 numeric(18,3), f2 numeric);
+=ok
+~by pg
+~stmts CREATE TABLE|0|55
+~lex 87eca360160a12e5
+@f744abbe4c242bcd sql 167 top:22
+create view numeric_view as
+  select
+    f1, f1::numeric(16,4) as f1164, f1::numeric as f1n,
+    f2, f2::numeric(16,4) as f2164, f2::numeric as f2n
+  from numeric_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|166
+~lex 7da9eebe8b1ec659
+@80033675d4b699b1 sql 317 top:23
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(numeric_view)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|316
+~lex f879dd5f602f6440
+@84fa56883e59b953 sql 648 top:24
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '174849';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex e21c340c213b9c72
+@66508d0b1a05e56f sql 702 top:25
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '174849' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 3f8ba5d29c6ab61a
+@03e3d6fc4f0dcc45 sql 93 top:26
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('174849'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 4c70bbad75403247
+@59275f9aaf31a1f7 sql 208 top:28
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '174849' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex e767286ac8bcf461
+@df22792f4db76656 sql 56 top:29
+explain (verbose, costs off) select * from numeric_view;
+=ok
+~by pg
+~stmts EXPLAIN|0|55
+~lex 55857c088560100a
+@e9bff1d4564f82a8 sql 61 top:30
+create table bpchar_tbl (f1 character(16) unique, f2 bpchar);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 5c522a5e9738f15a
+@a264061e961b63a8 sql 161 top:31
+create view bpchar_view as
+  select
+    f1, f1::character(14) as f114, f1::bpchar as f1n,
+    f2, f2::character(14) as f214, f2::bpchar as f2n
+  from bpchar_tbl;
+=ok
+~by pg
+~stmts CREATE VIEW|0|160
+~lex 4ef041b5352f34f8
+@ffcaeb2837ce5569 sql 316 top:32
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(bpchar_view)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|315
+~lex f215fbb1488c1dd5
+@e65fd6873773897d sql 648 top:33
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, pg_catalog.array_to_string(c.reloptions || array(select 'toast.' || x from pg_catalog.unnest(tc.reloptions) x), ', ')
+, c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '174865';
+=ok
+~by pg
+~stmts SELECT|49|647
+~lex 53cd51ad7be4fe32
+@1034bfe4060a0394 sql 702 top:34
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated,
+  a.attstorage,
+  pg_catalog.col_description(a.attrelid, a.attnum)
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '174865' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|701
+~lex 2cf77bef0963fb3d
+@2b50a6e1f1ef1c0f sql 93 top:35
+/* Get view's definition */
+SELECT pg_catalog.pg_get_viewdef('174865'::pg_catalog.oid, true);
+=ok
+~by pg
+~stmts SELECT|28|92
+~lex 1bb54431f189462a
+@97b84439a99f6a3a sql 208 top:36
+/* Get rules for this view */
+SELECT r.rulename, trim(trailing ';' from pg_catalog.pg_get_ruledef(r.oid, true))
+FROM pg_catalog.pg_rewrite r
+WHERE r.ev_class = '174865' AND r.rulename != '_RETURN' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|30|207
+~lex 5bf4f1b8086aed6e
+@46c1d9b1f688a4f2 sql 82 top:37
+explain (verbose, costs off) select * from bpchar_view
+  where f1::bpchar = 'foo';
+=ok
+~by pg
+~stmts EXPLAIN|0|81
+~lex c2908c8dd3ebef7c
+@63bf9012c824b0ae sql 60 top:39
+explain (verbose, costs off)
+select random() IN (1, 4, 8.0);
+=ok
+~by pg
+~stmts EXPLAIN|0|59
+~lex b603ea7c74b2fd56
+@66c9d2efb3ae9e68 sql 65 top:40
+explain (verbose, costs off)
+select random()::int IN (1, 4, 8.0);
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex 076f49090c193305
+@7fafea7c37727f06 sql 56 top:41
+select '(0,0)'::point in ('(0,0,0,0)'::box, point(0,0));
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex a616d43880ad258c
+@858ccf4ce4ed6eb3 sql 106 top:43
+create function return_int_input(int) returns int as $$
+begin
+	return $1;
+end;
+$$ language plpgsql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|105
+~lex 736d2e09f8870220
+@389d97942af2054d sql 109 top:44
+create function return_text_input(text) returns text as $$
+begin
+	return $1;
+end;
+$$ language plpgsql stable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 4cde27557a16ab8d
+@c2c2df50e3c1c131 sql 62 top:45
+select return_int_input(1) in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1);
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 1a39db0f4ef88748
+@e2025bd2b9303531 sql 65 top:46
+select return_int_input(1) in (10, 9, 2, 8, 3, 7, 4, 6, 5, null);
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4777c733fc49a81c
+@57d85ea025b0c684 sql 97 top:47
+select return_int_input(1) in (null, null, null, null, null, null, null, null, null, null, null);
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 0b5f060af0b0ee80
+@5a25f0316a0d1464 sql 68 top:48
+select return_int_input(1) in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1, null);
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 6ac071885da6a3a1
+@a5e59dd96a3b23de sql 70 top:49
+select return_int_input(null::int) in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1);
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 54310cf30d6f0698
+@5fb228303c8cba09 sql 73 top:50
+select return_int_input(null::int) in (10, 9, 2, 8, 3, 7, 4, 6, 5, null);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 107705b5e6a0f5e4
+@0b1987096bffaf43 sql 84 top:51
+select return_text_input('a') in ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j');
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 111f735447f0c957
+@b470d5e0e6f3aab5 sql 66 top:52
+select return_int_input(1) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex efd5639ea42b3b47 22d7b32bfbb871dd
+@42d1cd279923bbab sql 66 top:53
+select return_int_input(1) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, 0);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex 8310fbb582c97cae f3539eb0ee2a5e87
+@2a74a760da43ad1a sql 72 top:54
+select return_int_input(1) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, 2, null);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 14a0b47a685a4810 577aed1e18edde56
+@ef1b7b07ab14c218 sql 72 top:55
+select return_int_input(1) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1, null);
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex c68b6e6a901de9ee dff69212d321508b
+@4ba51e2379d448b9 sql 101 top:56
+select return_int_input(1) not in (null, null, null, null, null, null, null, null, null, null, null);
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 0b11e9836a0a5a81 f270c7a744867aa0
+@b9c7dcb05e10ae54 sql 74 top:57
+select return_int_input(null::int) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, 1);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex b1d242ffa93445ec 32f2f9699080f7b8
+@75a7e35d9c18d46d sql 77 top:58
+select return_int_input(null::int) not in (10, 9, 2, 8, 3, 7, 4, 6, 5, null);
+=ok
+~by pg
+~stmts SELECT|0|76
+~lex bbd1c823ebaf2a9f 1615f5fcc595d1d7
+@94b44d3ba8933239 sql 88 top:59
+select return_text_input('a') not in ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j');
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 3daa2bae60c45fbd 9dde31ff077ee4b4
+@7ba9f8c6ed35a4d3 sql 18 top:62
+create type myint;
+=ok
+~by pg
+~stmts CREATE TYPE|0|17
+~lex be33b5cbbc40ce8c
+@d2bb30c02140a653 sql 96 top:63
+create function myintin(cstring) returns myint strict immutable language
+  internal as 'int4in';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|95
+~lex b0d89a55d9ee2f2c
+@5e1cbb87ab3228e9 sql 98 top:64
+create function myintout(myint) returns cstring strict immutable language
+  internal as 'int4out';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|97
+~lex a8fea753950ec932
+@03085bbc8c41eee0 sql 100 top:65
+create function myinthash(myint) returns integer strict immutable language
+  internal as 'hashint4';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|99
+~lex 52f7ab8aee2848b9
+@7e0dd1db2f165ff1 sql 68 top:66
+create type myint (input = myintin, output = myintout, like = int4);
+=ok
+~by pg
+~stmts CREATE TYPE|0|67
+~lex 1d535cdeefd090be
+@2af8beb8d5b1e8d6 sql 45 top:67
+create cast (int4 as myint) without function;
+=ok
+~by pg
+~stmts CREATE CAST|0|44
+~lex a5d84c1fa5fff0ad
+@91b8942c41bc1f41 sql 45 top:68
+create cast (myint as int4) without function;
+=ok
+~by pg
+~stmts CREATE CAST|0|44
+~lex 2a45eca507744f82
+@d6ef4429b9bdd88d sql 198 top:69
+create function myinteq(myint, myint) returns bool as $$
+begin
+  if $1 is null and $2 is null then
+    return true;
+  else
+    return $1::int = $2::int;
+  end if;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|197
+~lex 992e3244e632fe7f
+@47bd120d81b9d89b expr 25 nested:70
+$1 is null and $2 is null
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 06fdc64e7eda4252
+@09033e9af64765d1 expr 17 nested:72
+$1::int = $2::int
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex fda9c6876b625c76
+@6d2a725e80b5193f sql 128 top:73
+create function myintne(myint, myint) returns bool as $$
+begin
+  return not myinteq($1, $2);
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 0ed7e9a036004481
+@48e22d728424c100 expr 19 nested:74
+not myinteq($1, $2)
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex a1b056556a307800
+@acdba4746d9c1146 sql 184 top:75
+create operator = (
+  leftarg    = myint,
+  rightarg   = myint,
+  commutator = =,
+  negator    = <>,
+  procedure  = myinteq,
+  restrict   = eqsel,
+  join       = eqjoinsel,
+  merges
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|183
+~lex 574e00788169c528
+@ecbbc82e62d94025 sql 185 top:76
+create operator <> (
+  leftarg    = myint,
+  rightarg   = myint,
+  commutator = <>,
+  negator    = =,
+  procedure  = myintne,
+  restrict   = eqsel,
+  join       = eqjoinsel,
+  merges
+);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|184
+~lex 48104a5c4f8140d5
+@87a82a3f591dffb9 sql 141 top:77
+create operator class myint_ops
+default for type myint using hash as
+  operator    1   =  (myint, myint),
+  function    1   myinthash(myint);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|140
+~lex c00eb861fe645e55
+@0da46f40ceed1687 sql 31 top:78
+create table inttest (a myint);
+=ok
+~by pg
+~stmts CREATE TABLE|0|30
+~lex 7eee9c7bad5c66f9
+@869ab33787d93b85 sql 58 top:79
+insert into inttest values (null), (0::myint), (1::myint);
+=ok
+~by pg
+~stmts INSERT|0|57
+~lex b8baacc068e70950
+@8acfb970b52f9563 sql 221 top:80
+select
+  a,
+  a in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as not_hashed,
+  a in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint,9::myint) as hashed
+from inttest;
+=ok
+~by pg
+~stmts SELECT|0|220
+~lex b46dcf7422186af8
+@3a72062d41d25482 sql 228 top:83
+select
+  a,
+  a in (null::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint) as not_hashed,
+  a in (null::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as hashed
+ from inttest;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex 170995c2f640851c
+@772520959e57f173 sql 229 top:85
+select
+  a,
+  a not in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as not_hashed,
+  a not in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint,9::myint) as hashed
+from inttest;
+=ok
+~by pg
+~stmts SELECT|0|228
+~lex 9684f2e4bbfdccd5 f0e7da07f79a4b83
+@01d921e30c1ebed5 sql 235 top:87
+select
+  a,
+  a not in (null::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint) as not_hashed,
+  a not in (null::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as hashed
+from inttest;
+=ok
+~by pg
+~stmts SELECT|0|234
+~lex 54eb71098d19ab97 e062305cda32e7a5
+@69ab6efe3a3eb3be sql 210 top:88
+create or replace function myinteq(myint, myint) returns bool as $$
+begin
+  if $1 is null and $2 is null then
+    return false;
+  else
+    return $1::int = $2::int;
+  end if;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|209
+~lex 3fb7f9fa8abfc8bc
+@e5802cdd6fe19e17 expr 5 nested:90
+false
+=ok
+~by pg
+~stmts SELECT|0|5
+~lex 299da9c79cb79115
+@836cc42acda6cef9 sql 235 top:99
+create or replace function myinteq(myint, myint) returns bool as $$
+begin
+  if $1 is null and $2 is null then
+    return false;
+  else
+    return coalesce($1::int,0) = coalesce($2::int, 0);
+  end if;
+end;
+$$ language plpgsql immutable;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|234
+~lex 99f2b21826d167a0
+@398d79f4c674b373 expr 42 nested:102
+coalesce($1::int,0) = coalesce($2::int, 0)
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex ea1325a9c3a866ab
+@f91675f02b753b43 sql 428 top:103
+select
+  a,
+  a in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as not_hashed,
+  a in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint,9::myint) as hashed,
+  a in (0::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint) as not_hashed_zero,
+  a in (0::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as hashed_zero
+from inttest;
+=ok
+~by pg
+~stmts SELECT|0|427
+~lex 9588040e59998345
+@700a4f52faecbae7 sql 444 top:108
+select
+  a,
+  a not in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as not_hashed,
+  a not in (1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint,9::myint) as hashed,
+  a not in (0::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint) as not_hashed_zero,
+  a not in (0::myint,1::myint,2::myint,3::myint,4::myint,5::myint,6::myint,7::myint,8::myint) as hashed_zero
+from inttest;
+=ok
+~by pg
+~stmts SELECT|0|443
+~lex cdddbd39e9a76b38 6d8d9c35168ab7ff

@@ -1,0 +1,1681 @@
+#pgo v1 source=capture:pg_regress/event_trigger
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@c64ab5456a55ec84 sql 105 top:1
+create event trigger regress_event_trigger
+   on ddl_command_start
+   execute procedure pg_backend_pid();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|104
+~lex 10c084f142c3de47
+@46dd6600740042a7 sql 157 top:2
+create function test_event_trigger() returns event_trigger as $$
+BEGIN
+    RAISE NOTICE 'test_event_trigger: % %', tg_event, tg_tag;
+END
+$$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|156
+~lex 6e952ed8cb0ccc0f
+@1cedb52150b730d3 expr 8 nested:3
+tg_event
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex c7c3875cf6b9d7a0
+@20cfbcc82e80b022 expr 6 nested:4
+tg_tag
+=ok
+~by pg
+~stmts SELECT|0|6
+~lex d4be2ab148af853c
+@64b2fb64ea0fcf4b sql 28 top:5
+SELECT test_event_trigger();
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex ddb5799d1fa933ce
+@82fd96281e5512f9 sql 118 top:6
+create function test_event_trigger_arg(name text)
+returns event_trigger as $$ BEGIN RETURN 1; END $$ language plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|117
+~lex 9cd035d31acb112f
+@7dab771c2d7941c9 sql 94 top:7
+create function test_event_trigger_sql() returns event_trigger as $$
+SELECT 1 $$ language sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|93
+~lex 7bd0fab7522baba9
+@e6b78970d68da28c sql 107 top:8
+create event trigger regress_event_trigger on elephant_bootstrap
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|106
+~lex ed39f44bae6cb3b2
+@9629e4e77cf54991 sql 106 top:9
+create event trigger regress_event_trigger on ddl_command_start
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|105
+~lex ccd619afe19a8bf3
+@6a871f838774f807 sql 107 top:10
+create event trigger regress_event_trigger_end on ddl_command_end
+   execute function test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|106
+~lex 7a6dce3110a2c02d
+@501e917daba79087 sql 136 top:11
+create event trigger regress_event_trigger2 on ddl_command_start
+   when food in ('sandwich')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|135
+~lex 18a0b58620554ff2
+@5e72d2878b2bafcd sql 135 top:12
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('sandwich')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|134
+~lex fcfbc4ae930f13cf
+@8e277fcda3272652 sql 162 top:13
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('create table', 'create skunkcabbage')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|161
+~lex 677b4ef250d34f8f
+@2c41bd127ff0c6dc sql 145 top:14
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('DROP EVENT TRIGGER')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|144
+~lex 6d65d448c0caf241
+@5a6c9eb981891819 sql 138 top:15
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('CREATE ROLE')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|137
+~lex 464fdf5f4aad97c6
+@6fdf505669752003 sql 142 top:16
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('CREATE DATABASE')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|141
+~lex 950c4343f66c8cb3
+@88d91d331973ce5b sql 144 top:17
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('CREATE TABLESPACE')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|143
+~lex 23e4d97c04c3add5
+@508d41caf769304d sql 170 top:18
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('create table') and tag in ('CREATE FUNCTION')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|169
+~lex 294c569cba183aeb
+@495d2d94bb6ce8ef sql 129 top:19
+create event trigger regress_event_trigger2 on ddl_command_start
+   execute procedure test_event_trigger('argument not allowed');
+=err 42601 106 syntax error at or near "'argument not allowed'"
+~by pg
+~lex 4f37f6b25558385a
+~src scanner_yyerror
+@58d555d2498c3a56 sql 158 top:20
+create event trigger regress_event_trigger2 on ddl_command_start
+   when tag in ('create table', 'CREATE FUNCTION')
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|157
+~lex a94801bcea6cc155
+@d2310261471d006c sql 65 top:21
+comment on event trigger regress_event_trigger is 'test comment';
+=ok
+~by pg
+~stmts COMMENT|0|64
+~lex cb6a0ce600ec7abf
+@81ecb7a2d06097c8 sql 29 top:22
+create role regress_evt_user;
+=ok
+~by pg
+~stmts CREATE ROLE|0|28
+~lex 291c9615f3785000
+@92dae3de35dc326d sql 26 top:23
+set role regress_evt_user;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 37eed1be5b54da01
+@79222f7cb32f0809 sql 114 top:24
+create event trigger regress_event_trigger_noperms on ddl_command_start
+   execute procedure test_event_trigger();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|113
+~lex 59a1cdf4f1d9175b
+@1730838dd44794f3 sql 11 top:25
+reset role;
+=ok
+~by pg
+~stmts RESET|0|10
+~lex 98981962f400c9da
+@af71696749f76c3c sql 50 top:26
+alter event trigger regress_event_trigger disable;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|49
+~lex 676b3bfda2ba32c6
+@5913e5a1ae8177b3 sql 41 top:27
+create table event_trigger_fire1 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex a504e25cc20bf77c
+@d231c5805de4882d sql 49 top:30
+alter event trigger regress_event_trigger enable;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|48
+~lex 09434da14612af16
+@8fa3dce3d9708614 sql 39 top:31
+set session_replication_role = replica;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 01711aa42de724a1
+@7480593138a0dff6 sql 41 top:32
+create table event_trigger_fire2 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 055f696add57d70c
+@2d3ea0822def9a7c sql 57 top:33
+alter event trigger regress_event_trigger enable replica;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|56
+~lex 67ec3ff846be7aef
+@1496a181ae6e4331 sql 41 top:34
+create table event_trigger_fire3 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 2a80dd9ab9dda06c
+@c2eaca874e68d98e sql 56 top:35
+alter event trigger regress_event_trigger enable always;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|55
+~lex c691cf94bc17eb4b
+@21a4164570ef5424 sql 41 top:36
+create table event_trigger_fire4 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex a4fbd174c5c57afc
+@b61e35d53f63bb33 sql 31 top:37
+reset session_replication_role;
+=ok
+~by pg
+~stmts RESET|0|30
+~lex fafad22afc6cafce
+@c7611144a43d7137 sql 41 top:38
+create table event_trigger_fire5 (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 31dcfd29b476ee3c
+@44f273044f786b96 sql 125 top:39
+create function f1() returns int
+language plpgsql
+as $$
+begin
+  create table event_trigger_fire6 (a int);
+  return 0;
+end $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 8e7cda7618399bba
+@4cd38e06049606bc sql 40 nested:40
+create table event_trigger_fire6 (a int)
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 59abdd40633c4712
+@a35a907cf8491315 sql 12 top:42
+select f1();
+=ok
+~by pg
+~stmts SELECT|0|11
+~lex 8335b18fa8f56922
+@0a8ff2ea0c48dc30 sql 102 top:45
+create procedure p1()
+language plpgsql
+as $$
+begin
+  create table event_trigger_fire7 (a int);
+end $$;
+=ok
+~by pg
+~stmts CREATE PROCEDURE|0|101
+~lex cb864d4a09677506
+@1ce2ee832a08428f sql 40 nested:46
+create table event_trigger_fire7 (a int)
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex a89b9298475528ee
+@562090ea906ed270 sql 10 top:47
+call p1();
+=ok
+~by pg
+~stmts CALL|0|9
+~lex 719af3fc450756ef
+@63ff104cf8556865 sql 136 top:50
+drop table event_trigger_fire2, event_trigger_fire3, event_trigger_fire4, event_trigger_fire5, event_trigger_fire6, event_trigger_fire7;
+=ok
+~by pg
+~stmts DROP TABLE|0|135
+~lex 0063b42bc2a60457
+@737f5103ab3684bf sql 24 top:51
+drop routine f1(), p1();
+=ok
+~by pg
+~stmts DROP ROUTINE|0|23
+~lex cf7fd68e0bfe7dbe
+@9c26e96168db7e08 sql 49 top:52
+grant all on table event_trigger_fire1 to public;
+=ok
+~by pg
+~stmts GRANT|0|48
+~lex 803425548081172a
+@c7623460dd6795c8 sql 60 top:53
+comment on table event_trigger_fire1 is 'here is a comment';
+=ok
+~by pg
+~stmts COMMENT|0|59
+~lex e60f8ec5ba282f29
+@2cf95ce54bb249e3 sql 52 top:54
+revoke all on table event_trigger_fire1 from public;
+=ok
+~by pg
+~stmts REVOKE|0|51
+~lex c40bafc08ba82417
+@f6c1e51549719e6c sql 31 top:55
+drop table event_trigger_fire1;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex d62623ab58d14aab
+@cae265ba8d39d3cd sql 36 top:56
+create foreign data wrapper useless;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|35
+~lex 8f3411f67da181cf
+@4428168ab4951b18 sql 58 top:57
+create server useless_server foreign data wrapper useless;
+=ok
+~by pg
+~stmts CREATE SERVER|0|57
+~lex 59a12069a7fb959e
+@b688d76352989675 sql 63 top:58
+create user mapping for regress_evt_user server useless_server;
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|62
+~lex 99dfb92dacf467c7
+@f522100219c9bd2e sql 98 top:59
+alter default privileges for role regress_evt_user
+ revoke delete on tables from regress_evt_user;
+=ok
+~by pg
+~stmts ALTER DEFAULT PRIVILEGES|0|97
+~lex 3f90d603e28fcd9c
+@0f3eea0c1012d5cb sql 68 top:60
+alter event trigger regress_event_trigger owner to regress_evt_user;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|67
+~lex 7a5ad648ecf9249c
+@43bfc5513c86f6db sql 38 top:61
+alter role regress_evt_user superuser;
+=ok
+~by pg
+~stmts ALTER ROLE|0|37
+~lex d404f128c3821c9f
+@516311d203973116 sql 75 top:63
+alter event trigger regress_event_trigger rename to regress_event_trigger2;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|74
+~lex 95e2fd521f0ecabb
+@f2ce891570f0a368 sql 75 top:64
+alter event trigger regress_event_trigger rename to regress_event_trigger3;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|74
+~lex e01c941c1cbf5578
+@9f2dd2452d456d1e sql 41 top:65
+drop event trigger regress_event_trigger;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|40
+~lex d4f7da164ae127a8
+@53fffd4fba21d3cc sql 27 top:66
+drop role regress_evt_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex 4c8c0f0df7dd7385
+@e05976e837d4c6d2 sql 52 top:67
+drop event trigger if exists regress_event_trigger2;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|51
+~lex 8515857e0b459b55
+@94f9a86313f60af9 sql 42 top:69
+drop event trigger regress_event_trigger3;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|41
+~lex 4bf9958686556bf4
+@ae00d5af567fd1cb sql 45 top:70
+drop event trigger regress_event_trigger_end;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|44
+~lex 8a86896c90f44597
+@352587fef056d4ad sql 56 top:71
+CREATE SCHEMA schema_one authorization regress_evt_user;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|55
+~lex e4461ff4958febf8
+@f21fe6f775beffa6 sql 56 top:72
+CREATE SCHEMA schema_two authorization regress_evt_user;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|55
+~lex 4b3bf7ffb744820f
+@625fc0fda442a4e3 sql 56 top:73
+CREATE SCHEMA audit_tbls authorization regress_evt_user;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|55
+~lex 62bf1b5131bdaddd
+@a4a189437f123666 sql 32 top:74
+CREATE TEMP TABLE a_temp_tbl ();
+=ok
+~by pg
+~stmts CREATE TABLE|0|31
+~lex 0b68a3925147f0d4
+@e1a69e4d43f91855 sql 43 top:75
+SET SESSION AUTHORIZATION regress_evt_user;
+=ok
+~by pg
+~stmts SET|0|42
+~lex 4852cf2ce7707c2c
+@007582fe8a8a0ed9 sql 41 top:76
+CREATE TABLE schema_one.table_one(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 144b192239f470ac
+@af1d37ec7c4ae94f sql 43 top:77
+CREATE TABLE schema_one."table two"(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex f8f26ef560783047
+@775b08f686582d0e sql 43 top:78
+CREATE TABLE schema_one.table_three(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 01bf424c8a4f73ce
+@0993e546b170cf9d sql 61 top:79
+CREATE TABLE audit_tbls.schema_one_table_two(the_value text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex 55a1e2269a83efef
+@1dccea4f3e1742e7 sql 41 top:80
+CREATE TABLE schema_two.table_two(a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|40
+~lex 74c5886ecb341cbe
+@dcc93fceb95f9600 sql 51 top:81
+CREATE TABLE schema_two.table_three(a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|50
+~lex 9a3c0cd524f8ab67
+@77e9467eea66ee3a sql 63 top:82
+CREATE TABLE audit_tbls.schema_two_table_three(the_value text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex fbeb25a4d881b378
+@077db85281bb79ed sql 166 top:83
+CREATE OR REPLACE FUNCTION schema_two.add(int, int) RETURNS int LANGUAGE plpgsql
+  CALLED ON NULL INPUT
+  AS $$ BEGIN RETURN coalesce($1,0) + coalesce($2,0); END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|165
+~lex 810f00ce3cd1d51b
+@f0d05bdd90d34c4a expr 31 nested:84
+coalesce($1,0) + coalesce($2,0)
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex d4cd29f96b87573b
+@3aa6cb32119f9dc4 sql 91 top:85
+CREATE AGGREGATE schema_two.newton
+  (BASETYPE = int, SFUNC = schema_two.add, STYPE = int);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|90
+~lex 6aceeca58b15629a
+@5b2b78f84ea59285 sql 75 top:87
+CREATE TABLE undroppable_objs (
+	object_type text,
+	object_identity text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex ed3599bea019abdb
+@23ac57aabc508c38 sql 120 top:88
+INSERT INTO undroppable_objs VALUES
+('table', 'schema_one.table_three'),
+('table', 'audit_tbls.schema_two_table_three');
+=ok
+~by pg
+~stmts INSERT|0|119
+~lex 94d6ac1afd6f78d2
+@abf95c2b4a1d1823 sql 207 top:89
+CREATE TABLE dropped_objects (
+	object_type text,
+	schema_name text,
+	object_name text,
+	object_identity text,
+	address_names text[],
+	address_args text[],
+	is_temporary bool,
+	original bool,
+	normal bool
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|206
+~lex 638934f230c9b621
+@1532ffd7e2b646e2 sql 525 top:90
+CREATE OR REPLACE FUNCTION undroppable() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+	obj record;
+BEGIN
+	PERFORM 1 FROM pg_tables WHERE tablename = 'undroppable_objs';
+	IF NOT FOUND THEN
+		RAISE NOTICE 'table undroppable_objs not found, skipping';
+		RETURN;
+	END IF;
+	FOR obj IN
+		SELECT * FROM pg_event_trigger_dropped_objects() JOIN
+			undroppable_objs USING (object_type, object_identity)
+	LOOP
+		RAISE EXCEPTION 'object % of type % cannot be dropped',
+			obj.object_identity, obj.object_type;
+	END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|524
+~lex 6055b62c6413c284
+@a02b9322be162cce sql 60 nested:92
+SELECT 1 FROM pg_tables WHERE tablename = 'undroppable_objs'
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 0eddd098d7e88baa
+@69a97e3c62d1acc7 sql 110 nested:94
+SELECT * FROM pg_event_trigger_dropped_objects() JOIN
+			undroppable_objs USING (object_type, object_identity)
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 949cef739c0a9024
+@b72681dd9c4b4a8d expr 19 nested:95
+obj.object_identity
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex fad4a50b6f968c4e
+@adfdd2127777e348 expr 15 nested:96
+obj.object_type
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex af6b4d16e6c19708
+@7b60f7d55fcc819b sql 78 top:97
+CREATE EVENT TRIGGER undroppable ON sql_drop
+	EXECUTE PROCEDURE undroppable();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|77
+~lex b03a150df05a65a7
+@c8917877aec1057f sql 736 top:98
+CREATE OR REPLACE FUNCTION test_evtrig_dropped_objects() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    obj record;
+BEGIN
+    FOR obj IN SELECT * FROM pg_event_trigger_dropped_objects()
+    LOOP
+        IF obj.object_type = 'table' THEN
+                EXECUTE format('DROP TABLE IF EXISTS audit_tbls.%I',
+					format('%s_%s', obj.schema_name, obj.object_name));
+        END IF;
+
+	INSERT INTO dropped_objects
+		(object_type, schema_name, object_name,
+		 object_identity, address_names, address_args,
+		 is_temporary, original, normal) VALUES
+		(obj.object_type, obj.schema_name, obj.object_name,
+		 obj.object_identity, obj.address_names, obj.address_args,
+		 obj.is_temporary, obj.original, obj.normal);
+    END LOOP;
+END
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|735
+~lex 0f33f7a38b3e3e40
+@743be906385684c9 sql 48 nested:100
+SELECT * FROM pg_event_trigger_dropped_objects()
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2d91b70b8d48c976
+@39335861328c182b expr 25 nested:101
+obj.object_type = 'table'
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 38ed0721d180727e
+@0ac7c65775ceecee expr 100 nested:102
+format('DROP TABLE IF EXISTS audit_tbls.%I',
+					format('%s_%s', obj.schema_name, obj.object_name))
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex d07949afd8962f26
+@ea24e7d214edc0c5 sql 322 nested:103
+INSERT INTO dropped_objects
+		(object_type, schema_name, object_name,
+		 object_identity, address_names, address_args,
+		 is_temporary, original, normal) VALUES
+		(obj.object_type, obj.schema_name, obj.object_name,
+		 obj.object_identity, obj.address_names, obj.address_args,
+		 obj.is_temporary, obj.original, obj.normal)
+=ok
+~by pg
+~stmts INSERT|0|322
+~lex 6f00b8aedd6ac673
+@fd04961f47d125ef sql 221 top:104
+CREATE EVENT TRIGGER regress_event_trigger_drop_objects ON sql_drop
+	WHEN TAG IN ('drop table', 'drop function', 'drop view',
+		'drop owned', 'drop schema', 'alter table')
+	EXECUTE PROCEDURE test_evtrig_dropped_objects();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|220
+~lex 90fa23c3458fd72c
+@ba1e7122d102140f sql 47 top:105
+ALTER TABLE schema_one.table_one DROP COLUMN a;
+=ok
+~by pg
+~stmts ALTER TABLE|0|46
+~lex ba5ad10bd0e2de28
+@c748d81738aef566 sql 43 top:112
+DROP SCHEMA schema_one, schema_two CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|42
+~lex cb5d98fd4e5fcb1a
+@011b7db13f5790d0 sql 52 nested:114
+DROP TABLE IF EXISTS audit_tbls.schema_two_table_two
+=ok
+~by pg
+~stmts DROP TABLE|0|52
+~lex 72901a73db9f36d0
+@44ad48cc2c0f3fc7 sql 54 nested:115
+DROP TABLE IF EXISTS audit_tbls.schema_two_table_three
+=ok
+~by pg
+~stmts DROP TABLE|0|54
+~lex 54ac49c150e8c495
+@76f5439199e14896 sql 65 nested:116
+DROP TABLE IF EXISTS audit_tbls.audit_tbls_schema_two_table_three
+=ok
+~by pg
+~stmts DROP TABLE|0|65
+~lex ce7e3bd37a1bbc43
+@e894d4ed913d87d7 sql 89 top:119
+DELETE FROM undroppable_objs WHERE object_identity = 'audit_tbls.schema_two_table_three';
+=ok
+~by pg
+~stmts DELETE|0|88
+~lex 8d26f7c460239fdc
+@e4848e614bffafa9 sql 52 nested:124
+DROP TABLE IF EXISTS audit_tbls.schema_one_table_one
+=ok
+~by pg
+~stmts DROP TABLE|0|52
+~lex e0289fb14a1cb8d2
+@df204a2a6b3d3c86 sql 54 nested:125
+DROP TABLE IF EXISTS audit_tbls."schema_one_table two"
+=ok
+~by pg
+~stmts DROP TABLE|0|54
+~lex dfa5a57b9b4ab915
+@7a3e1fe367bd5db5 sql 54 nested:126
+DROP TABLE IF EXISTS audit_tbls.schema_one_table_three
+=ok
+~by pg
+~stmts DROP TABLE|0|54
+~lex 7ecf9ce58b02ac6f
+@ace49ed37810192a sql 78 top:127
+DELETE FROM undroppable_objs WHERE object_identity = 'schema_one.table_three';
+=ok
+~by pg
+~stmts DELETE|0|77
+~lex b246f719e86134a6
+@338996d6204413dd sql 87 top:135
+SELECT * FROM dropped_objects
+  WHERE schema_name IS NULL OR schema_name <> 'pg_toast';
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 81aabf2548296664
+@f95eb2517e78d820 sql 31 top:136
+DROP OWNED BY regress_evt_user;
+=ok
+~by pg
+~stmts DROP OWNED|0|30
+~lex 6f7a50d50bff7ec3
+@a63fae5fbd01ccf3 sql 63 nested:137
+DROP TABLE IF EXISTS audit_tbls.audit_tbls_schema_one_table_two
+=ok
+~by pg
+~stmts DROP TABLE|0|63
+~lex 9f8bf1ec300aefbe
+@2e5618c6ff6e8c1d sql 59 top:138
+SELECT * FROM dropped_objects WHERE object_type = 'schema';
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex a054bbe219c73b3e
+@2a36497022de8e3f sql 27 top:139
+DROP ROLE regress_evt_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|26
+~lex 4c8c0f0df7dd7385
+@41c6237237512c66 sql 54 top:140
+DROP EVENT TRIGGER regress_event_trigger_drop_objects;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|53
+~lex c6e2883e4617d759
+@da795527ca750976 sql 31 top:141
+DROP EVENT TRIGGER undroppable;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|30
+~lex b875c2d0751649ff
+@3a9f5d16b8c41fff sql 556 top:142
+CREATE OR REPLACE FUNCTION event_trigger_report_dropped()
+ RETURNS event_trigger
+ LANGUAGE plpgsql
+AS $$
+DECLARE r record;
+BEGIN
+    FOR r IN SELECT * from pg_event_trigger_dropped_objects()
+    LOOP
+    IF NOT r.normal AND NOT r.original THEN
+        CONTINUE;
+    END IF;
+    RAISE NOTICE 'NORMAL: orig=% normal=% istemp=% type=% identity=% schema=% name=% addr=% args=%',
+        r.original, r.normal, r.is_temporary, r.object_type,
+        r.object_identity, r.schema_name, r.object_name,
+        r.address_names, r.address_args;
+    END LOOP;
+END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|555
+~lex 5009c1cdf3c92c6c
+@5ea62b00e97920ec sql 48 nested:144
+SELECT * from pg_event_trigger_dropped_objects()
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 2d91b70b8d48c976
+@3943a7468feead79 expr 31 nested:145
+NOT r.normal AND NOT r.original
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex 1d32bba700cf37e8
+@b9634d31ff4a75b0 expr 10 nested:146
+r.original
+=ok
+~by pg
+~stmts SELECT|0|10
+~lex ba0741bc2c47b6b1
+@dafe5813f69084dd expr 8 nested:147
+r.normal
+=ok
+~by pg
+~stmts SELECT|0|8
+~lex 39cef985f5fe0e66
+@dfd7178f9051b437 expr 14 nested:148
+r.is_temporary
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex 34702551a4f20ec2
+@3f8f51c142979e47 expr 17 nested:150
+r.object_identity
+=ok
+~by pg
+~stmts SELECT|0|17
+~lex 4e114d27207b27d9
+@d98909c0e6e7e4bd expr 13 nested:151
+r.schema_name
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex d4c6deabadf9eb92
+@c95145e084553752 expr 13 nested:152
+r.object_name
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 7351cfca0f02990e
+@051a58f0a8ef3008 expr 15 nested:153
+r.address_names
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 4bfc631f928e1d45
+@d9219dd3057f8423 expr 14 nested:154
+r.address_args
+=ok
+~by pg
+~stmts SELECT|0|14
+~lex cc943be36065d086
+@fd013b31e4a8824f sql 123 top:155
+CREATE EVENT TRIGGER regress_event_trigger_report_dropped ON sql_drop
+    EXECUTE PROCEDURE event_trigger_report_dropped();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|122
+~lex c546cda3d761b76c
+@9d7d113543181e47 sql 337 top:156
+CREATE OR REPLACE FUNCTION event_trigger_report_end()
+ RETURNS event_trigger
+ LANGUAGE plpgsql
+AS $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM pg_event_trigger_ddl_commands()
+    LOOP
+        RAISE NOTICE 'END: command_tag=% type=% identity=%',
+            r.command_tag, r.object_type, r.object_identity;
+    END LOOP;
+END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|336
+~lex 85ddd0933a8b82a1
+@d754867b57e63690 type 6 nested:157
+RECORD
+=ok
+~by pg
+~stmts TYPENAME|0|6
+~lex 87e58c3ed5b05ed9
+@84d2906fbcb85c16 expr 13 nested:159
+r.command_tag
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex 5a4a7bb05013d5ec
+@8e0e1dee3f8b8530 sql 120 top:162
+CREATE EVENT TRIGGER regress_event_trigger_report_end ON ddl_command_end
+  EXECUTE PROCEDURE event_trigger_report_end();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|119
+~lex 1a6e67f0055e1b96
+@d9b9cdc4cd6d6d9a sql 338 top:163
+CREATE SCHEMA evttrig
+	CREATE TABLE one (col_a SERIAL PRIMARY KEY, col_b text DEFAULT 'forty two', col_c SERIAL)
+	CREATE INDEX one_idx ON one (col_b)
+	CREATE TABLE two (col_c INTEGER CHECK (col_c > 0) REFERENCES one DEFAULT 42)
+	CREATE TABLE id (col_d int NOT NULL GENERATED ALWAYS AS IDENTITY)
+	CREATE VIEW one_view AS SELECT * FROM two;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|337
+~lex d5ebfbfe31f25fea
+@910ed32cba387205 sql 191 nested:164
+SELECT fk."col_c" FROM ONLY "evttrig"."two" fk LEFT OUTER JOIN ONLY "evttrig"."one" pk ON ( pk."col_a" OPERATOR(pg_catalog.=) fk."col_c") WHERE pk."col_a" IS NULL AND (fk."col_c" IS NOT NULL)
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex 5f61e86f7865edfb
+@c7f321bd2fe5bb01 sql 81 top:169
+CREATE OR REPLACE VIEW evttrig.one_view AS SELECT * FROM evttrig.two, evttrig.id;
+=ok
+~by pg
+~stmts CREATE VIEW|0|80
+~lex 0273b101b09a985d
+@f99decf321abd91f sql 27 top:170
+DROP VIEW evttrig.one_view;
+=ok
+~by pg
+~stmts DROP VIEW|0|26
+~lex c347c3a2fff6e5ac
+@9b094321fa1f4fe2 sql 82 top:182
+CREATE TABLE evttrig.parted (
+    id int PRIMARY KEY)
+    PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex d3ef72f64925ff62
+@f2e8a4ccfb712784 sql 94 top:183
+CREATE TABLE evttrig.part_1_10 PARTITION OF evttrig.parted (id)
+  FOR VALUES FROM (1) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex e1712e108cf5acf7
+@4cf50f9647d21813 sql 120 top:184
+CREATE TABLE evttrig.part_10_20 PARTITION OF evttrig.parted (id)
+  FOR VALUES FROM (10) TO (20) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|119
+~lex e349f46946ecd49e
+@bc954e4269e49741 sql 100 top:185
+CREATE TABLE evttrig.part_10_15 PARTITION OF evttrig.part_10_20 (id)
+  FOR VALUES FROM (10) TO (15);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 7a3e19df459cdce3
+@404240ee4b431a3f sql 100 top:186
+CREATE TABLE evttrig.part_15_20 PARTITION OF evttrig.part_10_20 (id)
+  FOR VALUES FROM (15) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|99
+~lex 02945925c12957ac
+@01e90728d69577c6 sql 42 top:187
+ALTER TABLE evttrig.two DROP COLUMN col_c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 4396716a7739c352
+@2db193d46ddbb6af sql 56 top:188
+ALTER TABLE evttrig.one ALTER COLUMN col_b DROP DEFAULT;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex ccde681e9d2d9e97
+@bb127a2f091d7f25 sql 49 top:189
+ALTER TABLE evttrig.one DROP CONSTRAINT one_pkey;
+=ok
+~by pg
+~stmts ALTER TABLE|0|48
+~lex f14f7dd7b48f3b66
+@81af85acefae0596 sql 42 top:190
+ALTER TABLE evttrig.one DROP COLUMN col_c;
+=ok
+~by pg
+~stmts ALTER TABLE|0|41
+~lex 6015dfd3d22fc138
+@fcaea379c96b3d24 sql 63 top:191
+ALTER TABLE evttrig.id ALTER COLUMN col_d SET DATA TYPE bigint;
+=ok
+~by pg
+~stmts ALTER TABLE|0|62
+~lex 03de06eed855f3d1
+@ad3d2e298933e612 sql 70 nested:192
+ALTER TABLE evttrig.id ADD CONSTRAINT id_col_d_not_null NOT NULL col_d
+=ok
+~by pg
+~stmts ALTER TABLE|0|70
+~lex 9bc0e636abe50444
+@64ed419a1076bf43 sql 96 top:193
+ALTER TABLE evttrig.id ALTER COLUMN col_d DROP IDENTITY,
+  ALTER COLUMN col_d SET DATA TYPE int;
+=ok
+~by pg
+~stmts ALTER TABLE|0|95
+~lex 1f60e8196cce545a
+@5df6876533bfd3d0 sql 27 top:195
+DROP INDEX evttrig.one_idx;
+=ok
+~by pg
+~stmts DROP INDEX|0|26
+~lex dee1421ed084c388
+@fbcfdf46ff6b1912 sql 28 top:196
+DROP SCHEMA evttrig CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|27
+~lex 9d43c086487817b7
+@206145b2bcaa8bae sql 22 top:197
+DROP TABLE a_temp_tbl;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex eaf8179210994d49
+@dd67fc51de99a0cc sql 480 top:198
+CREATE OR REPLACE FUNCTION event_trigger_report_dropped()
+ RETURNS event_trigger
+ LANGUAGE plpgsql
+AS $$
+DECLARE r record;
+BEGIN
+    FOR r IN SELECT * from pg_event_trigger_dropped_objects()
+    LOOP
+    RAISE NOTICE 'DROP: orig=% normal=% istemp=% type=% identity=% schema=% name=% addr=% args=%',
+        r.original, r.normal, r.is_temporary, r.object_type,
+        r.object_identity, r.schema_name, r.object_name,
+        r.address_names, r.address_args;
+    END LOOP;
+END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|479
+~lex 01af08b83e4a1cf0
+@3cd780cd9ff1e08c sql 117 top:210
+CREATE FUNCTION event_trigger_dummy_trigger()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN new;
+END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|116
+~lex 90f709077278481b
+@c71b25815e645924 sql 73 top:211
+CREATE TABLE evtrg_nontemp_table (f1 int primary key, f2 int default 42);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 6db2cacfa45147d3
+@bfa4592f5fb35579 sql 122 top:212
+CREATE TRIGGER evtrg_nontemp_trig
+  BEFORE INSERT ON evtrg_nontemp_table
+  EXECUTE FUNCTION event_trigger_dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|121
+~lex 74b2928010f17444
+@263b51cb4faf3834 sql 70 top:213
+CREATE POLICY evtrg_nontemp_pol ON evtrg_nontemp_table USING (f2 > 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|69
+~lex e11c64fa10038957
+@19b7f5a954ac807b sql 31 top:214
+DROP TABLE evtrg_nontemp_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 4a1073bd1d7453cc
+@09ab57e5ac5ae3e7 sql 69 top:225
+CREATE TEMP TABLE a_temp_tbl (f1 int primary key, f2 int default 42);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 07ca971850885844
+@ed5255727ee718e3 sql 106 top:226
+CREATE TRIGGER a_temp_trig
+  BEFORE INSERT ON a_temp_tbl
+  EXECUTE FUNCTION event_trigger_dummy_trigger();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|105
+~lex 8b26ebc466f4a2aa
+@1a64dda33d4d40b8 sql 54 top:227
+CREATE POLICY a_temp_pol ON a_temp_tbl USING (f2 > 0);
+=ok
+~by pg
+~stmts CREATE POLICY|0|53
+~lex 99c4a0bd34587340
+@a35ac2bb6e50bf1d sql 44 top:229
+DROP FUNCTION event_trigger_dummy_trigger();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|43
+~lex f65ce913b7e66d35
+@bea39a20776bdc1f sql 77 top:230
+CREATE OPERATOR CLASS evttrigopclass FOR TYPE int USING btree AS STORAGE int;
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|76
+~lex 5a7f35a7a70b8e2f
+@74a43024a0c73f21 sql 56 top:231
+DROP EVENT TRIGGER regress_event_trigger_report_dropped;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|55
+~lex 87cef03d2e9f3c1f
+@6bb198643fb2ad7b sql 52 top:232
+DROP EVENT TRIGGER regress_event_trigger_report_end;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|51
+~lex 0230f03fa1cdfb22
+@dbaf62d674146648 sql 44 top:233
+select pg_event_trigger_table_rewrite_oid();
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex ae55bd30681c12d6
+@351c1982a94e18d6 sql 153 top:234
+CREATE OR REPLACE FUNCTION test_evtrig_no_rewrite() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'rewrites not allowed';
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|152
+~lex 203290bf1e255f11
+@f74aaff94e12d04b sql 102 top:235
+create event trigger no_rewrite_allowed on table_rewrite
+  execute procedure test_evtrig_no_rewrite();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|101
+~lex 5cb17e304eab0161
+@e98a9e2a10f75682 sql 75 top:236
+create table rewriteme (id serial primary key, foo float, bar timestamptz);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex f2acc5c19a803f04
+@04ff53b5a524f1b8 sql 81 top:237
+insert into rewriteme
+     select x * 1.001 from generate_series(1, 500) as t(x);
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 5eae8f4d613a2afe
+@f88c6f74d07c350b sql 52 top:238
+alter table rewriteme alter column foo type numeric;
+=ok
+~by pg
+~stmts ALTER TABLE|0|51
+~lex 08a9e4e6a5c38f8b
+@c4da0548b4bd82fe sql 51 top:239
+alter table rewriteme add column baz int default 0;
+=ok
+~by pg
+~stmts ALTER TABLE|0|50
+~lex 33a90492744e64ec
+@443fd5e4d94fb99d sql 292 top:240
+CREATE OR REPLACE FUNCTION test_evtrig_no_rewrite() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE NOTICE 'Table ''%'' is being rewritten (reason = %)',
+               pg_event_trigger_table_rewrite_oid()::regclass,
+               pg_event_trigger_table_rewrite_reason();
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|291
+~lex 8e7cf3db6f78f862
+@6edb2b19a3e8dc3e expr 46 nested:241
+pg_event_trigger_table_rewrite_oid()::regclass
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 5b2b7f97da377792
+@a463704d76d7bab6 expr 39 nested:242
+pg_event_trigger_table_rewrite_reason()
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 7cf0ab8e734f8cbc
+@7e4a0cab506a2021 sql 130 top:243
+alter table rewriteme
+ add column onemore int default 0,
+ add column another int default -1,
+ alter column foo type numeric(10,4);
+=ok
+~by pg
+~stmts ALTER TABLE|0|129
+~lex 6af18fba62e9e4ed
+@7a73a363fecdf90e sql 60 top:246
+CREATE MATERIALIZED VIEW heapmv USING heap AS SELECT 1 AS a;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|59
+~lex f67a87f705bbd08c
+@401e1d0d8fed8f90 sql 58 top:249
+alter table rewriteme alter column foo type numeric(12,4);
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex 8a142c9a18d3a937
+@43f10cdd338c202b sql 22 top:251
+set timezone to 'UTC';
+=ok
+~by pg
+~stmts SET|0|21
+~lex 53cb20b9d23037e0
+@88f24625e1e449f8 sql 54 top:252
+alter table rewriteme alter column bar type timestamp;
+=ok
+~by pg
+~stmts ALTER TABLE|0|53
+~lex a8f32fb09384b8b4
+@0f940ef22bebcc5e sql 20 top:253
+set timezone to '0';
+=ok
+~by pg
+~stmts SET|0|19
+~lex dbcfa2157cbaa580
+@e8a083c8643c5d67 sql 56 top:254
+alter table rewriteme alter column bar type timestamptz;
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex 401ddcee776ffa34
+@c8493dfc6a5a071f sql 32 top:255
+set timezone to 'Europe/London';
+=ok
+~by pg
+~stmts SET|0|31
+~lex 52139d5d157239e0
+@71d1c2390023802e sql 223 top:258
+CREATE OR REPLACE FUNCTION test_evtrig_no_rewrite() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE NOTICE 'Table is being rewritten (reason = %)',
+               pg_event_trigger_table_rewrite_reason();
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|222
+~lex bee535a128971909
+@3b6e7982e306759b sql 35 top:260
+create type rewritetype as (a int);
+=ok
+~by pg
+~stmts CREATE TYPE|0|34
+~lex abce3423a3053a42
+@454afcb7db583ebd sql 42 top:261
+create table rewritemetoo1 of rewritetype;
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex 553706cb5cd0b849
+@1f1753415f397f3f sql 42 top:262
+create table rewritemetoo2 of rewritetype;
+=ok
+~by pg
+~stmts CREATE TABLE|0|41
+~lex c183235758632066
+@8527d61031d7465f sql 59 top:263
+alter type rewritetype alter attribute a type text cascade;
+=ok
+~by pg
+~stmts ALTER TYPE|0|58
+~lex c979fcae808f30d6
+@41a0c0c275e0f4d3 sql 43 top:265
+create table rewritemetoo3 (a rewritetype);
+=ok
+~by pg
+~stmts CREATE TABLE|0|42
+~lex 2bb223c2695e7573
+@067456d4a8cfc1e9 sql 62 top:266
+alter type rewritetype alter attribute a type varchar cascade;
+=ok
+~by pg
+~stmts ALTER TYPE|0|61
+~lex 3f6a34d49a2713d6
+@6ed0e99ecf1f0e52 sql 21 top:267
+drop table rewriteme;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 086258159f583125
+@36ec2f34969b05e3 sql 38 top:268
+drop event trigger no_rewrite_allowed;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|37
+~lex 86e96811c4f4ef0a
+@7327ee114093f07b sql 39 top:269
+drop function test_evtrig_no_rewrite();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|38
+~lex 59e2e2ab9b566877
+@4e3f283a72362653 sql 167 top:270
+CREATE OR REPLACE FUNCTION reindex_start_command()
+RETURNS event_trigger AS $$
+BEGIN
+    RAISE NOTICE 'REINDEX START: % %', tg_event, tg_tag;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|166
+~lex b9c8eefdc5148e06
+@390e0fcfd494b161 sql 138 top:273
+CREATE EVENT TRIGGER regress_reindex_start ON ddl_command_start
+    WHEN TAG IN ('REINDEX')
+    EXECUTE PROCEDURE reindex_start_command();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|137
+~lex 142faec4b03c6985
+@1b5195dbc1a535cf sql 334 top:274
+CREATE FUNCTION reindex_end_command()
+RETURNS event_trigger AS $$
+DECLARE
+    obj record;
+BEGIN
+    FOR obj IN SELECT * FROM pg_event_trigger_ddl_commands()
+    LOOP
+        RAISE NOTICE 'REINDEX END: command_tag=% type=% identity=%',
+	    obj.command_tag, obj.object_type, obj.object_identity;
+    END LOOP;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|333
+~lex bda5bceb4d1cc763
+@47b97daf6d88d3ce expr 15 nested:277
+obj.command_tag
+=ok
+~by pg
+~stmts SELECT|0|15
+~lex 2ca36047667da21e
+@5558330b406ffede sql 132 top:280
+CREATE EVENT TRIGGER regress_reindex_end ON ddl_command_end
+    WHEN TAG IN ('REINDEX')
+    EXECUTE PROCEDURE reindex_end_command();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|131
+~lex 1c79d4d7e56aa01a
+@f6a31cebf895cee1 sql 116 top:281
+CREATE FUNCTION reindex_end_command_snap() RETURNS EVENT_TRIGGER
+    AS $$ BEGIN PERFORM 1; END $$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 72b2deacbc52bae4
+@aea98e6f50e68122 sql 113 top:283
+CREATE EVENT TRIGGER regress_reindex_end_snap ON ddl_command_end
+    EXECUTE FUNCTION reindex_end_command_snap();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|112
+~lex 8fb61e6fbb7b7bb4
+@afcde1c7a3c125f4 sql 59 top:286
+CREATE INDEX concur_reindex_ind ON concur_reindex_tab (c1);
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex 36d083f1f3243698
+@dd786e0cc7b65b7e sql 33 top:287
+REINDEX INDEX concur_reindex_ind;
+=ok
+~by pg
+~stmts REINDEX|0|32
+~lex 637a1587199d261c
+@c74cc67885ca20cd sql 46 top:295
+REINDEX INDEX CONCURRENTLY concur_reindex_ind;
+=ok
+~by pg
+~stmts REINDEX|0|45
+~lex 0534387ecbe66de2
+@eed11e7ae2882e6d sql 50 top:297
+ALTER EVENT TRIGGER regress_reindex_start DISABLE;
+=ok
+~by pg
+~stmts ALTER EVENT TRIGGER|0|49
+~lex 4803b6a13c86e215
+@19cef1d1a75fbc86 sql 30 top:300
+DROP INDEX concur_reindex_ind;
+=ok
+~by pg
+~stmts DROP INDEX|0|29
+~lex 0c27a80782ca9c23
+@320d54d15a5cdd32 sql 36 top:303
+CREATE SCHEMA concur_reindex_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|35
+~lex e71fb955984c74d9
+@25dcbba6a4bb3643 sql 37 top:304
+REINDEX SCHEMA concur_reindex_schema;
+=ok
+~by pg
+~stmts REINDEX|0|36
+~lex 064eda1c8b2c754d
+@153e74f9e6831661 sql 50 top:305
+REINDEX SCHEMA CONCURRENTLY concur_reindex_schema;
+=ok
+~by pg
+~stmts REINDEX|0|49
+~lex e7139a8343fbe07d
+@9a52b2e31309867f sql 47 top:306
+CREATE TABLE concur_reindex_schema.tab (a int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex f94099c7d69ce839
+@1e0fc88929b7d38f sql 50 top:307
+CREATE INDEX ind ON concur_reindex_schema.tab (a);
+=ok
+~by pg
+~stmts CREATE INDEX|0|49
+~lex 46ca75700c0265dd
+@984525999a1d5990 sql 37 top:310
+DROP INDEX concur_reindex_schema.ind;
+=ok
+~by pg
+~stmts DROP INDEX|0|36
+~lex a9eef7cd465c1a0f
+@44c6b4a036ee43bf sql 42 top:313
+DROP SCHEMA concur_reindex_schema CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|41
+~lex 58ba01cce541dfd2
+@12a531f15430322c sql 66 top:314
+CREATE TABLE concur_reindex_part (id int) PARTITION BY RANGE (id);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 8b8ef0ed805b9b64
+@8bb5f8fc5843a434 sql 97 top:317
+CREATE TABLE concur_reindex_child PARTITION OF concur_reindex_part
+  FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|96
+~lex 96b8ba7f8cfd5edf
+@b1a05b023bc912ff sql 64 top:320
+CREATE INDEX concur_reindex_partidx ON concur_reindex_part (id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex af3ee2ff4b974476
+@3deede6056564c41 sql 37 top:321
+REINDEX INDEX concur_reindex_partidx;
+=ok
+~by pg
+~stmts REINDEX|0|36
+~lex 3522bb1708f000b9
+@23729918ff9518e1 sql 50 top:322
+REINDEX INDEX CONCURRENTLY concur_reindex_partidx;
+=ok
+~by pg
+~stmts REINDEX|0|49
+~lex f82553901889129b
+@98fec00b089e1d40 sql 41 top:326
+DROP EVENT TRIGGER regress_reindex_start;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|40
+~lex af7fdb7f362a12ef
+@ebb6e7bfbe0f78f4 sql 39 top:327
+DROP EVENT TRIGGER regress_reindex_end;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|38
+~lex 5cfaba75cd806b51
+@f5370c3f8772940a sql 44 top:328
+DROP EVENT TRIGGER regress_reindex_end_snap;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|43
+~lex 642cf6622a711665
+@038f79a3cb93c7a9 sql 36 top:329
+DROP FUNCTION reindex_end_command();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|35
+~lex 1be368dfecbbeb33
+@0865e7d49f7824eb sql 41 top:330
+DROP FUNCTION reindex_end_command_snap();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|40
+~lex fde668f8daf2f6be
+@5556c4e523bbf2b6 sql 38 top:331
+DROP FUNCTION reindex_start_command();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex 42c0a0b153cdcd98
+@308514b3ec9777ab sql 30 top:332
+DROP TABLE concur_reindex_tab;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex be8d4fb4305d1adc
+@32f7dc7a0eb9bd8c sql 52 top:334
+CREATE TABLE event_trigger_test (a integer, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|51
+~lex 8a6399031dd22806
+@02d4755f39e7c128 sql 148 top:335
+CREATE OR REPLACE FUNCTION start_command()
+RETURNS event_trigger AS $$
+BEGIN
+RAISE NOTICE '% - ddl_command_start', tg_tag;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|147
+~lex 8b432ce86fd00220
+@c78635cab97eb64d sql 144 top:337
+CREATE OR REPLACE FUNCTION end_command()
+RETURNS event_trigger AS $$
+BEGIN
+RAISE NOTICE '% - ddl_command_end', tg_tag;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|143
+~lex 93ece68878e20250
+@418195540b13eb45 sql 142 top:339
+CREATE OR REPLACE FUNCTION drop_sql_command()
+RETURNS event_trigger AS $$
+BEGIN
+RAISE NOTICE '% - sql_drop', tg_tag;
+END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|141
+~lex e4d793c23e4429bf
+@ee6877f0328fe657 sql 159 top:341
+CREATE EVENT TRIGGER start_rls_command ON ddl_command_start
+    WHEN TAG IN ('CREATE POLICY', 'ALTER POLICY', 'DROP POLICY') EXECUTE PROCEDURE start_command();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|158
+~lex 25f8b2706b49f196
+@706edd3d5822cfb3 sql 153 top:342
+CREATE EVENT TRIGGER end_rls_command ON ddl_command_end
+    WHEN TAG IN ('CREATE POLICY', 'ALTER POLICY', 'DROP POLICY') EXECUTE PROCEDURE end_command();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|152
+~lex 102f56100329e653
+@7567d07b2006a750 sql 119 top:343
+CREATE EVENT TRIGGER sql_drop_command ON sql_drop
+    WHEN TAG IN ('DROP POLICY') EXECUTE PROCEDURE drop_sql_command();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|118
+~lex 0139c6c8a4cb4d10
+@3318d076354616f8 sql 53 top:344
+CREATE POLICY p1 ON event_trigger_test USING (FALSE);
+=ok
+~by pg
+~stmts CREATE POLICY|0|52
+~lex 455984dd7cfaf566
+@b4a6688625eada64 sql 51 top:347
+ALTER POLICY p1 ON event_trigger_test USING (TRUE);
+=ok
+~by pg
+~stmts ALTER POLICY|0|50
+~lex 266bf72ccdc2bf2e
+@faaebfc6fb755c38 sql 51 top:348
+ALTER POLICY p1 ON event_trigger_test RENAME TO p2;
+=ok
+~by pg
+~stmts ALTER POLICY|0|50
+~lex 015f2688a44020ae
+@e667fcde1606e48d sql 37 top:349
+DROP POLICY p2 ON event_trigger_test;
+=ok
+~by pg
+~stmts DROP POLICY|0|36
+~lex 3f11f222bd2b8bea
+@a4e6ac1328bb6601 sql 419 top:351
+SELECT
+    e.evtname,
+    pg_describe_object('pg_event_trigger'::regclass, e.oid, 0) as descr,
+    b.type, b.object_names, b.object_args,
+    pg_identify_object(a.classid, a.objid, a.objsubid) as ident
+  FROM pg_event_trigger as e,
+    LATERAL pg_identify_object_as_address('pg_event_trigger'::regclass, e.oid, 0) as b,
+    LATERAL pg_get_object_address(b.type, b.object_names, b.object_args) as a
+  ORDER BY e.evtname;
+=ok
+~by pg
+~stmts SELECT|0|418
+~lex ceeb9d879837b471
+@f54b3d816c32f208 sql 37 top:352
+DROP EVENT TRIGGER start_rls_command;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|36
+~lex 85a63dda6953bab2
+@7354f59f23001c2b sql 35 top:353
+DROP EVENT TRIGGER end_rls_command;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|34
+~lex a1d77eb9c7bfcb9f
+@38d0a5321c7f9282 sql 36 top:354
+DROP EVENT TRIGGER sql_drop_command;
+=ok
+~by pg
+~stmts DROP EVENT TRIGGER|0|35
+~lex 2f59ceb59b483b17
+@a192af5d87cce0de sql 254 top:355
+CREATE FUNCTION test_event_trigger_guc() RETURNS event_trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+	obj record;
+BEGIN
+	FOR obj IN SELECT * FROM pg_event_trigger_dropped_objects()
+	LOOP
+		RAISE NOTICE '% dropped %', tg_tag, obj.object_type;
+	END LOOP;
+END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|253
+~lex 7337a3446f2a04bc
+@be8136869a399c97 sql 128 top:360
+CREATE EVENT TRIGGER test_event_trigger_guc
+	ON sql_drop
+	WHEN TAG IN ('DROP POLICY') EXECUTE FUNCTION test_event_trigger_guc();
+=ok
+~by pg
+~stmts CREATE EVENT TRIGGER|0|127
+~lex b7332da88b493915
+@da96e62958425dfd sql 26 top:361
+SET event_triggers = 'on';
+=ok
+~by pg
+~stmts SET|0|25
+~lex 140273778b2da035
+@622a7243c64ce4d2 sql 55 top:362
+CREATE POLICY pguc ON event_trigger_test USING (FALSE);
+=ok
+~by pg
+~stmts CREATE POLICY|0|54
+~lex ef3b75ea9b964cc4
+@fb2da16742f92b5f sql 39 top:363
+DROP POLICY pguc ON event_trigger_test;
+=ok
+~by pg
+~stmts DROP POLICY|0|38
+~lex a202c8caa4a875ba
+@09ca95ce223391d8 sql 27 top:368
+SET event_triggers = 'off';
+=ok
+~by pg
+~stmts SET|0|26
+~lex 82155051f5400b17

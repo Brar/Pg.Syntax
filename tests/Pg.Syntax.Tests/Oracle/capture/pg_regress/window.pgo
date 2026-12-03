@@ -1,0 +1,4003 @@
+#pgo v1 source=capture:pg_regress/window
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@eadf1b34c714fe79 sql 113 top:1
+CREATE TEMPORARY TABLE empsalary (
+    depname varchar,
+    empno bigint,
+    salary int,
+    enroll_date date
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|112
+~lex 2847f8451b20539c
+@f1e07502f68abdf4 sql 388 top:2
+INSERT INTO empsalary VALUES
+('develop', 10, 5200, '2007-08-01'),
+('sales', 1, 5000, '2006-10-01'),
+('personnel', 5, 3500, '2007-12-10'),
+('sales', 4, 4800, '2007-08-08'),
+('personnel', 2, 3900, '2006-12-23'),
+('develop', 7, 4200, '2008-01-01'),
+('develop', 9, 4500, '2008-01-01'),
+('sales', 3, 4800, '2007-08-01'),
+('develop', 8, 6000, '2006-10-01'),
+('develop', 11, 5200, '2007-08-15');
+=ok
+~by pg
+~stmts INSERT|0|387
+~lex 24192f32d96ee5ab
+@d092da19fb67f097 sql 111 top:3
+SELECT depname, empno, salary, sum(salary) OVER (PARTITION BY depname) FROM empsalary ORDER BY depname, salary;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex bd5198733af11bba
+@5a81dbd874e4d933 sql 97 top:4
+SELECT depname, empno, salary, rank() OVER (PARTITION BY depname ORDER BY salary) FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex a677b8cc13b6080d
+@b36706357295c377 sql 117 top:5
+SELECT four, ten, SUM(SUM(four)) OVER (PARTITION BY four), AVG(ten) FROM tenk1
+GROUP BY four, ten ORDER BY four, ten;
+=ok
+~by pg
+~stmts SELECT|0|116
+~lex 4dee893a47de405d
+@77a9c893fc025a62 sql 100 top:6
+SELECT depname, empno, salary, sum(salary) OVER w FROM empsalary WINDOW w AS (PARTITION BY depname);
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex 819e1a2ba4157554
+@9b75ddc63f03b0fa sql 134 top:7
+SELECT depname, empno, salary, rank() OVER w FROM empsalary WINDOW w AS (PARTITION BY depname ORDER BY salary) ORDER BY rank() OVER w;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 75442e04913982ae
+@e9dc99d2638b6bd7 sql 54 top:8
+SELECT COUNT(*) OVER () FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f6a2bf4d956d2d83
+@b9bdbfcf9894b94d sql 68 top:9
+SELECT COUNT(*) OVER w FROM tenk1 WHERE unique2 < 10 WINDOW w AS ();
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex cdccd185f24e80ee
+@e65fb3a49e218b23 sql 66 top:10
+SELECT four FROM tenk1 WHERE FALSE WINDOW w AS (PARTITION BY ten);
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex c96de12b7ab157ca
+@e7d55f311c7fdfd4 sql 108 top:11
+SELECT sum(four) OVER (PARTITION BY ten ORDER BY unique2) AS sum_1, ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 51e707559568343e
+@d6e1807414ab0a2a sql 74 top:12
+SELECT row_number() OVER (ORDER BY unique2) FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0fdbee60a0c09329
+@6c3a25757544500f sql 103 top:13
+SELECT rank() OVER (PARTITION BY four ORDER BY ten) AS rank_1, ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex e002c6331b51c555
+@9aa7ca49d888cbda sql 99 top:14
+SELECT dense_rank() OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 940c16db1d61fbf6
+@69a4e10d19d81be2 sql 101 top:15
+SELECT percent_rank() OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 6db3975ee71d854a
+@417e2110d51d025c sql 98 top:16
+SELECT cume_dist() OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 870a8e1a9e4669cf
+@939293f8523f762f sql 83 top:17
+SELECT ntile(3) OVER (ORDER BY ten, four), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex b39a28252ac45229
+@cf157c2141cea033 sql 75 top:18
+SELECT ntile(NULL) OVER (ORDER BY ten, four), ten, four FROM tenk1 LIMIT 2;
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex bec70f83b26d0f07
+@367b2d9cf18e5cb7 sql 95 top:19
+SELECT lag(ten) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex 2d863fdfe3ba692f
+@f9e9b69122c12850 sql 101 top:20
+SELECT lag(ten, four) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 928a1ab1fb1415d7
+@bc2c729d90787592 sql 104 top:21
+SELECT lag(ten, four, 0) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 7b094ff08ea650e4
+@b825f40dbf655c93 sql 125 top:22
+SELECT lag(ten, four, 0.7) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten;
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 27ac4f11b078a85b
+@ee310584b19b4f71 sql 96 top:23
+SELECT lead(ten) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 8f2d0f920e382d17
+@c24a06b66e51c339 sql 103 top:24
+SELECT lead(ten * 2, 1) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex ba79a34a51a2df94
+@6ed63410ce3626d2 sql 107 top:25
+SELECT lead(ten * 2, 1, -1) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex c57a7a35bc39b84b
+@4533d7c456bc96bc sql 128 top:26
+SELECT lead(ten * 2, 1, -1.4) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 77e2338ed1cde4fd
+@2cee8c99855b5779 sql 103 top:27
+SELECT first_value(ten) OVER (PARTITION BY four ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 9bdd0acd4f7ed3a4
+@67fd802931e188f6 sql 85 top:28
+SELECT last_value(four) OVER (ORDER BY ten), ten, four FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex c9a20e06da094485
+@974394cb1de4b808 sql 146 top:29
+SELECT last_value(ten) OVER (PARTITION BY four), ten, four FROM
+	(SELECT * FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten)s
+	ORDER BY four, ten;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 30c907d405f0b445
+@5f869c822dc05acc sql 135 top:30
+SELECT nth_value(ten, four + 1) OVER (PARTITION BY four), ten, four
+	FROM (SELECT * FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten)s;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex c3c14888eabace62
+@b7c8d2556e51fe25 sql 131 top:31
+SELECT ten, two, sum(hundred) AS gsum, sum(sum(hundred)) OVER (PARTITION BY two ORDER BY ten) AS wsum
+FROM tenk1 GROUP BY ten, two;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex c1f340e1e7bf9e39
+@0d65b89eb99b7863 sql 108 top:32
+SELECT count(*) OVER (PARTITION BY four), four FROM (SELECT * FROM tenk1 WHERE two = 1)s WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 395272cf931946dd
+@f38109b41a886c2e sql 162 top:33
+SELECT (count(*) OVER (PARTITION BY four ORDER BY ten) +
+  sum(hundred) OVER (PARTITION BY four ORDER BY ten))::varchar AS cntsum
+  FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 38d82471f82fdbc4
+@752cc3be546a82c5 sql 320 top:34
+SELECT * FROM(
+  SELECT count(*) OVER (PARTITION BY four ORDER BY ten) +
+    sum(hundred) OVER (PARTITION BY two ORDER BY ten) AS total,
+    count(*) OVER (PARTITION BY four ORDER BY ten) AS fourcount,
+    sum(hundred) OVER (PARTITION BY two ORDER BY ten) AS twosum
+    FROM tenk1
+)sub
+WHERE total <> fourcount + twosum;
+=ok
+~by pg
+~stmts SELECT|0|319
+~lex 5cf4f45602fc48e4
+@32770a24df1df920 sql 96 top:35
+SELECT avg(four) OVER (PARTITION BY four ORDER BY thousand / 100) FROM tenk1 WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 0284b2f6b4fabc56
+@5c09734436cb98fc sql 149 top:36
+SELECT ten, two, sum(hundred) AS gsum, sum(sum(hundred)) OVER win AS wsum
+FROM tenk1 GROUP BY ten, two WINDOW win AS (PARTITION BY two ORDER BY ten);
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 095fb103fee66fa5
+@00eff3ec2b388d42 sql 138 top:37
+SELECT sum(salary),
+	row_number() OVER (ORDER BY depname),
+	sum(sum(salary)) OVER (ORDER BY depname DESC)
+FROM empsalary GROUP BY depname;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 54b3205499d3dc1d
+@422b888dcfec00db sql 116 top:38
+SELECT sum(salary) OVER w1, count(*) OVER w2
+FROM empsalary WINDOW w1 AS (ORDER BY salary), w2 AS (ORDER BY salary);
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex e0281b7c50c71f44
+@1bc4a7dc55b5a2b2 sql 138 top:39
+SELECT lead(ten, (SELECT two FROM tenk1 WHERE s.unique2 = unique2)) OVER (PARTITION BY four ORDER BY ten)
+FROM tenk1 s WHERE unique2 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex bd155821818b2de4
+@4bdbc858396d10a7 sql 81 top:40
+SELECT count(*) OVER (PARTITION BY four) FROM (SELECT * FROM tenk1 WHERE FALSE)s;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex da01045046160da1
+@81ef3310a046c8b1 sql 112 top:41
+SELECT sum(salary) OVER w, rank() OVER w FROM empsalary WINDOW w AS (PARTITION BY depname ORDER BY salary DESC);
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 5e49eade1d01c1b9
+@69cf29eb4e46d417 sql 326 top:42
+SELECT empno, depname, salary, bonus, depadj, MIN(bonus) OVER (ORDER BY empno), MAX(depadj) OVER () FROM(
+	SELECT *,
+		CASE WHEN enroll_date < '2008-01-01' THEN 2008 - extract(YEAR FROM enroll_date) END * 500 AS bonus,
+		CASE WHEN
+			AVG(salary) OVER (PARTITION BY depname) < salary
+		THEN 200 END AS depadj FROM empsalary
+)s;
+=ok
+~by pg
+~stmts SELECT|0|325
+~lex dba55cbf5c2ab038
+@45feba0e26deacc9 sql 56 top:43
+SELECT SUM(COUNT(f1)) OVER () FROM int4_tbl WHERE f1=42;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex e9100bf4f945b11c
+@133d5278a57ea0d4 sql 148 top:44
+select ten,
+  sum(unique1) + sum(unique2) as res,
+  rank() over (order by sum(unique1) + sum(unique2)) as rank
+from tenk1
+group by ten order by ten;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex f90fd0fc42c81512
+@3770a8a312d4c644 sql 129 top:45
+explain (costs off)
+select first_value(max(x)) over (), y
+  from (select unique1 as x, ten+four as y from tenk1) ss
+  group by y;
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex 5ba60bc62bb7ffac
+@ac70bc4b6d49f908 sql 127 top:46
+select x, lag(x, 1) over (order by x), lead(x, 3) over (order by x)
+from (select x::numeric as x from generate_series(1,10) x);
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex 5b92e9b66d72167c
+@57e6d3230487c442 sql 169 top:47
+SELECT four, ten,
+	sum(ten) over (partition by four order by ten),
+	last_value(ten) over (partition by four order by ten)
+FROM (select distinct ten, four from tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 67df1607aecda72b
+@33850f25a6e9715d sql 269 top:48
+SELECT four, ten,
+	sum(ten) over (partition by four order by ten range between unbounded preceding and current row),
+	last_value(ten) over (partition by four order by ten range between unbounded preceding and current row)
+FROM (select distinct ten, four from tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|268
+~lex f25679786c34fbd7
+@88151549b8fd1fa1 sql 285 top:49
+SELECT four, ten,
+	sum(ten) over (partition by four order by ten range between unbounded preceding and unbounded following),
+	last_value(ten) over (partition by four order by ten range between unbounded preceding and unbounded following)
+FROM (select distinct ten, four from tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|284
+~lex b992112380ea68ab
+@35f4e52e0683c8ac sql 286 top:50
+SELECT four, ten/4 as two,
+	sum(ten/4) over (partition by four order by ten/4 range between unbounded preceding and current row),
+	last_value(ten/4) over (partition by four order by ten/4 range between unbounded preceding and current row)
+FROM (select distinct ten, four from tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|285
+~lex 58176c8b618db42e
+@d9b66494039ea04a sql 284 top:51
+SELECT four, ten/4 as two,
+	sum(ten/4) over (partition by four order by ten/4 rows between unbounded preceding and current row),
+	last_value(ten/4) over (partition by four order by ten/4 rows between unbounded preceding and current row)
+FROM (select distinct ten, four from tenk1) ss;
+=ok
+~by pg
+~stmts SELECT|0|283
+~lex 11f0d6cb76280ba6
+@5b0ddae139c21b12 sql 137 top:52
+SELECT sum(unique1) over (order by four range between current row and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 99a44862cd147cb5
+@98724db8b438d06c sql 122 top:53
+SELECT sum(unique1) over (rows between current row and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex c1c45d831d7a95b8
+@6aa20b270ec936f2 sql 114 top:54
+SELECT sum(unique1) over (rows between 2 preceding and 2 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex df32d1794247e991
+@dac7b7dc80ddcd6b sql 132 top:55
+SELECT sum(unique1) over (rows between 2 preceding and 2 following exclude no others),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 5ca47655f8be97df
+@347db43d76d1869a sql 134 top:56
+SELECT sum(unique1) over (rows between 2 preceding and 2 following exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex 51ce328c4a8277fa
+@864d9fb002daf982 sql 128 top:57
+SELECT sum(unique1) over (rows between 2 preceding and 2 following exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|127
+~lex 9abe24b05ed9bc26
+@ffbca25ce12d07b1 sql 127 top:58
+SELECT sum(unique1) over (rows between 2 preceding and 2 following exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex d149b72930f4208f
+@a3489a8bde938dd6 sql 156 top:59
+SELECT first_value(unique1) over (ORDER BY four rows between current row and 2 following exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 7a6d9931e311d256
+@5deb2f2d53137c28 sql 150 top:60
+SELECT first_value(unique1) over (ORDER BY four rows between current row and 2 following exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex 40a122dd6f7e0153
+@4f68772e553dbae7 sql 149 top:61
+SELECT first_value(unique1) over (ORDER BY four rows between current row and 2 following exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 5eef5778d3f42ca3
+@62fddc8fbf5a8a3d sql 155 top:62
+SELECT last_value(unique1) over (ORDER BY four rows between current row and 2 following exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 12f3f04125809055
+@e06b5209da02678f sql 149 top:63
+SELECT last_value(unique1) over (ORDER BY four rows between current row and 2 following exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 4240f60f6e0f0010
+@3a362622a8a32f3c sql 148 top:64
+SELECT last_value(unique1) over (ORDER BY four rows between current row and 2 following exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 63162482fc9b0685
+@195a8fb4dc6175e1 sql 114 top:65
+SELECT sum(unique1) over (rows between 2 preceding and 1 preceding),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex e109f4f003a6d74b
+@95bd101b4df3670f sql 114 top:66
+SELECT sum(unique1) over (rows between 1 following and 3 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 40fb4f9c7ad79031
+@d2ea414b259fc1cc sql 122 top:67
+SELECT sum(unique1) over (rows between unbounded preceding and 1 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 6131dd7a0b4e99d4
+@c09b8f343adba5ad sql 153 top:68
+SELECT sum(unique1) over (w range between current row and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10 WINDOW w AS (order by four);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex ef671b3e85e4ee54
+@3f67708901b25657 sql 173 top:69
+SELECT sum(unique1) over (w range between unbounded preceding and current row exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10 WINDOW w AS (order by four);
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 735d31310b013a7c
+@6be176de8bf8ee51 sql 167 top:70
+SELECT sum(unique1) over (w range between unbounded preceding and current row exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10 WINDOW w AS (order by four);
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex 83dcccd2f5054935
+@d357f52f3d455bf2 sql 166 top:71
+SELECT sum(unique1) over (w range between unbounded preceding and current row exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10 WINDOW w AS (order by four);
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex b92f6dca5706bc66
+@5625eca4af05a9fb sql 227 top:72
+SELECT first_value(unique1) over w,
+	nth_value(unique1, 2) over w AS nth_2,
+	last_value(unique1) over w, unique1, four
+FROM tenk1 WHERE unique1 < 10
+WINDOW w AS (order by four range between current row and unbounded following);
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex 2bc4ac888649c6bd
+@13c97c963f48486d sql 159 top:73
+SELECT sum(unique1) over
+	(order by unique1
+	 rows (SELECT unique1 FROM tenk1 ORDER BY unique1 LIMIT 1) + 1 PRECEDING),
+	unique1
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 6982e936cc70c4db
+@97f5b4b4ec72a277 sql 149 top:74
+CREATE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i rows between 1 preceding and 1 following) as sum_rows
+	FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|148
+~lex 248e35c43462b64d
+@df03531f9b07e6ea sql 23 top:75
+SELECT * FROM v_window;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex a150292db698b721
+@ea45821659fd39fb sql 34 top:76
+SELECT pg_get_viewdef('v_window');
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 11f3f3db04867275
+@02974be92fae1e35 sql 180 top:78
+CREATE OR REPLACE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i rows between 1 preceding and 1 following
+	exclude current row) as sum_rows FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|179
+~lex 530176f1ec4a413d
+@2af3e93fc4341516 sql 174 top:81
+CREATE OR REPLACE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i rows between 1 preceding and 1 following
+	exclude group) as sum_rows FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|173
+~lex d399d6fbb2e0d285
+@c2535ebb9813157f sql 173 top:84
+CREATE OR REPLACE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i rows between 1 preceding and 1 following
+	exclude ties) as sum_rows FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|172
+~lex 78be5fdff6d7e4f5
+@d8ae37ff792db235 sql 178 top:87
+CREATE OR REPLACE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i rows between 1 preceding and 1 following
+	exclude no others) as sum_rows FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|177
+~lex 30911bc74c20e5a8
+@6cf1203fa6671f0b sql 161 top:90
+CREATE OR REPLACE TEMP VIEW v_window AS
+	SELECT i, sum(i) over (order by i groups between 1 preceding and 1 following) as sum_rows FROM generate_series(1, 10) i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|160
+~lex 080a225523801a01
+@8224f4644fe0a5bd sql 19 top:93
+DROP VIEW v_window;
+=ok
+~by pg
+~stmts DROP VIEW|0|18
+~lex 9958eb42fbe4d232
+@9b1fbf04cad7ec12 sql 200 top:94
+CREATE TEMP VIEW v_window AS
+	SELECT i, min(i) over (order by i range between '1 day' preceding and '10 days' following) as min_i
+  FROM generate_series(now(), now()+'100 days'::interval, '1 hour') i;
+=ok
+~by pg
+~stmts CREATE VIEW|0|199
+~lex 7a4148e912df179e
+@27d6661903a3422f sql 152 top:96
+SELECT sum(unique1) over (rows between current row and 9223372036854775807 following exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex e8e737787dd03a7d
+@f06326a70ec5ec50 sql 132 top:97
+SELECT sum(unique1) over (rows between 9223372036854775807 following and 1 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex ced502d359db38a4
+@10f1755fa8b25aa4 sql 173 top:98
+SELECT last_value(unique1) over (ORDER BY four rows between current row and 9223372036854775807 following exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 38d63cb64df61133
+@6faa0ea0da589b99 sql 148 top:99
+SELECT sum(unique1) over (ORDER BY four groups between current row and 9223372036854775807 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 7a0f39adc6d4438a
+@063c4453fbfac3cf sql 156 top:100
+SELECT sum(unique1) over (ORDER BY four groups between 9223372036854775807 following and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 6b0134861bbd9524
+@89efe5140310daac sql 141 top:101
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 1::int2 preceding),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 082692af5f3ac164
+@31b738f85d0d8918 sql 146 top:102
+SELECT sum(unique1) over (order by four desc range between 2::int8 preceding and 1::int2 preceding),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 0052b2a46afd9d3f
+@aefbeadc757eb607 sql 159 top:103
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 1::int2 preceding exclude no others),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 2ca5f6f265653a1b
+@69c2dd64f2270769 sql 161 top:104
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 1::int2 preceding exclude current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|160
+~lex 6411a7f8456f7f7b
+@c715c6803c3edc62 sql 155 top:105
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 1::int2 preceding exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 1182365e57f0a2db
+@7f56d838702c35d4 sql 154 top:106
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 1::int2 preceding exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 70b26ec1f9a5f099
+@48d21cc74b24c25d sql 154 top:107
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 6::int2 following exclude ties),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|153
+~lex 2355bac09ad0e2a3
+@4fea2093bf80fd5c sql 155 top:108
+SELECT sum(unique1) over (order by four range between 2::int8 preceding and 6::int2 following exclude group),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex bf1aaadaa81ebb95
+@77162f60db5c1d41 sql 162 top:109
+SELECT sum(unique1) over (partition by four order by unique1 range between 5::int8 preceding and 6::int2 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 893d615295910886
+@83f802bcf9143939 sql 181 top:110
+SELECT sum(unique1) over (partition by four order by unique1 range between 5::int8 preceding and 6::int2 following
+	exclude current row),unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex 1291906de64eebd2
+@57ad59a9cdbc0cb2 sql 160 top:111
+select sum(salary) over (order by enroll_date range between '1 year'::interval preceding and '1 year'::interval following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 360b66ba661f4ff6
+@3b0f6f55615750cb sql 165 top:112
+select sum(salary) over (order by enroll_date desc range between '1 year'::interval preceding and '1 year'::interval following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex 34defb22df338214
+@89a1629955b86751 sql 165 top:113
+select sum(salary) over (order by enroll_date desc range between '1 year'::interval following and '1 year'::interval following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex e90ab69e0ab41d3e
+@e2228683ec881024 sql 180 top:114
+select sum(salary) over (order by enroll_date range between '1 year'::interval preceding and '1 year'::interval following
+	exclude current row), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 6d85a177ba801ee1
+@02fb9becfa32c30b sql 174 top:115
+select sum(salary) over (order by enroll_date range between '1 year'::interval preceding and '1 year'::interval following
+	exclude group), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 72288ab1369b67a2
+@c5d5b5f4a0f1ea96 sql 173 top:116
+select sum(salary) over (order by enroll_date range between '1 year'::interval preceding and '1 year'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|172
+~lex 27dc9a6eb7f43ec5
+@e4907a9865702f0f sql 299 top:117
+select first_value(salary) over(order by salary range between 1000 preceding and 1000 following),
+	lead(salary) over(order by salary range between 1000 preceding and 1000 following),
+	nth_value(salary, 1) over(order by salary range between 1000 preceding and 1000 following),
+	salary from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|298
+~lex 64d4423a97a5c3b6
+@c88b12d01a7471d5 sql 204 top:118
+select last_value(salary) over(order by salary range between 1000 preceding and 1000 following),
+	lag(salary) over(order by salary range between 1000 preceding and 1000 following),
+	salary from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|203
+~lex 543b9555ccb65e94
+@be2ccf7b3e345895 sql 347 top:119
+select first_value(salary) over(order by salary range between 1000 following and 3000 following
+	exclude current row),
+	lead(salary) over(order by salary range between 1000 following and 3000 following exclude ties),
+	nth_value(salary, 1) over(order by salary range between 1000 following and 3000 following
+	exclude ties),
+	salary from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|346
+~lex 808e25627776a170
+@0d68d1065dcc9850 sql 233 top:120
+select last_value(salary) over(order by salary range between 1000 following and 3000 following
+	exclude group),
+	lag(salary) over(order by salary range between 1000 following and 3000 following exclude group),
+	salary from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|232
+~lex 279f664c02923b0d
+@d179eea256e2a059 sql 287 top:121
+select first_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude ties),
+	last_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|286
+~lex 5be21179d50077c7
+@0b8ea93ae8a052ef sql 301 top:122
+select first_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude ties),
+	last_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude ties),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|300
+~lex 8811ddb29d530a80
+@4ace3ce94291ddce sql 303 top:123
+select first_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude group),
+	last_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude group),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|302
+~lex 8ac30a74c8c4a5ba
+@3ba68492f98eea7e sql 315 top:124
+select first_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude current row),
+	last_value(salary) over(order by enroll_date range between unbounded preceding and '1 year'::interval following
+	exclude current row),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|314
+~lex 984ebdd1f156c39b
+@e891244ef827dc2c sql 274 top:125
+select x, y,
+       first_value(y) over w,
+       last_value(y) over w
+from
+  (select x, x as y from generate_series(1,5) as x
+   union all select null, 42
+   union all select null, 43) ss
+window w as
+  (order by x asc nulls first range between 2 preceding and 2 following);
+=ok
+~by pg
+~stmts SELECT|0|273
+~lex e7c20b5d7800e88a b1fceacd3c4c7537
+@bfda07411431d92a sql 273 top:126
+select x, y,
+       first_value(y) over w,
+       last_value(y) over w
+from
+  (select x, x as y from generate_series(1,5) as x
+   union all select null, 42
+   union all select null, 43) ss
+window w as
+  (order by x asc nulls last range between 2 preceding and 2 following);
+=ok
+~by pg
+~stmts SELECT|0|272
+~lex 3bd342843bd1e2f4 45642e9b2e4627d7
+@46f149d5fd25fe8a sql 275 top:127
+select x, y,
+       first_value(y) over w,
+       last_value(y) over w
+from
+  (select x, x as y from generate_series(1,5) as x
+   union all select null, 42
+   union all select null, 43) ss
+window w as
+  (order by x desc nulls first range between 2 preceding and 2 following);
+=ok
+~by pg
+~stmts SELECT|0|274
+~lex c526f45f90b93d04 4e9357788938c0a1
+@6d80ce6ab259505a sql 274 top:128
+select x, y,
+       first_value(y) over w,
+       last_value(y) over w
+from
+  (select x, x as y from generate_series(1,5) as x
+   union all select null, 42
+   union all select null, 43) ss
+window w as
+  (order by x desc nulls last range between 2 preceding and 2 following);
+=ok
+~by pg
+~stmts SELECT|0|273
+~lex 998339e5bd069d09 5cec3b0690b4f552
+@a8437179adb38e72 sql 240 top:129
+CREATE FUNCTION unbounded_syntax_test1a(x int) RETURNS TABLE (a int, b int, c int)
+LANGUAGE SQL
+BEGIN ATOMIC
+  SELECT sum(unique1) over (rows between x preceding and x following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|239
+~lex 3400008d7bd933b1
+@90176127bcbd89e8 sql 232 top:130
+CREATE FUNCTION unbounded_syntax_test1b(x int) RETURNS TABLE (a int, b int, c int)
+LANGUAGE SQL
+AS $$
+  SELECT sum(unique1) over (rows between x preceding and x following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|231
+~lex 62e5fee1539967f5
+@6e5579f6b49f08f3 sql 128 nested:131
+
+  SELECT sum(unique1) over (rows between x preceding and x following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+
+=ok
+~by pg
+~stmts SELECT|3|126
+~lex 5849c1dde9873216
+@2ac48c0ef7798c9b sql 41 top:132
+SELECT * FROM unbounded_syntax_test1a(2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 511ad5a90388bfd0
+@89ed948e0e453114 sql 41 top:133
+SELECT * FROM unbounded_syntax_test1b(2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex f3054cda42a88074
+@966e0943c194f2f5 sql 264 top:135
+CREATE FUNCTION unbounded_syntax_test2a(unbounded int) RETURNS TABLE (a int, b int, c int)
+LANGUAGE SQL
+BEGIN ATOMIC
+  SELECT sum(unique1) over (rows between unbounded preceding and unbounded following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+END;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|263
+~lex 7b7a4394d14e82f7
+@0247f45c190e3186 sql 256 top:136
+CREATE FUNCTION unbounded_syntax_test2b(unbounded int) RETURNS TABLE (a int, b int, c int)
+LANGUAGE SQL
+AS $$
+  SELECT sum(unique1) over (rows between unbounded preceding and unbounded following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|255
+~lex 2a739fc418e1a2d0
+@0d0d590c5fdd113a sql 144 nested:137
+
+  SELECT sum(unique1) over (rows between unbounded preceding and unbounded following),
+         unique1, four
+  FROM tenk1 WHERE unique1 < 10;
+
+=ok
+~by pg
+~stmts SELECT|3|142
+~lex 55fed282c9a60a27
+@edd939e6531b1826 sql 41 top:138
+SELECT * FROM unbounded_syntax_test2a(2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex a64be0c01cc18d9e
+@93673bdad01f8f55 sql 41 top:139
+SELECT * FROM unbounded_syntax_test2b(2);
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 644dd979bfdf4f57
+@59b4d8a42c60ce96 sql 127 top:141
+DROP FUNCTION unbounded_syntax_test1a, unbounded_syntax_test1b,
+              unbounded_syntax_test2a, unbounded_syntax_test2b;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|126
+~lex d460c8535c414345
+@0db9a517d61729d9 sql 77 top:142
+CREATE FUNCTION unbounded(x int) RETURNS int LANGUAGE SQL IMMUTABLE RETURN x;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|76
+~lex 83ea32584a7eb09d
+@45b1b95dcab0c968 sql 120 top:143
+SELECT sum(unique1) over (rows between 1 preceding and 1 following),
+       unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex 9dffc440b81b17d8
+@8fc0fcb1b16cc690 sql 142 top:144
+SELECT sum(unique1) over (rows between unbounded(1) preceding and unbounded(1) following),
+       unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|141
+~lex 5f07e1828af54e8f
+@9a8f35679cb0984f sql 170 top:145
+SELECT sum(unique1) over (rows between unbounded.x preceding and unbounded.x following),
+       unique1, four
+FROM tenk1, (values (1)) as unbounded(x) WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 723d899f685da0d6
+@9989f07a934a6a4d sql 24 top:146
+DROP FUNCTION unbounded;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|23
+~lex a2497b34f54518b0
+@be322088b90cbe7a sql 140 top:147
+select x, last_value(x) over (order by x::smallint range between current row and 2147450884 following)
+from generate_series(32764, 32766) x;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex ddde59dface54acf
+@a2856db1f7368dba sql 147 top:148
+select x, last_value(x) over (order by x::smallint desc range between current row and 2147450885 following)
+from generate_series(-32766, -32764) x;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex df173b82a3efb80e
+@7a25a5c667c80c99 sql 131 top:149
+select x, last_value(x) over (order by x range between current row and 4 following)
+from generate_series(2147483644, 2147483646) x;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 9f2e7f36da232137
+@59263916cf0a817a sql 138 top:150
+select x, last_value(x) over (order by x desc range between current row and 5 following)
+from generate_series(-2147483646, -2147483644) x;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex d2530d869b37e589
+@b3a31dbc8a2aebeb sql 149 top:151
+select x, last_value(x) over (order by x range between current row and 4 following)
+from generate_series(9223372036854775804, 9223372036854775806) x;
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 56b39c5b96d9996f
+@9c9a24d57622a0af sql 156 top:152
+select x, last_value(x) over (order by x desc range between current row and 5 following)
+from generate_series(-9223372036854775806, -9223372036854775804) x;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 89431e75cbb18bb0
+@39bbff8149ec1a70 sql 183 top:153
+SELECT x,
+       lead(x, -2147483648) over w as respect_nulls,
+       lead(x, -2147483648) ignore nulls over w as ignore_nulls
+from (values (1), (2)) as t(x)
+window w as (order by x);
+=ok
+~by pg
+~stmts SELECT|0|182
+~lex 090e2b11cb1ad31e
+@40fb578d77615f9d sql 181 top:154
+SELECT x,
+       lag(x, -2147483648) over w as respect_nulls,
+       lag(x, -2147483648) ignore nulls over w as ignore_nulls
+from (values (1), (2)) as t(x)
+window w as (order by x);
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex 2dd29c6a937e49d1
+@98599737fe23b158 sql 106 top:155
+create temp table numerics(
+    id int,
+    f_float4 float4,
+    f_float8 float8,
+    f_numeric numeric
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 9e5bcdadf6096f21
+@1099fccc29e64c2f sql 263 top:156
+insert into numerics values
+(0, '-infinity', '-infinity', '-infinity'),
+(1, -3, -3, -3),
+(2, -1, -1, -1),
+(3, 0, 0, 0),
+(4, 1.1, 1.1, 1.1),
+(5, 1.12, 1.12, 1.12),
+(6, 2, 2, 2),
+(7, 100, 100, 100),
+(8, 'infinity', 'infinity', 'infinity'),
+(9, 'NaN', 'NaN', 'NaN');
+=ok
+~by pg
+~stmts INSERT|0|262
+~lex 252e0d6fd1b27fd8
+@1e9beaca08328f3d sql 168 top:157
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex 6f26d7f87b3bed58
+@54f3e79995807bbd sql 178 top:158
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             1 preceding and 1.1::float4 following);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 5cc5321483a98340
+@cb5ba3c9a824595c sql 176 top:159
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             'inf' preceding and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 6970735a5fe02c97
+@23a4dfe890580556 sql 176 top:160
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             'inf' preceding and 'inf' preceding);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 5d5b6ef18861c6e9
+@7695b452aaf60605 sql 176 top:161
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             'inf' following and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 4843c9cb5aafad1a
+@61dc89cd67c086e8 sql 174 top:162
+select id, f_float4, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float4 range between
+             1.1 preceding and 'NaN' following);
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex fc818b051ec61485
+@ac45cf8fc3326958 sql 168 top:163
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex 6cd8ae1e7ad69691
+@738ea4990551158a sql 178 top:164
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             1 preceding and 1.1::float8 following);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 3c321529da2b4032
+@290a0b5e6bc2ebef sql 176 top:165
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             'inf' preceding and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex f3b7621bcd67c01e
+@efa9f5093f274e35 sql 176 top:166
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             'inf' preceding and 'inf' preceding);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 4a0c8af09c49289a
+@92ae70cdf79eb672 sql 176 top:167
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             'inf' following and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex 47cecd8b083cf1f6
+@6ef605b500bc0f82 sql 174 top:168
+select id, f_float8, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_float8 range between
+             1.1 preceding and 'NaN' following);
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex 7499cc433f28421b
+@134fd9d17f1d78b8 sql 170 top:169
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex d1eec1c7c2d749a3
+@93dacf20b1dcd4c1 sql 181 top:170
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             1 preceding and 1.1::numeric following);
+=ok
+~by pg
+~stmts SELECT|0|180
+~lex df7fcf26dca957b1
+@ca3e6f6e0e64e4af sql 180 top:171
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             1 preceding and 1.1::float8 following);
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex 51cb7c42fcbcdc87
+@0a3ec97cb7fa520f sql 178 top:172
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             'inf' preceding and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 6d97c8eb31fab1c0
+@c92c28451dd34816 sql 178 top:173
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             'inf' preceding and 'inf' preceding);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex df200e4751d5e4c3
+@693c396b9e9773e6 sql 178 top:174
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             'inf' following and 'inf' following);
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex 3932ebb6e9898110
+@3294c46728cca22f sql 176 top:175
+select id, f_numeric, first_value(id) over w, last_value(id) over w
+from numerics
+window w as (order by f_numeric range between
+             1.1 preceding and 'NaN' following);
+=ok
+~by pg
+~stmts SELECT|0|175
+~lex dbc812f07e3a66f7
+@8ccd665f5d2e0668 sql 163 top:176
+create temp table datetimes(
+    id int,
+    f_time time,
+    f_timetz timetz,
+    f_interval interval,
+    f_timestamptz timestamptz,
+    f_timestamp timestamp
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|162
+~lex 24c1184d6a5e60fa
+@79bb90f1ece3a326 sql 1029 top:177
+insert into datetimes values
+(0, '10:00', '10:00 BST', '-infinity', '-infinity', '-infinity'),
+(1, '11:00', '11:00 BST', '1 year', '2000-10-19 10:23:54+01', '2000-10-19 10:23:54'),
+(2, '12:00', '12:00 BST', '2 years', '2001-10-19 10:23:54+01', '2001-10-19 10:23:54'),
+(3, '13:00', '13:00 BST', '3 years', '2001-10-19 10:23:54+01', '2001-10-19 10:23:54'),
+(4, '14:00', '14:00 BST', '4 years', '2002-10-19 10:23:54+01', '2002-10-19 10:23:54'),
+(5, '15:00', '15:00 BST', '5 years', '2003-10-19 10:23:54+01', '2003-10-19 10:23:54'),
+(6, '15:00', '15:00 BST', '5 years', '2004-10-19 10:23:54+01', '2004-10-19 10:23:54'),
+(7, '17:00', '17:00 BST', '7 years', '2005-10-19 10:23:54+01', '2005-10-19 10:23:54'),
+(8, '18:00', '18:00 BST', '8 years', '2006-10-19 10:23:54+01', '2006-10-19 10:23:54'),
+(9, '19:00', '19:00 BST', '9 years', '2007-10-19 10:23:54+01', '2007-10-19 10:23:54'),
+(10, '20:00', '20:00 BST', '10 years', '2008-10-19 10:23:54+01', '2008-10-19 10:23:54'),
+(11, '21:00', '21:00 BST', 'infinity', 'infinity', 'infinity');
+=ok
+~by pg
+~stmts INSERT|0|1028
+~lex af456d2375f17e79
+@903fcc2bdb676566 sql 200 top:178
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time range between
+             '70 min'::interval preceding and '2 hours'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|199
+~lex 377ab0687eb9d394
+@8339d5abc39d7569 sql 185 top:179
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time desc range between
+             '70 min' preceding and '2 hours' following);
+=ok
+~by pg
+~stmts SELECT|0|184
+~lex 414ca7107ff9f03c
+@2c4d09a591d749ee sql 186 top:180
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time desc range between
+             '-70 min' preceding and '2 hours' following);
+=ok
+~by pg
+~stmts SELECT|0|185
+~lex 200fa93d896c385c
+@d41b505c92bffd87 sql 203 top:181
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time range between
+             'infinity'::interval preceding and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|202
+~lex 5d5a8508d65a213b
+@eae5fe1ca5757a84 sql 203 top:182
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time range between
+             'infinity'::interval preceding and 'infinity'::interval preceding);
+=ok
+~by pg
+~stmts SELECT|0|202
+~lex 6e11412a618777ae
+@dc6ed8852c067505 sql 203 top:183
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time range between
+             'infinity'::interval following and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|202
+~lex abe342c2d72905c2
+@00851f6f0768d620 sql 217 top:184
+select id, f_time, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_time range between
+             '-infinity'::interval following and
+             'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex e8c61cc24e1574f9
+@b7570679d8817095 sql 204 top:185
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz range between
+             '70 min'::interval preceding and '2 hours'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|203
+~lex 139395b0fecd813d
+@cbe55276683886f5 sql 189 top:186
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz desc range between
+             '70 min' preceding and '2 hours' following);
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 498bf508d013389e
+@06831902d4014f99 sql 190 top:187
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz desc range between
+             '70 min' preceding and '-2 hours' following);
+=ok
+~by pg
+~stmts SELECT|0|189
+~lex 44a5cff43d23e510
+@b1ebf2d5f95667cf sql 207 top:188
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz range between
+             'infinity'::interval preceding and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|206
+~lex ddb5034dcaf41f3f
+@f4e8166b60c73f8d sql 207 top:189
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz range between
+             'infinity'::interval preceding and 'infinity'::interval preceding);
+=ok
+~by pg
+~stmts SELECT|0|206
+~lex c671e81a0d401d13
+@5b6272770a5943cf sql 207 top:190
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz range between
+             'infinity'::interval following and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|206
+~lex e6fd633191ce7c61
+@de32f5f340bf2a68 sql 221 top:191
+select id, f_timetz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timetz range between
+             'infinity'::interval following and
+             '-infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|220
+~lex 0a034b3c1dedeae7
+@c5c15a611f5c5d2c sql 207 top:192
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval range between
+             '1 year'::interval preceding and '1 year'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|206
+~lex 1f4e57fe6b5a7053
+@47f35401398e66b3 sql 192 top:193
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval desc range between
+             '1 year' preceding and '1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|191
+~lex 96cfb26a17c818ff
+@50c350beae4249da sql 193 top:194
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval desc range between
+             '-1 year' preceding and '1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex 36e69696b1eb70c4
+@06970eaab82b5a8b sql 211 top:195
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval range between
+             'infinity'::interval preceding and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex 27280f588cb9b09b
+@a7fc9630c7acc5f3 sql 211 top:196
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval range between
+             'infinity'::interval preceding and 'infinity'::interval preceding);
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex d1d8ff7078f35d52
+@dd691a40f21d1d45 sql 211 top:197
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval range between
+             'infinity'::interval following and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|210
+~lex a012fb9c23334d73
+@d604e6716a9e5386 sql 225 top:198
+select id, f_interval, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_interval range between
+             '-infinity'::interval following and
+             'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|224
+~lex e87472154688ef39
+@050f897014b9215e sql 213 top:199
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz range between
+             '1 year'::interval preceding and '1 year'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex e7ed42b2103eb9b0
+@64603ba7d022bcbd sql 198 top:200
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz desc range between
+             '1 year' preceding and '1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|197
+~lex c8c3947fd50a35f7
+@74fb03a42e31e2b6 sql 199 top:201
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz desc range between
+             '1 year' preceding and '-1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|198
+~lex b4201470e94112a2
+@8ec66c8fda9d1272 sql 217 top:202
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz range between
+             'infinity'::interval preceding and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex 66a26574f8017e72
+@97fb82ea1b4bf818 sql 217 top:203
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz range between
+             'infinity'::interval preceding and 'infinity'::interval preceding);
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex d132ee96d1e5719a
+@7ed2e176d14de9fe sql 217 top:204
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz range between
+             'infinity'::interval following and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex b431c37c84ddc18a
+@548f2ae71ba47e92 sql 231 top:205
+select id, f_timestamptz, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamptz range between
+             '-infinity'::interval following and
+             'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|230
+~lex f01eb5591cedabb7
+@ea00c091afedc273 sql 209 top:206
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp range between
+             '1 year'::interval preceding and '1 year'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex 0747e6481d518c70
+@50416bfa8416397a sql 194 top:207
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp desc range between
+             '1 year' preceding and '1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 72f32d132feff48f
+@fc797fb4c32f649f sql 195 top:208
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp desc range between
+             '-1 year' preceding and '1 year' following);
+=ok
+~by pg
+~stmts SELECT|0|194
+~lex d208dc5ad5b72a60
+@9f21a1b93ee5b058 sql 213 top:209
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp range between
+             'infinity'::interval preceding and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 48e6920e7149db73
+@6fa1216b5b585d57 sql 213 top:210
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp range between
+             'infinity'::interval preceding and 'infinity'::interval preceding);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex fe5e26278d08409e
+@ce757f6a7e0a65fd sql 213 top:211
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp range between
+             'infinity'::interval following and 'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 500eaab34fdb6a77
+@08dd367ce0336282 sql 227 top:212
+select id, f_timestamp, first_value(id) over w, last_value(id) over w
+from datetimes
+window w as (order by f_timestamp range between
+             '-infinity'::interval following and
+             'infinity'::interval following);
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex fb1a4d25555e3b64
+@f9ac35f9e138d2fd sql 182 top:213
+select sum(salary) over (order by enroll_date, salary range between '1 year'::interval preceding and '2 years'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|181
+~lex a263946b867c9a5f
+@38a0b03c2f61130b sql 153 top:214
+select sum(salary) over (range between '1 year'::interval preceding and '2 years'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 0ae0e6b3b65b84a1
+@862655662bc3d8ef sql 170 top:215
+select sum(salary) over (order by depname range between '1 year'::interval preceding and '2 years'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex d4803f9bbcd1bd3d
+@32ccb04d25e5b7b2 sql 144 top:216
+select max(enroll_date) over (order by enroll_date range between 1 preceding and 2 following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 6ac16806e3a8776f
+@17696d91a18ca4b5 sql 140 top:217
+select max(enroll_date) over (order by salary range between -1 preceding and 2 following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex fb387a51675eb873
+@f311ec3cb04999a1 sql 140 top:218
+select max(enroll_date) over (order by salary range between 1 preceding and -2 following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex bddb2a4e5859c535
+@d8e4b521e64cc027 sql 174 top:219
+select max(enroll_date) over (order by salary range between '1 year'::interval preceding and '2 years'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|173
+~lex ab2d724b70181fcb
+@0c1a37a3b9e86bee sql 180 top:220
+select max(enroll_date) over (order by enroll_date range between '1 year'::interval preceding and '-2 years'::interval following
+	exclude ties), salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|179
+~lex c9e2fb0b700f44d2
+@2b4accf9c4a31a9a sql 138 top:221
+SELECT sum(unique1) over (order by four groups between unbounded preceding and current row),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 60d6fe298a752bc4
+@a5859300e969fa24 sql 146 top:222
+SELECT sum(unique1) over (order by four groups between unbounded preceding and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 1be8b95d9a50e2b7
+@e80750422c62ced1 sql 138 top:223
+SELECT sum(unique1) over (order by four groups between current row and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 7f9e43b238e75669
+@3dec925a3d15ab35 sql 138 top:224
+SELECT sum(unique1) over (order by four groups between 1 preceding and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 19fbfaa14130f3b2
+@4b322b17fc38c904 sql 138 top:225
+SELECT sum(unique1) over (order by four groups between 1 following and unbounded following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 8e677387cffe7f5f
+@912465a49592af2d sql 138 top:226
+SELECT sum(unique1) over (order by four groups between unbounded preceding and 2 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 7f52539efd913a9b
+@f73f2a4a4eeeb047 sql 130 top:227
+SELECT sum(unique1) over (order by four groups between 2 preceding and 1 preceding),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex be20399aaef5633c
+@25035047a0fd29e3 sql 130 top:228
+SELECT sum(unique1) over (order by four groups between 2 preceding and 1 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex fb404fa8a21caa48
+@837fa41a1c34d5f3 sql 130 top:229
+SELECT sum(unique1) over (order by four groups between 0 preceding and 0 following),
+	unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex e2d3d90fe69a59ba
+@94032711d828158c sql 150 top:230
+SELECT sum(unique1) over (order by four groups between 2 preceding and 1 following
+	exclude current row), unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|149
+~lex c3e0ffd55a059b37
+@3ac887aca0b3b7e5 sql 144 top:231
+SELECT sum(unique1) over (order by four groups between 2 preceding and 1 following
+	exclude group), unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex 35c8b7ae34b47106
+@08abba72ba2edd3d sql 143 top:232
+SELECT sum(unique1) over (order by four groups between 2 preceding and 1 following
+	exclude ties), unique1, four
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 9f84ca5caa5d5d0e
+@284b1d77eddad4f1 sql 151 top:233
+SELECT sum(unique1) over (partition by ten
+	order by four groups between 0 preceding and 0 following),unique1, four, ten
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex df7d53d23177465f
+@bfde5c777d8c5413 sql 172 top:234
+SELECT sum(unique1) over (partition by ten
+	order by four groups between 0 preceding and 0 following exclude current row), unique1, four, ten
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|171
+~lex 38c4c5823f1a16bd
+@96169ef0367a5f63 sql 166 top:235
+SELECT sum(unique1) over (partition by ten
+	order by four groups between 0 preceding and 0 following exclude group), unique1, four, ten
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|165
+~lex 0b7de3447300d9ed
+@f482b93440933c04 sql 165 top:236
+SELECT sum(unique1) over (partition by ten
+	order by four groups between 0 preceding and 0 following exclude ties), unique1, four, ten
+FROM tenk1 WHERE unique1 < 10;
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex 0da5a66fd9d72299
+@4b2a12f40fda012d sql 312 top:237
+select first_value(salary) over(order by enroll_date groups between 1 preceding and 1 following),
+	lead(salary) over(order by enroll_date groups between 1 preceding and 1 following),
+	nth_value(salary, 1) over(order by enroll_date groups between 1 preceding and 1 following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|311
+~lex 4d181d2ad21cdc35
+@ef21f0c1ad0a4512 sql 217 top:238
+select last_value(salary) over(order by enroll_date groups between 1 preceding and 1 following),
+	lag(salary) over(order by enroll_date groups between 1 preceding and 1 following),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|216
+~lex dac6da7eba45d4b5
+@3925b06a705f27e7 sql 360 top:239
+select first_value(salary) over(order by enroll_date groups between 1 following and 3 following
+	exclude current row),
+	lead(salary) over(order by enroll_date groups between 1 following and 3 following exclude ties),
+	nth_value(salary, 1) over(order by enroll_date groups between 1 following and 3 following
+	exclude ties),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|359
+~lex 6067a349846a5245
+@194d5fd3ca7623ab sql 246 top:240
+select last_value(salary) over(order by enroll_date groups between 1 following and 3 following
+	exclude group),
+	lag(salary) over(order by enroll_date groups between 1 following and 3 following exclude group),
+	salary, enroll_date from empsalary;
+=ok
+~by pg
+~stmts SELECT|0|245
+~lex afb1c1760902066a
+@3c3104bbd4097c4d sql 169 top:241
+WITH cte (x) AS (
+        SELECT * FROM generate_series(1, 35, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x rows between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 5a12074a607d4b6c
+@bfc2bbe39ac7dc20 sql 170 top:242
+WITH cte (x) AS (
+        SELECT * FROM generate_series(1, 35, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x range between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex ea6d0822c96a0bff
+@044dcfad919182d6 sql 171 top:243
+WITH cte (x) AS (
+        SELECT * FROM generate_series(1, 35, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x groups between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|170
+~lex 21d414ffcc4c97e6
+@2325876222134f8d sql 234 top:244
+WITH cte (x) AS (
+        select 1 union all select 1 union all select 1 union all
+        SELECT * FROM generate_series(5, 49, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x rows between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|233
+~lex 990048ab04bcc4f6
+@be3ad10dbde2b1c8 sql 235 top:245
+WITH cte (x) AS (
+        select 1 union all select 1 union all select 1 union all
+        SELECT * FROM generate_series(5, 49, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x range between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|234
+~lex d7818e744303efa1
+@9861bae158425d42 sql 236 top:246
+WITH cte (x) AS (
+        select 1 union all select 1 union all select 1 union all
+        SELECT * FROM generate_series(5, 49, 2)
+)
+SELECT x, (sum(x) over w)
+FROM cte
+WINDOW w AS (ORDER BY x groups between 1 preceding and 1 following);
+=ok
+~by pg
+~stmts SELECT|0|235
+~lex 78ac466df8b81570
+@59ea196772d1d57d sql 107 top:247
+SELECT count(*) OVER (PARTITION BY four) FROM (SELECT * FROM tenk1 UNION ALL SELECT * FROM tenk2)s LIMIT 0;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex ab0a9f59bbfa3ba3
+@d3d8201826fc253b sql 39 top:248
+create temp table t1 (f1 int, f2 int8);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 4a3386f643005c59
+@770339a9f4bbce48 sql 40 top:249
+insert into t1 values (1,1),(1,2),(2,2);
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 1530555c0e9e94a1
+@2722b44913d84ccf sql 131 top:250
+select f1, sum(f1) over (partition by f1
+                         range between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 40e1b5c02da884c3
+@8f11c76a3edab02c sql 163 top:251
+explain (costs off)
+select f1, sum(f1) over (partition by f1 order by f2
+                         range between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts EXPLAIN|0|162
+~lex 50b25dd11fdd093d
+@7a0f883eec1267d4 sql 143 top:252
+select f1, sum(f1) over (partition by f1 order by f2
+                         range between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex e0540334171f4765
+@31bc3b7648d8c973 sql 147 top:253
+select f1, sum(f1) over (partition by f1, f1 order by f2
+                         range between 2 preceding and 1 preceding)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 758b1ee6e3639f5e
+@56a96c6b51bee49f sql 147 top:254
+select f1, sum(f1) over (partition by f1, f2 order by f2
+                         range between 1 following and 2 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|146
+~lex 974f05275598db77
+@c2c69321f989f51d sql 132 top:255
+select f1, sum(f1) over (partition by f1
+                         groups between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 97b8c2dea994e9d2
+@ed8d387db63d7064 sql 164 top:256
+explain (costs off)
+select f1, sum(f1) over (partition by f1 order by f2
+                         groups between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts EXPLAIN|0|163
+~lex 65dbd821c573efd6
+@042b7400305da4d8 sql 144 top:257
+select f1, sum(f1) over (partition by f1 order by f2
+                         groups between 1 preceding and 1 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|143
+~lex f51517c7f132806c
+@d03a8ef2a279d8ea sql 148 top:258
+select f1, sum(f1) over (partition by f1, f1 order by f2
+                         groups between 2 preceding and 1 preceding)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 1630a8984faa6059
+@40c9c1dea917c039 sql 148 top:259
+select f1, sum(f1) over (partition by f1, f2 order by f2
+                         groups between 1 following and 2 following)
+from t1 where f1 = f2;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 6c8efbf4a01247a8
+@c1ab8b6224dde401 sql 44 top:260
+SELECT rank() OVER (ORDER BY length('abc'));
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex da33d299e983366c
+@33ed3c9656d45c4b sql 62 top:261
+SELECT rank() OVER (ORDER BY rank() OVER (ORDER BY random()));
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex f40e43704d554864
+@db5971f1accb3347 sql 71 top:262
+SELECT * FROM empsalary WHERE row_number() OVER (ORDER BY salary) < 10;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex db08eabc7bee752c
+@787b34a9e3f2bd80 sql 85 top:263
+SELECT * FROM empsalary INNER JOIN tenk1 ON row_number() OVER (ORDER BY salary) < 10;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 759de8d15274afeb
+@9c5a21c0d0e6603b sql 68 top:264
+SELECT rank() OVER (ORDER BY 1), count(*) FROM empsalary GROUP BY 1;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 6483a52bda811287
+@e4033d2741d02036 sql 46 top:265
+SELECT * FROM rank() OVER (ORDER BY random());
+=err 42601 28 syntax error at or near "ORDER"
+~by pg
+~lex 0fb95278545e6a7f
+~src scanner_yyerror
+@5606c4466c07ce19 sql 67 top:266
+DELETE FROM empsalary WHERE (rank() OVER (ORDER BY random())) > 10;
+=ok
+~by pg
+~stmts DELETE|0|66
+~lex f5ed17ae69ca2ebe
+@c937f89a7b691f40 sql 64 top:267
+DELETE FROM empsalary RETURNING rank() OVER (ORDER BY random());
+=ok
+~by pg
+~stmts DELETE|0|63
+~lex 5e4ed312620f1665
+@620bd94b8b831062 sql 90 top:268
+SELECT count(*) OVER w FROM tenk1 WINDOW w AS (ORDER BY unique1), w AS (ORDER BY unique1);
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 74d95fd56d90154e
+@8b89d1243b06b0d1 sql 64 top:269
+SELECT rank() OVER (PARTITION BY four, ORDER BY ten) FROM tenk1;
+=err 42601 40 syntax error at or near "ORDER"
+~by pg
+~lex 271fba0176a9c1d3
+~src scanner_yyerror
+@0c7f404b24c83851 sql 34 top:270
+SELECT count() OVER () FROM tenk1;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex b1a0ff01edf71582
+@5a22e477c784d56d sql 54 top:271
+SELECT generate_series(1, 100) OVER () FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 44a32d2b38b7690a
+@24388ffd3f18e5ba sql 58 top:272
+SELECT ntile(0) OVER (ORDER BY ten), ten, four FROM tenk1;
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex 598a3b96a5e44814
+@47007f49883771d4 sql 68 top:273
+SELECT nth_value(four, 0) OVER (ORDER BY ten), ten, four FROM tenk1;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex ad375d8584689520
+@cd78f74ae064847f sql 249 top:274
+SELECT sum(salary), row_number() OVER (ORDER BY depname), sum(
+    sum(salary) FILTER (WHERE enroll_date > '2007-01-01')
+) FILTER (WHERE depname <> 'sales') OVER (ORDER BY depname DESC) AS "filtered_sum",
+    depname
+FROM empsalary GROUP BY depname;
+=ok
+~by pg
+~stmts SELECT|0|248
+~lex 5488613b6b812220
+@14eef3e5b2522e76 sql 835 top:275
+EXPLAIN (COSTS OFF)
+SELECT
+    empno,
+    depname,
+    row_number() OVER (PARTITION BY depname ORDER BY enroll_date) rn,
+    rank() OVER (PARTITION BY depname ORDER BY enroll_date ROWS BETWEEN
+                 UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) rnk,
+    dense_rank() OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN
+                       CURRENT ROW AND CURRENT ROW) drnk,
+    ntile(10) OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN
+                    CURRENT ROW AND UNBOUNDED FOLLOWING) nt,
+    percent_rank() OVER (PARTITION BY depname ORDER BY enroll_date ROWS BETWEEN
+                         CURRENT ROW AND UNBOUNDED FOLLOWING) pr,
+    cume_dist() OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN
+                      CURRENT ROW AND UNBOUNDED FOLLOWING) cd
+FROM empsalary;
+=ok
+~by pg
+~stmts EXPLAIN|0|834
+~lex 54f2f8a0cfed6248
+@d0e91ad48c5a016a sql 411 top:276
+EXPLAIN (COSTS OFF, VERBOSE)
+SELECT
+    empno,
+    depname,
+    row_number() OVER (PARTITION BY depname ORDER BY enroll_date) rn,
+    rank() OVER (PARTITION BY depname ORDER BY enroll_date ROWS BETWEEN
+                 UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) rnk,
+    count(*) OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN
+                   CURRENT ROW AND CURRENT ROW) cnt
+FROM empsalary;
+=ok
+~by pg
+~stmts EXPLAIN|0|410
+~lex b5bb67c9af8795bf
+@07893a744130d82a sql 382 top:277
+SELECT
+    empno,
+    depname,
+    row_number() OVER (PARTITION BY depname ORDER BY enroll_date) rn,
+    rank() OVER (PARTITION BY depname ORDER BY enroll_date ROWS BETWEEN
+                 UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) rnk,
+    count(*) OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN
+                   CURRENT ROW AND CURRENT ROW) cnt
+FROM empsalary;
+=ok
+~by pg
+~stmts SELECT|0|381
+~lex af2fd5fa6fb83330
+@236d441bafabb9f1 sql 240 top:278
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT depname,
+          sum(salary) OVER (PARTITION BY depname) depsalary,
+          min(salary) OVER (PARTITION BY depname || 'A', depname) depminsalary
+   FROM empsalary) emp
+WHERE depname = 'sales';
+=ok
+~by pg
+~stmts EXPLAIN|0|239
+~lex a9c7b0c108075a14
+@2c5bf7d3b66b4d43 sql 232 top:279
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT depname,
+          sum(salary) OVER (PARTITION BY enroll_date) enroll_salary,
+          min(salary) OVER (PARTITION BY depname) depminsalary
+   FROM empsalary) emp
+WHERE depname = 'sales';
+=ok
+~by pg
+~stmts EXPLAIN|0|231
+~lex 782937e7fe01aca3
+@f0a6c3c65408f835 sql 135 top:280
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          row_number() OVER (ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE rn < 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex b00a4dbb790c562f
+@a281ecbc36e87a62 sql 115 top:281
+SELECT * FROM
+  (SELECT empno,
+          row_number() OVER (ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE rn < 3;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex dcd2d26caf8af5b1
+@d9a075c81c9861bf sql 115 top:282
+SELECT * FROM
+  (SELECT empno,
+          row_number() OVER (ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE 3 > rn;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 2afe43f85da5d180
+@7ceb2cffec2a76a7 sql 116 top:283
+SELECT * FROM
+  (SELECT empno,
+          row_number() OVER (ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE 2 >= rn;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 66c0823cae3e8498
+@28380b93571b508a sql 152 top:284
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          rank() OVER (ORDER BY salary DESC) r
+   FROM empsalary) emp
+WHERE r <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 852f72746953479d
+@06e4c32f5b5e2097 sql 132 top:285
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          rank() OVER (ORDER BY salary DESC) r
+   FROM empsalary) emp
+WHERE r <= 3;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex d1fb318f7544f418
+@6b7703ec561ed330 sql 159 top:286
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          dense_rank() OVER (ORDER BY salary DESC) dr
+   FROM empsalary) emp
+WHERE dr = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex b76e5cc9d27f24fa
+@8b52d5f4f3db4206 sql 139 top:287
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          dense_rank() OVER (ORDER BY salary DESC) dr
+   FROM empsalary) emp
+WHERE dr = 1;
+=ok
+~by pg
+~stmts SELECT|0|138
+~lex e2207ea3a3f03229
+@738306eeb70f9868 sql 154 top:288
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|153
+~lex e2ad1d96fab1896f
+@cf46e0227ed14487 sql 134 top:289
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts SELECT|0|133
+~lex bb0060a233072a01
+@7b56493cf5dce4b4 sql 158 top:290
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(empno) OVER (ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|157
+~lex d6859a72bc7f41a1
+@f4a5853c9f5f149a sql 138 top:291
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(empno) OVER (ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 60a8f28993db8f1d
+@8bbdaa625fe57ee2 sql 203 top:292
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary DESC ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) c
+   FROM empsalary) emp
+WHERE c >= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|202
+~lex 79d4327466c86144
+@3cf5900bbce6b721 sql 135 top:293
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER () c
+   FROM empsalary) emp
+WHERE 11 <= c;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 88e8e4701429479f
+@2692ac1b28834008 sql 209 top:294
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary DESC) c,
+          dense_rank() OVER (ORDER BY salary DESC) dr
+   FROM empsalary) emp
+WHERE dr = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|208
+~lex 1592e949e8af0379
+@967daee42173c8cf sql 175 top:295
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          row_number() OVER (PARTITION BY depname ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE rn < 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|174
+~lex 08450cd409888a10
+@edfff8123de6657a sql 155 top:296
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          row_number() OVER (PARTITION BY depname ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE rn < 3;
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex eb089bb4aa3faa24
+@7f2e1b8334422a4a sql 188 top:297
+EXPLAIN (COSTS OFF)
+SELECT empno, depname FROM
+  (SELECT empno,
+          depname,
+          row_number() OVER (PARTITION BY depname ORDER BY empno) rn
+   FROM empsalary) emp
+WHERE rn < 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|187
+~lex 1e3560b854b2f19a
+@d3e83d5b96462efc sql 198 top:298
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          salary,
+          count(empno) OVER (PARTITION BY depname ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|197
+~lex 5503d81dfb64d7a2
+@547ee296be4e9f01 sql 178 top:299
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          salary,
+          count(empno) OVER (PARTITION BY depname ORDER BY salary DESC) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts SELECT|0|177
+~lex a931154c8e7121ad
+@8598493a65fb3e04 sql 197 top:300
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          salary,
+          count(empno) OVER (RANGE BETWEEN CURRENT ROW AND CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|196
+~lex fae274946dcb0694
+@5a95960404c9b0fe sql 198 top:301
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          salary,
+          count(empno) OVER (RANGE BETWEEN CURRENT ROW AND CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|197
+~lex 82794157d3d10eb8
+@405f418d9ce7b856 sql 196 top:302
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          depname,
+          salary,
+          count(empno) OVER (ROWS BETWEEN CURRENT ROW AND CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c > 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|195
+~lex 2bf91441a6684a0e
+@b7c593ea8fd6ea99 sql 184 top:303
+SELECT * FROM
+  (SELECT row_number() OVER (PARTITION BY salary) AS rn,
+          lead(depname) OVER (PARTITION BY salary) || ' Department' AS n_dep
+   FROM empsalary) emp
+WHERE rn < 1;
+=ok
+~by pg
+~stmts SELECT|0|183
+~lex d23145488cf80b7e
+@2d3db2db346c9cdc sql 411 top:304
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT *,
+          count(salary) OVER (PARTITION BY depname || '') c1, -- w1
+          row_number() OVER (PARTITION BY depname) rn, -- w2
+          count(*) OVER (PARTITION BY depname) c2, -- w2
+          count(*) OVER (PARTITION BY '' || depname) c3, -- w3
+          ntile(2) OVER (PARTITION BY depname) nt -- w2
+   FROM empsalary
+) e WHERE rn <= 1 AND c1 <= 3 AND nt < 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|410
+~lex 5ff03feb36519fce
+@8eb725336444d68c sql 391 top:305
+SELECT * FROM
+  (SELECT *,
+          count(salary) OVER (PARTITION BY depname || '') c1, -- w1
+          row_number() OVER (PARTITION BY depname) rn, -- w2
+          count(*) OVER (PARTITION BY depname) c2, -- w2
+          count(*) OVER (PARTITION BY '' || depname) c3, -- w3
+          ntile(2) OVER (PARTITION BY depname) nt -- w2
+   FROM empsalary
+) e WHERE rn <= 1 AND c1 <= 3 AND nt < 2;
+=ok
+~by pg
+~stmts SELECT|0|390
+~lex 3058471217e0cd16
+@0df3fa4ae783d530 sql 195 top:306
+EXPLAIN (COSTS OFF)
+SELECT 1 FROM
+  (SELECT ntile(e2.salary) OVER (PARTITION BY e1.depname) AS c
+   FROM empsalary e1 LEFT JOIN empsalary e2 ON TRUE
+   WHERE e1.empno = e2.empno) s
+WHERE s.c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|194
+~lex 5ec892cbee14f5aa
+@99b8cd2d2adadf49 sql 125 top:307
+EXPLAIN (COSTS OFF)
+SELECT 1 FROM
+  (SELECT ntile(s1.x) OVER () AS c
+   FROM (SELECT (SELECT 1) AS x) AS s1) s
+WHERE s.c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|124
+~lex 6743526508bad532
+@81fd55a5a342aff1 sql 203 top:308
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary DESC ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|202
+~lex 176449be1cd4768d
+@06e25e8ec4d31eb1 sql 149 top:309
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary) c
+   FROM empsalary) emp
+WHERE 3 <= c;
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex 18d80b6f357d330c
+@7e3e1007b30140ba sql 159 top:310
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(random()) OVER (ORDER BY empno DESC) c
+   FROM empsalary) emp
+WHERE c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|158
+~lex 2770289dc58ed2f9
+@0fbf2d836cc300e3 sql 161 top:311
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count((SELECT 1)) OVER (ORDER BY empno DESC) c
+   FROM empsalary) emp
+WHERE c = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|160
+~lex 13769d937b4369df
+@b44b0e29ef880b37 sql 218 top:312
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary ROWS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|217
+~lex 6ee41b29a91fcf7a
+@3bd5f46f3d32c5d9 sql 220 top:313
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary GROUPS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|219
+~lex dd9bff21b1fa8ee6
+@fe45c3c6668b376d sql 219 top:314
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|218
+~lex 151a81b374f9c9e1
+@581be5c43e006386 sql 247 top:315
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) FILTER (WHERE salary > 4000) OVER (ORDER BY salary ROWS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|246
+~lex ea6a9354ce04ca9a
+@3b97280041aaa677 sql 223 top:316
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(salary) OVER (ORDER BY salary ROWS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE CURRENT ROW) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|222
+~lex 5f3f366e95a01128
+@4360adedf79ee47d sql 212 top:317
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary ROWS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE GROUP) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|211
+~lex 27141c86bbf88eff
+@0e53461b11b6bef1 sql 211 top:318
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary ROWS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE TIES) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|210
+~lex c232c2bf2051cb1a
+@db231d8ad239ae6a sql 214 top:319
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary GROUPS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE GROUP) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|213
+~lex a8b92d440e52386d
+@dc79984c43f2c569 sql 213 top:320
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT empno,
+          salary,
+          count(*) OVER (ORDER BY salary GROUPS BETWEEN UNBOUNDED PRECEDING AND 0 PRECEDING EXCLUDE TIES) c
+   FROM empsalary) emp
+WHERE c <= 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|212
+~lex 83573abff2789549
+@b96d53a09b130947 sql 267 top:321
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT depname,
+          sum(salary) OVER (PARTITION BY depname order by empno) depsalary,
+          min(salary) OVER (PARTITION BY depname, empno order by enroll_date) depminsalary
+   FROM empsalary) emp
+WHERE depname = 'sales';
+=ok
+~by pg
+~stmts EXPLAIN|0|266
+~lex 42ee501e1b44c070
+@479d4e0ecaaa24ab sql 263 top:322
+EXPLAIN (COSTS OFF)
+SELECT empno,
+       enroll_date,
+       depname,
+       sum(salary) OVER (PARTITION BY depname order by empno) depsalary,
+       min(salary) OVER (PARTITION BY depname order by enroll_date) depminsalary
+FROM empsalary
+ORDER BY depname, empno;
+=ok
+~by pg
+~stmts EXPLAIN|0|262
+~lex 65d169dd08c0fc71
+@aad5136c38aa08cc sql 269 top:323
+EXPLAIN (COSTS OFF)
+SELECT empno,
+       enroll_date,
+       depname,
+       sum(salary) OVER (PARTITION BY depname order by empno) depsalary,
+       min(salary) OVER (PARTITION BY depname order by enroll_date) depminsalary
+FROM empsalary
+ORDER BY depname, enroll_date;
+=ok
+~by pg
+~stmts EXPLAIN|0|268
+~lex e3dbb7dbb93ea095
+@1c7c07659b35aeaa sql 285 top:325
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT
+       empno,
+       enroll_date,
+       depname,
+       sum(salary) OVER (PARTITION BY depname order by empno) depsalary,
+       min(salary) OVER (PARTITION BY depname order by enroll_date) depminsalary
+FROM empsalary
+ORDER BY depname, enroll_date;
+=ok
+~by pg
+~stmts EXPLAIN|0|284
+~lex 85860d2c121be1ab
+@2867cf0eccf9fd74 sql 279 top:326
+EXPLAIN (COSTS OFF)
+SELECT DISTINCT
+       empno,
+       enroll_date,
+       depname,
+       sum(salary) OVER (PARTITION BY depname order by empno) depsalary,
+       min(salary) OVER (PARTITION BY depname order by enroll_date) depminsalary
+FROM empsalary
+ORDER BY depname, empno;
+=ok
+~by pg
+~stmts EXPLAIN|0|278
+~lex b42957d0dc0a9302
+@4555958884f723ff sql 181 top:328
+EXPLAIN (COSTS OFF)
+SELECT
+  lead(1) OVER (PARTITION BY depname ORDER BY salary, enroll_date),
+  lag(1) OVER (PARTITION BY depname ORDER BY salary,enroll_date,empno)
+FROM empsalary;
+=ok
+~by pg
+~stmts EXPLAIN|0|180
+~lex 71378dcec7930e03
+@989b0ba0cf7afb4a sql 345 top:329
+EXPLAIN (COSTS OFF)
+SELECT * FROM
+  (SELECT depname,
+          empno,
+          salary,
+          enroll_date,
+          row_number() OVER (PARTITION BY depname ORDER BY enroll_date) AS first_emp,
+          row_number() OVER (PARTITION BY depname ORDER BY enroll_date DESC) AS last_emp
+   FROM empsalary) emp
+WHERE first_emp = 1 OR last_emp = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|344
+~lex 7ba060ec5251440c
+@b274197930fa3082 sql 325 top:330
+SELECT * FROM
+  (SELECT depname,
+          empno,
+          salary,
+          enroll_date,
+          row_number() OVER (PARTITION BY depname ORDER BY enroll_date) AS first_emp,
+          row_number() OVER (PARTITION BY depname ORDER BY enroll_date DESC) AS last_emp
+   FROM empsalary) emp
+WHERE first_emp = 1 OR last_emp = 1;
+=ok
+~by pg
+~stmts SELECT|0|324
+~lex 89e5f79b591a415d
+@e48127feab4f10f4 sql 69 top:331
+CREATE INDEX empsalary_salary_empno_idx ON empsalary (salary, empno);
+=ok
+~by pg
+~stmts CREATE INDEX|0|68
+~lex a396388d63d2f42d
+@f097aeea6326e686 sql 119 top:333
+EXPLAIN (COSTS OFF)
+SELECT salary, empno, row_number() OVER (ORDER BY salary) rn
+FROM empsalary
+ORDER BY salary, empno;
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 08bc9b2b0e293796
+@ce4fe6d7417294e0 sql 21 top:335
+DROP TABLE empsalary;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex bd9eb4a94406bfe8
+@e1ffb84122876d11 sql 146 top:336
+CREATE FUNCTION nth_value_def(val anyelement, n integer = 1) RETURNS anyelement
+  LANGUAGE internal WINDOW IMMUTABLE STRICT AS 'window_nth_value';
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 9e58aedd0d205808
+@481d9603b24753a5 sql 146 top:337
+SELECT nth_value_def(n := 2, val := ten) OVER (PARTITION BY four), ten, four
+  FROM (SELECT * FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten) s;
+=ok
+~by pg
+~stmts SELECT|0|145
+~lex 47cb74d1be385b45
+@e9bf06a9e0559d4a sql 131 top:338
+SELECT nth_value_def(ten) OVER (PARTITION BY four), ten, four
+  FROM (SELECT * FROM tenk1 WHERE unique2 < 10 ORDER BY four, ten) s;
+=ok
+~by pg
+~stmts SELECT|0|130
+~lex 4a6ae119db63a3cc
+@344691c0e5f05a44 sql 156 top:339
+CREATE FUNCTION logging_sfunc_nonstrict(text, anyelement) RETURNS text AS
+$$ SELECT COALESCE($1, '') || '*' || quote_nullable($2) $$
+LANGUAGE SQL IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|155
+~lex d6a33832a98c4c26
+@40cc45f088dff903 sql 54 nested:340
+ SELECT COALESCE($1, '') || '*' || quote_nullable($2) 
+=ok
+~by pg
+~stmts SELECT|1|54
+~lex c825333e898b873f
+@3d13813e0928fb7f sql 157 top:341
+CREATE FUNCTION logging_msfunc_nonstrict(text, anyelement) RETURNS text AS
+$$ SELECT COALESCE($1, '') || '+' || quote_nullable($2) $$
+LANGUAGE SQL IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|156
+~lex 2fd994199d91b868
+@335262aca2f8f39e sql 54 nested:342
+ SELECT COALESCE($1, '') || '+' || quote_nullable($2) 
+=ok
+~by pg
+~stmts SELECT|1|54
+~lex 0d02269fd52e0b40
+@48255b6084b559df sql 145 top:343
+CREATE FUNCTION logging_minvfunc_nonstrict(text, anyelement) RETURNS text AS
+$$ SELECT $1 || '-' || quote_nullable($2) $$
+LANGUAGE SQL IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|144
+~lex c3a47422e1f177e9
+@89cd5cfc9258cf8f sql 40 nested:344
+ SELECT $1 || '-' || quote_nullable($2) 
+=ok
+~by pg
+~stmts SELECT|1|40
+~lex 8813292bf2fc7706
+@2c7d47e11f264b9f sql 196 top:345
+CREATE AGGREGATE logging_agg_nonstrict (anyelement)
+(
+	stype = text,
+	sfunc = logging_sfunc_nonstrict,
+	mstype = text,
+	msfunc = logging_msfunc_nonstrict,
+	minvfunc = logging_minvfunc_nonstrict
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|195
+~lex 492704626b2b9006
+@2812a3bcccff4f94 sql 241 top:346
+CREATE AGGREGATE logging_agg_nonstrict_initcond (anyelement)
+(
+	stype = text,
+	sfunc = logging_sfunc_nonstrict,
+	mstype = text,
+	msfunc = logging_msfunc_nonstrict,
+	minvfunc = logging_minvfunc_nonstrict,
+	initcond = 'I',
+	minitcond = 'MI'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|240
+~lex 65f7b459a29519d5
+@ea0b242a00895351 sql 146 top:347
+CREATE FUNCTION logging_sfunc_strict(text, anyelement) RETURNS text AS
+$$ SELECT $1 || '*' || quote_nullable($2) $$
+LANGUAGE SQL STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 5b282308bccca34a
+@d9efb82578274f62 sql 40 nested:348
+ SELECT $1 || '*' || quote_nullable($2) 
+=ok
+~by pg
+~stmts SELECT|1|40
+~lex f7b9f9ea0180914a
+@6ecbb080f6dbdd76 sql 147 top:349
+CREATE FUNCTION logging_msfunc_strict(text, anyelement) RETURNS text AS
+$$ SELECT $1 || '+' || quote_nullable($2) $$
+LANGUAGE SQL STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex 265318f4ede02af9
+@4ec7341485a8cbec sql 40 nested:350
+ SELECT $1 || '+' || quote_nullable($2) 
+=ok
+~by pg
+~stmts SELECT|1|40
+~lex 8ff675d20d5fb391
+@06fc69ce05bdda9b sql 149 top:351
+CREATE FUNCTION logging_minvfunc_strict(text, anyelement) RETURNS text AS
+$$ SELECT $1 || '-' || quote_nullable($2) $$
+LANGUAGE SQL STRICT IMMUTABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex c7999edcaa802f94
+@ff16ba30714aba2a sql 178 top:353
+CREATE AGGREGATE logging_agg_strict (text)
+(
+	stype = text,
+	sfunc = logging_sfunc_strict,
+	mstype = text,
+	msfunc = logging_msfunc_strict,
+	minvfunc = logging_minvfunc_strict
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|177
+~lex 0912686fd24f9ab6
+@6d653eadf098cd5b sql 229 top:354
+CREATE AGGREGATE logging_agg_strict_initcond (anyelement)
+(
+	stype = text,
+	sfunc = logging_sfunc_strict,
+	mstype = text,
+	msfunc = logging_msfunc_strict,
+	minvfunc = logging_minvfunc_strict,
+	initcond = 'I',
+	minitcond = 'MI'
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|228
+~lex 7a6e6efb31b8ac1f
+@0adb992c2253bb0b sql 546 top:355
+SELECT
+	p::text || ',' || i::text || ':' || COALESCE(v::text, 'NULL') AS row,
+	logging_agg_nonstrict(v) over wnd as nstrict,
+	logging_agg_nonstrict_initcond(v) over wnd as nstrict_init,
+	logging_agg_strict(v::text) over wnd as strict,
+	logging_agg_strict_initcond(v) over wnd as strict_init
+FROM (VALUES
+	(1, 1, NULL),
+	(1, 2, 'a'),
+	(1, 3, 'b'),
+	(1, 4, NULL),
+	(1, 5, NULL),
+	(1, 6, 'c'),
+	(2, 1, NULL),
+	(2, 2, 'x'),
+	(3, 1, 'z')
+) AS t(p, i, v)
+WINDOW wnd AS (PARTITION BY P ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+ORDER BY p, i;
+=ok
+~by pg
+~stmts SELECT|0|545
+~lex 44f5bb4978d4095a
+@07cb9ee8925203b2 sql 728 top:360
+SELECT
+	p::text || ',' || i::text || ':' ||
+		CASE WHEN f THEN COALESCE(v::text, 'NULL') ELSE '-' END as row,
+	logging_agg_nonstrict(v) filter(where f) over wnd as nstrict_filt,
+	logging_agg_nonstrict_initcond(v) filter(where f) over wnd as nstrict_init_filt,
+	logging_agg_strict(v::text) filter(where f) over wnd as strict_filt,
+	logging_agg_strict_initcond(v) filter(where f) over wnd as strict_init_filt
+FROM (VALUES
+	(1, 1, true,  NULL),
+	(1, 2, false, 'a'),
+	(1, 3, true,  'b'),
+	(1, 4, false, NULL),
+	(1, 5, false, NULL),
+	(1, 6, false, 'c'),
+	(2, 1, false, NULL),
+	(2, 2, true,  'x'),
+	(3, 1, true,  'z')
+) AS t(p, i, f, v)
+WINDOW wnd AS (PARTITION BY p ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+ORDER BY p, i;
+=ok
+~by pg
+~stmts SELECT|0|727
+~lex b69c209ec2eb222b
+@38ffbde6058fd5c2 sql 349 top:361
+SELECT
+	i::text || ':' || COALESCE(v::text, 'NULL') as row,
+	logging_agg_strict(v::text)
+		over wnd as inverse,
+	logging_agg_strict(v::text || CASE WHEN random() < 0 then '?' ELSE '' END)
+		over wnd as noinverse
+FROM (VALUES
+	(1, 'a'),
+	(2, 'b'),
+	(3, 'c')
+) AS t(i, v)
+WINDOW wnd AS (ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+ORDER BY i;
+=ok
+~by pg
+~stmts SELECT|0|348
+~lex 198214fe33306bf0
+@d163527b83d3368c sql 349 top:363
+SELECT
+	i::text || ':' || COALESCE(v::text, 'NULL') as row,
+	logging_agg_strict(v::text) filter(where true)
+		over wnd as inverse,
+	logging_agg_strict(v::text) filter(where random() >= 0)
+		over wnd as noinverse
+FROM (VALUES
+	(1, 'a'),
+	(2, 'b'),
+	(3, 'c')
+) AS t(i, v)
+WINDOW wnd AS (ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+ORDER BY i;
+=ok
+~by pg
+~stmts SELECT|0|348
+~lex 558ddea0594e124e
+@929f95e92850e29a sql 182 top:364
+SELECT
+	logging_agg_strict(v::text) OVER wnd
+FROM (VALUES
+	(1, 'a'),
+	(2, 'b'),
+	(3, 'c')
+) AS t(i, v)
+WINDOW wnd AS (ORDER BY i ROWS BETWEEN CURRENT ROW AND CURRENT ROW)
+ORDER BY i;
+=ok
+~by pg
+~stmts SELECT|0|181
+~lex d47129f846eddaa1
+@ea5af8111bd86db6 sql 158 top:365
+CREATE FUNCTION sum_int_randrestart_minvfunc(int4, int4) RETURNS int4 AS
+$$ SELECT CASE WHEN random() < 0.2 THEN NULL ELSE $1 - $2 END $$
+LANGUAGE SQL STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|157
+~lex 8189d57c70655fc2
+@2c83180bf39b39c6 sql 60 nested:366
+ SELECT CASE WHEN random() < 0.2 THEN NULL ELSE $1 - $2 END 
+=ok
+~by pg
+~stmts SELECT|1|60
+~lex 9da0de6b36e13c2c
+@d9ecb6f21de3427d sql 157 top:367
+CREATE AGGREGATE sum_int_randomrestart (int4)
+(
+	stype = int4,
+	sfunc = int4pl,
+	mstype = int4,
+	msfunc = int4pl,
+	minvfunc = sum_int_randrestart_minvfunc
+);
+=ok
+~by pg
+~stmts CREATE AGGREGATE|0|156
+~lex 664f163d469cec46
+@cb74beb22d670312 sql 568 top:368
+WITH
+vs AS (
+	SELECT i, (random() * 100)::int4 AS v
+	FROM generate_series(1, 100) AS i
+),
+sum_following AS (
+	SELECT i, SUM(v) OVER
+		(ORDER BY i DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS s
+	FROM vs
+)
+SELECT DISTINCT
+	sum_following.s = sum_int_randomrestart(v) OVER fwd AS eq1,
+	-sum_following.s = sum_int_randomrestart(-v) OVER fwd AS eq2,
+	100*3+(vs.i-1)*3 = length(logging_agg_nonstrict(''::text) OVER fwd) AS eq3
+FROM vs
+JOIN sum_following ON sum_following.i = vs.i
+WINDOW fwd AS (
+	ORDER BY vs.i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+);
+=ok
+~by pg
+~stmts SELECT|0|567
+~lex f1794eb18c267003
+@943216c9fccdd2e3 sql 143 top:370
+SELECT i,AVG(v::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 80ef7aa52075d343
+@93f7a1b01a2b80e6 sql 140 top:371
+SELECT i,AVG(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex c4e8f25a01e5dd0a
+@7e6a88f7a89ec141 sql 145 top:372
+SELECT i,AVG(v::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 40f5ffccb0890191
+@2038953ac16241a6 sql 148 top:373
+SELECT i,AVG(v::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1.5),(2,2.5),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex 7c24b03f90c060d7
+@f0d8d82377f333f3 sql 157 top:374
+SELECT i,AVG(v::interval) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,'1 sec'),(2,'2 sec'),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 72293c53c3e4f029
+@1beac02b70cdfaef sql 850 top:375
+SELECT  x
+        ,avg(x) OVER(ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING ) as curr_next_avg
+        ,avg(x) OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW ) as prev_curr_avg
+        ,sum(x) OVER(ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING ) as curr_next_sum
+        ,sum(x) OVER(ROWS BETWEEN 1 PRECEDING AND CURRENT ROW ) as prev_curr_sum
+FROM (VALUES (NULL::interval),
+               ('infinity'::interval),
+               ('-2147483648 days -2147483648 months -9223372036854775807 usecs'), -- extreme interval value
+               ('-infinity'::interval),
+               ('2147483647 days 2147483647 months 9223372036854775806 usecs'), -- extreme interval value
+               ('infinity'::interval),
+               ('6 days'::interval),
+               ('7 days'::interval),
+               (NULL::interval),
+               ('-infinity'::interval)) v(x);
+=ok
+~by pg
+~stmts SELECT|0|849
+~lex c47c02c4dace2f97
+@92b47144c88dc3de sql 264 top:376
+SELECT x, avg(x) OVER(ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING)
+FROM (VALUES (NULL::interval),
+               ('3 days'::interval),
+               ('infinity'::timestamptz - now()),
+               ('6 days'::interval),
+               ('-infinity'::interval)) v(x);
+=ok
+~by pg
+~stmts SELECT|0|263
+~lex ed6598395b22ae54
+@e85a7a76cfcfff13 sql 264 top:377
+SELECT x, sum(x) OVER(ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING)
+FROM (VALUES (NULL::interval),
+               ('3 days'::interval),
+               ('infinity'::timestamptz - now()),
+               ('6 days'::interval),
+               ('-infinity'::interval)) v(x);
+=ok
+~by pg
+~stmts SELECT|0|263
+~lex 0a9b9a88f73b6963
+@91e7b8f66ee51558 sql 145 top:378
+SELECT i,SUM(v::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex cbb4d4d0618702f5
+@170ee88b67ee4dce sql 140 top:379
+SELECT i,SUM(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|139
+~lex 377cfa870ae8bd24
+@20a9eefcb7a96110 sql 143 top:380
+SELECT i,SUM(v::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|142
+~lex 568743741f2aaa43
+@d0af810091da2d60 sql 152 top:381
+SELECT i,SUM(v::money) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,'1.10'),(2,'2.20'),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex c080c08fb01d05d3
+@8807b0b831fd7c97 sql 157 top:382
+SELECT i,SUM(v::interval) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,'1 sec'),(2,'2 sec'),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 36aa0306df18ef5c
+@9407c46a39026772 sql 148 top:383
+SELECT i,SUM(v::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1.1),(2,2.2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex e54f38cff634d787
+@cd88043cb5fc00d3 sql 133 top:384
+SELECT SUM(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1.01),(2,2),(3,3)) v(i,n);
+=ok
+~by pg
+~stmts SELECT|0|132
+~lex 40aed5ca6c8c1514
+@444a01bc0d3fd2fe sql 137 top:385
+SELECT i,COUNT(v) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex 06bf54f54135ade0
+@0fec3c6a20e4b92d sql 137 top:386
+SELECT i,COUNT(*) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|136
+~lex f8b30b47b6e7954b
+@39acdccf6631f9a7 sql 155 top:387
+SELECT VAR_POP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|154
+~lex 4e5b4e2cb68595a1
+@c1ad202df7ea8744 sql 152 top:388
+SELECT VAR_POP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 45ca6243f0c1c161
+@96699c1514091090 sql 157 top:389
+SELECT VAR_POP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex d5be52c67ec6b282
+@39a089e6b20bcacd sql 156 top:390
+SELECT VAR_POP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 6912f18dcbe76baf
+@52b6d8522108d385 sql 156 top:391
+SELECT VAR_SAMP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex c929705edd3a13ae
+@fc6d25c71123f7c4 sql 153 top:392
+SELECT VAR_SAMP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 2bc9c25fa528a4de
+@d4dad2501e5dc1c9 sql 158 top:393
+SELECT VAR_SAMP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|157
+~lex 060535a66c85550f
+@9755337e19b46e74 sql 157 top:394
+SELECT VAR_SAMP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 71ec8bf6bf743111
+@e1c29100e67f731b sql 156 top:395
+SELECT VARIANCE(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex 4bb00f41a7f23f91
+@5b39cd2491e66dd4 sql 153 top:396
+SELECT VARIANCE(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 9efdb9d6192cebd1
+@6e8f3cf1d0fe8fd8 sql 158 top:397
+SELECT VARIANCE(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|157
+~lex 3ff9eb18f7594f5d
+@e37b8dbc26051168 sql 157 top:398
+SELECT VARIANCE(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex b3ca70ca8cd4acfc
+@c9b6e98e43bdf27b sql 167 top:399
+SELECT STDDEV_POP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|166
+~lex c10ffbf23cea974e
+@d3986e1c177fb925 sql 164 top:400
+SELECT STDDEV_POP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex fc4158ba9f2304a3
+@82b80248dd7505e1 sql 169 top:401
+SELECT STDDEV_POP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 70b61fbd832bbf0b
+@561ac6e5eba6684e sql 168 top:402
+SELECT STDDEV_POP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex b7728d269438eeb8
+@95a957c90766af80 sql 168 top:403
+SELECT STDDEV_SAMP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex f0c029287b0d056a
+@69d4a08063a63a58 sql 165 top:404
+SELECT STDDEV_SAMP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex 7ecd1c91d4ffb4e4
+@e19269c4ce265105 sql 170 top:405
+SELECT STDDEV_SAMP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|169
+~lex 46690d0f7c55ec25
+@0e99464097e0bfd5 sql 169 top:406
+SELECT STDDEV_SAMP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(1,NULL),(2,600),(3,470),(4,170),(5,430),(6,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 6deaecf8221fd0f7
+@a816bc4bf9d2bc09 sql 163 top:407
+SELECT STDDEV(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(0,NULL),(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|162
+~lex 787eda32ce126990
+@c37bac99ae408755 sql 160 top:408
+SELECT STDDEV(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(0,NULL),(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|159
+~lex 57aa1187942703d9
+@99c40988a8247237 sql 165 top:409
+SELECT STDDEV(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(0,NULL),(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|164
+~lex 6c2a9db1478af73b
+@aee0722b8ca4790a sql 164 top:410
+SELECT STDDEV(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
+  FROM (VALUES(0,NULL),(1,600),(2,470),(3,170),(4,430),(5,300)) r(i,n);
+=ok
+~by pg
+~stmts SELECT|0|163
+~lex 25bd0ec34478bc17
+@969efae813e9e728 sql 132 top:411
+SELECT i,SUM(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND CURRENT ROW)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 46eacafd5dcb61a3
+@21d737709f49fb47 sql 132 top:412
+SELECT i,SUM(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,NULL),(4,NULL)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 7d354b7a8edef744
+@5a9820173c185ef5 sql 126 top:413
+SELECT i,SUM(v::int) OVER (ORDER BY i ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
+  FROM (VALUES(1,1),(2,2),(3,3),(4,4)) t(i,v);
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex e8ff01bc7c07936c
+@e8c665969c62f508 sql 148 top:414
+SELECT a, b,
+       SUM(b) OVER(ORDER BY A ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+FROM (VALUES(1,1::numeric),(2,2),(3,'NaN'),(4,3),(5,4)) t(a,b);
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex fbfecf2a93c47cdb
+@96ed55563063d179 sql 153 top:415
+SELECT to_char(SUM(n::float8) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING),'999999999999999999999D9')
+  FROM (VALUES(1,1e20),(2,1)) n(i,n);
+=ok
+~by pg
+~stmts SELECT|0|152
+~lex 7ecabc6449dc4953
+@e029e934874cc3f9 sql 193 top:416
+SELECT i, b, bool_and(b) OVER w, bool_or(b) OVER w
+  FROM (VALUES (1,true), (2,true), (3,false), (4,false), (5,true)) v(i,b)
+  WINDOW w AS (ORDER BY i ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING);
+=ok
+~by pg
+~stmts SELECT|0|192
+~lex c4618e52268f7802
+@a1c2b2909ad610ed sql 133 top:417
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) OVER (ORDER BY t1.unique1)
+FROM tenk1 t1 INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
+LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 73f52b41b06bdf05
+@1935b5656783c8e9 sql 131 top:418
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) OVER ()
+FROM tenk1 t1 INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
+WHERE t2.two = 1
+LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex 4cc2511d22ba7cd2
+@a8f4f24101b7e095 sql 190 top:419
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) OVER (ORDER BY t1.unique1 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+FROM tenk1 t1 INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
+LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|189
+~lex 77a2d5a4dc2598e5
+@66624627b10ef77a sql 186 top:420
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) OVER (ORDER BY t1.unique1 ROWS BETWEEN UNBOUNDED PRECEDING AND 10000 FOLLOWING)
+FROM tenk1 t1 INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
+LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|185
+~lex 21e963ae4b541edb
+@7da3bfd063d6ee7d sql 151 top:421
+SELECT array_agg(i) OVER w
+  FROM generate_series(1,5) i
+WINDOW w AS (ORDER BY i ROWS BETWEEN (('foo' < 'foobar')::integer) PRECEDING AND CURRENT ROW);
+=ok
+~by pg
+~stmts SELECT|0|150
+~lex c50b063c4a8e0851
+@fbcc3582fdb92664 sql 242 top:422
+CREATE FUNCTION pg_temp.f(group_size BIGINT) RETURNS SETOF integer[]
+AS $$
+    SELECT array_agg(s) OVER w
+      FROM generate_series(1,5) s
+    WINDOW w AS (ORDER BY s ROWS BETWEEN CURRENT ROW AND GROUP_SIZE FOLLOWING)
+$$ LANGUAGE SQL STABLE;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|241
+~lex ea189772581ef087
+@be51640be4b0a472 sql 145 nested:423
+
+    SELECT array_agg(s) OVER w
+      FROM generate_series(1,5) s
+    WINDOW w AS (ORDER BY s ROWS BETWEEN CURRENT ROW AND GROUP_SIZE FOLLOWING)
+
+=ok
+~by pg
+~stmts SELECT|5|145
+~lex 460679310f28a163
+@fc66d9b851b370fa sql 47 top:424
+EXPLAIN (costs off) SELECT * FROM pg_temp.f(2);
+=ok
+~by pg
+~stmts EXPLAIN|0|46
+~lex b5155a5c2522d9ba
+@060c9b42eefb7b3e sql 27 top:426
+SELECT * FROM pg_temp.f(2);
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 4e34a031ad42713a
+@2d742f094dc049df sql 87 top:428
+CREATE TEMPORARY TABLE planets (
+    name text,
+    distance text,
+    orbit integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 49b85e4ec15830bc
+@ad46ddfc9466c246 sql 303 top:429
+INSERT INTO planets VALUES
+  ('mercury', 'close', 88),
+  ('venus', 'close', 224),
+  ('earth', 'close', NULL),
+  ('mars', 'close', NULL),
+  ('jupiter', 'close', 4332),
+  ('saturn', 'far', 24491),
+  ('uranus', 'far', NULL),
+  ('neptune', 'far', 60182),
+  ('pluto', 'far', 90560),
+  ('xyzzy', 'far', NULL);
+=ok
+~by pg
+~stmts INSERT|0|302
+~lex cb7de2d10ae45c70
+@a743288c3a125ab2 sql 237 top:430
+CREATE VIEW planets_view AS
+SELECT name,
+       orbit,
+       lag(orbit) OVER w AS lag,
+       lag(orbit) RESPECT NULLS OVER w AS lag_respect,
+       lag(orbit) IGNORE NULLS OVER w AS lag_ignore
+FROM planets
+WINDOW w AS (ORDER BY name)
+;
+=ok
+~by pg
+~stmts CREATE VIEW|0|236
+~lex 9deafa5716d74737
+@3e9544d7e9e3aeb9 sql 38 top:431
+SELECT pg_get_viewdef('planets_view');
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ec5bc4428815422f
+@789b3d50a5a7169b sql 209 top:432
+SELECT name,
+       orbit,
+       lag(orbit) OVER w AS lag,
+       lag(orbit) RESPECT NULLS OVER w AS lag_respect,
+       lag(orbit) IGNORE NULLS OVER w AS lag_ignore
+FROM planets
+WINDOW w AS (ORDER BY name)
+;
+=ok
+~by pg
+~stmts SELECT|0|208
+~lex d3e351bcb3208f9d
+@10961a1b191ade15 sql 215 top:433
+SELECT name,
+       orbit,
+       lead(orbit) OVER w AS lead,
+       lead(orbit) RESPECT NULLS OVER w AS lead_respect,
+       lead(orbit) IGNORE NULLS OVER w AS lead_ignore
+FROM planets
+WINDOW w AS (ORDER BY name)
+;
+=ok
+~by pg
+~stmts SELECT|0|214
+~lex fbf4b8560183da33
+@29416161cd76d4dd sql 391 top:434
+SELECT name,
+       orbit,
+       first_value(orbit) RESPECT NULLS OVER w1,
+       first_value(orbit) IGNORE NULLS OVER w1,
+       first_value(orbit) RESPECT NULLS OVER w2,
+       first_value(orbit) IGNORE NULLS OVER w2
+FROM planets
+WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
+       w2 AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
+;
+=ok
+~by pg
+~stmts SELECT|0|390
+~lex 3d37b433fd9e21c2
+@086da5165ab55f7d sql 395 top:435
+SELECT name,
+       orbit,
+       nth_value(orbit, 2) RESPECT NULLS OVER w1,
+       nth_value(orbit, 2) IGNORE NULLS OVER w1,
+       nth_value(orbit, 2) RESPECT NULLS OVER w2,
+       nth_value(orbit, 2) IGNORE NULLS OVER w2
+FROM planets
+WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
+       w2 AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
+;
+=ok
+~by pg
+~stmts SELECT|0|394
+~lex 701c922a67a9b11e
+@939633670f8e1896 sql 387 top:436
+SELECT name,
+       orbit,
+       last_value(orbit) RESPECT NULLS OVER w1,
+       last_value(orbit) IGNORE NULLS OVER w1,
+       last_value(orbit) RESPECT NULLS OVER w2,
+       last_value(orbit) IGNORE NULLS OVER w2
+FROM planets
+WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
+       w2 AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
+;
+=ok
+~by pg
+~stmts SELECT|0|386
+~lex cbd3cbbb118e008b
+@4c7a7801fd5ba51e sql 384 top:437
+SELECT name,
+       orbit,
+       first_value(orbit) IGNORE NULLS OVER w,
+       last_value(orbit) IGNORE NULLS OVER w,
+       nth_value(orbit, 2) IGNORE NULLS OVER w,
+       lead(orbit, 1) IGNORE NULLS OVER w AS lead_ignore,
+       lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
+FROM planets
+WINDOW w AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING EXCLUDE CURRENT ROW)
+;
+=ok
+~by pg
+~stmts SELECT|0|383
+~lex 6afae8515d711be1
+@6e5448bb19259ea2 sql 27 top:438
+SELECT abs(1) IGNORE NULLS;
+=ok
+~by pg
+~stmts SELECT|0|26
+~lex 6395ddfc6b404586
+@64365f223268553e sql 42 top:439
+SELECT no_such_window_func() IGNORE NULLS;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 5a43bdff7a0d3b28
+@c349cad98ca5c80b sql 44 top:440
+SELECT sum(orbit) IGNORE NULLS FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 627fecb6e476b56f
+@5f1fe515afab75fb sql 39 top:441
+SELECT sum(orbit) OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 9e37e0342858cc07
+@ce1d263e43f1e62d sql 53 top:442
+SELECT sum(orbit) RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 8ad73c8557fc7e99
+@5a276c41d74fab92 sql 52 top:443
+SELECT sum(orbit) IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 22964d8d138b6f71
+@96a8e422549fd424 sql 41 top:444
+SELECT row_number() OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 34cbf3e5310ef71d
+@00bd9c32909bd28c sql 55 top:445
+SELECT row_number() RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 727087c6e481cfc0
+@808d4e0f7b5ecafd sql 54 top:446
+SELECT row_number() IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b17e921c37a5b8cd
+@eb46ce874b6d9a0b sql 35 top:447
+SELECT rank() OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|34
+~lex 80458dae0dd21715
+@099c194179aa3c9c sql 49 top:448
+SELECT rank() RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex b0d272fddea9aa7a
+@2cf57cc748ce97af sql 48 top:449
+SELECT rank() IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 60b2f48b161a5c0c
+@5bdb612b0c84adf7 sql 41 top:450
+SELECT dense_rank() OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 9d2456e81e0e2fd8
+@2b1728105cda27e7 sql 55 top:451
+SELECT dense_rank() RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 32c606e258896265
+@a0955f0f836e9d20 sql 54 top:452
+SELECT dense_rank() IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ea457bb5b22a31af
+@000205843d905bc6 sql 43 top:453
+SELECT percent_rank() OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 437a438439e2c1fe
+@21362a1c01e00db1 sql 57 top:454
+SELECT percent_rank() RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 4c4c35e8d0e3a358
+@bf9401a9ee000c61 sql 56 top:455
+SELECT percent_rank() IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 291a5d34be7908a6
+@38fe9ede254fc772 sql 40 top:456
+SELECT cume_dist() OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex c0e81a26de23b4ff
+@aa528bfae44231e2 sql 54 top:457
+SELECT cume_dist() RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 47d4184d09095403
+@0aefbc5218e4bbc4 sql 53 top:458
+SELECT cume_dist() IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 25bbd9656a9d21b8
+@92f153d7ec07c8d2 sql 37 top:459
+SELECT ntile(1) OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 4fb628eb92e75763
+@1f5a717a5a535afb sql 51 top:460
+SELECT ntile(1) RESPECT NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 019f0b10b8939c8c
+@4808694558b82f46 sql 50 top:461
+SELECT ntile(1) IGNORE NULLS OVER () FROM planets;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex dc8a7d1a8010750a
+@4c2441181064e63e sql 51 top:462
+update planets set orbit=null where name='jupiter';
+=ok
+~by pg
+~stmts UPDATE|0|50
+~lex a9c6f54149afcc11
+@404dd65c6beb5231 sql 364 top:463
+SELECT name,
+       orbit,
+       first_value(orbit) IGNORE NULLS OVER w,
+       last_value(orbit) IGNORE NULLS OVER w,
+       nth_value(orbit, 2) IGNORE NULLS OVER w,
+       lead(orbit, 1) IGNORE NULLS OVER w AS lead_ignore,
+       lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
+FROM planets
+WINDOW w AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
+;
+=ok
+~by pg
+~stmts SELECT|0|363
+~lex 5487e22f8d686937
+@68113ccba84dae8d sql 403 top:464
+SELECT name,
+       distance,
+       orbit,
+       first_value(orbit) IGNORE NULLS OVER w,
+       last_value(orbit) IGNORE NULLS OVER w,
+       nth_value(orbit, 2) IGNORE NULLS OVER w,
+       lead(orbit, 1) IGNORE NULLS OVER w AS lead_ignore,
+       lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
+FROM planets
+WINDOW w AS (PARTITION BY distance ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
+;
+=ok
+~by pg
+~stmts SELECT|0|402
+~lex d8057af778b20da8
+@45fb06559a800314 sql 169 top:465
+SELECT x,
+       nth_value(x,2) IGNORE NULLS OVER w
+FROM generate_series(1,5) g(x)
+WINDOW w AS (ORDER BY x ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING EXCLUDE CURRENT ROW);
+=ok
+~by pg
+~stmts SELECT|0|168
+~lex 86b729488b788cac
+@5ac53d5bc747c712 sql 149 top:466
+SELECT x,
+       nth_value(x,2) IGNORE NULLS OVER w
+FROM generate_series(1,5) g(x)
+WINDOW w AS (ORDER BY x ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+=ok
+~by pg
+~stmts SELECT|0|148
+~lex 6b1090796db14ff3
+@61c3361fa8632909 sql 228 top:467
+SELECT x,
+       first_value(x) IGNORE NULLS OVER w,
+       nth_value(x, 2) IGNORE NULLS OVER w
+FROM (VALUES (1), (NULL), (3)) v(x)
+WINDOW w AS (ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING EXCLUDE GROUP)
+ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|227
+~lex aff5d3c4f3408acc
+@fbc8ab7622cad804 sql 220 top:468
+SELECT x,
+       first_value(x) IGNORE NULLS OVER w,
+       nth_value(x, 2) IGNORE NULLS OVER w
+FROM (VALUES (1), (NULL), (3)) v(x)
+WINDOW w AS (RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING EXCLUDE TIES)
+ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|219
+~lex bfd7dba079c171d1
+@a2a5ddd509ec7738 sql 219 top:469
+SELECT p, x,
+       first_value(x) IGNORE NULLS OVER w
+FROM (VALUES (1, 1), (1, NULL), (2, NULL)) v(p, x)
+WINDOW w AS (PARTITION BY p ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING EXCLUDE TIES)
+ORDER BY p, x;
+=ok
+~by pg
+~stmts SELECT|0|218
+~lex 6b3d6f232055d3cb
+@c6e24820b07f24de sql 45 top:470
+CREATE TEMPORARY SEQUENCE null_treatment_seq;
+=ok
+~by pg
+~stmts CREATE SEQUENCE|0|44
+~lex 3911fa0095ca6cf5
+@666f38af8fdd8d73 sql 167 top:471
+CREATE FUNCTION pg_temp.volatile_null(i int) RETURNS int
+LANGUAGE sql VOLATILE AS
+$$
+  SELECT CASE WHEN nextval('null_treatment_seq') % 2 = 0 THEN i ELSE NULL END;
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|166
+~lex 32e00e6ef08e3e8d
+@ad92b0838b3dd0ab sql 80 nested:472
+
+  SELECT CASE WHEN nextval('null_treatment_seq') % 2 = 0 THEN i ELSE NULL END;
+
+=ok
+~by pg
+~stmts SELECT|3|78
+~lex 4fb61a060bb9b5a0
+@13c1923fe5a5af1f sql 175 top:473
+SELECT x,
+       first_value(pg_temp.volatile_null(x)) IGNORE NULLS
+         OVER (ORDER BY x ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+FROM generate_series(1,5) g(x);
+=ok
+~by pg
+~stmts SELECT|0|174
+~lex 9a3d8a16a52d2d33
+@f1c2359acf89ed8d sql 42 top:475
+SELECT last_value FROM null_treatment_seq;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex ec25057620c77258
+@6884eae4e819f45a sql 49 top:476
+ALTER SEQUENCE null_treatment_seq RESTART WITH 1;
+=ok
+~by pg
+~stmts ALTER SEQUENCE|0|48
+~lex 4005d822c5df2e94
+@53e227bf8ddc8322 sql 113 top:477
+SELECT x,
+       lead(pg_temp.volatile_null(x), 1) IGNORE NULLS OVER (ORDER BY x)
+FROM generate_series(1,5) g(x);
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 4000de399684660e
+@cac4245d3e0dea64 sql 260 top:481
+SELECT x,
+       first_value((SELECT CASE WHEN nextval('null_treatment_seq') % 2 = 0
+                                THEN x ELSE NULL END)) IGNORE NULLS
+         OVER (ORDER BY x ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+FROM generate_series(1,5) g(x);
+=ok
+~by pg
+~stmts SELECT|0|259
+~lex e026191d535fba4a
+@7b4f46a0bb532fe0 sql 27 top:483
+DROP TABLE planets CASCADE;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex fca69f5c8311dc87

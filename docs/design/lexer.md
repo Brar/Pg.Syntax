@@ -850,6 +850,12 @@ These plan requirements concern the lexer but are specified elsewhere:
 
 Inputs are JSON string literals with escapes, written in the vector notation of §10.1 (for example `⟨LF⟩`, `⟨NUL⟩`, `⟨'<'×64⟩`), which M0 step 6 expands. M0 step 6 re-records every vector on the real oracle; where the oracle disagrees, the oracle wins.
 
+**Recorded on 2026-12-03** against PostgreSQL 19.0 (`REL_19_0`) by `OracleRunner vectors`: 190 of the 193 vectors are in `tests/Pg.Syntax.Tests/Oracle/lexer.pgo` with the full dumps of the core and the filtered token stream, and in `vectors.pgo`. LV-055, LV-056 and LV-060 contain U+0000 or a lone surrogate, which cannot reach PostgreSQL; they stay tests of this library's own behaviour (§1.3, §1.4).
+- Every expected error is PostgreSQL's: SQLSTATE, message, position and hint.
+- Every expected token stream is PostgreSQL's, as far as the vector writes it: token kinds in order, and the text and the value wherever the vector gives them.
+- Every expected NOTICE is PostgreSQL's.
+- No vector had to be corrected, including those marked "derived in M0 step 2". The recorded dumps are now the expectation that tests use.
+
 - **LV-001** · input `"SELECT 1"`  
   expected: `[T01] SELECT⟦SELECT⟧ ICONST⟦1⟧=1 EOF(pos 9)`
 - **LV-002** · input `"select A.b, \"X\"\"y\" FROM t;"`  

@@ -1,0 +1,103 @@
+#pgo v1 source=pg:doc/src/sgml/ref/create_function.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@cc4b72f8ff0c96e3 sql 67 create_function.sgml:651
+CREATE FUNCTION foo(int) ...
+CREATE FUNCTION foo(int, OUT text) ...
+=err 42601 26 syntax error at or near ".."
+~by pg
+~lex b496485d5d43bfaf
+~src scanner_yyerror
+@2852f7770a7f6a4e sql 73 create_function.sgml:661
+CREATE FUNCTION foo(int) ...
+CREATE FUNCTION foo(int, int default 42) ...
+=err 42601 26 syntax error at or near ".."
+~by pg
+~lex ebf0b818a9ef83e0
+~src scanner_yyerror
+@fc487eefed66881c sql 141 create_function.sgml:711
+CREATE FUNCTION add(integer, integer) RETURNS integer
+    AS 'SELECT $1 + $2;'
+    LANGUAGE SQL
+    IMMUTABLE
+    RETURNS NULL ON NULL INPUT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|140
+~lex 51916e1c24adce20
+@3ac330c1344922bc sql 137 create_function.sgml:720
+CREATE FUNCTION add(a integer, b integer) RETURNS integer
+    LANGUAGE SQL
+    IMMUTABLE
+    RETURNS NULL ON NULL INPUT
+    RETURN a + b;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|136
+~lex 0ba11efa133c0662
+@c5ad2a1c5028c764 sql 147 create_function.sgml:732
+CREATE OR REPLACE FUNCTION increment(i integer) RETURNS integer AS $$
+        BEGIN
+                RETURN i + 1;
+        END;
+$$ LANGUAGE plpgsql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|146
+~lex d18c8433d4c8cf42
+@ce35a9bf6128652a sql 125 create_function.sgml:743
+CREATE FUNCTION dup(IN int, OUT f1 int, OUT f2 text)
+    AS $$ SELECT $1, CAST($1 AS text) || ' is text' $$
+    LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|124
+~lex 6c056d38cfa68fb0
+@f46af6791e4a0c9a sql 22 create_function.sgml:747
+SELECT * FROM dup(42);
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex d52661b054a2ee37
+@d5dd5f92d9c23bac sql 44 create_function.sgml:752
+CREATE TYPE dup_result AS (f1 int, f2 text);
+=ok
+~by pg
+~stmts CREATE TYPE|0|43
+~lex 1dee15f570d0dfe7
+@73c63be913794456 sql 116 create_function.sgml:754
+CREATE FUNCTION dup(int) RETURNS dup_result
+    AS $$ SELECT $1, CAST($1 AS text) || ' is text' $$
+    LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|115
+~lex 8553fc3a60ab6cb5
+@032cb4d2f75079cc sql 128 create_function.sgml:763
+CREATE FUNCTION dup(int) RETURNS TABLE(f1 int, f2 text)
+    AS $$ SELECT $1, CAST($1 AS text) || ' is text' $$
+    LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|127
+~lex 6a531d4809c5d907
+@c8f8d0f501932c40 sql 373 create_function.sgml:804
+CREATE FUNCTION check_password(uname TEXT, pass TEXT)
+RETURNS BOOLEAN AS $$
+DECLARE passed BOOLEAN;
+BEGIN
+        SELECT  (pwd = $2) INTO passed
+        FROM    pwds
+        WHERE   username = $1;
+
+        RETURN passed;
+END;
+$$  LANGUAGE plpgsql
+    SECURITY DEFINER
+    -- Set a secure search_path: trusted schema(s), then 'pg_temp'.
+    SET search_path = admin, pg_temp;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|372
+~lex 395bcb949c0484c2

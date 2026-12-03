@@ -1,0 +1,48 @@
+#pgo v1 source=capture:isolation/multixact-no-deadlock
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@9462975efd4a9c66 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176446,176447,176448}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 2f0053132d53baba
+@ac6e579e4f5b2feb sql 79 control connection top:2
+
+  CREATE TABLE justthis (
+	value	int
+  );
+
+  INSERT INTO justthis VALUES (1);
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|41;INSERT|46|77
+~lex a6ab8f71bad4e58c
+@7e40ca6e56e01950 sql 24 control connection top:3
+
+  DROP TABLE justthis;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|22
+~lex 9d9410f73a2daa3d
+@51076cf84366f20c sql 33 s1 top:2
+SELECT * FROM justthis FOR SHARE;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 2c8f348940b1739e
+@0239f6f439ffd955 sql 14 s1 top:3
+SAVEPOINT foo;
+=ok
+~by pg
+~stmts SAVEPOINT|0|13
+~lex 2bad39039d4539e2
+@c1b5f58fe353e34e sql 34 s3 top:2
+SELECT * FROM justthis FOR UPDATE;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex 347e6dc53b428b8f

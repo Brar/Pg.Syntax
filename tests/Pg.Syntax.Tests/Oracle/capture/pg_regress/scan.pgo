@@ -1,0 +1,289 @@
+#pgo v1 source=capture:pg_regress/scan
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@33652fa892ddf68c sql 24 top:3
+SET seq_page_cost = 0.1;
+=ok
+~by pg
+~stmts SET|0|23
+~lex a6c1d0d1dcbff204
+@715d14d9f3b82219 sql 27 top:4
+SET random_page_cost = 0.1;
+=ok
+~by pg
+~stmts SET|0|26
+~lex a5d00eb1826c369f
+@7593787944be06a0 sql 23 top:5
+SET cpu_tuple_cost = 0;
+=ok
+~by pg
+~stmts SET|0|22
+~lex 513339e3694fca99
+@51748d961fe9907a sql 29 top:6
+SET cpu_index_tuple_cost = 0;
+=ok
+~by pg
+~stmts SET|0|28
+~lex 09417a25d8f1b2a6
+@0c4a1d1ab13a23be sql 87 top:7
+CREATE TABLE scan_table (a int primary key, b text)
+	WITH (autovacuum_enabled = false);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 721073e7354cf50a
+@5e1e36d7db83cd17 sql 86 top:8
+INSERT INTO scan_table
+	SELECT g, 'some text ' || g FROM generate_series(1, 100000) g;
+=ok
+~by pg
+~stmts INSERT|0|85
+~lex bdffcfa3a9c09dd2
+@84032eabb93733b4 sql 55 top:10
+CREATE INDEX scan_table_b ON scan_table USING brin (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|54
+~lex 9a179ddc8b8767f4
+@c165e39032948afd sql 26 top:11
+VACUUM ANALYZE scan_table;
+=ok
+~by pg
+~stmts VACUUM|0|25
+~lex bf593fc0fa81c436
+@a80111c19a02e51c sql 58 top:12
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table;
+=ok
+~by pg
+~stmts EXPLAIN|0|57
+~lex fa5a6d72082839ee
+@8795a8ddc81587b3 sql 70 top:13
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table WHERE a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 194d511592dc4981
+@d8aaac86a2c5e64a sql 70 top:14
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT a FROM scan_table WHERE a = 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 83282ecfed0f2f21
+@9e2f5342ea12e195 sql 83 top:15
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table
+	WHERE b > 'some text 8';
+=ok
+~by pg
+~stmts EXPLAIN|0|82
+~lex 9dd647ddaecc7c44
+@ecb97247c51f76b7 sql 79 top:16
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table WHERE ctid = '(0,1)';
+=ok
+~by pg
+~stmts EXPLAIN|0|78
+~lex aee7bbdf3af57c22
+@397a12f757dd036b sql 99 top:17
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table
+	WHERE ctid > '(1,1)' AND ctid < '(2,1)';
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex aa2d6dfac14000db
+@b41d19e072f81c55 sql 57 top:19
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(scan_table)';
+=ok
+~by pg
+~stmts SET|0|56
+~lex 1d90b745f39caea6
+@f32356f805a236dd sql 75 top:21
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|74
+~lex 4b850a0785a85727
+@84b345bd811455bb sql 80 top:23
+SET LOCAL pg_plan_advice.advice = 'INDEX_ONLY_SCAN(scan_table scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|79
+~lex c97b062eb870f910
+@f6c3b96f9aaf809e sql 65 top:25
+SET LOCAL pg_plan_advice.advice = 'BITMAP_HEAP_SCAN(scan_table)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex 196ca8ec3fb79b1a
+@66b6a0bbd1c51e3e sql 57 top:27
+SET LOCAL pg_plan_advice.advice = 'TID_SCAN(scan_table)';
+=ok
+~by pg
+~stmts SET|0|56
+~lex 05de2fe3dc0ff78a
+@d07b65f46777ed0a sql 70 top:43
+EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM scan_table WHERE a > 0;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 3af1b48c28372057
+@f70e9d5abfcfe82d sql 60 top:56
+SET LOCAL pg_plan_advice.advice = 'DO_NOT_SCAN(scan_table)';
+=ok
+~by pg
+~stmts SET|0|59
+~lex 1319a39f0379484a
+@52fc623acd13dfc4 sql 82 top:62
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table public.scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|81
+~lex 7ad82b73152dd814
+@2202fcb136f9b779 sql 72 top:64
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table scan_table_b)';
+=ok
+~by pg
+~stmts SET|0|71
+~lex bc3e25523c95ae95
+@bea0455c54898a8e sql 82 top:81
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table cilbup.scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|81
+~lex 9b57158bb9a33bd0
+@8fe8798001178fe5 sql 102 top:83
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table scan_table_pkey scan_table scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|101
+~lex 54a6520247708c3c
+@64f34b89d899678a sql 109 top:85
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table scan_table_pkey scan_table public.scan_table_pkey)';
+=ok
+~by pg
+~stmts SET|0|108
+~lex 8847af82c1bc112e
+@86d0a03c991e0d6f sql 54 top:89
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(nothing)';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 8c813aea35cf913b
+@26e55c392adeff1d sql 67 top:91
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(nothing whatsoever)';
+=ok
+~by pg
+~stmts SET|0|66
+~lex c943753ce492b10c
+@c95fe633f6af611a sql 65 top:93
+SET LOCAL pg_plan_advice.advice = 'INDEX_SCAN(scan_table bogus)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex 1527c1fa402d9011
+@8e4cf331c086ee94 sql 72 top:95
+SET LOCAL pg_plan_advice.advice = 'INDEX_ONLY_SCAN(nothing whatsoever)';
+=ok
+~by pg
+~stmts SET|0|71
+~lex daabaf636b4c86e1
+@011aad649a6b4168 sql 70 top:97
+SET LOCAL pg_plan_advice.advice = 'INDEX_ONLY_SCAN(scan_table bogus)';
+=ok
+~by pg
+~stmts SET|0|69
+~lex 409e41374a004877
+@3eac921440eb10fa sql 147 top:101
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM (generate_series(1,10) g LEFT JOIN scan_table s ON g = s.a) x
+    LEFT JOIN scan_table s ON g = s.a;
+=ok
+~by pg
+~stmts EXPLAIN|0|146
+~lex f06ed6c73a260a8a
+@a179714cc5d45ec7 sql 48 top:102
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(s)';
+=ok
+~by pg
+~stmts SET|0|47
+~lex 0a31ed83951a5d0d
+@eb3d73491fd43f63 sql 50 top:104
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(s#2)';
+=ok
+~by pg
+~stmts SET|0|49
+~lex 693257d2bf7e94be
+@11c9c25485346894 sql 62 top:106
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(s) SEQ_SCAN(s#2)';
+=ok
+~by pg
+~stmts SET|0|61
+~lex a677c1f54490b8a0
+@dd5e5195085dbad7 sql 99 top:109
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM (SELECT * FROM scan_table s WHERE a = 1 OFFSET 0) x;
+=ok
+~by pg
+~stmts EXPLAIN|0|98
+~lex 90a0dd3327e423bf
+@4c65133d01579973 sql 97 top:110
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT * FROM (SELECT * FROM scan_table s WHERE a = 1 OFFSET 0);
+=ok
+~by pg
+~stmts EXPLAIN|0|96
+~lex 9a44de915d12ec3a
+@347c34d22ee2890f sql 50 top:115
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(s@x)';
+=ok
+~by pg
+~stmts SET|0|49
+~lex 1f29ae1e41bde759
+@c51c7c29969fd21c sql 65 top:118
+SET LOCAL pg_plan_advice.advice = 'SEQ_SCAN(s@unnamed_subquery)';
+=ok
+~by pg
+~stmts SET|0|64
+~lex ae0b0deb4ded2a0e
+@860ea6fa41d84e87 sql 33 top:122
+CREATE EXTENSION tsm_system_time;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|32
+~lex 0c35490a3ac48257
+@c6f66a0d0b9bf2a8 sql 266 nested:123
+/* contrib/tsm_system_time/tsm_system_time--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION system_time(internal)
+RETURNS tsm_handler
+AS '$libdir/tsm_system_time', 'tsm_system_time_handler'
+LANGUAGE C STRICT;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|133|264
+~lex 95770100b4056676
+@49b746a6759825eb sql 30 top:124
+CREATE TABLE scan_tsm (i int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|29
+~lex 22de16afcdf213b9
+@03c0f5b264050f6f sql 132 top:125
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT 1 FROM (SELECT i FROM scan_tsm TABLESAMPLE system_time (1000)),
+	LATERAL (SELECT i LIMIT 1);
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex 0dd034a8edff1d7b
+@2e6a85e052ff1a27 sql 137 top:126
+EXPLAIN (COSTS OFF, PLAN_ADVICE)
+SELECT 1 FROM (SELECT 1 AS x LIMIT 1),
+	LATERAL (SELECT x FROM scan_tsm TABLESAMPLE system_time (1000));
+=ok
+~by pg
+~stmts EXPLAIN|0|136
+~lex a66b755326c8661e

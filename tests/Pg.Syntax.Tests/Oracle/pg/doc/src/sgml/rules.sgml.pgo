@@ -1,0 +1,1048 @@
+#pgo v1 source=pg:doc/src/sgml/rules.sgml
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@af283b692427b3ad sql 42 rules.sgml:290
+CREATE VIEW myview AS SELECT * FROM mytab;
+=ok
+~by pg
+~stmts CREATE VIEW|0|41
+~lex cf23dcdaf18ab899
+@4d0357d5bfe41afd sql 48 rules.sgml:296
+CREATE TABLE myview (same column list as mytab);
+=err 42601 27 syntax error at or near "column"
+~by pg
+~lex 3194e91fc91cc3a8
+~src scanner_yyerror
+@a2ae7acc2419f71c sql 80 rules.sgml:297
+CREATE RULE "_RETURN" AS ON SELECT TO myview DO INSTEAD
+    SELECT * FROM mytab;
+=ok
+~by pg
+~stmts CREATE RULE|0|79
+~lex c509a0e66d612c13
+@fb604b342a1c6b27 sql 348 rules.sgml:356
+CREATE TABLE shoe_data (
+    shoename   text,          -- primary key
+    sh_avail   integer,       -- available number of pairs
+    slcolor    text,          -- preferred shoelace color
+    slminlen   real,          -- minimum shoelace length
+    slmaxlen   real,          -- maximum shoelace length
+    slunit     text           -- length unit
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|347
+~lex a62eac34b3cc0096
+@f44028e518450d38 sql 277 rules.sgml:365
+CREATE TABLE shoelace_data (
+    sl_name    text,          -- primary key
+    sl_avail   integer,       -- available number of pairs
+    sl_color   text,          -- shoelace color
+    sl_len     real,          -- shoelace length
+    sl_unit    text           -- length unit
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|276
+~lex cb7b67ec07e4ef8c
+@b02b15e72ee9d39c sql 126 rules.sgml:373
+CREATE TABLE unit (
+    un_name    text,          -- primary key
+    un_fact    real           -- factor to transform to cm
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|125
+~lex be850b2b74898229
+@21dc3544800136a8 sql 331 rules.sgml:386
+CREATE VIEW shoe AS
+    SELECT sh.shoename,
+           sh.sh_avail,
+           sh.slcolor,
+           sh.slminlen,
+           sh.slminlen * un.un_fact AS slminlen_cm,
+           sh.slmaxlen,
+           sh.slmaxlen * un.un_fact AS slmaxlen_cm,
+           sh.slunit
+      FROM shoe_data sh, unit un
+     WHERE sh.slunit = un.un_name;
+=ok
+~by pg
+~stmts CREATE VIEW|0|330
+~lex 42242c1f6277585d
+@124462907ef64695 sql 248 rules.sgml:398
+CREATE VIEW shoelace AS
+    SELECT s.sl_name,
+           s.sl_avail,
+           s.sl_color,
+           s.sl_len,
+           s.sl_unit,
+           s.sl_len * u.un_fact AS sl_len_cm
+      FROM shoelace_data s, unit u
+     WHERE s.sl_unit = u.un_name;
+=ok
+~by pg
+~stmts CREATE VIEW|0|247
+~lex 675f21954981555a
+@faed801ab180ef35 sql 345 rules.sgml:408
+CREATE VIEW shoe_ready AS
+    SELECT rsh.shoename,
+           rsh.sh_avail,
+           rsl.sl_name,
+           rsl.sl_avail,
+           least(rsh.sh_avail, rsl.sl_avail) AS total_avail
+      FROM shoe rsh, shoelace rsl
+     WHERE rsl.sl_color = rsh.slcolor
+       AND rsl.sl_len_cm >= rsh.slminlen_cm
+       AND rsl.sl_len_cm <= rsh.slmaxlen_cm;
+=ok
+~by pg
+~stmts CREATE VIEW|0|344
+~lex 071492ff35626659
+@70b0d92eff7b01e8 sql 23 rules.sgml:466
+SELECT * FROM shoelace;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 558d5ee4c88a4d27
+@d4605a89eb4a29e1 sql 648 rules.sgml:468
+sl_name   | sl_avail | sl_color | sl_len | sl_unit | sl_len_cm
+-----------+----------+----------+--------+---------+-----------
+ sl1       |        5 | black    |     80 | cm      |        80
+ sl2       |        6 | black    |    100 | cm      |       100
+ sl7       |        7 | brown    |     60 | cm      |        60
+ sl3       |        0 | black    |     35 | inch    |      88.9
+ sl4       |        8 | black    |     40 | inch    |     101.6
+ sl8       |        1 | brown    |     40 | inch    |     101.6
+ sl5       |        4 | brown    |      1 | m       |       100
+ sl6       |        0 | brown    |    0.9 | m       |        90
+(8 rows)
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex d1afe4ac3ef1b239
+~src scanner_yyerror
+@2d10fa405e996560 sql 156 rules.sgml:489
+SELECT shoelace.sl_name, shoelace.sl_avail,
+       shoelace.sl_color, shoelace.sl_len,
+       shoelace.sl_unit, shoelace.sl_len_cm
+  FROM shoelace shoelace;
+=ok
+~by pg
+~stmts SELECT|0|155
+~lex c5937f9cb720e97c
+@12086bbefa9209e3 sql 206 rules.sgml:502
+SELECT s.sl_name, s.sl_avail,
+       s.sl_color, s.sl_len, s.sl_unit,
+       s.sl_len * u.un_fact AS sl_len_cm
+  FROM shoelace old, shoelace new,
+       shoelace_data s, unit u
+ WHERE s.sl_unit = u.un_name;
+=ok
+~by pg
+~stmts SELECT|0|205
+~lex c65923aac0bd947c
+@3f1062f77cde1014 sql 397 rules.sgml:518
+SELECT shoelace.sl_name, shoelace.sl_avail,
+       shoelace.sl_color, shoelace.sl_len,
+       shoelace.sl_unit, shoelace.sl_len_cm
+  FROM (SELECT s.sl_name,
+               s.sl_avail,
+               s.sl_color,
+               s.sl_len,
+               s.sl_unit,
+               s.sl_len * u.un_fact AS sl_len_cm
+          FROM shoelace_data s, unit u
+         WHERE s.sl_unit = u.un_name) shoelace;
+=ok
+~by pg
+~stmts SELECT|0|396
+~lex dd224d13aa21b884
+@decc65c76504df6e sql 48 rules.sgml:559
+SELECT * FROM shoe_ready WHERE total_avail >= 2;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex f85efdc43dda04b1
+@177ba855d80503b1 sql 232 rules.sgml:561
+shoename | sh_avail | sl_name | sl_avail | total_avail
+----------+----------+---------+----------+-------------
+ sh1      |        2 | sl1     |        5 |           2
+ sh3      |        4 | sl7     |        7 |           4
+(2 rows)
+=err 42601 1 syntax error at or near "shoename"
+~by pg
+~lex 734a56585adf9056
+~src scanner_yyerror
+@cc1b243cb650b175 sql 191 rules.sgml:573
+SELECT shoe_ready.shoename, shoe_ready.sh_avail,
+       shoe_ready.sl_name, shoe_ready.sl_avail,
+       shoe_ready.total_avail
+  FROM shoe_ready shoe_ready
+ WHERE shoe_ready.total_avail >= 2;
+=ok
+~by pg
+~stmts SELECT|0|190
+~lex 4204c50c49175e9d
+@5dfc3a395a9dad07 sql 529 rules.sgml:585
+SELECT shoe_ready.shoename, shoe_ready.sh_avail,
+       shoe_ready.sl_name, shoe_ready.sl_avail,
+       shoe_ready.total_avail
+  FROM (SELECT rsh.shoename,
+               rsh.sh_avail,
+               rsl.sl_name,
+               rsl.sl_avail,
+               least(rsh.sh_avail, rsl.sl_avail) AS total_avail
+          FROM shoe rsh, shoelace rsl
+         WHERE rsl.sl_color = rsh.slcolor
+           AND rsl.sl_len_cm >= rsh.slminlen_cm
+           AND rsl.sl_len_cm <= rsh.slmaxlen_cm) shoe_ready
+ WHERE shoe_ready.total_avail >= 2;
+=ok
+~by pg
+~stmts SELECT|0|528
+~lex 16f95ba426e525b8
+@cb574d96d8aa34c9 sql 1253 rules.sgml:605
+SELECT shoe_ready.shoename, shoe_ready.sh_avail,
+       shoe_ready.sl_name, shoe_ready.sl_avail,
+       shoe_ready.total_avail
+  FROM (SELECT rsh.shoename,
+               rsh.sh_avail,
+               rsl.sl_name,
+               rsl.sl_avail,
+               least(rsh.sh_avail, rsl.sl_avail) AS total_avail
+          FROM (SELECT sh.shoename,
+                       sh.sh_avail,
+                       sh.slcolor,
+                       sh.slminlen,
+                       sh.slminlen * un.un_fact AS slminlen_cm,
+                       sh.slmaxlen,
+                       sh.slmaxlen * un.un_fact AS slmaxlen_cm,
+                       sh.slunit
+                  FROM shoe_data sh, unit un
+                 WHERE sh.slunit = un.un_name) rsh,
+               (SELECT s.sl_name,
+                       s.sl_avail,
+                       s.sl_color,
+                       s.sl_len,
+                       s.sl_unit,
+                       s.sl_len * u.un_fact AS sl_len_cm
+                  FROM shoelace_data s, unit u
+                 WHERE s.sl_unit = u.un_name) rsl
+         WHERE rsl.sl_color = rsh.slcolor
+           AND rsl.sl_len_cm >= rsh.slminlen_cm
+           AND rsl.sl_len_cm <= rsh.slmaxlen_cm) shoe_ready
+ WHERE shoe_ready.total_avail >= 2;
+=ok
+~by pg
+~stmts SELECT|0|1252
+~lex 5b9ec1d2190e6304
+@7a4a0be53d22ad61 sql 42 rules.sgml:669
+SELECT t2.b FROM t1, t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex f36666a234646ef0
+@3b4f46fd80dda9ef sql 49 rules.sgml:671
+UPDATE t1 SET b = t2.b FROM t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts UPDATE|0|48
+~lex d4b9d50b89dad1d0
+@f8435177fa8da8a5 sql 59 rules.sgml:713
+UPDATE t1 SET a = t1.a, b = t2.b FROM t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts UPDATE|0|58
+~lex afeea5b04e5f8972
+@498acb1c6e6b2f75 sql 48 rules.sgml:720
+SELECT t1.a, t2.b FROM t1, t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 2c9677421b3a03eb
+@274fd2a5821724f3 sql 57 rules.sgml:746
+SELECT t1.a, t2.b, t1.ctid FROM t1, t2 WHERE t1.a = t2.a;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 81a0e05a44a7dd1b
+@ceffb41d685b0d54 sql 58 rules.sgml:920
+CREATE MATERIALIZED VIEW mymatview AS SELECT * FROM mytab;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|57
+~lex b52f4cb4a9fe055d
+@51ecb984100955ac sql 46 rules.sgml:926
+CREATE TABLE mymatview AS SELECT * FROM mytab;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|45
+~lex 64d9ff48b3e94501
+@6e127a15a70f122f sql 36 rules.sgml:935
+REFRESH MATERIALIZED VIEW mymatview;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|35
+~lex a7ae01b8840347ef
+@75d0d44feff598bd sql 225 rules.sgml:954
+CREATE TABLE invoice (
+    invoice_no    integer        PRIMARY KEY,
+    seller_no     integer,       -- ID of salesperson
+    invoice_date  date,          -- date of sale
+    invoice_amt   numeric(13,2)  -- amount of sale
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|224
+~lex 82602cc0257231f3
+@e306fe49fa5f78a5 sql 243 rules.sgml:967
+CREATE MATERIALIZED VIEW sales_summary AS
+  SELECT
+      seller_no,
+      invoice_date,
+      sum(invoice_amt)::numeric(13,2) AS sales_amt
+    FROM invoice
+    WHERE invoice_date < CURRENT_DATE
+    GROUP BY
+      seller_no,
+      invoice_date;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|242
+~lex d1fdf34847dfab26
+@98a9f70150940eff sql 86 rules.sgml:978
+CREATE UNIQUE INDEX sales_summary_seller
+  ON sales_summary (seller_no, invoice_date);
+=ok
+~by pg
+~stmts CREATE INDEX|0|85
+~lex 8630045a064e1aa5
+@c9440c54cfb278c6 sql 40 rules.sgml:987
+REFRESH MATERIALIZED VIEW sales_summary;
+=ok
+~by pg
+~stmts REFRESH MATERIALIZED VIEW|0|39
+~lex 71154fd1b03ee492
+@cb6b17f1fe7b797d sql 55 rules.sgml:1008
+CREATE SERVER local_file FOREIGN DATA WRAPPER file_fdw;
+=ok
+~by pg
+~stmts CREATE SERVER|0|54
+~lex 0cf83c3b80c81a66
+@b910057d1f50f62a sql 113 rules.sgml:1009
+CREATE FOREIGN TABLE words (word text NOT NULL)
+  SERVER local_file
+  OPTIONS (filename '/usr/share/dict/words');
+=ok
+~by pg
+~stmts CREATE FOREIGN TABLE|0|112
+~lex 187c3e00b8a0b904
+@be1ab0e942f20c4d sql 52 rules.sgml:1012
+CREATE MATERIALIZED VIEW wrd AS SELECT * FROM words;
+=ok
+~by pg
+~stmts CREATE MATERIALIZED VIEW|0|51
+~lex 5c368ec388823a88
+@41f5c4e9745a5ccd sql 43 rules.sgml:1013
+CREATE UNIQUE INDEX wrd_word ON wrd (word);
+=ok
+~by pg
+~stmts CREATE INDEX|0|42
+~lex 9346d4b54c0af20b
+@04ef85296c0c25dd sql 61 rules.sgml:1015
+CREATE INDEX wrd_trgm ON wrd USING gist (word gist_trgm_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|60
+~lex 3d7df55ce02f0b39
+@ea08f101bd9fcce8 sql 19 rules.sgml:1016
+VACUUM ANALYZE wrd;
+=ok
+~by pg
+~stmts VACUUM|0|18
+~lex bd4f84f9ce56c605
+@8291343e31e5584e sql 53 rules.sgml:1022
+SELECT count(*) FROM words WHERE word = 'caterpiler';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex e593119abefb511b
+@2d0b67a3254de7f1 sql 28 rules.sgml:1024
+count
+-------
+     0
+(1 row)
+=err 42601 1 syntax error at or near "count"
+~by pg
+~lex 6ff578bb5b7fb0bd
+~src scanner_yyerror
+@9f34f4444d512ba7 sql 63 rules.sgml:1060
+SELECT word FROM words ORDER BY word <-> 'caterpiler' LIMIT 10;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex e1ce62ebb751566e
+@49acce27594f5981 sql 144 rules.sgml:1062
+word
+---------------
+ cater
+ caterpillar
+ Caterpillar
+ caterpillars
+ caterpillar's
+ Caterpillar's
+ caterer
+ caterer's
+ caters
+ catered
+(10 rows)
+=err 42601 1 syntax error at or near "word"
+~by pg
+~lex 77cf5ff7d0a8376a
+~src scanner_yyerror
+@c48576bced85fc04 sql 152 rules.sgml:1195
+CREATE [ OR REPLACE ] RULE name AS ON event
+    TO table [ WHERE condition ]
+    DO [ ALSO | INSTEAD ] { NOTHING | command | ( command ; command ... ) }
+=err 42601 8 syntax error at or near "["
+~by pg
+~lex d3735b359e58c057
+~src scanner_yyerror
+@93d462db3d7ba5bb sql 215 rules.sgml:1323
+CREATE TABLE shoelace_log (
+    sl_name    text,          -- shoelace changed
+    sl_avail   integer,       -- new available value
+    log_who    text,          -- who did it
+    log_when   timestamp      -- when
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|214
+~lex 0f22221534ada41a
+@8dc134648ab21bdb sql 372 rules.sgml:1330
+CREATE RULE log_shoelace AS ON UPDATE TO shoelace_data
+    WHERE NEW.sl_avail <> OLD.sl_avail
+    DO INSERT INTO shoelace_log VALUES (
+                                    NEW.sl_name,
+                                    NEW.sl_avail,
+                                    current_user,
+                                    current_timestamp
+                                );
+=ok
+~by pg
+~stmts CREATE RULE|0|371
+~lex 5bd2eec96ff4eabc
+@5789813524102013 sql 60 rules.sgml:1345
+UPDATE shoelace_data SET sl_avail = 6 WHERE sl_name = 'sl7';
+=ok
+~by pg
+~stmts UPDATE|0|59
+~lex 3cf0d78c59fd55f7
+@7f16e4ae5658d56e sql 178 rules.sgml:1353
+sl_name | sl_avail | log_who | log_when
+---------+----------+---------+----------------------------------
+ sl7     |        6 | Al      | Tue Oct 20 16:14:45 1998 MET DST
+(1 row)
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex a3454d309ad7dabf
+~src scanner_yyerror
+@99e83f60c7eeafee sql 110 rules.sgml:1365
+UPDATE shoelace_data SET sl_avail = 6
+  FROM shoelace_data shoelace_data
+ WHERE shoelace_data.sl_name = 'sl7';
+=ok
+~by pg
+~stmts UPDATE|0|109
+~lex 26a531d20b2ddf75
+@0c6a68e1e46c6c0c sql 153 rules.sgml:1380
+INSERT INTO shoelace_log VALUES (
+       new.sl_name, new.sl_avail,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old;
+=err 42601 112 syntax error at or near "FROM"
+~by pg
+~lex 8b6873f18f1dfbb5
+~src scanner_yyerror
+@73711728f5ecb51d sql 189 rules.sgml:1401
+INSERT INTO shoelace_log VALUES (
+       new.sl_name, new.sl_avail,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old,
+       shoelace_data shoelace_data;
+=err 42601 112 syntax error at or near "FROM"
+~by pg
+~lex 081da0d4b3cb01a3
+~src scanner_yyerror
+@3666c207116b255a sql 225 rules.sgml:1412
+INSERT INTO shoelace_log VALUES (
+       new.sl_name, new.sl_avail,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old,
+       shoelace_data shoelace_data
+ WHERE new.sl_avail <> old.sl_avail;
+=err 42601 112 syntax error at or near "FROM"
+~by pg
+~lex 8eb590ef751b7aae
+~src scanner_yyerror
+@3f8160d1eb90d398 sql 262 rules.sgml:1432
+INSERT INTO shoelace_log VALUES (
+       new.sl_name, new.sl_avail,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old,
+       shoelace_data shoelace_data
+ WHERE new.sl_avail <> old.sl_avail
+   AND shoelace_data.sl_name = 'sl7';
+=err 42601 112 syntax error at or near "FROM"
+~by pg
+~lex 370a6a62d6e38e01
+~src scanner_yyerror
+@95c535c6e1f5888c sql 250 rules.sgml:1448
+INSERT INTO shoelace_log VALUES (
+       shoelace_data.sl_name, 6,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old,
+       shoelace_data shoelace_data
+ WHERE 6 <> old.sl_avail
+   AND shoelace_data.sl_name = 'sl7';
+=err 42601 111 syntax error at or near "FROM"
+~by pg
+~lex 05b57c8f0abc73e7
+~src scanner_yyerror
+@545a809e7c8b3561 sql 260 rules.sgml:1463
+INSERT INTO shoelace_log VALUES (
+       shoelace_data.sl_name, 6,
+       current_user, current_timestamp )
+  FROM shoelace_data new, shoelace_data old,
+       shoelace_data shoelace_data
+ WHERE 6 <> shoelace_data.sl_avail
+   AND shoelace_data.sl_name = 'sl7';
+=err 42601 111 syntax error at or near "FROM"
+~by pg
+~lex f87dc7360f0ee710
+~src scanner_yyerror
+@6f4c64f3b027d473 sql 201 rules.sgml:1479
+INSERT INTO shoelace_log VALUES (
+       shoelace_data.sl_name, 6,
+       current_user, current_timestamp )
+  FROM shoelace_data
+ WHERE 6 <> shoelace_data.sl_avail
+   AND shoelace_data.sl_name = 'sl7';
+=err 42601 111 syntax error at or near "FROM"
+~by pg
+~lex 17148cac847b864a
+~src scanner_yyerror
+@6d866ad186eab27e sql 61 rules.sgml:1486
+UPDATE shoelace_data SET sl_avail = 6
+ WHERE sl_name = 'sl7';
+=ok
+~by pg
+~stmts UPDATE|0|60
+~lex 1b1886a44a6c1ccd
+@fc2f7d232ba34ea0 sql 67 rules.sgml:1499
+UPDATE shoelace_data SET sl_color = 'green'
+ WHERE sl_name = 'sl7';
+=ok
+~by pg
+~stmts UPDATE|0|66
+~lex 42edb55f4e616c6c
+@da4a20abe1075cd4 sql 243 rules.sgml:1510
+INSERT INTO shoelace_log VALUES (
+       shoelace_data.sl_name, shoelace_data.sl_avail,
+       current_user, current_timestamp )
+  FROM shoelace_data
+ WHERE shoelace_data.sl_avail <> shoelace_data.sl_avail
+   AND shoelace_data.sl_name = 'sl7';
+=err 42601 132 syntax error at or near "FROM"
+~by pg
+~lex d0394a60e5188c34
+~src scanner_yyerror
+@b481943e7a1ed300 sql 64 rules.sgml:1526
+UPDATE shoelace_data SET sl_avail = 0
+ WHERE sl_color = 'black';
+=ok
+~by pg
+~stmts UPDATE|0|63
+~lex 776b46ef28a41e4c
+@f6aca081052ca79b sql 193 rules.sgml:1536
+INSERT INTO shoelace_log
+SELECT shoelace_data.sl_name, 0,
+       current_user, current_timestamp
+  FROM shoelace_data
+ WHERE 0 <> shoelace_data.sl_avail
+   AND shoelace_data.sl_color = 'black';
+=ok
+~by pg
+~stmts INSERT|0|192
+~lex 1507f036de274194
+@0a05ce2c72c2aed5 sql 73 rules.sgml:1571
+CREATE RULE shoe_ins_protect AS ON INSERT TO shoe
+    DO INSTEAD NOTHING;
+=ok
+~by pg
+~stmts CREATE RULE|0|72
+~lex 62a1115cb6e0f853
+@de6d047744f997fd sql 73 rules.sgml:1573
+CREATE RULE shoe_upd_protect AS ON UPDATE TO shoe
+    DO INSTEAD NOTHING;
+=ok
+~by pg
+~stmts CREATE RULE|0|72
+~lex c6b94498a25804a1
+@bef40c638d874e25 sql 73 rules.sgml:1575
+CREATE RULE shoe_del_protect AS ON DELETE TO shoe
+    DO INSTEAD NOTHING;
+=ok
+~by pg
+~stmts CREATE RULE|0|72
+~lex d4ca0fc01e11f06b
+@948425e82eeeafe7 sql 230 rules.sgml:1596
+CREATE RULE shoelace_ins AS ON INSERT TO shoelace
+    DO INSTEAD
+    INSERT INTO shoelace_data VALUES (
+           NEW.sl_name,
+           NEW.sl_avail,
+           NEW.sl_color,
+           NEW.sl_len,
+           NEW.sl_unit
+    );
+=ok
+~by pg
+~stmts CREATE RULE|0|229
+~lex 391e61b207788b69
+@c1624a90a706530b sql 294 rules.sgml:1606
+CREATE RULE shoelace_upd AS ON UPDATE TO shoelace
+    DO INSTEAD
+    UPDATE shoelace_data
+       SET sl_name = NEW.sl_name,
+           sl_avail = NEW.sl_avail,
+           sl_color = NEW.sl_color,
+           sl_len = NEW.sl_len,
+           sl_unit = NEW.sl_unit
+     WHERE sl_name = OLD.sl_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|293
+~lex 3e9e0dc4bc67e335
+@2aad04457e5fec5b sql 128 rules.sgml:1616
+CREATE RULE shoelace_del AS ON DELETE TO shoelace
+    DO INSTEAD
+    DELETE FROM shoelace_data
+     WHERE sl_name = OLD.sl_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|127
+~lex 1e364b038046f089
+@52495127a073b18a sql 389 rules.sgml:1631
+CREATE RULE shoelace_ins AS ON INSERT TO shoelace
+    DO INSTEAD
+    INSERT INTO shoelace_data VALUES (
+           NEW.sl_name,
+           NEW.sl_avail,
+           NEW.sl_color,
+           NEW.sl_len,
+           NEW.sl_unit
+    )
+    RETURNING
+           shoelace_data.*,
+           (SELECT shoelace_data.sl_len * u.un_fact
+            FROM unit u WHERE shoelace_data.sl_unit = u.un_name);
+=ok
+~by pg
+~stmts CREATE RULE|0|388
+~lex e47b7498305593c3
+@221aa7b6da6fb5f9 sql 79 rules.sgml:1677
+CREATE TABLE shoelace_arrive (
+    arr_name    text,
+    arr_quant   integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 7655850a8fe53569
+@aa7d76515b63e2c6 sql 75 rules.sgml:1682
+CREATE TABLE shoelace_ok (
+    ok_name     text,
+    ok_quant    integer
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex cc89057a192fcf3c
+@9bf52149f4dc1982 sql 170 rules.sgml:1687
+CREATE RULE shoelace_ok_ins AS ON INSERT TO shoelace_ok
+    DO INSTEAD
+    UPDATE shoelace
+       SET sl_avail = sl_avail + NEW.ok_quant
+     WHERE sl_name = NEW.ok_name;
+=ok
+~by pg
+~stmts CREATE RULE|0|169
+~lex a751f08d6ad9f45e
+@60b3f713792ac644 sql 30 rules.sgml:1698
+SELECT * FROM shoelace_arrive;
+=ok
+~by pg
+~stmts SELECT|0|29
+~lex cdcf0c1c99d4f6ee
+@99b872c81b72b1c0 sql 118 rules.sgml:1700
+arr_name | arr_quant
+----------+-----------
+ sl3      |        10
+ sl6      |        20
+ sl8      |        20
+(3 rows)
+=err 42601 1 syntax error at or near "arr_name"
+~by pg
+~lex 3098d2e1f900cd05
+~src scanner_yyerror
+@8a98fdbad884cd34 sql 638 rules.sgml:1713
+sl_name  | sl_avail | sl_color | sl_len | sl_unit | sl_len_cm
+----------+----------+----------+--------+---------+-----------
+ sl1      |        5 | black    |     80 | cm      |        80
+ sl2      |        6 | black    |    100 | cm      |       100
+ sl7      |        6 | brown    |     60 | cm      |        60
+ sl3      |        0 | black    |     35 | inch    |      88.9
+ sl4      |        8 | black    |     40 | inch    |     101.6
+ sl8      |        1 | brown    |     40 | inch    |     101.6
+ sl5      |        4 | brown    |      1 | m       |       100
+ sl6      |        0 | brown    |    0.9 | m       |        90
+(8 rows)
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex 4dfb83a1fe4d6174
+~src scanner_yyerror
+@27758ae772616845 sql 54 rules.sgml:1729
+INSERT INTO shoelace_ok SELECT * FROM shoelace_arrive;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 2323c2d1f1c5e34a
+@244fcf7602e0ed7c sql 666 rules.sgml:1737
+sl_name  | sl_avail | sl_color | sl_len | sl_unit | sl_len_cm
+----------+----------+----------+--------+---------+-----------
+ sl1      |        5 | black    |     80 | cm      |        80
+ sl2      |        6 | black    |    100 | cm      |       100
+ sl7      |        6 | brown    |     60 | cm      |        60
+ sl4      |        8 | black    |     40 | inch    |     101.6
+ sl3      |       10 | black    |     35 | inch    |      88.9
+ sl8      |       21 | brown    |     40 | inch    |     101.6
+ sl5      |        4 | brown    |      1 | m       |       100
+ sl6      |       20 | brown    |    0.9 | m       |        90
+(8 rows)
+SELECT * FROM shoelace_log;
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex 91c64fe94000c1fc
+~src scanner_yyerror
+@b8cf4848675a0770 sql 368 rules.sgml:1751
+sl_name | sl_avail | log_who| log_when
+---------+----------+--------+----------------------------------
+ sl7     |        6 | Al     | Tue Oct 20 19:14:45 1998 MET DST
+ sl3     |       10 | Al     | Tue Oct 20 19:25:16 1998 MET DST
+ sl6     |       20 | Al     | Tue Oct 20 19:25:16 1998 MET DST
+ sl8     |       21 | Al     | Tue Oct 20 19:25:16 1998 MET DST
+(4 rows)
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex 3f9b404f31418d5f
+~src scanner_yyerror
+@ad2d49da9a71e0a6 sql 147 rules.sgml:1768
+INSERT INTO shoelace_ok
+SELECT shoelace_arrive.arr_name, shoelace_arrive.arr_quant
+  FROM shoelace_arrive shoelace_arrive, shoelace_ok shoelace_ok;
+=ok
+~by pg
+~stmts INSERT|0|146
+~lex b76eb138bc145da9
+@fc976365178c3dca sql 262 rules.sgml:1777
+UPDATE shoelace
+   SET sl_avail = shoelace.sl_avail + shoelace_arrive.arr_quant
+  FROM shoelace_arrive shoelace_arrive, shoelace_ok shoelace_ok,
+       shoelace_ok old, shoelace_ok new,
+       shoelace shoelace
+ WHERE shoelace.sl_name = shoelace_arrive.arr_name;
+=ok
+~by pg
+~stmts UPDATE|0|261
+~lex e6d678cc73594f84
+@a18e00dcb4f060d7 sql 519 rules.sgml:1791
+UPDATE shoelace_data
+   SET sl_name = shoelace.sl_name,
+       sl_avail = shoelace.sl_avail + shoelace_arrive.arr_quant,
+       sl_color = shoelace.sl_color,
+       sl_len = shoelace.sl_len,
+       sl_unit = shoelace.sl_unit
+  FROM shoelace_arrive shoelace_arrive, shoelace_ok shoelace_ok,
+       shoelace_ok old, shoelace_ok new,
+       shoelace shoelace, shoelace old,
+       shoelace new, shoelace_data shoelace_data
+ WHERE shoelace.sl_name = shoelace_arrive.arr_name
+   AND shoelace_data.sl_name = shoelace.sl_name;
+=ok
+~by pg
+~stmts UPDATE|0|518
+~lex aa6c7315a9465a18
+@0243d90c0c46fbd7 sql 537 rules.sgml:1811
+UPDATE shoelace_data
+   SET sl_name = s.sl_name,
+       sl_avail = s.sl_avail + shoelace_arrive.arr_quant,
+       sl_color = s.sl_color,
+       sl_len = s.sl_len,
+       sl_unit = s.sl_unit
+  FROM shoelace_arrive shoelace_arrive, shoelace_ok shoelace_ok,
+       shoelace_ok old, shoelace_ok new,
+       shoelace shoelace, shoelace old,
+       shoelace new, shoelace_data shoelace_data,
+       shoelace old, shoelace new,
+       shoelace_data s, unit u
+ WHERE s.sl_name = shoelace_arrive.arr_name
+   AND shoelace_data.sl_name = s.sl_name;
+=ok
+~by pg
+~stmts UPDATE|0|536
+~lex 44222e172a7add55
+@5f790b953c1d2031 sql 623 rules.sgml:1831
+INSERT INTO shoelace_log
+SELECT s.sl_name,
+       s.sl_avail + shoelace_arrive.arr_quant,
+       current_user,
+       current_timestamp
+  FROM shoelace_arrive shoelace_arrive, shoelace_ok shoelace_ok,
+       shoelace_ok old, shoelace_ok new,
+       shoelace shoelace, shoelace old,
+       shoelace new, shoelace_data shoelace_data,
+       shoelace old, shoelace new,
+       shoelace_data s, unit u,
+       shoelace_data old, shoelace_data new
+       shoelace_log shoelace_log
+ WHERE s.sl_name = shoelace_arrive.arr_name
+   AND shoelace_data.sl_name = s.sl_name
+   AND (s.sl_avail + shoelace_arrive.arr_quant) <> s.sl_avail;
+=err 42601 451 syntax error at or near "shoelace_log"
+~by pg
+~lex a8976aeff151d350
+~src scanner_yyerror
+@a39a21f46986372e sql 373 rules.sgml:1858
+INSERT INTO shoelace_log
+SELECT s.sl_name,
+       s.sl_avail + shoelace_arrive.arr_quant,
+       current_user,
+       current_timestamp
+  FROM shoelace_arrive shoelace_arrive, shoelace_data shoelace_data,
+       shoelace_data s
+ WHERE s.sl_name = shoelace_arrive.arr_name
+   AND shoelace_data.sl_name = s.sl_name
+   AND s.sl_avail + shoelace_arrive.arr_quant <> s.sl_avail;
+=ok
+~by pg
+~stmts INSERT|0|372
+~lex e7acecd96a0534f4
+@a8f8dde55d367b94 sql 273 rules.sgml:1869
+UPDATE shoelace_data
+   SET sl_avail = shoelace_data.sl_avail + shoelace_arrive.arr_quant
+  FROM shoelace_arrive shoelace_arrive,
+       shoelace_data shoelace_data,
+       shoelace_data s
+ WHERE s.sl_name = shoelace_arrive.sl_name
+   AND shoelace_data.sl_name = s.sl_name;
+=ok
+~by pg
+~stmts UPDATE|0|272
+~lex 7ab63747f4990030
+@1b9391f8dcfa263e sql 66 rules.sgml:1931
+INSERT INTO shoelace VALUES ('sl9', 0, 'pink', 35.0, 'inch', 0.0);
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 4f2590cd441604da
+@6c1b7527b4f09978 sql 73 rules.sgml:1932
+INSERT INTO shoelace VALUES ('sl10', 1000, 'magenta', 40.0, 'inch', 0.0);
+=ok
+~by pg
+~stmts INSERT|0|72
+~lex 96671ba5750b129c
+@abd251b4b1cb700b sql 138 rules.sgml:1940
+CREATE VIEW shoelace_mismatch AS
+    SELECT * FROM shoelace WHERE NOT EXISTS
+        (SELECT shoename FROM shoe WHERE slcolor = sl_color);
+=ok
+~by pg
+~stmts CREATE VIEW|0|137
+~lex d09024cf16056df7
+@030f23d61c8726e3 sql 32 rules.sgml:1948
+SELECT * FROM shoelace_mismatch;
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex a69563410425e30e
+@712c822040d41962 sql 247 rules.sgml:1950
+sl_name | sl_avail | sl_color | sl_len | sl_unit | sl_len_cm
+---------+----------+----------+--------+---------+-----------
+ sl9     |        0 | pink     |     35 | inch    |      88.9
+ sl10    |     1000 | magenta  |     40 | inch    |     101.6
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex 541c65e6b63ada68
+~src scanner_yyerror
+@8298dd0f299994b4 sql 90 rules.sgml:1964
+CREATE VIEW shoelace_can_delete AS
+    SELECT * FROM shoelace_mismatch WHERE sl_avail = 0;
+=ok
+~by pg
+~stmts CREATE VIEW|0|89
+~lex 694fd16c97cd16ab
+@d5356eb54de1784e sql 120 rules.sgml:1971
+DELETE FROM shoelace WHERE EXISTS
+    (SELECT * FROM shoelace_can_delete
+             WHERE sl_name = shoelace.sl_name);
+=ok
+~by pg
+~stmts DELETE|0|119
+~lex ca4f2ec79956c87d
+@f4c9ff6532c708ac sql 690 rules.sgml:1981
+sl_name | sl_avail | sl_color | sl_len | sl_unit | sl_len_cm
+---------+----------+----------+--------+---------+-----------
+ sl1     |        5 | black    |     80 | cm      |        80
+ sl2     |        6 | black    |    100 | cm      |       100
+ sl7     |        6 | brown    |     60 | cm      |        60
+ sl4     |        8 | black    |     40 | inch    |     101.6
+ sl3     |       10 | black    |     35 | inch    |      88.9
+ sl8     |       21 | brown    |     40 | inch    |     101.6
+ sl10    |     1000 | magenta  |     40 | inch    |     101.6
+ sl5     |        4 | brown    |      1 | m       |       100
+ sl6     |       20 | brown    |    0.9 | m       |        90
+(9 rows)
+=err 42601 1 syntax error at or near "sl_name"
+~by pg
+~lex 30fd48300e5cf40c
+~src scanner_yyerror
+@deed6a8b966c8a78 sql 67 rules.sgml:2056
+CREATE TABLE phone_data (person text, phone text, private boolean);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 4adb3aef59c9fa37
+@33e485d05c21e44d sql 113 rules.sgml:2057
+CREATE VIEW phone_number AS
+    SELECT person, CASE WHEN NOT private THEN phone END AS phone
+    FROM phone_data;
+=ok
+~by pg
+~stmts CREATE VIEW|0|112
+~lex 7b9453fd2833ddb3
+@1c67e1394ea2081c sql 42 rules.sgml:2060
+GRANT SELECT ON phone_number TO assistant;
+=ok
+~by pg
+~stmts GRANT|0|41
+~lex 9fc20f29af0c77b5
+@f85bf1358111f9d7 sql 97 rules.sgml:2109
+CREATE VIEW phone_number AS
+    SELECT person, phone FROM phone_data WHERE phone NOT LIKE '412%';
+=ok
+~by pg
+~stmts CREATE VIEW|0|96
+~lex e42954923fe98d8b 8bbdf27ec6c40a70
+@3c27f4ca78148ad4 sql 167 rules.sgml:2121
+CREATE FUNCTION tricky(text, text) RETURNS bool AS $$
+BEGIN
+    RAISE NOTICE '% => %', $1, $2;
+    RETURN true;
+END;
+$$ LANGUAGE plpgsql COST 0.0000000000000000000001;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|166
+~lex 57151b836e86e2e2
+@deaca0a09c75440a sql 55 rules.sgml:2128
+SELECT * FROM phone_number WHERE tricky(person, phone);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 2a9dd5090109509c
+@2bc4fed9124b2f4a sql 121 rules.sgml:2163
+CREATE VIEW phone_number WITH (security_barrier) AS
+    SELECT person, phone FROM phone_data WHERE phone NOT LIKE '412%';
+=ok
+~by pg
+~stmts CREATE VIEW|0|120
+~lex 4450cf6b81ed154c 19373ae5612a5adf
+@c9929955874ff1e0 sql 106 rules.sgml:2320
+CREATE TABLE computer (
+    hostname        text,    -- indexed
+    manufacturer    text     -- indexed
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 1664a0854f681b62
+@77dd166360cb7cbd sql 106 rules.sgml:2325
+CREATE TABLE software (
+    software        text,    -- indexed
+    hostname        text     -- indexed
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 568617584ec56fbc
+@a13028bba677cce7 sql 41 rules.sgml:2337
+DELETE FROM software WHERE hostname = $1;
+=ok
+~by pg
+~stmts DELETE|0|40
+~lex 625f0b41452010f7
+@03e59c66d00ef065 sql 108 rules.sgml:2346
+CREATE RULE computer_del AS ON DELETE TO computer
+    DO DELETE FROM software WHERE hostname = OLD.hostname;
+=ok
+~by pg
+~stmts CREATE RULE|0|107
+~lex 6b001ea97b15c302
+@b360d9ded7507d3c sql 55 rules.sgml:2355
+DELETE FROM computer WHERE hostname = 'mypc.local.net';
+=ok
+~by pg
+~stmts DELETE|0|54
+~lex a235e75175057afb
+@d648e1767dab1197 sql 129 rules.sgml:2363
+DELETE FROM software WHERE computer.hostname = 'mypc.local.net'
+                       AND software.hostname = computer.hostname;
+=ok
+~by pg
+~stmts DELETE|0|128
+~lex 288ce5690c7e835f
+@4afbc62a9797a2a3 sql 89 rules.sgml:2387
+DELETE FROM computer WHERE hostname >= 'old'
+                       AND hostname <  'ole'
+=ok
+~by pg
+~stmts DELETE|0|89
+~lex c14f6a3516ecbe92
+@2c1a00bddb5c893c sql 149 rules.sgml:2394
+DELETE FROM software WHERE computer.hostname >= 'old' AND computer.hostname < 'ole'
+                       AND software.hostname = computer.hostname;
+=ok
+~by pg
+~stmts DELETE|0|148
+~lex ee82c7eb9cbb97a2
+@da5bb083d94980a3 sql 45 rules.sgml:2410
+DELETE FROM computer WHERE hostname ~ '^old';
+=ok
+~by pg
+~stmts DELETE|0|44
+~lex 09641035f20c0238
+@d285e4594c9da2df sql 48 rules.sgml:2442
+DELETE FROM computer WHERE manufacturer = 'bim';
+=ok
+~by pg
+~stmts DELETE|0|47
+~lex 8290d134192044b5
+@51794aa5dccd8db2 sql 122 rules.sgml:2450
+DELETE FROM software WHERE computer.manufacturer = 'bim'
+                       AND software.hostname = computer.hostname;
+=ok
+~by pg
+~stmts DELETE|0|121
+~lex efcb1f2352612bfa

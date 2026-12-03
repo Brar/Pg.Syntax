@@ -1,0 +1,384 @@
+#pgo v1 source=capture:pg_regress/test_custom_types
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@34e7f591c3650a7a sql 35 top:1
+CREATE EXTENSION test_custom_types;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|34
+~lex e0fcadb9de6305d2
+@49e72101aad53dac sql 4146 nested:2
+/* src/test/modules/test_custom_types/test_custom_types--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+--
+-- Input/output functions for int_custom type
+--
+CREATE FUNCTION int_custom_in(cstring)
+RETURNS int_custom
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_out(int_custom)
+RETURNS cstring
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+--
+-- Typanalyze function that returns false
+--
+CREATE FUNCTION int_custom_typanalyze_false(internal)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C STRICT;
+
+--
+-- Typanalyze function that returns invalid stats
+--
+CREATE FUNCTION int_custom_typanalyze_invalid(internal)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C STRICT;
+
+--
+-- Typanalyze function that fails for a non-negative attstattarget
+--
+CREATE FUNCTION int_custom_typanalyze_false_target(internal)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C STRICT;
+
+--
+-- Typanalyze function that fails on its second non-negative attstattarget
+--
+CREATE FUNCTION int_custom_typanalyze_false_second(internal)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C STRICT;
+
+--
+-- The int_custom type definition
+--
+-- This type is identical to int4 in storage, and is used in subsequent
+-- tests to have different properties.
+--
+CREATE TYPE int_custom (
+  INPUT = int_custom_in,
+  OUTPUT = int_custom_out,
+  LIKE = int4
+);
+
+--
+-- Comparison functions for int_custom
+--
+-- These are required to create a btree operator class, which is needed
+-- for the type to be usable in extended statistics objects.
+--
+CREATE FUNCTION int_custom_eq(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_ne(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_lt(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_le(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_gt(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_ge(int_custom, int_custom)
+RETURNS boolean
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+CREATE FUNCTION int_custom_cmp(int_custom, int_custom)
+RETURNS integer
+AS '$libdir/test_custom_types'
+LANGUAGE C IMMUTABLE STRICT;
+
+-- Operators for int_custom, for btree operator class
+CREATE OPERATOR = (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_eq,
+  COMMUTATOR = =,
+  NEGATOR = <>,
+  RESTRICT = eqsel,
+  JOIN = eqjoinsel,
+  HASHES,
+  MERGES
+);
+
+CREATE OPERATOR <> (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_ne,
+  COMMUTATOR = <>,
+  NEGATOR = =,
+  RESTRICT = neqsel,
+  JOIN = neqjoinsel
+);
+
+CREATE OPERATOR < (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_lt,
+  COMMUTATOR = >,
+  NEGATOR = >=,
+  RESTRICT = scalarltsel,
+  JOIN = scalarltjoinsel
+);
+
+CREATE OPERATOR <= (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_le,
+  COMMUTATOR = >=,
+  NEGATOR = >,
+  RESTRICT = scalarlesel,
+  JOIN = scalarlejoinsel
+);
+
+CREATE OPERATOR > (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_gt,
+  COMMUTATOR = <,
+  NEGATOR = <=,
+  RESTRICT = scalargtsel,
+  JOIN = scalargtjoinsel
+);
+
+CREATE OPERATOR >= (
+  LEFTARG = int_custom,
+  RIGHTARG = int_custom,
+  FUNCTION = int_custom_ge,
+  COMMUTATOR = <=,
+  NEGATOR = <,
+  RESTRICT = scalargesel,
+  JOIN = scalargejoinsel
+);
+
+--
+-- Btree operator class for int_custom
+--
+-- This is required for the type to be usable in extended statistics objects,
+-- for attributes and expressions.
+--
+CREATE OPERATOR CLASS int_custom_ops
+  DEFAULT FOR TYPE int_custom USING btree AS
+    OPERATOR    1     <,
+    OPERATOR    2     <=,
+    OPERATOR    3     =,
+    OPERATOR    4     >=,
+    OPERATOR    5     >,
+    FUNCTION    1     int_custom_cmp(int_custom, int_custom);
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|198|314;CREATE FUNCTION|317|434;CREATE FUNCTION|485|603;CREATE FUNCTION|662|782;CREATE FUNCTION|858|983;CREATE FUNCTION|1067|1192;CREATE TYPE|1349|1441;CREATE FUNCTION|1625|1753;CREATE FUNCTION|1756|1884;CREATE FUNCTION|1887|2015;CREATE FUNCTION|2018|2146;CREATE FUNCTION|2149|2277;CREATE FUNCTION|2280|2408;CREATE FUNCTION|2411|2540;CREATE OPERATOR|2597|2788;CREATE OPERATOR|2791|2965;CREATE OPERATOR|2968|3151;CREATE OPERATOR|3154|3338;CREATE OPERATOR|3341|3524;CREATE OPERATOR|3527|3711;CREATE OPERATOR CLASS|3875|4144
+~lex 92d6c0f849feb3e3
+@4203a3c6e3e793b1 sql 54 top:3
+SELECT '42'::int_custom = '42'::int_custom AS eq_test;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 0a76d611089cf96c
+@5acec2661588977f sql 55 top:4
+SELECT '42'::int_custom <> '42'::int_custom AS nt_test;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex f389e5eeef487763
+@14232b9e2bcfc792 sql 55 top:5
+SELECT '42'::int_custom < '100'::int_custom AS lt_test;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex a8518513433f4cee
+@0cfeefb83352ab40 sql 55 top:6
+SELECT '100'::int_custom > '42'::int_custom AS gt_test;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 6f08b6851277e1c3
+@ff8a00d51f7eebd0 sql 56 top:7
+SELECT '42'::int_custom <= '100'::int_custom AS le_test;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 87264c2950853400
+@2e0bcb58368334f8 sql 56 top:8
+SELECT '100'::int_custom >= '42'::int_custom AS ge_test;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 6282cb5b0fc785ca
+@b0a7ce77107d4b65 sql 60 top:9
+CREATE TABLE test_table (
+    id int,
+    data int_custom
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex aadb03150d200c7b
+@96d5590b1276f0a3 sql 64 top:10
+INSERT INTO test_table VALUES (1, '42'), (2, '100'), (3, '200');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 007aeec855d8aa48
+@99726c4aad00eed9 sql 37 top:11
+SELECT * FROM test_table ORDER BY id;
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 35848b3ea540243a
+@b51017eaf8a60ea0 sql 146 top:12
+CREATE OR REPLACE FUNCTION func_int_custom (p_value int_custom)
+  RETURNS int_custom LANGUAGE plpgsql AS $$
+  BEGIN
+    RETURN p_value;
+  END; $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|145
+~lex 739364ec529f6d8a
+@646f4ec069c97bba sql 66 top:13
+ALTER TYPE int_custom SET (ANALYZE = int_custom_typanalyze_false);
+=ok
+~by pg
+~stmts ALTER TYPE|0|65
+~lex 591ab718f301a31b
+@a144f4dfd5819695 sql 57 top:14
+CREATE STATISTICS test_stats ON data, id FROM test_table;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|56
+~lex 924d70c2c7d31d31
+@ea203909f2e6eab9 sql 19 top:15
+ANALYZE test_table;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex b3157fc1c729f04d
+@5fc6e0fe8bc80944 sql 168 top:16
+SELECT stxname, stxdexpr IS NULL as expr_stats_is_null
+  FROM pg_statistic_ext s
+  LEFT JOIN pg_statistic_ext_data d ON s.oid = d.stxoid
+  WHERE stxname = 'test_stats';
+=ok
+~by pg
+~stmts SELECT|0|167
+~lex e2b384d915c16e5d
+@7ffa9c7189a3c708 sql 27 top:17
+DROP STATISTICS test_stats;
+=ok
+~by pg
+~stmts DROP STATISTICS|0|26
+~lex da5b8e09e5974024
+@bcbd2dcfd50649ee sql 76 top:18
+CREATE STATISTICS test_stats ON func_int_custom(data), (id) FROM test_table;
+=ok
+~by pg
+~stmts CREATE STATISTICS|0|75
+~lex 4914b4abf408a5eb
+@ee85b2bb9e108073 sql 125 top:22
+SELECT tablename,
+  statistics_name,
+  null_frac,
+  avg_width
+  FROM pg_stats_ext_exprs WHERE statistics_name = 'test_stats' 
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex a67e2eea5ab8872e
+@72954b3cec755098 sql 68 top:23
+ALTER TYPE int_custom SET (ANALYZE = int_custom_typanalyze_invalid);
+=ok
+~by pg
+~stmts ALTER TYPE|0|67
+~lex db415f8569c0bb78
+@38e10a79f1bc16e2 sql 358 top:31
+SELECT tablename,
+  statistics_name,
+  null_frac,
+  avg_width,
+  n_distinct,
+  most_common_vals,
+  most_common_freqs,
+  histogram_bounds,
+  correlation,
+  most_common_elems,
+  most_common_elem_freqs,
+  elem_count_histogram,
+  range_length_histogram,
+  range_empty_frac,
+  range_bounds_histogram
+  FROM pg_stats_ext_exprs WHERE statistics_name = 'test_stats' 
+=ok
+~by pg
+~stmts SELECT|0|358
+~lex f1bc97b0456a3823
+@b0d08a9d3112739f sql 65 top:32
+SELECT COUNT(*) FROM test_table GROUP BY (func_int_custom(data));
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 199a65e368358b74
+@d804ea03b1970135 sql 73 top:34
+ALTER TYPE int_custom SET (ANALYZE = int_custom_typanalyze_false_target);
+=ok
+~by pg
+~stmts ALTER TYPE|0|72
+~lex ee6baa707156010f
+@6bffcf6007cdbd86 sql 157 top:37
+SELECT stxname, d.stxoid IS NULL AS no_data
+  FROM pg_statistic_ext s
+  LEFT JOIN pg_statistic_ext_data d ON s.oid = d.stxoid
+  WHERE stxname = 'test_stats';
+=ok
+~by pg
+~stmts SELECT|0|156
+~lex 902f136327af9faa
+@d67445020652c2ab sql 73 top:39
+ALTER TYPE int_custom SET (ANALYZE = int_custom_typanalyze_false_second);
+=ok
+~by pg
+~stmts ALTER TYPE|0|72
+~lex e8e6b54106e34fd0
+@d52248947dae30ee sql 30 top:44
+DROP FUNCTION func_int_custom;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|29
+~lex 0a064776eb3c0bb3
+@8c955d488f33826e sql 22 top:45
+DROP TABLE test_table;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 08a77725d610eba1
+@327bdddbd5e3a3a5 sql 33 top:46
+DROP EXTENSION test_custom_types;
+=ok
+~by pg
+~stmts DROP EXTENSION|0|32
+~lex 35ebc4cc96a75bae

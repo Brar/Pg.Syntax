@@ -1,0 +1,5191 @@
+#pgo v1 source=capture:pg_regress/collate.icu.utf8
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@16323991de544558 sql 278 top:1
+/*
+ * This test is for ICU collations.
+ */
+/* skip test if not UTF8 server encoding or no ICU collations installed */
+SELECT getdatabaseencoding() <> 'UTF8' OR
+       (SELECT count(*) FROM pg_collation WHERE collprovider = 'i' AND collname <> 'unicode') = 0
+       AS skip_test 
+=ok
+~by pg
+~stmts SELECT|118|278
+~lex dc47ed83ca248ff2
+@82f3bd1ccb1dd79b sql 28 top:2
+SET client_encoding TO UTF8;
+=ok
+~by pg
+~stmts SET|0|27
+~lex 11e50b4d99caead1
+@ebe3d8b618235443 sql 28 top:3
+CREATE SCHEMA collate_tests;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|27
+~lex aa11ac68d47310a8
+@964f674101f20031 sql 32 top:4
+SET search_path = collate_tests;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 572904b87b0bfd82
+@3d236c6043e8358b sql 81 top:5
+CREATE TABLE collate_test1 (
+    a int,
+    b text COLLATE "en-x-icu" NOT NULL
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 298eb50312530cb1
+@872bccaf6092a00d sql 318 top:6
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(collate_test1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|317
+~lex 6621149ed57524b6
+@46769fcea25215fb sql 532 top:7
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '188667';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 5620c10f837b46e6
+@353b5ac5d1200d93 sql 634 top:8
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '188667' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex 114dd10f6c3c8861
+@658c86608e90805d sql 306 top:9
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '188667' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex e8f8115c962bba95
+@de77924a025f6e74 sql 403 top:10
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('188667')
+                     UNION ALL VALUES ('188667'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex e0585273ccf72b81
+@4502dc39862949aa sql 580 top:11
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '188667' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 5355159280a40332
+@b5742bed106bd5c0 sql 429 top:12
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '188667'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex c0e44a52acb22ab2
+@f075753e4d3a17e9 sql 1293 top:13
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='188667' and pg_catalog.pg_relation_is_publishable('188667')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '188667'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('188667')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '188667' OR pr.prrelid = pg_catalog.pg_partition_root('188667')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 2e0b42d2e4d77011
+@2848810cd63eb513 sql 267 top:14
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '188667' OR pr.prrelid = pg_catalog.pg_partition_root('188667'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex a0b3cc92cbd77778
+@0e0aaf04dce77cc8 sql 237 top:15
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '188667'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 575ac349e1a84138
+@c575f69ed93b4fa4 sql 350 top:16
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '188667'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex c442532ec187e5a4
+@b2be93d8e7348b09 sql 85 top:17
+CREATE TABLE collate_test_fail (
+    a int,
+    b text COLLATE "ja_JP.eucjp-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex c4dce797e8be1286
+@82a4914349fc8cbf sql 77 top:18
+CREATE TABLE collate_test_fail (
+    a int,
+    b text COLLATE "foo-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 4dc2363652a67778
+@146024a5cf448663 sql 76 top:19
+CREATE TABLE collate_test_fail (
+    a int COLLATE "en-x-icu",
+    b text
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|75
+~lex 46c9ddde70aa29fe
+@b1f5aba9e0795d5c sql 58 top:20
+CREATE TABLE collate_test_like (
+    LIKE collate_test1
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|57
+~lex dcbe5b9e2bcfb3f3
+@e940228c2a743efa sql 322 top:21
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(collate_test_like)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|321
+~lex 5cdc693700a3cfb9
+@bc829b067251d02a sql 532 top:22
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '188738';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex bfee15f4d07ccf7f
+@04d5d4bafd110da7 sql 634 top:23
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '188738' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex c749a6283edc64be
+@e4c8224525c5b5ae sql 306 top:24
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '188738' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 7553d5572306cd05
+@70e09f9f15be8bd6 sql 403 top:25
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('188738')
+                     UNION ALL VALUES ('188738'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex d2c8a3f9c40aacc5
+@e511c2b0d9da690f sql 580 top:26
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '188738' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 56f82c1ce2d09b6d
+@5fc1f972f33af2c2 sql 429 top:27
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '188738'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 886ed0ceeaa9197b
+@489811f58fa1920b sql 1293 top:28
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='188738' and pg_catalog.pg_relation_is_publishable('188738')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '188738'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('188738')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '188738' OR pr.prrelid = pg_catalog.pg_partition_root('188738')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex b3bb91471edb57f7
+@af3c9defe117fa89 sql 267 top:29
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '188738' OR pr.prrelid = pg_catalog.pg_partition_root('188738'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 857cc32438dc93dd
+@82a103565eebd8aa sql 237 top:30
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '188738'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex 5b640669a6e88abe
+@244be41de101c4b5 sql 350 top:31
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '188738'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex d7f8c47f0448226a
+@0efe47a552b4938a sql 72 top:32
+CREATE TABLE collate_test2 (
+    a int,
+    b text COLLATE "sv-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex 4f3a31de9d7bd8c8
+@63f32cb607ea8022 sql 65 top:33
+CREATE TABLE collate_test3 (
+    a int,
+    b text COLLATE "C"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|64
+~lex 49f32b6c2c8bee37
+@fd8f1fad847b2ae2 sql 81 top:34
+INSERT INTO collate_test1 VALUES (1, 'abc'), (2, 'äbc'), (3, 'bbc'), (4, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|79
+~lex 1145e5e875a9172b
+@2d5595a2ff4d98fc sql 54 top:35
+INSERT INTO collate_test2 SELECT * FROM collate_test1;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 8650b0fd9170d3b5
+@a681786748ab42b1 sql 54 top:36
+INSERT INTO collate_test3 SELECT * FROM collate_test1;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 099e145701e1403a
+@ac98a760a9110efa sql 45 top:37
+SELECT * FROM collate_test1 WHERE b >= 'bbc';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 3a519c5c477d77f6
+@2e1bc4484168c9f3 sql 45 top:38
+SELECT * FROM collate_test2 WHERE b >= 'bbc';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 987d0ffd2a7b3e18
+@04232aae4e429585 sql 45 top:39
+SELECT * FROM collate_test3 WHERE b >= 'bbc';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 268966d16f6fa9b3
+@b08ffcf83b8fe67b sql 45 top:40
+SELECT * FROM collate_test3 WHERE b >= 'BBC';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex 15ff1bd0735b408a
+@a342a1f4e8b7493a sql 57 top:41
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc';
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex f61dfd4cdcd844f4
+@de4f6ea97f2b4d61 sql 57 top:42
+SELECT * FROM collate_test1 WHERE b >= 'bbc' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 17c4e22c48354697
+@428f036c812f2420 sql 69 top:43
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc' COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 46ae7f3e2a3714d2
+@e42e4c14958bfed2 sql 76 top:44
+SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc' COLLATE "en-x-icu";
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex db4fad8db8c22ab3
+@d65871ffead01361 sql 55 top:45
+CREATE DOMAIN testdomain_sv AS text COLLATE "sv-x-icu";
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|54
+~lex a7f5ec5ab4a6e96d
+@39fcf2c675f7cddf sql 53 top:46
+CREATE DOMAIN testdomain_i AS int COLLATE "sv-x-icu";
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|52
+~lex 7b8c8f2cba5a8a84
+@0aa0d152dd4d7da5 sql 62 top:47
+CREATE TABLE collate_test4 (
+    a int,
+    b testdomain_sv
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex 643988c8aa2f46c0
+@09dbb95c5a3ab6ed sql 54 top:48
+INSERT INTO collate_test4 SELECT * FROM collate_test1;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex 115f2122f0236b22
+@9b7e672bc297e917 sql 42 top:49
+SELECT a, b FROM collate_test4 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex e2ec206c8f0b5506
+@6268f9957af59ca0 sql 81 top:50
+CREATE TABLE collate_test5 (
+    a int,
+    b testdomain_sv COLLATE "en-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 8393c257c94c17c0
+@55dabb0800f939ea sql 54 top:51
+INSERT INTO collate_test5 SELECT * FROM collate_test1;
+=ok
+~by pg
+~stmts INSERT|0|53
+~lex ea41f9cebdc8dd7a
+@5301df3067291048 sql 42 top:52
+SELECT a, b FROM collate_test5 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex b8df033c4de4637f
+@63d8f6bebb417ef8 sql 42 top:53
+SELECT a, b FROM collate_test1 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 51d06396292d5731
+@18dbb739ecf0a9b7 sql 42 top:54
+SELECT a, b FROM collate_test2 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 9a1375990a975382
+@aca0e988196faaa4 sql 42 top:55
+SELECT a, b FROM collate_test3 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 57287be16145181c
+@4bb8b71c86634dfb sql 54 top:56
+SELECT a, b FROM collate_test1 ORDER BY b COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 314725433bb616e9
+@37c83fa5e2f815e0 sql 39 top:57
+SELECT * FROM collate_test1 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 84947f862fe12e10
+@c6e4f583db145c73 sql 39 top:58
+SELECT * FROM collate_test2 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 401f0945bc6c9142
+@beee2872d5992d8a sql 39 top:59
+SELECT * FROM collate_test3 ORDER BY b;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 114514a96f677d84
+@749050b40ec330a1 sql 70 top:60
+SELECT 'bbc' COLLATE "en-x-icu" > 'äbc' COLLATE "en-x-icu" AS "true";
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 525baba97103d1f8
+@50e07999bbef1b64 sql 71 top:61
+SELECT 'bbc' COLLATE "sv-x-icu" > 'äbc' COLLATE "sv-x-icu" AS "false";
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 40d124aa74258e0b
+@0f0bd217fc9200e7 sql 104 top:62
+CREATE TABLE collate_test10 (
+    a int,
+    x text COLLATE "en-x-icu",
+    y text COLLATE "tr-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex 2d5d75a0fbca3c15
+@00d6151458de02b7 sql 71 top:63
+INSERT INTO collate_test10 VALUES (1, 'hij', 'hij'), (2, 'HIJ', 'HIJ');
+=ok
+~by pg
+~stmts INSERT|0|70
+~lex f0bed34272f0187b
+@c2c02be3a1986c0a sql 93 top:64
+SELECT a, lower(x), lower(y), upper(x), upper(y), initcap(x), initcap(y) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex 3e40e576d695c7d4
+@03191d65936e18f4 sql 73 top:65
+SELECT a, lower(x COLLATE "C"), lower(y COLLATE "C") FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 6e1513cab730c316
+@fd06540cfc71f29a sql 56 top:66
+SELECT a, x, y FROM collate_test10 ORDER BY lower(y), a;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 12dac4ecc5178b9f
+@ee4676bd88112bec sql 76 top:67
+SELECT lower('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' COLLATE "en-x-icu");
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a79d27b5a19f7ef2
+@7d7b1d2f8a046708 sql 79 top:68
+SELECT casefold('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' COLLATE "en-x-icu");
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 495eaebeb51a4690
+@77efab9eead16af7 sql 76 top:69
+SELECT lower('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' COLLATE "tr-x-icu");
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 29c8ce22606fe197
+@a90efcf3f829fdff sql 79 top:70
+SELECT casefold('AbCd 123 #$% ıiIİ ẞ ß Ǆǅǆ Σσς' COLLATE "tr-x-icu");
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex f6c5e466ff574993
+@8b8ddf9d19c7a7b6 sql 47 top:71
+SELECT * FROM collate_test1 WHERE b LIKE 'abc';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 0b9b367641335e5e
+@f5180a4cbebb5d42 sql 48 top:72
+SELECT * FROM collate_test1 WHERE b LIKE 'abc%';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex e78c7c5fb398fd12
+@4fd653734aa5c16b sql 48 top:73
+SELECT * FROM collate_test1 WHERE b LIKE '%bc%';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex ebec0dadfc6ce132
+@50d18d05fb792e23 sql 48 top:74
+SELECT * FROM collate_test1 WHERE b ILIKE 'abc';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 5583b9a18bbc72b0
+@5c1150df0d143bd3 sql 49 top:75
+SELECT * FROM collate_test1 WHERE b ILIKE 'abc%';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex a3c8a2b52bc3218d
+@b3d38c15b680bdd2 sql 49 top:76
+SELECT * FROM collate_test1 WHERE b ILIKE '%bc%';
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 07201a1867b347f2
+@f420b9c003ace8f1 sql 60 top:77
+SELECT 'Türkiye' COLLATE "en-x-icu" ILIKE '%KI%' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 8a641e629c0f4940
+@74b574cab8c7f6fe sql 61 top:78
+SELECT 'Türkiye' COLLATE "tr-x-icu" ILIKE '%KI%' AS "false";
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex c78f0b2d17a05e2f
+@827c4ab468cf681d sql 56 top:79
+SELECT 'bıt' ILIKE 'BIT' COLLATE "en-x-icu" AS "false";
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 45dfbb67a4ed01f2
+@d5d393010ffccf3b sql 55 top:80
+SELECT 'bıt' ILIKE 'BIT' COLLATE "tr-x-icu" AS "true";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 979ebd83cd5b73a7
+@7663c7abd03e68f8 sql 56 top:81
+SELECT relname FROM pg_class WHERE relname ILIKE 'abc%';
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex de0b0e07e42bba3e
+@4f65fd71a75203f7 sql 46 top:82
+SELECT * FROM collate_test1 WHERE b ~ '^abc$';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex f1bb4009a77da1b4
+@e2153d69cee28e3f sql 45 top:83
+SELECT * FROM collate_test1 WHERE b ~ '^abc';
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex a9272042ef1efc3a
+@99b79f3e4937464c sql 43 top:84
+SELECT * FROM collate_test1 WHERE b ~ 'bc';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex e04f95aa1d8908e0
+@59d69e510a620e61 sql 47 top:85
+SELECT * FROM collate_test1 WHERE b ~* '^abc$';
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 6fc1d78686bd3834
+@26b427c883f299d5 sql 46 top:86
+SELECT * FROM collate_test1 WHERE b ~* '^abc';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 76912ddc13a2a972
+@2802972132697faa sql 44 top:87
+SELECT * FROM collate_test1 WHERE b ~* 'bc';
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 670506fd9c16e72a
+@3970e5d92c6e2d80 sql 72 top:88
+CREATE TABLE collate_test6 (
+    a int,
+    b text COLLATE "en-x-icu"
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex c68ce0109d1fbd2b
+@9e19ed5d7e5d649f sql 223 top:89
+INSERT INTO collate_test6 VALUES (1, 'abc'), (2, 'ABC'), (3, '123'), (4, 'ab1'),
+                                 (5, 'a1!'), (6, 'a c'), (7, '!.;'), (8, '   '),
+                                 (9, 'äbç'), (10, 'ÄBÇ');
+=ok
+~by pg
+~stmts INSERT|0|218
+~lex 205a5540f155daaf
+@c905deb8959a338b sql 397 top:90
+SELECT b,
+       b ~ '^[[:alpha:]]+$' AS is_alpha,
+       b ~ '^[[:upper:]]+$' AS is_upper,
+       b ~ '^[[:lower:]]+$' AS is_lower,
+       b ~ '^[[:digit:]]+$' AS is_digit,
+       b ~ '^[[:alnum:]]+$' AS is_alnum,
+       b ~ '^[[:graph:]]+$' AS is_graph,
+       b ~ '^[[:print:]]+$' AS is_print,
+       b ~ '^[[:punct:]]+$' AS is_punct,
+       b ~ '^[[:space:]]+$' AS is_space
+FROM collate_test6;
+=ok
+~by pg
+~stmts SELECT|0|396
+~lex 8012a592d411e479
+@0d6860579fe3a861 sql 55 top:91
+SELECT 'Türkiye' COLLATE "en-x-icu" ~* 'KI' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 941d99e07337bee6
+@3f276840fb8f6721 sql 55 top:92
+SELECT 'Türkiye' COLLATE "tr-x-icu" ~* 'KI' AS "true";
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 71fd13cc0998626b
+@89a0a6f00b0398e3 sql 53 top:93
+SELECT 'bıt' ~* 'BIT' COLLATE "en-x-icu" AS "false";
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 86fc2e49ac0b9514
+@3e1f051e52042571 sql 53 top:94
+SELECT 'bıt' ~* 'BIT' COLLATE "tr-x-icu" AS "false";
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 21a644cdb6d7fdc8
+@70ffef33d059f1b9 sql 53 top:95
+SELECT relname FROM pg_class WHERE relname ~* '^abc';
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 0969eff32b4f6e1e
+@77ea308e57aefab2 sql 327 top:96
+/* not run by default because it requires tr_TR system locale
+-- to_char
+
+SET lc_time TO 'tr_TR';
+SELECT to_char(date '2010-04-01', 'DD TMMON YYYY');
+SELECT to_char(date '2010-04-01', 'DD TMMON YYYY' COLLATE "tr-x-icu");
+*/
+-- backwards parsing
+CREATE VIEW collview1 AS SELECT * FROM collate_test1 WHERE b COLLATE "C" >= 'bbc';
+=ok
+~by pg
+~stmts CREATE VIEW|245|326
+~lex 4caeb7f66578b905
+@78e0a7ffcc5ab050 sql 79 top:97
+CREATE VIEW collview2 AS SELECT a, b FROM collate_test1 ORDER BY b COLLATE "C";
+=ok
+~by pg
+~stmts CREATE VIEW|0|78
+~lex 5c001fd2a16fb747
+@187e400309d903c4 sql 83 top:98
+CREATE VIEW collview3 AS SELECT a, lower((x || x) COLLATE "C") FROM collate_test10;
+=ok
+~by pg
+~stmts CREATE VIEW|0|82
+~lex 92d3723396d60107
+@0b7f62e4cd3e96b8 sql 112 top:99
+SELECT table_name, view_definition FROM information_schema.views
+  WHERE table_name LIKE 'collview%' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex a743475cc87b29ae
+@a1e7ff1fe1c6827b sql 59 top:101
+SELECT a, coalesce(b, 'foo') FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 766067cef243f9de
+@defc9acbd86baecd sql 59 top:102
+SELECT a, coalesce(b, 'foo') FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex c044c255a57f552a
+@dc3f09fa361ccc40 sql 59 top:103
+SELECT a, coalesce(b, 'foo') FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 6081ffe0a30abf73
+@38c540fe8f243d78 sql 83 top:104
+SELECT a, lower(coalesce(x, 'foo')), lower(coalesce(y, 'foo')) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 808cdb91a1feec6f
+@c9fc5457bf4b81b0 sql 62 top:105
+SELECT a, b, greatest(b, 'CCC') FROM collate_test1 ORDER BY 3;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 3002448e4cfce5a2
+@859a0e1c1d5c358f sql 62 top:106
+SELECT a, b, greatest(b, 'CCC') FROM collate_test2 ORDER BY 3;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 935335eb55933685
+@aea46de4ee9cf955 sql 62 top:107
+SELECT a, b, greatest(b, 'CCC') FROM collate_test3 ORDER BY 3;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 830535131acaedcf
+@d6e6690eae286f40 sql 89 top:108
+SELECT a, x, y, lower(greatest(x, 'foo')), lower(greatest(y, 'foo')) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex de8e6c9fc489bd34
+@368bdb2abea1f60b sql 57 top:109
+SELECT a, nullif(b, 'abc') FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 04de7aeeffe89a53
+@85b1ce0aec489186 sql 57 top:110
+SELECT a, nullif(b, 'abc') FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 56842ab631275acc
+@30fc014e2c0e3bf0 sql 57 top:111
+SELECT a, nullif(b, 'abc') FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 6b68f0f16bc6684b
+@5fd4f9f0f69fe14e sql 79 top:112
+SELECT a, lower(nullif(x, 'foo')), lower(nullif(y, 'foo')) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex f695518ec9b1cb9b
+@4e2f4ef8739323b2 sql 81 top:113
+SELECT a, CASE b WHEN 'abc' THEN 'abcd' ELSE b END FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex b2204984892d7743
+@6726b18e996e3b43 sql 81 top:114
+SELECT a, CASE b WHEN 'abc' THEN 'abcd' ELSE b END FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 47fd5bd3b6a498bd
+@ecf8a3411cd49aea sql 81 top:115
+SELECT a, CASE b WHEN 'abc' THEN 'abcd' ELSE b END FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 26cb101b2a226791
+@e626e11e81411902 sql 33 top:116
+CREATE DOMAIN testdomain AS text;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|32
+~lex bf377523fceb0b81
+@9c6fdfae900648e8 sql 54 top:117
+SELECT a, b::testdomain FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 1169fdee332cda18
+@f5c19fa0be718a1e sql 54 top:118
+SELECT a, b::testdomain FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex b7e0c7c3dbc89b18
+@179a17a0d16b010e sql 54 top:119
+SELECT a, b::testdomain FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 3bd94e1ff8751ba5
+@060feb8d15192143 sql 57 top:120
+SELECT a, b::testdomain_sv FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 00e64145d262414d
+@6e7ffd6c5ae5a582 sql 73 top:121
+SELECT a, lower(x::testdomain), lower(y::testdomain) FROM collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex b6f5b376931d0653
+@c4fb892cc8f33b17 sql 41 top:122
+SELECT min(b), max(b) FROM collate_test1;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 70db393c526eebd9
+@7e96df140ae22269 sql 41 top:123
+SELECT min(b), max(b) FROM collate_test2;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex e0c02e44bdddf9be
+@57f274c7936b526a sql 41 top:124
+SELECT min(b), max(b) FROM collate_test3;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 56a37f321ab5d56f
+@f961641c7bf9a43d sql 50 top:125
+SELECT array_agg(b ORDER BY b) FROM collate_test1;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 28fb1777a90a9f71
+@c5125cb6b4e0e81e sql 50 top:126
+SELECT array_agg(b ORDER BY b) FROM collate_test2;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex f598263a01dd43b8
+@2f89f74704ccaae9 sql 50 top:127
+SELECT array_agg(b ORDER BY b) FROM collate_test3;
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 8b9d8abf2337426b
+@e3e0ce55e468376e sql 83 top:128
+SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 3132b16d31b59b66
+@c58e84efb85066a3 sql 79 top:129
+SELECT a, b FROM collate_test2 UNION SELECT a, b FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex db23bb2ba170c3f0
+@ffe6b2f9c179eef6 sql 107 top:130
+SELECT a, b FROM collate_test3 WHERE a < 4 INTERSECT SELECT a, b FROM collate_test3 WHERE a > 1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex b1b0dd9f5f933b97
+@4a1cf70d6e5bdfa8 sql 92 top:131
+SELECT a, b FROM collate_test3 EXCEPT SELECT a, b FROM collate_test3 WHERE a < 2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex a171545e90699393
+@0dc965021fefc2e3 sql 83 top:132
+SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex d6ec76b6519d0e0c
+@dd665d4fbfae09f6 sql 72 top:133
+SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test3;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex bab5c1440c18b56b
+@6cd57b2e389b89f7 sql 79 top:134
+SELECT a, b FROM collate_test1 UNION SELECT a, b FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex b97c3392bb643139
+@691074d4604fb823 sql 91 top:135
+SELECT a, b COLLATE "C" FROM collate_test1 UNION SELECT a, b FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex bb2d94a8688c9f1c
+@6c8a6a776d6a6fa5 sql 83 top:136
+SELECT a, b FROM collate_test1 INTERSECT SELECT a, b FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 6b554b5d961dbc3b
+@abe318d93c43ec1b sql 80 top:137
+SELECT a, b FROM collate_test1 EXCEPT SELECT a, b FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex 1ba455668b315d1f
+@0bbd9c31f3912c96 sql 95 top:138
+CREATE TABLE test_u AS SELECT a, b FROM collate_test1 UNION ALL SELECT a, b FROM collate_test3;
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|94
+~lex 15289063588226e8
+@161164bc5066a755 sql 33 top:139
+select x < y from collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 00f9f76daa8dc7d9
+@2a73a3ed5d044dd1 sql 34 top:140
+select x || y from collate_test10;
+=ok
+~by pg
+~stmts SELECT|0|33
+~lex b2888df0ea35a822
+@53406afc48c1feb6 sql 48 top:141
+select x, y from collate_test10 order by x || y;
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 9a4309a6fafd5db4
+@4aa3f170b41c039e sql 189 top:142
+WITH RECURSIVE foo(x) AS
+   (SELECT x FROM (VALUES('a' COLLATE "en-x-icu"),('b')) t(x)
+   UNION ALL
+   SELECT (x || 'c') COLLATE "de-x-icu" FROM foo WHERE length(x) < 10)
+SELECT * FROM foo;
+=ok
+~by pg
+~stmts SELECT|0|188
+~lex 30c0ff5104dc31f7
+@66f9002587076bfc sql 38 top:143
+SELECT CAST('42' AS text COLLATE "C");
+=err 42601 26 syntax error at or near "COLLATE"
+~by pg
+~lex cf9edb4001bf432b
+~src scanner_yyerror
+@b60ecff12a814013 sql 59 top:144
+SELECT a, CAST(b AS varchar) FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 01c9419860d6c3a0
+@7378d4da8c292b1c sql 59 top:145
+SELECT a, CAST(b AS varchar) FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 384db655e8af3355
+@32b641f2987f28f7 sql 59 top:146
+SELECT a, CAST(b AS varchar) FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 0d29220b64b39f23
+@0b122f739f7586a2 sql 91 top:147
+CREATE FUNCTION mylt (text, text) RETURNS boolean LANGUAGE sql
+    AS $$ select $1 < $2 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|90
+~lex 0b2b856bed1aa42f
+@5fc412f6b2b08a6a sql 16 nested:148
+ select $1 < $2 
+=ok
+~by pg
+~stmts SELECT|1|16
+~lex 2e3761731336c8f1
+@7f3f98f3d366a915 sql 109 top:149
+CREATE FUNCTION mylt_noninline (text, text) RETURNS boolean LANGUAGE sql
+    AS $$ select $1 < $2 limit 1 $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|108
+~lex 83297369cafc196c
+@e325fa1e0624937c sql 24 nested:150
+ select $1 < $2 limit 1 
+=ok
+~by pg
+~stmts SELECT|1|24
+~lex 4deb746e815fdcdb
+@fe8357e777e2e157 sql 114 top:151
+CREATE FUNCTION mylt_plpgsql (text, text) RETURNS boolean LANGUAGE plpgsql
+    AS $$ begin return $1 < $2; end $$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|113
+~lex 50531dbf814b3b70
+@d9bf5002d2bccdd5 expr 7 nested:152
+$1 < $2
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex a8feb44f2b04dd16
+@894292ac93969fec sql 172 top:153
+SELECT a.b AS a, b.b AS b, a.b < b.b AS lt,
+       mylt(a.b, b.b), mylt_noninline(a.b, b.b), mylt_plpgsql(a.b, b.b)
+FROM collate_test1 a, collate_test1 b
+ORDER BY a.b, b.b;
+=ok
+~by pg
+~stmts SELECT|0|171
+~lex cef07dbb6ab4f3c3
+@907bd910c58d9554 sql 227 top:158
+SELECT a.b AS a, b.b AS b, a.b < b.b COLLATE "C" AS lt,
+       mylt(a.b, b.b COLLATE "C"), mylt_noninline(a.b, b.b COLLATE "C"),
+       mylt_plpgsql(a.b, b.b COLLATE "C")
+FROM collate_test1 a, collate_test1 b
+ORDER BY a.b, b.b;
+=ok
+~by pg
+~stmts SELECT|0|226
+~lex 2d5631f541714472
+@f7b4122f8444ed95 sql 149 top:163
+CREATE FUNCTION mylt2 (x text, y text) RETURNS boolean LANGUAGE plpgsql AS $$
+declare
+  xx text := x;
+  yy text := y;
+begin
+  return xx < yy;
+end
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|148
+~lex bd8648b24738bece
+@5e725737776fe399 expr 1 nested:165
+x
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 4e1ea895e2c06f12
+@e682653fb7a4bdd1 expr 1 nested:167
+y
+=ok
+~by pg
+~stmts SELECT|0|1
+~lex 02af900543e3c2a5
+@2d910779677e81ec expr 7 nested:168
+xx < yy
+=ok
+~by pg
+~stmts SELECT|0|7
+~lex d070457c1cfc1b2d
+@3cc7d3d5917deb1a sql 81 top:169
+SELECT mylt2('a', 'B' collate "en-x-icu") as t, mylt2('a', 'B' collate "C") as f;
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex c24940a23705bf34
+@6abf547919e24e56 sql 178 top:180
+CREATE OR REPLACE FUNCTION
+  mylt2 (x text, y text) RETURNS boolean LANGUAGE plpgsql AS $$
+declare
+  xx text COLLATE "POSIX" := x;
+  yy text := y;
+begin
+  return xx < yy;
+end
+$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|177
+~lex 70c164ed1f0b4c1a
+@f77fd89310e0bd38 sql 28 top:186
+SELECT mylt2('a', 'B') as f;
+=ok
+~by pg
+~stmts SELECT|0|27
+~lex 0af19f91e91c834d
+@d516544bdfb0163c sql 43 top:192
+SELECT mylt2('a', 'B' collate "C") as fail;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex f3ab8595786f6cb0
+@9816f4aae380b17a sql 44 top:198
+SELECT mylt2('a', 'B' collate "POSIX") as f;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex 81d5ac8310819c97
+@c020be1cf3c7d64a sql 85 top:204
+SELECT * FROM unnest((SELECT array_agg(b ORDER BY b) FROM collate_test1)) ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex bfba750ebb4bab53
+@871523d5d5dc76e5 sql 85 top:205
+SELECT * FROM unnest((SELECT array_agg(b ORDER BY b) FROM collate_test2)) ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 1fad3df0fcb6158b
+@ed742bb822d75feb sql 85 top:206
+SELECT * FROM unnest((SELECT array_agg(b ORDER BY b) FROM collate_test3)) ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 38bebc4e343e38e0
+@7b2932f7b70b61d1 sql 84 top:207
+CREATE FUNCTION dup (anyelement) RETURNS anyelement
+    AS 'select $1' LANGUAGE sql;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|83
+~lex 0d3f08ead01be287
+@b10a4504bdc9bf78 sql 9 nested:208
+select $1
+=ok
+~by pg
+~stmts SELECT|0|9
+~lex 75cece29c310e301
+@e6882a6f25f72bb2 sql 47 top:209
+SELECT a, dup(b) FROM collate_test1 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex 252b2ce8146a509b
+@3fd8a7d799d3dc9a sql 47 top:211
+SELECT a, dup(b) FROM collate_test2 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex e787d5e850208edc
+@b02dc72847393693 sql 47 top:213
+SELECT a, dup(b) FROM collate_test3 ORDER BY 2;
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex dfd4f887a59b8a60
+@4c3736b3936531b4 sql 53 top:215
+CREATE INDEX collate_test1_idx1 ON collate_test1 (b);
+=ok
+~by pg
+~stmts CREATE INDEX|0|52
+~lex 84befbd7bb449192
+@53feea5132b8fbb6 sql 65 top:216
+CREATE INDEX collate_test1_idx2 ON collate_test1 (b COLLATE "C");
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex 53438b69e83e0768
+@f7f54afd50f6b82c sql 67 top:217
+CREATE INDEX collate_test1_idx3 ON collate_test1 ((b COLLATE "C"));
+=ok
+~by pg
+~stmts CREATE INDEX|0|66
+~lex dae952a71cdf41ab
+@abd95541df8454a7 sql 80 top:218
+CREATE INDEX collate_test1_idx4 ON collate_test1 (((b||'foo') COLLATE "POSIX"));
+=ok
+~by pg
+~stmts CREATE INDEX|0|79
+~lex a20187ba9e61363e
+@09f1e33d1a5c2775 sql 65 top:219
+CREATE INDEX collate_test1_idx5 ON collate_test1 (a COLLATE "C");
+=ok
+~by pg
+~stmts CREATE INDEX|0|64
+~lex d597d6ce942fc000
+@d10403d18cbf81ca sql 67 top:220
+CREATE INDEX collate_test1_idx6 ON collate_test1 ((a COLLATE "C"));
+=ok
+~by pg
+~stmts CREATE INDEX|0|66
+~lex c8da7be5c297b3b8
+@9dbd0a780f7a0233 sql 102 top:221
+SELECT relname, pg_get_indexdef(oid) FROM pg_class WHERE relname LIKE 'collate_test%_idx%' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 14a2e8d1eeeadfa8
+@ad141ed80ccc1178 sql 68 top:223
+explain (costs off)
+select * from collate_test1 where b ilike 'abc';
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 824d13ad4977d0c0
+@a842747e4eee0748 sql 48 top:224
+select * from collate_test1 where b ilike 'abc';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 5583b9a18bbc72b0
+@9efd75cd9a2d8d34 sql 68 top:225
+explain (costs off)
+select * from collate_test1 where b ilike 'ABC';
+=ok
+~by pg
+~stmts EXPLAIN|0|67
+~lex 861b840265eee239
+@0057d3288afbdf99 sql 48 top:226
+select * from collate_test1 where b ilike 'ABC';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex b1c745f9c533c828
+@1634a686b7c13b68 sql 30 top:228
+CREATE ROLE regress_test_role;
+=ok
+~by pg
+~stmts CREATE ROLE|0|29
+~lex 73d165c1adb4de48
+@8bad258a519d0875 sql 26 top:229
+CREATE SCHEMA test_schema;
+=ok
+~by pg
+~stmts CREATE SCHEMA|0|25
+~lex a9574b3284aa41b2
+@5e3c7c78f74e0919 sql 35 top:230
+SET client_min_messages TO WARNING;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 5e877ee968a506c0
+@04e3818194f675f8 sql 36 top:231
+SET icu_validation_level = disabled;
+=ok
+~by pg
+~stmts SET|0|35
+~lex d0dc200ed23a1672
+@73867889b1e5bb85 sql 243 top:232
+do $$
+BEGIN
+  EXECUTE 'CREATE COLLATION test0 (provider = icu, locale = ' ||
+          quote_literal((SELECT CASE WHEN datlocprovider='i' THEN datlocale ELSE datcollate END FROM pg_database WHERE datname = current_database())) || ');';
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|242
+~lex 1821d7de73d4ae18
+@e7c92ead9250d5db expr 212 nested:233
+'CREATE COLLATION test0 (provider = icu, locale = ' ||
+          quote_literal((SELECT CASE WHEN datlocprovider='i' THEN datlocale ELSE datcollate END FROM pg_database WHERE datname = current_database())) || ');'
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex 826bd0cfe99e5514
+@6f1e0a86bec7bcde sql 54 nested:235
+CREATE COLLATION test0 (provider = icu, locale = 'C');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|53
+~lex c68c4ac42dd22e34
+@ffd52855957e7416 sql 32 top:236
+CREATE COLLATION test0 FROM "C";
+=ok
+~by pg
+~stmts CREATE COLLATION|0|31
+~lex 757c11f5bc0f026d
+@b7980648e7e6d9f0 sql 243 top:237
+do $$
+BEGIN
+  EXECUTE 'CREATE COLLATION test1 (provider = icu, locale = ' ||
+          quote_literal((SELECT CASE WHEN datlocprovider='i' THEN datlocale ELSE datcollate END FROM pg_database WHERE datname = current_database())) || ');';
+END
+$$;
+=ok
+~by pg
+~stmts DO|0|242
+~lex f316084793762098
+@98d7b1c9b6961da7 expr 212 nested:238
+'CREATE COLLATION test1 (provider = icu, locale = ' ||
+          quote_literal((SELECT CASE WHEN datlocprovider='i' THEN datlocale ELSE datcollate END FROM pg_database WHERE datname = current_database())) || ');'
+=ok
+~by pg
+~stmts SELECT|0|212
+~lex b1b99bca428702b4
+@c9c15098e7c59cb9 sql 54 nested:240
+CREATE COLLATION test1 (provider = icu, locale = 'C');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|53
+~lex cdc8abca053a9472
+@ca0ea4ab1744b9e7 sql 27 top:241
+RESET icu_validation_level;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex e7b69f2f4e8f583c
+@0b1889e5b0e88224 sql 67 top:243
+CREATE COLLATION test3 (provider = icu, lc_collate = 'en_US.utf8');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|66
+~lex 6be9b20f0bb9236d
+@0d94022f0c80bdbd sql 33 top:244
+SET icu_validation_level = ERROR;
+=ok
+~by pg
+~stmts SET|0|32
+~lex bf656986f1e4f3f7
+@687691575b7b114f sql 69 top:245
+CREATE COLLATION testx (provider = icu, locale = 'nonsense-nowhere');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|68
+~lex 7d2e05f41ca7e225
+@3298fd94ea48f288 sql 86 top:246
+CREATE COLLATION testx (provider = icu, locale = '@colStrength=primary;nonsense=yes');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|85
+~lex 54c4ffd1d05cc830
+@9770750e11b066d1 sql 21 top:249
+DROP COLLATION testx;
+=ok
+~by pg
+~stmts DROP COLLATION|0|20
+~lex 7653654e4fe2dacd
+@066dfffe51815578 sql 37 top:252
+CREATE COLLATION test4 FROM nonsense;
+=ok
+~by pg
+~stmts CREATE COLLATION|0|36
+~lex 8f64001d50d9d0eb
+@9b9b5b99a510751e sql 34 top:253
+CREATE COLLATION test5 FROM test0;
+=ok
+~by pg
+~stmts CREATE COLLATION|0|33
+~lex 1edc3c5d418b99b3
+@b68dc2a124de3c79 sql 73 top:254
+SELECT collname FROM pg_collation WHERE collname LIKE 'test%' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex c393300e1a220871
+@63f068dad467e66b sql 39 top:255
+ALTER COLLATION test1 RENAME TO test11;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|38
+~lex d6bb645cda0d4a46
+@0f08ac377bd04b06 sql 39 top:256
+ALTER COLLATION test0 RENAME TO test11;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|38
+~lex 6d94e05c108ccfa5
+@62c6979e9114d856 sql 39 top:257
+ALTER COLLATION test1 RENAME TO test22;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|38
+~lex 429adbe850882140
+@99a1285e53273bb6 sql 50 top:258
+ALTER COLLATION test11 OWNER TO regress_test_role;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|49
+~lex 9c64656aa75d7687
+@674353031ed06361 sql 41 top:259
+ALTER COLLATION test11 OWNER TO nonsense;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|40
+~lex 1781cb80f9fd09e4
+@964849af4124cdea sql 46 top:260
+ALTER COLLATION test11 SET SCHEMA test_schema;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|45
+~lex ca2b4c00730403a2
+@f958b2118d465f92 sql 43 top:261
+COMMENT ON COLLATION test0 IS 'US English';
+=ok
+~by pg
+~stmts COMMENT|0|42
+~lex 717176ee2f22a6a7
+@d615707105c67134 sql 201 top:262
+SELECT collname, nspname, obj_description(pg_collation.oid, 'pg_collation')
+    FROM pg_collation JOIN pg_namespace ON (collnamespace = pg_namespace.oid)
+    WHERE collname LIKE 'test%'
+    ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|200
+~lex 42dd8c31870e1a8b
+@dca4ee7810b0b1cf sql 48 top:263
+DROP COLLATION test0, test_schema.test11, test5;
+=ok
+~by pg
+~stmts DROP COLLATION|0|47
+~lex ce1f72c1f53aaecb
+@00186351f2316ff1 sql 21 top:264
+DROP COLLATION test0;
+=ok
+~by pg
+~stmts DROP COLLATION|0|20
+~lex 1bdd8e2fa3ca95b0
+@a718fb5e44fede74 sql 31 top:265
+DROP COLLATION IF EXISTS test0;
+=ok
+~by pg
+~stmts DROP COLLATION|0|30
+~lex e36a6c749ccd3695
+@3eb78550308df2be sql 62 top:266
+SELECT collname FROM pg_collation WHERE collname LIKE 'test%';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex dd5138c01c3d1439
+@2e969a186a60b0fe sql 24 top:267
+DROP SCHEMA test_schema;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|23
+~lex 3945a4b0787d6c95
+@98f534b99f2e00f3 sql 28 top:268
+DROP ROLE regress_test_role;
+=ok
+~by pg
+~stmts DROP ROLE|0|27
+~lex 30783ee6cb80baae
+@a907c614d0f31ff7 sql 43 top:269
+ALTER COLLATION "en-x-icu" REFRESH VERSION;
+=ok
+~by pg
+~stmts ALTER COLLATION|0|42
+~lex 27dc65a06b470814
+@7930eb4bce2d53bb sql 54 top:271
+ALTER DATABASE "regression" REFRESH COLLATION VERSION;
+=ok
+~by pg
+~stmts ALTER DATABASE|0|53
+~lex 887b727a2941a13b
+@099e17b03963008b sql 61 top:273
+CREATE TABLE collate_dep_test1 (a int, b text COLLATE test0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|60
+~lex c8da4e7e1de078a0
+@0d7dc16d5d9663b5 sql 53 top:274
+CREATE DOMAIN collate_dep_dom1 AS text COLLATE test0;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|52
+~lex b16594cf6f755061
+@9ee5b4f1f5b6b2db sql 63 top:275
+CREATE TYPE collate_dep_test2 AS (x int, y text COLLATE test0);
+=ok
+~by pg
+~stmts CREATE TYPE|0|62
+~lex d2a3eb663ee3608a
+@dac704f42e79cce4 sql 72 top:276
+CREATE VIEW collate_dep_test3 AS SELECT text 'foo' COLLATE test0 AS foo;
+=ok
+~by pg
+~stmts CREATE VIEW|0|71
+~lex 4dd3894a5cd4d8cd
+@169e354b934b39b6 sql 48 top:277
+CREATE TABLE collate_dep_test4t (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|47
+~lex b26cf679049660fa
+@6ed0f00a7f2b5250 sql 72 top:278
+CREATE INDEX collate_dep_test4i ON collate_dep_test4t (b COLLATE test0);
+=ok
+~by pg
+~stmts CREATE INDEX|0|71
+~lex 11050753e45a93de
+@f9e249083ff951dd sql 30 top:279
+DROP COLLATION test0 RESTRICT;
+=ok
+~by pg
+~stmts DROP COLLATION|0|29
+~lex 39b12bed3b0df257
+@9de5ba4dae5758f6 sql 29 top:280
+DROP COLLATION test0 CASCADE;
+=ok
+~by pg
+~stmts DROP COLLATION|0|28
+~lex 599278b9f6d8b080
+@92d7d7bc197e6ce1 sql 322 top:281
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(collate_dep_test1)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|321
+~lex 1de9f6e3322d5410
+@37ed1ba9e4bcd3c2 sql 532 top:282
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '189451';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 9af4e9ad4a8c3e53
+@56dff256c99ab3d6 sql 634 top:283
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '189451' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex cedcdc85614df401
+@b887b76508ef6ce1 sql 306 top:284
+/* Get foreign key constraints for this table */
+SELECT true as sametable, conname,
+  pg_catalog.pg_get_constraintdef(r.oid, true) as condef,
+  conrelid::pg_catalog.regclass AS ontable
+FROM pg_catalog.pg_constraint r
+WHERE r.conrelid = '189451' AND r.contype = 'f'
+     AND conparentid = 0
+ORDER BY conname
+=ok
+~by pg
+~stmts SELECT|49|306
+~lex 4fd543f61bec237a
+@a63714309b6d5aeb sql 403 top:285
+/* Get foreign keys referencing this table */
+SELECT conname, conrelid::pg_catalog.regclass AS ontable,
+       pg_catalog.pg_get_constraintdef(oid, true) AS condef
+  FROM pg_catalog.pg_constraint c
+ WHERE confrelid IN (SELECT pg_catalog.pg_partition_ancestors('189451')
+                     UNION ALL VALUES ('189451'::pg_catalog.regclass))
+       AND contype = 'f' AND conparentid = 0
+ORDER BY conname;
+=ok
+~by pg
+~stmts SELECT|46|402
+~lex dcc9a3e08a524f88
+@c6c1d1d664d57fb9 sql 580 top:286
+/* Get row-level policies for this table */
+SELECT pol.polname, pol.polpermissive,
+  CASE WHEN pol.polroles = '{0}' THEN NULL ELSE pg_catalog.array_to_string(array(select rolname from pg_catalog.pg_roles where oid = any (pol.polroles) order by 1),',') END,
+  pg_catalog.pg_get_expr(pol.polqual, pol.polrelid),
+  pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid),
+  CASE pol.polcmd
+    WHEN 'r' THEN 'SELECT'
+    WHEN 'a' THEN 'INSERT'
+    WHEN 'w' THEN 'UPDATE'
+    WHEN 'd' THEN 'DELETE'
+    END AS cmd
+FROM pg_catalog.pg_policy pol
+WHERE pol.polrelid = '189451' ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|44|579
+~lex 4d0770d84a48101f
+@19e83979a363382f sql 429 top:287
+/* Get extended statistics for this table */
+SELECT oid, stxrelid::pg_catalog.regclass, stxnamespace::pg_catalog.regnamespace::pg_catalog.text AS nsp, stxname,
+pg_catalog.pg_get_statisticsobjdef_columns(oid) AS columns,
+  'd' = any(stxkind) AS ndist_enabled,
+  'f' = any(stxkind) AS deps_enabled,
+  'm' = any(stxkind) AS mcv_enabled,
+stxstattarget
+FROM pg_catalog.pg_statistic_ext
+WHERE stxrelid = '189451'
+ORDER BY nsp, stxname;
+=ok
+~by pg
+~stmts SELECT|45|428
+~lex 822e7b3ac9b43ddc
+@b02ec1fd6d76da48 sql 1293 top:288
+/* Get publications that publish this table */
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_namespace pn ON p.oid = pn.pnpubid
+     JOIN pg_catalog.pg_class pc ON pc.relnamespace = pn.pnnspid
+WHERE pc.oid ='189451' and pg_catalog.pg_relation_is_publishable('189451')
+UNION
+SELECT pubname
+     , pg_catalog.pg_get_expr(pr.prqual, c.oid)
+     , (CASE WHEN pr.prattrs IS NOT NULL THEN
+         (SELECT pg_catalog.string_agg(attname, ', ')
+           FROM pg_catalog.generate_series(0, pg_catalog.array_upper(pr.prattrs::pg_catalog.int2[], 1)) s,
+                pg_catalog.pg_attribute
+          WHERE attrelid = pr.prrelid AND attnum = prattrs[s])
+        ELSE NULL END) FROM pg_catalog.pg_publication p
+     JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+     JOIN pg_catalog.pg_class c ON c.oid = pr.prrelid
+WHERE pr.prrelid = '189451'
+ AND NOT pr.prexcept
+UNION
+SELECT pubname
+     , NULL
+     , NULL
+FROM pg_catalog.pg_publication p
+WHERE p.puballtables AND pg_catalog.pg_relation_is_publishable('189451')
+     AND NOT EXISTS (
+     SELECT 1
+     FROM pg_catalog.pg_publication_rel pr
+     WHERE pr.prpubid = p.oid AND
+     (pr.prrelid = '189451' OR pr.prrelid = pg_catalog.pg_partition_root('189451')))
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|1292
+~lex 812f8833c264a44a
+@64983e0c7cdfc5f4 sql 267 top:289
+/* Get publications that exclude this table */
+SELECT pubname
+FROM pg_catalog.pg_publication p
+JOIN pg_catalog.pg_publication_rel pr ON p.oid = pr.prpubid
+WHERE (pr.prrelid = '189451' OR pr.prrelid = pg_catalog.pg_partition_root('189451'))
+AND pr.prexcept
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|47|266
+~lex 4fe1310275dd39fe
+@f9ea54c97a2141b2 sql 237 top:290
+/* Get inheritance parent tables */
+SELECT c.oid::pg_catalog.regclass
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhparent AND i.inhrelid = '189451'
+  AND c.relkind != 'p' AND c.relkind != 'I'
+ORDER BY inhseqno;
+=ok
+~by pg
+~stmts SELECT|36|236
+~lex cc6fbcdaf6ce247f
+@453b1cbe6d5fbaee sql 350 top:291
+/* Get child tables */
+SELECT c.oid::pg_catalog.regclass, c.relkind, inhdetachpending, pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+FROM pg_catalog.pg_class c, pg_catalog.pg_inherits i
+WHERE c.oid = i.inhrelid AND i.inhparent = '189451'
+ORDER BY pg_catalog.pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT', c.oid::pg_catalog.regclass::pg_catalog.text;
+=ok
+~by pg
+~stmts SELECT|23|349
+~lex c6f120a06b2636ae
+@b87f65279da89e36 sql 322 top:292
+/* Get matching relations to describe */
+SELECT c.oid,
+  n.nspname,
+  c.relname
+FROM pg_catalog.pg_class c
+     LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relname OPERATOR(pg_catalog.~) '^(collate_dep_test2)$' COLLATE pg_catalog.default
+  AND pg_catalog.pg_table_is_visible(c.oid)
+ORDER BY 2, 3;
+=ok
+~by pg
+~stmts SELECT|41|321
+~lex e94d51fa8492a189
+@d9a1481734f71c2c sql 532 top:293
+/* Get general information about one relation */
+SELECT c.relchecks, c.relkind, c.relhasindex, c.relhasrules, c.relhastriggers, c.relrowsecurity, c.relforcerowsecurity, false AS relhasoids, c.relispartition, '', c.reltablespace, CASE WHEN c.reloftype = 0 THEN '' ELSE c.reloftype::pg_catalog.regtype::pg_catalog.text END, c.relpersistence, c.relreplident, am.amname
+FROM pg_catalog.pg_class c
+ LEFT JOIN pg_catalog.pg_class tc ON (c.reltoastrelid = tc.oid)
+LEFT JOIN pg_catalog.pg_am am ON (c.relam = am.oid)
+WHERE c.oid = '189471';
+=ok
+~by pg
+~stmts SELECT|49|531
+~lex 2105433afbf39532
+@e235cce18579cf8e sql 634 top:294
+/* Get per-column information for one relation */
+SELECT a.attname,
+  pg_catalog.format_type(a.atttypid, a.atttypmod),
+  (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid, true)
+   FROM pg_catalog.pg_attrdef d
+   WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef),
+  a.attnotnull,
+  (SELECT c.collname FROM pg_catalog.pg_collation c, pg_catalog.pg_type t
+   WHERE c.oid = a.attcollation AND t.oid = a.atttypid AND a.attcollation <> t.typcollation) AS attcollation,
+  a.attidentity,
+  a.attgenerated
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = '189471' AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum;
+=ok
+~by pg
+~stmts SELECT|50|633
+~lex e6cdc67423bb668f
+@24a9abc11665982f sql 49 top:295
+DROP TABLE collate_dep_test1, collate_dep_test4t;
+=ok
+~by pg
+~stmts DROP TABLE|0|48
+~lex bf765aaa3e50b29f
+@2744445caed9d4d7 sql 28 top:296
+DROP TYPE collate_dep_test2;
+=ok
+~by pg
+~stmts DROP TYPE|0|27
+~lex 07dd06fca036af94
+@9a0e6cca16bb6f35 sql 62 top:297
+create type textrange_c as range(subtype=text, collation="C");
+=ok
+~by pg
+~stmts CREATE TYPE|0|61
+~lex 3055fb026e48ec0c
+@c40c77420f8d7bde sql 73 top:298
+create type textrange_en_us as range(subtype=text, collation="en-x-icu");
+=ok
+~by pg
+~stmts CREATE TYPE|0|72
+~lex 2b0605821f1d7d9d
+@5726c1eae03d5ba0 sql 41 top:299
+select textrange_c('A','Z') @> 'b'::text;
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 369af1d047e06bd9
+@2e72009c74af7d2c sql 45 top:300
+select textrange_en_us('A','Z') @> 'b'::text;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex e3dc267c263f5061
+@b83f64cc06892991 sql 22 top:301
+drop type textrange_c;
+=ok
+~by pg
+~stmts DROP TYPE|0|21
+~lex 7b1bcc910cdf878d
+@dae32f9b6b8c61b1 sql 26 top:302
+drop type textrange_en_us;
+=ok
+~by pg
+~stmts DROP TYPE|0|25
+~lex cddcbd2114e7f539
+@5ce8d63bbeb41189 sql 57 top:303
+SELECT * FROM collate_test2 ORDER BY b COLLATE UCS_BASIC;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 59a0138b60736f21
+@aa0ab06be0e59a05 sql 55 top:304
+SELECT * FROM collate_test2 ORDER BY b COLLATE UNICODE;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 2c9b4f1094c9a08c
+@805601fcaf1dfb19 sql 32 top:305
+SET client_min_messages=WARNING;
+=ok
+~by pg
+~stmts SET|0|31
+~lex 30997e2d68471297
+@4f1d9ecd3fa980f0 sql 108 top:306
+CREATE COLLATION testcoll_ignore_accents (provider = icu, locale = '@colStrength=primary;colCaseLevel=yes');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|107
+~lex eca51bcf26f778a6
+@725614fcd68bc680 sql 90 top:308
+SELECT 'aaá' > 'AAA' COLLATE "und-x-icu", 'aaá' < 'AAA' COLLATE testcoll_ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex febb877a1b22c280
+@762c8a58770fac15 sql 83 top:310
+CREATE COLLATION testcoll_backwards (provider = icu, locale = '@colBackwards=yes');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|82
+~lex 54be0482b7121645
+@1c0a8a0d069f5c6e sql 91 top:312
+SELECT 'coté' < 'côte' COLLATE "und-x-icu", 'coté' > 'côte' COLLATE testcoll_backwards;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex aa90e7e773cae06e
+@ef2291c1dea959c0 sql 87 top:313
+CREATE COLLATION testcoll_lower_first (provider = icu, locale = '@colCaseFirst=lower');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|86
+~lex 6bc7f3c51bd743bb
+@637e76abab5e3afe sql 87 top:314
+CREATE COLLATION testcoll_upper_first (provider = icu, locale = '@colCaseFirst=upper');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|86
+~lex 7e82298edd59735f
+@69502a906077a691 sql 94 top:315
+SELECT 'aaa' < 'AAA' COLLATE testcoll_lower_first, 'aaa' > 'AAA' COLLATE testcoll_upper_first;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex 04881a9a4cb579f5
+@e8eda53baaffd4ac sql 85 top:316
+CREATE COLLATION testcoll_shifted (provider = icu, locale = '@colAlternate=shifted');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|84
+~lex 3eaadce4161b1874
+@b6a976425a808d4d sql 95 top:317
+SELECT 'de-luge' < 'deanza' COLLATE "und-x-icu", 'de-luge' > 'deanza' COLLATE testcoll_shifted;
+=ok
+~by pg
+~stmts SELECT|0|94
+~lex d6a1d3b7e8e44a73
+@1645e64d140d8e14 sql 79 top:319
+CREATE COLLATION testcoll_numeric (provider = icu, locale = '@colNumeric=yes');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|78
+~lex d256a28a5b1412d1
+@fdb72d1968c0a483 sql 87 top:321
+SELECT 'A-21' > 'A-123' COLLATE "und-x-icu", 'A-21' < 'A-123' COLLATE testcoll_numeric;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex b40f9933d5f3e05e
+@11d76485ea432092 sql 80 top:322
+CREATE COLLATION testcoll_error1 (provider = icu, locale = '@colNumeric=lower');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|79
+~lex 15129a8d56b16da8
+@23e150bb738ffd86 sql 91 top:323
+CREATE COLLATION testcoll_de_phonebook (provider = icu, locale = 'de@collation=phonebook');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|90
+~lex 4de065a72643b3a8
+@03d4111341a0db4d sql 99 top:324
+SELECT 'Goldmann' < 'Götz' COLLATE "de-x-icu", 'Goldmann' > 'Götz' COLLATE testcoll_de_phonebook;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex bce41ffc76befc16
+@3f01063de294afb5 sql 81 top:325
+CREATE COLLATION testcoll_rules1 (provider = icu, locale = '', rules = '&a < g');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|80
+~lex 8b91a8f7a780fe73
+@6853398da945dfdb sql 28 top:326
+CREATE TABLE test7 (a text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|27
+~lex 64131ef44969158f
+@8a929c22d91930aa sql 95 top:327
+INSERT INTO test7 VALUES ('Abernathy'), ('apple'), ('bird'), ('Boston'), ('Graham'), ('green');
+=ok
+~by pg
+~stmts INSERT|0|94
+~lex b8d69cc18d4bc84e
+@01c511b8824200d4 sql 50 top:328
+SELECT * FROM test7 ORDER BY a COLLATE "en-x-icu";
+=ok
+~by pg
+~stmts SELECT|0|49
+~lex 5924a2d3ea707984
+@2239d08ce809573c sql 55 top:329
+SELECT * FROM test7 ORDER BY a COLLATE testcoll_rules1;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 7357dd02e1cf00d9
+@775a24c59af22a8a sql 17 top:330
+DROP TABLE test7;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 5bc4c70eae34e151
+@b5a882382127e13f sql 84 top:331
+CREATE COLLATION testcoll_rulesx (provider = icu, locale = '', rules = '!!wrong!!');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|83
+~lex e00d5fbff2a269be
+@a836e29494b3fe72 sql 114 top:332
+CREATE COLLATION strength_in_rule (provider = icu, locale = 'und', deterministic = false, rules = '[strength 1]');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|113
+~lex e1f44ac5d315d9ed
+@f553f8aff1102263 sql 43 top:333
+SELECT 'a' = 'à' COLLATE strength_in_rule;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 8f6428f0fd7ffe72
+@dbba31d308a5f81a sql 79 top:334
+CREATE COLLATION ctest_det (provider = icu, locale = '', deterministic = true);
+=ok
+~by pg
+~stmts CREATE COLLATION|0|78
+~lex 84f606f456d57a5c
+@d5051da73745901a sql 83 top:335
+CREATE COLLATION ctest_nondet (provider = icu, locale = '', deterministic = false);
+=ok
+~by pg
+~stmts CREATE COLLATION|0|82
+~lex 26c9c38ddb3d815c
+@139afe9ece3886f1 sql 42 top:336
+SELECT 'abc' LIKE 'abc' COLLATE ctest_det;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 65003e4d5283c8d7
+@c59a2597cc9c351e sql 43 top:337
+SELECT 'abc' LIKE 'a\bc' COLLATE ctest_det;
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex 14213cad0e5f8918
+@b45e9415b2f10baf sql 45 top:338
+SELECT 'abc' LIKE 'abc' COLLATE ctest_nondet;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex f49ec02c1fb3b4a7
+@1bea10e53cb37ce1 sql 46 top:339
+SELECT 'abc' LIKE 'a\bc' COLLATE ctest_nondet;
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 4dc783192447b1ad
+@a9157b218ae74d98 sql 35 top:340
+CREATE TABLE test6 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex f81b5bf7ee925557
+@0fe7f724f1e2a6a7 sql 44 top:341
+INSERT INTO test6 VALUES (1, U&'zy\00E4bc');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 3c15c2221831dfa7 84cfc0f51a3341ab
+@6fab5a05650d4120 sql 49 top:342
+INSERT INTO test6 VALUES (2, U&'zy\0061\0308bc');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex f6d423d39dc8fd70 a7153a16afaf15ec
+@edfbaa128e409c60 sql 20 top:343
+SELECT * FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex d83d4f83b7b5a280
+@c861defc8efc64d1 sql 57 top:344
+SELECT * FROM test6 WHERE b = 'zyäbc' COLLATE ctest_det;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7fadb6173c0c2fae
+@2849bbe86bbf5e8c sql 60 top:345
+SELECT * FROM test6 WHERE b = 'zyäbc' COLLATE ctest_nondet;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 846266d48515b3bc
+@61b5fdf4a407e389 sql 52 top:346
+SELECT strpos(b COLLATE ctest_det, 'bc') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 399e03ed7c746cc0
+@dbafa69d4bf8ac4e sql 55 top:347
+SELECT strpos(b COLLATE ctest_nondet, 'bc') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 19507c5b2ef95dd7
+@b2eef63f897908f0 sql 64 top:348
+SELECT replace(b COLLATE ctest_det, U&'\00E4b', 'X') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 8d284bcd1e063924 ee338f435c6e224b
+@719e9d67c66d4795 sql 67 top:349
+SELECT replace(b COLLATE ctest_nondet, U&'\00E4b', 'X') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|66
+~lex 465c61b24e1d815d 88387a478dc4d92e
+@a96c66318f72ebcc sql 68 top:350
+SELECT a, split_part(b COLLATE ctest_det, U&'\00E4b', 2) FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|67
+~lex 9e62ebca2ceaca9c 2231f1cf090f8f2a
+@7b36f4f7db18668c sql 71 top:351
+SELECT a, split_part(b COLLATE ctest_nondet, U&'\00E4b', 2) FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|70
+~lex c809c1eeae87eab8 eba83c4775de2cb5
+@c8238d9bd3b4f59c sql 69 top:352
+SELECT a, split_part(b COLLATE ctest_det, U&'\00E4b', -1) FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex dfc5fd970ac56d73 163ab3449953502c
+@d1929509725e6a05 sql 72 top:353
+SELECT a, split_part(b COLLATE ctest_nondet, U&'\00E4b', -1) FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 7472f93f6ab82a39 d5aab62b6f257d9d
+@18e0f43ab4b29864 sql 70 top:354
+SELECT a, string_to_array(b COLLATE ctest_det, U&'\00E4b') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9d192465f1ea5d62 09eec258fab18efd
+@0c0a2bbb5ee1ae8e sql 73 top:355
+SELECT a, string_to_array(b COLLATE ctest_nondet, U&'\00E4b') FROM test6;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 9f7ee3e386f18b1c bf706708a5f6444a
+@a2357ec7da29e132 sql 60 top:356
+SELECT * FROM test6 WHERE b LIKE 'zyäbc' COLLATE ctest_det;
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3f215992bbe80536
+@fe06857aedbd2ede sql 63 top:357
+SELECT * FROM test6 WHERE b LIKE 'zyäbc' COLLATE ctest_nondet;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c48fca93de0aa3d8
+@de78e4617f622898 sql 38 top:358
+CREATE TABLE test6a (a int, b text[]);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 42b94306de1bdcbe
+@fed0608ce35f78f8 sql 50 top:359
+INSERT INTO test6a VALUES (1, ARRAY[U&'\00E4bc']);
+=ok
+~by pg
+~stmts INSERT|0|49
+~lex 76501e3f72cca79b 7a2adafe6969b70d
+@797f72d5ca431340 sql 55 top:360
+INSERT INTO test6a VALUES (2, ARRAY[U&'\0061\0308bc']);
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 5f39d6c4d270a0bc d02704d478649942
+@92fbb0b9485f29f4 sql 21 top:361
+SELECT * FROM test6a;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex c2a20b1d8bb84dd7
+@1e23acf096149282 sql 63 top:362
+SELECT * FROM test6a WHERE b = ARRAY['äbc'] COLLATE ctest_det;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c90f96d178eaa44a
+@a2cb455c3e8e6593 sql 66 top:363
+SELECT * FROM test6a WHERE b = ARRAY['äbc'] COLLATE ctest_nondet;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 0a0a40e07d0c4935
+@c791ba68bab90f09 sql 62 top:364
+CREATE COLLATION case_sensitive (provider = icu, locale = '');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|61
+~lex ab7db48bf1f98351
+@cb9474cb9a4100c4 sql 109 top:365
+CREATE COLLATION case_insensitive (provider = icu, locale = '@colStrength=secondary', deterministic = false);
+=ok
+~by pg
+~stmts CREATE COLLATION|0|108
+~lex d7d51e9ec1010677
+@09351ab9aa7fca62 sql 84 top:366
+SELECT 'abc' <= 'ABC' COLLATE case_sensitive, 'abc' >= 'ABC' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 15b099dd86e6a180
+@f4329628b4ae71a1 sql 88 top:367
+SELECT 'abc' <= 'ABC' COLLATE case_insensitive, 'abc' >= 'ABC' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex f0aaebe26d40bb88
+@f8ac89e632c29aa3 sql 52 top:368
+SELECT 'AB' LIKE 'ab' COLLATE case_insensitive AS t;
+=ok
+~by pg
+~stmts SELECT|0|51
+~lex 6327a3db8c8b3656
+@78de3b04364c145f sql 53 top:369
+SELECT 'AB' LIKE 'a\b' COLLATE case_insensitive AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 77ef2557d0f2fabc
+@dc47af694048880c sql 53 top:370
+SELECT 'AB' LIKE '\ab' COLLATE case_insensitive AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex b6049da1f83e38fb
+@ed673e4170ce8c16 sql 53 top:371
+SELECT 'AB' LIKE '\a%' COLLATE case_insensitive AS t;
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 8a78c5472ace1418
+@abb660fbbc239029 sql 54 top:372
+SELECT 'AB' LIKE '\a\%' COLLATE case_insensitive AS f;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex ab7194265e3035a9
+@10526808324eec08 sql 60 top:373
+SELECT array_sort('{a,B}'::text[] COLLATE case_insensitive);
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex e9f6c843892987a6
+@e38a7349e27fc1c6 sql 47 top:374
+SELECT array_sort('{a,B}'::text[] COLLATE "C");
+=ok
+~by pg
+~stmts SELECT|0|46
+~lex d233d38d476b22fa
+@dd04a2c0254ae130 sql 85 top:375
+SELECT replace('testX' COLLATE case_insensitive, 'x' COLLATE case_insensitive, 'er');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 340733475e37dfab
+@2f2026983290c7cb sql 99 top:376
+CREATE COLLATION lt_insensitive (provider = icu, locale = 'en-u-ks-level1', deterministic = false);
+=ok
+~by pg
+~stmts CREATE COLLATION|0|98
+~lex 0b2d93b388d804c8
+@d3f373382b0e9d0c sql 69 top:377
+SELECT 'aBcD' COLLATE lt_insensitive = 'AbCd' COLLATE lt_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 7bc613b3f02347c4
+@1186b93efbff1154 sql 75 top:378
+CREATE COLLATION lt_upperfirst (provider = icu, locale = 'und-u-kf-upper');
+=ok
+~by pg
+~stmts CREATE COLLATION|0|74
+~lex 64da9a3de5b876d2
+@732a5634dd34a01a sql 61 top:379
+SELECT 'Z' COLLATE lt_upperfirst < 'z' COLLATE lt_upperfirst;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 7fb810e1ab3a99bb
+@35339052ebed9a4f sql 53 top:380
+CREATE TABLE test1cs (x text COLLATE case_sensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex a2ce505fd9710f14
+@33d8455efa689c4d sql 53 top:381
+CREATE TABLE test2cs (x text COLLATE case_sensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex 084b434460309161
+@071fab267e5199e9 sql 53 top:382
+CREATE TABLE test3cs (x text COLLATE case_sensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex e547af8ff5ed8357
+@59f3373ea8d37a78 sql 53 top:383
+INSERT INTO test1cs VALUES ('abc'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 720a17ef8ecb0e6a
+@7267d32acb129c92 sql 44 top:384
+INSERT INTO test2cs VALUES ('ABC'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex a4e023f751fd10c0
+@7ae77a9ab65c0e05 sql 62 top:385
+INSERT INTO test3cs VALUES ('abc'), ('ABC'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex f7911338029ba3f4
+@3f00da6f564655ee sql 38 top:386
+SELECT x FROM test3cs WHERE x = 'abc';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex b5f5a53c477273fa
+@814826e600e9f9b2 sql 39 top:387
+SELECT x FROM test3cs WHERE x <> 'abc';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex ab52dd7dc0c1c8b3
+@5fdfa7ad6fc0e4a6 sql 40 top:388
+SELECT x FROM test3cs WHERE x LIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex eaa636c66a18ad20
+@b3d558ae280cda35 sql 41 top:389
+SELECT x FROM test3cs WHERE x ILIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex cdb9f8b6be960482
+@d57e01c61522cb9f sql 46 top:390
+SELECT x FROM test3cs WHERE x SIMILAR TO 'a%';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 96410b6f96492e9e
+@37457063753c323d sql 36 top:391
+SELECT x FROM test3cs WHERE x ~ 'a';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex cf3ac5c9bbb73f3b
+@da78849338526c83 sql 26 top:392
+SET enable_hashagg TO off;
+=ok
+~by pg
+~stmts SET|0|25
+~lex 05837fce7f5cb39f
+@dae441e103d16945 sql 61 top:393
+SELECT x FROM test1cs UNION SELECT x FROM test2cs ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 6b0b30ff3115fd79
+@7d392fa0c5e27753 sql 61 top:394
+SELECT x FROM test2cs UNION SELECT x FROM test1cs ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex a1e0d18accde8cbe
+@ba97eed27981f3a9 sql 54 top:395
+SELECT x FROM test1cs INTERSECT SELECT x FROM test2cs;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 7451734ec8dac7ee
+@293829c16fd221ed sql 54 top:396
+SELECT x FROM test2cs INTERSECT SELECT x FROM test1cs;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex f27036e829c02806
+@3ddbd50c614e801f sql 51 top:397
+SELECT x FROM test1cs EXCEPT SELECT x FROM test2cs;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex ad6bec897f9752b2
+@1dc6cfa442317d6e sql 51 top:398
+SELECT x FROM test2cs EXCEPT SELECT x FROM test1cs;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 997d16b635c2c064
+@07b658ab187bc342 sql 42 top:399
+SELECT DISTINCT x FROM test3cs ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 5490b618fd14761b
+@64c9960b135a5d49 sql 38 top:401
+SELECT count(DISTINCT x) FROM test3cs;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 7c3b002f5dba6fd9
+@eaee64e6ca032c93 sql 54 top:402
+SELECT x, count(*) FROM test3cs GROUP BY x ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex de994ec95c538aba
+@202f4c49996a797e sql 91 top:403
+SELECT x, row_number() OVER (ORDER BY x), rank() OVER (ORDER BY x) FROM test3cs ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex d1efce7c8d0b7e2e
+@be9dc0833e32198b sql 35 top:404
+CREATE UNIQUE INDEX ON test1cs (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 72e32d60c79b3a68
+@8605ed5c44cac864 sql 35 top:405
+INSERT INTO test1cs VALUES ('ABC');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex f4dad4ebd6ef9930
+@0aa3c7917058bf1c sql 35 top:406
+CREATE UNIQUE INDEX ON test3cs (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 352c6efa8e567076
+@bfcf6028ee18cfdf sql 73 top:407
+SELECT string_to_array('ABC,DEF,GHI' COLLATE case_sensitive, ',', 'abc');
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex b9078d34be6eb619
+@bcdc7d5f1b135ac8 sql 70 top:408
+SELECT string_to_array('ABCDEFGHI' COLLATE case_sensitive, NULL, 'b');
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex f7d31b81a9f43f28
+@e7441df9636ca981 sql 123 top:409
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT * FROM test1cs t1, test3cs t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|122
+~lex ddbe547d6abae4bc
+@58cd58721e27a367 sql 94 top:410
+SELECT * FROM test1cs t1, test3cs t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex ec8811c760902d0f
+@64c386e9a11b89fe sql 127 top:411
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM test3cs t1
+       LEFT JOIN test3cs t2 ON t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex daa875ca2efdd4e4
+@1599396d2565f494 sql 107 top:412
+SELECT t1.* FROM test3cs t1
+       LEFT JOIN test3cs t2 ON t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 9cfcc1e465da663a
+@456c4315756c40da sql 114 top:413
+EXPLAIN (COSTS OFF)
+SELECT * FROM test3cs t1, test3cs t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|113
+~lex 768af9f6f8dea13c
+@e5ede4d5f964e2d7 sql 94 top:414
+SELECT * FROM test3cs t1, test3cs t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|93
+~lex f95c7caaf69d695d
+@580e803e76d77c02 sql 141 top:415
+EXPLAIN (COSTS OFF)
+SELECT * FROM test3cs t1
+  WHERE EXISTS (SELECT 1 FROM test3cs t2 WHERE t1.x = t2.x COLLATE case_insensitive)
+ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex c465b14a20f76713
+@5c7a4ddf944b06b0 sql 121 top:416
+SELECT * FROM test3cs t1
+  WHERE EXISTS (SELECT 1 FROM test3cs t2 WHERE t1.x = t2.x COLLATE case_insensitive)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 4fe9ddb6609dbbb3
+@b9cf437129edbf24 sql 148 top:417
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT * FROM test1cs t1, (SELECT DISTINCT x FROM test3cs) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|147
+~lex 85f0a43e6779ce00
+@7209eb3c06f8cf6a sql 119 top:418
+SELECT * FROM test1cs t1, (SELECT DISTINCT x FROM test3cs) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|118
+~lex 095fcc5082fe78d8
+@6909caa656d508f2 sql 150 top:419
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT * FROM test1cs t1, (SELECT x FROM test3cs GROUP BY x) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex b8544c3ad5729def
+@ac73eaa4fd571140 sql 121 top:420
+SELECT * FROM test1cs t1, (SELECT x FROM test3cs GROUP BY x) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 22bb69030485f16b
+@d4a7e16177abb33f sql 167 top:421
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT * FROM test1cs t1, (SELECT x FROM test3cs UNION SELECT x FROM test3cs) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|166
+~lex 7be7369f42b4cc72
+@b6ba4b628bd9367e sql 138 top:422
+SELECT * FROM test1cs t1, (SELECT x FROM test3cs UNION SELECT x FROM test3cs) t2
+WHERE t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|137
+~lex 16a858e72d0b0958
+@e07144ff50860431 sql 152 top:423
+EXPLAIN (COSTS OFF)
+SELECT t1.* FROM test3cs t1
+       LEFT JOIN (SELECT DISTINCT x FROM test3cs) t2 ON t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|151
+~lex 6e04209e1a148a49
+@dc599e9f9aeb9edf sql 132 top:424
+SELECT t1.* FROM test3cs t1
+       LEFT JOIN (SELECT DISTINCT x FROM test3cs) t2 ON t1.x = t2.x COLLATE case_insensitive
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|131
+~lex 30fdfed59658f4fc
+@b70b7e34d781be09 sql 182 top:425
+EXPLAIN (COSTS OFF)
+SELECT * FROM test3cs t1
+  WHERE EXISTS (SELECT 1 FROM (SELECT DISTINCT x FROM test3cs) t2
+                WHERE t1.x = t2.x COLLATE case_insensitive)
+ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|181
+~lex 5973832772eb2130
+@c88be3d6dffce5f4 sql 162 top:426
+SELECT * FROM test3cs t1
+  WHERE EXISTS (SELECT 1 FROM (SELECT DISTINCT x FROM test3cs) t2
+                WHERE t1.x = t2.x COLLATE case_insensitive)
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|161
+~lex 4ebc162e0d463737
+@b9ee6505bcedcd5d sql 55 top:427
+CREATE TABLE test1ci (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex fe9eb31ec7289fad
+@ba2085464ab778f5 sql 55 top:428
+CREATE TABLE test2ci (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 8222b7c909b517f0
+@0e3ea44b3c2252d9 sql 55 top:429
+CREATE TABLE test3ci (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|54
+~lex 8a6770665e2d063e
+@28c0b401a2cab77b sql 45 top:430
+CREATE INDEX ON test3ci (x text_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|44
+~lex ab41e0db12a6a2eb
+@a962938961eb1305 sql 53 top:431
+INSERT INTO test1ci VALUES ('abc'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|52
+~lex 08a669a4290d0b06
+@dd93083f3cb3dc37 sql 44 top:432
+INSERT INTO test2ci VALUES ('ABC'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 94a2807e2207ae27
+@7d517f28ca7ff5c9 sql 62 top:433
+INSERT INTO test3ci VALUES ('abc'), ('ABC'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|61
+~lex 569b39d90734dba9
+@2d47a909d2572174 sql 38 top:434
+SELECT x FROM test3ci WHERE x = 'abc';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 89d067e3e09bbe58
+@c51034282a410d22 sql 39 top:435
+SELECT x FROM test3ci WHERE x <> 'abc';
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex c0d9af4eb14099be
+@62b300a5c72b4e5f sql 40 top:436
+SELECT x FROM test3ci WHERE x LIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 15fcfe700e737bec
+@d89a776b704317d9 sql 41 top:437
+SELECT x FROM test3ci WHERE x ILIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 9470445827808622
+@afa186ad0cd8ef1b sql 46 top:438
+SELECT x FROM test3ci WHERE x SIMILAR TO 'a%';
+=ok
+~by pg
+~stmts SELECT|0|45
+~lex 42665e6f42a6126b
+@0247e06ee71ef19e sql 36 top:439
+SELECT x FROM test3ci WHERE x ~ 'a';
+=ok
+~by pg
+~stmts SELECT|0|35
+~lex edc87e851083c1b4
+@6aa7c9bf67e39398 sql 61 top:440
+SELECT x FROM test1ci UNION SELECT x FROM test2ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 75f6acb121d98708
+@fb7cc51a17a9da24 sql 61 top:441
+SELECT x FROM test2ci UNION SELECT x FROM test1ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 5a4e0f384a6121a5
+@302d812038af5290 sql 65 top:442
+SELECT x FROM test1ci INTERSECT SELECT x FROM test2ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 9da8780fef9bfec3
+@403a90922bd17091 sql 65 top:443
+SELECT x FROM test2ci INTERSECT SELECT x FROM test1ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex b936753f7ced788f
+@28e990f60b7b7646 sql 51 top:444
+SELECT x FROM test1ci EXCEPT SELECT x FROM test2ci;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 04337a7e6bebb2f9
+@92ec7ddb92d83666 sql 51 top:445
+SELECT x FROM test2ci EXCEPT SELECT x FROM test1ci;
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex a09e780b0a7979a6
+@6b91dad8530f2158 sql 42 top:446
+SELECT DISTINCT x FROM test3ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 9a89da773b2fc124
+@37a05a4af2060798 sql 38 top:447
+SELECT count(DISTINCT x) FROM test3ci;
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex ace1301736b40364
+@eb4933409c217d48 sql 54 top:448
+SELECT x, count(*) FROM test3ci GROUP BY x ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 839ea042dff4df9d
+@7d751c17728aaede sql 91 top:449
+SELECT x, row_number() OVER (ORDER BY x), rank() OVER (ORDER BY x) FROM test3ci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 6bdd92586567633a
+@c1cf63f97825691f sql 35 top:450
+CREATE UNIQUE INDEX ON test1ci (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 4dc2a946912fbd55
+@243b6d7563437bf1 sql 35 top:451
+INSERT INTO test1ci VALUES ('ABC');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex cc8593784cd5f896
+@7a75e806c8f2dc59 sql 35 top:452
+CREATE UNIQUE INDEX ON test3ci (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|34
+~lex 35a032217c7b2f7b
+@17fd120c8eca579e sql 46 top:453
+CREATE TABLE test_arbiter_ci (x text, y text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|45
+~lex 857740ea41f01251
+@dae86203cd378abd sql 76 top:454
+ALTER TABLE test_arbiter_ci ADD CONSTRAINT test_arbiter_ci_x_key UNIQUE (x);
+=ok
+~by pg
+~stmts ALTER TABLE|0|75
+~lex b7db428d5c318981
+@c53cf36b79bfb2ae sql 91 top:455
+CREATE UNIQUE INDEX test_arbiter_ci_x_ci
+  ON test_arbiter_ci (x COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE INDEX|0|90
+~lex 3e1dc505c98fc098
+@31176196f29e4494 sql 52 top:456
+INSERT INTO test_arbiter_ci VALUES ('abc', 'first');
+=ok
+~by pg
+~stmts INSERT|0|51
+~lex 0b09ba30d3cc2417
+@f9929b72c921908a sql 134 top:457
+INSERT INTO test_arbiter_ci VALUES ('ABC', 'second')
+  ON CONFLICT ON CONSTRAINT test_arbiter_ci_x_key
+  DO UPDATE SET y = excluded.y;
+=ok
+~by pg
+~stmts INSERT|0|133
+~lex d7e6db64f0a49675
+@b003aeb4137c701b sql 113 top:458
+INSERT INTO test_arbiter_ci VALUES ('ABC', 'third')
+  ON CONFLICT ON CONSTRAINT test_arbiter_ci_x_key DO NOTHING;
+=ok
+~by pg
+~stmts INSERT|0|112
+~lex b925171dd5a6133b
+@217eaea805cbe51f sql 127 top:459
+INSERT INTO test_arbiter_ci VALUES ('ABC', 'fourth')
+  ON CONFLICT ON CONSTRAINT test_arbiter_ci_x_key
+  DO SELECT RETURNING *;
+=ok
+~by pg
+~stmts INSERT|0|126
+~lex 1807799f7432d766
+@86fb87a116b42590 sql 33 top:460
+SELECT x, y FROM test_arbiter_ci;
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex b99fa8fc5853efaa
+@f244d66c28c86354 sql 27 top:461
+DROP TABLE test_arbiter_ci;
+=ok
+~by pg
+~stmts DROP TABLE|0|26
+~lex a847d05470c8e500
+@2865642b67d98fea sql 75 top:462
+SELECT string_to_array('ABC,DEF,GHI' COLLATE case_insensitive, ',', 'abc');
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex f4d4ede897a29b66
+@0b1af302e0fbcf3b sql 72 top:463
+SELECT string_to_array('ABCDEFGHI' COLLATE case_insensitive, NULL, 'b');
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 50aad15deb44f675
+@378cd3e3fbde3b79 sql 32 top:465
+SET LOCAL enable_seqscan TO off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex ed2d7ccebc304c6b
+@df4584ac3c9b59d0 sql 33 top:466
+SET LOCAL enable_material TO off;
+=ok
+~by pg
+~stmts SET|0|32
+~lex c06e85962158aa2b
+@8c3e3ee9c13291ba sql 33 top:467
+SET LOCAL enable_hashjoin TO off;
+=ok
+~by pg
+~stmts SET|0|32
+~lex 09a4ccaa6e9b74fd
+@9d7825347d712b77 sql 34 top:468
+SET LOCAL enable_mergejoin TO off;
+=ok
+~by pg
+~stmts SET|0|33
+~lex efbe9e481bb8c06d
+@e4ebd685e9b8de64 sql 32 top:469
+SET LOCAL enable_hashagg TO off;
+=ok
+~by pg
+~stmts SET|0|31
+~lex e4b868db6a957fae
+@2c53b2a2bf018f28 sql 109 top:470
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM test1ci
+WHERE x COLLATE case_insensitive IN (SELECT x FROM test3cs);
+=ok
+~by pg
+~stmts EXPLAIN|0|108
+~lex 7ee560371470b721
+@b97c9e743a40ac84 sql 89 top:471
+SELECT count(*) FROM test1ci
+WHERE x COLLATE case_insensitive IN (SELECT x FROM test3cs);
+=ok
+~by pg
+~stmts SELECT|0|88
+~lex 411acf03048d3d14
+@c8852624f6638669 sql 31 top:472
+SET LOCAL enable_hashagg TO on;
+=ok
+~by pg
+~stmts SET|0|30
+~lex 127850139ce43673
+@1b4266db1123c00a sql 29 top:473
+SET LOCAL enable_sort TO off;
+=ok
+~by pg
+~stmts SET|0|28
+~lex b6e7fa32fdfa3d2d
+@0e94e80dc49e33d5 sql 63 top:478
+CREATE TABLE test_memoize_ci (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex c91ca53b8e167b0f
+@b29ae2e33a50652f sql 74 top:479
+INSERT INTO test_memoize_ci SELECT x FROM test3ci, generate_series(1, 10);
+=ok
+~by pg
+~stmts INSERT|0|73
+~lex 0755377ea7260fb7
+@ffaf9b5b13d39509 sql 24 top:480
+ANALYZE test_memoize_ci;
+=ok
+~by pg
+~stmts ANALYZE|0|23
+~lex 5c42686fa0b8019c
+@962ece5755300403 sql 155 top:483
+EXPLAIN (COSTS OFF)
+SELECT t2.x, count(*) FROM test_memoize_ci t1
+  LEFT JOIN test3cs t2 ON t2.x COLLATE case_sensitive = t1.x
+GROUP BY t2.x ORDER BY t2.x;
+=ok
+~by pg
+~stmts EXPLAIN|0|154
+~lex f774474e7cd046c4
+@d9889cc5f409cec2 sql 135 top:484
+SELECT t2.x, count(*) FROM test_memoize_ci t1
+  LEFT JOIN test3cs t2 ON t2.x COLLATE case_sensitive = t1.x
+GROUP BY t2.x ORDER BY t2.x;
+=ok
+~by pg
+~stmts SELECT|0|134
+~lex 393a9b7939b2c04a
+@b0682464cca322d5 sql 148 top:487
+CREATE FUNCTION test_memoize_byteeq(text, text) RETURNS bool
+  AS $$ BEGIN RETURN $1::bytea = $2::bytea; END $$
+  LANGUAGE plpgsql IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|147
+~lex edf5c0a8c6dc2fcb
+@86ef645147e610ea expr 21 nested:488
+$1::bytea = $2::bytea
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 40a4af01e75fbd4a
+@48586375b9b77b40 sql 131 top:489
+CREATE FUNCTION test_memoize_bytehash(text) RETURNS int
+  AS $$ SELECT hashtext($1 COLLATE "C") $$
+  LANGUAGE sql IMMUTABLE STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|130
+~lex facb5b8d20393ce1
+@7e2c056654a0aa40 sql 33 nested:490
+ SELECT hashtext($1 COLLATE "C") 
+=ok
+~by pg
+~stmts SELECT|1|33
+~lex 6e85b4f30636c684
+@f367943c8b5cc99d sql 114 top:491
+CREATE OPERATOR === (LEFTARG = text, RIGHTARG = text,
+  FUNCTION = test_memoize_byteeq, COMMUTATOR = ===, HASHES);
+=ok
+~by pg
+~stmts CREATE OPERATOR|0|113
+~lex 710085e062901de5
+@61327af12763c9bd sql 143 top:492
+CREATE OPERATOR CLASS test_memoize_byteops FOR TYPE text USING hash AS
+  OPERATOR 1 === (text, text),
+  FUNCTION 1 test_memoize_bytehash(text);
+=ok
+~by pg
+~stmts CREATE OPERATOR CLASS|0|142
+~lex a597139892f0bf62
+@7978a66a328519ed sql 69 top:495
+CREATE TABLE test_memoize_ci_inner (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|68
+~lex 3ce19e7230f24a08
+@af9200f10a142226 sql 56 top:496
+INSERT INTO test_memoize_ci_inner SELECT x FROM test3ci;
+=ok
+~by pg
+~stmts INSERT|0|55
+~lex 5ee69c0298153bdd
+@f3bd37396e6edcda sql 74 top:497
+CREATE INDEX ON test_memoize_ci_inner USING hash (x test_memoize_byteops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|73
+~lex 61bbfe8aebeba4a1
+@07f1f34fb5448c56 sql 47 top:499
+ANALYZE test_memoize_ci, test_memoize_ci_inner;
+=ok
+~by pg
+~stmts ANALYZE|0|46
+~lex d00e2119432a76bb
+@e227d04857ab2c8a sql 179 top:503
+EXPLAIN (COSTS OFF)
+SELECT t1.x COLLATE "C", t2.x COLLATE "C", count(*) FROM test_memoize_ci t1
+  INNER JOIN test_memoize_ci_inner t2 ON t2.x === t1.x
+GROUP BY 1, 2 ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|178
+~lex 1ecbff9229a524f8
+@031ec7bfc707acab sql 159 top:504
+SELECT t1.x COLLATE "C", t2.x COLLATE "C", count(*) FROM test_memoize_ci t1
+  INNER JOIN test_memoize_ci_inner t2 ON t2.x === t1.x
+GROUP BY 1, 2 ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|158
+~lex 92013aceff637426
+@4c52cde7716c346c sql 72 top:509
+EXPLAIN (COSTS OFF)
+SELECT * FROM test1ci WHERE x ~ '^abc$' COLLATE "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|71
+~lex 9b5f73493e824c3f
+@4ce48787ae77414c sql 86 top:510
+EXPLAIN (COSTS OFF)
+SELECT * FROM test1ci WHERE x LIKE 'abc' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|85
+~lex 0dfdb95f7c021474
+@1d31c9ed4fbdb827 sql 27 top:512
+RESET enable_indexonlyscan;
+=ok
+~by pg
+~stmts RESET|0|26
+~lex 9e54a0cd7d67cd4f
+@f4ab02928190941b sql 103 top:513
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex b8652d282d583595
+@442c34a92754c22b sql 83 top:514
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 45c3eefd72b5450b
+@0483165cd99baa7f sql 105 top:515
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|104
+~lex a5d4486431d85ab6
+@d7e9df7061d9c54f sql 85 top:516
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex a7234badbf78f214
+@8b2be06d90cf7b92 sql 110 top:517
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x) = 'ABC' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex e99fb73ace8d106b
+@7c22a6ad29b54db2 sql 90 top:518
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x) = 'ABC' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 21a125367e84e38a
+@eda5a4dcdc049c44 sql 84 top:519
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING ascii(x) = 97;
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex a6d35cffea01ca95
+@f7ff12c71f82c5fa sql 64 top:520
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING ascii(x) = 97;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex ba0cef866fbf2199
+@02670e80d593cfeb sql 112 top:521
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x) = 'ABC' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex fc0a3fb44d55602e
+@60448c48e5c60a43 sql 92 top:522
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x) = 'ABC' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 1d34328632c6a687
+@146858775580f0e5 sql 135 top:523
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x COLLATE case_sensitive) COLLATE case_insensitive = 'ABC';
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 1b8965596a975b3d
+@eac573fb771f0dc3 sql 115 top:524
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING upper(x COLLATE case_sensitive) COLLATE case_insensitive = 'ABC';
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex 6defa367fdeb13bf
+@8a74afb7fdcc491e sql 141 top:525
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive AND x >= 'a' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|140
+~lex 09a33101e8995c6d
+@1bc34f20039c9484 sql 121 top:526
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive AND x >= 'a' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|120
+~lex 1bc139575ee5587e
+@bad1c2ae012b278d sql 143 top:527
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_insensitive AND x >= 'a' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|142
+~lex 46c1743419c582dd
+@7ebbf31917eb1bf6 sql 123 top:528
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_insensitive AND x >= 'a' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|122
+~lex 1efbe43297fcd61e
+@3a01a11f70b08a61 sql 150 top:529
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive OR x = 'def' COLLATE case_sensitive ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex 8a6e9abd849de1e8
+@b6a49dd1f4e95c98 sql 130 top:530
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING x = 'abc' COLLATE case_sensitive OR x = 'def' COLLATE case_sensitive ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 1ba8ecb480cc988a
+@4bc0828be77eeab0 sql 130 top:531
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING ROW(x, 1) < ROW('ABC' COLLATE case_sensitive, 1) ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 95053ef75499115a
+@74cb64f80299ab1d sql 110 top:532
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING ROW(x, 1) < ROW('ABC' COLLATE case_sensitive, 1) ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 28ad807de6fb953c
+@2129953b09401579 sql 138 top:533
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN 'abc' COLLATE case_sensitive THEN true ELSE false END);
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex e6e60ca201f91c4c
+@f857acd346057d10 sql 118 top:534
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN 'abc' COLLATE case_sensitive THEN true ELSE false END);
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex f5296591d8580710
+@b601f3b680307c65 sql 140 top:535
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN 'abc' COLLATE case_insensitive THEN true ELSE false END);
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex 8bbceebc77fcf0d7
+@6ad39257d206d77c sql 120 top:536
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN 'abc' COLLATE case_insensitive THEN true ELSE false END);
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex a4df02b833b7b1eb
+@f2e71e25b58e17bd sql 146 top:537
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN JSON_OBJECT('a': 'b' RETURNING text) THEN true ELSE false END);
+=ok
+~by pg
+~stmts EXPLAIN|0|145
+~lex 0139ae4c6914d6fc
+@cb835e9ae136c06e sql 126 top:538
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN JSON_OBJECT('a': 'b' RETURNING text) THEN true ELSE false END);
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 935225140ca4df8e
+@729e34128e2dc002 sql 56 top:539
+CREATE DOMAIN nonempty_text AS text CHECK (VALUE <> '');
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|55
+~lex 01e270144928f2a1
+@ef5475cca73f90c7 sql 147 top:540
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN ('{abc}'::text[]::nonempty_text[])[1] THEN true ELSE false END);
+=ok
+~by pg
+~stmts EXPLAIN|0|146
+~lex fc852f69df54a87b
+@624b746e2ab066d4 sql 127 top:541
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE x WHEN ('{abc}'::text[]::nonempty_text[])[1] THEN true ELSE false END);
+=ok
+~by pg
+~stmts SELECT|0|126
+~lex fd4f3a8afdb9bf43
+@59bafbb8c1190920 sql 172 top:542
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE WHEN (CASE x WHEN 'abc' COLLATE case_sensitive THEN 1 ELSE 0 END) = 1 THEN true ELSE false END);
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex 48a9cbdc6dd2c704
+@0e06478563648548 sql 152 top:543
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING (CASE WHEN (CASE x WHEN 'abc' COLLATE case_sensitive THEN 1 ELSE 0 END) = 1 THEN true ELSE false END);
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 95fc44db13672b93
+@e180e7889f7ba4fe sql 135 top:544
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3ci GROUP BY x HAVING current_setting('server_version') = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 192610e4796b4b62
+@010c886974d7107e sql 103 top:545
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3cs GROUP BY x HAVING x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|102
+~lex 014ce0dc185a126d
+@24a6713a088174ce sql 83 top:546
+SELECT x, count(*) FROM test3cs GROUP BY x HAVING x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 6c13822b41cd34ad
+@9a5569322fe0de10 sql 116 top:547
+EXPLAIN (COSTS OFF)
+SELECT x, count(*) FROM test3cs GROUP BY x HAVING x = 'abc' COLLATE case_insensitive ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 361c0179ba3d7204
+@2a3362477698f8df sql 96 top:548
+SELECT x, count(*) FROM test3cs GROUP BY x HAVING x = 'abc' COLLATE case_insensitive ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex b484dbec06650520
+@12dd5e014cccb0d6 sql 67 top:549
+CREATE TABLE pushdown_ci (id int, x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|66
+~lex 8414a7c7a4f9f359
+@10990250b91cce55 sql 66 top:550
+INSERT INTO pushdown_ci VALUES (1, 'ABC'), (2, 'abc'), (3, 'def');
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 599cc75f2d01de22
+@03a09e76f2db92f8 sql 138 top:551
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT DISTINCT ON (x) id, x FROM pushdown_ci ORDER BY x, id) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|137
+~lex 394cc489b65a7e91
+@31fef41588a7706e sql 118 top:552
+SELECT * FROM (SELECT DISTINCT ON (x) id, x FROM pushdown_ci ORDER BY x, id) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex b9f335139c2cb636
+@7999bb227367d660 sql 150 top:553
+EXPLAIN (COSTS OFF)
+SELECT * FROM (
+  SELECT id, x, count(*) OVER (PARTITION BY x) AS cnt FROM pushdown_ci
+) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|149
+~lex a2780ce4c0a9402c
+@7c477c6ca332e561 sql 130 top:554
+SELECT * FROM (
+  SELECT id, x, count(*) OVER (PARTITION BY x) AS cnt FROM pushdown_ci
+) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|129
+~lex 5632e9fe15f452c5
+@6b8b40c2a401f026 sql 112 top:555
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT DISTINCT x FROM pushdown_ci) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|111
+~lex 1083a7f30bffe8a7
+@2361f3226dac1000 sql 92 top:556
+SELECT * FROM (SELECT DISTINCT x FROM pushdown_ci) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|91
+~lex 4582bbe17c7440a8
+@67be76f319a1e9d9 sql 140 top:557
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT DISTINCT ON (x) id, x FROM pushdown_ci ORDER BY x, id) s
+WHERE x = 'abc' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex 508128f794f97c0b
+@6ba70550ad936e64 sql 120 top:558
+SELECT * FROM (SELECT DISTINCT ON (x) id, x FROM pushdown_ci ORDER BY x, id) s
+WHERE x = 'abc' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex f0c254a963e200f2
+@81037dcb95999fbc sql 60 top:559
+CREATE TABLE pushdown_ci2 (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 64f831250d5acf11
+@68e890f48d4d5361 sql 40 top:560
+INSERT INTO pushdown_ci2 VALUES ('abc');
+=ok
+~by pg
+~stmts INSERT|0|39
+~lex 65d2ea1fe7beb4c4
+@ccfd08952d7c19a6 sql 136 top:561
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT x FROM pushdown_ci UNION SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|135
+~lex 226c381ad9eddd84
+@2df86b69e9fca54a sql 116 top:562
+SELECT * FROM (SELECT x FROM pushdown_ci UNION SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|115
+~lex 1c61e1635d662f52
+@710536e26795aa84 sql 140 top:563
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT x FROM pushdown_ci INTERSECT SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex 5c062e457a3e7577
+@40763ded193155ea sql 120 top:564
+SELECT * FROM (SELECT x FROM pushdown_ci INTERSECT SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex f32a8d24fd526fdc
+@615bed855edfd0dc sql 144 top:565
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT x FROM pushdown_ci INTERSECT ALL SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts EXPLAIN|0|143
+~lex db482e8422a1a58b
+@bbf2107e381f0c8d sql 124 top:566
+SELECT * FROM (SELECT x FROM pushdown_ci INTERSECT ALL SELECT x FROM pushdown_ci2) s
+WHERE x = 'abc' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|123
+~lex eb53c68f147c6fbb
+@ac59cab7982783d5 sql 131 top:567
+EXPLAIN (COSTS OFF)
+SELECT * FROM (
+  SELECT id, x, count(*) OVER (PARTITION BY x) AS cnt FROM pushdown_ci
+) s
+WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts EXPLAIN|0|130
+~lex dfd5b37a419b1a06
+@4f7c64d30156a3d6 sql 111 top:568
+SELECT * FROM (
+  SELECT id, x, count(*) OVER (PARTITION BY x) AS cnt FROM pushdown_ci
+) s
+WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts SELECT|0|110
+~lex 196be8e376655bc7
+@6a345236af61240c sql 93 top:569
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT DISTINCT x FROM pushdown_ci) s WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts EXPLAIN|0|92
+~lex fa2f37c26a015fdd
+@95b67b031be84667 sql 73 top:570
+SELECT * FROM (SELECT DISTINCT x FROM pushdown_ci) s WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex b5bd682d213deb58
+@b989a1c7271cd80c sql 117 top:571
+EXPLAIN (COSTS OFF)
+SELECT * FROM (SELECT x FROM pushdown_ci UNION SELECT x FROM pushdown_ci2) s
+WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts EXPLAIN|0|116
+~lex 3fd4c4a766bdd8db
+@632cf19a9af5fad3 sql 97 top:572
+SELECT * FROM (SELECT x FROM pushdown_ci UNION SELECT x FROM pushdown_ci2) s
+WHERE ascii(x) = 97;
+=ok
+~by pg
+~stmts SELECT|0|96
+~lex 1e5df44fafb4af69
+@053f0ce4b0ae49c8 sql 24 top:573
+DROP TABLE pushdown_ci2;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 6b0d74b5956a1365
+@ee10dd3ffaabbdf5 sql 23 top:574
+DROP TABLE pushdown_ci;
+=ok
+~by pg
+~stmts DROP TABLE|0|22
+~lex f5d719798a4d090b
+@d3bb2834a17d70e4 sql 60 top:575
+CREATE TABLE test1bpci (x char(3) COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex de96ca648b7ab4ef
+@39feecf9fe4fbd4a sql 60 top:576
+CREATE TABLE test2bpci (x char(3) COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 54c2e2d9d839d648
+@b2e55b5d5e7cf9f9 sql 60 top:577
+CREATE TABLE test3bpci (x char(3) COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|59
+~lex 22169dffc0fbc22c
+@755584646e753203 sql 49 top:578
+CREATE INDEX ON test3bpci (x bpchar_pattern_ops);
+=ok
+~by pg
+~stmts CREATE INDEX|0|48
+~lex 97a49201f8379e8e
+@4119279604781219 sql 55 top:579
+INSERT INTO test1bpci VALUES ('abc'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|54
+~lex 04becd47ccb594ea
+@6f7d5671dd1b04a9 sql 46 top:580
+INSERT INTO test2bpci VALUES ('ABC'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 367bab310a6f937b
+@404091096fe3a9d4 sql 64 top:581
+INSERT INTO test3bpci VALUES ('abc'), ('ABC'), ('def'), ('ghi');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 0e1859b908edb1fa
+@4fd98e345e8db30e sql 40 top:582
+SELECT x FROM test3bpci WHERE x = 'abc';
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex b75345988fc504cb
+@0ef2e1bd5e720245 sql 41 top:583
+SELECT x FROM test3bpci WHERE x <> 'abc';
+=ok
+~by pg
+~stmts SELECT|0|40
+~lex 454e0b9bb61bd217
+@24e39093a60e17ad sql 42 top:584
+SELECT x FROM test3bpci WHERE x LIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|41
+~lex 20a6df1416890587
+@80e6cb0a0821b0c2 sql 43 top:585
+SELECT x FROM test3bpci WHERE x ILIKE 'a%';
+=ok
+~by pg
+~stmts SELECT|0|42
+~lex cb046bb5aeea8e99
+@50b8288500c7c2f5 sql 48 top:586
+SELECT x FROM test3bpci WHERE x SIMILAR TO 'a%';
+=ok
+~by pg
+~stmts SELECT|0|47
+~lex 932c7d7106f01396
+@90e8fbb5f8a672fc sql 38 top:587
+SELECT x FROM test3bpci WHERE x ~ 'a';
+=ok
+~by pg
+~stmts SELECT|0|37
+~lex 1a222ca685c5c967
+@4a63d20fe4b46b5f sql 65 top:588
+SELECT x FROM test1bpci UNION SELECT x FROM test2bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 4a2cfa53cff33451
+@edde69462742574b sql 65 top:589
+SELECT x FROM test2bpci UNION SELECT x FROM test1bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 90e859307ed5cdf8
+@ea321e52791cf043 sql 69 top:590
+SELECT x FROM test1bpci INTERSECT SELECT x FROM test2bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 847d802422257cea
+@d0d6d61ab48f57a7 sql 69 top:591
+SELECT x FROM test2bpci INTERSECT SELECT x FROM test1bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|68
+~lex 2d83f3065e99ba43
+@dd0afe1154eb4c27 sql 55 top:592
+SELECT x FROM test1bpci EXCEPT SELECT x FROM test2bpci;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 1dffd588edcc2ed0
+@f059630209976c24 sql 55 top:593
+SELECT x FROM test2bpci EXCEPT SELECT x FROM test1bpci;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex fc8634a6b1f2d20d
+@20716aeb21c55866 sql 44 top:594
+SELECT DISTINCT x FROM test3bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|43
+~lex ae4d056c2a4a77ac
+@d5a0c04ba8d82ebe sql 40 top:595
+SELECT count(DISTINCT x) FROM test3bpci;
+=ok
+~by pg
+~stmts SELECT|0|39
+~lex 921a5282a300d990
+@8017f293ce3e470d sql 56 top:596
+SELECT x, count(*) FROM test3bpci GROUP BY x ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7b9ec2eb5253aa62
+@1c96602937260c92 sql 93 top:597
+SELECT x, row_number() OVER (ORDER BY x), rank() OVER (ORDER BY x) FROM test3bpci ORDER BY x;
+=ok
+~by pg
+~stmts SELECT|0|92
+~lex b89b5eab95fdf367
+@c1ffc3cf89562479 sql 37 top:598
+CREATE UNIQUE INDEX ON test1bpci (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex 8bb65a372431a89e
+@c5c7a5dc683290b2 sql 37 top:599
+INSERT INTO test1bpci VALUES ('ABC');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex a975dacd75b95aa1
+@20623cbfbd80926c sql 37 top:600
+CREATE UNIQUE INDEX ON test3bpci (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|36
+~lex e8a5bc7e24fd3ea1
+@923f663b8a7a380f sql 85 top:601
+SELECT string_to_array('ABC,DEF,GHI'::char(11) COLLATE case_insensitive, ',', 'abc');
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 8c8ba8f705985996
+@444674fa7a8f2fc2 sql 81 top:602
+SELECT string_to_array('ABCDEFGHI'::char(9) COLLATE case_insensitive, NULL, 'b');
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex a02c6168657c5b65
+@47f491940a2e082b sql 54 top:603
+CREATE TABLE test4c (x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|53
+~lex 692ad5591a9adccb
+@71f9062678135fbe sql 34 top:604
+INSERT INTO test4c VALUES ('abc');
+=ok
+~by pg
+~stmts INSERT|0|33
+~lex 6fd958cdb8540575
+@34f454a1fe927ce1 sql 27 top:605
+CREATE INDEX ON test4c (x);
+=ok
+~by pg
+~stmts CREATE INDEX|0|26
+~lex 2edb3f99296589dd
+@1aafa9562cfeb43c sql 63 top:607
+SELECT x FROM test4c WHERE x LIKE 'ABC' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex a6083f207eff9fe3
+@00fcb30f99aaf269 sql 64 top:608
+SELECT x FROM test4c WHERE x LIKE 'ABC%' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 93da92d5a38d0041
+@963e4b2b37dc4282 sql 65 top:609
+SELECT x FROM test4c WHERE x LIKE 'ABC' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex d3e69868d0407336
+@94d22769b0d2663a sql 66 top:610
+SELECT x FROM test4c WHERE x LIKE 'ABC%' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|65
+~lex a6d7abf80cf6e7f5
+@bff00c6878a3cc62 sql 72 top:612
+SELECT 'ὀδυσσεύς' = 'ὈΔΥΣΣΕΎΣ' COLLATE case_sensitive;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex 0c1dd637ca2baabb
+@26db247646ec236e sql 74 top:613
+SELECT 'ὀδυσσεύς' = 'ὈΔΥΣΣΕΎΣ' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 7026e08628c88a4f
+@7be8292d48553b7e sql 87 top:614
+SELECT relname FROM pg_class WHERE relname = 'PG_CLASS'::text COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 8cdb587466cf8ce7
+@7011a9cfdc8cbac5 sql 87 top:615
+SELECT relname FROM pg_class WHERE 'PG_CLASS'::text = relname COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|86
+~lex 8e520f8231bf0ea9
+@bd87bd0bba83847f sql 126 top:616
+SELECT typname FROM pg_type WHERE typname LIKE 'int_' AND typname <> 'INT2'::text
+  COLLATE case_insensitive ORDER BY typname;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 9573130536b17c38
+@829cb314b978557d sql 126 top:617
+SELECT typname FROM pg_type WHERE typname LIKE 'int_' AND 'INT2'::text <> typname
+  COLLATE case_insensitive ORDER BY typname;
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 0f69e605382ca1cd
+@f2ba481fb6c49867 sql 73 top:618
+CREATE TEMP TABLE outer_text (f1 text COLLATE case_insensitive, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex d65ba7a215d26f41
+@c385c26bef7306a7 sql 41 top:619
+INSERT INTO outer_text VALUES ('a', 'a');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 0519eebcbcd7d7af
+@69712b06876c35b8 sql 41 top:620
+INSERT INTO outer_text VALUES ('b', 'a');
+=ok
+~by pg
+~stmts INSERT|0|40
+~lex 968c40c59e08405c
+@9f9be288cbbd0543 sql 42 top:621
+INSERT INTO outer_text VALUES ('A', NULL);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex ef994262844ed902
+@8574a78f85b33a2a sql 42 top:622
+INSERT INTO outer_text VALUES ('B', NULL);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex 08b9de0ca5fc1532
+@d046d8c20e9e63b4 sql 73 top:623
+CREATE TEMP TABLE inner_text (c1 text COLLATE case_insensitive, c2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex e62d9f7ceee86489
+@b1eabec62cefe47b sql 42 top:624
+INSERT INTO inner_text VALUES ('a', NULL);
+=ok
+~by pg
+~stmts INSERT|0|41
+~lex a45f34c579828bad
+@fbf51729697049e9 sql 74 top:625
+SELECT * FROM outer_text WHERE (f1, f2) NOT IN (SELECT * FROM inner_text);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 0235ac2fce64fd5b 2a06bb11ac01f8e7
+@9857923c9542084d sql 122 top:627
+CREATE COLLATION ignore_accents (provider = icu, locale = '@colStrength=primary;colCaseLevel=yes', deterministic = false);
+=ok
+~by pg
+~stmts CREATE COLLATION|0|121
+~lex f03b6aa4175cbb30
+@fb81f78454d8d3b0 sql 35 top:629
+CREATE TABLE test4 (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|34
+~lex 94d4d677f4d9d946
+@e2bae4931956ac95 sql 80 top:630
+INSERT INTO test4 VALUES (1, 'cote'), (2, 'côte'), (3, 'coté'), (4, 'côté');
+=ok
+~by pg
+~stmts INSERT|0|75
+~lex 8d030e6cba53a98d
+@64c287f7cc36658a sql 37 top:631
+SELECT * FROM test4 WHERE b = 'cote';
+=ok
+~by pg
+~stmts SELECT|0|36
+~lex 1e709ede1e0af7d8
+@eb58baf41a4a724a sql 60 top:632
+SELECT * FROM test4 WHERE b = 'cote' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a426ed77347b231d
+@7ec1c79dbb2bb0b9 sql 60 top:633
+SELECT * FROM test4 WHERE b = 'Cote' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 48e2403a0ce08016
+@532f9abfe0aa46de sql 62 top:634
+SELECT * FROM test4 WHERE b = 'Cote' COLLATE case_insensitive;
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex c98f464305c921b5
+@88bf47d0f15b4958 sql 38 top:635
+CREATE TABLE test4nfd (a int, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|37
+~lex 8f0f2f9e51cd092a
+@4be3cf7523348ba1 sql 83 top:636
+INSERT INTO test4nfd VALUES (1, 'cote'), (2, 'côte'), (3, 'coté'), (4, 'côté');
+=ok
+~by pg
+~stmts INSERT|0|78
+~lex 54913fd33163c368
+@9fb6f0fa6138c3ca sql 42 top:637
+UPDATE test4nfd SET b = normalize(b, nfd);
+=ok
+~by pg
+~stmts UPDATE|0|41
+~lex e4e6b3f1aaaf1b4e
+@c8d7f1a99f7c5ea7 sql 70 top:638
+SELECT a, b, replace(b COLLATE ignore_accents, 'co', 'ma') FROM test4;
+=ok
+~by pg
+~stmts SELECT|0|69
+~lex 9473a9e9cc9cd05e
+@9dee3cbaba3976fc sql 73 top:639
+SELECT a, b, replace(b COLLATE ignore_accents, 'co', 'ma') FROM test4nfd;
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex f43781ab76a9f6b4
+@e78ff19ce4c2f690 sql 64 top:640
+SELECT U&'\0061\0308bc' LIKE U&'\00E4_c' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 807778deb49aa166 198693b17170ff2b
+@5d762245d6875d06 sql 64 top:641
+SELECT U&'\00E4bc' LIKE U&'\0061\0308_c' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 6cc528531c69260d dec83381d33ff830
+@7b37d328da9e7e11 sql 64 top:642
+SELECT U&'\0061\0308bc' LIKE U&'\00E4%c' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|63
+~lex 9da88b80ebe3435a 5d774a59dccddb0e
+@14f187d63ea2eeb0 sql 65 top:643
+SELECT U&'\0061\0308bc' LIKE U&'\00E4%%c' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex c9b77613f8869de5 76cbba1df5241022
+@0d271fecc63019be sql 65 top:644
+SELECT U&'cb\0061\0308' LIKE U&'c%%\00E4' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex c2604ba78053a6e5 559aa11deb6c9120
+@686b98e81813b8ae sql 60 top:645
+SELECT U&'cb\0061\0308' LIKE U&'cb_' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex b1452fd34bc97442 4681c11fcabe8566
+@d037ab845920d0b9 sql 61 top:646
+SELECT U&'cb\0061\0308' LIKE U&'cb__' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex 2b40fe933a4f6d27 ee74399df912ef7b
+@81fc64886b279a06 sql 65 top:647
+SELECT U&'\0061\0308bc' LIKE U&'%\00E4bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex e07f910bd67149b7 d73993042883f01e
+@79ec96e7333298c0 sql 65 top:648
+SELECT U&'\0061\0308bc' LIKE U&'%\00E4%c' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex a8412db1eef59f69 f80d0fd57881d2a4
+@f91850e28f03dfc4 sql 65 top:649
+SELECT U&'\0061\0308bc' LIKE U&'\00E4bc%' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 5370d9083b8dd3a2 e75484136ef8c992
+@b30113f4d4e03cfb sql 65 top:650
+SELECT U&'\0061\0308bc' LIKE U&'\00E4%c%' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 35970d44cb3d580a e0fc1bf5d020fe83
+@cd50a9372bd00acd sql 60 top:651
+SELECT U&'\0061\0308bc' LIKE U&'_bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex 3c99d39052599966 2532c7f776c0c603
+@01f0604d04bae310 sql 49 top:652
+SELECT U&'\0308bc' = 'bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 946316dd52431c6d 6bd8e2751d2c769f
+@24c919fab5ec5c01 sql 61 top:653
+SELECT U&'\0061\0308bc' LIKE U&'__bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|60
+~lex aa637e386bda0bbe 9653aa66f2650f02
+@95d8e8f5362118b1 sql 65 top:654
+SELECT U&'\0061\0308bc' LIKE U&'_\0308bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex 92f5ed10104d6891 be7140186411f3a9
+@f0f078ffcaa0e14a sql 65 top:655
+SELECT U&'\0061\0308bc' LIKE U&'_\00e4bc' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex ff2bd8172edc9c72 a27c3305f09654d7
+@de0fd7b3201d44bc sql 49 top:656
+SELECT 'foox' LIKE 'foo\' COLLATE ignore_accents;
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 3ab9dd55a534be66
+@0248ff29e5b0b08c sql 73 top:657
+SELECT 'back\slash' COLLATE ignore_accents LIKE 'back\slash%' ESCAPE '#';
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 9592024c97605644
+@7367e87bb9acc1f1 sql 81 top:658
+SELECT 'aäb' COLLATE ignore_accents LIKE 'a#äb' ESCAPE '#' AS multibyte_escape;
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 167b7122406b099a
+@162c9bc07bc1b546 sql 86 top:659
+SELECT 'a\äb' COLLATE ignore_accents LIKE 'a\äb%' ESCAPE '#' AS backslash_multibyte;
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex d7b1ef000d56be65
+@9ee3fc436fb56cad sql 82 top:660
+SELECT 'a\b%c' COLLATE ignore_accents LIKE 'a#\b#%%c' ESCAPE '#' AS mixed_escapes;
+=ok
+~by pg
+~stmts SELECT|0|81
+~lex 94930b632a7adbd0
+@d17168cc48165da0 sql 62 top:661
+SELECT 'backslash' COLLATE ignore_accents LIKE 'back\\slash%';
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex 241d1a49626935e2
+@b275d75ee5f3d790 sql 66 top:662
+CREATE TABLE test10pk (x text COLLATE case_sensitive PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|65
+~lex 9770d510ecbfb6d3
+@3c0bea25b294ba9f sql 116 top:663
+CREATE TABLE test10fk (x text COLLATE case_insensitive REFERENCES test10pk (x) ON UPDATE CASCADE ON DELETE CASCADE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|115
+~lex 7b7d994056f8f482
+@979c59d2a40ec97f sql 68 top:664
+CREATE TABLE test11pk (x text COLLATE case_insensitive PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 93a5acc332d0d0ac
+@874aeda76c9a8885 sql 114 top:665
+CREATE TABLE test11fk (x text COLLATE case_sensitive REFERENCES test11pk (x) ON UPDATE CASCADE ON DELETE CASCADE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|113
+~lex c3c25f88a8286e18
+@c8abfabede239e3b sql 71 top:666
+CREATE TABLE fk_collation_pk (id int, x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex ce77e94056a9907d
+@99438abc575c2609 sql 76 top:667
+CREATE UNIQUE INDEX fk_collation_idx ON fk_collation_pk (x COLLATE "C", id);
+=ok
+~by pg
+~stmts CREATE INDEX|0|75
+~lex 9d62428d273112ee
+@c81022b52853d195 sql 46 top:668
+INSERT INTO fk_collation_pk VALUES (1, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 3fd5d9b3bada2f34
+@c667e86cf1f66595 sql 71 top:669
+CREATE TABLE fk_collation_fk (id int, x text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|70
+~lex 7fb3201db565dcb0
+@e84d825e8a290ad1 sql 46 top:670
+INSERT INTO fk_collation_fk VALUES (1, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 04543de0fda1e035
+@7bee4049bf177256 sql 33 top:671
+CREATE ROLE regress_fk_collation;
+=ok
+~by pg
+~stmts CREATE ROLE|0|32
+~lex a087ab7c5e8ccff7
+@1926fffc5bd51f52 sql 60 top:672
+GRANT USAGE ON SCHEMA collate_tests TO regress_fk_collation;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex e6300b89f931ef14
+@9a0259869b0fd6d0 sql 60 top:673
+GRANT REFERENCES ON fk_collation_pk TO regress_fk_collation;
+=ok
+~by pg
+~stmts GRANT|0|59
+~lex 0d2f09e2b01bfee0
+@db24a062d13eb177 sql 58 top:674
+ALTER TABLE fk_collation_fk OWNER TO regress_fk_collation;
+=ok
+~by pg
+~stmts ALTER TABLE|0|57
+~lex aaa5e20392ab9570
+@25ac88eacbe76f2c sql 30 top:675
+SET ROLE regress_fk_collation;
+=ok
+~by pg
+~stmts SET|0|29
+~lex 73a2e97760136083
+@e1ddc8003ae9caa8 sql 120 top:676
+ALTER TABLE fk_collation_fk ADD CONSTRAINT fk_collation_fkey
+    FOREIGN KEY (id, x) REFERENCES fk_collation_pk (id, x);
+=ok
+~by pg
+~stmts ALTER TABLE|0|119
+~lex 9b415c64a248de05
+@7f1fa23b2b72088a sql 144 nested:677
+SELECT 1 FROM ONLY "collate_tests"."fk_collation_pk" x WHERE "id" OPERATOR(pg_catalog.=) $1 AND "x" OPERATOR(pg_catalog.=) $2 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|144
+~lex 499ca4864f09554e
+@be3bc53f9f46899c sql 46 top:678
+INSERT INTO fk_collation_fk VALUES (1, 'aBc');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex 1b7e1fe5bb78838f
+@28efb0a82c9f0f1a sql 46 top:680
+INSERT INTO fk_collation_fk VALUES (2, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|45
+~lex b70fc5d8eb2b6dcd
+@aa0684ccee820c02 sql 44 top:682
+DROP TABLE fk_collation_fk, fk_collation_pk;
+=ok
+~by pg
+~stmts DROP TABLE|0|43
+~lex 30404002c1d62c03
+@e285854c7dcda699 sql 63 top:683
+REVOKE USAGE ON SCHEMA collate_tests FROM regress_fk_collation;
+=ok
+~by pg
+~stmts REVOKE|0|62
+~lex d8bae67fd13ec7b5
+@b3a089a37404ec8d sql 31 top:684
+DROP ROLE regress_fk_collation;
+=ok
+~by pg
+~stmts DROP ROLE|0|30
+~lex 8b8019291a402192
+@bea6bd6113f69a9a sql 50 top:685
+CREATE TABLE fk_collation_pk (x text COLLATE "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|49
+~lex ec0bc1e6adff93d7
+@de6bd06f64eab758 sql 85 top:686
+CREATE UNIQUE INDEX fk_collation_idx ON fk_collation_pk (x COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE INDEX|0|84
+~lex b9621d24bbe41d36
+@18e1b797c3bb7785 sql 43 top:687
+INSERT INTO fk_collation_pk VALUES ('ABC');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex d0c74c4729100be4
+@6cd04c34c198a4e8 sql 131 top:688
+CREATE TABLE fk_collation_fk (x text COLLATE "C",
+    CONSTRAINT fk_collation_fkey FOREIGN KEY (x) REFERENCES fk_collation_pk (x));
+=ok
+~by pg
+~stmts CREATE TABLE|0|130
+~lex b1fb5be0d1d1b0c3
+@436f9dc5390b508f sql 43 top:689
+INSERT INTO fk_collation_fk VALUES ('ABC');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex ecc0e0e89750a687
+@16a5c3564f7687a0 sql 109 nested:690
+SELECT 1 FROM ONLY "collate_tests"."fk_collation_pk" x WHERE "x" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 25d3fa3938fa7c20
+@1e6b16928b0e5647 sql 43 top:691
+INSERT INTO fk_collation_fk VALUES ('abc');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex 6944e40ff7559c43
+@240d1d96114b9396 sql 68 top:693
+CREATE TABLE test12pk (x text COLLATE case_insensitive PRIMARY KEY);
+=ok
+~by pg
+~stmts CREATE TABLE|0|67
+~lex 40a927db73e172a8
+@0c58b97e04f37a8f sql 107 top:694
+CREATE TABLE test12fk (a int, b text COLLATE case_insensitive REFERENCES test12pk (x) ON UPDATE NO ACTION);
+=ok
+~by pg
+~stmts CREATE TABLE|0|106
+~lex 7c94b63c058ef08e
+@fdea6bdfc12cbe92 sql 36 top:695
+INSERT INTO test12pk VALUES ('abc');
+=ok
+~by pg
+~stmts INSERT|0|35
+~lex 12b8c213f406fa92
+@12f41b907db3eef9 sql 51 top:696
+INSERT INTO test12fk VALUES (1, 'abc'), (2, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|50
+~lex adf737ea89204a32
+@e15228c144736480 sql 46 top:697
+UPDATE test12pk SET x = 'ABC' WHERE x = 'abc';
+=ok
+~by pg
+~stmts UPDATE|0|45
+~lex 64c60e3647769f31
+@985ee8d0bf9d6ab6 sql 102 nested:698
+SELECT 1 FROM ONLY "collate_tests"."test12pk" x WHERE "x" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 69bd4dc606d02ccc
+@7718abed5e7cd451 sql 23 top:699
+SELECT * FROM test12pk;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex baf9d6019b699e30
+@24bc739a81b27264 sql 23 top:700
+SELECT * FROM test12fk;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex e95ffd95cfaa66b3
+@bca1b09100b592fb sql 30 top:701
+DROP TABLE test12pk, test12fk;
+=ok
+~by pg
+~stmts DROP TABLE|0|29
+~lex 4e4bcb700b39f2fe
+@c621628d27a3494c sql 106 top:703
+CREATE TABLE test12fk (a int, b text COLLATE case_insensitive REFERENCES test12pk (x) ON UPDATE RESTRICT);
+=ok
+~by pg
+~stmts CREATE TABLE|0|105
+~lex 23efec7a444ffb4e
+@41fa21fa4d72c47c sql 102 nested:707
+SELECT 1 FROM ONLY "collate_tests"."test12fk" x WHERE $1 OPERATOR(pg_catalog.=) "b" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex edc81ea6d10fda46
+@d6e68389788d381b sql 105 top:712
+CREATE TABLE test12fk (a int, b text COLLATE case_insensitive REFERENCES test12pk (x) ON UPDATE CASCADE);
+=ok
+~by pg
+~stmts CREATE TABLE|0|104
+~lex 81aa138274ec844e
+@3f2c848d35ec7ec0 sql 87 nested:716
+UPDATE ONLY "collate_tests"."test12fk" SET "b" = $1 WHERE $2 OPERATOR(pg_catalog.=) "b"
+=ok
+~by pg
+~stmts UPDATE|0|87
+~lex 5803dbdbcec340b9
+@cb8f5e29e82f88a8 sql 83 top:720
+CREATE TABLE test20 (a int, b text COLLATE case_insensitive) PARTITION BY LIST (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 95aeb6bb63d477f6
+@d31a4991cc1057e4 sql 64 top:721
+CREATE TABLE test20_1 PARTITION OF test20 FOR VALUES IN ('abc');
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex b34ec323b8c78d83
+@ec29d61786c7b891 sql 37 top:722
+INSERT INTO test20 VALUES (1, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex a673b9f85bae96de
+@e5fddf4f11280c56 sql 37 top:723
+INSERT INTO test20 VALUES (2, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex bdae9cce3e919b44
+@c5f0a2644568b7c3 sql 23 top:724
+SELECT * FROM test20_1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex eb79668ace146a83
+@9a0adcffb9fa2d96 sql 84 top:725
+CREATE TABLE test21 (a int, b text COLLATE case_insensitive) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 7701aa09a3c02d42
+@2a6bae00e18b7987 sql 77 top:726
+CREATE TABLE test21_1 PARTITION OF test21 FOR VALUES FROM ('ABC') TO ('DEF');
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 564953428ca9ae25
+@7f8b110410946f24 sql 37 top:727
+INSERT INTO test21 VALUES (1, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 61a4014e810fa6f9
+@df08721235734d29 sql 37 top:728
+INSERT INTO test21 VALUES (2, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 0736fdc5afd36ba7
+@77d409b65e4c4d82 sql 23 top:729
+SELECT * FROM test21_1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 7282d065c85c471e
+@b0be11ad084dbdcd sql 81 top:730
+CREATE TABLE test22 (a int, b text COLLATE case_sensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 456c45636c740868
+@475f17783fb81f05 sql 83 top:731
+CREATE TABLE test22_0 PARTITION OF test22 FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 382910c42fe0f5fb
+@33d4bfe034cf7496 sql 83 top:732
+CREATE TABLE test22_1 PARTITION OF test22 FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 4274ae813fe4db92
+@5c0150af3a46e208 sql 37 top:733
+INSERT INTO test22 VALUES (1, 'def');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex ee22062ee055d2cc
+@b01289b764873255 sql 37 top:734
+INSERT INTO test22 VALUES (2, 'DEF');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex a40cec912b121a6b
+@f64355671ffb06f9 sql 73 top:735
+SELECT (SELECT count(*) FROM test22_0) = (SELECT count(*) FROM test22_1);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex a5c868484cc291ef
+@5fb6faa90033e1c8 sql 84 top:736
+CREATE TABLE test22a (a int, b text[] COLLATE case_sensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex ab6a8fdcfa6b988a
+@4a85595fee8802e1 sql 85 top:737
+CREATE TABLE test22a_0 PARTITION OF test22a FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex 244404d2fbc62f91
+@8347957e18b89c85 sql 85 top:738
+CREATE TABLE test22a_1 PARTITION OF test22a FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex d70b2a1decac4701
+@eed53b68589e41e6 sql 45 top:739
+INSERT INTO test22a VALUES (1, ARRAY['def']);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 2859b0cf4d8bccf6
+@741439a281a7e099 sql 45 top:740
+INSERT INTO test22a VALUES (2, ARRAY['DEF']);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 5d1196650f018fcf
+@ec693ccc6ef24b91 sql 75 top:741
+SELECT (SELECT count(*) FROM test22a_0) = (SELECT count(*) FROM test22a_1);
+=ok
+~by pg
+~stmts SELECT|0|74
+~lex 6d6fe7a3d072a36f
+@3b523306f8b13b22 sql 83 top:742
+CREATE TABLE test23 (a int, b text COLLATE case_insensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 3884c5d16978ae7b
+@398b1aaf67a64a02 sql 83 top:743
+CREATE TABLE test23_0 PARTITION OF test23 FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex da1da4ffb402447a
+@88241e268a0a6544 sql 83 top:744
+CREATE TABLE test23_1 PARTITION OF test23 FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex dcf251c089c87cb3
+@d7e36a7ba165f864 sql 37 top:745
+INSERT INTO test23 VALUES (1, 'def');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 654f17b0347cda61
+@c7d9df4294d4c06c sql 37 top:746
+INSERT INTO test23 VALUES (2, 'DEF');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 51ad0a783183a0c8
+@d34051d3c9e8a5ad sql 74 top:747
+SELECT (SELECT count(*) FROM test23_0) <> (SELECT count(*) FROM test23_1);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 743e0eec078f72f1
+@574a60323c755dfe sql 86 top:748
+CREATE TABLE test23a (a int, b text[] COLLATE case_insensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex d353cf9a7d41ea48
+@5305b9db9443de99 sql 85 top:749
+CREATE TABLE test23a_0 PARTITION OF test23a FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex 86a513b0faec1462
+@e1e4eb82e0440fb5 sql 85 top:750
+CREATE TABLE test23a_1 PARTITION OF test23a FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex 5fa44d5f628b738d
+@3c41877209e2fc85 sql 45 top:751
+INSERT INTO test23a VALUES (1, ARRAY['def']);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 6c86d6d262bdfa62
+@c1017248d4bdd941 sql 45 top:752
+INSERT INTO test23a VALUES (2, ARRAY['DEF']);
+=ok
+~by pg
+~stmts INSERT|0|44
+~lex 9374277ad54e3784
+@d8f5f9b6a7b4ba5a sql 76 top:753
+SELECT (SELECT count(*) FROM test23a_0) <> (SELECT count(*) FROM test23a_1);
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 741e087de6a8e571
+@899914d200708ff6 sql 86 top:754
+CREATE TABLE test30 (a int, b char(3) COLLATE case_insensitive) PARTITION BY LIST (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex b9140d8feb525564
+@97f7000b18419591 sql 64 top:755
+CREATE TABLE test30_1 PARTITION OF test30 FOR VALUES IN ('abc');
+=ok
+~by pg
+~stmts CREATE TABLE|0|63
+~lex f405c8ec050ded58
+@43fe8f5e67df6b1c sql 37 top:756
+INSERT INTO test30 VALUES (1, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 271713657df68c87
+@2514d035b7196115 sql 37 top:757
+INSERT INTO test30 VALUES (2, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 6080ee9f1ed781c9
+@44f2371635d669ab sql 23 top:758
+SELECT * FROM test30_1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 930ad0a247a46abf
+@bed400f31f99c4fd sql 87 top:759
+CREATE TABLE test31 (a int, b char(3) COLLATE case_insensitive) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 9a66ebc12b333375
+@750cc6b9c28a815f sql 77 top:760
+CREATE TABLE test31_1 PARTITION OF test31 FOR VALUES FROM ('ABC') TO ('DEF');
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex e0e5668b17491c22
+@b7937935e8df24e0 sql 37 top:761
+INSERT INTO test31 VALUES (1, 'abc');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 4d73026bf53dbd81
+@d7e0945b93ca91a5 sql 37 top:762
+INSERT INTO test31 VALUES (2, 'ABC');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 9b28b3bcf65f3e1f
+@48e2f042b23cc8ad sql 23 top:763
+SELECT * FROM test31_1;
+=ok
+~by pg
+~stmts SELECT|0|22
+~lex 0c626a3464d07d75
+@77f6ef0e16e19452 sql 84 top:764
+CREATE TABLE test32 (a int, b char(3) COLLATE case_sensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex 1cf318d4f253f17e
+@c9f5fbcf50515403 sql 83 top:765
+CREATE TABLE test32_0 PARTITION OF test32 FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 109404c8db759569
+@d78fb173804462e2 sql 83 top:766
+CREATE TABLE test32_1 PARTITION OF test32 FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex e1cbea1a200ea094
+@bc21ba7b8732c17b sql 37 top:767
+INSERT INTO test32 VALUES (1, 'def');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 35fbaf8795ced9f0
+@1c6c10ebfd8d73af sql 37 top:768
+INSERT INTO test32 VALUES (2, 'DEF');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 2bc17b3a5204cad8
+@ff151ef5560ec37d sql 73 top:769
+SELECT (SELECT count(*) FROM test32_0) = (SELECT count(*) FROM test32_1);
+=ok
+~by pg
+~stmts SELECT|0|72
+~lex 54294f3c9b3f6c1f
+@5c099f682c084c9e sql 86 top:770
+CREATE TABLE test33 (a int, b char(3) COLLATE case_insensitive) PARTITION BY HASH (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 835c0010dd054855
+@520f901931a82d63 sql 83 top:771
+CREATE TABLE test33_0 PARTITION OF test33 FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 472a80086fbbb062
+@6493a972bc884591 sql 83 top:772
+CREATE TABLE test33_1 PARTITION OF test33 FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+=ok
+~by pg
+~stmts CREATE TABLE|0|82
+~lex 368a17cf62719fd3
+@df4d62c830db9a67 sql 37 top:773
+INSERT INTO test33 VALUES (1, 'def');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 1fb1d5c888f12313
+@3deeacabc8c09891 sql 37 top:774
+INSERT INTO test33 VALUES (2, 'DEF');
+=ok
+~by pg
+~stmts INSERT|0|36
+~lex 7237a4a2cca2624b
+@2c6fa5568bfdcf75 sql 74 top:775
+SELECT (SELECT count(*) FROM test33_0) <> (SELECT count(*) FROM test33_1);
+=ok
+~by pg
+~stmts SELECT|0|73
+~lex 6e2d9f12567c8a68
+@6a52e414fec9bf3a sql 41 top:776
+SET max_parallel_workers_per_gather TO 0;
+=ok
+~by pg
+~stmts SET|0|40
+~lex f4022c322cee29c6
+@5638ad9e97623fcc sql 35 top:777
+SET enable_incremental_sort TO off;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 77907640db33b48b
+@d73eb4e897172edf sql 98 top:778
+CREATE TABLE pagg_tab3 (a text, c text collate case_insensitive) PARTITION BY LIST(c collate "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex 42b352d958395e96
+@6d008f8f9c52a8de sql 74 top:779
+CREATE TABLE pagg_tab3_p1 PARTITION OF pagg_tab3 FOR VALUES IN ('a', 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex ab4f1508e792bca3
+@6864a7efa190451a sql 74 top:780
+CREATE TABLE pagg_tab3_p2 PARTITION OF pagg_tab3 FOR VALUES IN ('B', 'A');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 0cd43214dae8a8f2
+@fe8cde750be51e96 sql 102 top:781
+INSERT INTO pagg_tab3 SELECT i % 4 + 1, substr('abAB', (i % 4) + 1 , 1) FROM generate_series(0, 19) i;
+=ok
+~by pg
+~stmts INSERT|0|101
+~lex e329847caa99b38c
+@1d382689ac5cff2d sql 18 top:782
+ANALYZE pagg_tab3;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex e1bbc194caba10ed
+@331fce8ff6870093 sql 44 top:783
+SET enable_partitionwise_aggregate TO false;
+=ok
+~by pg
+~stmts SET|0|43
+~lex 4f171d678bccd28b
+@86d00c5f884c531d sql 133 top:784
+EXPLAIN (COSTS OFF)
+SELECT upper(c collate case_insensitive), count(c) FROM pagg_tab3 GROUP BY c collate case_insensitive ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex 4fa1d2ca4fb3c3d0
+@d89c552a88f37dd2 sql 113 top:785
+SELECT upper(c collate case_insensitive), count(c) FROM pagg_tab3 GROUP BY c collate case_insensitive ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 1af0a0e0a07becb4
+@cffb72362c1316f0 sql 43 top:786
+SET enable_partitionwise_aggregate TO true;
+=ok
+~by pg
+~stmts SET|0|42
+~lex 16c5e80cd46d4e93
+@cbb27cdf61394a87 sql 100 top:789
+EXPLAIN (COSTS OFF)
+SELECT c collate "C", count(c) FROM pagg_tab3 GROUP BY c collate "C" ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|99
+~lex e60830b28c24c7ab
+@5949580e11552f4f sql 80 top:790
+SELECT c collate "C", count(c) FROM pagg_tab3 GROUP BY c collate "C" ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|79
+~lex b1ae1600c46bc80b
+@5d38ca19518015fc sql 39 top:791
+SET enable_partitionwise_join TO false;
+=ok
+~by pg
+~stmts SET|0|38
+~lex 003facfb79e6b85e
+@a5acf41861616913 sql 133 top:792
+EXPLAIN (COSTS OFF)
+SELECT t1.c, count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab3 t2 ON t1.c = t2.c GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex c0e29e38857cdcde
+@cc744ffdb118da47 sql 113 top:793
+SELECT t1.c, count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab3 t2 ON t1.c = t2.c GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex 1ea6a2f417608d1a
+@303758af434bc41f sql 38 top:794
+SET enable_partitionwise_join TO true;
+=ok
+~by pg
+~stmts SET|0|37
+~lex 15f14e49af378e93
+@f720451b4fb2224c sql 172 top:797
+EXPLAIN (COSTS OFF)
+SELECT t1.c COLLATE "C", count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab3 t2 ON t1.c = t2.c COLLATE "C" GROUP BY t1.c COLLATE "C" ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|171
+~lex b9e565749399faae
+@f0ca9db790fb2269 sql 152 top:798
+SELECT t1.c COLLATE "C", count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab3 t2 ON t1.c = t2.c COLLATE "C" GROUP BY t1.c COLLATE "C" ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|151
+~lex 50d1c7bad61c6cf3
+@f6a77206480a44b8 sql 124 top:803
+CREATE TABLE pagg_tab4 (c text collate case_insensitive, b text collate case_insensitive) PARTITION BY LIST (b collate "C");
+=ok
+~by pg
+~stmts CREATE TABLE|0|123
+~lex 13dd76568bdf9225
+@6f56091f9b5cd7bc sql 74 top:804
+CREATE TABLE pagg_tab4_p1 PARTITION OF pagg_tab4 FOR VALUES IN ('a', 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 57ea980ce256848a
+@1f8e80681e5775a2 sql 74 top:805
+CREATE TABLE pagg_tab4_p2 PARTITION OF pagg_tab4 FOR VALUES IN ('B', 'A');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex b0235c6c5de4f9ce
+@0c70ed887094d62f sql 131 top:806
+INSERT INTO pagg_tab4 (b, c) SELECT substr('abAB', (i % 4) + 1 , 1), substr('abAB', (i % 2) + 1 , 1) FROM generate_series(0, 11) i;
+=ok
+~by pg
+~stmts INSERT|0|130
+~lex 73bc4ee7186610ff
+@462eaad969f57424 sql 18 top:807
+ANALYZE pagg_tab4;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 0e3f9d76bef9f799
+@f8f2abcb5c0ad134 sql 149 top:808
+EXPLAIN (COSTS OFF)
+SELECT t1.c, count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab4 t2 ON t1.c = t2.c AND t1.c = t2.b GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex 4b1c48229669df81
+@780ba2cbfdfdf1a1 sql 129 top:809
+SELECT t1.c, count(t2.c) FROM pagg_tab3 t1 JOIN pagg_tab4 t2 ON t1.c = t2.c AND t1.c = t2.b GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex 65932f0f28d92bb3
+@1ad35575ffaaedef sql 137 top:810
+CREATE TABLE pagg_tab5 (c text collate case_insensitive, b text collate case_insensitive) PARTITION BY LIST (c collate case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|136
+~lex 18f5bb778851c629
+@578431b1f6c1782c sql 74 top:811
+CREATE TABLE pagg_tab5_p1 PARTITION OF pagg_tab5 FOR VALUES IN ('a', 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex b2821ffb0ee3484a
+@ba3e13bae1a03080 sql 74 top:812
+CREATE TABLE pagg_tab5_p2 PARTITION OF pagg_tab5 FOR VALUES IN ('c', 'd');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex dd37629f71d3923c
+@9a41a073f37c06a8 sql 130 top:813
+INSERT INTO pagg_tab5 (b, c) SELECT substr('abAB', (i % 4) + 1 , 1), substr('abAB', (i % 2) + 1 , 1) FROM generate_series(0, 5) i;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex 83a06720e744204b
+@36ec703aff1a363c sql 130 top:814
+INSERT INTO pagg_tab5 (b, c) SELECT substr('cdCD', (i % 4) + 1 , 1), substr('cdCD', (i % 2) + 1 , 1) FROM generate_series(0, 5) i;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex f8f2982b70c310b4
+@b8abaf9fca7b64c0 sql 18 top:815
+ANALYZE pagg_tab5;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 32d30a055f5e512b
+@8542716e6188574c sql 137 top:816
+CREATE TABLE pagg_tab6 (c text collate case_insensitive, b text collate case_insensitive) PARTITION BY LIST (b collate case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|136
+~lex 7e1421dceacbe7bf
+@6d6c667f9cedf39a sql 74 top:817
+CREATE TABLE pagg_tab6_p1 PARTITION OF pagg_tab6 FOR VALUES IN ('a', 'b');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex 847e0e6a5810e229
+@1b216f7cd9bc2db4 sql 74 top:818
+CREATE TABLE pagg_tab6_p2 PARTITION OF pagg_tab6 FOR VALUES IN ('c', 'd');
+=ok
+~by pg
+~stmts CREATE TABLE|0|73
+~lex f827ae3b917b0221
+@98515f5f7db6d1b2 sql 130 top:819
+INSERT INTO pagg_tab6 (b, c) SELECT substr('abAB', (i % 4) + 1 , 1), substr('abAB', (i % 2) + 1 , 1) FROM generate_series(0, 5) i;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex c5ffaea06eb5cd47
+@5aa4564f60920105 sql 130 top:820
+INSERT INTO pagg_tab6 (b, c) SELECT substr('cdCD', (i % 4) + 1 , 1), substr('cdCD', (i % 2) + 1 , 1) FROM generate_series(0, 5) i;
+=ok
+~by pg
+~stmts INSERT|0|129
+~lex cb11788d5f13b9f6
+@b46145aebe8b0747 sql 18 top:821
+ANALYZE pagg_tab6;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex cfb01d91b0ce94ae
+@350e8ce99496c5a8 sql 149 top:822
+EXPLAIN (COSTS OFF)
+SELECT t1.c, count(t2.c) FROM pagg_tab5 t1 JOIN pagg_tab6 t2 ON t1.c = t2.c AND t1.c = t2.b GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex eae268403e9e5110
+@754f0698479a8dbc sql 129 top:823
+SELECT t1.c, count(t2.c) FROM pagg_tab5 t1 JOIN pagg_tab6 t2 ON t1.c = t2.c AND t1.c = t2.b GROUP BY 1 ORDER BY t1.c COLLATE "C";
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex e6554df4610e840f
+@ea30b898419236ee sql 21 top:827
+DROP TABLE pagg_tab3;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 676f8c544edc87aa
+@b56a92e0df5c8a59 sql 21 top:828
+DROP TABLE pagg_tab4;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 55fc966c418d390e
+@bc0629e750aa14e3 sql 21 top:829
+DROP TABLE pagg_tab5;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 3f712ce20fff1710
+@03ccd6176c7ae7b2 sql 21 top:830
+DROP TABLE pagg_tab6;
+=ok
+~by pg
+~stmts DROP TABLE|0|20
+~lex 479e41084a4e9738
+@71027b30b23bb849 sql 38 top:832
+RESET max_parallel_workers_per_gather;
+=ok
+~by pg
+~stmts RESET|0|37
+~lex 9e9801a1f8c169f3
+@3055bc3f644cb295 sql 30 top:833
+RESET enable_incremental_sort;
+=ok
+~by pg
+~stmts RESET|0|29
+~lex 6f865dd3e0a89ae4
+@960f732a956d0e46 sql 70 top:834
+CREATE TABLE eager_agg_t1 (id int, val text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 4e9405c0880646ce
+@23decff768d086b3 sql 62 top:835
+CREATE TABLE eager_agg_t2 (val text COLLATE case_insensitive);
+=ok
+~by pg
+~stmts CREATE TABLE|0|61
+~lex cefeb4c2dcffc7e2
+@4e0521cc915a327a sql 67 top:836
+INSERT INTO eager_agg_t1 SELECT 1, 'a' FROM generate_series(1, 50);
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex 4e82113664c64a66
+@aaed699aa6a7ea22 sql 67 top:837
+INSERT INTO eager_agg_t1 SELECT 1, 'A' FROM generate_series(1, 50);
+=ok
+~by pg
+~stmts INSERT|0|66
+~lex f8c1879c063ba589
+@a0e8a970e1d643ba sql 38 top:838
+INSERT INTO eager_agg_t2 VALUES ('A');
+=ok
+~by pg
+~stmts INSERT|0|37
+~lex deca12aaf58c6f33
+@7abe35c04a3355f9 sql 21 top:839
+ANALYZE eager_agg_t1;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex 32e99b0889c361d6
+@b702fd8a70ccd27d sql 21 top:840
+ANALYZE eager_agg_t2;
+=ok
+~by pg
+~stmts ANALYZE|0|20
+~lex 236ad98051229114
+@74b00e09c3c1c5f8 sql 140 top:841
+EXPLAIN (COSTS OFF)
+SELECT t1.id, count(t1.val)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.val = t2.val COLLATE "C"
+GROUP BY t1.id;
+=ok
+~by pg
+~stmts EXPLAIN|0|139
+~lex 6d62f0ead923c615
+@89d45e6f3e81c592 sql 120 top:842
+SELECT t1.id, count(t1.val)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.val = t2.val COLLATE "C"
+GROUP BY t1.id;
+=ok
+~by pg
+~stmts SELECT|0|119
+~lex ce739e83448a1003
+@59f5e380aae8ff22 sql 156 top:843
+EXPLAIN (COSTS OFF)
+SELECT t1.id, t1.val, count(t1.val)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.val = t2.val COLLATE "C"
+GROUP BY t1.id, t1.val;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex d3b4c7edb5cfa86d
+@36ffe52f5549dfc4 sql 136 top:844
+SELECT t1.id, t1.val, count(t1.val)
+  FROM eager_agg_t1 t1
+  JOIN eager_agg_t2 t2 ON t1.val = t2.val COLLATE "C"
+GROUP BY t1.id, t1.val;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 9628576c6acccce2
+@13fcef9b916bfc0e sql 24 top:845
+DROP TABLE eager_agg_t1;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 551672a5beb30290
+@6f10bb09547372a8 sql 24 top:846
+DROP TABLE eager_agg_t2;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 21de8b5a4043bddb
+@83a1e28945c9f2d2 sql 84 top:847
+CREATE TABLE groupby_collation_t (a text COLLATE case_insensitive NOT NULL, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|83
+~lex fa5b65b9eb9996ab
+@025e918b70473e5a sql 66 top:848
+INSERT INTO groupby_collation_t VALUES ('foo', 'X'), ('FOO', 'Y');
+=ok
+~by pg
+~stmts INSERT|0|65
+~lex 18a0e01a2288f814
+@0e45dc34998da893 sql 59 top:849
+CREATE UNIQUE INDEX ON groupby_collation_t (a COLLATE "C");
+=ok
+~by pg
+~stmts CREATE INDEX|0|58
+~lex 23859d4dd47bfda7
+@c660c5f40e402269 sql 85 top:850
+EXPLAIN (COSTS OFF)
+SELECT a, b FROM groupby_collation_t GROUP BY a, b ORDER BY a, b;
+=ok
+~by pg
+~stmts EXPLAIN|0|84
+~lex 0ed8e5465b27bd3b
+@69f3757bd61c9308 sql 65 top:851
+SELECT a, b FROM groupby_collation_t GROUP BY a, b ORDER BY a, b;
+=ok
+~by pg
+~stmts SELECT|0|64
+~lex f2a0b67ab1cd2dfb
+@504e55f4a79b9352 sql 31 top:852
+DROP TABLE groupby_collation_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|30
+~lex 8c24ab599972ee94
+@6f543d21c34c1420 sql 72 top:853
+CREATE TABLE simplify_collation_t (a text COLLATE "C" NOT NULL, b text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|71
+~lex d2cdb6314433b94d
+@0fcf9e5719eb7399 sql 57 top:854
+INSERT INTO simplify_collation_t VALUES ('foo'), ('FOO');
+=ok
+~by pg
+~stmts INSERT|0|56
+~lex ff187f803b78f440
+@378259edd5fa79e7 sql 107 top:855
+SELECT count(*) FROM (SELECT COALESCE(a, b COLLATE case_insensitive) FROM simplify_collation_t GROUP BY 1);
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 2e7a17ee54f8e573
+@7b2bd3031812a6ce sql 125 top:856
+SELECT count(*) FROM (SELECT CASE WHEN true THEN a ELSE b COLLATE case_insensitive END FROM simplify_collation_t GROUP BY 1);
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 80400fd35156d12a
+@b783029a75cb64d8 sql 114 top:857
+SELECT count(*) FROM (SELECT NULLIF(a, NULL::text COLLATE case_insensitive) FROM simplify_collation_t GROUP BY 1);
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 7b8de5922610ff6e
+@b98888c0598dd030 sql 32 top:858
+DROP TABLE simplify_collation_t;
+=ok
+~by pg
+~stmts DROP TABLE|0|31
+~lex d41df0d2e2293b71
+@4a259fddaf0b29b6 sql 127 top:859
+CREATE TABLE t5 (
+    a int,
+    b text collate "C",
+    c text collate "C" GENERATED ALWAYS AS (b COLLATE case_insensitive)
+);
+=ok
+~by pg
+~stmts CREATE TABLE|0|126
+~lex bf11bfc6a213c982
+@9bf692a0be306355 sql 61 top:860
+INSERT INTO t5 (a, b) values (1, 'D1'), (2, 'D2'), (3, 'd1');
+=ok
+~by pg
+~stmts INSERT|0|60
+~lex a23f9b97732a9acf
+@319b549188bfd42f sql 39 top:861
+SELECT * FROM t5 ORDER BY c ASC, a ASC;
+=ok
+~by pg
+~stmts SELECT|0|38
+~lex 0b34ed710d452dab
+@3629e01cc3c612f0 sql 50 top:862
+CREATE DOMAIN d1 AS text COLLATE case_insensitive;
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|49
+~lex 3520002462baa92c
+@f3196ed2155afac0 sql 37 top:863
+CREATE DOMAIN d2 AS text COLLATE "C";
+=ok
+~by pg
+~stmts CREATE DOMAIN|0|36
+~lex bbb414f3e790fecd
+@11ec22067312576e sql 118 top:864
+SELECT JSON_VALUE('{"a": "A"}', '$.a' RETURNING d1 DEFAULT ('C' COLLATE "C") COLLATE case_insensitive ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|117
+~lex 76d1c1fc934dbb90
+@68b3770e2ac8e5d5 sql 79 top:865
+SELECT JSON_VALUE('{"a": "A"}', '$.a' RETURNING d1 DEFAULT 'C' ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 0ca1284f76dadf8f
+@75e6c675eee4426c sql 83 top:866
+SELECT JSON_VALUE('{"a": "A"}', '$.a' RETURNING d1 DEFAULT 'C'::d2 ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 1562b259d7951062
+@cccccd17c8e02a40 sql 91 top:867
+SELECT JSON_VALUE('{"a": "A"}', '$.a' RETURNING d1 DEFAULT 'C' COLLATE "C" ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 736c002ba65e4162
+@8db4bbd02b43623e sql 79 top:868
+SELECT JSON_VALUE('{"a": "A"}', '$.c' RETURNING d1 DEFAULT 'A' ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|78
+~lex 1eddb9b7a56c2ea5
+@1d4ef154b9a6072d sql 104 top:869
+SELECT JSON_VALUE('{"a": "A"}', '$.c' RETURNING d1 DEFAULT 'A' COLLATE case_insensitive ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|103
+~lex 251fc40783549255
+@0d4b8bcbfef61547 sql 83 top:870
+SELECT JSON_VALUE('{"a": "A"}', '$.c' RETURNING d1 DEFAULT 'A'::d2 ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|82
+~lex 00fabe1f6954ba07
+@a43e3018b2493b0c sql 91 top:871
+SELECT JSON_VALUE('{"a": "A"}', '$.c' RETURNING d1 DEFAULT 'A' COLLATE "C" ON EMPTY) = 'a';
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 25d1cd8feaf65eb4
+@43c43749e2300115 sql 19 top:872
+DROP DOMAIN d1, d2;
+=ok
+~by pg
+~stmts DROP DOMAIN|0|18
+~lex dfc0b992ef1747bd
+@f121fafe787d277d sql 18 top:873
+RESET search_path;
+=ok
+~by pg
+~stmts RESET|0|17
+~lex 270920ccd259b8e8
+@13878344e0177c08 sql 35 top:874
+SET client_min_messages TO warning;
+=ok
+~by pg
+~stmts SET|0|34
+~lex 5e877ee968a506c0
+@dda38ffa8adea4ab sql 34 top:875
+DROP SCHEMA collate_tests CASCADE;
+=ok
+~by pg
+~stmts DROP SCHEMA|0|33
+~lex 17148ac3fa13640e
+@643584a6a4b67551 sql 51 top:877
+CREATE COLLATION coll_icu_upgrade FROM "und-x-icu";
+=ok
+~by pg
+~stmts CREATE COLLATION|0|50
+~lex 54d84a978ded704d

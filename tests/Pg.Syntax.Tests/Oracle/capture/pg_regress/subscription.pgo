@@ -1,0 +1,988 @@
+#pgo v1 source=capture:pg_regress/subscription
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@6c98875befc712aa sql 54 top:2
+CREATE ROLE regress_subscription_user LOGIN SUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|53
+~lex 2413ce632c162a1f
+@3b0aa336e3c0cbdf sql 39 top:3
+CREATE ROLE regress_subscription_user2;
+=ok
+~by pg
+~stmts CREATE ROLE|0|38
+~lex ab76ca28f8fc6b66
+@89bf295d15cd61d6 sql 70 top:4
+CREATE ROLE regress_subscription_user3 IN ROLE pg_create_subscription;
+=ok
+~by pg
+~stmts CREATE ROLE|0|69
+~lex 19f91e4627207ebb
+@199192bbb7cd9f1e sql 62 top:5
+CREATE ROLE regress_subscription_user_dummy LOGIN NOSUPERUSER;
+=ok
+~by pg
+~stmts CREATE ROLE|0|61
+~lex da2cd6e2c4b9a091
+@4363fa770d13906b sql 54 top:6
+SET SESSION AUTHORIZATION 'regress_subscription_user';
+=ok
+~by pg
+~stmts SET|0|53
+~lex 7c354d0cb915045a
+@84dcd290f28cb588 sql 53 top:7
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'foo';
+=err 42601 53 syntax error at or near ";"
+~by pg
+~lex c5b2fbccd1d0a21a
+~src scanner_yyerror
+@af1ea99792f38698 sql 52 top:8
+CREATE SUBSCRIPTION regress_testsub PUBLICATION foo;
+=err 42601 37 syntax error at or near "PUBLICATION"
+~by pg
+~lex bf5e5d3c5530329e
+~src scanner_yyerror
+@df2c52aa8d425847 sql 97 top:10
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'testconn' PUBLICATION testpub WITH (create_slot);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|96
+~lex db33e403362c06d8
+@2d385390ec265c6c sql 78 top:12
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'testconn' PUBLICATION testpub;
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|77
+~lex b55997f5c7ba98bf
+@41d7b7686b2b31ad sql 130 top:13
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION foo, testpub, foo WITH (connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|129
+~lex 37a857b60d614db1
+@8fb6677e3abca277 sql 120 top:14
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|119
+~lex 8a2bc8d61e6821d3
+@e5273f43dcdb5e53 sql 63 top:15
+COMMENT ON SUBSCRIPTION regress_testsub IS 'test subscription';
+=ok
+~by pg
+~stmts COMMENT|0|62
+~lex 823e47fce5e9ed55
+@a3ab925c6184d888 sql 72 top:16
+SELECT obj_description(s.oid, 'pg_subscription') FROM pg_subscription s;
+=ok
+~by pg
+~stmts SELECT|0|71
+~lex 871a363d81c4cf83
+@262495b423bcd906 sql 478 top:17
+SELECT count(*) = 0 AS ok
+    FROM pg_attribute
+    WHERE attrelid = 'pg_catalog.pg_subscription'::regclass AND attnum > 0 AND NOT attisdropped
+        AND ((attname = 'subconninfo'
+	        AND has_column_privilege('regress_subscription_user_dummy',
+		    'pg_catalog.pg_subscription', attname, 'SELECT'))
+            OR (attname <> 'subconninfo'
+	        AND NOT has_column_privilege('regress_subscription_user_dummy',
+		    'pg_catalog.pg_subscription', attname, 'SELECT')));
+=ok
+~by pg
+~stmts SELECT|0|477
+~lex e4cdccefdd8133c2
+@289a71ee80981cd2 sql 122 top:18
+SELECT subname, stats_reset IS NULL stats_reset_is_null FROM pg_stat_subscription_stats WHERE subname = 'regress_testsub';
+=ok
+~by pg
+~stmts SELECT|0|121
+~lex 7374a628ef36abb0
+@f49220215ad09f15 sql 100 top:19
+SELECT pg_stat_reset_subscription_stats(oid) FROM pg_subscription WHERE subname = 'regress_testsub';
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex c0cd9cd67412c453
+@40c37d114209b3ff sql 105 top:21
+SELECT stats_reset as prev_stats_reset FROM pg_stat_subscription_stats WHERE subname = 'regress_testsub' 
+=ok
+~by pg
+~stmts SELECT|0|105
+~lex d5857b1fbe15c683
+@cebab5ac8ae8f7ba sql 125 top:23
+SELECT 'Thu Dec 03 14:02:03.921634 2026 PST' < stats_reset FROM pg_stat_subscription_stats WHERE subname = 'regress_testsub';
+=ok
+~by pg
+~stmts SELECT|0|124
+~lex 01c62f3e8ff4c896
+@2dd7f42a89953c2e sql 55 top:25
+SET SESSION AUTHORIZATION 'regress_subscription_user2';
+=ok
+~by pg
+~stmts SET|0|54
+~lex 394746463f8e6234
+@d71644423a34f701 sql 117 top:26
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION foo WITH (connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|116
+~lex 7b8af58a2ef2c4b3
+@30b99ec5d5c17312 sql 139 top:28
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, copy_data = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|138
+~lex 08d54b34122b5c5f
+@15766e4f53b4317a sql 137 top:29
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, enabled = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|136
+~lex 40791dd62a8db581
+@cc903718dbb0f354 sql 141 top:30
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, create_slot = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|140
+~lex 39bc965424a39955
+@c44301115284dfc5 sql 138 top:31
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, enabled = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|137
+~lex 33108242289dbc3a
+@b9346ff1fb6aed1a sql 159 top:32
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, enabled = false, create_slot = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|158
+~lex e13911326e3f1731
+@36735a8b30e030b1 sql 122 top:33
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|121
+~lex f483228a01bb072c
+@d20433004bec847f sql 139 top:34
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, enabled = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|138
+~lex 423e98d472c15a3e
+@f30d2d0e4f349ba0 sql 143 top:35
+CREATE SUBSCRIPTION regress_testsub2 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, create_slot = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|142
+~lex cf190a42e33e6e4e
+@c1d2779e680064cb sql 139 top:36
+CREATE SUBSCRIPTION regress_testsub3 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|138
+~lex 0adf36cef0241bb3
+@bfddbce7714601d9 sql 43 top:37
+ALTER SUBSCRIPTION regress_testsub3 ENABLE;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|42
+~lex 81f4f47db004f52f
+@5526c967461bb32e sql 56 top:38
+ALTER SUBSCRIPTION regress_testsub3 REFRESH PUBLICATION;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|55
+~lex c735945334253322
+@82d607dd24aaaa51 sql 153 top:39
+CREATE SUBSCRIPTION regress_testsub4 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, connect = false, origin = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|152
+~lex 131df891f3f223b9
+@6c77c7ebb3b5575b sql 154 top:40
+CREATE SUBSCRIPTION regress_testsub4 CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (slot_name = NONE, connect = false, origin = none);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|153
+~lex 79cf9ba237e1975e
+@cbb0941f3ddfdcfd sql 1221 top:41
+/* Get matching subscriptions */
+SELECT subname AS "Name"
+,  pg_catalog.pg_get_userbyid(subowner) AS "Owner"
+,  subenabled AS "Enabled"
+,  subpublications AS "Publication"
+, subbinary AS "Binary"
+, (CASE substream
+    WHEN 'f' THEN 'off'
+    WHEN 't' THEN 'on'
+    WHEN 'p' THEN 'parallel'
+   END) AS "Streaming"
+, subtwophasestate AS "Two-phase commit"
+, subdisableonerr AS "Disable on error"
+, suborigin AS "Origin"
+, subpasswordrequired AS "Password required"
+, subrunasowner AS "Run as owner?"
+, subfailover AS "Failover"
+, (select srvname from pg_catalog.pg_foreign_server where oid=subserver) AS "Server"
+, subretaindeadtuples AS "Retain dead tuples"
+, submaxretention AS "Max retention duration"
+, subretentionactive AS "Retention active"
+,  subsynccommit AS "Synchronous commit"
+,  subconninfo AS "Conninfo"
+, subwalrcvtimeout AS "Receiver timeout"
+, subskiplsn AS "Skip LSN"
+,  pg_catalog.obj_description(oid, 'pg_subscription') AS "Description"
+FROM pg_catalog.pg_subscription
+WHERE subdbid = (SELECT oid
+                 FROM pg_catalog.pg_database
+                 WHERE datname = pg_catalog.current_database())  AND subname OPERATOR(pg_catalog.~) '^(regress_testsub4)$' COLLATE pg_catalog.default
+ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|33|1220
+~lex d40fdc3d5fb64686
+@63b513626b0cac6a sql 55 top:42
+ALTER SUBSCRIPTION regress_testsub4 SET (origin = any);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|54
+~lex ed9c25dd410006a8
+@a71aebcd128a323f sql 35 top:44
+DROP SUBSCRIPTION regress_testsub3;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|34
+~lex 2bff9997064d34e8
+@21d2acfa92d4d800 sql 35 top:45
+DROP SUBSCRIPTION regress_testsub4;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|34
+~lex caf20ad3c600e20a
+@9d8d7b27e2063a68 sql 89 top:46
+CREATE SUBSCRIPTION regress_testsub5 CONNECTION 'i_dont_exist=param' PUBLICATION testpub;
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|88
+~lex 30728bf0be0a8760
+@aea85af7883ebf6c sql 78 top:47
+CREATE SUBSCRIPTION regress_testsub5 CONNECTION 'port=-1' PUBLICATION testpub;
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|77
+~lex 6a190d06df4310f0
+@92049449a0125f6a sql 146 top:48
+CREATE SUBSCRIPTION regress_unsafesub CONNECTION 'dbname=regress_doesnotexist sslkeylogfile=./noexist/log' PUBLICATION foo WITH (connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|145
+~lex 8fce11b6ecc0af83
+@2f6cac157576188c sql 106 top:49
+ALTER SUBSCRIPTION regress_unsafesub CONNECTION 'dbname=regress_doesnotexist sslkeylogfile=./noexist/log';
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|105
+~lex d447f876281c6f4d
+@40046cf257f7404f sql 36 top:50
+DROP SUBSCRIPTION regress_unsafesub;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|35
+~lex d794dd7f370439ed
+@45232da55f0ed6f3 sql 60 top:51
+ALTER SUBSCRIPTION regress_unsafesub SET (slot_name = NONE);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|59
+~lex 2273c54dbb066580
+@5329041027221f77 sql 135 top:53
+CREATE SUBSCRIPTION regress_unsafesub CONNECTION 'password=foo sslkeylogfile=./noexist/log' PUBLICATION foo WITH (create_slot = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|134
+~lex ec0be88c61a97292
+@c462db00773e19e3 sql 128 top:54
+CREATE SUBSCRIPTION regress_unsafesub CONNECTION 'password=foo oauth_client_id=abcd' PUBLICATION foo WITH (create_slot = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|127
+~lex 2546971cd05c981f
+@7181eca2b9011197 sql 37 top:55
+CREATE FOREIGN DATA WRAPPER test_fdw;
+=ok
+~by pg
+~stmts CREATE FOREIGN DATA WRAPPER|0|36
+~lex a9b7294d514c5163
+@b97362721cbe2d5b sql 56 top:56
+CREATE SERVER test_server FOREIGN DATA WRAPPER test_fdw;
+=ok
+~by pg
+~stmts CREATE SERVER|0|55
+~lex 3e7502d95e68429f
+@3fc5ea36dbfa2efd sql 66 top:57
+GRANT CREATE ON DATABASE REGRESSION TO regress_subscription_user3;
+=ok
+~by pg
+~stmts GRANT|0|65
+~lex 69c310ff82d0aaae
+@db4d9c4b08b15159 sql 53 top:58
+SET SESSION AUTHORIZATION regress_subscription_user3;
+=ok
+~by pg
+~stmts SET|0|52
+~lex 709a0b30415b143e
+@a241c604d93ff269 sql 149 top:60
+CREATE SUBSCRIPTION regress_unsafesub CONNECTION 'password=foo sslkeylogfile=./noexist/log' PUBLICATION foo WITH (connect = false, slot_name = NONE);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|148
+~lex cac17b787a7f552a
+@b347b54dc0ba37ad sql 117 top:62
+CREATE SUBSCRIPTION regress_testsub6 SERVER test_server PUBLICATION testpub WITH (slot_name = NONE, connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|116
+~lex 39a2bff6c9f47ed1
+@4a547ac9e52db4b9 sql 72 top:64
+GRANT USAGE ON FOREIGN SERVER test_server TO regress_subscription_user3;
+=ok
+~by pg
+~stmts GRANT|0|71
+~lex 47cc5f265b88c291
+@5cc4a59e7f255489 sql 109 top:67
+CREATE USER MAPPING FOR regress_subscription_user3 SERVER test_server OPTIONS(user 'foo', password 'secret');
+=ok
+~by pg
+~stmts CREATE USER MAPPING|0|108
+~lex 684000aec811be1f
+@53b6d0576c26cc8a sql 122 top:71
+CREATE SUBSCRIPTION regress_testsub6 SERVER test_server
+  PUBLICATION testpub WITH (slot_name = 'dummy', connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|121
+~lex 9c46ab91829f7ea6
+@c2457d2e3678c895 sql 32 top:73
+DROP SERVER test_server CASCADE;
+=ok
+~by pg
+~stmts DROP SERVER|0|31
+~lex ab50b83ab62753d5
+@ab19661f3f66e990 sql 72 top:74
+ALTER SUBSCRIPTION regress_testsub6 OWNER TO regress_subscription_user2;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|71
+~lex 3b97c5447397c1fc
+@2dd229c1d7c1c857 sql 72 top:75
+ALTER SUBSCRIPTION regress_testsub6 OWNER TO regress_subscription_user3;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|71
+~lex 1a8ad377ae31ef96
+@9b252a9242fdfb03 sql 75 top:76
+REVOKE USAGE ON FOREIGN SERVER test_server FROM regress_subscription_user3;
+=ok
+~by pg
+~stmts REVOKE|0|74
+~lex 408057f7521b584f
+@7b3ea3173c8e263e sql 93 top:79
+ALTER SUBSCRIPTION regress_testsub6 CONNECTION 'dbname=regress_doesnotexist password=secret';
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|92
+~lex 95d51c4f4b7b6a90
+@fda1beefdca09531 sql 56 top:81
+ALTER SUBSCRIPTION regress_testsub6 REFRESH PUBLICATION;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|55
+~lex 22516af3aa34959a
+@6764e86fae83501f sql 35 top:82
+DROP SUBSCRIPTION regress_testsub6;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|34
+~lex 5ecc235c9c14dbbd
+@72ee253cb879ee33 sql 59 top:86
+ALTER SUBSCRIPTION regress_testsub6 SET (slot_name = NONE);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|58
+~lex 91b2b53fa06141dc
+@bd156c87e6079c97 sql 68 top:89
+DROP USER MAPPING FOR regress_subscription_user3 SERVER test_server;
+=ok
+~by pg
+~stmts DROP USER MAPPING|0|67
+~lex 707ecd1b04d16028
+@cbd160036bcfbe12 sql 43 top:90
+ALTER SUBSCRIPTION regress_testsub6 ENABLE;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|42
+~lex 4c28152168bd7798
+@bf24341d28325943 sql 44 top:91
+ALTER SUBSCRIPTION regress_testsub6 DISABLE;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|43
+~lex 10558b8b13700237
+@fa990af383efab2d sql 69 top:92
+ALTER SUBSCRIPTION regress_testsub6 SET (synchronous_commit = local);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|68
+~lex 796e1611dd4db9c0
+@9c4a5dbf6bbc01d8 sql 67 top:93
+ALTER SUBSCRIPTION regress_testsub6 SET (synchronous_commit = off);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|66
+~lex b6e9b95b28dc467f
+@dc5cedd9654c1b8c sql 66 top:94
+ALTER SUBSCRIPTION regress_testsub6 SET (disable_on_error = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|65
+~lex 45616711915abd4f
+@a4f4d54b8c02511e sql 67 top:95
+ALTER SUBSCRIPTION regress_testsub6 SET (disable_on_error = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|66
+~lex c1597bf7e3eedeb6
+@5bc7272fa2e347b5 sql 83 top:96
+ALTER SUBSCRIPTION regress_testsub6 SET PUBLICATION testpub WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|82
+~lex a2ddccd883a06f53
+@78b4bc27211e2752 sql 52 top:104
+SET SESSION AUTHORIZATION regress_subscription_user;
+=ok
+~by pg
+~stmts SET|0|51
+~lex 33c69ab99d4caa68
+@f836a620c0d85f39 sql 69 top:105
+REVOKE CREATE ON DATABASE REGRESSION FROM regress_subscription_user3;
+=ok
+~by pg
+~stmts REVOKE|0|68
+~lex f9fce503c0daf680
+@9d924c04fab0c1b1 sql 24 top:106
+DROP SERVER test_server;
+=ok
+~by pg
+~stmts DROP SERVER|0|23
+~lex 1bfe5259a954a48a
+@88c8609dc42c2646 sql 50 top:108
+ALTER FOREIGN DATA WRAPPER test_fdw NO CONNECTION;
+=ok
+~by pg
+~stmts ALTER FOREIGN DATA WRAPPER|0|49
+~lex 0c777135aafc8e7f
+@a7b59d00b5c3036c sql 55 top:111
+ALTER SUBSCRIPTION regress_testsub CONNECTION 'foobar';
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|54
+~lex 3d7962d4ee0d8347
+@f28b31c7d5eaebd1 sql 1134 top:112
+/* Get matching subscriptions */
+SELECT subname AS "Name"
+,  pg_catalog.pg_get_userbyid(subowner) AS "Owner"
+,  subenabled AS "Enabled"
+,  subpublications AS "Publication"
+, subbinary AS "Binary"
+, (CASE substream
+    WHEN 'f' THEN 'off'
+    WHEN 't' THEN 'on'
+    WHEN 'p' THEN 'parallel'
+   END) AS "Streaming"
+, subtwophasestate AS "Two-phase commit"
+, subdisableonerr AS "Disable on error"
+, suborigin AS "Origin"
+, subpasswordrequired AS "Password required"
+, subrunasowner AS "Run as owner?"
+, subfailover AS "Failover"
+, (select srvname from pg_catalog.pg_foreign_server where oid=subserver) AS "Server"
+, subretaindeadtuples AS "Retain dead tuples"
+, submaxretention AS "Max retention duration"
+, subretentionactive AS "Retention active"
+,  subsynccommit AS "Synchronous commit"
+,  subconninfo AS "Conninfo"
+, subwalrcvtimeout AS "Receiver timeout"
+, subskiplsn AS "Skip LSN"
+,  pg_catalog.obj_description(oid, 'pg_subscription') AS "Description"
+FROM pg_catalog.pg_subscription
+WHERE subdbid = (SELECT oid
+                 FROM pg_catalog.pg_database
+                 WHERE datname = pg_catalog.current_database())ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|33|1133
+~lex 16acc46f1dfb362f
+@b2296ba4c58d8694 sql 93 top:113
+ALTER SUBSCRIPTION regress_testsub SET PUBLICATION testpub2, testpub3 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|92
+~lex 4614940d3797bbee
+@81e7eeb609a6ba97 sql 77 top:114
+ALTER SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist2';
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|76
+~lex bd530a427b9cc83e
+@61b0134be7fc367b sql 63 top:115
+ALTER SUBSCRIPTION regress_testsub SET (slot_name = 'newname');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|62
+~lex 35b86b63bbb473a2
+@7886dfe331291ac3 sql 67 top:116
+ALTER SUBSCRIPTION regress_testsub SET (password_required = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|66
+~lex 96db93f2f3c6f0d2
+@8a58f738a6fdf161 sql 61 top:117
+ALTER SUBSCRIPTION regress_testsub SET (run_as_owner = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|60
+~lex 7c9c6a64644ba13e
+@ed3cb27011e2fb7d sql 66 top:119
+ALTER SUBSCRIPTION regress_testsub SET (password_required = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|65
+~lex 462d3a4803b855fa
+@771970fa66c5f758 sql 62 top:120
+ALTER SUBSCRIPTION regress_testsub SET (run_as_owner = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|61
+~lex 97b58fbaa1406d51
+@0407c9e4bc5790a4 sql 56 top:121
+ALTER SUBSCRIPTION regress_testsub SET (slot_name = '');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|55
+~lex 5d6874728c2fecc6
+@0c8431d14cdc26e8 sql 82 top:122
+ALTER SUBSCRIPTION regress_doesnotexist CONNECTION 'dbname=regress_doesnotexist2';
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|81
+~lex 01d6a305b80b64ab
+@8e530963d024d839 sql 61 top:123
+ALTER SUBSCRIPTION regress_testsub SET (create_slot = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|60
+~lex 94265e9a29e3c9a0
+@941d629c93410141 sql 58 top:124
+ALTER SUBSCRIPTION regress_testsub SKIP (lsn = '0/12345');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|57
+~lex 4523bb95a3170746
+@0c3fee3a390d8453 sql 53 top:126
+ALTER SUBSCRIPTION regress_testsub SKIP (lsn = NONE);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|52
+~lex 45b665cb244be13d
+@bdb1a45744dc0af3 sql 54 top:127
+ALTER SUBSCRIPTION regress_testsub SKIP (lsn = '0/0');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|53
+~lex 2a95190aa77155be
+@3cc8fc4be261311e sql 42 top:130
+ALTER SUBSCRIPTION regress_testsub ENABLE;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|41
+~lex 687fb634b0f4bda9
+@cd3ef2d283bfb20f sql 351 top:131
+/* Get matching subscriptions */
+SELECT subname AS "Name"
+,  pg_catalog.pg_get_userbyid(subowner) AS "Owner"
+,  subenabled AS "Enabled"
+,  subpublications AS "Publication"
+FROM pg_catalog.pg_subscription
+WHERE subdbid = (SELECT oid
+                 FROM pg_catalog.pg_database
+                 WHERE datname = pg_catalog.current_database())ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|33|350
+~lex 915e04980687cefb
+@d0373157f66cc569 sql 43 top:132
+ALTER SUBSCRIPTION regress_testsub DISABLE;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|42
+~lex a485b3d1bca7c474
+@0abda032f1fba226 sql 41 top:135
+SET ROLE regress_subscription_user_dummy;
+=ok
+~by pg
+~stmts SET|0|40
+~lex 5af071dafccb6d3c
+@d036b3ed1093eea1 sql 67 top:136
+ALTER SUBSCRIPTION regress_testsub RENAME TO regress_testsub_dummy;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|66
+~lex f4371b08c151dbc9
+@bf94fb5c227692ed sql 65 top:138
+ALTER SUBSCRIPTION regress_testsub RENAME TO regress_testsub_foo;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|64
+~lex b86787bd8060c5ef
+@a4e7e9b1ad202643 sql 72 top:139
+ALTER SUBSCRIPTION regress_testsub_foo SET (synchronous_commit = local);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|71
+~lex 4d8f4faa843b1b06
+@e308b8a12f8f145a sql 73 top:140
+ALTER SUBSCRIPTION regress_testsub_foo SET (synchronous_commit = foobar);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|72
+~lex 601e02109034194c
+@8522042005ac76b7 sql 73 top:141
+ALTER SUBSCRIPTION regress_testsub_foo SET (wal_receiver_timeout = '-1');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|72
+~lex ac1c80894a69d4b4
+@18f8206485581f62 sql 74 top:142
+ALTER SUBSCRIPTION regress_testsub_foo SET (wal_receiver_timeout = '80s');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|73
+~lex a3595f62789e75f6
+@e11d94f7479f0df7 sql 77 top:143
+ALTER SUBSCRIPTION regress_testsub_foo SET (wal_receiver_timeout = 'foobar');
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|76
+~lex b4b3ba1db09360fd
+@66e9066a50a8683b sql 65 top:145
+ALTER SUBSCRIPTION regress_testsub_foo RENAME TO regress_testsub;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|64
+~lex 6be35f3fc4ba91a3
+@ec22d9510cf9a376 sql 71 top:146
+ALTER SUBSCRIPTION regress_testsub OWNER TO regress_subscription_user2;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|70
+~lex e1612f3045955304
+@d4d7616b31dab8ca sql 34 top:148
+DROP SUBSCRIPTION regress_testsub;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|33
+~lex 4c6de0f876903080
+@c3b7a3b2022d5c0a sql 58 top:150
+ALTER SUBSCRIPTION regress_testsub SET (slot_name = NONE);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|57
+~lex 232f5dfcb2946343
+@5deb14d5a67088fe sql 44 top:154
+DROP SUBSCRIPTION IF EXISTS regress_testsub;
+=ok
+~by pg
+~stmts DROP SUBSCRIPTION|0|43
+~lex 4c9581e8b869e219
+@6035f87e1fe50a6b sql 134 top:156
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, binary = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|133
+~lex ae04a9c6df0a52af
+@f89e5a8c8a20bc11 sql 135 top:157
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, binary = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|134
+~lex be4bf63bcec8cd3d
+@a915faee3222a716 sql 56 top:159
+ALTER SUBSCRIPTION regress_testsub SET (binary = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|55
+~lex c51067966b49a79d
+@6bd93dda85f513e2 sql 137 top:163
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, streaming = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|136
+~lex c5afda00e4edd932
+@bd19eb2ec0d9827a sql 138 top:164
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, streaming = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|137
+~lex 679e8cf41779f51e
+@f10947ab33a3e597 sql 62 top:166
+ALTER SUBSCRIPTION regress_testsub SET (streaming = parallel);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|61
+~lex db0fa3f3e3e5f8bb
+@3ed58177ff849140 sql 59 top:168
+ALTER SUBSCRIPTION regress_testsub SET (streaming = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|58
+~lex 0ea4cde51591f7ac
+@79e8aad54edf3ca9 sql 82 top:171
+ALTER SUBSCRIPTION regress_testsub ADD PUBLICATION testpub WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|81
+~lex 76407bfd688268bc
+@15cd458f02aee69c sql 93 top:172
+ALTER SUBSCRIPTION regress_testsub ADD PUBLICATION testpub1, testpub1 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|92
+~lex 82d7e2d87b6569b2
+@5d7e2ae80d9cf8ea sql 93 top:173
+ALTER SUBSCRIPTION regress_testsub ADD PUBLICATION testpub1, testpub2 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|92
+~lex 741db353647b090e
+@75f5b75e752f9fb0 sql 94 top:176
+ALTER SUBSCRIPTION regress_testsub DROP PUBLICATION testpub1, testpub1 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|93
+~lex 9cdcd8a6cecdf028
+@2449f6e6cfa9c23e sql 103 top:177
+ALTER SUBSCRIPTION regress_testsub DROP PUBLICATION testpub, testpub1, testpub2 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|102
+~lex 32c288bd45e82a89
+@624d300c90c7818d sql 84 top:178
+ALTER SUBSCRIPTION regress_testsub DROP PUBLICATION testpub3 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|83
+~lex 2e21491c8bdd3608
+@57d9ebef8e22b2cc sql 94 top:179
+ALTER SUBSCRIPTION regress_testsub DROP PUBLICATION testpub1, testpub2 WITH (refresh = false);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|93
+~lex e78e3738b58873c2
+@699663712c9bc1b7 sql 165 top:182
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION mypub
+       WITH (connect = false, create_slot = false, copy_data = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|164
+~lex 5cf269176d6b51a5
+@f2ed678f0880d4a7 sql 79 top:185
+ALTER SUBSCRIPTION regress_testsub SET PUBLICATION mypub WITH (refresh = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|78
+~lex 3d6759c594a3669f
+@d9d31a81aa46bfcf sql 55 top:188
+ALTER SUBSCRIPTION regress_testsub REFRESH PUBLICATION;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|54
+~lex 1dc6e5d2dfee5d91
+@29ede657390d2f7d sql 137 top:190
+CREATE FUNCTION func() RETURNS VOID AS
+$$ ALTER SUBSCRIPTION regress_testsub SET PUBLICATION mypub WITH (refresh = true) $$ LANGUAGE SQL;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|136
+~lex ebdf9ba7c9ad4e8d
+@e5412c4b04439bbb sql 80 nested:191
+ ALTER SUBSCRIPTION regress_testsub SET PUBLICATION mypub WITH (refresh = true) 
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|1|80
+~lex bfb17a3453b911ff
+@96b007827173bfdb sql 14 top:192
+SELECT func();
+=ok
+~by pg
+~stmts SELECT|0|13
+~lex e1c6c20b81b3ad92
+@84c6c30f28f74c89 sql 19 top:198
+DROP FUNCTION func;
+=ok
+~by pg
+~stmts DROP FUNCTION|0|18
+~lex a027332bdb876bd6
+@5fe23c33390ec99a sql 137 top:199
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, two_phase = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|136
+~lex 5bf749a4f8c2e68e
+@a8c02550fd070049 sql 138 top:200
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, two_phase = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|137
+~lex 1e20ab72abcb1812
+@8ee6db83953786a5 sql 58 top:202
+ALTER SUBSCRIPTION regress_testsub SET (streaming = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|57
+~lex beededc8cca3893f
+@a7789505300e376d sql 156 top:206
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, streaming = true, two_phase = true);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|155
+~lex 3d389ce6267f1a2a
+@e1f855ccaa533423 sql 144 top:210
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, disable_on_error = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|143
+~lex a661d41ef8a05269
+@b8b59ed86add42c8 sql 146 top:211
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, disable_on_error = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|145
+~lex d19579af8d4d5f3f
+@2b016de5c36bd9da sql 65 top:213
+ALTER SUBSCRIPTION regress_testsub SET (disable_on_error = true);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|64
+~lex 97a72b959176f9ee
+@e907cd3bcdf3a756 sql 146 top:217
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, retain_dead_tuples = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|145
+~lex 42d80ca14f201811
+@800d8991547d7a5a sql 148 top:218
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, retain_dead_tuples = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|147
+~lex 9b5ff21fdaab161f
+@a98a58eeb6230fde sql 150 top:222
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, max_retention_duration = foo);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|149
+~lex fde48f87f2374908
+@dcd356e736913ec4 sql 149 top:223
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, max_retention_duration = -1);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|148
+~lex 15c0ce9bfb95d68f
+@62a051bd8099f196 sql 151 top:224
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, max_retention_duration = 1000);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|150
+~lex c956ebeb2dd5c569
+@7463730d74970b2a sql 69 top:226
+ALTER SUBSCRIPTION regress_testsub SET (max_retention_duration = -1);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|68
+~lex d240fcd32e2d6249
+@8947e1626f681169 sql 68 top:227
+ALTER SUBSCRIPTION regress_testsub SET (max_retention_duration = 0);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|67
+~lex d63096c600057e59
+@b6d714ed2eb5b23b sql 147 top:240
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist' PUBLICATION testpub WITH (connect = false, password_required = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|146
+~lex 0f28440a3f5737c7
+@08abf80c1a81635a sql 150 top:244
+CREATE SUBSCRIPTION regress_testsub CONNECTION 'dbname=regress_doesnotexist password=regress_fakepassword' PUBLICATION testpub WITH (connect = false);
+=ok
+~by pg
+~stmts CREATE SUBSCRIPTION|0|149
+~lex f518dba7a0c9a07b
+@102e6e70098ff542 sql 70 top:245
+ALTER SUBSCRIPTION regress_testsub OWNER TO regress_subscription_user;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|69
+~lex 09af62f1ee85993a
+@c262aa31ee141ef3 sql 62 top:246
+ALTER SUBSCRIPTION regress_testsub RENAME TO regress_testsub2;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|61
+~lex 2505fbfc49307db3
+@2662b83650d35248 sql 62 top:248
+REVOKE pg_create_subscription FROM regress_subscription_user3;
+=ok
+~by pg
+~stmts REVOKE ROLE|0|61
+~lex e247ad208c6fa5d2
+@99b85ab4cf61d7f8 sql 62 top:250
+ALTER SUBSCRIPTION regress_testsub2 RENAME TO regress_testsub;
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|61
+~lex 9011f215f83b5491
+@1ac9f09b7d25ef66 sql 50 top:256
+ALTER SUBSCRIPTION regress_testsub SET (failover);
+=ok
+~by pg
+~stmts ALTER SUBSCRIPTION|0|49
+~lex bc6fcb42e6987371
+@f9b82e578e369f89 sql 36 top:261
+DROP ROLE regress_subscription_user;
+=ok
+~by pg
+~stmts DROP ROLE|0|35
+~lex 8f197ba3d6fcaeef
+@ae499aae1ea77ad5 sql 37 top:262
+DROP ROLE regress_subscription_user2;
+=ok
+~by pg
+~stmts DROP ROLE|0|36
+~lex e654a8c3f1619233
+@acfca6ab61a4a35c sql 37 top:263
+DROP ROLE regress_subscription_user3;
+=ok
+~by pg
+~stmts DROP ROLE|0|36
+~lex ce4ccee411c639e4
+@d68cc78902b18fac sql 42 top:264
+DROP ROLE regress_subscription_user_dummy;
+=ok
+~by pg
+~stmts DROP ROLE|0|41
+~lex d46197b20826151c

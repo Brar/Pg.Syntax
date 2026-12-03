@@ -1,0 +1,227 @@
+#pgo v1 source=capture:pg_regress/copyselect
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@df44adeb15bca120 sql 39 top:1
+create table test1 (id serial, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 636c4942e1860c60
+@008f8324fd3e852e sql 35 top:2
+insert into test1 (t) values ('a');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex a8d45051770b5d0e
+@ef165f994dec36d0 sql 35 top:3
+insert into test1 (t) values ('b');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex cbe5d578a556a0d4
+@239708568bed8af9 sql 35 top:4
+insert into test1 (t) values ('c');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 61688280fbb617ce
+@793cb90cff91d055 sql 35 top:5
+insert into test1 (t) values ('d');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex a5f1db5c723387dd
+@adb30052bfd2f933 sql 35 top:6
+insert into test1 (t) values ('e');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 6de59d300c718c9e
+@f7c6886c292b90ff sql 39 top:7
+create table test2 (id serial, t text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|38
+~lex 9fec24729a9426f6
+@a48f67e4b0472fda sql 35 top:8
+insert into test2 (t) values ('A');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 45c792e1564a89a2
+@20458dc9ec445421 sql 35 top:9
+insert into test2 (t) values ('B');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 742d3a330eb95860
+@125a82aae3ffc85b sql 35 top:10
+insert into test2 (t) values ('C');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex c65768d4ff10c3c5
+@3c88b3d598972f1a sql 35 top:11
+insert into test2 (t) values ('D');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 06265b49c7e21944
+@322f96d209af4a09 sql 35 top:12
+insert into test2 (t) values ('E');
+=ok
+~by pg
+~stmts INSERT|0|34
+~lex 6a92e6dc99015a5d
+@8e939dd9e073d8d3 sql 49 top:13
+create view v_test1
+as select 'v_'||t from test1;
+=ok
+~by pg
+~stmts CREATE VIEW|0|48
+~lex f79112cde9620904
+@443b33382643214f sql 21 top:14
+copy test1 to stdout;
+=ok
+~by pg
+~stmts COPY|0|20
+~lex 6e6c7d6fe3016f6a
+@df6f22c3c8c9264e sql 23 top:15
+copy v_test1 to stdout;
+=ok
+~by pg
+~stmts COPY|0|22
+~lex b552787d7cb66e92
+@4af70630846faadb sql 48 top:16
+copy (select t from test1 where id=1) to stdout;
+=ok
+~by pg
+~stmts COPY|0|47
+~lex 502accf8aa638e24
+@a528ccdbc76021fc sql 59 top:17
+copy (select t from test1 where id=3 for update) to stdout;
+=ok
+~by pg
+~stmts COPY|0|58
+~lex 2eec997930d68ec9
+@2a2f9e9c2530363b sql 64 top:18
+copy (select t into temp test3 from test1 where id=3) to stdout;
+=ok
+~by pg
+~stmts COPY|0|63
+~lex df7ee8ce1c922bc0
+@5fd95e4c4be095dd sql 38 top:19
+copy (select * from test1) from stdin;
+=err 42601 28 syntax error at or near "from"
+~by pg
+~lex 3322fbf2b558d44a
+~src scanner_yyerror
+@03e1480d7220b1fd sql 44 top:20
+copy (select * from test1) (t,id) to stdout;
+=err 42601 28 syntax error at or near "("
+~by pg
+~lex c141617dbe548a54
+~src scanner_yyerror
+@9b0214c4a2c44ec4 sql 59 top:21
+copy (select * from test1 join test2 using (id)) to stdout;
+=ok
+~by pg
+~stmts COPY|0|58
+~lex c0ff4524fd8f06bf
+@6799083363eb0d93 sql 89 top:22
+copy (select t from test1 where id = 1 UNION select * from v_test1 ORDER BY 1) to stdout;
+=ok
+~by pg
+~stmts COPY|0|88
+~lex a5a3451732d2a815
+@e474217a92a7f45f sql 108 top:23
+copy (select * from (select t from test1 where id = 1 UNION select * from v_test1 ORDER BY 1) t1) to stdout;
+=ok
+~by pg
+~stmts COPY|0|107
+~lex f1149699a7c631f0
+@0e3b7a55c47167a9 sql 75 top:24
+copy (select t from test1 where id = 1) to stdout csv header force quote t;
+=ok
+~by pg
+~stmts COPY|0|74
+~lex 8afa7e25581f9076
+@449ce7794c20e123 sql 22 top:25
+COPY  test1 TO STDOUT 
+=ok
+~by pg
+~stmts COPY|0|22
+~lex 0aad32b29cbd013c
+@7435e9ee651bae0a sql 24 top:26
+COPY  v_test1 TO STDOUT 
+=ok
+~by pg
+~stmts COPY|0|24
+~lex aa9e7dd3988fa899
+@428f20a59e59d84b sql 107 top:27
+COPY  ( select "id" , 'id' , 'id""' ||t, ( id + 1 ) *id,t, "test1" . "t" from test1 where id=3 ) TO STDOUT 
+=ok
+~by pg
+~stmts COPY|0|107
+~lex 57824606de48cda0
+@ed362e8c757bce4c sql 17 top:28
+drop table test2;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 1502ef3a82a769b3
+@fb9bc51830468bb0 sql 18 top:29
+drop view v_test1;
+=ok
+~by pg
+~stmts DROP VIEW|0|17
+~lex f6bd7df1a7e20ff4
+@79527f6deabe74ca sql 17 top:30
+drop table test1;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex 358263f47f1f30a7
+@6339b94e34ee8d63 sql 38 top:31
+copy (select 1) to stdout; select 1/0;
+=ok
+~by pg
+~stmts COPY|0|25;SELECT|27|37
+~lex d8fe028b043e6165
+@c7345373feb5c4c1 sql 38 top:32
+select 1/0; copy (select 1) to stdout;
+=ok
+~by pg
+~stmts SELECT|0|10;COPY|12|37
+~lex f1bd625f89c003fb
+@6c4ef2ad354c8893 sql 73 top:33
+copy (select 1) to stdout; copy (select 2) to stdout; select 3; select 4;
+=ok
+~by pg
+~stmts COPY|0|25;COPY|27|52;SELECT|54|62;SELECT|64|72
+~lex bdd54b5e157dcdb7
+@8983ef156f8894fd sql 27 top:34
+create table test3 (c int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|26
+~lex 2a3936d07210b84e
+@5e4ebc9bc26de5ca sql 65 top:35
+select 0; copy test3 from stdin; copy test3 from stdin; select 1;
+=ok
+~by pg
+~stmts SELECT|0|8;COPY|10|31;COPY|33|54;SELECT|56|64
+~lex ff72d880c8183182
+@5a061cad9a84ee4c sql 20 top:36
+select * from test3;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex 184de40ff10a110b
+@7c058b0d6f648b04 sql 17 top:37
+drop table test3;
+=ok
+~by pg
+~stmts DROP TABLE|0|16
+~lex b53ed97b618c9953

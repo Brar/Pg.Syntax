@@ -1,0 +1,163 @@
+#pgo v1 source=capture:pg_regress/test_tidstore
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a4713221d717bb44 sql 31 top:1
+CREATE EXTENSION test_tidstore;
+=ok
+~by pg
+~stmts CREATE EXTENSION|0|30
+~lex 45e47a89e530565a
+@144b7cab81337837 sql 733 nested:2
+/* src/test/modules/test_tidstore/test_tidstore--1.0.sql */
+
+-- complain if script is sourced in psql, rather than via CREATE EXTENSION
+
+
+CREATE FUNCTION test_create(
+shared bool)
+RETURNS void STRICT PARALLEL UNSAFE
+AS '$libdir/test_tidstore' LANGUAGE C;
+
+CREATE FUNCTION do_set_block_offsets(
+blkno bigint,
+offsets int2[])
+RETURNS bigint STRICT PARALLEL UNSAFE
+AS '$libdir/test_tidstore' LANGUAGE C;
+
+CREATE FUNCTION check_set_block_offsets()
+RETURNS void STRICT PARALLEL UNSAFE
+AS '$libdir/test_tidstore' LANGUAGE C;
+
+CREATE FUNCTION test_is_full()
+RETURNS bool STRICT PARALLEL UNSAFE
+AS '$libdir/test_tidstore' LANGUAGE C;
+
+CREATE FUNCTION test_destroy()
+RETURNS void STRICT PARALLEL UNSAFE
+AS '$libdir/test_tidstore' LANGUAGE C;
+
+=ok
+~by pg
+~stmts CREATE FUNCTION|138|253;CREATE FUNCTION|256|399;CREATE FUNCTION|402|517;CREATE FUNCTION|520|624;CREATE FUNCTION|627|731
+~lex 3324a1f7fbc1b9b2
+@8b9551f91f76f576 sql 45 top:3
+CREATE TEMP TABLE hideblocks(blockno bigint);
+=ok
+~by pg
+~stmts CREATE TABLE|0|44
+~lex 8e5decd26bd02ced
+@e1e1ad13fb8048ce sql 26 top:4
+SELECT test_create(false);
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex e27ec11466923287
+@66fb185f36dc7dd0 sql 22 top:5
+SELECT test_is_full();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex ff461f24463fdc64
+@f3070f2b109a70ef sql 33 top:6
+SELECT check_set_block_offsets();
+=ok
+~by pg
+~stmts SELECT|0|32
+~lex 2552bc2a3d30cc3f
+@2fd1939e983324d7 sql 267 top:7
+INSERT INTO hideblocks (blockno)
+SELECT do_set_block_offsets(blk, array_agg(off)::int2[])
+  FROM
+    (VALUES (0), (1), (4294967295 / 2), (4294967295 - 1), (4294967295)) AS blocks(blk),
+    (VALUES (1), (2), (512 / 2), (512 - 1), (512)) AS offsets(off)
+  GROUP BY blk;
+=ok
+~by pg
+~stmts INSERT|0|266
+~lex 5612b9023ea5a911
+@7e63254ec8cc2372 sql 84 top:8
+SELECT do_set_block_offsets(501, array[greatest((random() * 512)::int, 1)]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|83
+~lex 3b735c9b7d851901
+@fe46c520b72577a7 sql 126 top:9
+SELECT do_set_block_offsets(502, array_agg(DISTINCT greatest((random() * 512)::int, 1))::int2[])
+  FROM generate_series(1, 3);
+=ok
+~by pg
+~stmts SELECT|0|125
+~lex 66e3d3bcc070feac
+@1a7bd5adf26b67cf sql 142 top:10
+INSERT INTO hideblocks (blockno)
+SELECT do_set_block_offsets(blk, ARRAY[1,31,32,63,64,200]::int2[])
+  FROM generate_series(1000, 2000, 1) blk;
+=ok
+~by pg
+~stmts INSERT|0|141
+~lex 0324d805d585733e
+@16cae1a8fd1468b3 sql 49 top:11
+SELECT do_set_block_offsets(1, ARRAY[0]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 984afb15e7e96dea
+@516b4ad06462978f sql 22 top:14
+SELECT test_destroy();
+=ok
+~by pg
+~stmts SELECT|0|21
+~lex 6267762a7c939732
+@77d4119dc7f8ca1e sql 49 top:16
+SELECT do_set_block_offsets(1, array[1]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 0263b557fc3b1571
+@c79185c2f4e3a066 sql 51 top:18
+SELECT do_set_block_offsets(1, array[1,2]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|50
+~lex 5cb3d3a4cfce4c9c
+@f60bbb6007db04ec sql 53 top:20
+SELECT do_set_block_offsets(1, array[1,2,3]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 92f8ed569f66dc09
+@a32e64e3b317fe8c sql 55 top:22
+SELECT do_set_block_offsets(1, array[1,2,3,4]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex d4db3f8c20856210
+@0e5abec0ca4e17a2 sql 59 top:24
+SELECT do_set_block_offsets(1, array[1,2,3,4,100]::int2[]);
+=ok
+~by pg
+~stmts SELECT|0|58
+~lex 3da87d38a3bf9a83
+@8e485494e2a11c84 sql 25 top:35
+SELECT test_create(true);
+=ok
+~by pg
+~stmts SELECT|0|24
+~lex 274e27be11a99ca1
+@f5c78a20ee2d76a5 sql 230 top:38
+INSERT INTO hideblocks (blockno)
+SELECT do_set_block_offsets(blkno, array_agg(DISTINCT greatest((random() * 512)::int, 1))::int2[])
+  FROM generate_series(1, 100) num_offsets,
+  generate_series(1000, 1100, 1) blkno
+GROUP BY blkno;
+=ok
+~by pg
+~stmts INSERT|0|229
+~lex 31b7ae0691da3ee2
+@fcdcad21b5c38426 sql 22 top:41
+DROP TABLE hideblocks;
+=ok
+~by pg
+~stmts DROP TABLE|0|21
+~lex 0e4c394ee073a317

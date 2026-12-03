@@ -1,0 +1,718 @@
+#pgo v1 source=capture:pg_regress/partition_aggregate
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@0b756d719eecd35e sql 34 top:5
+SET enable_eager_aggregate TO off;
+=ok
+~by pg
+~stmts SET|0|33
+~lex fddc39e005660c44
+@79e69b93de57a375 sql 73 top:6
+CREATE TABLE pagg_tab (a int, b int, c text, d int) PARTITION BY LIST(c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 833ae643142c801d
+@3ed30123a41d5aad sql 102 top:7
+CREATE TABLE pagg_tab_p1 PARTITION OF pagg_tab FOR VALUES IN ('0000', '0001', '0002', '0003', '0004');
+=ok
+~by pg
+~stmts CREATE TABLE|0|101
+~lex 1e350aa8a77d20a9
+@57a25c8e66a89665 sql 94 top:8
+CREATE TABLE pagg_tab_p2 PARTITION OF pagg_tab FOR VALUES IN ('0005', '0006', '0007', '0008');
+=ok
+~by pg
+~stmts CREATE TABLE|0|93
+~lex 052502d27504c931
+@7b2823db5c39e608 sql 86 top:9
+CREATE TABLE pagg_tab_p3 PARTITION OF pagg_tab FOR VALUES IN ('0009', '0010', '0011');
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex f081e85198e137e9
+@0ee4368a2d60b356 sql 110 top:10
+INSERT INTO pagg_tab SELECT i % 20, i % 30, to_char(i % 12, 'FM0000'), i % 30 FROM generate_series(0, 2999) i;
+=ok
+~by pg
+~stmts INSERT|0|109
+~lex 167245b1d5ae89ed
+@03cb45431fec3037 sql 17 top:11
+ANALYZE pagg_tab;
+=ok
+~by pg
+~stmts ANALYZE|0|16
+~lex cae92df008c62126
+@ce63c354bb9b5503 sql 132 top:12
+EXPLAIN (COSTS OFF)
+SELECT c, sum(a), avg(b), count(*), min(a), max(b) FROM pagg_tab GROUP BY c HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex cb79423f4b93635f
+@5d28fc7a9bcc29dd sql 112 top:13
+SELECT c, sum(a), avg(b), count(*), min(a), max(b) FROM pagg_tab GROUP BY c HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex e2d879a585494556
+@a7a5874aa767f9e7 sql 132 top:14
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), avg(b), count(*), min(a), max(b) FROM pagg_tab GROUP BY a HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|131
+~lex 6130472359ba8210
+@400be2a4abc29da6 sql 112 top:15
+SELECT a, sum(b), avg(b), count(*), min(a), max(b) FROM pagg_tab GROUP BY a HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|111
+~lex 8fc28c7543b30666
+@149c473e4aba5b65 sql 70 top:16
+EXPLAIN (COSTS OFF)
+SELECT a, c, count(*) FROM pagg_tab GROUP BY a, c;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 910d8f66dc1ce81f
+@b23bef79c1f54d07 sql 70 top:17
+EXPLAIN (COSTS OFF)
+SELECT a, c, count(*) FROM pagg_tab GROUP BY c, a;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 29d6dc5dfad998ec
+@27d72ce841b208bb sql 70 top:18
+EXPLAIN (COSTS OFF)
+SELECT c, a, count(*) FROM pagg_tab GROUP BY a, c;
+=ok
+~by pg
+~stmts EXPLAIN|0|69
+~lex 9a9aeb4edfb5e9f5
+@d8f9074ce41c0991 sql 74 top:19
+EXPLAIN (COSTS OFF)
+SELECT c, sum(a) FROM pagg_tab WHERE 1 = 2 GROUP BY c;
+=ok
+~by pg
+~stmts EXPLAIN|0|73
+~lex 7d49560ff47ddf99
+@295e4d64d2005fba sql 54 top:20
+SELECT c, sum(a) FROM pagg_tab WHERE 1 = 2 GROUP BY c;
+=ok
+~by pg
+~stmts SELECT|0|53
+~lex bc1d040741236c69
+@1adb90160bebc85e sql 76 top:21
+EXPLAIN (COSTS OFF)
+SELECT c, sum(a) FROM pagg_tab WHERE c = 'x' GROUP BY c;
+=ok
+~by pg
+~stmts EXPLAIN|0|75
+~lex 8d5ea8d3c93d0dde
+@319ddafe9c1a10b8 sql 56 top:22
+SELECT c, sum(a) FROM pagg_tab WHERE c = 'x' GROUP BY c;
+=ok
+~by pg
+~stmts SELECT|0|55
+~lex 5f2687aaed2e1777
+@ed5913576172de90 sql 28 top:23
+SET enable_hashagg TO false;
+=ok
+~by pg
+~stmts SET|0|27
+~lex b615135c44b5076e
+@6f225aadffda995b sql 116 top:24
+EXPLAIN (COSTS OFF)
+SELECT c, sum(a), avg(b), count(*) FROM pagg_tab GROUP BY 1 HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 07297870fb7b3d50
+@e0db9df002d2b655 sql 96 top:25
+SELECT c, sum(a), avg(b), count(*) FROM pagg_tab GROUP BY 1 HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex 74d4aa0a63d540a9
+@58cc814640104fee sql 116 top:26
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), avg(b), count(*) FROM pagg_tab GROUP BY 1 HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex c176235cc239b3a1
+@333cf0b763bbbfdb sql 96 top:27
+SELECT a, sum(b), avg(b), count(*) FROM pagg_tab GROUP BY 1 HAVING avg(d) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex b66241bcebdc570b
+@ae1ef30e3dac30c0 sql 65 top:28
+EXPLAIN (COSTS OFF)
+SELECT c FROM pagg_tab GROUP BY c ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|64
+~lex b603b58f754eb31a
+@096129a933a868c8 sql 45 top:29
+SELECT c FROM pagg_tab GROUP BY c ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|44
+~lex be605525b57119f0
+@1621df86279095de sql 77 top:30
+EXPLAIN (COSTS OFF)
+SELECT a FROM pagg_tab WHERE a < 3 GROUP BY a ORDER BY 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|76
+~lex 1be1dd29ef19404d
+@708a046647c89938 sql 57 top:31
+SELECT a FROM pagg_tab WHERE a < 3 GROUP BY a ORDER BY 1;
+=ok
+~by pg
+~stmts SELECT|0|56
+~lex 22068a52cf25f324
+@b05f2f885240809d sql 80 top:32
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM pagg_tab GROUP BY c ORDER BY c LIMIT 1;
+=ok
+~by pg
+~stmts EXPLAIN|0|79
+~lex 50180163e0faa3e8
+@7e33df45ddab3b64 sql 60 top:33
+SELECT count(*) FROM pagg_tab GROUP BY c ORDER BY c LIMIT 1;
+=ok
+~by pg
+~stmts SELECT|0|59
+~lex a236f61963a2a2e8
+@b2907e18524e5438 sql 84 top:35
+EXPLAIN (COSTS OFF)
+SELECT c, sum(a) FROM pagg_tab GROUP BY rollup(c) ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|83
+~lex dc5dc4a4740542c8
+@e523778eecd6dbfc sql 87 top:36
+EXPLAIN (COSTS OFF)
+SELECT c, sum(b order by a) FROM pagg_tab GROUP BY c ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 30c829d0d5e3c3d4
+@9c2f5efb894a4fbe sql 87 top:37
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b order by a) FROM pagg_tab GROUP BY a ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|86
+~lex 5d95c85887940eb1
+@628caa09dbcf3541 sql 59 top:38
+CREATE TABLE pagg_tab1(x int, y int) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex 62a1959434523205
+@5cdaa2aae556fc07 sql 77 top:39
+CREATE TABLE pagg_tab1_p1 PARTITION OF pagg_tab1 FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex 8f962025ce26058b
+@fb06c7e3cf6ded83 sql 78 top:40
+CREATE TABLE pagg_tab1_p2 PARTITION OF pagg_tab1 FOR VALUES FROM (10) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex aae50e5c6e82c887
+@89742fd487f0910e sql 78 top:41
+CREATE TABLE pagg_tab1_p3 PARTITION OF pagg_tab1 FOR VALUES FROM (20) TO (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 2400c1d2e846974e
+@0859bc86f56409ab sql 59 top:42
+CREATE TABLE pagg_tab2(x int, y int) PARTITION BY RANGE(y);
+=ok
+~by pg
+~stmts CREATE TABLE|0|58
+~lex af97da2174af8fd8
+@408ce30b8c4665f8 sql 77 top:43
+CREATE TABLE pagg_tab2_p1 PARTITION OF pagg_tab2 FOR VALUES FROM (0) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|76
+~lex a3e9e07f62be6865
+@c71f579035fc86b2 sql 78 top:44
+CREATE TABLE pagg_tab2_p2 PARTITION OF pagg_tab2 FOR VALUES FROM (10) TO (20);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 7df10c20b6b362ce
+@2ce05af352239366 sql 78 top:45
+CREATE TABLE pagg_tab2_p3 PARTITION OF pagg_tab2 FOR VALUES FROM (20) TO (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|77
+~lex 455b20f2af95227a
+@874639beb80b21eb sql 78 top:46
+INSERT INTO pagg_tab1 SELECT i % 30, i % 20 FROM generate_series(0, 299, 2) i;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 439c170f870f2705
+@77bc0ad5c617be33 sql 78 top:47
+INSERT INTO pagg_tab2 SELECT i % 20, i % 30 FROM generate_series(0, 299, 3) i;
+=ok
+~by pg
+~stmts INSERT|0|77
+~lex 0d656f9365410926
+@18a3c0e8ae04d92c sql 18 top:48
+ANALYZE pagg_tab1;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 5c11e260073e2046
+@2a7ecaaecb78baa3 sql 18 top:49
+ANALYZE pagg_tab2;
+=ok
+~by pg
+~stmts ANALYZE|0|17
+~lex 0a4e11ff8aa51b7d
+@3905f04d52e7f4b4 sql 134 top:50
+EXPLAIN (COSTS OFF)
+SELECT t1.x, sum(t1.y), count(*) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.x ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex 9d3c2172fda97f3f
+@e287cf5dd3a14129 sql 114 top:51
+SELECT t1.x, sum(t1.y), count(*) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.x ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 97208eefb9a53928
+@43c2ca7f00502c74 sql 135 top:52
+EXPLAIN (COSTS OFF)
+SELECT t1.x, sum(t1.y), count(t1) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.x ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|134
+~lex 1788b5ee3d30de6b
+@023b9586c4d84d6b sql 115 top:53
+SELECT t1.x, sum(t1.y), count(t1) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.x ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|114
+~lex b38bb1188e9ef42e
+@0ae7051322de7883 sql 134 top:54
+EXPLAIN (COSTS OFF)
+SELECT t2.y, sum(t1.y), count(*) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t2.y ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex 38425e25f6abeb05
+@4e724c5f3ef2f3d6 sql 156 top:56
+EXPLAIN (COSTS OFF)
+SELECT t1.y, sum(t1.x), count(*) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.y HAVING avg(t1.x) > 10 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|155
+~lex 3b302585dd6ba05e
+@34f692e72b05555b sql 136 top:57
+SELECT t1.y, sum(t1.x), count(*) FROM pagg_tab1 t1, pagg_tab2 t2 WHERE t1.x = t2.y GROUP BY t1.y HAVING avg(t1.x) > 10 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|135
+~lex 62b1fadbf49f386c
+@83257d512ebfe9df sql 128 top:59
+EXPLAIN (COSTS OFF)
+SELECT b.y, sum(a.y) FROM pagg_tab1 a LEFT JOIN pagg_tab2 b ON a.x = b.y GROUP BY b.y ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts EXPLAIN|0|127
+~lex 84ebe7565efaca9b ced450ba5849c9ce
+@ce4fc80a3fe9cc78 sql 108 top:60
+SELECT b.y, sum(a.y) FROM pagg_tab1 a LEFT JOIN pagg_tab2 b ON a.x = b.y GROUP BY b.y ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts SELECT|0|107
+~lex 141448188479ecaa 7f8dd74232d69cbc
+@c21683cc279c87e0 sql 129 top:61
+EXPLAIN (COSTS OFF)
+SELECT b.y, sum(a.y) FROM pagg_tab1 a RIGHT JOIN pagg_tab2 b ON a.x = b.y GROUP BY b.y ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts EXPLAIN|0|128
+~lex df207fd66cc31393 6c589d3ca7c594dd
+@50435de95332f2b6 sql 109 top:62
+SELECT b.y, sum(a.y) FROM pagg_tab1 a RIGHT JOIN pagg_tab2 b ON a.x = b.y GROUP BY b.y ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts SELECT|0|108
+~lex bb80a7cb00db8439 3cd54b7a2237cfad
+@4bcf9cf7fa2449ee sql 134 top:63
+EXPLAIN (COSTS OFF)
+SELECT a.x, sum(b.x) FROM pagg_tab1 a FULL OUTER JOIN pagg_tab2 b ON a.x = b.y GROUP BY a.x ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts EXPLAIN|0|133
+~lex e78c5059ff09fbb7 720079a14519a3c4
+@44a2632051f57875 sql 114 top:64
+SELECT a.x, sum(b.x) FROM pagg_tab1 a FULL OUTER JOIN pagg_tab2 b ON a.x = b.y GROUP BY a.x ORDER BY 1 NULLS LAST;
+=ok
+~by pg
+~stmts SELECT|0|113
+~lex 9194e2c86c0208e8 440d1be9cf71e0d8
+@ce1bd51ef25af0e9 sql 215 top:65
+EXPLAIN (COSTS OFF)
+SELECT a.x, b.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x < 20) a LEFT JOIN (SELECT * FROM pagg_tab2 WHERE y > 10) b ON a.x = b.y WHERE a.x > 5 or b.y < 20  GROUP BY a.x, b.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|214
+~lex dfb710553083082e
+@5f48b266124187b0 sql 195 top:66
+SELECT a.x, b.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x < 20) a LEFT JOIN (SELECT * FROM pagg_tab2 WHERE y > 10) b ON a.x = b.y WHERE a.x > 5 or b.y < 20  GROUP BY a.x, b.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|194
+~lex 51ebf5ae6acef258
+@aa16b1d695b9ab39 sql 215 top:67
+EXPLAIN (COSTS OFF)
+SELECT a.x, b.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x < 20) a FULL JOIN (SELECT * FROM pagg_tab2 WHERE y > 10) b ON a.x = b.y WHERE a.x > 5 or b.y < 20  GROUP BY a.x, b.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|214
+~lex ece2a72088e0f23a
+@8a716b6d99827eae sql 194 top:68
+SELECT a.x, b.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x < 20) a FULL JOIN (SELECT * FROM pagg_tab2 WHERE y > 10) b ON a.x = b.y WHERE a.x > 5 or b.y < 20 GROUP BY a.x, b.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|193
+~lex 4aa80b9eaf03ad4b
+@8b053d415394672b sql 168 top:69
+EXPLAIN (COSTS OFF)
+SELECT a.x, a.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x = 1 AND x = 2) a LEFT JOIN pagg_tab2 b ON a.x = b.y GROUP BY a.x, a.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts EXPLAIN|0|167
+~lex 2f52ca30f209991f
+@ea0e5b728390c360 sql 148 top:70
+SELECT a.x, a.y, count(*) FROM (SELECT * FROM pagg_tab1 WHERE x = 1 AND x = 2) a LEFT JOIN pagg_tab2 b ON a.x = b.y GROUP BY a.x, a.y ORDER BY 1, 2;
+=ok
+~by pg
+~stmts SELECT|0|147
+~lex cc98c93b7ad2d3f0
+@127c3e679b3732c8 sql 79 top:71
+CREATE TABLE pagg_tab_m (a int, b int, c int) PARTITION BY RANGE(a, ((a+b)/2));
+=ok
+~by pg
+~stmts CREATE TABLE|0|78
+~lex 51f242916acee193
+@a3ba7aecfb6c2647 sql 86 top:72
+CREATE TABLE pagg_tab_m_p1 PARTITION OF pagg_tab_m FOR VALUES FROM (0, 0) TO (12, 12);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 9b9291a8cf6ce601
+@05776043e90161f3 sql 88 top:73
+CREATE TABLE pagg_tab_m_p2 PARTITION OF pagg_tab_m FOR VALUES FROM (12, 12) TO (22, 22);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex 77c91af7580942af
+@716b9fa285d6eaf4 sql 88 top:74
+CREATE TABLE pagg_tab_m_p3 PARTITION OF pagg_tab_m FOR VALUES FROM (22, 22) TO (30, 30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|87
+~lex d74bdf6281fba0fc
+@a18b00b5e63f4aad sql 85 top:75
+INSERT INTO pagg_tab_m SELECT i % 30, i % 40, i % 50 FROM generate_series(0, 2999) i;
+=ok
+~by pg
+~stmts INSERT|0|84
+~lex a051e3d25fc6bee3
+@b755c93c9965afa6 sql 19 top:76
+ANALYZE pagg_tab_m;
+=ok
+~by pg
+~stmts ANALYZE|0|18
+~lex 4f9173281581256b
+@d7d7f6aad01f8617 sql 118 top:77
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY a HAVING avg(c) < 22 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 383e3bdc7dfec7e4
+@724e2b331e819f0a sql 98 top:78
+SELECT a, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY a HAVING avg(c) < 22 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 730d6decf8ecb53f
+@75eb5bcd82081ee6 sql 127 top:79
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY a, (a+b)/2 HAVING sum(b) < 50 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|126
+~lex 6bb4a9cbe7b07fe6
+@cbff4f836c77349b sql 107 top:80
+SELECT a, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY a, (a+b)/2 HAVING sum(b) < 50 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|106
+~lex 6ea93d8511b798ba
+@1881854bf718dd45 sql 149 top:81
+EXPLAIN (COSTS OFF)
+SELECT a, c, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY (a+b)/2, 2, 1 HAVING sum(b) = 50 AND avg(c) > 25 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|148
+~lex cb9b74073a7e87a9
+@1db93839d501a2ca sql 129 top:82
+SELECT a, c, sum(b), avg(c), count(*) FROM pagg_tab_m GROUP BY (a+b)/2, 2, 1 HAVING sum(b) = 50 AND avg(c) > 25 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|128
+~lex fd4885df34d66b71
+@8276682f814efe9a sql 70 top:83
+CREATE TABLE pagg_tab_ml (a int, b int, c text) PARTITION BY RANGE(a);
+=ok
+~by pg
+~stmts CREATE TABLE|0|69
+~lex 0bc6f36d4f3b7499
+@6433043a2ca9ca89 sql 81 top:84
+CREATE TABLE pagg_tab_ml_p1 PARTITION OF pagg_tab_ml FOR VALUES FROM (0) TO (12);
+=ok
+~by pg
+~stmts CREATE TABLE|0|80
+~lex 133327b32c9f4ae4
+@821a4e13ca99d334 sql 104 top:85
+CREATE TABLE pagg_tab_ml_p2 PARTITION OF pagg_tab_ml FOR VALUES FROM (12) TO (20) PARTITION BY LIST (c);
+=ok
+~by pg
+~stmts CREATE TABLE|0|103
+~lex 72a3b5e4181e299c
+@aefd1c4d3cbd69c3 sql 98 top:86
+CREATE TABLE pagg_tab_ml_p2_s1 PARTITION OF pagg_tab_ml_p2 FOR VALUES IN ('0000', '0001', '0002');
+=ok
+~by pg
+~stmts CREATE TABLE|0|97
+~lex d72deac14bcdb702
+@eb002c125c2f8f9c sql 82 top:87
+CREATE TABLE pagg_tab_ml_p2_s2 PARTITION OF pagg_tab_ml_p2 FOR VALUES IN ('0003');
+=ok
+~by pg
+~stmts CREATE TABLE|0|81
+~lex 787c2e385be70371
+@c180fba6aab16865 sql 73 top:88
+CREATE TABLE pagg_tab_ml_p3(b int, c text, a int) PARTITION BY RANGE (b);
+=ok
+~by pg
+~stmts CREATE TABLE|0|72
+~lex 5a7d6b66007bf52c
+@764d45d2e74d6601 sql 53 top:89
+CREATE TABLE pagg_tab_ml_p3_s1(c text, a int, b int);
+=ok
+~by pg
+~stmts CREATE TABLE|0|52
+~lex d1704628d45d4e12
+@0ba3809309639af1 sql 87 top:90
+CREATE TABLE pagg_tab_ml_p3_s2 PARTITION OF pagg_tab_ml_p3 FOR VALUES FROM (7) TO (10);
+=ok
+~by pg
+~stmts CREATE TABLE|0|86
+~lex 15b325ca480595b7
+@5e6edcf4525a817c sql 89 top:91
+ALTER TABLE pagg_tab_ml_p3 ATTACH PARTITION pagg_tab_ml_p3_s1 FOR VALUES FROM (0) TO (7);
+=ok
+~by pg
+~stmts ALTER TABLE|0|88
+~lex 09ddae4a79c2d36f
+@f73bf610e7dafbf8 sql 85 top:92
+ALTER TABLE pagg_tab_ml ATTACH PARTITION pagg_tab_ml_p3 FOR VALUES FROM (20) TO (30);
+=ok
+~by pg
+~stmts ALTER TABLE|0|84
+~lex eee4b28aa36e8cf7
+@7e82421689fc3307 sql 105 top:93
+INSERT INTO pagg_tab_ml SELECT i % 30, i % 10, to_char(i % 4, 'FM0000') FROM generate_series(0, 29999) i;
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex 7a25ce4680388ab5
+@236507c24f9bc993 sql 20 top:94
+ANALYZE pagg_tab_ml;
+=ok
+~by pg
+~stmts ANALYZE|0|19
+~lex e182b250caa05f76
+@5a6a3686159015ec sql 133 top:97
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), array_agg(distinct c), count(*) FROM pagg_tab_ml GROUP BY a HAVING avg(b) < 3 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|132
+~lex a21a1f1c4d6d3ff6
+@eb2949485ffbdc74 sql 113 top:98
+SELECT a, sum(b), array_agg(distinct c), count(*) FROM pagg_tab_ml GROUP BY a HAVING avg(b) < 3 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|112
+~lex d02d1ab2daf59b72
+@232c9bb57984a9f1 sql 116 top:99
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), array_agg(distinct c), count(*) FROM pagg_tab_ml GROUP BY a HAVING avg(b) < 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex 3f94620b0f149a7b
+@d24060c133bc17aa sql 110 top:101
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), count(*) FROM pagg_tab_ml GROUP BY a HAVING avg(b) < 3 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|109
+~lex 48975e54ef77907b
+@08cab6eaee237ecf sql 90 top:102
+SELECT a, sum(b), count(*) FROM pagg_tab_ml GROUP BY a HAVING avg(b) < 3 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|89
+~lex 7436514c9102fb41
+@e439486bc14b4e7b sql 111 top:103
+EXPLAIN (COSTS OFF)
+SELECT b, sum(a), count(*) FROM pagg_tab_ml GROUP BY b HAVING avg(a) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex 1a628fed97d7fde0
+@18534398b3dc9130 sql 91 top:104
+SELECT b, sum(a), count(*) FROM pagg_tab_ml GROUP BY b HAVING avg(a) < 15 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 05e876f7ec88fa1d
+@2faf7eea7cc678c8 sql 116 top:105
+EXPLAIN (COSTS OFF)
+SELECT a, sum(b), count(*) FROM pagg_tab_ml GROUP BY a, b, c HAVING avg(b) > 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|115
+~lex df673514e242face
+@21e270c8d6605c3e sql 96 top:106
+SELECT a, sum(b), count(*) FROM pagg_tab_ml GROUP BY a, b, c HAVING avg(b) > 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|95
+~lex f3053c5c18bca122
+@b7698ae8763b23a4 sql 42 top:107
+SET min_parallel_table_scan_size TO '8kB';
+=ok
+~by pg
+~stmts SET|0|41
+~lex 5a49015ed95c7d0f
+@edd3fbf9209c413e sql 30 top:115
+SET parallel_setup_cost TO 10;
+=ok
+~by pg
+~stmts SET|0|29
+~lex c948bb4dd8840ee5
+@231f118115344c64 sql 63 top:116
+CREATE TABLE pagg_tab_para(x int, y int) PARTITION BY RANGE(x);
+=ok
+~by pg
+~stmts CREATE TABLE|0|62
+~lex 48094aa952643f1d
+@7ecc1495c702bca1 sql 85 top:117
+CREATE TABLE pagg_tab_para_p1 PARTITION OF pagg_tab_para FOR VALUES FROM (0) TO (12);
+=ok
+~by pg
+~stmts CREATE TABLE|0|84
+~lex bc2e5b0895d2afdd
+@5473792d71d42a3e sql 86 top:118
+CREATE TABLE pagg_tab_para_p2 PARTITION OF pagg_tab_para FOR VALUES FROM (12) TO (22);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 3fe4281e7d0cc4aa
+@2e5037cacbbf2206 sql 86 top:119
+CREATE TABLE pagg_tab_para_p3 PARTITION OF pagg_tab_para FOR VALUES FROM (22) TO (30);
+=ok
+~by pg
+~stmts CREATE TABLE|0|85
+~lex 73ff5154d64d50ee
+@730b7b78ef6e46c9 sql 81 top:120
+INSERT INTO pagg_tab_para SELECT i % 30, i % 20 FROM generate_series(0, 29999) i;
+=ok
+~by pg
+~stmts INSERT|0|80
+~lex 96863878a36da4c7
+@9a9fc0d0459b1649 sql 22 top:121
+ANALYZE pagg_tab_para;
+=ok
+~by pg
+~stmts ANALYZE|0|21
+~lex 6ad5448f9e7ce1bd
+@8d70880ed5602beb sql 120 top:122
+EXPLAIN (COSTS OFF)
+SELECT x, sum(y), avg(y), count(*) FROM pagg_tab_para GROUP BY x HAVING avg(y) < 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|119
+~lex b3c0122aaed8cc24
+@18e7cfa0e3c68266 sql 100 top:123
+SELECT x, sum(y), avg(y), count(*) FROM pagg_tab_para GROUP BY x HAVING avg(y) < 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|99
+~lex dfed2bc662253445
+@91d6aa73bab94a24 sql 121 top:124
+EXPLAIN (COSTS OFF)
+SELECT y, sum(x), avg(x), count(*) FROM pagg_tab_para GROUP BY y HAVING avg(x) < 12 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|120
+~lex 1b1d5cfc72091a0e
+@30727b4055676698 sql 101 top:125
+SELECT y, sum(x), avg(x), count(*) FROM pagg_tab_para GROUP BY y HAVING avg(x) < 12 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|100
+~lex 72025c011a476800
+@71a3d180243038a8 sql 56 top:126
+ALTER TABLE pagg_tab_para_p1 SET (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex 24d5992446c3ceb2
+@109c3bc4a19a31c0 sql 56 top:127
+ALTER TABLE pagg_tab_para_p3 SET (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex e7b41a98d7b2ea81
+@c8571b09cd7c8a6e sql 130 top:129
+EXPLAIN (COSTS OFF)
+SELECT x, sum(y), avg(y), sum(x+y), count(*) FROM pagg_tab_para GROUP BY x HAVING avg(y) < 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts EXPLAIN|0|129
+~lex 1824e7b8bd021862
+@88c6728df7a38340 sql 110 top:130
+SELECT x, sum(y), avg(y), sum(x+y), count(*) FROM pagg_tab_para GROUP BY x HAVING avg(y) < 7 ORDER BY 1, 2, 3;
+=ok
+~by pg
+~stmts SELECT|0|109
+~lex 1b7c45bcee454833
+@4a63dc3cf502ad04 sql 56 top:131
+ALTER TABLE pagg_tab_para_p2 SET (parallel_workers = 0);
+=ok
+~by pg
+~stmts ALTER TABLE|0|55
+~lex 86598e93c8db70e6

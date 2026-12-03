@@ -1,0 +1,347 @@
+#pgo v1 source=capture:pg_regress/polygon
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a8763016c8379d95 sql 37 top:1
+CREATE TABLE POLYGON_TBL(f1 polygon);
+=ok
+~by pg
+~stmts CREATE TABLE|0|36
+~lex 9c17606fb294b052
+@ee1e96bc9f249adf sql 69 top:2
+INSERT INTO POLYGON_TBL(f1) VALUES ('(2.0,0.0),(2.0,4.0),(0.0,0.0)');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex b04ee7235b5e3a8d
+@649db3f7bf45a4a0 sql 69 top:3
+INSERT INTO POLYGON_TBL(f1) VALUES ('(3.0,1.0),(3.0,3.0),(1.0,0.0)');
+=ok
+~by pg
+~stmts INSERT|0|68
+~lex 2a48f45224d07c7f
+@c01c7b2357d90c38 sql 63 top:4
+INSERT INTO POLYGON_TBL(f1) VALUES ('(1,2),(3,4),(5,6),(7,8)');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex 78a912d30942375a
+@cbad0522ea58830e sql 63 top:5
+INSERT INTO POLYGON_TBL(f1) VALUES ('(7,8),(5,6),(3,4),(1,2)');
+=ok
+~by pg
+~stmts INSERT|0|62
+~lex c193ce984450651b
+@75eaf73e498b3ba1 sql 64 top:6
+INSERT INTO POLYGON_TBL(f1) VALUES ('(1,2),(7,8),(5,6),(3,-4)');
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex 899f360d68bdda16
+@177759c0c0f2b790 sql 49 top:7
+INSERT INTO POLYGON_TBL(f1) VALUES ('(0.0,0.0)');
+=ok
+~by pg
+~stmts INSERT|0|48
+~lex eda36d7c80d6b4b9
+@4d7519faa5798fce sql 59 top:8
+INSERT INTO POLYGON_TBL(f1) VALUES ('(0.0,1.0),(0.0,1.0)');
+=ok
+~by pg
+~stmts INSERT|0|58
+~lex d439f5fbc1f0b2ea
+@8f45e6ff7ff118ad sql 43 top:9
+INSERT INTO POLYGON_TBL(f1) VALUES ('0.0');
+=ok
+~by pg
+~stmts INSERT|0|42
+~lex e9265a25da34485e
+@9942668580205d55 sql 48 top:10
+INSERT INTO POLYGON_TBL(f1) VALUES ('(0.0 0.0');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex b74c5c4ffa638211
+@7e654404fbc034c3 sql 47 top:11
+INSERT INTO POLYGON_TBL(f1) VALUES ('(0,1,2)');
+=ok
+~by pg
+~stmts INSERT|0|46
+~lex 2d4b5dd243106eae
+@c4b6d2428abf39f1 sql 48 top:12
+INSERT INTO POLYGON_TBL(f1) VALUES ('(0,1,2,3');
+=ok
+~by pg
+~stmts INSERT|0|47
+~lex 2120b9a1592365c3
+@5b8cf1964fbc42fe sql 44 top:13
+INSERT INTO POLYGON_TBL(f1) VALUES ('asdf');
+=ok
+~by pg
+~stmts INSERT|0|43
+~lex 5151be33e3ab6551
+@6e0d7ee71ff38844 sql 26 top:14
+SELECT * FROM POLYGON_TBL;
+=ok
+~by pg
+~stmts SELECT|0|25
+~lex 0355d7aac16dec93
+@2eed215b1fb48252 sql 47 top:15
+CREATE TABLE quad_poly_tbl (id int, p polygon);
+=ok
+~by pg
+~stmts CREATE TABLE|0|46
+~lex 27d533a195d493c9
+@ea92c151b4415028 sql 172 top:16
+INSERT INTO quad_poly_tbl
+	SELECT (x - 1) * 100 + y, polygon(circle(point(x * 10, y * 10), 1 + (x + y) % 10))
+	FROM generate_series(1, 100) x,
+		 generate_series(1, 100) y;
+=ok
+~by pg
+~stmts INSERT|0|171
+~lex ed5d517d24cf304a
+@a743178353bfedd4 sql 123 top:17
+INSERT INTO quad_poly_tbl
+	SELECT i, polygon '((200, 300),(210, 310),(230, 290))'
+	FROM generate_series(10001, 11000) AS i;
+=ok
+~by pg
+~stmts INSERT|0|122
+~lex 19ec5b6845f913d9
+@f7b66f9817a608ff sql 84 top:18
+INSERT INTO quad_poly_tbl
+	VALUES
+		(11001, NULL),
+		(11002, NULL),
+		(11003, NULL);
+=ok
+~by pg
+~stmts INSERT|0|83
+~lex 7f97d353c8a62783
+@292d5e3186221585 sql 64 top:19
+CREATE INDEX quad_poly_tbl_idx ON quad_poly_tbl USING spgist(p);
+=ok
+~by pg
+~stmts CREATE INDEX|0|63
+~lex c3f45aa619806294
+@4b566c294df9447b sql 212 top:23
+CREATE TEMP TABLE quad_poly_tbl_ord_seq2 AS
+SELECT rank() OVER (ORDER BY p <-> point '123,456') n, p <-> point '123,456' dist, id
+FROM quad_poly_tbl WHERE p <@ polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|211
+~lex b92862237acb38ca
+@8b7d4083e0fc2a86 sql 118 top:27
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p << polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 16cb1c632a96d50c
+@99e30b08ec0196b2 sql 98 top:28
+SELECT count(*) FROM quad_poly_tbl WHERE p << polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex b8ab687632465dbd
+@00110ebdbb32fbfa sql 118 top:29
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p &< polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex fe598b61aa696a5f
+@dbb7098c16fe057c sql 98 top:30
+SELECT count(*) FROM quad_poly_tbl WHERE p &< polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex fc463f761bf6efc8
+@8b6bff55484092de sql 118 top:31
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p && polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 685415efafe21b40
+@afa25743aed44fa8 sql 98 top:32
+SELECT count(*) FROM quad_poly_tbl WHERE p && polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 8b9d844a625a99d5
+@43bea2de97b52b32 sql 118 top:33
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p &> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 807037cf89a950ff
+@734006a75a1c8bf4 sql 98 top:34
+SELECT count(*) FROM quad_poly_tbl WHERE p &> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex 645426ee55fb237a
+@c5f3902cc5770dd8 sql 118 top:35
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p >> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 0d15d25aa79ca4bc
+@f0abdd55ff97a71b sql 98 top:36
+SELECT count(*) FROM quad_poly_tbl WHERE p >> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex db5ca19cae4a18c4
+@1c7d90fe5fcb7d6b sql 119 top:37
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p <<| polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 5f4f361687c1e943
+@d285070103417a17 sql 99 top:38
+SELECT count(*) FROM quad_poly_tbl WHERE p <<| polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex a9ffc11894ed0725
+@e1a700beeba17de8 sql 119 top:39
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p &<| polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 323dc17da8af2f39
+@5fa9b337fd1b3e99 sql 99 top:40
+SELECT count(*) FROM quad_poly_tbl WHERE p &<| polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 87b460749bc1a090
+@1c03b9f64323e6c6 sql 119 top:41
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p |&> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex 5afd3d4251238042
+@fdb020b8d2f96d00 sql 99 top:42
+SELECT count(*) FROM quad_poly_tbl WHERE p |&> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex 3a88b62f8acdf226
+@c9d17cacb763295f sql 119 top:43
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p |>> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|118
+~lex cea31d50a1f2ed7d
+@6004137471669077 sql 99 top:44
+SELECT count(*) FROM quad_poly_tbl WHERE p |>> polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|98
+~lex e9c30f5e4008f334
+@badf75f3667f7bb2 sql 118 top:45
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p <@ polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|117
+~lex 625d493e3e7bd39e
+@17d9e8bf2ea8ad53 sql 98 top:46
+SELECT count(*) FROM quad_poly_tbl WHERE p <@ polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts SELECT|0|97
+~lex acef188b12aedb0f
+@30168429aa148ea0 sql 108 top:47
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p @> polygon '((340,550),(343,552),(341,553))';
+=ok
+~by pg
+~stmts EXPLAIN|0|107
+~lex 72a85f62d06e2fc8
+@a1e138c5d8009acd sql 88 top:48
+SELECT count(*) FROM quad_poly_tbl WHERE p @> polygon '((340,550),(343,552),(341,553))';
+=ok
+~by pg
+~stmts SELECT|0|87
+~lex 5116924c4a9c8fec
+@3e4298b9f2a8b633 sql 111 top:49
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM quad_poly_tbl WHERE p ~= polygon '((200, 300),(210, 310),(230, 290))';
+=ok
+~by pg
+~stmts EXPLAIN|0|110
+~lex e06e970bcc76e0e8
+@5a3172e7eb89d3c9 sql 91 top:50
+SELECT count(*) FROM quad_poly_tbl WHERE p ~= polygon '((200, 300),(210, 310),(230, 290))';
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex f8a41e0eef6f76c3
+@f8a17b3da0b387f4 sql 188 top:53
+EXPLAIN (COSTS OFF)
+SELECT rank() OVER (ORDER BY p <-> point '123,456') n, p <-> point '123,456' dist, id
+FROM quad_poly_tbl WHERE p <@ polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts EXPLAIN|0|187
+~lex cdd58b4cf9941035
+@fe80693c8b71b5fa sql 212 top:54
+CREATE TEMP TABLE quad_poly_tbl_ord_idx2 AS
+SELECT rank() OVER (ORDER BY p <-> point '123,456') n, p <-> point '123,456' dist, id
+FROM quad_poly_tbl WHERE p <@ polygon '((300,300),(400,600),(600,500),(700,200))';
+=ok
+~by pg
+~stmts CREATE TABLE AS|0|211
+~lex 66fe2fc4791f9e45
+@2508455b7f099807 sql 224 top:55
+SELECT *
+FROM quad_poly_tbl_ord_seq2 seq FULL JOIN quad_poly_tbl_ord_idx2 idx
+	ON seq.n = idx.n AND seq.id = idx.id AND
+		(seq.dist = idx.dist OR seq.dist IS NULL AND idx.dist IS NULL)
+WHERE seq.id IS NULL OR idx.id IS NULL;
+=ok
+~by pg
+~stmts SELECT|0|223
+~lex 6e1bf93b8937b553
+@035ddab9fbe667d8 sql 53 top:59
+SELECT pg_input_is_valid('(2.0,0.8,0.1)', 'polygon');
+=ok
+~by pg
+~stmts SELECT|0|52
+~lex 53962f6faf05c901
+@93b1883375052434 type 7 nested:60
+polygon
+=ok
+~by pg
+~stmts TYPENAME|0|7
+~lex 1eabd390c50acb0f
+@6381d6a17beaef50 sql 62 top:61
+SELECT * FROM pg_input_error_info('(2.0,0.8,0.1)', 'polygon');
+=ok
+~by pg
+~stmts SELECT|0|61
+~lex f058892e5728029c
+@6bc4ed5dbde75b1e sql 49 top:63
+SELECT pg_input_is_valid('(2.0,xyz)', 'polygon');
+=ok
+~by pg
+~stmts SELECT|0|48
+~lex 7db4cbf686e91bfc
+@d9d65a492665f444 sql 58 top:65
+SELECT * FROM pg_input_error_info('(2.0,xyz)', 'polygon');
+=ok
+~by pg
+~stmts SELECT|0|57
+~lex a8b795e3fb8f3bc9

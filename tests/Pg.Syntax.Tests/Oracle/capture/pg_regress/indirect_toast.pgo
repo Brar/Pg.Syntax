@@ -1,0 +1,137 @@
+#pgo v1 source=capture:pg_regress/indirect_toast
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@1c029feb06c48af1 sql 139 top:1
+CREATE FUNCTION make_tuple_indirect (record)
+        RETURNS record
+        AS '/pg/src/test/regress/regress.so'
+        LANGUAGE C STRICT;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|138
+~lex dae788970474e6fa
+@145637651dc61c3d sql 75 top:3
+CREATE TABLE indtoasttest(descr text, cnt int DEFAULT 0, f1 text, f2 text);
+=ok
+~by pg
+~stmts CREATE TABLE|0|74
+~lex 227d769062648b6c
+@45a7c8d1d9277d1a sql 119 top:4
+INSERT INTO indtoasttest(descr, f1, f2) VALUES('two-compressed', repeat('1234567890',1000), repeat('1234567890',1000));
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex 1b8a38755390c745
+@0a8f4784b4c891c5 sql 118 top:5
+INSERT INTO indtoasttest(descr, f1, f2) VALUES('two-toasted', repeat('1234567890',30000), repeat('1234567890',50000));
+=ok
+~by pg
+~stmts INSERT|0|117
+~lex 5184ee59c0bf8acf
+@a5bba8fd5153509f sql 107 top:6
+INSERT INTO indtoasttest(descr, f1, f2) VALUES('one-compressed,one-null', NULL, repeat('1234567890',1000));
+=ok
+~by pg
+~stmts INSERT|0|106
+~lex acb271fbd0d7bcd7
+@af540a348375fda3 sql 105 top:7
+INSERT INTO indtoasttest(descr, f1, f2) VALUES('one-toasted,one-null', NULL, repeat('1234567890',50000));
+=ok
+~by pg
+~stmts INSERT|0|104
+~lex c08bb63f9bb90324
+@67180e1ccfff8fe3 sql 91 top:8
+SELECT descr, substring(make_tuple_indirect(indtoasttest)::text, 1, 200) FROM indtoasttest;
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex 1b1c77f7ccfd62cf
+@3df0325ca0e18d8d sql 85 top:9
+UPDATE indtoasttest SET cnt = cnt +1 RETURNING substring(indtoasttest::text, 1, 200);
+=ok
+~by pg
+~stmts UPDATE|0|84
+~lex a0acf6c59dd8f6a6
+@2583b6a40000736f sql 94 top:10
+UPDATE indtoasttest SET cnt = cnt +1, f1 = f1 RETURNING substring(indtoasttest::text, 1, 200);
+=ok
+~by pg
+~stmts UPDATE|0|93
+~lex 3adc82a852a7b28e
+@bc4377d161ff9c8f sql 98 top:11
+UPDATE indtoasttest SET cnt = cnt +1, f1 = f1||'' RETURNING substring(indtoasttest::text, 1, 200);
+=ok
+~by pg
+~stmts UPDATE|0|97
+~lex 8693f7739f3314f6
+@ca21be0067f49003 sql 104 top:12
+UPDATE indtoasttest SET cnt = cnt +1, f1 = '-'||f1||'-' RETURNING substring(indtoasttest::text, 1, 200);
+=ok
+~by pg
+~stmts UPDATE|0|103
+~lex a55a6c02f0604014
+@96e62bc5df201083 sql 63 top:13
+SELECT substring(indtoasttest::text, 1, 200) FROM indtoasttest;
+=ok
+~by pg
+~stmts SELECT|0|62
+~lex d7619007d3cb3cd1
+@b0f7e9846d64ca47 sql 27 top:14
+VACUUM FREEZE indtoasttest;
+=ok
+~by pg
+~stmts VACUUM|0|26
+~lex 6670d0b5e7fef2ba
+@28c62cdefd58fee8 sql 160 top:16
+CREATE FUNCTION update_using_indirect()
+        RETURNS trigger
+        LANGUAGE plpgsql AS $$
+BEGIN
+    NEW := make_tuple_indirect(NEW);
+    RETURN NEW;
+END$$;
+=ok
+~by pg
+~stmts CREATE FUNCTION|0|159
+~lex 0a80fc93f181fe7d
+@b21d657d8f18ff41 assign1 31 nested:17
+NEW := make_tuple_indirect(NEW)
+=ok
+~by pg
+~stmts SELECT|0|31
+~lex dbf03394b176b25b
+@49de22426ddc0358 sql 171 top:18
+CREATE TRIGGER indtoasttest_update_indirect
+        BEFORE INSERT OR UPDATE
+        ON indtoasttest
+        FOR EACH ROW
+        EXECUTE PROCEDURE update_using_indirect();
+=ok
+~by pg
+~stmts CREATE TRIGGER|0|170
+~lex dc299c93900a14d6
+@621d697fdeb70922 sql 119 top:24
+INSERT INTO indtoasttest(descr, f1, f2) VALUES('one-toasted,one-null, via indirect', repeat('1234567890',30000), NULL);
+=ok
+~by pg
+~stmts INSERT|0|118
+~lex b92eaf7c276f0308
+@ae47ba35f1e26459 sql 24 top:28
+DROP TABLE indtoasttest;
+=ok
+~by pg
+~stmts DROP TABLE|0|23
+~lex 5ed39c45d94d4a29
+@a39d4fcbecee2f12 sql 38 top:29
+DROP FUNCTION update_using_indirect();
+=ok
+~by pg
+~stmts DROP FUNCTION|0|37
+~lex 0a9810862b17b894
+@ba9e2af0c7c3b02a sql 32 top:30
+RESET default_toast_compression;
+=ok
+~by pg
+~stmts RESET|0|31
+~lex ae40088edad27c8f

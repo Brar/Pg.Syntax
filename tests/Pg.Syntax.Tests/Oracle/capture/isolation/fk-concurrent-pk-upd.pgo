@@ -1,0 +1,96 @@
+#pgo v1 source=capture:isolation/fk-concurrent-pk-upd
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@a14d74c6f1ca651f sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176226,176227,176228}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex d8fd8856bd4ebff0
+@f3d50b2fd1e2e051 sql 234 control connection top:2
+
+  CREATE TABLE parent (
+    parent_key int PRIMARY KEY,
+    aux   text NOT NULL
+  );
+
+  CREATE TABLE child (
+    child_key int PRIMARY KEY,
+    parent_key int8 NOT NULL REFERENCES parent
+  );
+
+  INSERT INTO parent VALUES (1, 'foo');
+
+=ok
+~by pg
+~stmts CREATE TABLE|3|84;CREATE TABLE|89|191;INSERT|196|232
+~lex bbb4ee513fb36cd4
+@47ed0a0a5e88ebbc sql 29 control connection top:3
+
+  DROP TABLE parent, child;
+
+=ok
+~by pg
+~stmts DROP TABLE|3|27
+~lex e9ab8507c5544859
+@3606171f63d0254b sql 32 s1 top:2
+INSERT INTO child VALUES (1, 1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex d1525b0d7dd530df
+@a9569d05a0c423a0 sql 20 s1 top:4
+SELECT * FROM child;
+=ok
+~by pg
+~stmts SELECT|0|19
+~lex ba1f1726228a7a05
+@c02cae8281a852f7 sql 54 s2 top:2
+UPDATE parent SET parent_key = 2 WHERE parent_key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex d7161b65f12f63f7
+@4c2d7eb6466f4030 sql 102 s2 nested:3
+SELECT 1 FROM ONLY "public"."parent" x WHERE "parent_key" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|102
+~lex 8ce640be88daa924
+@7107edad9ba22d09 sql 101 s2 nested:4
+SELECT 1 FROM ONLY "public"."child" x WHERE $1 OPERATOR(pg_catalog.=) "parent_key" FOR KEY SHARE OF x
+=ok
+~by pg
+~stmts SELECT|0|101
+~lex 2503fb1eb1bd482b
+@d2f13d71a51fc16d sql 21 s2 top:6
+SELECT * FROM parent;
+=ok
+~by pg
+~stmts SELECT|0|20
+~lex db992e734da190a9
+@ffeb626e09ea8956 sql 51 s2 top:8
+UPDATE parent SET aux = 'bar' WHERE parent_key = 1;
+=ok
+~by pg
+~stmts UPDATE|0|50
+~lex 45b5f09a53201ed6
+@de50e8e81d708ec8 sql 54 s2 top:15
+UPDATE parent SET parent_key = 1 WHERE parent_key = 2;
+=ok
+~by pg
+~stmts UPDATE|0|53
+~lex aca409d20b09eb95
+@e85fb16ce281fbde sql 40 s2 top:25
+DELETE FROM parent WHERE parent_key = 1;
+=ok
+~by pg
+~stmts DELETE|0|39
+~lex 9a7caeb882a420b7
+@a1e8dc906d77d02c sql 32 s3 top:2
+INSERT INTO child VALUES (2, 1);
+=ok
+~by pg
+~stmts INSERT|0|31
+~lex 837048e9cd04135f

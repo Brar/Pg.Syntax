@@ -1,0 +1,100 @@
+#pgo v1 source=capture:isolation/drop-index-concurrently-1
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@b5f1ca4a345a83c0 sql 84 control connection top:1
+SELECT pg_catalog.pg_isolation_test_session_is_blocked($1, '{176603,176604,176605}')
+=ok
+~by pg
+~stmts SELECT|0|84
+~lex 8b4101a6f69e8b23
+@1e22fd032ca815d9 sql 168 control connection top:2
+
+	CREATE TABLE test_dc(id serial primary key, data int);
+	INSERT INTO test_dc(data) SELECT * FROM generate_series(1, 100);
+	CREATE INDEX test_dc_data ON test_dc(data);
+
+=ok
+~by pg
+~stmts CREATE TABLE|2|55;INSERT|58|121;CREATE INDEX|124|166
+~lex 292831a2f768869b
+@653ef6322e1d074a sql 22 control connection top:3
+
+	DROP TABLE test_dc;
+
+=ok
+~by pg
+~stmts DROP TABLE|2|20
+~lex 6ba5d5a5cb28c351
+@c2b09463b1dfa18a sql 141 s1 top:1
+SELECT (setting in ('read committed','read uncommitted')) AS is_read_committed FROM pg_settings WHERE name = 'default_transaction_isolation';
+=ok
+~by pg
+~stmts SELECT|0|140
+~lex 26364e20eab5ab92
+@192a240949b89589 sql 81 s1 top:2
+PREPARE getrow_idxscan AS SELECT * FROM test_dc WHERE data = 34 ORDER BY id,data;
+=ok
+~by pg
+~stmts PREPARE|0|80
+~lex 48bd742c46c0e247
+@0afa046343f255f7 sql 81 s1 top:3
+PREPARE getrow_seqscan AS SELECT * FROM test_dc WHERE data = 34 ORDER BY id,data;
+=ok
+~by pg
+~stmts PREPARE|0|80
+~lex ec538fefc6562c39
+@829d9d1f060d092a sql 27 s1 top:5
+SET enable_seqscan = false;
+=ok
+~by pg
+~stmts SET|0|26
+~lex 5cd6cf04171e73b8
+@803f541a883c22e4 sql 43 s1 top:6
+EXPLAIN (COSTS OFF) EXECUTE getrow_idxscan;
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex 3209b510c3a2af45
+@f7d21ee6159bbc16 sql 26 s1 top:7
+SET enable_seqscan = true;
+=ok
+~by pg
+~stmts SET|0|25
+~lex d3227f98916baa5d
+@39c3a923de9ac1e6 sql 43 s1 top:8
+EXPLAIN (COSTS OFF) EXECUTE getrow_seqscan;
+=ok
+~by pg
+~stmts EXPLAIN|0|42
+~lex b8c7d0f16b9f25ae
+@58e7a5dd0f9976b9 sql 23 s1 top:9
+EXECUTE getrow_idxscan;
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex 7e7d874f07693da3
+@ff02c72aad91054d sql 23 s1 top:10
+EXECUTE getrow_seqscan;
+=ok
+~by pg
+~stmts EXECUTE|0|22
+~lex a5b57922ff7a4c63
+@cd60deec2f3c3e01 sql 55 s2 top:2
+SELECT * FROM test_dc WHERE data = 34 ORDER BY id,data;
+=ok
+~by pg
+~stmts SELECT|0|54
+~lex 422309385c2c343d
+@3609dcde6fbb152b sql 64 s2 top:3
+INSERT INTO test_dc(data) SELECT * FROM generate_series(1, 100);
+=ok
+~by pg
+~stmts INSERT|0|63
+~lex a3414dc24d49b455
+@e4b524ec5118a5f4 sql 37 s3 top:1
+DROP INDEX CONCURRENTLY test_dc_data;
+=ok
+~by pg
+~stmts DROP INDEX|0|36
+~lex 6290abeab6ee2cf5
