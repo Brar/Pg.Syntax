@@ -9,8 +9,8 @@ namespace Pg.Syntax.GrammarTools.Analysis;
 /// other nonterminal belongs to the earliest milestone that reaches it from a seed.
 /// </summary>
 /// <remarks>
-/// The map is a proposal for the user's review, not a decision (see the header of the seeds file). The gate sets
-/// of the exit rule are computed from it.
+/// The user approved the map on 2026-12-04 (see the header of the seeds file). The gate sets of the exit rule are
+/// computed from it.
 /// </remarks>
 public sealed class MilestoneMap
 {
@@ -123,7 +123,7 @@ public sealed class MilestoneMap
     public string Format()
     {
         var text = new StringBuilder();
-        text.Append("# Written by `OracleRunner grammar milestones` from milestone-seeds.tsv; do not edit. A proposal (P), see the seeds file.\n");
+        text.Append("# Written by `OracleRunner grammar milestones` from milestone-seeds.tsv; do not edit. The seeds were approved by the user on 2026-12-04.\n");
         text.Append("# nonterminal\tmilestone\trules\thow\n");
         foreach (GrammarSymbol symbol in Grammar.Nonterminals.Where(static symbol => symbol.Name != "$accept").OrderBy(symbol => _milestones[symbol.Number]).ThenBy(static symbol => symbol.Name, StringComparer.Ordinal))
         {

@@ -21,6 +21,7 @@ matters.
 | Target PostgreSQL 19 (REL_19_STABLE), pinned to `4a80214270a76316d2967ed1275b969914fa0267`; per-milestone drift check; re-pin to `REL_19_0` | U (target) / R (pinning) | 2026-10-01 / 2026-10-02 |
 | Re-pin to the tag `REL_19_0` (`5c839a2a08b9b87a349be97371fac6c5a2873b10`) now, before anything is recorded | U | 2026-12-03 |
 | The nonterminal-to-milestone map for the gate sets is drafted by Claude and committed as a proposal for review | U | 2026-12-03 |
+| The drafted nonterminal-to-milestone map (`milestone-seeds.tsv`) is approved as it stands | U | 2026-12-04 |
 | PL/pgSQL as a later phase, as the first procedural-language plugin; psql meta-commands after it | U | 2026-10-01 |
 | Pluggable procedural languages via separate assemblies | U | 2026-10-01 |
 | v1 tree: source-backed and read-only, with no per-token allocations; an editable Roslyn-style tree is documented as a potential v2 | U | 2026-10-02 |
@@ -289,7 +290,7 @@ change. Where the real oracle disagreed with the design, the design was correcte
 
 ### Open after step 6
 
-- **The milestone map and the empty-reduction rule await the user's review** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`, 143 lines; the derived table is `milestones.tsv`). After a change: `OracleRunner grammar milestones`, `OracleRunner trace`, `OracleRunner report --update-baseline`.
+- **The milestone map**: approved by the user on 2026-12-04 ("1. Approved.", in answer to "Your review of the milestone map"). **The empty-reduction rule** was a separate proposal, the approval did not name it, and it stays P (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`, 143 lines; the derived table is `milestones.tsv`). After a change: `OracleRunner grammar milestones`, `OracleRunner trace`, `OracleRunner report --update-baseline`.
 - **Size**: 42.5 MB of the 50 MB cap are used. The LR-state suite is 11 MB, the capture 18 MB. Later additions (minimized findings, more lexer vectors) are small, but another suite of the LR-state suite's size would not fit.
 - **One check site is dead code** (gram.y:19785). The plan's "94 check sites" are 93 that an input can reach.
 - **19.1**: `REL_19_STABLE` added `check_stack_depth()` to `exprLocation` after the tag. When the pin moves to 19.1, deeply nested expressions in checked positions may report "stack depth limit exceeded" where 19.0 reports the check's error. The plan's iterative `exprLocation` would then need a limit.

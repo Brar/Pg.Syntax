@@ -2685,8 +2685,8 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 **Areas** are for reporting. A mismatch is attributed to the statement that contains PG's error position (via the `~stmts` spans, or the C# parser's statement boundaries for rejected records), not to the first statement of the record, so a failure deep inside an extension script or a `\;` chain lands where it occurs. The area is that statement's CommandTag (accepted) or leading keywords (rejected), mapped to the plan's milestones: SELECT/WITH/VALUES/TABLE → M2 and M3, INSERT/UPDATE/DELETE/MERGE → M4, CREATE/ALTER TABLE → M5, and so on.
 
 **As built** (M0 step 6; `MilestoneMap`, `trace`).
-- **The map** from nonterminals to milestones did not exist. On 2026-12-03 the user decided that Claude drafts it for review. `milestone-seeds.tsv` (GrammarTools data) names every statement of `stmt` and the parts of SELECT that the plan gives to M3 (WITH, grouping sets, the WINDOW clause, locking, INTO, JSON_TABLE, XMLTABLE); every other nonterminal belongs to the earliest milestone that reaches it from a seed. `milestones.tsv` is the derived table of all 743. **It is a proposal, not a decision.**
-- **A record's gate set** is the highest milestone among the nonterminals of the rules its trace reduces before the first error, and of the rule whose action raised, or else of the kernel items of the state in which parsing failed. **Reductions over no tokens do not count**: every SELECT reduces the empty `into_clause` and `window_clause`, which would put every SELECT into M3. This reading of the plan's exit rule is also part of the proposal.
+- **The map** from nonterminals to milestones did not exist. On 2026-12-03 the user decided that Claude drafts it for review. `milestone-seeds.tsv` (GrammarTools data) names every statement of `stmt` and the parts of SELECT that the plan gives to M3 (WITH, grouping sets, the WINDOW clause, locking, INTO, JSON_TABLE, XMLTABLE); every other nonterminal belongs to the earliest milestone that reaches it from a seed. `milestones.tsv` is the derived table of all 743. **The user approved the map on 2026-12-04.**
+- **A record's gate set** is the highest milestone among the nonterminals of the rules its trace reduces before the first error, and of the rule whose action raised, or else of the kernel items of the state in which parsing failed. **Reductions over no tokens do not count**: every SELECT reduces the empty `into_clause` and `window_clause`, which would put every SELECT into M3. This reading of the plan's exit rule is Claude's proposal; the approval of the map did not name it.
 - The traces are bison's own, from the trace build. The 1,199 records that are only named by a spec are replayed by the grammar oracle over PostgreSQL's tokens, with the trace build's last line for the end.
 - `gates.tsv` holds one digit per record. The sets: M2 58,239, M3 3,680, M4 14,559, M5 24,169, M6 19,092, M7 30,215, M8 20,597. M1, the lexer, is gated on the token streams of all records.
 
@@ -3234,7 +3234,7 @@ The corpus was extracted and recorded, the documents' vectors were checked, and 
 - §5.1, §5.3, §5.4: one `~lex` hash, no `~tree`, generator specs, files read from the repository; a statement location can be −1.
 - §6.5: the suite from recordings; one check site of gram.y is dead code.
 - §6.7: the mutant gate set.
-- §7.2: the milestone map (a proposal) and how a gate set is computed.
+- §7.2: the milestone map (approved by the user on 2026-12-04) and how a gate set is computed.
 - §7.4: the report and the ratchet as far as M0 can measure.
 
 **Not built in M0**, because it needs the C# lexer or parser: the comparing tests of §5.3, the screening and the larger campaigns of §6.7, `regressions.pgo`, `explain`, `minimize`, `adopt`, `bench`, triage and `trend.csv` (§7.3), and `verify --out`. `lexer.pgo` holds the lexer vectors; mining the corpus for further token forms is left to M1.

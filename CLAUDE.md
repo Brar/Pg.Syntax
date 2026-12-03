@@ -38,11 +38,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - M1 also brings what step 6 left because it needs a lexer: the comparing tests (`LexerOracleTests`), the
     reference-model and differential lexer fuzzing, the first agreement numbers in `report-baseline.json`, and the
     throughput benchmark against `pgo_bench`.
-- **Waiting for the user's review**: the nonterminal-to-milestone map
-  (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) and the rule that reductions over no tokens do
-  not count for a gate set. Both are Claude's proposal (the user asked for a draft on 2026-12-03); never present
-  them as decided. After a change: `OracleRunner grammar milestones`, `OracleRunner trace`,
-  `OracleRunner report --update-baseline`.
+- **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
+  by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
+  proposal: the approval did not name it, so do not present it as decided. After a change of the map:
+  `OracleRunner grammar milestones`, `OracleRunner trace`, `OracleRunner report --update-baseline`.
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
     (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).

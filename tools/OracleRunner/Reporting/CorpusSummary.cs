@@ -206,7 +206,7 @@ public sealed class CorpusSummary
             text.Append(CultureInfo.InvariantCulture, $"| {name} | {c.Files} | {c.Records} | {c.Accepted} | {c.SyntaxErrors} | {c.CheckErrors} | {c.Skipped} | {c.WithNotices} | {c.WholeScripts} | {c.Specs} | {c.TextBytes} | {rules} |\n");
         }
 
-        text.Append("\n## Gate sets (records per milestone; the map is a proposal under review)\n\n| Stratum | M2 | M3 | M4 | M5 | M6 | M7 | M8 |\n|---|---|---|---|---|---|---|---|\n");
+        text.Append("\n## Gate sets (records per milestone)\n\n| Stratum | M2 | M3 | M4 | M5 | M6 | M7 | M8 |\n|---|---|---|---|---|---|---|---|\n");
         foreach ((string name, StratumCounts c) in ByStratum)
         {
             text.Append(CultureInfo.InvariantCulture, $"| {name} | {c.Gates[2]} | {c.Gates[3]} | {c.Gates[4]} | {c.Gates[5]} | {c.Gates[6]} | {c.Gates[7]} | {c.Gates[8]} |\n");

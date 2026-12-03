@@ -252,7 +252,7 @@ public static class TraceCommand
         text.Append("# The milestone gate set of every record (plan: Milestones, exit rule): per golden file one digit per record, in the\n");
         text.Append("# file's order. 2 to 8 is the earliest milestone whose nonterminals cover the record's trace up to the first error and\n");
         text.Append("# the rules in progress there; 0 marks a record without an expectation. Written by `OracleRunner trace` from\n");
-        text.Append("# milestone-seeds.tsv, which is a proposal for review; do not edit.\n");
+        text.Append("# milestone-seeds.tsv, which the user approved on 2026-12-04; do not edit.\n");
         text.Append("#pg ").Append(stamp.Pg).Append('\n');
         var totals = new SortedDictionary<char, int>();
         foreach ((string path, _, char[] gates) in files)

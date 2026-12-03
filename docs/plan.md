@@ -695,8 +695,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
          and the inputs of the tree vectors. No expectation had to be corrected.
        - The grammar oracle agrees with bison's own trace on all 169,352 stored records.
        - The gate sets are computed from a nonterminal-to-milestone map that Claude drafted at the user's request
-         (`milestone-seeds.tsv`). **The map is a proposal for review**, as is the rule that reductions over no
-         tokens do not count.
+         (`milestone-seeds.tsv`). **The user approved the map on 2026-12-04.** The rule that reductions over no
+         tokens do not count is still Claude's proposal.
        - One of the 94 check sites (gram.y:19785) is dead code in PostgreSQL: no input can reach it.
        - `report` and the ratchet give denominators only; agreement is measured from M1 on. The comparing tests, the
          screening of fuzz campaigns, triage and `verify --out` need the lexer and the parser.

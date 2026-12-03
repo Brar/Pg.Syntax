@@ -5,7 +5,7 @@ namespace Pg.Syntax.Tests.GrammarTools;
 
 /// <summary>
 /// The map from nonterminals to milestones that the gate sets are computed from (plan: Milestones, exit rule), and
-/// the rule set of the structural gates. The map is a proposal under review; these tests only keep it complete
+/// the rule set of the structural gates. The user approved the map on 2026-12-04; these tests keep it complete
 /// and keep the committed table equal to what the seeds give.
 /// </summary>
 public class MilestoneTests
