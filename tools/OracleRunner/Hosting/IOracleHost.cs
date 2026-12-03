@@ -169,7 +169,15 @@ public sealed class WslOracleHost(string distro, string repoRoot) : OracleHostBa
         // WSLENV names the Windows variables that wsl.exe hands to the Linux process.
         startInfo.Environment["PGO_VARIANT"] = variant;
         string? forwarded = startInfo.Environment.TryGetValue("WSLENV", out string? existing) ? existing : null;
-        startInfo.Environment["WSLENV"] = string.IsNullOrEmpty(forwarded) ? "PGO_VARIANT" : forwarded + ":PGO_VARIANT";
+        string names = string.IsNullOrEmpty(forwarded) ? "PGO_VARIANT" : forwarded + ":PGO_VARIANT";
+
+        // The PostgreSQL clone, if it is not refs/postgresql (a CI runner): /p translates the path for Linux.
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PGO_PGREPO")))
+        {
+            names += ":PGO_PGREPO/p";
+        }
+
+        startInfo.Environment["WSLENV"] = names;
     }
 
     public override async Task<IAsyncDisposable> BeginRunAsync(OracleVariant variant, CancellationToken cancellationToken)

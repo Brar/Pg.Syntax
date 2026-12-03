@@ -1,0 +1,98 @@
+# Nightly oracle tier (docs/plan.md, Verification 7; docs/design/oracle.md 7.4). It runs on the self-hosted runner,
+# the machine that has the PostgreSQL oracle builds in WSL.
+#
+# The runner needs:
+#   - the labels self-hosted, windows and oracle;
+#   - WSL with the distro Ubuntu-26.04 and the packages build.sh names (bison 3.8.2, flex 2.6.4, ...);
+#   - a clone of PostgreSQL that contains the pinned commit, named by the repository variable PGO_PGREPO
+#     (a Windows path; refs/ is not part of a checkout).
+#
+# This workflow has not run yet: it was written in M0 step 6, before the repository had a remote and a runner.
+#
+# Added by later milestones:
+#   - M1: the differential lexer fuzzing against pgo_lex, and the throughput gate with the pgo_bench baseline.
+#   - M2: fuzz campaigns (fuzz/campaigns.json) and the full benchmark suite.
+#   - M9: the SqlScript gate against the capture, and verify --out against the regress .out files.
+name: Nightly oracle
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: Records to record again (0 = all)
+        default: '20000'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-oracle
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_CLI_UI_LANGUAGE: en
+  PGO_PGREPO: ${{ vars.PGO_PGREPO }}
+
+jobs:
+  oracle:
+    name: Oracle (drift, re-record, grammar oracle)
+    runs-on: [self-hosted, windows, oracle]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build -c Release
+
+      # Has upstream changed a file the parser is ported from? A change stops the work until the spec and the
+      # recordings are updated (plan: Context).
+      - name: Drift check against REL_19_STABLE
+        run: dotnet run -c Release --no-build --project tools/OracleRunner -- drift
+
+      # Up to date unless tools/oracle or the pin changed; then about 45 seconds per variant, with the self-test.
+      - name: Oracle builds
+        run: dotnet run -c Release --no-build --project tools/OracleRunner -- oracle build --variant all
+
+      # PostgreSQL at the pinned commit must still say what the committed golden files say.
+      - name: Record a sample again
+        shell: bash
+        run: |
+          sample='${{ inputs.sample || '20000' }}'
+          if [ "$sample" = "0" ]; then
+            dotnet run -c Release --no-build --project tools/OracleRunner -- verify --all
+          else
+            dotnet run -c Release --no-build --project tools/OracleRunner -- verify --sample "$sample"
+          fi
+
+      # The grammar oracle (bison's tables in C#) against PostgreSQL, on one sentence per rule.
+      - name: Grammar oracle
+        run: dotnet run -c Release --no-build --project tools/OracleRunner -- grammar validate
+
+      # The corpus statistics, and the ratchet: agreement never drops below the committed baseline.
+      - name: Report
+        run: dotnet run -c Release --no-build --project tools/OracleRunner -- report
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: oracle-report
+          path: |
+            artifacts/oracle/report/
+            artifacts/grammar/coverage.tsv
+          if-no-files-found: warn
+
+      - name: Stop the oracle servers
+        if: always()
+        shell: bash
+        run: |
+          for variant in oracle trace; do
+            dotnet run -c Release --no-build --project tools/OracleRunner -- oracle stop --variant "$variant" || true
+          done

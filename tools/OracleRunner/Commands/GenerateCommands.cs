@@ -7,16 +7,24 @@ using Pg.Syntax.Oracle.Recording;
 namespace Pg.Syntax.Oracle.Commands;
 
 /// <summary>
-/// <c>generate coverage|lrstates|keywords|depth</c>: writes the suites of GrammarTools as golden files under
-/// <c>generated/</c>, recorded by the real oracle (oracle.md 6.3 to 6.6). What the grammar oracle predicted is not
-/// recorded; <c>grammar validate</c> and <c>grammar suites</c> compare the two.
+/// <c>generate coverage|lrstates|keywords|depth|actions|mutants</c>: writes the suites of GrammarTools as golden
+/// files under <c>generated/</c> and <c>fuzz/</c>, recorded by the real oracle (oracle.md 6.3 to 6.7). What the
+/// grammar oracle predicted is not recorded; <c>grammar validate</c> and <c>grammar suites</c> compare the two.
+/// The action-timing suite and the mutants are built from the other recordings, so they come last.
 /// </summary>
 public static class GenerateCommands
 {
-    private static readonly string[] s_all = ["coverage", "lrstates", "keywords", "depth"];
+    private static readonly string[] s_all = ["coverage", "lrstates", "keywords", "depth", "actions", "mutants"];
+
+    /// <summary>The seed of the committed mutant gate set. Changing it changes every mutant.</summary>
+    public const ulong MutantSeed = 19;
+
+    public const int MutantCount = 20_000;
 
     public static async Task<int> RunAsync(CommandContext context)
     {
+        ulong seed = ulong.Parse(context.Arguments.Option("seed") ?? MutantSeed.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture);
+        int count = int.Parse(context.Arguments.Option("count") ?? MutantCount.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture);
         IReadOnlyList<string> names = context.Arguments.Remaining();
         if (names.Count == 0)
         {
@@ -30,8 +38,20 @@ public static class GenerateCommands
 
         Grammar grammar = GrammarData.Grammar;
         RecordingSession session = await RecordingSession.OpenAsync(context);
-        foreach (string name in names)
+        foreach (string name in s_all.Where(names.Contains))
         {
+            if (name == "actions")
+            {
+                await GenerateActionsAndMutants.ActionsAsync(session, context);
+                continue;
+            }
+
+            if (name == "mutants")
+            {
+                await GenerateActionsAndMutants.MutantsAsync(session, context, seed, count);
+                continue;
+            }
+
             IEnumerable<CorpusInput> inputs = name switch
             {
                 "coverage" => Coverage(grammar),
