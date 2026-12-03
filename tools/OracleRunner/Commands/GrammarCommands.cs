@@ -17,7 +17,8 @@ public static class GrammarCommands
         "validate" => CoverageCommands.ValidateAsync(context),
         "tune" => CoverageCommands.TuneAsync(context),
         "suites" => SuiteCommands.RunAsync(context),
-        _ => throw new UsageException("grammar needs import, facts, report, validate, tune or suites."),
+        "milestones" => Task.FromResult(Milestones(context)),
+        _ => throw new UsageException("grammar needs import, facts, report, validate, tune, suites or milestones."),
     };
 
     /// <summary>
@@ -100,6 +101,36 @@ public static class GrammarCommands
         }
 
         Console.WriteLine("written to " + directory);
+        return 0;
+    }
+
+    /// <summary>
+    /// Derives the milestone of every nonterminal from the hand-written seeds and writes milestones.tsv, the table
+    /// that is reviewed (plan: Milestones, exit rule).
+    /// </summary>
+    private static int Milestones(CommandContext context)
+    {
+        context.Arguments.End();
+        Grammar grammar = GrammarData.Grammar;
+        var map = new MilestoneMap(grammar, File.ReadAllText(TraceCommand.SeedsPath(context.RepoRoot)));
+        foreach (string problem in map.Problems)
+        {
+            Console.Error.WriteLine("PROBLEM: " + problem);
+        }
+
+        if (map.Problems.Count > 0)
+        {
+            return 1;
+        }
+
+        string path = Path.Combine(Path.GetDirectoryName(TraceCommand.SeedsPath(context.RepoRoot))!, MilestoneMap.DerivedFileName);
+        File.WriteAllText(path, map.Format(), new UTF8Encoding(false));
+        foreach ((int milestone, int nonterminals, int rules, int seeds) in map.Summary())
+        {
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"M{milestone}: {nonterminals} nonterminals with {rules} rules ({seeds} seeds)"));
+        }
+
+        Console.WriteLine("written to " + Path.GetRelativePath(context.RepoRoot, path));
         return 0;
     }
 

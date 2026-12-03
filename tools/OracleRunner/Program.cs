@@ -27,6 +27,7 @@ try
         "generate" => await GenerateCommands.RunAsync(context),
         "extract" => await ExtractCommand.RunAsync(context),
         "vectors" => await VectorsCommand.RunAsync(context),
+        "trace" => await TraceCommand.RunAsync(context),
         "record" => await RecordCommands.RecordAsync(context),
         "verify" => await RecordCommands.VerifyAsync(context),
         _ => Usage(),
@@ -62,10 +63,12 @@ static int Usage()
           grammar validate                                              check the coverage sentences and the grammar oracle on the real oracle
           grammar tune                                                  find the rules each coverage sentence must avoid (coverage-bans.tsv)
           grammar suites [--only lrstates|keywords|depth] [--offline]   generate the suites and check them on the real oracle
+          grammar milestones                                            derive every nonterminal's milestone from the seeds (milestones.tsv)
           parse [--mode m] [--trace] [--tree] [--lex] <sql>             show what the oracle says about one input
           extract [capture|deparse|static ...]                          record the natural corpus: the capture and the static sources
           generate [coverage|lrstates|keywords|depth ...]             record the generated suites as golden files (generated/*.pgo)
           vectors                                                       record the documents' test vectors and compare them with the oracle
+          trace                                                         from the trace build: structural trace data, gate sets, rule coverage
           record [--source folder]                                      ask the oracle again and rewrite the golden files
           verify [--sample n] [--seed s] [--all]                        ask the oracle again and fail on any difference
           drift [--no-fetch] [--branch b]                            has upstream changed a file the parser is ported from?

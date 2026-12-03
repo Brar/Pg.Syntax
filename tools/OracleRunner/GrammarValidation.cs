@@ -43,6 +43,9 @@ public sealed class GrammarValidation(Grammar grammar)
     /// <summary>Inputs whose lexing failed; the grammar oracle has nothing to say about them.</summary>
     public int LexerErrors { get; private set; }
 
+    /// <summary>The (state, lookahead token) pairs the replay of PostgreSQL's tokens went through: the table entries the inputs use.</summary>
+    public HashSet<(int State, int Token)> Lookaheads { get; } = [];
+
     /// <summary>The table indexes of the rules PostgreSQL reduced, over all traced inputs.</summary>
     public HashSet<int> ReducedRules { get; } = [];
 
@@ -79,7 +82,7 @@ public sealed class GrammarValidation(Grammar grammar)
 
         StringBuilder? simulated = trace is null ? null : new StringBuilder();
         _simulator.OnReduce = null;
-        _simulator.OnLookahead = null;
+        _simulator.OnLookahead = (state, token) => Lookaheads.Add((state, token));
         LalrResult result = _simulator.Parse(tokens, _modeTokens[(int)input.Mode], simulated);
         string expected = ExpectedMessage(result, input.Text, dump, out int position);
         bool parserError = parse.Ok == false && parse.SqlState == "42601" && parse.Message == expected && parse.CursorPos == position && result.Outcome != LalrOutcome.Accepted;

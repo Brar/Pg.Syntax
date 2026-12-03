@@ -19,7 +19,7 @@ public class PgoCorpusTests
         [
             .. Directory.EnumerateFiles(PgoCorpus.Root, "*", SearchOption.AllDirectories)
                 .Select(static path => Path.GetRelativePath(PgoCorpus.Root, path).Replace('\\', '/'))
-                .Where(static path => !path.EndsWith(".cs", StringComparison.Ordinal) && path is not (PgoManifest.FileName or "known-diffs.tsv" or "report-baseline.json" or "gates.tsv" or "README.md"))
+                .Where(static path => !path.EndsWith(".cs", StringComparison.Ordinal) && path is not (PgoManifest.FileName or "known-diffs.tsv" or "report-baseline.json" or "gates.tsv" or "corpus-rules.tsv" or "README.md"))
                 .Order(StringComparer.Ordinal),
         ];
         Assert.Equal(PgoCorpus.Manifest.Files.Keys, onDisk);
@@ -105,6 +105,75 @@ public class PgoCorpusTests
             Assert.Equal(PgoCorpus.Manifest.Files[path].Records, ids.Length);
             Assert.All(ids, id => Assert.True(owners.ContainsKey(id), $"{path} names {id}, which no capture file holds."));
         }
+    }
+
+    [Fact]
+    public void Every_record_has_a_gate_set()
+    {
+        // gates.tsv: per golden file one digit per record, the milestone whose gate set the record belongs to.
+        var gates = File.ReadAllLines(Path.Combine(PgoCorpus.Root, "gates.tsv"))
+            .Where(static line => line.Length > 0 && line[0] != '#')
+            .Select(static line => line.Split('\t'))
+            .ToDictionary(static fields => fields[0], static fields => fields[1], StringComparer.Ordinal);
+        Assert.Equal(PgoCorpus.Files, gates.Keys.Order(StringComparer.Ordinal));
+        foreach (string path in PgoCorpus.Files)
+        {
+            PgoFile file = PgoCorpus.Load(path);
+            Assert.Equal(file.Records.Count, gates[path].Length);
+            for (int i = 0; i < file.Records.Count; i++)
+            {
+                // 0 only where there is no expectation; else M2 to M8.
+                Assert.Equal(file.Records[i].Outcome == PgoOutcome.Skip, gates[path][i] == '0');
+                Assert.InRange(gates[path][i], '0', '8');
+                Assert.NotEqual('1', gates[path][i]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("capture", "capture/")]
+    [InlineData("deparse", "deparse/")]
+    [InlineData("pg", "pg/")]
+    [InlineData("coverage", "generated/coverage.pgo")]
+    public void The_structural_trace_data_covers_every_accepted_record(string group, string prefix)
+    {
+        string path = RepositoryRoot.Combine("tests", "Pg.Syntax.GrammarTools", "Data", "REL_19", "traces", group + ".traces.gz");
+        using var gzip = new System.IO.Compression.GZipStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        string[] lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Pg.Syntax.GrammarTools.Grammar grammar = Pg.Syntax.GrammarTools.GrammarData.Grammar;
+        Assert.StartsWith("#traces v1 rules=" + Pg.Syntax.GrammarTools.Analysis.StructuralRules.Hash(grammar) + " ", lines[0], StringComparison.Ordinal);
+        Assert.Equal("#pg " + PgoCorpus.Manifest.Stamp.Pg, lines[1]);
+
+        // @id, then the S line (two numbers per shifted token) and the R line (three per structural reduction).
+        var traced = new Dictionary<string, (string Shifts, string Reductions)>(StringComparer.Ordinal);
+        for (int i = Array.FindIndex(lines, static line => line[0] == '@'); i < lines.Length; i += 3)
+        {
+            Assert.StartsWith("S", lines[i + 1], StringComparison.Ordinal);
+            Assert.StartsWith("R", lines[i + 2], StringComparison.Ordinal);
+            traced.Add(lines[i][1..], (lines[i + 1], lines[i + 2]));
+        }
+
+        IReadOnlySet<int> structural = Pg.Syntax.GrammarTools.Analysis.StructuralRules.Compute(grammar);
+        int accepted = 0;
+        foreach (string file in PgoCorpus.Files.Where(file => file.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            foreach (PgoRecord record in PgoCorpus.Load(file).Records.Where(static record => record.Outcome == PgoOutcome.Ok && record.Text is not null))
+            {
+                accepted++;
+                Assert.True(traced.TryGetValue(record.Id, out (string Shifts, string Reductions) trace), $"{record.Id} of {file} has no trace.");
+                string[] shifts = trace.Shifts.Split(' ');
+                string[] reductions = trace.Reductions.Split(' ');
+                Assert.True(shifts.Length % 2 == 1 && reductions.Length % 3 == 1, $"{record.Id}: incomplete lines.");
+                for (int k = 1; k < reductions.Length; k += 3)
+                {
+                    Assert.Contains(int.Parse(reductions[k], System.Globalization.CultureInfo.InvariantCulture), structural);
+                }
+            }
+        }
+
+        Assert.Equal(accepted, traced.Count);
     }
 
     [Fact]

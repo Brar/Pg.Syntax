@@ -1,0 +1,172 @@
+# Which milestone implements which part of gram.y (plan: Milestones, exit rule; oracle.md 7.2).
+#
+# STATUS: Claude's proposal (P), drafted on 2026-12-03 at the user's request, for the user's review. Nothing here
+# is decided. Change a line and run `OracleRunner grammar milestones` and `OracleRunner gates`.
+#
+# Format: nonterminal <TAB> milestone <TAB> why. Hand-written.
+#
+# Only the seeds are listed: every statement of `stmt`, and the parts of a statement that the plan gives to a later
+# milestone than the statement itself. Every other nonterminal belongs to the earliest milestone that reaches it
+# from a seed (milestones.tsv, written by the tool). So an M2 seed owns everything it needs, except what a seed of
+# a later milestone claims: the expression grammar and Typename come with SELECT in M2 because SELECT reaches them.
+
+# M2: the vertical slice. SELECT/VALUES/TABLE with FROM, joins and subqueries, set operations, ORDER/LIMIT, the full
+# expression grammar including Typename.
+parse_toplevel	M2	the start symbol
+stmtmulti	M2	plan: stmtmulti
+toplevel_stmt	M2	plan: stmtmulti
+stmt	M2	plan: stmtmulti
+SelectStmt	M2	plan: SELECT/VALUES/TABLE; its M3 parts are seeded below
+
+# M3: the full SELECT family. These are reached from SelectStmt, and the plan names them for M3.
+with_clause	M3	plan: WITH incl. SEARCH/CYCLE
+opt_with_clause	M3	plan: WITH (in front of INSERT, UPDATE, DELETE and MERGE too)
+empty_grouping_set	M3	plan: GROUP BY sets
+rollup_clause	M3	plan: GROUP BY sets
+cube_clause	M3	plan: GROUP BY sets
+grouping_sets_clause	M3	plan: GROUP BY sets
+window_clause	M3	plan: WINDOW (the clause; OVER (...) is part of the expression grammar and stays in M2)
+for_locking_clause	M3	plan: locking
+opt_for_locking_clause	M3	plan: locking
+into_clause	M3	plan: INTO
+json_table	M3	plan: JSON_TABLE
+xmltable	M3	plan: XMLTABLE
+
+# M4: DML.
+InsertStmt	M4	plan: INSERT/ON CONFLICT
+UpdateStmt	M4	plan: UPDATE
+DeleteStmt	M4	plan: DELETE
+MergeStmt	M4	plan: MERGE
+
+# M5: CREATE/ALTER TABLE, indexes, views, matviews, sequences, statistics.
+CreateStmt	M5	plan: CREATE TABLE
+AlterTableStmt	M5	plan: ALTER TABLE (also ALTER INDEX, SEQUENCE, VIEW, MATERIALIZED VIEW, FOREIGN TABLE)
+CreateAsStmt	M5	CREATE TABLE AS; the plan does not name it
+IndexStmt	M5	plan: indexes
+ViewStmt	M5	plan: views
+CreateMatViewStmt	M5	plan: matviews
+CreateSeqStmt	M5	plan: sequences
+AlterSeqStmt	M5	plan: sequences
+CreateStatsStmt	M5	plan: statistics
+AlterStatsStmt	M5	plan: statistics
+
+# M6: functions and procedures, DO, DefineStmt families, domains, enums, casts, operator classes/families,
+# transforms, languages, conversions, access methods, text search.
+CreateFunctionStmt	M6	plan: functions and procedures
+AlterFunctionStmt	M6	plan: functions and procedures
+RemoveFuncStmt	M6	DROP FUNCTION/PROCEDURE/ROUTINE
+RemoveAggrStmt	M6	DROP AGGREGATE (DefineStmt family)
+RemoveOperStmt	M6	DROP OPERATOR (DefineStmt family)
+DoStmt	M6	plan: DO
+DefineStmt	M6	plan: DefineStmt families (aggregate, operator, type, text search, collation)
+AlterEnumStmt	M6	plan: enums
+AlterTypeStmt	M6	ALTER TYPE ... SET (DefineStmt family)
+AlterCompositeTypeStmt	M6	ALTER TYPE ... ADD/DROP/ALTER ATTRIBUTE; the plan does not name it
+AlterOperatorStmt	M6	ALTER OPERATOR ... SET (DefineStmt family)
+AlterCollationStmt	M6	ALTER COLLATION ... REFRESH VERSION (DefineStmt family)
+CreateDomainStmt	M6	plan: domains
+AlterDomainStmt	M6	plan: domains
+CreateCastStmt	M6	plan: casts
+DropCastStmt	M6	plan: casts
+CreateOpClassStmt	M6	plan: operator classes
+DropOpClassStmt	M6	plan: operator classes
+CreateOpFamilyStmt	M6	plan: operator families
+AlterOpFamilyStmt	M6	plan: operator families
+DropOpFamilyStmt	M6	plan: operator families
+CreateTransformStmt	M6	plan: transforms
+DropTransformStmt	M6	plan: transforms
+CreatePLangStmt	M6	plan: languages
+CreateConversionStmt	M6	plan: conversions
+CreateAmStmt	M6	plan: access methods
+AlterTSConfigurationStmt	M6	plan: text search
+AlterTSDictionaryStmt	M6	plan: text search
+
+# M7: roles, GRANT/REVOKE, default privileges, policies, comments/labels, rules, triggers, event triggers,
+# publications/subscriptions, FDW, schemas, extensions, tablespaces, databases, DROP/RENAME/SCHEMA/OWNER/DEPENDS,
+# ALTER SYSTEM.
+CreateRoleStmt	M7	plan: roles
+AlterRoleStmt	M7	plan: roles
+AlterRoleSetStmt	M7	plan: roles
+DropRoleStmt	M7	plan: roles
+CreateUserStmt	M7	plan: roles
+CreateGroupStmt	M7	plan: roles
+AlterGroupStmt	M7	plan: roles
+GrantStmt	M7	plan: GRANT/REVOKE
+RevokeStmt	M7	plan: GRANT/REVOKE
+GrantRoleStmt	M7	plan: GRANT/REVOKE
+RevokeRoleStmt	M7	plan: GRANT/REVOKE
+AlterDefaultPrivilegesStmt	M7	plan: default privileges
+CreatePolicyStmt	M7	plan: policies
+AlterPolicyStmt	M7	plan: policies
+CommentStmt	M7	plan: comments
+SecLabelStmt	M7	plan: labels
+RuleStmt	M7	plan: rules
+CreateTrigStmt	M7	plan: triggers
+CreateEventTrigStmt	M7	plan: event triggers
+AlterEventTrigStmt	M7	plan: event triggers
+CreatePublicationStmt	M7	plan: publications
+AlterPublicationStmt	M7	plan: publications
+CreateSubscriptionStmt	M7	plan: subscriptions
+AlterSubscriptionStmt	M7	plan: subscriptions
+DropSubscriptionStmt	M7	plan: subscriptions
+CreateFdwStmt	M7	plan: FDW
+AlterFdwStmt	M7	plan: FDW
+CreateForeignServerStmt	M7	plan: FDW
+AlterForeignServerStmt	M7	plan: FDW
+CreateForeignTableStmt	M7	plan: FDW
+ImportForeignSchemaStmt	M7	plan: FDW
+CreateUserMappingStmt	M7	plan: FDW
+AlterUserMappingStmt	M7	plan: FDW
+DropUserMappingStmt	M7	plan: FDW
+CreateSchemaStmt	M7	plan: schemas
+CreateExtensionStmt	M7	plan: extensions
+AlterExtensionStmt	M7	plan: extensions
+AlterExtensionContentsStmt	M7	plan: extensions
+CreateTableSpaceStmt	M7	plan: tablespaces
+AlterTblSpcStmt	M7	plan: tablespaces
+DropTableSpaceStmt	M7	plan: tablespaces
+CreatedbStmt	M7	plan: databases
+AlterDatabaseStmt	M7	plan: databases
+AlterDatabaseSetStmt	M7	plan: databases
+DropdbStmt	M7	plan: databases
+DropStmt	M7	plan: DROP
+RenameStmt	M7	plan: RENAME
+AlterObjectSchemaStmt	M7	plan: SCHEMA
+AlterOwnerStmt	M7	plan: OWNER
+AlterObjectDependsStmt	M7	plan: DEPENDS
+AlterSystemStmt	M7	plan: ALTER SYSTEM
+CreateAssertionStmt	M7	always an error (not yet implemented); the plan does not name it
+
+# M8: utility statements, and the parse modes other than the default.
+TransactionStmt	M8	plan: transactions
+VariableSetStmt	M8	plan: SET
+VariableResetStmt	M8	plan: RESET
+VariableShowStmt	M8	plan: SHOW
+ConstraintsSetStmt	M8	SET CONSTRAINTS; with SET
+CopyStmt	M8	plan: COPY
+ExplainStmt	M8	plan: EXPLAIN
+VacuumStmt	M8	plan: VACUUM
+AnalyzeStmt	M8	plan: ANALYZE
+ReindexStmt	M8	plan: REINDEX
+RepackStmt	M8	plan: CLUSTER and REPACK (one statement in gram.y)
+LockStmt	M8	plan: LOCK
+TruncateStmt	M8	plan: TRUNCATE
+PrepareStmt	M8	plan: PREPARE
+ExecuteStmt	M8	plan: EXECUTE
+DeallocateStmt	M8	DEALLOCATE; with PREPARE/EXECUTE
+DeclareCursorStmt	M8	plan: cursors
+FetchStmt	M8	plan: cursors
+ClosePortalStmt	M8	plan: cursors
+ListenStmt	M8	plan: LISTEN
+UnlistenStmt	M8	UNLISTEN; with LISTEN
+NotifyStmt	M8	plan: NOTIFY
+CallStmt	M8	plan: CALL
+CheckPointStmt	M8	plan: CHECKPOINT
+DiscardStmt	M8	plan: DISCARD
+LoadStmt	M8	plan: LOAD
+RefreshMatViewStmt	M8	plan: REFRESH
+DropOwnedStmt	M8	plan: OWNED
+ReassignOwnedStmt	M8	plan: OWNED
+WaitStmt	M8	plan: WAIT FOR
+PLpgSQL_Expr	M8	plan: all RawParseModes become public in M8
+PLAssignStmt	M8	plan: all RawParseModes become public in M8
