@@ -1877,6 +1877,12 @@ The generator skeleton and the core's kind manifest exist (`src/Pg.Syntax.Genera
 - §2.4 (tests): the generator tests run on Roslyn 4.12, the oldest supported compiler, with direct assertions (manifest errors, declaration rules, incrementality). The build of the smoke library covers the current compiler and C# 15. Verify snapshot tests are added when the output settles (M2).
 - The token and trivia kind names follow [lexer.md](lexer.md) §2; the names of the single-character tokens (`AsteriskToken`, `OpenBracketToken`, …) and all numbers are choices of M0 step 4 (P) and can still change until the first release.
 
+### M0 step 6 findings (2026-12-03)
+
+- The test vectors were recorded on PostgreSQL 19.0; see the note at the head of "Appendix: test vectors". PostgreSQL confirms the first error of every vector that has an SQL input.
+- **A statement's location can be −1.** For the empty PL/pgSQL expression (mode `RAW_PARSE_PLPGSQL_EXPR`, empty text), `RawStmt.stmt_location` is −1: bison gives an empty production the location −1, and the expression then consists of empty productions only. Where the tree reports a statement's span from PostgreSQL's location, it has to allow for a statement without tokens. This concerns M8, where the PL/pgSQL modes become public.
+- Otherwise a statement begins at its first token and ends at the `;` that follows it, or at the end of the text. The recorder checks this on every accepted record of the corpus.
+
 ---
 
 Baseline rendered by `tools/planning/m0_step2.py render`; review items applied by hand.

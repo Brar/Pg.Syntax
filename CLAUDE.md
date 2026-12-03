@@ -26,28 +26,23 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 
 ## Current status
 
-- **M0 steps 1–5 are done** (plan, M0): the plan and knowledge base, the normative docs, the bootstrap with the
-  C# 15 smoke test, the kernel and generator skeletons with the kind manifest, and the oracle with OracleRunner and
-  GrammarTools (2026-11-12).
-- **Next**: M0 step 6: corpus extraction from the capture, `.pgo` recording, reporting and the CI tiers
-  (`docs/design/oracle.md` §3.4, §4, §5, §7; the plan's "Verification" section is binding).
-  - Starting points: the capture already exists in WSL (`~/pgparser/capture/capture`: 1,212 `.pgoc` files, 66,423
-    distinct inputs, `deparse.tsv`); `OracleClient` sends batches but has no crash protocol yet (§3.4); the `.pgo`
-    format is §5.1. Every spec test and lexer vector must be recorded (`vectors.pgo`) before the docs are used.
-  - The capture exists only in WSL and is not committed. If it is gone, `OracleRunner oracle capture` records it
-    again in 90 seconds; its content can differ slightly between runs, so step 6 must record from one capture.
-  - A possible order (Claude's proposal, not decided): (1) the drift check; (2) the `.pgo` writer and reader with
-    the manifest, and `record` with the crash protocol; (3) `vectors.pgo`: the 600 spec tests, the lexer and
-    design vectors, and correcting the docs where the oracle disagrees; (4) `extract`: the capture and the
-    static sources; (5) the generated suites as records, and the trace data; (6) the suites that need recordings
-    (action timing, token mutants); (7) `report`, `known-diffs.tsv`, `report-baseline.json`; (8) the nightly CI
-    tier.
-  - Left over from step 5 because they need recordings: token mutants, the action-timing suite (from the recorded
-    spec tests) and the milestone gate sets. The gate sets need a nonterminal-to-milestone map that nobody has
-    written yet. Told to the user on 2026-11-12, with the offer to draft it in step 6 for their review; no answer
-    yet, so ask before writing it.
-  - Upstream has `REL_19_RC1` and `REL_19_RC2` tags, but no `REL_19_0` (checked 2026-11-12): the pin stays. A
-    drift check against `REL_19_STABLE` is due before the recordings are relied on (plan: drift check).
+- **M0 is done** (plan, M0, steps 1–6; 2026-12-03): the plan and knowledge base, the normative docs, the bootstrap
+  with the C# 15 smoke test, the kernel and generator skeletons, the oracle with OracleRunner and GrammarTools, and
+  the recorded corpus with reporting and the CI tiers.
+  - Of the M0 exit conditions only "CI runs" is open: it needs the GitHub repository and the runner (see below).
+- **Next**: M1, the lexer and the lookahead filter (`docs/design/lexer.md`; plan: M1). It starts only with the
+  user's go-ahead.
+  - Its expectations are recorded: `lexer.pgo` has the full token dumps of the 190 lexer vectors, and every record
+    of the corpus has the hashes of its core and base token streams (`~lex`). The plan's M1 gate is token-stream
+    equality on all corpora.
+  - M1 also brings what step 6 left because it needs a lexer: the comparing tests (`LexerOracleTests`), the
+    reference-model and differential lexer fuzzing, the first agreement numbers in `report-baseline.json`, and the
+    throughput benchmark against `pgo_bench`.
+- **Waiting for the user's review**: the nonterminal-to-milestone map
+  (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) and the rule that reductions over no tokens do
+  not count for a gate set. Both are Claude's proposal (the user asked for a draft on 2026-12-03); never present
+  them as decided. After a change: `OracleRunner grammar milestones`, `OracleRunner trace`,
+  `OracleRunner report --update-baseline`.
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
     (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).
@@ -57,21 +52,32 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - `tools/oracle`: the build scripts, patches and the `pg_parse_oracle` C module. Three builds live in WSL under
     `~/pgparser`: `oracle` (pristine), `trace` (bison's YYDEBUG trace) and `capture` (records every `raw_parser`
     input).
-  - `tools/OracleRunner`: drives the oracle (WSL host, batches, COPY text) and holds the grammar commands.
+  - `tools/OracleRunner`: drives the oracle (WSL host, batches, the crash protocol) and is the only writer of
+    golden files: `extract`, `generate`, `vectors`, `trace`, `record`, `verify`, `report`, `drift`.
   - `tests/Pg.Syntax.GrammarTools` (test-only, never ground truth): bison's tables and report of the oracle build
     (`Data/REL_19`), the gram.y reader, the grammar oracle (`LalrSimulator`, a port of bison's parser loop), the
-    lookahead analysis for trigger policies, and the generators (one sentence per rule, LR-state suite, keyword
-    matrix, depth suite). On 72,304 generated inputs it agrees with real PostgreSQL in every reduction and error.
+    lookahead analysis, the generators, the milestone map and the structural rule set. Bison's own trace of every
+    one of the 169,352 stored records equals the grammar oracle's.
+  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 170,551 records of what PostgreSQL 19.0 says (39 MB).
+    - `capture/` (PostgreSQL's own suites), `deparse/`, `pg/` (static sources): the natural corpus.
+    - `generated/` (coverage, lrstates, keywords, depth, actions), `fuzz/mutants.pgo` (20,000 token mutants).
+    - `vectors.pgo`, `lexer.pgo`: the test vectors of the normative documents. All of them agree with PostgreSQL.
+    - `manifest.tsv` pins every file; `gates.tsv` gives each record's milestone; `report-baseline.json` is the
+      ratchet; `known-diffs.tsv` is empty. `PgoCorpus` loads the files for tests.
   - The projects for later phases (PlPgSql, Testing, samples) are created with their first content.
 - **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
-  runner. Until then the CI workflow has never run; its Windows steps were run locally, its Linux legs were not.
+  runner (labels `self-hosted`, `windows`, `oracle`; repository variable `PGO_PGREPO` with the path of a PostgreSQL
+  clone). Until then neither `ci.yml` nor `nightly.yml` has run; the Windows steps of `ci.yml` were run locally.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
-  steps 3, 4 and 5 (P, open to change), with what stays open after step 5.
-- Resume: the last session is `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude --resume
-  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; transcripts are kept five years). It ended on 2026-11-12
-  after step 5, with everything committed and the oracle servers stopped (any oracle command starts them again).
-  A copy of its transcript is in the gitignored `artifacts/session-archive-2026-11-12/`. The step 2 record is in
-  `docs/planning/m0-step2/`, and its raw transcripts are backed up in the gitignored `artifacts/m0-step2-archive/`.
+  steps 3 to 6 (P, open to change). "Open after step 6" there is the list to read before M1.
+  - Committed test data is 42.5 MB of the plan's 50 MB cap.
+  - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
+- Resume: the last session is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
+  2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It ended on 2026-12-03
+  after M0 step 6, with everything committed and the oracle servers stopped (any oracle command starts them again).
+  The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the gitignored
+  `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/`. The step 2
+  record is in `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
 
 ## Build and test
 
@@ -103,7 +109,14 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Re-import the grammar into GrammarTools | `OracleRunner grammar import` (writes `tests/Pg.Syntax.GrammarTools/Data/REL_19`) |
 | Established facts / analysis reports | `OracleRunner grammar facts`, `OracleRunner grammar report` (to `artifacts/grammar`) |
 | Check the grammar oracle against PostgreSQL | `OracleRunner grammar validate`, `OracleRunner grammar suites` (about 75 s) |
-| Record PostgreSQL's test suites again | `OracleRunner oracle capture` (about 90 s) |
+| Record PostgreSQL's test suites again | `OracleRunner oracle capture` (about 2 min), then `OracleRunner extract` |
+| Has upstream changed the grammar files? | `OracleRunner drift` (fetches `REL_19_STABLE` into `refs/postgresql`) |
+| Is the corpus still what PostgreSQL says? | `OracleRunner verify --sample 20000`, or `--all` (about 3 min) |
+| Record the committed inputs again (pin bump) | `OracleRunner record [--source capture/]` |
+| Record the documents' vectors and compare | `OracleRunner vectors` (report: `artifacts/oracle/vectors-report.md`) |
+| Regenerate a suite | `OracleRunner generate coverage\|lrstates\|keywords\|depth\|actions\|mutants` (depth: 4 min) |
+| Gate sets, trace data, rule coverage | `OracleRunner trace` (about 4 min; after any change of the corpus or the map) |
+| Corpus statistics and the ratchet | `OracleRunner report [--update-baseline]` (no oracle needed) |
 
 - Tests are xunit.v3 on Microsoft.Testing.Platform (`global.json` selects the runner), so filters are
   `--filter-method`, `--filter-class`, `--filter-namespace` and `--filter-trait`, not `--filter`.
@@ -116,12 +129,22 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
   line; the generator reports manifest problems as PGSG02x errors.
 - A project that implements a language on the kernel sets `<NoWarn>$(NoWarn);PGPL001</NoWarn>` (the implementer
   tier is `[Experimental]`) and carries `[assembly: SyntaxLanguage(...)]`; see `tests/Pg.Syntax.Smoke`.
-- `vendor/postgresql/` files are byte-exact copies, pinned by tests. Never edit them.
+- `vendor/postgresql/` files are byte-exact copies, pinned by tests. Never edit them, except to move the pin, which
+  the user decides (vendor/postgresql/README.md has the steps; the last move was to `REL_19_0` on 2026-12-03).
+- **Golden files** (`tests/Pg.Syntax.Tests/Oracle`): written only by OracleRunner, pinned by `manifest.tsv`, byte-exact
+  in git (`-text`). After any change of the corpus run `OracleRunner trace` and `OracleRunner report
+  --update-baseline`, or the tests of `gates.tsv` and the baseline fail. `known-diffs.tsv` is the only hand-edited
+  file there.
+  - The capture differs from run to run, so `extract` after a new capture rewrites about a fifth of `capture/`.
+    Do that only on purpose; `record` and `verify` work on the committed inputs.
+  - `extract` replaces the recording user's name and the build paths; never commit a capture that was not
+    extracted by it.
 - **`tools/oracle`**: every file there is part of the build stamp, so any edit makes all three builds stale.
   After an edit: `sync_listings.py update` (oracle.md shows these files), rebuild with `oracle build --variant all`,
   and run no other oracle command while a build is running. The bans and tables in
-  `tests/Pg.Syntax.GrammarTools/Data/REL_19` are written by `grammar import` and `grammar tune`, never by hand;
-  `coverage-manual.tsv` and `Data/pure-helpers.txt` are hand-written and reviewed.
+  `tests/Pg.Syntax.GrammarTools/Data/REL_19` are written by `grammar import`, `grammar tune`, `grammar milestones`
+  and `trace`, never by hand; `coverage-manual.tsv`, `milestone-seeds.tsv`, `action-seeds.tsv` and
+  `Data/pure-helpers.txt` are hand-written and reviewed.
 - The grammar oracle (GrammarTools) only screens and generates. Whatever it predicts, only the real oracle's
   answer is ever recorded or trusted; a difference between the two is a bug to find, on either side.
 - In the trace and in GrammarTools a rule number is bison's table index: gram.output's rule number plus 1.
@@ -132,8 +155,11 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
   turns `\\t` into a real tab and breaks on `'('`.
 - WSL commands: `wsl.exe -d Ubuntu-26.04 --exec bash -c '<script>'`. Without `--exec`, the outer shell expands the
   variables of the script first.
-- Shell note: heredocs in the Bash tool collapse `\\` to `\`; write files that contain backslashes with the Write
-  tool.
+- Shell note: heredocs in the Bash tool collapse `\\` to `\`, though not reliably; write files that contain
+  backslashes with the Write tool, and run Python edits that contain them from a script file.
+- A `cd` in a Bash call persists. Stay in the repository root: a later relative path otherwise points elsewhere.
+- `dotnet run --no-build` of OracleRunner locks its Debug output, so a `dotnet build` during a long oracle run
+  fails. Build with `-c Release` to check code meanwhile.
 
 ## C# 15 on the GA compiler (verified by `tests/Pg.Syntax.Smoke`)
 
@@ -150,8 +176,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 
 - **100% syntax compatibility with PostgreSQL 19**, pinned to the tag `REL_19_0`, commit
   `5c839a2a08b9b87a349be97371fac6c5a2873b10` (re-pinned on 2026-12-03; the grammar files did not change).
-  - Same accept/reject as `raw_parser()`, including the 94 check sites in gram.y actions and helpers and Bison's
-    YYMAXDEPTH behaviour.
+  - Same accept/reject as `raw_parser()`, including the 94 check sites in gram.y actions and helpers (one of them,
+    gram.y:19785, is dead code that no input reaches) and Bison's YYMAXDEPTH behaviour.
   - The first Error diagnostic equals PostgreSQL's (message, SQLSTATE, cursor position, detail, hint).
   - The real PostgreSQL oracle (built in WSL `Ubuntu-26.04`) is the ground truth, over any document.
 - **Hand-written recursive descent.** No generated LALR tables and no flex/bison emulation in the product.

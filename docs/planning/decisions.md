@@ -244,10 +244,59 @@ change. Where the real oracle disagreed with the design, the design was correcte
 Open after step 5:
 - **A nonterminal-to-milestone map** (743 nonterminals to M2–M8) is needed before GrammarTools can compute the gate
   sets of the plan's exit rule. The plan describes the milestones by area; nobody has assigned the nonterminals yet.
+  (Drafted in step 6 at the user's request; see "M0 step 6" below.)
 - The LR-state suite reaches 73,802 of its 75,597 combinations. The rest are (state, token) pairs that bison only
   meets after particular reductions; a second access path per state could reach some of them.
 - Measured for the 50 MB cap: LR-state suite 2.1 MB of text, keyword matrix 0.1 MB, coverage 0.1 MB. The depth
   inputs (100 MB as text) are recorded as generator specs, as the design says.
+
+## M0 step 6 (2026-12-03): the re-pin, and choices made in recording, extraction and reporting
+
+### Questions asked of the user, with the answers chosen
+
+| Question | Options offered | Answer |
+|---|---|---|
+| The gate sets need a map from the 743 nonterminals to milestones M2–M8. How should it come into being? | Claude drafts it (recommended) · Defer to the M2 start · I write it myself | **Claude drafts it**, as a reviewable table marked as a proposal |
+| Upstream released 19.0 (`REL_19_0`); the grammar files are identical to the pin. When should the re-pin happen? | Re-pin now (recommended) · After step 6, as its own step · Stay on the current pin | **Re-pin now**, before anything is recorded |
+
+The second question was asked because moving the pin edits `vendor/postgresql`, which the permission system had
+blocked.
+
+### Choices (P)
+
+None of these is a user decision. Each is Claude's choice within the plan and `docs/design/oracle.md`, open to
+change. Where the real oracle disagreed with the design, the design was corrected (plan: the oracle wins).
+
+| Choice | Why |
+|---|---|
+| **The nonterminal-to-milestone map** (`milestone-seeds.tsv`): every statement by the plan's milestone lists; WITH, grouping sets, the WINDOW clause, locking, INTO, JSON_TABLE and XMLTABLE to M3; the PL/pgSQL modes to M8; every other nonterminal to the earliest milestone that reaches it | The user asked for a draft. The plan names areas, not nonterminals. Doubtful lines: CREATE TABLE AS in M5, ALTER TYPE … ATTRIBUTE in M6, CREATE ASSERTION in M7, `OVER (…)` in M2 (it is part of an expression) but the WINDOW clause in M3, type-name mode in M2 (it reduces only `Typename`) |
+| A record's gate set ignores reductions over no tokens | Every SELECT reduces the empty `into_clause` and `window_clause`; counted, they would put every SELECT into M3. This is a reading of the plan's exit rule, so it is part of the proposal |
+| The golden files are read from the repository by the tests, not copied to the output | The design said to copy. The vendored files are read the same way, and a copy per configuration would triple 39 MB |
+| `~lex` has one hash when both streams agree; `~tree` is not recorded; the evidence of a crash is printed, not stored | Size, nothing can use a tree hash yet, and a golden file must not hold process ids and times |
+| `extract` and `generate` record in the same run; `record` re-records the committed inputs | The design had separate steps with unrecorded inputs in between. The committed files already hold every input, and the capture differs from run to run |
+| Capture: one file per test, the sessions of an isolation test in one file, an input owned by the first file in path order, `.seq` for the `pg_regress` tests only | Deterministic and small; the script gate reads only those sequences |
+| Capture texts are neutralized: the recording user's name becomes `postgres`, the build's paths `/pg` and `/pgo` | The capture contained the OS user's name about 1,300 times and local paths. The corpus must not depend on who recorded it, and must not carry a machine's names |
+| Static sources also take the extension scripts of `src/test/modules` and `src/pl`; `euc_tw.sql` is left out | More scripts for no cost; .NET has no decoder for EUC_TW |
+| `vectors` reads the documents' vectors mechanically and compares each expectation with the oracle; `lexer.pgo` is the lexer vectors with full dumps | The plan asks that every vector is recorded before the docs are used. Mining the corpus for further token forms is left to M1 |
+| Large vectors are generator specs (`gen:concat`), and the vectors above 4 MB are not recorded | They test this library's limits, not the grammar |
+| The structural rule set: the non-unit rules of `a_expr`, `b_expr`, `simple_select`, `select_clause`, `select_no_parens`, `select_with_parens`, `joined_table` and `table_ref` | The design says "operators, set operations, joins and clauses" |
+| The trace data is two lines per accepted record of the natural corpus and per coverage sentence (heights at the shifts, structural reductions with spans), gzipped per corpus part | The design fixes the content, not the format |
+| The action-timing suite takes every recorded input that reaches a check, plus hand-written inputs for sites nothing reached (`action-seeds.tsv`) | A gap is closed by an input, not by an exception |
+| Mutants: nine operators, SplitMix64 with seed 19, seeds of at most 300 characters | The design names the operators; the generator must give the same mutants on every runtime, and the user's 20,000 mutants must fit the size cap |
+| `report` gives denominators, and the baseline holds agreement 0 | There is nothing to compare with before M1. The file and its test exist so that the first measurement starts from true numbers |
+| `drift` also lists files the designs cite, without failing on them | The plan's five files did not change, but `exprLocation` did after the tag |
+| Left for M1 and M2: the comparing tests, screening and larger fuzz campaigns, lexical fuzzing, `regressions.pgo`, `explain`, `minimize`, `adopt`, `bench`, triage, `trend.csv`, `verify --out` | Each needs the C# lexer or parser |
+
+### Open after step 6
+
+- **The milestone map and the empty-reduction rule await the user's review** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`, 143 lines; the derived table is `milestones.tsv`). After a change: `OracleRunner grammar milestones`, `OracleRunner trace`, `OracleRunner report --update-baseline`.
+- **Size**: 42.5 MB of the 50 MB cap are used. The LR-state suite is 11 MB, the capture 18 MB. Later additions (minimized findings, more lexer vectors) are small, but another suite of the LR-state suite's size would not fit.
+- **One check site is dead code** (gram.y:19785). The plan's "94 check sites" are 93 that an input can reach.
+- **19.1**: `REL_19_STABLE` added `check_stack_depth()` to `exprLocation` after the tag. When the pin moves to 19.1, deeply nested expressions in checked positions may report "stack depth limit exceeded" where 19.0 reports the check's error. The plan's iterative `exprLocation` would then need a limit.
+- **Between the pins**, files that `pl-plugins.md` cites changed (pg_proc.c, functioncmds.c, extension.c, pl_comp.c). None is parser code; the document's facts need a re-check at M10a.
+- **The script gate (M9)**: test names repeat across suites, and the capture does not record the database, so such tests share a sequence (oracle.md 4.7).
+- **A statement's location can be −1** (the empty PL/pgSQL expression). The tree design has to allow for it (M8).
+- **Never run**: the nightly workflow, the CI workflow and OracleRunner's Linux host. They need the GitHub repository and the runner.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

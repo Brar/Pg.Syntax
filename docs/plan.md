@@ -687,6 +687,21 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
        and `docs/planning/decisions.md`, "M0 step 5".
   6. Corpus extraction from the capture build, `.pgo` recording, reporting and CI tiers.
      - **Every spec test and lexer vector is re-recorded on the real oracle before the docs are used.**
+     - **Status (2026-12-03): done**, on PostgreSQL 19.0 after the re-pin to `REL_19_0`.
+       - 170,551 records in `tests/Pg.Syntax.Tests/Oracle` (39 MB; all committed test data 42.5 MB of the 50 MB
+         cap): the capture (68,614 distinct inputs), the deparsed objects, the static sources, the generated suites
+         (coverage, LR states, keywords, depth, action timing), the 20,000 token mutants and the documents' vectors.
+       - Every vector of the documents has PostgreSQL's answer: 600 spec tests, 190 lexer vectors, 28 oracle vectors
+         and the inputs of the tree vectors. No expectation had to be corrected.
+       - The grammar oracle agrees with bison's own trace on all 169,352 stored records.
+       - The gate sets are computed from a nonterminal-to-milestone map that Claude drafted at the user's request
+         (`milestone-seeds.tsv`). **The map is a proposal for review**, as is the rule that reductions over no
+         tokens do not count.
+       - One of the 94 check sites (gram.y:19785) is dead code in PostgreSQL: no input can reach it.
+       - `report` and the ratchet give denominators only; agreement is measured from M1 on. The comparing tests, the
+         screening of fuzz campaigns, triage and `verify --out` need the lexer and the parser.
+       - The nightly workflow is written and has not run (no remote, no runner).
+       - Details: `docs/design/oracle.md`, "M0 step 6 findings", and `docs/planning/decisions.md`, "M0 step 6".
   - **Exit**:
     - the smoke tests pass, or a fallback is chosen;
     - the oracle self-test is green;

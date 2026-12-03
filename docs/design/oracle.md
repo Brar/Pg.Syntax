@@ -2065,6 +2065,14 @@ The reader splits on `\n` and then on `\t`, unescapes each field, and decodes as
 - **Exit code 4** (not built) stops the run. **Exit code 5** (cannot start or connect, detected before any SQL is sent) and every unmapped code (for example 1 or a `wsl.exe` code) are infrastructure failures: the runner retries after `oracle.sh start`, a bounded number of times, and then stops.
 - **Stamp check.** `oracle.sh stamp` must show `pg=` equal to `vendor/postgresql/PG_COMMIT`, and the golden-file headers must name the same commit. A mismatch means a stale build (rebuild) or an unfinished bump of `PG_COMMIT` (re-record); `record` refuses to mix commits. Upstream movement of REL_19_STABLE is checked separately by `OracleRunner drift` (section 7.3).
 
+**As built** (M0 step 6; `OracleClient`).
+- The protocol is implemented as described. A record that crashes comes back as a row marked with the evidence (the backend's PID, psql's stderr and the postmaster's log line, fetched with `oracle.sh crashlog PID`); the recorder writes it as `=skip crash`. If the connection is lost twice in isolation but the log shows no terminated backend, the run fails: that is an infrastructure problem, not a skip.
+- The evidence is printed by the run and is not written into the golden file, because it names process ids and times and the file must be the same on every recording.
+- The exit codes are psql's own: 2 for a lost connection, 3 for a failed statement under `ON_ERROR_STOP`.
+- PostgreSQL 19 words the log line "client backend (PID n) was terminated by signal 11: Segmentation fault"; `crashlog` matches on "(PID n) was terminated by signal".
+- **Tested** with a host that plays the oracle (`CrashProtocolTests`: a poisoned record among 12,000, two in one batch, a loss for another reason, a loss without evidence, bounded retries), and on the real server: a backend was killed with SIGSEGV during a run over 60,000 records; the run reported one lost connection, ran the failed batches again and ended with the same answers as the committed files.
+- No input of the corpus (170,551 records) crashes PostgreSQL 19.0.
+
 ### 3.5 Runner commands
 
 Run it with `dotnet run --project tools/OracleRunner -- <command>`. The first group exists since M0 step 5; the second comes with M0 step 6 and later.
@@ -2082,19 +2090,24 @@ Run it with `dotnet run --project tools/OracleRunner -- <command>`. The first gr
 | `grammar tune` | Finds with the oracle the rules each coverage sentence must avoid, and writes `coverage-bans.tsv` (section 6.3) |
 | `grammar suites [--only lrstates\|keywords\|depth] [--offline]` | Generates the LR-state suite, the keyword matrix and the depth suite and checks them the same way (sections 6.4 and 6.6) |
 
-| Command (M0 step 6 and later) | What it does |
+| Command (since M0 step 6) | What it does |
 |---|---|
-| `extract` | Section 4: imports the capture (`*.pgoc`, `deparse.tsv`) and the static sources |
-| `generate coverage\|lrstates\|keywords\|actions\|depth\|mutants` | Section 6: writes the suites as records |
-| `fuzz --seed --count` | Mutation and lexical fuzzing |
-| `record [--source …] [--force]` | Runs the oracle and rewrites `.pgo` files and the manifest deterministically, after the self-consistency checks (section 5.4) |
-| `trace [--source …]` | Records the trace data for the structural gates with the trace build (section 1.6) |
-| `verify --sample N` | Re-records a sample and fails on any difference from the committed `.pgo` files |
-| `drift` | Diffs gram.y, scan.l, parser.c, kwlist.h and psqlscan.l at `PG_COMMIT` against origin/REL_19_STABLE (section 7.3) |
-| `explain <id\|--sql text --mode m>` | Side by side: PG parse result + full lexer dumps + tree (format 2) vs the C# result vs the grammar-oracle trace around the error |
+| `extract [capture\|deparse\|static]` | Section 4: reads the capture (`oracle.sh capture-export`) and the static sources, records them and writes `capture/`, `deparse/` and `pg/` |
+| `generate [coverage\|lrstates\|keywords\|depth\|actions\|mutants] [--seed n] [--count n]` | Section 6: records the suites into `generated/` and `fuzz/` |
+| `vectors` | Records the test vectors of the normative documents (`vectors.pgo`, `lexer.pgo`) and compares each expectation with the oracle (plan, M0 step 6) |
+| `trace` | One pass through the trace build: the trace data of the structural gates (section 1.6), the gate sets (`gates.tsv`, section 7.2) and the rules the corpus reduces; it compares every trace with the grammar oracle's |
+| `record [--source folder]` | Asks the oracle again about the inputs of the committed files and rewrites them and the manifest, after the self-consistency checks (section 5.4) |
+| `verify [--sample N] [--seed S] [--all]` | Records a sample again and fails on any difference from the committed files |
+| `drift [--no-fetch]` | Compares gram.y, scan.l, parser.c, kwlist.h and psqlscan.l at `PG_COMMIT` with origin/REL_19_STABLE (section 7.3); also lists other files the designs cite |
+| `report [--update-baseline]` | Section 7: the corpus statistics and the ratchet against `report-baseline.json` |
+| `grammar milestones` | Derives every nonterminal's milestone from the seeds (section 7.2) |
+
+| Command (later milestones) | What it does |
+|---|---|
+| `fuzz --seed --count` | Larger mutation campaigns and lexical fuzzing; they need the C# lexer and parser to screen (M1, M2) |
+| `explain <id\|--sql text --mode m>` | Side by side: PG parse result + full lexer dumps + tree (format 2) vs the C# result vs the grammar-oracle trace around the error. Until then `parse --lex --trace --tree` shows PostgreSQL's side |
 | `minimize <id>` | ddmin |
 | `adopt <id…>` | Moves records into `regressions.pgo` |
-| `report` | Section 7 |
 | `bench` | `pgo_bench` vs the C# BenchmarkDotNet run on identical batches |
 
 ---
@@ -2228,6 +2241,16 @@ Uses:
 - **(c)** They include `\gexec`- and `format()`-generated SQL.
 - **(d)** The dump replay and the deparse output give canonical, deparsed spellings of almost every object type.
 
+**As built** (M0 step 6; `extract`).
+- **Files.** `pg_regress/<test>` goes to `capture/pg_regress/<test>.pgo`. The sessions of an isolation test (`isolation/<spec>/<session>`) go into one file, `capture/isolation/<spec>.pgo`, with the session name in front of the origin (`s1 top:5`). The pg_dump replay is `capture/pgo/pg_dump.pgo`. Everything else (pg_regress's own psql calls, the sessions that postgres_fdw and dblink open, whose names carry process ids, and backends without a name) goes to `capture/other/`.
+- **One owner per input.** An input that several tests send is recorded once, in the first file in path order. Session order cannot decide this: pg_regress runs the tests of a group in parallel, so the order differs from run to run.
+- **Neutral names.** The capture cluster's superuser is the OS user who recorded it, and file names in COPY and LOAD statements are paths of that machine's build. `capture.sh` writes both into `ENVIRONMENT`, and `extract` replaces them: the build's source directory becomes `/pg`, the rest of its base directory `/pgo`, and the user name, as a whole word, `postgres`. So the committed corpus does not depend on who recorded it. `extract` refuses a capture whose user name also occurs as a word in PostgreSQL's test scripts.
+- **Sequences.** `.seq` files are written for the `pg_regress/<test>` applications only; that is what the script gate reads.
+- **For M9.** Test names repeat across suites (several contrib modules have a test `init`), and the hook does not record the database. Such a test's sequence is the concatenation of its sessions. The ordered-subsequence check still holds for each script, but more weakly; recording the database name in the capture would separate them.
+- **Stability.** Two captures of the same build differ in about a fifth of the files, because of process ids, OIDs and timing in the captured statements. The corpus is therefore recorded from one capture, and `record` afterwards re-records the committed inputs, not a new capture.
+- **First corpus** (PostgreSQL 19.0): 1,247 session files with 128,583 calls give 68,614 distinct inputs in 525 files (68,425 accepted, 189 rejected); all six parse modes occur. Every call's text was valid UTF-8, and every `backslash_quote` was `safe_encoding` under a server-side client encoding, so no record needs an override.
+- **Static sources** add 7,313 inputs in 524 files: extension scripts (also those of `src/test/modules` and `src/pl`), `src/backend/catalog/*.sql`, the tutorial, the multibyte tests (decoded from the encoding their name says; `euc_tw.sql` is left out, .NET has no decoder for it), and the program listings and function examples of the documentation. 432 of them are rejected, mostly psql output that follows a statement in a listing. `deparse/regression.pgo` has 673 objects.
+
 ---
 
 ## 5. Recorded expectations committed to the test project
@@ -2244,7 +2267,7 @@ Uses:
 
 ```
 #pgo v1 source=capture:pg_regress/select
-#pg REL_19_STABLE 4a80214270a76316d2967ed1275b969914fa0267 (19beta4)
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
 #oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
 #profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
 @8f14e45fceea167a sql 10 top:118
@@ -2294,6 +2317,17 @@ Text fields use the same escaping as the canonical dump: `\\ \n \r \t \xHH`.
 
 **Size** is about 12–15 MB for all static corpora, roughly 3 MB compressed in git. Lexer streams and long messages are stored as hashes (full dumps only in `lexer.pgo`), huge inputs as generator specs, and fuzz campaigns as seeds plus minimized findings. **Committed test data stays ≤ 50 MB.**
 
+**As built** (M0 step 6; `PgoFile`, `PgoManifest`, `CorpusStore`). The format is as above, with these differences:
+- **`~lex` has one hash** when the core and the base stream have the same dump, which is the usual case (`~lex 3f9a0c1d2e4b5a69`). It saves 17 bytes on most of 170,000 records.
+- **`~tree` is not recorded.** Nothing can use it before a `PgNodeWriter` exists (section 6.9d); `record` can add it then.
+- **`=skip crash`** carries no evidence; the run prints it (section 3.4).
+- **`~src`** names the rule whenever an action was running when the error was raised, also where the error came through a helper or through `parser_yyerror` (`~src scanner_yyerror r1521`). The rule comes from the trace build, which every record passes.
+- **Generator specs.** `gen:depth(rule,slot,depth)` is a nesting of the depth suite (section 6.6). `gen:concat(count*text,…)` is a concatenation of repeated texts, for the large vectors of the documents. A label can follow a spec (`gen:concat(…) # TV-056, OV-025`). The id proves that a rebuilt text is the recorded one.
+- **Origins of vectors** name every vector that uses the input: `T-01-007, T-15-004`.
+- **The manifest** also lists the `.seq` files, `capture/SUITES` and `fuzz/campaigns.json`. Next to it, and not in it, are the derived or hand-kept files `gates.tsv`, `corpus-rules.tsv`, `known-diffs.tsv` and `report-baseline.json`.
+- **`.gitattributes`** marks every file the manifest pins as `-text`.
+- **Size.** The corpus is 39 MB: the capture 18 MB, the generated suites 13 MB (the LR-state suite alone 11 MB), the mutants 5 MB, the static sources 3.3 MB, the rest 1 MB. With the GrammarTools data (3.4 MB, of which the trace data is 2.1 MB) the committed test data is 42.5 MB of the plan's 50 MB. A record costs about 150 bytes besides its text.
+
 ### 5.2 Canonical lexer dump (implemented in C above and identically in C# tests)
 
 ```
@@ -2329,6 +2363,8 @@ EVENT  := '!' (NOTICE|WARNING|ERROR) ' ' SQLSTATE ' ' CURSORPOS ' ' ESC '\n'
 - **Known differences:** `Oracle/known-diffs.tsv` (`id field since issue reason`). Listed mismatches are expected; a listed id that starts matching fails the test, so the list cannot rot. Milestone gates (M1–M8) require 100% on the gate set except listed entries, each with an issue; M9 empties the file (plan, exit rule).
 - **Test aid** (plan, Verification 5): libpq's `reportErrorPosition` is ported, so whole `ERROR:`/`LINE n:`/caret blocks can be checked against the regress `expected/*.out` files. Those files live in `refs/`, so the check runs in the oracle tier (`OracleRunner verify --out`; decided by the user, 2026-11-05).
 
+**As built** (M0 step 6). `PgoCorpus` reads the files from the repository (`tests/Pg.Syntax.Tests/Oracle`), like the vendored files, and does not copy them to the output: a thousand files, copied for Debug and again for Release, would triple the corpus on disk for nothing. It hands out a file only if it has the manifest's hash. The tests that exist in M0 check the corpus itself (`PgoCorpusTests`, `ReportBaselineTests`): the manifest lists exactly the files on disk, every file is byte for byte what the writer produces from its records, every id is the hash of its input, every generator spec rebuilds its input, every record has a gate set, and the trace data covers every accepted record. The comparing tests (`LexerOracleTests`, `ParserOracleTests` and the others above) come with the lexer and the parser.
+
 ### 5.4 Re-recording
 
 - `record` rewrites the files and the manifest deterministically. It refuses to mix stamps: every file names `PG_COMMIT`.
@@ -2340,6 +2376,12 @@ EVENT  := '!' (NOTICE|WARNING|ERROR) ' ' SQLSTATE ' ' CURSORPOS ' ' ESC '\n'
 
   These checks catch module bugs such as a wrong NUL-placement assumption in the token extents (section 2.4).
 - `git diff tests/**/Oracle` is the review artefact for a bump of `PG_COMMIT`. A bump is one deliberate commit: rebuild, `record`, review the `.pgo` diff and the grammar-file diff, and update the affected docs (plan).
+
+**As built** (M0 step 6; `Recorder`).
+- Every record goes through the pristine build, both lexers and the trace build, so the last check runs on every record, not only on traced ones. For a sample of each run the server's own hashes of the dumps are compared with the hashes computed from the full dumps.
+- The checks found one thing, in the first run: **a statement can have the location −1.** `~stmts` of the empty PL/pgSQL expression (mode `expr`, empty text) is `SELECT|-1|0`: bison gives an empty production the location −1, and `PLpgSQL_Expr` then consists of empty productions only. The check accepts −1 for a statement without tokens. The tree design must not assume that a statement's location is a token.
+- `record` re-records the inputs of the committed files; `extract` and `generate` build inputs and record them in the same run. There is no intermediate file of unrecorded inputs.
+- All 170,551 records were recorded again (`verify --all`) with identical results: the oracle is deterministic.
 
 ---
 
@@ -2558,6 +2600,12 @@ For every check site (the 89 errors, the five `parser_yyerror` checks and the 4 
 
 PG runs the check during a (default) reduction before it notices the junk. For example, `SELECT 1 FETCH FIRST ROW WITH TIES x` reports the WITH TIES error at 26, not a syntax error at `x`. The C# parser must order its checks the same way.
 
+**As built** (M0 step 6; `generate actions`). 1,431 recorded inputs reach a check or a warning. The suite holds all of them from the documents and the natural corpus and the three shortest of the generated suites per site, each alone and with ` x1`, ` 1`, ` )` and ` ;` appended: 1,512 records.
+- An error's site is the gram.y line of its `errsource`. A check that calls `parser_yyerror` reports from scan.l; its site is then found through the rule that was running and the message. `makeColumnRef` and `check_indirection` raise the same message from the same rules, so an input cannot be attributed to one of them; both are reached (`a.*.b` and `a[1].*.b`).
+- Ten sites were reached by no recorded input. `action-seeds.tsv` (GrammarTools data, hand-written) holds an input for each of them.
+- **One of the 94 check sites cannot be reached**: gram.y:19785 in `processCASbits`, the second "constraints cannot be marked DEFERRABLE". It needs a caller that passes `deferrable` but not `initdeferred`, and every caller passes both or neither; without `deferrable` the check above it has already raised. The seeds file records this, and the tool fails if an input ever reaches the site.
+- So the suite reaches 97 of the 98 sites (89 errors, 5 `parser_yyerror` checks, 4 warnings), and the 98th is dead code.
+
 ### 6.6 Depth suite
 
 For every self-embedding path found by the reader (paren expressions, NOT, unary operators, function arguments, subqueries, CASE, arrays, nested JOIN parentheses, …), find PG's maximum accepted N by binary search with the grammar oracle. Then record N and N+1 with the real oracle as `gen:depth(...)` specs.
@@ -2595,6 +2643,12 @@ The expected message is `memory exhausted at or near "<tok>"` with 42601 at the 
 5. **Statistics** count only mutants validated by the real oracle (`~by pg`); a mutant that merely agrees with the grammar oracle counts for nothing.
 6. Committed: every minimized disagreement ever found (`regressions.pgo`), the fixed-seed token mutants that form the mutant gate set (`fuzz/mutants.pgo`, about 20k, all recorded by the real oracle), and the seeds of the larger campaigns (`fuzz/campaigns.json`: generator version, RNG seed, count). Larger campaigns are regenerated from their seeds (plan: fuzz corpora as seeds plus minimized findings; the user confirmed this split on 2026-11-05).
 
+**As built** (M0 step 6; `generate mutants`, `TokenMutator`). The mutant gate set exists: 20,000 mutants in `fuzz/mutants.pgo`, of which PostgreSQL accepts 3,708.
+- Seeds are the accepted inputs of the natural corpus and the coverage sentences of at most 300 characters (72,407). The token ranges come from PostgreSQL's core lexer.
+- Nine operators, chosen with equal probability: delete, duplicate, swap with the next token, replace, insert, truncate, splice a run of up to eight tokens from another seed, insert an unbalanced parenthesis, insert a 64-byte identifier. The vocabulary is the 499 keywords, the punctuation and operators, and every form of literal.
+- The random numbers are SplitMix64 with seed 19, implemented in the tool, so the same mutants come out on every runtime. `fuzz/campaigns.json` names the campaign.
+- Screening (steps 2 to 4 of the workflow), the larger campaigns, lexical fuzzing and `regressions.pgo` need the C# lexer and parser; they come with M1 and M2.
+
 ### 6.8 Minimization
 
 Token-level ddmin. For grammar-level mismatches the predicate is "C# outcome ≠ grammar-oracle outcome **and the grammar oracle is certain**", in-process; a candidate on which it is uncertain counts as not reproducing, so the minimization cannot drift into inputs the screen cannot judge. For lexer, action and notice mismatches it is the real oracle, with candidate sets batched per ddmin round. Every result is confirmed with the real oracle before `adopt`.
@@ -2630,6 +2684,12 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 
 **Areas** are for reporting. A mismatch is attributed to the statement that contains PG's error position (via the `~stmts` spans, or the C# parser's statement boundaries for rejected records), not to the first statement of the record, so a failure deep inside an extension script or a `\;` chain lands where it occurs. The area is that statement's CommandTag (accepted) or leading keywords (rejected), mapped to the plan's milestones: SELECT/WITH/VALUES/TABLE → M2 and M3, INSERT/UPDATE/DELETE/MERGE → M4, CREATE/ALTER TABLE → M5, and so on.
 
+**As built** (M0 step 6; `MilestoneMap`, `trace`).
+- **The map** from nonterminals to milestones did not exist. On 2026-12-03 the user decided that Claude drafts it for review. `milestone-seeds.tsv` (GrammarTools data) names every statement of `stmt` and the parts of SELECT that the plan gives to M3 (WITH, grouping sets, the WINDOW clause, locking, INTO, JSON_TABLE, XMLTABLE); every other nonterminal belongs to the earliest milestone that reaches it from a seed. `milestones.tsv` is the derived table of all 743. **It is a proposal, not a decision.**
+- **A record's gate set** is the highest milestone among the nonterminals of the rules its trace reduces before the first error, and of the rule whose action raised, or else of the kernel items of the state in which parsing failed. **Reductions over no tokens do not count**: every SELECT reduces the empty `into_clause` and `window_clause`, which would put every SELECT into M3. This reading of the plan's exit rule is also part of the proposal.
+- The traces are bison's own, from the trace build. The 1,199 records that are only named by a spec are replayed by the grammar oracle over PostgreSQL's tokens, with the trace build's last line for the end.
+- `gates.tsv` holds one digit per record. The sets: M2 58,239, M3 3,680, M4 14,559, M5 24,169, M6 19,092, M7 30,215, M8 20,597. M1, the lexer, is gated on the token streams of all records.
+
 ### 7.3 Triage workflow
 
 1. **Failing test output.** `dotnet test` fails with an aggregated list showing id, origin, an input excerpt, PG's expectation and the C# result.
@@ -2648,6 +2708,14 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 
 - **Every push** (GitHub-hosted runners): build and `dotnet test` without WSL or `refs/`, from the committed files only.
 - **Nightly or on demand** (the self-hosted runner, which has the oracle): re-recording (`verify`) and the drift check (`drift`), the fuzz campaigns, the throughput gate and the full benchmark suite with the `pgo_bench` baseline. The checks that need `refs/` run here too: the `SqlScript` gate (from M9, section 4.7a) and `verify --out` (section 5.3), as the user decided on 2026-11-05.
+
+**As built** (M0 step 6).
+- `OracleRunner report` exists as far as M0 can measure: records, outcomes, parse modes and gate sets per stratum and source, and the rules of gram.y each stratum reduces (the natural corpus 2,474 of 3,476; with the generated suites 3,458). It writes `artifacts/oracle/report/summary.md` and `summary.json`.
+- `report-baseline.json` holds the denominators per stratum and gate set and agreement 0. `report` fails when the baseline is not of this corpus or when agreement falls; `--update-baseline` rewrites it and never lowers agreement. A test keeps it in step with the corpus.
+- `known-diffs.tsv` exists and is empty; a test checks its form.
+- Triage, clustering and `trend.csv` need mismatches, so they come with M1 and M2.
+- `.github/workflows/nightly.yml` is the oracle tier: drift check, oracle builds, `verify --sample`, `grammar validate`, `report`. It has not run: the repository has no remote and no runner yet. The runner finds the PostgreSQL clone through `PGO_PGREPO`.
+- The per-push tier needs nothing new: `dotnet test` reads the committed files.
 
 ---
 
@@ -3145,7 +3213,33 @@ The oracle was built and run for the first time. What held, and what the real or
 - §3.2, §3.5: artefacts come through `oracle.sh artifact`; the command table lists what exists.
 - §6.0 to §6.6: "As built" paragraphs describe GrammarTools as implemented, with the results on the real oracle. The LR-state suite's grouping changed (the literal reading gives 610,380 inputs), the action-timing suite will start from the recorded spec tests, and two rules turned out to have no accepted sentence.
 
-**Not yet run or built**: `pgo_bench` beyond a smoke call; the driver's crash protocol (§3.4); everything of §4, §5 and §7 (M0 step 6).
+**Not yet run or built** (at the end of step 5; see the step 6 findings below): `pgo_bench` beyond a smoke call; the driver's crash protocol (§3.4); everything of §4, §5 and §7.
+
+### M0 step 6 findings (2026-12-03)
+
+The corpus was extracted and recorded, the documents' vectors were checked, and the reporting was started. Each change is marked "M0 step 6" where it was made.
+
+**The pin moved to the release.** Upstream tagged `REL_19_0` on 2026-11-16. gram.y, scan.l, parser.c, kwlist.h and psqlscan.l are byte-identical to the earlier pin, so the user decided to re-pin before anything was recorded. The three builds were rebuilt, the grammar import gave the same tables, and the grammar oracle agreed again with PostgreSQL on the 72,304 generated inputs. `OracleRunner drift` now does the comparison.
+- After the tag, `REL_19_STABLE` gained a `check_stack_depth()` call in `exprLocation` (nodeFuncs.c). It is not in 19.0. It will be in 19.1, and it can change what a deeply nested expression reports where gram.y asks for its location.
+
+**Held as designed**
+- The `.pgo` format, the manifest, the self-consistency checks and the crash protocol.
+- The capture as the corpus source: every suite passes, and its inputs replay on the pristine build without an override.
+- **Every vector of the documents**: all 600 tests of the grammar spec, the 190 lexer vectors that can reach PostgreSQL, the 28 vectors of §8 and the 66 inputs of the tree design's vectors have PostgreSQL's outcome, and its message, SQLSTATE and position where they state them. No expectation had to be corrected. The three open points of the grammar spec were asked directly, and the chunks are right.
+- The grammar oracle: bison's own trace of each of the 169,352 stored records equals the grammar oracle's, line by line, on the natural corpus, the mutants and the vectors as on the generated suites.
+
+**Changed or decided while building** (Claude's choices, see `docs/planning/decisions.md`, "M0 step 6")
+- §3.4, §3.5: the crash protocol as built and tested; the command tables.
+- §4.7: files per test, one owner per input, neutral names, the first corpus.
+- §5.1, §5.3, §5.4: one `~lex` hash, no `~tree`, generator specs, files read from the repository; a statement location can be −1.
+- §6.5: the suite from recordings; one check site of gram.y is dead code.
+- §6.7: the mutant gate set.
+- §7.2: the milestone map (a proposal) and how a gate set is computed.
+- §7.4: the report and the ratchet as far as M0 can measure.
+
+**Not built in M0**, because it needs the C# lexer or parser: the comparing tests of §5.3, the screening and the larger campaigns of §6.7, `regressions.pgo`, `explain`, `minimize`, `adopt`, `bench`, triage and `trend.csv` (§7.3), and `verify --out`. `lexer.pgo` holds the lexer vectors; mining the corpus for further token forms is left to M1.
+
+**Not verified**: the nightly workflow and the Linux host of OracleRunner have never run.
 
 ---
 

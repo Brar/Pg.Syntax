@@ -1489,6 +1489,13 @@ Two review items of the grammar spec state lexer facts. Both agree with this fil
 The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](../planning/decisions.md)). Affecting this document:
 - Q1: the literal-buffer limit is reproduced (§5.2, A-01); queries of 1 GiB or more are outside the input domain.
 
+### M0 step 6 findings (2026-12-03)
+
+- Every vector that can reach PostgreSQL was recorded on PostgreSQL 19.0 and agrees with it; see the note at the head of "Appendix: test vectors". This includes the vectors whose position or expectation was derived in M0 step 2.
+- `tests/Pg.Syntax.Tests/Oracle/lexer.pgo` holds the full token dumps of the vectors, in the notation of `oracle.md` §5.2. The dumps of all other records are kept as hashes (`~lex`).
+- The canonical dump escapes the ASCII control characters only. U+0085, U+2028 and U+2029 pass through as they are, so a reader must split a dump at LF and nowhere else (LV-051 has U+2028 in an identifier).
+- The token ranges of PostgreSQL's core lexer are the basis of the token mutants (`fuzz/mutants.pgo`). The hashes of every mutant's token streams are recorded, so the mutants are inputs for the lexer gate as well.
+
 ---
 
 Baseline rendered by `tools/planning/m0_step2.py render`; review items applied by hand.
