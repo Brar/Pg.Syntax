@@ -4,7 +4,7 @@
 >
 > Expected outcomes and positions come from a Bison 3.8.2 simulation of the REL_19 tables with a simplified lexer and approximate positions. M0 step 6 re-records every test on the real oracle; where the oracle disagrees, the oracle wins and this file is corrected in the same change.
 >
-> gram.y line numbers refer to `4a80214270a76316d2967ed1275b969914fa0267`. IDs (`DP-03-nn`, `PREC-03-nn`, `CHK-03-nn`, `T-03-nnn`, `N-03-nn`) are stable: items are never renumbered, and additions get the next free number.
+> gram.y line numbers refer to `5c839a2a08b9b87a349be97371fac6c5a2873b10`. IDs (`DP-03-nn`, `PREC-03-nn`, `CHK-03-nn`, `T-03-nnn`, `N-03-nn`) are stable: items are never renumbered, and additions get the next free number.
 
 Covers **49 nonterminals** (gram.y lines 3311–4455), 29 decision procedures, 5 precedence entries, 15 action checks and 40 tests.
 

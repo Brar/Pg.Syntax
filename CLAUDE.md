@@ -148,7 +148,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 
 ## Non-negotiables (from the plan)
 
-- **100% syntax compatibility with PostgreSQL 19**, REL_19_STABLE pinned to `4a80214270a76316d2967ed1275b969914fa0267`.
+- **100% syntax compatibility with PostgreSQL 19**, pinned to the tag `REL_19_0`, commit
+  `5c839a2a08b9b87a349be97371fac6c5a2873b10` (re-pinned on 2026-12-03; the grammar files did not change).
   - Same accept/reject as `raw_parser()`, including the 94 check sites in gram.y actions and helpers and Bison's
     YYMAXDEPTH behaviour.
   - The first Error diagnostic equals PostgreSQL's (message, SQLSTATE, cursor position, detail, hint).
@@ -169,7 +170,7 @@ Each directory is an independent upstream clone, used as read-only reference mat
 
 - `refs/postgresql` is on **master (20devel), not the target**. `refs/postgresql-19` is a worktree of it at the
   pinned commit: read REL_19 files there, or byte-exact with
-  `git -C refs/postgresql show 4a80214270a76316d2967ed1275b969914fa0267:<path>`.
+  `git -C refs/postgresql show 5c839a2a08b9b87a349be97371fac6c5a2873b10:<path>`.
   - REL_19 differs from master in `gram.y` only by master's `JSON_TABLE … PLAN` clause.
   - `scan.l`, `parser.c`, `kwlist.h` and `psqlscan.l` are identical.
 - `refs/roslyn`: dotnet/roslyn `main`, the architectural model (lexer, `SyntaxParser`, `LanguageParser`, red/green

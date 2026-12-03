@@ -24,8 +24,9 @@ because the Claude Code session storage it came from is deleted after `cleanupPe
 
 ## Reading notes
 - Line numbers in the research reports refer to the working tree at the time (master = 20devel). The workflows use
-  REL_19_STABLE line numbers (via `git show origin/REL_19_STABLE:…`). The pinned commit is
-  `4a80214270a76316d2967ed1275b969914fa0267`.
+  REL_19_STABLE line numbers (via `git show origin/REL_19_STABLE:…`). The pinned commit was
+  `4a80214270a76316d2967ed1275b969914fa0267` during planning and M0 steps 1 to 5; since 2026-12-03 it is the tag REL_19_0
+  (`5c839a2a08b9b87a349be97371fac6c5a2873b10`), with identical grammar files.
 - Where a raw design and its review disagree, the review wins, and where either disagrees with the real PostgreSQL
   oracle, the oracle wins (see the plan's Detailed designs).
 - A full local copy of the original session storage (transcript, subagent transcripts, tool results) is kept under

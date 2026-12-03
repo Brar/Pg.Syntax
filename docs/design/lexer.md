@@ -4,7 +4,7 @@
 >
 > Source: workflow results [01-design-lexer](../planning/workflows/pgparser-crosscut-design/agents/01-design-lexer.md), [04-review-lexer](../planning/workflows/pgparser-crosscut-design/agents/04-review-lexer.md). Where the design and a review disagree, the review wins. Every review item is applied and listed under [Review items](#review-items) with the place it was applied.
 
-**Normative sources.** All of these are from REL_19_STABLE at the pinned `PG_COMMIT` (`4a80214270a76316d2967ed1275b969914fa0267`) and are byte-identical on master:
+**Normative sources.** All of these are from REL_19_STABLE at the pinned `PG_COMMIT` (`5c839a2a08b9b87a349be97371fac6c5a2873b10`, the tag REL_19_0; unchanged since `4a80214270a7`, the commit this design was written against) and are byte-identical on master:
 - `src/backend/parser/scan.l`
 - `src/backend/parser/parser.c`: `base_yylex`, `check_uescapechar`, `str_udeescape`
 - `src/backend/parser/scansup.c`

@@ -6,7 +6,7 @@ namespace Pg.Syntax.Tests.Vendor;
 /// <summary>Pins the files vendored from PostgreSQL (vendor/postgresql/README.md).</summary>
 public class VendoredFilesTests
 {
-    private const string PinnedCommit = "4a80214270a76316d2967ed1275b969914fa0267";
+    private const string PinnedCommit = "5c839a2a08b9b87a349be97371fac6c5a2873b10";
 
     private static readonly string s_vendor = RepositoryRoot.Combine("vendor", "postgresql");
 

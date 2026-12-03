@@ -1,7 +1,7 @@
 # Grammar spec: gram.y as recursive descent
 
 **Normative** for the parser (plan: "Detailed designs", "Parser", milestones M2–M8). It specifies, for each of the
-**743 nonterminals** of REL_19 `gram.y` at `4a80214270a76316d2967ed1275b969914fa0267`, the node mapping, the
+**743 nonterminals** of REL_19 `gram.y` at `5c839a2a08b9b87a349be97371fac6c5a2873b10` (REL_19_0), the node mapping, the
 recursive-descent decision procedures, `%prec` effects, action checks (message, SQLSTATE, position rule) and tests.
 
 Which source wins:

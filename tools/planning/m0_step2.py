@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PG_COMMIT = "4a80214270a76316d2967ed1275b969914fa0267"
+PG_COMMIT = "5c839a2a08b9b87a349be97371fac6c5a2873b10"
 WF = ROOT / "docs" / "planning" / "workflows"
 SPEC_DIR = WF / "gram19-rd-spec" / "agents"
 GRAMMAR_OUT = ROOT / "docs" / "grammar-spec"

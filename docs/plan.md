@@ -7,13 +7,15 @@
 for PostgreSQL's SQL syntax.
 
 User decisions (U rows in the decision log):
-- **100% syntax-compatible with PostgreSQL 19** (REL_19_STABLE, 19beta4).
-  - **Pinned** (R: from the final review, see the decision log) to commit `4a80214270a76316d2967ed1275b969914fa0267`,
-    the commit every design was checked against.
-    It is recorded in `vendor/postgresql/PG_COMMIT`.
+- **100% syntax-compatible with PostgreSQL 19** (REL_19_STABLE; 19.0 since the re-pin).
+  - **Pinned** (R: from the final review, see the decision log) to the tag `REL_19_0`, commit
+    `5c839a2a08b9b87a349be97371fac6c5a2873b10`. It is recorded in `vendor/postgresql/PG_COMMIT`.
+    - Until 2026-12-03 the pin was `4a80214270a76316d2967ed1275b969914fa0267` (19beta4), the commit every design was checked
+      against. gram.y, scan.l, parser.c, kwlist.h and psqlscan.l are byte-identical in both, so every citation
+      holds.
   - At each milestone start, a drift check diffs gram.y, scan.l, parser.c, kwlist.h and psqlscan.l against origin.
     Any change re-runs GrammarTools, re-records the oracle and updates the affected spec before work continues.
-  - Re-pin to the `REL_19_0` tag when it exists.
+  - Re-pin to the `REL_19_0` tag when it exists. **Done on 2026-12-03** (U), before anything was recorded.
   - Same accept/reject as `raw_parser()`, including all 94 check sites in `gram.y` actions and helpers (89
     `ereport(ERROR)` plus 5 `parser_yyerror` calls), the generic syntax error and Bison's stack limit.
   - The **first Error diagnostic** equals PostgreSQL's: message, SQLSTATE, cursor position (or none), detail, hint.
@@ -786,6 +788,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | Linear time, no stack overflow, no exception escapes (except `OperationCanceledException` on cancellation) | U |
 | Benchmarks with allocations; clear boundaries and docs if two APIs ever exist (now part of the v2 doc) | U |
 | Pin REL_19 commit `4a80214…`; per-milestone drift check; re-pin to `REL_19_0` | R (final review) |
+| Re-pin to `REL_19_0` (`5c839a2…`) on 2026-12-03, before the recordings | U |
 | Node classes with closed category bases; partial-property declarations plus a source generator | P (initial design) |
 | `SyntaxNodeOrToken` as a C# 15 custom `[Union]` with non-boxing `TryGetValue` | P (initial design) |
 | `SyntaxToken.Value` as a `TokenValue` union (int / numeric text / string / bit string) | P (new, unconfirmed) |

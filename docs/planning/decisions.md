@@ -19,6 +19,8 @@ matters.
 | Full-fidelity typed syntax tree (every character round-trips) | U | 2026-10-01 |
 | Roslyn-style error recovery; the first diagnostic equals PostgreSQL's error | U | 2026-10-01 |
 | Target PostgreSQL 19 (REL_19_STABLE), pinned to `4a80214270a76316d2967ed1275b969914fa0267`; per-milestone drift check; re-pin to `REL_19_0` | U (target) / R (pinning) | 2026-10-01 / 2026-10-02 |
+| Re-pin to the tag `REL_19_0` (`5c839a2a08b9b87a349be97371fac6c5a2873b10`) now, before anything is recorded | U | 2026-12-03 |
+| The nonterminal-to-milestone map for the gate sets is drafted by Claude and committed as a proposal for review | U | 2026-12-03 |
 | PL/pgSQL as a later phase, as the first procedural-language plugin; psql meta-commands after it | U | 2026-10-01 |
 | Pluggable procedural languages via separate assemblies | U | 2026-10-01 |
 | v1 tree: source-backed and read-only, with no per-token allocations; an editable Roslyn-style tree is documented as a potential v2 | U | 2026-10-02 |

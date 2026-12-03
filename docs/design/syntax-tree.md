@@ -12,7 +12,7 @@ Status tags used below:
 
 Sources:
 - The plan ([`../plan.md`](../plan.md)), binding: "Syntax tree, v1", its "v2-readiness constraints" and "API shape decisions", "Diagnostics and error ordering", "Parser", and the core-related statements of "Pluggable procedural languages". The v1-relevant details behind the API-shape decisions come from the editable-tree workflow ([03-synthesize](../planning/workflows/editable-tree-design/agents/03-synthesize.md), [06-apply-fixes](../planning/workflows/editable-tree-design/agents/06-apply-fixes.md)); everything else there is v2 material ([`v2-editable-tree.md`](v2-editable-tree.md), not normative).
-- PostgreSQL REL_19 at the pinned commit `4a80214270a76316d2967ed1275b969914fa0267` (plan): `parser.c`, `scan.l`, `gram.y` (prologue, `parse_toplevel`, `stmtmulti`, `simple_select`, `opt_float`, `TriggerEvents`, `check_*`, `insertSelectOptions`), `scansup.c`, `nodeFuncs.c` (`exprLocation`), `psqlscan.l` (BEGIN/CASE/END tracking), and libpq's `reportErrorPosition`.
+- PostgreSQL REL_19 at the pinned commit `5c839a2a08b9b87a349be97371fac6c5a2873b10` (REL_19_0; plan): `parser.c`, `scan.l`, `gram.y` (prologue, `parse_toplevel`, `stmtmulti`, `simple_select`, `opt_float`, `TriggerEvents`, `check_*`, `insertSelectOptions`), `scansup.c`, `nodeFuncs.c` (`exprLocation`), `psqlscan.l` (BEGIN/CASE/END tracking), and libpq's `reportErrorPosition`.
 - Roslyn main:
   - `SyntaxParser.cs` and `SyntaxParser.ResetPoint.cs`.
   - `LanguageParser.cs`: `TerminatorState`, `ParseWithStackGuard`, `CreateForGlobalFailure`, `ParseCommaSeparatedSyntaxList`, `SkipBad*`, `IsMakingProgress`.
@@ -1460,7 +1460,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - Secondary (recovery) diagnostics may be confusing or numerous. Only the first error is guaranteed, and the MaxDiagnostics cap may hide later real errors.
 - Out-of-domain inputs (U+0000, lone surrogates, chains deep enough to crash PostgreSQL's exprLocation) cannot be oracle-tested. Our defined behaviour (the NUL tail as trivia, U+FFFD, library warnings, the iterative exprLocation answer) is a library choice that users might mistake for PostgreSQL behaviour, so its diagnostics are marked IsPostgresCompatible = false.
 - The YYMAXDEPTH and stack-growth semantics rely on bison skeleton defaults (YYINITDEPTH 200, YYMAXDEPTH 10 000). Production PostgreSQL builds made with other bison versions are assumed identical. This must be re-verified if PostgreSQL ever defines YYMAXDEPTH or changes the bison minimum.
-- PostgreSQL 19 is still in beta (19beta4). gram.y, scan.l or messages may change before GA. The plan pins commit `4a80214270a76316d2967ed1275b969914fa0267`; every deliberate bump re-records the oracle expectations and updates the affected docs.
+- PostgreSQL 19.0 was released on the tag REL_19_0, which the plan pins since 2026-12-03 (`5c839a2a08b9b87a349be97371fac6c5a2873b10`); gram.y, scan.l and parser.c did not change between the earlier pin (19beta4, `4a80214270a7`) and the release. Minor releases may still change messages or the grammar: every deliberate bump re-records the oracle expectations and updates the affected docs.
 - The Release safety net that converts unexpected exceptions into an internal-error diagnostic can hide parser bugs from users. Tests must run with ThrowOnInternalError = true, and fuzzing must treat XX000 as a failure.
 
 ## Review items
