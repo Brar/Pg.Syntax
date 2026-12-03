@@ -64,9 +64,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - `manifest.tsv` pins every file; `gates.tsv` gives each record's milestone; `report-baseline.json` is the
       ratchet; `known-diffs.tsv` is empty. `PgoCorpus` loads the files for tests.
   - The projects for later phases (PlPgSql, Testing, samples) are created with their first content.
-- **For the user to do** (plan, M0 step 3): create the GitHub repository and the remote, and register the self-hosted
-  runner (labels `self-hosted`, `windows`, `oracle`; repository variable `PGO_PGREPO` with the path of a PostgreSQL
-  clone). Until then neither `ci.yml` nor `nightly.yml` has run; the Windows steps of `ci.yml` were run locally.
+- **The remote** is `origin` = `https://github.com/Brar/Pg.Syntax` (public; created by the user on 2026-12-04).
+  - It uses SHA-256 object names, so the local history was converted on that day: every commit id changed. The old
+    SHA-1 repository is in the gitignored `artifacts/git-sha1-backup-2026-12-04`.
+  - `ci.yml` runs on every push to `main`.
+- **For the user to do** (plan, M0 step 3): register the self-hosted runner (labels `self-hosted`, `windows`,
+  `oracle`) and set the repository variables `PGO_PGREPO` (the path of a PostgreSQL clone on the runner) and
+  `ORACLE_RUNNER` = `true`. Until then `nightly.yml` skips its job.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 (P, open to change). "Open after step 6" there is the list to read before M1.
   - Committed test data is 42.5 MB of the plan's 50 MB cap.

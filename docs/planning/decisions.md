@@ -299,6 +299,24 @@ change. Where the real oracle disagreed with the design, the design was correcte
 - **A statement's location can be −1** (the empty PL/pgSQL expression). The tree design has to allow for it (M8).
 - **Never run**: the nightly workflow, the CI workflow and OracleRunner's Linux host. They need the GitHub repository and the runner.
 
+## 2026-12-04: the GitHub repository, and the approval of the milestone map
+
+| Question or event | Options offered | Answer |
+|---|---|---|
+| "Continue. 1. Approved." (in answer to "Your review of the milestone map") | — | **The milestone map is approved as drafted.** M1 starts. |
+| "How should I name the repo?" | Claude recommended `Pg.Syntax`, with `pg-syntax` as the alternative | The user created **`https://github.com/Brar/Pg.Syntax`** (public, SHA-256 object names) |
+| GitHub's repository was created with an MIT LICENSE; which license should the repository carry? | PostgreSQL License (recommended) · MIT | **PostgreSQL License**, as decided on 2026-10-02 |
+| GitHub's repository uses SHA-256 and has an initial commit; the local one used SHA-1. How to join them? | Convert and replay on top (recommended) · Convert and force-push · Recreate the repo as SHA-1 | **Convert and force-push**: the local history replaces GitHub's initial commit |
+| Which author address should the published commits carry? | Keep the address as it is (recommended) · GitHub's noreply address · Do not push yet | **Keep the address as it is** |
+
+What was done: the local history was converted with `git fast-export | git fast-import` into a SHA-256 repository.
+Authors, dates, messages and every file change are identical; **every commit id changed**. Ids quoted before this
+date (in session notes or reports) are SHA-1 ids of the old repository, which is kept in the gitignored
+`artifacts/git-sha1-backup-2026-12-04`.
+
+Claude's additions (P): a short `README.md`, because the public repository had none after the force push, and a
+guard in `nightly.yml` so that the nightly job only runs once the repository variable `ORACLE_RUNNER` is `true`.
+
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
   decision.

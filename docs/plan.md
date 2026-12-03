@@ -654,6 +654,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      - Bootstrap: the root files (`.editorconfig`, `LICENSE` (PostgreSQL License), `THIRD-PARTY-NOTICES.md`), the
        `Pg.Syntax.*` projects and the GitHub Actions workflows.
      - The user creates the GitHub repository and the remote, and registers the self-hosted runner.
+       (The repository exists since 2026-12-04: `https://github.com/Brar/Pg.Syntax`. The runner is still to come.)
      - The smoke test covers union, closed, `with()`, extension indexer and labeled break, compiled through the
        generator into a second assembly. It runs under JIT and NativeAOT, together with xunit.v3 and BenchmarkDotNet
        on net11.0.
