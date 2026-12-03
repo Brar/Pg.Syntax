@@ -29,15 +29,16 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **M0 is done** (plan, M0, steps 1–6; 2026-12-03): the plan and knowledge base, the normative docs, the bootstrap
   with the C# 15 smoke test, the kernel and generator skeletons, the oracle with OracleRunner and GrammarTools, and
   the recorded corpus with reporting and the CI tiers.
-  - Of the M0 exit conditions only "CI runs" is open: it needs the GitHub repository and the runner (see below).
-- **Next**: M1, the lexer and the lookahead filter (`docs/design/lexer.md`; plan: M1). It starts only with the
-  user's go-ahead.
-  - Its expectations are recorded: `lexer.pgo` has the full token dumps of the 190 lexer vectors, and every record
-    of the corpus has the hashes of its core and base token streams (`~lex`). The plan's M1 gate is token-stream
-    equality on all corpora.
-  - M1 also brings what step 6 left because it needs a lexer: the comparing tests (`LexerOracleTests`), the
-    reference-model and differential lexer fuzzing, the first agreement numbers in `report-baseline.json`, and the
-    throughput benchmark against `pgo_bench`.
+  - All M0 exit conditions are met: CI runs on GitHub (`ci.yml`, six jobs, green since 2026-12-04).
+- **M1 is in progress** (the lexer and the lookahead filter; `docs/design/lexer.md`; plan: M1; go-ahead on
+  2026-12-04).
+  - Done: the lexer, the filter, their diagnostics and the canonical token dump. **The M1 gate holds**: on all
+    170,551 records the core and the filtered token streams are PostgreSQL's (`LexerOracleTests`, one test per
+    golden file; `lexer.pgo` is compared as text, the rest by the `~lex` hashes).
+  - Still to do in M1: the A-01 literal limit, the scan.l reference model with in-process and differential
+    fuzzing, the linear-time and allocation tests, the token agreement numbers in `report-baseline.json`, the
+    throughput benchmark against `pgo_bench`, and the token oracle for PL/pgSQL's keyword list.
+- **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
   proposal: the approval did not name it, so do not present it as decided. After a change of the map:
@@ -45,8 +46,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
     (`LanguageSyntaxTree/Node/Token`, `LanguageNodeOrToken`, `ChildSyntaxList`, `LanguageSyntaxFacts`).
-  - `src/Pg.Syntax`: only the generated `SyntaxKind`, `SyntaxFacts`, `SyntaxLanguageFacts` and `KeywordCategory`.
-    The lexer is M1; `SyntaxNode`, `SyntaxTree` and `SyntaxToken` are M2.
+  - `src/Pg.Syntax`: the generated `SyntaxKind`, `SyntaxFacts`, `SyntaxLanguageFacts` and `KeywordCategory`, and
+    the lexer in `Lexing/` (all internal): `Lexer<TKeywords>` (scan.l by hand, generic over the keyword list),
+    `TokenFilter` (parser.c's `base_yylex` as flags on the core tokens), `LiteralDecoder`/`TokenValues` (values,
+    generic over a struct sink), `LexedText` (the entry point: text, tokens, diagnostics in PostgreSQL's order,
+    cursor positions) and `LexMessages`. `SyntaxNode`, `SyntaxTree` and `SyntaxToken` are M2.
+  - `src/Pg.Syntax.Testing` (not packed): the shared test utilities. `CanonicalLexerDump` writes the lexer's token
+    streams in the oracle's text form. It and `Pg.Syntax.Tests` are the only assemblies that see internals.
   - `src/Pg.Syntax.Generators`: the generator skeleton. `tests/Pg.Syntax.Smoke`: a miniature language on the kernel.
   - `tools/oracle`: the build scripts, patches and the `pg_parse_oracle` C module. Three builds live in WSL under
     `~/pgparser`: `oracle` (pristine), `trace` (bison's YYDEBUG trace) and `capture` (records every `raw_parser`

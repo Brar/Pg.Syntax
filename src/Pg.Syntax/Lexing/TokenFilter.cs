@@ -1,0 +1,362 @@
+using System.Buffers;
+using System.Text;
+using Pg.Syntax.Syntax;
+
+namespace Pg.Syntax.Lexing;
+
+/// <summary>
+/// What PostgreSQL's <c>base_yylex</c> (parser.c) does between the core lexer and the parser (lexer.md §7, §9.9),
+/// as one pass over the tokens:
+/// <list type="bullet">
+/// <item>NOT, NULLS, WITH, WITHOUT and FORMAT get the <see cref="TokenFlags.Lookahead"/> bit where the next token
+/// makes them NOT_LA and so on;</item>
+/// <item>a <c>U&amp;</c> token takes its UESCAPE clause, and its escapes are checked;</item>
+/// <item>every bracket learns the index of its partner.</item>
+/// </list>
+/// </summary>
+internal static class TokenFilter
+{
+    /// <summary>Runs the filter. Returns the deepest nesting of brackets.</summary>
+    public static int Run(ReadOnlySpan<char> text, TokenData[] tokens, ref List<LexDiagnostic>? diagnostics)
+    {
+        int[] stack = ArrayPool<int>.Shared.Rent(64);
+        int depth = 0;
+        int maxDepth = 0;
+        for (int k = 0; k < tokens.Length; k++)
+        {
+            ref TokenData token = ref tokens[k];
+            switch (token.Kind)
+            {
+                // The test uses the kind the core lexer gave the next token, whatever lies between the two.
+                case SyntaxKind.NotKeyword:
+                    if (tokens[k + 1].Kind is SyntaxKind.BetweenKeyword or SyntaxKind.InKeyword or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.SimilarKeyword)
+                    {
+                        token.Flags |= TokenFlags.Lookahead;
+                    }
+
+                    break;
+                case SyntaxKind.NullsKeyword:
+                    if (tokens[k + 1].Kind is SyntaxKind.FirstKeyword or SyntaxKind.LastKeyword)
+                    {
+                        token.Flags |= TokenFlags.Lookahead;
+                    }
+
+                    break;
+                case SyntaxKind.WithKeyword:
+                    if (tokens[k + 1].Kind is SyntaxKind.TimeKeyword or SyntaxKind.OrdinalityKeyword)
+                    {
+                        token.Flags |= TokenFlags.Lookahead;
+                    }
+
+                    break;
+                case SyntaxKind.WithoutKeyword:
+                    if (tokens[k + 1].Kind == SyntaxKind.TimeKeyword)
+                    {
+                        token.Flags |= TokenFlags.Lookahead;
+                    }
+
+                    break;
+                case SyntaxKind.FormatKeyword:
+                    if (tokens[k + 1].Kind == SyntaxKind.JsonKeyword)
+                    {
+                        token.Flags |= TokenFlags.Lookahead;
+                    }
+
+                    break;
+                case SyntaxKind.UnicodeIdentifierToken or SyntaxKind.UnicodeStringLiteralToken:
+                    if ((token.Flags & TokenFlags.HasLexError) == 0)
+                    {
+                        FilterUnicodeToken(text, tokens, k, ref diagnostics);
+                    }
+
+                    break;
+                case SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken:
+                    if (depth == stack.Length)
+                    {
+                        int[] larger = ArrayPool<int>.Shared.Rent(stack.Length * 2);
+                        stack.AsSpan(0, depth).CopyTo(larger);
+                        ArrayPool<int>.Shared.Return(stack);
+                        stack = larger;
+                    }
+
+                    token.Aux = -1;
+                    stack[depth++] = k;
+                    maxDepth = Math.Max(maxDepth, depth);
+                    break;
+                case SyntaxKind.CloseParenToken or SyntaxKind.CloseBracketToken:
+                    SyntaxKind open = token.Kind == SyntaxKind.CloseParenToken ? SyntaxKind.OpenParenToken : SyntaxKind.OpenBracketToken;
+                    if (depth > 0 && tokens[stack[depth - 1]].Kind == open)
+                    {
+                        int partner = stack[--depth];
+                        token.Aux = partner;
+                        tokens[partner].Aux = k;
+                    }
+                    else
+                    {
+                        token.Aux = -1;
+                    }
+
+                    break;
+            }
+        }
+
+        ArrayPool<int>.Shared.Return(stack);
+        return maxDepth;
+    }
+
+    /// <summary>
+    /// The number of tokens PostgreSQL reads beyond token <paramref name="index"/> before it hands that token to
+    /// the parser (lexer.md §8.2): one after NOT, NULLS, WITH, WITHOUT, FORMAT and a <c>U&amp;</c> token, two after
+    /// a <c>U&amp;</c> token that UESCAPE follows.
+    /// </summary>
+    public static int ExtraRead(ReadOnlySpan<TokenData> tokens, int index) => tokens[index].Kind switch
+    {
+        SyntaxKind.NotKeyword or SyntaxKind.NullsKeyword or SyntaxKind.WithKeyword or SyntaxKind.WithoutKeyword or SyntaxKind.FormatKeyword => 1,
+        SyntaxKind.UnicodeIdentifierToken or SyntaxKind.UnicodeStringLiteralToken =>
+            (tokens[index].Flags & TokenFlags.HasLexError) != 0 ? 0 : tokens[index + 1].Kind == SyntaxKind.UescapeKeyword ? 2 : 1,
+        _ => 0,
+    };
+
+    /// <summary>parser.c's <c>check_uescapechar</c>: no hexadecimal digit, plus sign, quote or whitespace.</summary>
+    public static bool IsValidEscapeCharacter(byte escape) =>
+        !(escape is (>= (byte)'0' and <= (byte)'9') or (>= (byte)'a' and <= (byte)'f') or (>= (byte)'A' and <= (byte)'F')
+            or (byte)'+' or (byte)'\'' or (byte)'"' or (byte)' ' or (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)'\v' or (byte)'\f');
+
+    private static void FilterUnicodeToken(ReadOnlySpan<char> text, TokenData[] tokens, int k, ref List<LexDiagnostic>? diagnostics)
+    {
+        ref TokenData token = ref tokens[k];
+        bool isIdentifier = token.Kind == SyntaxKind.UnicodeIdentifierToken;
+        byte escape = (byte)'\\';
+        int horizon = k + 1;
+        if (tokens[k + 1].Kind == SyntaxKind.UescapeKeyword)
+        {
+            // UESCAPE: the third token must be a simple string of one byte. PostgreSQL has read it by now.
+            horizon = k + 2;
+            ref TokenData third = ref tokens[k + 2];
+            if ((third.Flags & TokenFlags.HasLexError) != 0)
+            {
+                return;     // its own error comes first
+            }
+
+            if (third.Kind != SyntaxKind.StringLiteralToken)
+            {
+                // F-01, at the third token.
+                Add(ref diagnostics, new LexDiagnostic(
+                    LexDiagnosticCode.UescapeNotString, horizon, LexStage.Filter, 0, third.Start,
+                    third.Kind == SyntaxKind.EndOfFileToken ? NearKind.EndOfInput : NearKind.Text, third.Start, third.Length, k + 2));
+                return;
+            }
+
+            ReadOnlySpan<char> thirdText = text.Slice(third.Start, third.Length);
+            var escapeValue = new Utf8Sink(8);
+            TokenValues.DecodeString(thirdText, ref escapeValue);
+            bool valid = escapeValue.Bytes.Length == 1 && IsValidEscapeCharacter(escapeValue.Bytes[0]);
+            if (valid)
+            {
+                escape = escapeValue.Bytes[0];
+            }
+
+            escapeValue.Dispose();
+            if (!valid)
+            {
+                // F-02, at the third token, with its whole source text.
+                Add(ref diagnostics, new LexDiagnostic(
+                    LexDiagnosticCode.InvalidUescapeCharacter, horizon, LexStage.Filter, 0, third.Start, NearKind.Text, third.Start, third.Length, k + 2));
+                return;
+            }
+
+            // The clause is part of the U& token from here on: the parser's cursor skips these two.
+            tokens[k + 1].Flags |= TokenFlags.UescapeClause;
+            third.Flags |= TokenFlags.UescapeClause;
+            token.Aux = escape;
+        }
+
+        // str_udeescape runs on the literal: segments joined, doubled quotes collapsed.
+        ReadOnlySpan<char> tokenText = text.Slice(token.Start, token.Length);
+        var literal = new Utf8Sink(tokenText.Length + 8);
+        var value = new Utf8Sink(tokenText.Length + 8);
+        TokenValues.DecodeUnicodeLiteral(tokenText, isIdentifier, ref literal);
+        (LexDiagnosticCode error, int offset) = UnicodeEscapes.Decode(literal.Bytes, escape, ref value);
+        if (error != LexDiagnosticCode.None)
+        {
+            // The cursor is "token start + 3 + offset in the literal", in bytes. That ignores collapsed quotes and
+            // the gaps between segments, so it can point inside a character; PostgreSQL 19 then reports
+            // 22021 without a position (lexer.md §1.2, §7.4).
+            (int index, long midCharacter) = ResolveByteOffset(tokenText, 3 + offset);
+            Add(ref diagnostics, midCharacter != 0
+                ? new LexDiagnostic(LexDiagnosticCode.InvalidByteSequence, horizon, LexStage.Filter, 0, -1, NearKind.None, 0, 0, k, midCharacter)
+                : new LexDiagnostic(error, horizon, LexStage.Filter, 0, token.Start + index, NearKind.None, 0, 0, k));
+        }
+        else if (isIdentifier && value.Bytes.Length >= Lexer<SqlKeywords>.NameDataLength)
+        {
+            // N-02: an identifier is truncated only after de-escaping.
+            token.Flags |= TokenFlags.Truncated;
+            Add(ref diagnostics, new LexDiagnostic(LexDiagnosticCode.IdentifierTruncated, horizon, LexStage.Filter, 0, -1, NearKind.None, 0, 0, k));
+        }
+
+        literal.Dispose();
+        value.Dispose();
+    }
+
+    private static void Add(ref List<LexDiagnostic>? diagnostics, LexDiagnostic diagnostic)
+    {
+        diagnostics ??= new List<LexDiagnostic>(4);
+        diagnostics.Add(diagnostic with { Sequence = diagnostics.Count });
+    }
+
+    /// <summary>
+    /// Finds the character of a token at a byte offset from the token's start. Returns its UTF-16 offset; if the
+    /// byte offset is inside a character, also the bytes of that character before the offset, packed as in
+    /// <see cref="LexDiagnostic.PackBytes"/>.
+    /// </summary>
+    internal static (int Index, long MidCharacterBytes) ResolveByteOffset(ReadOnlySpan<char> token, int byteOffset)
+    {
+        Span<byte> encoded = stackalloc byte[4];
+        int bytes = 0;
+        for (int i = 0; i < token.Length;)
+        {
+            if (bytes == byteOffset)
+            {
+                return (i, 0);
+            }
+
+            if (Rune.DecodeFromUtf16(token[i..], out Rune rune, out int used) != OperationStatus.Done)
+            {
+                rune = Rune.ReplacementChar;
+                used = 1;
+            }
+
+            int length = rune.EncodeToUtf8(encoded);
+            if (byteOffset < bytes + length)
+            {
+                return (i, LexDiagnostic.PackBytes(encoded[..(byteOffset - bytes)]));
+            }
+
+            bytes += length;
+            i += used;
+        }
+
+        return (token.Length, 0);
+    }
+}
+
+/// <summary>parser.c's <c>str_udeescape</c>: the escapes of a <c>U&amp;</c> literal (lexer.md §7.4).</summary>
+internal static class UnicodeEscapes
+{
+    /// <summary>
+    /// Decodes a literal. Returns the first error and the byte offset in the literal at which PostgreSQL reports
+    /// it, or <see cref="LexDiagnosticCode.None"/>. After an error the output holds what was decoded up to it.
+    /// </summary>
+    public static (LexDiagnosticCode Error, int Offset) Decode<TSink>(ReadOnlySpan<byte> literal, byte escape, ref TSink output)
+        where TSink : struct, ILiteralSink
+    {
+        int pairFirst = 0;
+        int i = 0;
+        while (i < literal.Length)
+        {
+            if (literal[i] != escape)
+            {
+                if (pairFirst != 0)
+                {
+                    return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
+                }
+
+                output.Byte(literal[i], i, 1);
+                i++;
+                continue;
+            }
+
+            int codePoint;
+            int length;
+            if (i + 1 < literal.Length && literal[i + 1] == escape)
+            {
+                if (pairFirst != 0)
+                {
+                    return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
+                }
+
+                output.Byte(escape, i, 2);
+                i += 2;
+                continue;
+            }
+            else if (HexDigits(literal, i + 1, 4))
+            {
+                codePoint = ParseHex(literal.Slice(i + 1, 4));
+                length = 5;
+            }
+            else if (i + 1 < literal.Length && literal[i + 1] == '+' && HexDigits(literal, i + 2, 6))
+            {
+                codePoint = ParseHex(literal.Slice(i + 2, 6));
+                length = 8;
+            }
+            else
+            {
+                return (LexDiagnosticCode.InvalidUnicodeEscapeInUnicodeLiteral, i);
+            }
+
+            // The value is checked before the pairing.
+            if (codePoint is 0 or > 0x10FFFF)
+            {
+                return (LexDiagnosticCode.InvalidUnicodeEscapeValueInUnicodeLiteral, i);
+            }
+
+            bool isLow = codePoint is >= 0xDC00 and <= 0xDFFF;
+            if (pairFirst != 0)
+            {
+                if (!isLow)
+                {
+                    return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
+                }
+
+                codePoint = 0x10000 + ((pairFirst - 0xD800) << 10) + (codePoint - 0xDC00);
+                pairFirst = 0;
+            }
+            else if (isLow)
+            {
+                return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
+            }
+
+            if (codePoint is >= 0xD800 and <= 0xDBFF)
+            {
+                pairFirst = codePoint;
+            }
+            else
+            {
+                output.CodePoint(codePoint, i, length);
+            }
+
+            i += length;
+        }
+
+        return pairFirst != 0 ? (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, literal.Length) : (LexDiagnosticCode.None, 0);
+    }
+
+    private static bool HexDigits(ReadOnlySpan<byte> bytes, int start, int count)
+    {
+        if (start + count > bytes.Length)
+        {
+            return false;
+        }
+
+        for (int i = start; i < start + count; i++)
+        {
+            if (!CharClasses.IsHexDigit((char)bytes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static int ParseHex(ReadOnlySpan<byte> digits)
+    {
+        int value = 0;
+        foreach (byte digit in digits)
+        {
+            value = (value << 4) | CharClasses.HexValue((char)digit);
+        }
+
+        return value;
+    }
+}

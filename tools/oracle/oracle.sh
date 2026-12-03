@@ -23,8 +23,9 @@ ready() {   # accepting connections; also waits out crash recovery
   done; return 1; }
 start() {   # single-flight: concurrent shards serialize on the lock and re-check inside it
   [[ -f $BASE/STAMP ]] || { echo "oracle not built" >&2; exit 4; }
+  # 9>&-: the server must not inherit the lock's descriptor, or it holds the lock for as long as it runs.
   ( flock -w 300 9 || exit 5
-    is_running || "$PREFIX/bin/pg_ctl" -D "$PGDATA" -l "$LOGDIR/server.log" -w -t 120 start >/dev/null || exit 5
+    is_running || "$PREFIX/bin/pg_ctl" -D "$PGDATA" -l "$LOGDIR/server.log" -w -t 120 start >/dev/null 9>&- || exit 5
   ) 9>"$SOCK/start.lock" || exit 5
   ready || { echo "oracle does not accept connections" >&2; exit 5; }; }
 q() { "$PREFIX/bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p "$PORT" -U postgres -d oracle "$@"; }

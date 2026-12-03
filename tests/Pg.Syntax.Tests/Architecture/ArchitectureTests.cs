@@ -33,8 +33,11 @@ public class ArchitectureTests
     {
         foreach (InternalsVisibleToAttribute friend in Load(assemblyName).GetCustomAttributes<InternalsVisibleToAttribute>())
         {
+            // The test assemblies, and the shared test utilities that the tests, the benchmarks and OracleRunner use.
             string name = friend.AssemblyName.Split(',')[0];
-            Assert.True(name.EndsWith(".Tests", StringComparison.Ordinal), $"{assemblyName} grants InternalsVisibleTo to '{name}', which is no test assembly.");
+            Assert.True(
+                name.EndsWith(".Tests", StringComparison.Ordinal) || name == "Pg.Syntax.Testing",
+                $"{assemblyName} grants InternalsVisibleTo to '{name}', which is no test assembly.");
         }
     }
 

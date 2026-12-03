@@ -308,6 +308,7 @@ change. Where the real oracle disagreed with the design, the design was correcte
 | GitHub's repository was created with an MIT LICENSE; which license should the repository carry? | PostgreSQL License (recommended) · MIT | **PostgreSQL License**, as decided on 2026-10-02 |
 | GitHub's repository uses SHA-256 and has an initial commit; the local one used SHA-1. How to join them? | Convert and replay on top (recommended) · Convert and force-push · Recreate the repo as SHA-1 | **Convert and force-push**: the local history replaces GitHub's initial commit |
 | Which author address should the published commits carry? | Keep the address as it is (recommended) · GitHub's noreply address · Do not push yet | **Keep the address as it is** |
+| How should later commits reach GitHub? | Push each verified commit (recommended) · Push at the end of a step · Only when asked | **Push each verified commit** |
 
 What was done: the local history was converted with `git fast-export | git fast-import` into a SHA-256 repository.
 Authors, dates, messages and every file change are identical; **every commit id changed**. Ids quoted before this
@@ -316,6 +317,27 @@ date (in session notes or reports) are SHA-1 ids of the old repository, which is
 
 Claude's additions (P): a short `README.md`, because the public repository had none after the force push, and a
 guard in `nightly.yml` so that the nightly job only runs once the repository variable `ORACLE_RUNNER` is `true`.
+
+The first CI run failed in two places, and the second (run 47226957927) passed on all six jobs. With that the last
+M0 exit condition, "CI runs", is met. The nightly workflow still waits for the self-hosted runner.
+
+## M1 (from 2026-12-04): choices made in the lexer
+
+All of these are Claude's (P) and open to change.
+
+- **The lexer is internal.** `Pg.Syntax.Lexing` has no public type: the plan's public surface is the tree (M2), and
+  `KeywordTable` becomes public with the plug-in API (M10a).
+- **`src/Pg.Syntax.Testing`** is created now, as the plan's "shared test utilities": the tests, the benchmarks and
+  OracleRunner reach the lexer through it (`CanonicalLexerDump`). `Pg.Syntax` grants `InternalsVisibleTo` to it and
+  to `Pg.Syntax.Tests`; the architecture test allows exactly these. It is not packed.
+- **A malformed number** (L-17, L-18) is a `NumericLiteralToken` with `HasLexError`, not an integer token: an
+  integer token carries its value, and such a token has none. lexer.md §5.3 says "the nominal kind".
+- **CS1573 is off in `src/`** (a parameter without a `<param>` tag where another has one). CS1591 still demands
+  documentation on every public member.
+- **`oracle.sh start` leaked its lock to the server** (found on 2026-12-04; in the script since M0 step 5): a server
+  started through `start` inherited the lock's descriptor and held the lock for as long as it ran, so every later
+  call waited 300 seconds and failed. Until then every server had been started by a build, which takes another
+  path. Fixed with `9>&-`; all three builds were rebuilt (module stamp `aecf3d7026b2c1b8`).
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
