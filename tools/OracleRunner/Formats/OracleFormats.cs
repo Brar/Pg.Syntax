@@ -28,16 +28,63 @@ public enum BackslashQuote
 /// <summary>One input for the oracle.</summary>
 public readonly record struct OracleInput(string Text, RawParseMode Mode = RawParseMode.Default, BackslashQuote BackslashQuote = BackslashQuote.Profile);
 
-/// <summary>A row of <c>pgo_parse</c> (oracle.md 2.2). <see cref="Ok"/> is null for a record the oracle cannot represent.</summary>
+/// <summary>
+/// A record that killed its backend twice in isolation, with the evidence (oracle.md 3.4): no expectation exists for it.
+/// </summary>
+/// <param name="Index">The record's index among the inputs of the call.</param>
+/// <param name="BackendPid">The backend of the second attempt.</param>
+/// <param name="LogExcerpt">The postmaster's "terminated by signal" line for that backend.</param>
+public sealed record OracleCrash(int Index, int BackendPid, string StandardError, string LogExcerpt);
+
+/// <summary>
+/// A row of <c>pgo_parse</c> (oracle.md 2.2). <see cref="Ok"/> is null for a record the oracle cannot represent, and
+/// for one that crashed the backend (<see cref="Crash"/>).
+/// </summary>
 public sealed record ParseRow(
     int Id, int Mode, bool? Ok, string? SqlState, int? CursorPos, int? InternalPos, string? Message, string? Detail, string? Hint,
-    string? ErrorSource, string? Notices, string? Statements, string? Tree, string? TreeError);
+    string? ErrorSource, string? Notices, string? Statements, string? Tree, string? TreeError)
+{
+    public OracleCrash? Crash { get; init; }
+}
 
 /// <summary>A row of <c>pgo_lex</c>: the canonical dumps of the core and base token streams, or their hashes.</summary>
-public sealed record LexRow(int Id, int Mode, string? Core, string? Base);
+public sealed record LexRow(int Id, int Mode, string? Core, string? Base)
+{
+    public OracleCrash? Crash { get; init; }
+}
 
-/// <summary>A row of <c>pgo_parse(…, with_trace => true)</c> on the trace build (oracle.md 1.6).</summary>
-public sealed record TraceRow(int Id, int Mode, bool? Ok, string? SqlState, int? CursorPos, int? InternalPos, string? Message, string? Trace);
+/// <summary>
+/// A row of <c>pgo_parse(…, with_trace => true)</c> on the trace build (oracle.md 1.6). <see cref="Trace"/> is the
+/// whole canonical trace, or only its last line (the <c>Z</c> line) when the end was asked for.
+/// </summary>
+public sealed record TraceRow(int Id, int Mode, bool? Ok, string? SqlState, int? CursorPos, int? InternalPos, string? Message, string? Trace)
+{
+    public OracleCrash? Crash { get; init; }
+}
+
+/// <summary>The last line of a canonical trace: <c>Z state lookahead height rule</c> (oracle.md 1.6).</summary>
+/// <param name="State">The LR state in which parsing ended.</param>
+/// <param name="Lookahead">The index of the lookahead token in the base stream, or -1 if none was read.</param>
+/// <param name="Height">The height of bison's stack.</param>
+/// <param name="RaisingRule">The rule whose action raised the error, or 0.</param>
+public readonly record struct TraceEnd(int State, int Lookahead, int Height, int RaisingRule)
+{
+    public static TraceEnd? Parse(string? trace)
+    {
+        if (trace is null)
+        {
+            return null;
+        }
+
+        int start = trace.AsSpan(0, Math.Max(0, trace.Length - 1)).LastIndexOf('\n') + 1;
+        string[] fields = trace[start..].TrimEnd('\n').Split(' ');
+        return fields is ["Z", string state, string lookahead, string height, string rule]
+            ? new TraceEnd(Number(state), lookahead == "-" ? -1 : Number(lookahead), Number(height), rule == "-" ? 0 : Number(rule))
+            : throw new InvalidDataException($"A trace ends with '{trace[start..].TrimEnd('\n')}', not with a Z line.");
+
+        static int Number(string text) => int.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+    }
+}
 
 /// <summary>The <c>PGOB1</c> batch format (oracle.md 3.3).</summary>
 public static class BatchFormat
@@ -181,6 +228,44 @@ public static class CopyText
 /// <summary>The escaping of the canonical dumps and traces (oracle.md 5.2): <c>\\ \n \r \t \xHH</c>.</summary>
 public static class CanonicalText
 {
+    /// <summary>The same escaping as the module's <c>pgo_append_escaped</c>: the result has no line break and no tab.</summary>
+    public static string Escape(string text)
+    {
+        int first = text.AsSpan().IndexOfAnyInRange('\0', '\x1f');
+        if (first < 0 && !text.Contains('\\', StringComparison.Ordinal) && !text.Contains('\x7f', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var result = new StringBuilder(text.Length + 8);
+        foreach (char c in text)
+        {
+            switch (c)
+            {
+                case '\\':
+                    result.Append("\\\\");
+                    break;
+                case '\n':
+                    result.Append("\\n");
+                    break;
+                case '\r':
+                    result.Append("\\r");
+                    break;
+                case '\t':
+                    result.Append("\\t");
+                    break;
+                case < ' ' or '\x7f':
+                    result.Append("\\x").Append(((int)c).ToString("X2", CultureInfo.InvariantCulture));
+                    break;
+                default:
+                    result.Append(c);
+                    break;
+            }
+        }
+
+        return result.ToString();
+    }
+
     public static string Unescape(string text)
     {
         if (!text.Contains('\\', StringComparison.Ordinal))
@@ -248,8 +333,11 @@ public sealed class LexerDump
     public static LexerDump Parse(string dump)
     {
         var result = new LexerDump();
-        foreach (ReadOnlySpan<char> line in dump.AsSpan().EnumerateLines())
+        // Lines end with LF only. A value may contain U+0085 or U+2028, which are line breaks to .NET but not to
+        // the dump: its escaping covers the ASCII control characters.
+        foreach (Range range in dump.AsSpan().Split('\n'))
         {
+            ReadOnlySpan<char> line = dump.AsSpan(range);
             if (line.IsEmpty)
             {
                 continue;

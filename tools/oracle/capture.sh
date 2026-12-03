@@ -2,7 +2,7 @@
 # Record every raw_parser() input of PostgreSQL's own test suites with the capture build (oracle.md 1.5).
 #   wsl.exe -d Ubuntu-26.04 --exec /bin/bash /mnt/c/Users/brar/dev/PostgreSQL.Parser/tools/oracle/capture.sh [SUITE...]
 #   Suites, in this order by default: regress isolation plpgsql contrib modules dump deparse
-# Leaves cap-<pid>-<start>.pgoc files, deparse.tsv and SUITES in $PGO_HOME/capture/capture, and the suites' own
+# Leaves cap-<pid>-<start>.pgoc files, deparse.tsv, ENVIRONMENT and SUITES in $PGO_HOME/capture/capture, and the suites' own
 # output in $PGO_HOME/capture/log. Test failures are tolerated: only the inputs matter.
 set -Eeuo pipefail
 umask 022
@@ -55,5 +55,8 @@ done
 
 # Stop the server, so every backend has written and closed its file before the runner reads them.
 "$BIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null
+# What the captured texts contain of this machine: the superuser's name and the paths of this build. The runner
+# replaces them with neutral names, so the corpus does not depend on who recorded it (oracle.md 4.7).
+printf 'user=%s\nbase=%s\n' "$(id -un)" "$BASE" >"$CAP/ENVIRONMENT"
 printf 'capture\tfiles=%s\tbytes=%s\n' "$(find "$CAP" -name 'cap-*.pgoc' | wc -l)" \
   "$(find "$CAP" -name 'cap-*.pgoc' -printf '%s\n' | awk '{s += $1} END {print s + 0}')" | tee -a "$CAP/SUITES"

@@ -246,12 +246,16 @@ The same script works under WSL or on native Linux CI.
 ```bash
 #!/usr/bin/env bash
 #   oracle.sh start|stop|status|stamp
+#   oracle.sh info                                                    -> server_version|module version
 #   oracle.sh parse BATCH.pgob [TREE_FORMAT 0|1|2] [BACKSLASH_QUOTE]  -> COPY text on stdout
 #   oracle.sh lex   BATCH.pgob [hash|full] [BACKSLASH_QUOTE]          -> COPY text on stdout
-#   oracle.sh trace BATCH.pgob [BACKSLASH_QUOTE]                      -> COPY text on stdout (PGO_VARIANT=trace)
+#   oracle.sh trace BATCH.pgob [BACKSLASH_QUOTE] [full|end]           -> COPY text on stdout (PGO_VARIANT=trace);
+#                                                                        end: only the tail of each trace (its Z line)
 #   oracle.sh bench BATCH.pgob [PASSES] [BACKSLASH_QUOTE]             -> one COPY text row
 #   oracle.sh sql                                                     -> SQL from stdin against db "oracle"
 #   oracle.sh artifact gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO -> the build's grammar artefact on stdout
+#   oracle.sh crashlog PID                                            -> the postmaster's log line if that backend crashed
+#   oracle.sh capture-export                                          -> the capture directory as tar (PGO_VARIANT=capture)
 # Exit codes: 0 ok, 2 connection lost during the query (possible backend crash), 3 SQL error, 4 not built,
 #             5 cannot start or connect, 64 usage. Any other code (e.g. wsl.exe's own) is an infrastructure failure.
 set -Eeuo pipefail
@@ -276,7 +280,8 @@ case $cmd in
   start)  start ;;
   stop)   ! is_running || "$PREFIX/bin/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null ;;
   status) is_running && echo running || echo stopped; cat "$BASE/STAMP" 2>/dev/null || true ;;
-  stamp)  cat "$BASE/STAMP" ;;
+  stamp)  [[ -f $BASE/STAMP ]] || { echo "oracle not built" >&2; exit 4; }; cat "$BASE/STAMP" ;;
+  info)   start; q -At -c "SELECT current_setting('server_version'), extversion FROM pg_extension WHERE extname = 'pg_parse_oracle'" ;;
   parse)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v tree="${2:-0}" -v bq="${3:-safe_encoding}"
 COPY (SELECT id, mode, ok, sqlstate, cursorpos, internalpos, message, detail, hint, errsource,
              notices, stmts, tree, tree_error
@@ -293,8 +298,9 @@ COPY (SELECT id, mode, left(encode(sha256(convert_to(core, 'UTF8')), 'hex'), 16)
         FROM pgo_lex(pg_read_binary_file(:'batch'), true, :'bq')) TO STDOUT;
 SQL
     fi ;;
-  trace)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v bq="${2:-safe_encoding}"
-COPY (SELECT id, mode, ok, sqlstate, cursorpos, internalpos, message, trace
+  trace)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v bq="${2:-safe_encoding}" -v what="${3:-full}"
+COPY (SELECT id, mode, ok, sqlstate, cursorpos, internalpos, message,
+             CASE WHEN :'what' = 'end' THEN right(trace, 64) ELSE trace END
         FROM pgo_parse(pg_read_binary_file(:'batch'), 0, :'bq', true)) TO STDOUT;
 SQL
     ;;
@@ -309,7 +315,13 @@ SQL
       gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO) cat "$BASE/artifacts/$1" ;;
       *) echo "usage: oracle.sh artifact gram.y|gram.c|gram.h|gram.output|kwlist.h|BUILDINFO" >&2; exit 64 ;;
     esac ;;
-  *) echo "usage: oracle.sh start|stop|status|stamp|parse|lex|trace|bench|sql|artifact" >&2; exit 64 ;;
+  crashlog)   # "server process (PID n) was terminated by signal 11: Segmentation fault"; the latest, as PIDs repeat
+    [[ ${1:-} =~ ^[0-9]+$ ]] || { echo "usage: oracle.sh crashlog PID" >&2; exit 64; }
+    { grep -F "(PID $1) was terminated by signal" "$LOGDIR/server.log" || true; } | tail -n 1 ;;
+  capture-export)
+    [[ $PGO_VARIANT == capture && -f $BASE/capture/SUITES ]] || { echo "no finished capture (run capture.sh)" >&2; exit 4; }
+    tar -C "$BASE/capture" -cf - . ;;
+  *) echo "usage: oracle.sh start|stop|status|stamp|info|parse|lex|trace|bench|sql|artifact|crashlog|capture-export" >&2; exit 64 ;;
 esac
 ```
 
@@ -386,7 +398,7 @@ Suites can be named as arguments to run a subset.
 # Record every raw_parser() input of PostgreSQL's own test suites with the capture build (oracle.md 1.5).
 #   wsl.exe -d Ubuntu-26.04 --exec /bin/bash /mnt/c/Users/brar/dev/PostgreSQL.Parser/tools/oracle/capture.sh [SUITE...]
 #   Suites, in this order by default: regress isolation plpgsql contrib modules dump deparse
-# Leaves cap-<pid>-<start>.pgoc files, deparse.tsv and SUITES in $PGO_HOME/capture/capture, and the suites' own
+# Leaves cap-<pid>-<start>.pgoc files, deparse.tsv, ENVIRONMENT and SUITES in $PGO_HOME/capture/capture, and the suites' own
 # output in $PGO_HOME/capture/log. Test failures are tolerated: only the inputs matter.
 set -Eeuo pipefail
 umask 022
@@ -439,6 +451,9 @@ done
 
 # Stop the server, so every backend has written and closed its file before the runner reads them.
 "$BIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null
+# What the captured texts contain of this machine: the superuser's name and the paths of this build. The runner
+# replaces them with neutral names, so the corpus does not depend on who recorded it (oracle.md 4.7).
+printf 'user=%s\nbase=%s\n' "$(id -un)" "$BASE" >"$CAP/ENVIRONMENT"
 printf 'capture\tfiles=%s\tbytes=%s\n' "$(find "$CAP" -name 'cap-*.pgoc' | wc -l)" \
   "$(find "$CAP" -name 'cap-*.pgoc' -printf '%s\n' | awk '{s += $1} END {print s + 0}')" | tee -a "$CAP/SUITES"
 ```
@@ -2714,6 +2729,8 @@ These are executable via `selftest.sql`. Positions are PostgreSQL `cursorpos`: 1
 ## Appendix: test vectors
 
 Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records every vector on the real oracle; where the oracle disagrees, the oracle wins.
+
+**Recorded on 2026-12-03** against PostgreSQL 19.0 (`REL_19_0`) by `OracleRunner vectors`, into `tests/Pg.Syntax.Tests/Oracle/vectors.pgo`: all 28 expectations are PostgreSQL's. The same vectors are the build gate of §2.7.
 
 - **OV-001** · input `"SELECT NULL IS NULL IS NULL"`  
   expected: `Accepted. IS NULL is a postfix rule, so %nonassoc IS never applies.`

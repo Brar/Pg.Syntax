@@ -23,6 +23,12 @@ try
         "oracle" => await OracleCommands.RunAsync(context),
         "grammar" => await GrammarCommands.RunAsync(context),
         "parse" => await AdHocCommands.ParseAsync(context),
+        "drift" => DriftCommand.Run(context),
+        "generate" => await GenerateCommands.RunAsync(context),
+        "extract" => await ExtractCommand.RunAsync(context),
+        "vectors" => await VectorsCommand.RunAsync(context),
+        "record" => await RecordCommands.RecordAsync(context),
+        "verify" => await RecordCommands.VerifyAsync(context),
         _ => Usage(),
     };
 }
@@ -31,7 +37,7 @@ catch (UsageException e)
     Console.Error.WriteLine(e.Message);
     return Usage();
 }
-catch (Exception e) when (e is OracleUnavailableException or OracleCallException or InvalidDataException)
+catch (Exception e) when (e is OracleUnavailableException or OracleCallException or InvalidDataException or Pg.Syntax.Oracle.Recording.OracleSelfCheckException)
 {
     Console.Error.WriteLine(e.Message);
     return 1;
@@ -57,6 +63,12 @@ static int Usage()
           grammar tune                                                  find the rules each coverage sentence must avoid (coverage-bans.tsv)
           grammar suites [--only lrstates|keywords|depth] [--offline]   generate the suites and check them on the real oracle
           parse [--mode m] [--trace] [--tree] [--lex] <sql>             show what the oracle says about one input
+          extract [capture|deparse|static ...]                          record the natural corpus: the capture and the static sources
+          generate [coverage|lrstates|keywords|depth ...]             record the generated suites as golden files (generated/*.pgo)
+          vectors                                                       record the documents' test vectors and compare them with the oracle
+          record [--source folder]                                      ask the oracle again and rewrite the golden files
+          verify [--sample n] [--seed s] [--all]                        ask the oracle again and fail on any difference
+          drift [--no-fetch] [--branch b]                            has upstream changed a file the parser is ported from?
         """);
     return 64;
 }
