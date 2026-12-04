@@ -351,6 +351,32 @@ All of these are Claude's (P) and open to change.
   call waited 300 seconds and failed. Until then every server had been started by a build, which takes another
   path. Fixed with `9>&-`; all three builds were rebuilt (module stamp `aecf3d7026b2c1b8`).
 
+- **Throughput below the estimate.** The plan estimates 300 MB/s or more for the lexer; the natural corpus gives
+  257 MB/s after a first tuning pass (lexer.md, "M1 findings"). The estimate is no gate. Claude stopped tuning
+  there: the remaining cost of large inputs is the allocation and the copy of the token array, which M2's tree
+  design decides. **The user may want it otherwise.**
+- **No golden files for PL/pgSQL token dumps.** The token oracle for PL/pgSQL's keyword list is the oracle
+  function `pgo_lex_pl`, the differential command, and the model over that list in the test run. Storing such
+  dumps would add a field to the `.pgo` format; that is left to M10b.
+- **The scan.l model lives in GrammarTools** (`Flex/`), beside the grammar oracle: both are test-only models of
+  PostgreSQL's generated code, and OracleRunner needs both.
+- **`SmokeChecks.UnionDoesNotBox`** (M0 step 3) takes the best of three measurements. It failed once in about
+  twenty full runs with an allocation that was not its own.
+
+### Open after M1
+
+- **For the user**: confirm M1 and give the go-ahead for M2; the throughput question above; the self-hosted runner
+  (still not registered, so the nightly workflow has never run).
+- **For M2**:
+  - Who owns the token array (the lexer copies it once today), and whether the lexer's truncation notices after
+    the first error are dropped or kept as recovery information (lexer.md §8.3).
+  - The text after U+0000 as trivia of the end token (lexer.md §1.3).
+  - Values of tokens that are too large (A-01): `Utf8Sink` cuts a value off at the size of an array.
+- **Unchanged from step 6**: the rule that reductions over no tokens do not count for a gate set is still Claude's
+  proposal; BenchmarkDotNet is a preview version; `exprLocation` changes with 19.1.
+- **Size**: 42.3 MB of the 50 MB cap (file sizes). Step 6 noted 42.5 MB, which was disk usage; by file sizes it
+  was 40.4 MB then.
+
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
   decision.

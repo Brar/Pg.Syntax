@@ -714,6 +714,16 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - Also: the lexer runs over any `KeywordTable`; the literal routines are generic over a sink (used later for the
     decoder and `SourceMap`); and a token oracle for PL/pgSQL's reserved-keyword list.
   - The M1 lexer benchmark records MB/s and B/token at exit, against the ≥ 300 MB/s estimate.
+  - **Status (2026-12-04): done**, to be confirmed by the user. The record is in `docs/design/lexer.md`, "M1
+    findings".
+    - Token streams equal PostgreSQL's on all 180,323 records; the vectors are confirmed; A-01 is confirmed at the
+      real size.
+    - The scan.l reference model exists and agrees with PostgreSQL on the corpus; fuzzing runs against it in every
+      test run and ran against PostgreSQL on 7.2 million inputs. It found one bug (`\UFFFFFFFF`).
+    - The lexer runs over any keyword list; the token oracle for PL/pgSQL's reserved keywords exists and agrees on
+      1.08 million inputs.
+    - Benchmark: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. **The 300 MB/s estimate is not
+      met**; more tuning is left for M2, when the tree decides who owns the token array.
 - **M2, vertical slice**:
   - **Spike first** (may start once M1 passes the lexer-spec vectors): a_expr/b_expr/c_expr, ParseParen and a minimal
     SELECT, with LR accounting, ordering keys and trigger policies.

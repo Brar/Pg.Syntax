@@ -3304,6 +3304,21 @@ The corpus was extracted and recorded, the documents' vectors were checked, and 
 
 **Not verified**: the nightly workflow and the Linux host of OracleRunner have never run.
 
+### M1 findings (2026-12-04)
+
+The lexer exists, so the oracle is used against it for the first time. Additions and one repair:
+
+- **`oracle.sh start` kept its own lock.** A server started through `start` inherited the lock's file descriptor and held the lock for as long as it ran; every later call then waited 300 seconds and failed. Until M1 every server had been started by a build, which takes another path. Fixed with `9>&-` on the `pg_ctl` call.
+- **`pgo_lex_pl`** (`oracle.sh lexpl`, `OracleClient.LexPlpgsqlAsync`, `parse --plpgsql`): the canonical dump of `core_yylex` over PL/pgSQL's reserved keywords, as pl_scanner.c initializes the scanner. The module includes the generated `pl_reserved_kwlist_d.h`, gives the keywords token codes of its own above gram.h's, and names them `K_WORD`. `pgo_lex_stream` takes the stream (core, base, PL) as a number.
+- **`fuzz lexer`**: the inputs of `LexerFuzzInputs` in batches of 50,000; the hashes of both streams are compared with the lexer's, the core stream also with the scan.l model's. `--record n` writes the first n inputs as `fuzz/lexer.pgo`; `--keywords plpgsql` runs the campaign over PL/pgSQL's keyword list instead. `fuzz/campaigns.json` has one line per committed campaign.
+- **`bench`**: `pgo_bench` over the natural corpus in one batch, and beside it the lexer's throughput on the same texts.
+- **`report`** lexes every record and counts those whose two token streams are PostgreSQL's: `agree.tokens` in `report-baseline.json`, per stratum. `known-diffs.tsv` is still empty.
+- **`grammar import`** also stores scan.l and pl_reserved_kwlist.h (`Data/REL_19/*.gz`), read from the pinned commit of the clone: the lexer's reference model works on them where no clone exists.
+- The corpus has 180,323 records (`fuzz/lexer.pgo` added); the grammar oracle agrees with bison's trace on all 179,124 stored ones.
+- A-01 was asked of PostgreSQL through `oracle.sh sql` with `pgo_parse_one` and `repeat()`: the inputs of 512 MiB are built inside the server, so they need no batch file.
+
+**Not verified**: as before, the nightly workflow and the Linux host of OracleRunner have never run. One CI run (the commit that added the fuzzing) failed and GitHub's API did not return its log; the next commit, which also made one allocation test independent of memory pressure, passed.
+
 ---
 
 Baseline rendered by `tools/planning/m0_step2.py render`; review items applied by hand.

@@ -30,19 +30,23 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   with the C# 15 smoke test, the kernel and generator skeletons, the oracle with OracleRunner and GrammarTools, and
   the recorded corpus with reporting and the CI tiers.
   - All M0 exit conditions are met: CI runs on GitHub (`ci.yml`, six jobs, green since 2026-12-04).
-- **M1 is in progress** (the lexer and the lookahead filter; `docs/design/lexer.md`; plan: M1; go-ahead on
-  2026-12-04).
-  - Done: the lexer, the filter, their diagnostics and the canonical token dump. **The M1 gate holds**: on all
-    180,323 records the core and the filtered token streams are PostgreSQL's (`LexerOracleTests`, one test per
-    golden file; `lexer.pgo` is compared as text, the rest by the `~lex` hashes).
-  - Also done: the literal limit (A-01), confirmed on PostgreSQL at the real size (lexer.md §5.2).
-  - Also done: the scan.l reference model (`GrammarTools/Flex`: flex's matching on the patterns of the real
-    scan.l, the actions translated from C; it reproduces PostgreSQL's core stream on the whole corpus), fuzzing
-    against it in every test run (`LexerFuzzTests`, 200,000 inputs; `PGSYNTAX_FUZZ_SEED`/`_COUNT` for more),
-    differential fuzzing against PostgreSQL (`OracleRunner fuzz lexer`: 5.2 million inputs without a difference),
-    and the linear-time and allocation tests (`LexerScalingTests`).
-  - Still to do in M1: the token agreement numbers in `report-baseline.json`, the throughput benchmark against
-    `pgo_bench`, and the token oracle for PL/pgSQL's keyword list.
+- **M1 is done** (the lexer and the lookahead filter; 2026-12-04), **to be confirmed by the user**. The record is
+  `docs/design/lexer.md`, "M1 findings"; the choices and what is open are in `docs/planning/decisions.md`, "M1" and
+  "Open after M1".
+  - **The gate holds**: on all 180,323 records the core and the filtered token streams are PostgreSQL's
+    (`LexerOracleTests`, one test per golden file; `lexer.pgo` as text, the rest by the `~lex` hashes).
+    `report-baseline.json` holds this as the ratchet (`agree.tokens`).
+  - The literal limit (A-01) is confirmed on PostgreSQL at the real size (lexer.md §5.2).
+  - The scan.l reference model (`GrammarTools/Flex`) reproduces PostgreSQL's core stream on the whole corpus.
+    Fuzzing runs against it in every test run (`LexerFuzzTests`, 200,000 inputs) and ran against PostgreSQL on
+    7.2 million inputs without a difference. It found one bug (`\UFFFFFFFF` in an escape string).
+  - The lexer runs over any keyword list. The token oracle for PL/pgSQL's 22 reserved keywords is `pgo_lex_pl`;
+    PostgreSQL, the lexer and the model agree on 1.08 million inputs.
+  - Linear time and no allocation per token are tested (`LexerScalingTests`).
+  - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
+    is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
+    array). Do not present this as accepted by the user.
+- **Next**: M2, the vertical slice (plan: M2; it begins with a spike). It starts only with the user's go-ahead.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -87,15 +91,19 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   `oracle`) and set the repository variables `PGO_PGREPO` (the path of a PostgreSQL clone on the runner) and
   `ORACLE_RUNNER` = `true`. Until then `nightly.yml` skips its job.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
-  steps 3 to 6 (P, open to change). "Open after step 6" there is the list to read before M1.
+  steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
+  - One CI run failed (the commit that added the fuzzing) and GitHub's API never returned its log (HTTP 502). The runs
+    after it are green. The likely cause, an allocation test that depended on memory pressure, was fixed in the
+    next commit; this is a guess.
   - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
     GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
 - Resume: the last session is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
-  2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It ended on 2026-12-03
-  after M0 step 6, with everything committed and the oracle servers stopped (any oracle command starts them again).
-  The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the gitignored
-  `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/`. The step 2
+  2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It did M0 step 6
+  (2026-12-03) and M1 (2026-12-04), and ended with everything committed and pushed and the oracle servers stopped
+  (any oracle command starts them again). The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the
+  gitignored `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/` (up
+  to step 6) and `artifacts/session-archive-2026-12-04/` (with M1). The step 2
   record is in `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
 
 ## Build and test
@@ -112,6 +120,7 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | Tests under tr-TR | `PGSYNTAX_TEST_CULTURE=tr-TR dotnet test` |
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
+| The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |
 | Formatting | `dotnet format --verify-no-changes` |
 | Packages | `dotnet pack -c Release -o artifacts/packages` |
 | Grammar-spec completeness | `python tools/planning/m0_step2.py check` (needs `refs/postgresql`) |
@@ -124,7 +133,7 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Task | Command |
 |---|---|
 | Build and self-test the oracle builds | `OracleRunner oracle build --variant all` (about 45 s each; `oracle`, `trace`, `capture`) |
-| Ask PostgreSQL about one input | `OracleRunner parse "SELECT 1 +" [--mode type\|expr\|assign1..3] [--lex] [--trace] [--tree]` |
+| Ask PostgreSQL about one input | `OracleRunner parse "SELECT 1 +" [--mode type\|expr\|assign1..3] [--lex] [--plpgsql] [--trace] [--tree]` |
 | Re-import the grammar into GrammarTools | `OracleRunner grammar import` (writes `tests/Pg.Syntax.GrammarTools/Data/REL_19`) |
 | Established facts / analysis reports | `OracleRunner grammar facts`, `OracleRunner grammar report` (to `artifacts/grammar`) |
 | Check the grammar oracle against PostgreSQL | `OracleRunner grammar validate`, `OracleRunner grammar suites` (about 75 s) |
@@ -135,6 +144,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Record the documents' vectors and compare | `OracleRunner vectors` (report: `artifacts/oracle/vectors-report.md`) |
 | Regenerate a suite | `OracleRunner generate coverage\|lrstates\|keywords\|depth\|actions\|mutants` (depth: 4 min) |
 | Fuzz the lexer against PostgreSQL | `OracleRunner fuzz lexer [--seed s] [--count n]` (5 million inputs: 2 min); `--record 10000` rewrites `fuzz/lexer.pgo` |
+| The same over PL/pgSQL's keywords | `OracleRunner fuzz lexer --keywords plpgsql [--count n]` (pl_scanner.c's use of the core lexer) |
+| PostgreSQL's throughput, for context | `dotnet run -c Release --project tools/OracleRunner -- bench` (`pgo_bench`: raw_parser on the natural corpus) |
 | Fuzz the lexer against the scan.l model | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LexerFuzzTests"` (no oracle; 1 min) |
 | Gate sets, trace data, rule coverage | `OracleRunner trace` (about 4 min; after any change of the corpus or the map) |
 | Corpus statistics and the ratchet | `OracleRunner report [--update-baseline]` (no oracle needed) |
@@ -166,6 +177,15 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
   `tests/Pg.Syntax.GrammarTools/Data/REL_19` are written by `grammar import`, `grammar tune`, `grammar milestones`
   and `trace`, never by hand; `coverage-manual.tsv`, `milestone-seeds.tsv`, `action-seeds.tsv` and
   `Data/pure-helpers.txt` are hand-written and reviewed.
+- **The lexer** (`src/Pg.Syntax/Lexing`) is checked three ways, and a change must pass all three: the corpus
+  (`LexerOracleTests`), the scan.l model on random inputs (`LexerFuzzTests`), and PostgreSQL itself
+  (`OracleRunner fuzz lexer`, which needs the oracle and is not part of `dotnet test`).
+  - The model (`GrammarTools/Flex/ScanLModel`) is a translation of scan.l's actions and must stay one: never
+    change it to match the lexer. If the two differ, ask PostgreSQL (`OracleRunner parse --lex`).
+  - `LexerFuzzInputs` has a `GeneratorVersion`: a change that gives other inputs for the same seed raises it, and
+    `fuzz/lexer.pgo` is recorded again (then `trace` and `report --update-baseline`).
+- A `\uXXXX` escape in a file written with the Write tool can arrive as the character itself (seen with U+2028,
+  U+00A0, U+FFFD). Check such files, or write them from a Python script.
 - The grammar oracle (GrammarTools) only screens and generates. Whatever it predicts, only the real oracle's
   answer is ever recorded or trusted; a difference between the two is a bug to find, on either side.
 - In the trace and in GrammarTools a rule number is bison's table index: gram.output's rule number plus 1.

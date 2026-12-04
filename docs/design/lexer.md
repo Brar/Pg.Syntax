@@ -1502,6 +1502,61 @@ The user answered the open questions of M0 step 2 ([`../planning/decisions.md`](
 - The canonical dump escapes the ASCII control characters only. U+0085, U+2028 and U+2029 pass through as they are, so a reader must split a dump at LF and nowhere else (LV-051 has U+2028 in an identifier).
 - The token ranges of PostgreSQL's core lexer are the basis of the token mutants (`fuzz/mutants.pgo`). The hashes of every mutant's token streams are recorded, so the mutants are inputs for the lexer gate as well.
 
+### M1 findings (2026-12-04)
+
+The lexer and the filter are written (`src/Pg.Syntax/Lexing`, all internal). This section says what holds, what was built differently from §9, and what was found.
+
+**The gate holds**
+- On all 180,323 records of the corpus the core and the filtered token stream are PostgreSQL's (`LexerOracleTests`: `lexer.pgo` as text, every other file by its `~lex` hashes). `OracleRunner report` counts this per stratum, and `report-baseline.json` holds it as the ratchet.
+- The three vectors PostgreSQL cannot receive (U+0000, lone surrogates) are tested without the oracle (`LexerTests`).
+- A-01 is confirmed on PostgreSQL at the real size (§5.2).
+
+**The reference model** (§10.2) is `tests/Pg.Syntax.GrammarTools/Flex`:
+- `FlexSpec` reads the definitions, start conditions and rules of the real scan.l (`Data/REL_19/scan.l.gz`, stored by `OracleRunner grammar import`). `FlexAutomaton` builds an automaton from the patterns and matches as flex does: the longest match, and on a tie the first rule. `ScanLModel` holds each rule's action, translated from C statement by statement, with flex's own mechanics (`yyless`, start conditions, the NUL after the current match that `scanner_yyerror` prints up to).
+- The model is tied to the file: it lists the 81 rules it translates and refuses a scan.l with other rules. After a pin move, a changed rule is a failed import, not a silent difference.
+- The model shares no code with the lexer, and it reproduces PostgreSQL's core stream on the whole corpus (`ScanLModelTests`). So a difference between the two is a finding, on one side or the other.
+- It models scan.l only. The filter (parser.c) has no second model; the vectors, the mutants and the differential fuzzing cover it.
+
+**Fuzzing**
+- `LexerFuzzInputs` builds inputs from fragments that meet scan.l's rules at their edges, in ten modes (escape strings, `U&` literals with escape clauses, numbers with `_`, `$` and `e`, operator runs, dollar signs, string continuations, words at the length limits, two kinds of random characters, and everything mixed).
+- Against the model, in every test run: 200,000 inputs (`LexerFuzzTests`; `PGSYNTAX_FUZZ_SEED` and `PGSYNTAX_FUZZ_COUNT` choose other campaigns). Lone surrogates are in, and the lexer treats one as the model treats U+FFFD, in positions, lengths and values (§1.4).
+- Against PostgreSQL (`OracleRunner fuzz lexer`): 7.2 million inputs with three seeds, both streams, without a difference. The first 10,000 inputs of the fixed seed are committed as `fuzz/lexer.pgo` (9,772 distinct).
+- **One bug was found, by the first run against the model**: `\UFFFFFFFF` in an escape string. Eight hexadecimal digits do not fit a signed 32-bit number; the value looked negative, so L-11 (`invalid Unicode escape value`) was missed, and decoding the value threw. No record of the corpus had such an escape. Fixed, with a regression test.
+
+**The token oracle for PL/pgSQL's keyword list** (§11)
+- pl_scanner.c runs the core lexer with PL/pgSQL's 22 reserved keywords in place of SQL's. The oracle module has `pgo_lex_pl` for exactly that (`OracleRunner parse --plpgsql`); keyword tokens are named `K_WORD`.
+- `OracleRunner fuzz lexer --keywords plpgsql` compares it with the lexer over a `KeywordTable` of the same words: the 76,600 texts of the natural corpus and one million generated inputs, without a difference. In the test run the model over that list stands in for PostgreSQL.
+- With this list `N'a'` is the identifier `n` and a string (§6.1), and `SELECT` is an identifier.
+- No PL/pgSQL token dumps are stored as golden files yet. That is for M10b, with the plug-in's own corpus.
+
+**Built differently from §9** (Claude's choices, P)
+- §9.1: `LexDiagnostic` says what its "at or near" text is with a `NearKind` (none, text, end of input, first byte) and carries the token's index and, for L-13 and F-06, the bytes. `LexedText.CursorPosition` holds the position map (pairs counted per block of 4,096 characters, built on first use); there is no separate `PgPositionMap` type.
+- §9.11: values are decoded into a pooled UTF-8 buffer (`Utf8Sink`), because PostgreSQL's limits and checks are in bytes. The routines are generic over a struct sink; `LimitSink` (A-01) is the second sink, and a test sink checks the source places they report.
+- §9.14: none of the listed C# 15 idioms is used yet. The extension members and the value union belong to the public API (M2).
+- §5.3: a malformed number is a `NumericLiteralToken` (an integer token would need a value). Within one string, only its first error is recorded; every token still has its own.
+- §8.3: the lexer records a truncation notice for every identifier, also after the first error. Dropping those PostgreSQL would not reach is left to the consumer of the diagnostics (M2); the canonical dump stops at the first error as PostgreSQL does.
+- §1.3: the text after a U+0000 is known by `VisibleLength`, with the library warning. Making it trivia of the end token is the tree's business (M2). Trivia in general are the gaps between tokens; the lexer stores none.
+- §11: the script-mode flag for psql variables is not built. It belongs to M9.
+
+**Stability**
+- Linear time: 40 adversarial inputs of a megabyte each (`LexerScalingTests`).
+- No allocation per token: lexing allocates the token array (16 bytes per token) and one object.
+- No exception for any input, also near the largest possible string: long texts reach the sinks in parts, so no byte count overflows.
+
+**Throughput** (plan: M1; the estimate was 300 MB/s or more)
+
+Measured on the natural corpus: 76,600 texts, 9.62 MB of UTF-8, 1,868,656 tokens, so 5.1 bytes per token. Machine: AMD Ryzen 9 5950X, Windows 11, .NET 11.0.0, x64. `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'`:
+
+| Benchmark | Mean | MB/s | Allocated bytes per token |
+|---|---|---|---|
+| Each text on its own, with the filter | 37.4 ms | 257 | 19.6 |
+| All texts as one script of 9.8 MB, with the filter | 48.2 ms | 200 | 20.9 |
+| The script, core lexer only | 39.6 ms | 243 | 19.3 |
+
+- **The estimate is not met**: 257 MB/s, which is 20 ns per token or 50 million tokens per second. The corpus is dense in tokens; throughput by bytes is higher on texts with long strings or comments.
+- A first tuning pass is in (one pass over a short word for its end, its case and its keyword hash; no call for one blank; a table for the filter): from 213 to 257 MB/s. More is possible, and is better decided at M2: the large script is slower because its token array of 30 MB is allocated and copied once more, and who owns that array is a question of the tree.
+- For context, `OracleRunner bench` (run with `-c Release`): PostgreSQL's `raw_parser` on the same texts does 75 MB/s (1,681 ns per text). That is its lexer, its parser and the raw tree together, in an optimized build with debug symbols, inside WSL on the same machine. It is not the same work.
+
 ---
 
 Baseline rendered by `tools/planning/m0_step2.py render`; review items applied by hand.
