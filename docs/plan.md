@@ -41,8 +41,9 @@ User decisions (U rows in the decision log):
     (dev-only). The docs may say it parses PostgreSQL SQL.
   - **PostgreSQL License**, with copyright held by the user.
   - **git + GitHub + GitHub Actions**: `git init` in M0 on branch `main`, with `refs/` ignored. The user creates the
-    GitHub repository. Per-push tiers run on GitHub-hosted Windows and Linux runners; the oracle, nightly and
-    throughput jobs run on a self-hosted runner (this machine).
+    GitHub repository. Per-push tiers run on GitHub-hosted Windows and Linux runners. The oracle tier and the
+    throughput gate are run by hand on this machine: there is no self-hosted runner and no nightly job (U,
+    2026-12-04; until then the plan had a self-hosted runner, U, 2026-10-02).
 - **Later phases**, in order:
   1. PL/pgSQL, as the first **procedural-language plugin**. The PL architecture is pluggable, so PL/Python, PL/Perl,
      PL/Tcl, PL/R and others can be added as separate assemblies.
@@ -481,7 +482,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 
 ### Script API (psql scripts)
 - **Splitting**: the exact psql-19 emulator (the `psqlscan.l` and `mainloop.c` rules) lives in the product's
-  `Scripting/`. It is gated against the capture build in M9, in the nightly oracle tier (U, 2026-11-05).
+  `Scripting/`. It is gated against the capture build in M9, in the oracle tier (U, 2026-11-05).
   - `;` ends a statement at paren and begin depth 0.
   - BEGIN/CASE/END are counted only at paren depth 0, after `CREATE [OR REPLACE] FUNCTION|PROCEDURE`.
   - COPY FROM STDIN data blocks, `\;`, the `\g` family, empty-line and BOM handling, and whole-line meta-commands
@@ -564,7 +565,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      U+0000 and surrogates.
    - Statistics are reported per stratum (natural, generated, fuzz), with skipped and known-diff counts.
    - Test aid: libpq `reportErrorPosition` is ported, so whole ERROR/LINE/caret blocks can be checked against regress
-     `.out` files. It runs in the nightly oracle tier, because those files live in `refs/` (U, 2026-11-05).
+     `.out` files. It runs in the oracle tier, because those files live in `refs/` (U, 2026-11-05).
 6. **Benchmarks, including allocations** (`benchmarks/Pg.Syntax.Benchmarks`, BenchmarkDotNet)
    - **Measurements**:
      - `MemoryDiagnoser`: allocated bytes per operation and Gen0/1/2 collections.
@@ -593,9 +594,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
    - **Results** are published in the README with the machine specification and a reproduction command. The v1
      results are also recorded as the **v2 baseline**.
    - Absolute targets are set from the M1 (lexer) and M2 measurements. Estimates: lex ≥ 300 MB/s; parse plus tree at
-     least 1× PostgreSQL raw_parser.
-7. **CI and test tiers** (GitHub Actions; the oracle, nightly and throughput jobs run on a self-hosted runner on this
-   machine):
+     least 1× PostgreSQL raw_parser. (M1 measured 257 MB/s for the lexer; the user accepted that for now, 2026-12-04.)
+7. **CI and test tiers** (GitHub Actions for every push; the oracle tier is run by hand on this machine, U,
+   2026-12-04):
    - **Every push**:
      - build and `dotnet test` (no WSL, no `refs/`) on Windows and Linux x64, plus one leg under the tr-TR culture;
      - the depth suite also on win-x86 and linux-arm64, because frame sizes differ;
@@ -603,7 +604,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      - `dotnet pack` with package validation.
    - **Before M9**: gates apply to the areas whose milestone is done. For all other records, `report-baseline.json`
      ratchets agreement.
-   - **Nightly or on demand** (a machine with the oracle): re-record and drift check, fuzz campaigns, the throughput
+   - **On demand, by hand** (this machine, which has the oracle): re-record and drift check, fuzz campaigns, the throughput
      gate, and the full benchmark suite. The checks that need `refs/` run here too: the M9 script gate and the
      `reportErrorPosition` comparison (U, 2026-11-05).
 
@@ -654,7 +655,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      - Bootstrap: the root files (`.editorconfig`, `LICENSE` (PostgreSQL License), `THIRD-PARTY-NOTICES.md`), the
        `Pg.Syntax.*` projects and the GitHub Actions workflows.
      - The user creates the GitHub repository and the remote, and registers the self-hosted runner.
-       (The repository exists since 2026-12-04: `https://github.com/Brar/Pg.Syntax`. The runner is still to come.)
+       (The repository exists since 2026-12-04: `https://github.com/Brar/Pg.Syntax`. The user dropped the runner on
+       the same day.)
      - The smoke test covers union, closed, `with()`, extension indexer and labeled break, compiled through the
        generator into a second assembly. It runs under JIT and NativeAOT, together with xunit.v3 and BenchmarkDotNet
        on net11.0.
@@ -701,7 +703,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
        - One of the 94 check sites (gram.y:19785) is dead code in PostgreSQL: no input can reach it.
        - `report` and the ratchet give denominators only; agreement is measured from M1 on. The comparing tests, the
          screening of fuzz campaigns, triage and `verify --out` need the lexer and the parser.
-       - The nightly workflow is written and has not run (no remote, no runner).
+       - The nightly workflow is written and has not run (no remote, no runner). (Removed on 2026-12-04, when the
+         user dropped the runner.)
        - Details: `docs/design/oracle.md`, "M0 step 6 findings", and `docs/planning/decisions.md`, "M0 step 6".
   - **Exit**:
     - the smoke tests pass, or a fallback is chosen;
@@ -724,7 +727,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - The lexer runs over any keyword list; the token oracle for PL/pgSQL's reserved keywords exists and agrees on
       1.4 million inputs.
     - Benchmark: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. **The 300 MB/s estimate is not
-      met**; more tuning is left for M2, when the tree decides who owns the token array.
+      met**; more tuning is left for M2, when the tree decides who owns the token array. The user accepted this for
+      now (2026-12-04).
 - **M2, vertical slice**:
   - **Spike first** (may start once M1 passes the lexer-spec vectors): a_expr/b_expr/c_expr, ParseParen and a minimal
     SELECT, with LR accounting, ordering keys and trigger policies.
@@ -831,14 +835,14 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | No library recursion over trees; `EquivalenceMode`; package major tied to PG major, with closed categories frozen per major | P/R (v2 design + reviews) |
 | M2 spike first (expressions, parens, minimal SELECT) with a stop-and-ask exit; capture build as the M0 corpus source | R (final review) |
 | PostgreSQL License; copyright held by the user | U |
-| `git init` in M0 (branch `main`, `refs/` ignored); GitHub + GitHub Actions; self-hosted runner for oracle, nightly and perf | U |
+| `git init` in M0 (branch `main`, `refs/` ignored); GitHub + GitHub Actions; no self-hosted runner: the oracle tier and the throughput gate are run by hand (2026-12-04; a runner was planned from 2026-10-02 until then) | U |
 | Neutral name **Pg.Syntax** (packages `Pg.Syntax`, `.Abstractions`, `.PlPgSql`; trademark policy) | U |
 | Cancellation throws `OperationCanceledException`, the only exception that may escape | U |
 | First step: persist the plan and all planning knowledge in the repository and commit it, before any implementation | U |
 | Huge inputs: a 512 MiB literal fails as in PostgreSQL; queries of 1 GiB or more are outside the input domain | U |
 | "No exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions | U |
 | PL non-goals: no code execution, I/O or live-catalog access by default; no semantic analysis beyond validators; no provider sandboxing | U |
-| Oracle: pg_dump only; fuzz mutants committed in full, campaigns as seeds; checks that need `refs/` run nightly | U |
+| Oracle: pg_dump only; fuzz mutants committed in full, campaigns as seeds; checks that need `refs/` run in the oracle tier | U |
 | Diagnostic severities stay Error/Warning/Notice | U |
 | Whether the PL conformance kit ships for third-party authors: decided at M10b | U (deferral) |
 

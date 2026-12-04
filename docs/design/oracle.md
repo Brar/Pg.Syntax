@@ -2770,14 +2770,14 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 ### 7.4 CI tiers (plan, Verification 7)
 
 - **Every push** (GitHub-hosted runners): build and `dotnet test` without WSL or `refs/`, from the committed files only.
-- **Nightly or on demand** (the self-hosted runner, which has the oracle): re-recording (`verify`) and the drift check (`drift`), the fuzz campaigns, the throughput gate and the full benchmark suite with the `pgo_bench` baseline. The checks that need `refs/` run here too: the `SqlScript` gate (from M9, section 4.7a) and `verify --out` (section 5.3), as the user decided on 2026-11-05.
+- **On demand, by hand** (this machine, which has the oracle; the user dropped the self-hosted runner and the nightly job on 2026-12-04): re-recording (`verify`) and the drift check (`drift`), the fuzz campaigns, the throughput gate and the full benchmark suite with the `pgo_bench` baseline. The checks that need `refs/` run here too: the `SqlScript` gate (from M9, section 4.7a) and `verify --out` (section 5.3), as the user decided on 2026-11-05.
 
 **As built** (M0 step 6).
 - `OracleRunner report` exists as far as M0 can measure: records, outcomes, parse modes and gate sets per stratum and source, and the rules of gram.y each stratum reduces (the natural corpus 2,474 of 3,476; with the generated suites 3,458). It writes `artifacts/oracle/report/summary.md` and `summary.json`.
 - `report-baseline.json` holds the denominators per stratum and gate set and agreement 0. `report` fails when the baseline is not of this corpus or when agreement falls; `--update-baseline` rewrites it and never lowers agreement. A test keeps it in step with the corpus.
 - `known-diffs.tsv` exists and is empty; a test checks its form.
 - Triage, clustering and `trend.csv` need mismatches, so they come with M1 and M2.
-- `.github/workflows/nightly.yml` is the oracle tier: drift check, oracle builds, `verify --sample`, `grammar validate`, `report`. It has not run: the repository has no remote and no runner yet. The runner finds the PostgreSQL clone through `PGO_PGREPO`.
+- `.github/workflows/nightly.yml` is the oracle tier: drift check, oracle builds, `verify --sample`, `grammar validate`, `report`. It has not run: the repository has no remote and no runner yet. The runner finds the PostgreSQL clone through `PGO_PGREPO`. **Removed on 2026-12-04**, when the user dropped the runner; its steps are the oracle tier that CLAUDE.md lists, run by hand.
 - The per-push tier needs nothing new: `dotnet test` reads the committed files.
 
 ---
@@ -3317,7 +3317,7 @@ The lexer exists, so the oracle is used against it for the first time. Additions
 - The corpus has 180,323 records (`fuzz/lexer.pgo` added); the grammar oracle agrees with bison's trace on all 179,124 stored ones.
 - A-01 was asked of PostgreSQL through `oracle.sh sql` with `pgo_parse_one` and `repeat()`: the inputs of 512 MiB are built inside the server, so they need no batch file.
 
-**Not verified**: as before, the nightly workflow and the Linux host of OracleRunner have never run.
+**Not verified**: the Linux host of OracleRunner has never run. The nightly workflow never ran either; it is removed, because the user dropped the self-hosted runner on 2026-12-04.
 
 **CI during M1**: two runs failed, both on the Windows leg and both in `LexerScalingTests`. One was the test's fault (it counted the pool's working buffer when memory was short), the other the lexer's (quadratic time on operator characters between comments; lexer.md, "M1 findings"). `gh run view` answered HTTP 502 for these runs; the job's log is also reachable as `gh api repos/Brar/Pg.Syntax/commits/<sha>/check-runs` and then `gh api --allow-escape-sequences repos/Brar/Pg.Syntax/actions/jobs/<id>/logs`.
 

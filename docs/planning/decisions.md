@@ -29,7 +29,7 @@ matters.
 | Benchmarks that report allocations as well as speed | U | 2026-10-02 |
 | Clear boundaries and documentation if two tree APIs ever exist (now part of the v2 document) | U | 2026-10-02 |
 | PostgreSQL License, with copyright held by the user | U | 2026-10-02 |
-| `git init` (branch `main`, `refs/` ignored); GitHub + GitHub Actions; self-hosted runner for oracle, nightly and perf jobs | U | 2026-10-02 |
+| `git init` (branch `main`, `refs/` ignored); GitHub + GitHub Actions; self-hosted runner for oracle, nightly and perf jobs (the runner was dropped on 2026-12-04, see "2026-12-04, after M1") | U | 2026-10-02 |
 | Neutral name **Pg.Syntax** (packages `Pg.Syntax`, `Pg.Syntax.Abstractions`, `Pg.Syntax.PlPgSql`); PostgreSQL's trademark policy requires approval for names using the mark | U | 2026-10-02 |
 | First implementation step: persist the plan and all planning knowledge in the repository and commit it | U | 2026-10-02 |
 | Pause for a computer restart after that step (the .NET SDK was installed just before the session) | U | 2026-10-02 |
@@ -354,7 +354,7 @@ All of these are Claude's (P) and open to change.
 - **Throughput below the estimate.** The plan estimates 300 MB/s or more for the lexer; the natural corpus gives
   257 MB/s after a first tuning pass (lexer.md, "M1 findings"). The estimate is no gate. Claude stopped tuning
   there: the remaining cost of large inputs is the allocation and the copy of the token array, which M2's tree
-  design decides. **The user may want it otherwise.**
+  design decides. The user accepted this for now on 2026-12-04 ("Ok").
 - **No golden files for PL/pgSQL token dumps.** The token oracle for PL/pgSQL's keyword list is the oracle
   function `pgo_lex_pl`, the differential command, and the model over that list in the test run. Storing such
   dumps would add a field to the `.pgo` format; that is left to M10b.
@@ -369,8 +369,7 @@ All of these are Claude's (P) and open to change.
 
 ### Open after M1
 
-- **For the user**: confirm M1 and give the go-ahead for M2; the throughput question above; the self-hosted runner
-  (still not registered, so the nightly workflow has never run).
+- **For the user**: confirm M1 and give the go-ahead for M2 (asked on 2026-12-04: "not today").
 - **For M2**:
   - Who owns the token array (the lexer copies it once today), and whether the lexer's truncation notices after
     the first error are dropped or kept as recovery information (lexer.md §8.3).
@@ -380,6 +379,21 @@ All of these are Claude's (P) and open to change.
   proposal; BenchmarkDotNet is a preview version; `exprLocation` changes with 19.1.
 - **Size**: 42.3 MB of the 50 MB cap (file sizes). Step 6 noted 42.5 MB, which was disk usage; by file sizes it
   was 40.4 MB then.
+
+## 2026-12-04, after M1: the user's answers
+
+| Question or event | Answer |
+|---|---|
+| "Routinely document bugs found on the way in a .gitignored folder (they might be CVEs) with an individual document per bug" | Done: `bugs/`, outside git, with its own rules, template and index. CLAUDE.md has the routine. |
+| Claude: some passages of committed files could be removed only by rewriting the pushed history, "so I left it alone" | **"Do that."** The passages were reworded in every commit and the history was force-pushed; every commit id changed again. The repository before that is in the gitignored `artifacts/git-backup-2026-12-04-before-history-rewrite`. |
+| Should Claude look up or report what `bugs/` records about other software? | **No.** |
+| Is 257 MB/s acceptable for now, or more tuning before M2? | **"Ok."** |
+| The self-hosted runner: register it, or drop it and keep the oracle checks manual? | **Drop.** The runner had come into the plan as one clause of the option chosen for "How should version control, hosting and CI be set up?" (2026-10-02) and was never discussed on its own. `nightly.yml` is removed; the oracle tier is run by hand. |
+| May M2 begin? | **"not today."** |
+
+What follows from the runner decision (P): the oracle tier is a list of commands in CLAUDE.md, to be run after work
+on the lexer, the parser, the corpus or `tools/oracle` and before a milestone is reported done. Nothing checks
+upstream drift on its own any more; `OracleRunner drift` has to be run.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

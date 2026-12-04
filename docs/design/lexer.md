@@ -1554,7 +1554,7 @@ Measured on the natural corpus: 76,600 texts, 9.62 MB of UTF-8, 1,868,656 tokens
 | All texts as one script of 9.8 MB, with the filter | 48.2 ms | 200 | 20.9 |
 | The script, core lexer only | 39.6 ms | 243 | 19.3 |
 
-- **The estimate is not met**: 257 MB/s, which is 20 ns per token or 50 million tokens per second. The corpus is dense in tokens; throughput by bytes is higher on texts with long strings or comments.
+- **The estimate is not met**: 257 MB/s, which is 20 ns per token or 50 million tokens per second. The user accepted this for now (2026-12-04). The corpus is dense in tokens; throughput by bytes is higher on texts with long strings or comments.
 - A first tuning pass is in (one pass over a short word for its end, its case and its keyword hash; no call for one blank; a table for the filter): from 213 to 257 MB/s. More is possible, and is better decided at M2: the large script is slower because its token array of 30 MB is allocated and copied once more, and who owns that array is a question of the tree.
 - For context, `OracleRunner bench` (run with `-c Release`): PostgreSQL's `raw_parser` on the same texts does 75 MB/s (1,681 ns per text). That is its lexer, its parser and the raw tree together, in an optimized build with debug symbols, inside WSL on the same machine. It is not the same work.
 

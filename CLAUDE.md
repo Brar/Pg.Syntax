@@ -46,8 +46,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     quadratic case there (operator characters between comments), which is fixed.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
-    array). Do not present this as accepted by the user.
-- **Next**: M2, the vertical slice (plan: M2; it begins with a spike). It starts only with the user's go-ahead.
+    array). The user accepted this for now (2026-12-04).
+- **Next**: M2, the vertical slice (plan: M2; it begins with a spike). It starts only with the user's go-ahead
+  (asked on 2026-12-04: "not today").
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -88,9 +89,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - It uses SHA-256 object names, so the local history was converted on that day: every commit id changed. The old
     SHA-1 repository is in the gitignored `artifacts/git-sha1-backup-2026-12-04`.
   - `ci.yml` runs on every push to `main`.
-- **For the user to do** (plan, M0 step 3): register the self-hosted runner (labels `self-hosted`, `windows`,
-  `oracle`) and set the repository variables `PGO_PGREPO` (the path of a PostgreSQL clone on the runner) and
-  `ORACLE_RUNNER` = `true`. Until then `nightly.yml` skips its job.
+  - The history was rewritten a second time on 2026-12-04, at the user's request: some passages were reworded in
+    every commit, and the result was force-pushed. Every commit id changed again. The repository before that is in
+    the gitignored `artifacts/git-backup-2026-12-04-before-history-rewrite`.
+- **The oracle tier is run by hand** (user, 2026-12-04: no self-hosted runner, no nightly workflow). After work on
+  the lexer, the parser, the corpus or `tools/oracle`, and before a milestone is reported done, run on this machine:
+  `OracleRunner drift`, `OracleRunner verify --sample 20000` (or `--all`), `OracleRunner grammar validate`,
+  `OracleRunner fuzz lexer --count 2000000`, `OracleRunner report`, and stop the servers afterwards.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
   - Two CI runs failed during M1, both in `LexerScalingTests` on the Windows leg: a test that depended on memory
