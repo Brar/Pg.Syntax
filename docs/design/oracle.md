@@ -3317,7 +3317,9 @@ The lexer exists, so the oracle is used against it for the first time. Additions
 - The corpus has 180,323 records (`fuzz/lexer.pgo` added); the grammar oracle agrees with bison's trace on all 179,124 stored ones.
 - A-01 was asked of PostgreSQL through `oracle.sh sql` with `pgo_parse_one` and `repeat()`: the inputs of 512 MiB are built inside the server, so they need no batch file.
 
-**Not verified**: as before, the nightly workflow and the Linux host of OracleRunner have never run. One CI run (the commit that added the fuzzing) failed and GitHub's API did not return its log; the next commit, which also made one allocation test independent of memory pressure, passed.
+**Not verified**: as before, the nightly workflow and the Linux host of OracleRunner have never run.
+
+**CI during M1**: two runs failed, both on the Windows leg and both in `LexerScalingTests`. One was the test's fault (it counted the pool's working buffer when memory was short), the other the lexer's (quadratic time on operator characters between comments; lexer.md, "M1 findings"). `gh run view` answered HTTP 502 for these runs; the job's log is also reachable as `gh api repos/Brar/Pg.Syntax/commits/<sha>/check-runs` and then `gh api --allow-escape-sequences repos/Brar/Pg.Syntax/actions/jobs/<id>/logs`.
 
 ---
 

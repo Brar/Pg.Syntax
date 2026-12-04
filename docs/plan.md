@@ -719,9 +719,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - Token streams equal PostgreSQL's on all 180,323 records; the vectors are confirmed; A-01 is confirmed at the
       real size.
     - The scan.l reference model exists and agrees with PostgreSQL on the corpus; fuzzing runs against it in every
-      test run and ran against PostgreSQL on 7.2 million inputs. It found one bug (`\UFFFFFFFF`).
+      test run and ran against PostgreSQL on 10.2 million inputs. It found one bug (`\UFFFFFFFF`); the linear-time
+      test found another on CI (quadratic time on operator characters between comments).
     - The lexer runs over any keyword list; the token oracle for PL/pgSQL's reserved keywords exists and agrees on
-      1.08 million inputs.
+      1.4 million inputs.
     - Benchmark: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. **The 300 MB/s estimate is not
       met**; more tuning is left for M2, when the tree decides who owns the token array.
 - **M2, vertical slice**:

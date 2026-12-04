@@ -1520,12 +1520,12 @@ The lexer and the filter are written (`src/Pg.Syntax/Lexing`, all internal). Thi
 **Fuzzing**
 - `LexerFuzzInputs` builds inputs from fragments that meet scan.l's rules at their edges, in ten modes (escape strings, `U&` literals with escape clauses, numbers with `_`, `$` and `e`, operator runs, dollar signs, string continuations, words at the length limits, two kinds of random characters, and everything mixed).
 - Against the model, in every test run: 200,000 inputs (`LexerFuzzTests`; `PGSYNTAX_FUZZ_SEED` and `PGSYNTAX_FUZZ_COUNT` choose other campaigns). Lone surrogates are in, and the lexer treats one as the model treats U+FFFD, in positions, lengths and values (§1.4).
-- Against PostgreSQL (`OracleRunner fuzz lexer`): 7.2 million inputs with three seeds, both streams, without a difference. The first 10,000 inputs of the fixed seed are committed as `fuzz/lexer.pgo` (9,772 distinct).
+- Against PostgreSQL (`OracleRunner fuzz lexer`): 10.2 million inputs with four seeds, both streams, without a difference. The first 10,000 inputs of the fixed seed are committed as `fuzz/lexer.pgo` (9,772 distinct).
 - **One bug was found, by the first run against the model**: `\UFFFFFFFF` in an escape string. Eight hexadecimal digits do not fit a signed 32-bit number; the value looked negative, so L-11 (`invalid Unicode escape value`) was missed, and decoding the value threw. No record of the corpus had such an escape. Fixed, with a regression test.
 
 **The token oracle for PL/pgSQL's keyword list** (§11)
 - pl_scanner.c runs the core lexer with PL/pgSQL's 22 reserved keywords in place of SQL's. The oracle module has `pgo_lex_pl` for exactly that (`OracleRunner parse --plpgsql`); keyword tokens are named `K_WORD`.
-- `OracleRunner fuzz lexer --keywords plpgsql` compares it with the lexer over a `KeywordTable` of the same words: the 76,600 texts of the natural corpus and one million generated inputs, without a difference. In the test run the model over that list stands in for PostgreSQL.
+- `OracleRunner fuzz lexer --keywords plpgsql` compares it with the lexer over a `KeywordTable` of the same words: the 76,600 texts of the natural corpus and 1.3 million generated inputs, without a difference. In the test run the model over that list stands in for PostgreSQL.
 - With this list `N'a'` is the identifier `n` and a string (§6.1), and `SELECT` is an identifier.
 - No PL/pgSQL token dumps are stored as golden files yet. That is for M10b, with the plug-in's own corpus.
 
@@ -1539,7 +1539,8 @@ The lexer and the filter are written (`src/Pg.Syntax/Lexing`, all internal). Thi
 - §11: the script-mode flag for psql variables is not built. It belongs to M9.
 
 **Stability**
-- Linear time: 40 adversarial inputs of a megabyte each (`LexerScalingTests`).
+- Linear time: 43 adversarial inputs of four megabytes each (`LexerScalingTests`).
+- **A second bug was found here, by CI's slower machine**: the lexer was quadratic on operator characters between comments (`+/**/+/**/…`, or `*/*` repeated). It looked for the end of the run of operator characters before it cut the run at a comment start, and after each comment it looked again, to the end of the text. The tokens were right, so neither the corpus nor the fuzzing could see it; the test had inputs of one megabyte and a limit of ten seconds, which a fast machine met in three. Now the search stops at the cut, and the test uses four megabytes, on which the old code needs 35 seconds and linear code some tens of milliseconds.
 - No allocation per token: lexing allocates the token array (16 bytes per token) and one object.
 - No exception for any input, also near the largest possible string: long texts reach the sinks in parts, so no byte count overflows.
 

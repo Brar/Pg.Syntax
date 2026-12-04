@@ -9,8 +9,12 @@ namespace Pg.Syntax.Tests.Lexing;
 /// </summary>
 public class LexerScalingTests
 {
-    /// <summary>The size of each input in characters. Quadratic work on it would be 10^12 steps.</summary>
-    private const int Size = 1 << 20;
+    /// <summary>
+    /// The size of each input in characters. Linear work on it takes some tens of milliseconds. Quadratic work
+    /// takes minutes even where each step is a vectorized scan: a megabyte was too small to tell (the first
+    /// version of this test let such a case pass in 3 seconds on a fast machine).
+    /// </summary>
+    private const int Size = 1 << 22;
 
     private static string Repeat(string unit, string prefix = "", string suffix = "") =>
         prefix + string.Concat(Enumerable.Repeat(unit, Size / unit.Length)) + suffix;
@@ -28,6 +32,9 @@ public class LexerScalingTests
         ["nested comment starts"] = () => Repeat("/*"),
         ["nested comments"] = () => Repeat("/*", suffix: Repeat("*/")),
         ["stars and slashes in a comment"] = () => Repeat("*/*", prefix: "/* /*"),
+        ["operators between comments, all of operator characters"] = () => Repeat("+/**/"),
+        ["operators before line comments"] = () => Repeat("<--\n"),
+        ["stars before comments"] = () => Repeat("*/*x*/"),
         ["line comments"] = () => Repeat("--\n"),
         ["dollar signs"] = () => Repeat("$"),
         ["other delimiters in a dollar-quoted string"] = () => Repeat("$a$b", prefix: "$q$", suffix: "$q$"),
@@ -83,9 +90,9 @@ public class LexerScalingTests
         _ = lexed.CursorPosition(lexed.VisibleLength);
         watch.Stop();
 
-        // A megabyte takes a few milliseconds. The limit is far above that, for slow and busy machines, and far
-        // below what quadratic work would need.
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{name}: {watch.Elapsed.TotalSeconds:F1} s for {text.Length} characters, {lexed.Tokens.Length} tokens");
+        // Four megabytes take some tens of milliseconds. The limit is far above that, for slow and busy machines,
+        // and far below what quadratic work would need.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), $"{name}: {watch.Elapsed.TotalSeconds:F1} s for {text.Length} characters, {lexed.Tokens.Length} tokens");
     }
 
     [Fact]

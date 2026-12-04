@@ -39,10 +39,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - The literal limit (A-01) is confirmed on PostgreSQL at the real size (lexer.md §5.2).
   - The scan.l reference model (`GrammarTools/Flex`) reproduces PostgreSQL's core stream on the whole corpus.
     Fuzzing runs against it in every test run (`LexerFuzzTests`, 200,000 inputs) and ran against PostgreSQL on
-    7.2 million inputs without a difference. It found one bug (`\UFFFFFFFF` in an escape string).
+    10.2 million inputs without a difference. It found one bug (`\UFFFFFFFF` in an escape string).
   - The lexer runs over any keyword list. The token oracle for PL/pgSQL's 22 reserved keywords is `pgo_lex_pl`;
-    PostgreSQL, the lexer and the model agree on 1.08 million inputs.
-  - Linear time and no allocation per token are tested (`LexerScalingTests`).
+    PostgreSQL, the lexer and the model agree on 1.4 million inputs.
+  - Linear time and no allocation per token are tested (`LexerScalingTests`). CI's slower machine found a
+    quadratic case there (operator characters between comments), which is fixed.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
     array). Do not present this as accepted by the user.
@@ -92,9 +93,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   `ORACLE_RUNNER` = `true`. Until then `nightly.yml` skips its job.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
-  - One CI run failed (the commit that added the fuzzing) and GitHub's API never returned its log (HTTP 502). The runs
-    after it are green. The likely cause, an allocation test that depended on memory pressure, was fixed in the
-    next commit; this is a guess.
+  - Two CI runs failed during M1, both in `LexerScalingTests` on the Windows leg: a test that depended on memory
+    pressure, and a real quadratic case in the lexer. Both are fixed.
+  - If `gh run view` answers HTTP 502 for a failed run, read the job's log through
+    `gh api repos/Brar/Pg.Syntax/commits/<sha>/check-runs` and
+    `gh api --allow-escape-sequences repos/Brar/Pg.Syntax/actions/jobs/<id>/logs`.
   - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
     GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.

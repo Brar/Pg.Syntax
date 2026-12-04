@@ -363,6 +363,10 @@ All of these are Claude's (P) and open to change.
 - **`SmokeChecks.UnionDoesNotBox`** (M0 step 3) takes the best of three measurements. It failed once in about
   twenty full runs with an allocation that was not its own.
 
+- **A time limit is a weak test of linear time.** `LexerScalingTests` first used inputs of one megabyte and a limit
+  of ten seconds; a quadratic case with vectorized steps passed it locally and failed only on CI. It now uses four
+  megabytes and eight seconds. A count of operations would be a stronger test than a clock; none exists yet.
+
 ### Open after M1
 
 - **For the user**: confirm M1 and give the go-ahead for M2; the throughput question above; the self-hosted runner

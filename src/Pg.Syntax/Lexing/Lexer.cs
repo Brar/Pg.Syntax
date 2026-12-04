@@ -334,18 +334,22 @@ internal ref partial struct Lexer<TKeywords>
     private void ScanOperatorRun(int start)
     {
         ReadOnlySpan<char> s = _s;
-        int rest = s[start..].IndexOfAnyExcept(CharClasses.OperatorChars);
-        int runEnd = rest < 0 ? s.Length : start + rest;
 
-        // A comment can only start at offset 1 or later here: at offset 0 it was skipped as trivia.
-        int cut = runEnd;
-        for (int j = start + 1; j + 1 < runEnd; j++)
+        // The operator ends where the run ends, or before a comment start inside the run. A comment can only
+        // start at offset 1 or later here: at offset 0 it was skipped as trivia. The search must stop at the
+        // cut: after a comment the run may go on, and looking for its end from every cut again would be
+        // quadratic.
+        int cut = start + 1;
+        while (cut < s.Length)
         {
-            if ((s[j] == '/' && s[j + 1] == '*') || (s[j] == '-' && s[j + 1] == '-'))
+            char c = s[cut];
+            if (CharClasses.Of(c) != CharClass.Operator
+                || (cut + 1 < s.Length && ((c == '/' && s[cut + 1] == '*') || (c == '-' && s[cut + 1] == '-'))))
             {
-                cut = j;
                 break;
             }
+
+            cut++;
         }
 
         // Facts about [start, cut), which hold for every operator cut from it: the last character that blocks
