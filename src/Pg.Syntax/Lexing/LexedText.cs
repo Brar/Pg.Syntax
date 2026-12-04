@@ -73,14 +73,16 @@ internal sealed class LexedText
     /// <summary>
     /// Lexes a text over any keyword list. The filter belongs to SQL; another language reads the core tokens.
     /// </summary>
-    public static LexedText Lex<TKeywords>(string text, TKeywords keywords, BackslashQuoteMode backslashQuote, bool filter)
+    /// <param name="literalLimit">The bytes at which a literal is too large; tests lower it.</param>
+    public static LexedText Lex<TKeywords>(
+        string text, TKeywords keywords, BackslashQuoteMode backslashQuote, bool filter, int literalLimit = Lexer<SqlKeywords>.LiteralByteLimit)
         where TKeywords : struct, IKeywordLookup
     {
         ArgumentNullException.ThrowIfNull(text);
         int nul = text.IndexOf('\0', StringComparison.Ordinal);
         int visibleLength = nul < 0 ? text.Length : nul;
         ReadOnlySpan<char> visible = text.AsSpan(0, visibleLength);
-        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) = new Lexer<TKeywords>(visible, keywords, backslashQuote).Run();
+        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) = new Lexer<TKeywords>(visible, keywords, backslashQuote, literalLimit).Run();
         int maxDepth = filter ? TokenFilter.Run(visible, tokens, ref diagnostics) : 0;
 
         // Warnings of this library, which PostgreSQL does not have. They sort after everything PostgreSQL says.

@@ -21,19 +21,28 @@ internal ref partial struct Lexer<TKeywords>
     /// <summary>NAMEDATALEN: identifiers keep at most 63 bytes, and an operator of 64 characters is an error.</summary>
     internal const int NameDataLength = 64;
 
+    /// <summary>
+    /// The number of bytes at which a literal fails in PostgreSQL (A-01): scan.l's literal buffer doubles, and the
+    /// size after 2^29 is more than PostgreSQL allocates in one piece.
+    /// </summary>
+    internal const int LiteralByteLimit = 1 << 29;
+
     private readonly ReadOnlySpan<char> _s;     // the text PostgreSQL sees: up to the first U+0000
     private readonly BackslashQuoteMode _backslashQuote;
     private readonly TKeywords _keywords;
+    private readonly int _literalLimit;
+    private int _literalErrorOffset;            // where the first escape error of the string being read starts
     private int _p;
     private TokenData[] _tokens;
     private int _count;
     private List<LexDiagnostic>? _diagnostics;
 
-    public Lexer(ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote)
+    public Lexer(ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit)
     {
         _s = visibleText;
         _keywords = keywords;
         _backslashQuote = backslashQuote;
+        _literalLimit = literalLimit;
         _tokens = ArrayPool<TokenData>.Shared.Rent((visibleText.Length / 5) + 16);
     }
 
@@ -421,8 +430,9 @@ internal ref partial struct Lexer<TKeywords>
 
         TokenFlags flags = word.ContainsAnyInRange('A', 'Z') ? TokenFlags.NeedsDowncase : TokenFlags.None;
 
-        // downcase_truncate_identifier: 64 bytes or more are cut, with a NOTICE. A UTF-16 unit is at most 3 bytes.
-        if (word.Length * 3 >= NameDataLength && Encoding.UTF8.GetByteCount(word) >= NameDataLength)
+        // downcase_truncate_identifier: 64 bytes or more are cut, with a NOTICE. A UTF-16 unit is at least one
+        // byte and at most three.
+        if (word.Length >= NameDataLength || (word.Length * 3 >= NameDataLength && Encoding.UTF8.GetByteCount(word) >= NameDataLength))
         {
             Report(LexDiagnosticCode.IdentifierTruncated, -1);     // N-01
             flags |= TokenFlags.Truncated;
@@ -446,7 +456,11 @@ internal ref partial struct Lexer<TKeywords>
             int rest = s[i..].IndexOf('"');
             if (rest < 0)
             {
-                ReportNear(LexDiagnosticCode.UnterminatedIdentifier, start, s.Length - start);     // L-06
+                if (!ReportLiteralTooLarge(start, s.Length - start, unicode ? LiteralShape.UnicodeIdentifier : LiteralShape.Identifier))
+                {
+                    ReportNear(LexDiagnosticCode.UnterminatedIdentifier, start, s.Length - start);     // L-06
+                }
+
                 Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, s.Length - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
                 _p = s.Length;
                 return;
@@ -471,7 +485,11 @@ internal ref partial struct Lexer<TKeywords>
             ReportNear(LexDiagnosticCode.ZeroLengthIdentifier, start, length);
             flags |= TokenFlags.HasLexError;
         }
-        else if (!unicode && (length - 2) * 3 >= NameDataLength && QuotedIdentifierByteCount(s[bodyStart..i]) >= NameDataLength)
+        else if (ReportLiteralTooLarge(start, length, unicode ? LiteralShape.UnicodeIdentifier : LiteralShape.Identifier))
+        {
+            flags |= TokenFlags.HasLexError;
+        }
+        else if (!unicode && HasNameDataLength(s[bodyStart..i]))
         {
             Report(LexDiagnosticCode.IdentifierTruncated, -1);     // N-01
             flags |= TokenFlags.Truncated;
@@ -479,6 +497,13 @@ internal ref partial struct Lexer<TKeywords>
 
         Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, length, flags);
     }
+
+    /// <summary>
+    /// Whether the value of a quoted identifier has 64 bytes or more. Each UTF-16 unit of the body is at most three
+    /// bytes of the value, and two units are at least one (a doubled quote).
+    /// </summary>
+    private static bool HasNameDataLength(ReadOnlySpan<char> body) =>
+        body.Length >= 2 * NameDataLength || (body.Length * 3 >= NameDataLength && QuotedIdentifierByteCount(body) >= NameDataLength);
 
     /// <summary>The UTF-8 length of a quoted identifier's value: its body with each doubled quote counted once.</summary>
     private static int QuotedIdentifierByteCount(ReadOnlySpan<char> body)
@@ -572,7 +597,11 @@ internal ref partial struct Lexer<TKeywords>
             int rest = s[i..].IndexOf('$');
             if (rest < 0)
             {
-                ReportNear(LexDiagnosticCode.UnterminatedDollarString, start, s.Length - start);       // L-05
+                if (!ReportLiteralTooLarge(start, s.Length - start, LiteralShape.Dollar))
+                {
+                    ReportNear(LexDiagnosticCode.UnterminatedDollarString, start, s.Length - start);       // L-05
+                }
+
                 Add(SyntaxKind.StringLiteralToken, start, s.Length - start, TokenFlags.Unterminated | TokenFlags.HasLexError);
                 _p = s.Length;
                 return;
@@ -593,7 +622,7 @@ internal ref partial struct Lexer<TKeywords>
                 if (tagEnd + 1 - i == openerLength && s.Slice(i, openerLength).SequenceEqual(opener))
                 {
                     int end = tagEnd + 1;
-                    Add(SyntaxKind.StringLiteralToken, start, end - start);
+                    Add(SyntaxKind.StringLiteralToken, start, end - start, ReportLiteralTooLarge(start, end - start, LiteralShape.Dollar) ? TokenFlags.HasLexError : TokenFlags.None);
                     _p = end;
                     return;
                 }

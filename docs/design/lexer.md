@@ -433,7 +433,13 @@ The remaining ASCII chars and the `$` fallbacks become `OtherCharacterToken`. Th
 | P-02 | `memory exhausted` (Bison stack beyond YYMAXDEPTH=10000) | 42601 | current yylloc | token text | |
 | A-01 | `invalid memory alloc request size 1073741824` | XX000 | none | — | |
 
-A-01 (decided by the user, 2026-11-05) reproduces PostgreSQL's literal-buffer limit. scan.l's `addlit` and `addlitchar` grow the buffer to the next power of two that holds the literal plus its NUL, so once a literal's buffered bytes would reach 2^29 = 536,870,912, the next size (2^30) exceeds `MaxAllocSize` and `repalloc` raises A-01. Buffered bytes are the UTF-8 bytes appended to `literalbuf`: E'' escapes already decoded, doubled quotes collapsed, across all continuation segments. The error is an `elog` at that literal, without a cursor position; M0 step 6 confirms the message, SQLSTATE and timing on the oracle.
+A-01 (decided by the user, 2026-11-05) reproduces PostgreSQL's literal-buffer limit. scan.l's `addlit` and `addlitchar` grow the buffer to the next power of two that holds the literal plus its NUL, so once a literal's buffered bytes would reach 2^29 = 536,870,912, the next size (2^30) exceeds `MaxAllocSize` and `repalloc` raises A-01. Buffered bytes are the UTF-8 bytes appended to `literalbuf`: E'' escapes already decoded, doubled quotes collapsed, across all continuation segments. The error is an `elog` at that literal, without a cursor position.
+
+Confirmed on PostgreSQL 19.0 on 2026-12-04 (M1), with 27 inputs of 512 MiB each; they are too large for the golden files, so `LiteralLimitTests` runs the same inputs with a lowered limit and one at the real size:
+- A literal of 2^29 - 1 bytes passes and one of 2^29 fails, for plain, escape, bit, hexadecimal and dollar-quoted strings and for quoted identifiers (`U&` forms included).
+- The bytes are those of the value: a doubled quote is one, an escape is what it stands for (`\x41` one, a surrogate pair of two escapes four), U+20AC is three, and the segments of a continued string count together. A bit or hexadecimal string has its leading `b` or `x` in the buffer, so its text may have 2^29 - 2 characters.
+- Timing: the error is raised when the piece that reaches the limit is added, so it comes before `unterminated quoted string` and before the byte check of an escape string (L-13), which both happen at the end. Against an escape error (L-08 to L-12) whichever is met first wins; an escape with an error adds nothing to the buffer, so it never reaches the limit itself.
+- A syntax error before the literal comes first, as with every lexer error (§8).
 
 N-01 and N-02 have severity Notice and never count as the first error. They are reported only if PostgreSQL would reach them (§8.3).
 

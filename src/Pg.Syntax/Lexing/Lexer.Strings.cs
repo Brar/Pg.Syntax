@@ -21,6 +21,22 @@ internal enum QuoteKind : byte
     Hex,
 }
 
+/// <summary>
+/// The forms of literal whose value PostgreSQL collects in its literal buffer. The strings have the values of
+/// <see cref="QuoteKind"/>.
+/// </summary>
+internal enum LiteralShape : byte
+{
+    PlainString = QuoteKind.Plain,
+    EscapeString = QuoteKind.Escape,
+    UnicodeString = QuoteKind.Unicode,
+    BitString = QuoteKind.Bit,
+    HexString = QuoteKind.Hex,
+    Identifier,
+    UnicodeIdentifier,
+    Dollar,
+}
+
 /// <summary>What the lexer and the value decoder share about quoted literals.</summary>
 internal static class QuoteScanning
 {
@@ -142,6 +158,8 @@ internal ref partial struct Lexer<TKeywords>
         ReadOnlySpan<char> s = _s;
         TokenFlags flags = TokenFlags.None;
         bool hadError = false;
+        int diagnosticsBefore = _diagnostics?.Count ?? 0;
+        _literalErrorOffset = int.MaxValue;
         int i = start + QuoteScanning.OpenerLength(kind);
         while (true)
         {
@@ -154,7 +172,9 @@ internal ref partial struct Lexer<TKeywords>
             if (close < 0)
             {
                 // L-02, L-03, L-04: from the token's start to the end of the text. In an escape string an error
-                // of the last escape may already stand for this token; PostgreSQL would have stopped there.
+                // of the last escape may already stand for this token; PostgreSQL would have stopped there. It
+                // also stops before the end if the literal is too large.
+                hadError |= ReportLiteralTooLarge(start, s.Length - start, (LiteralShape)kind, diagnosticsBefore);
                 if (!hadError)
                 {
                     ReportNear(
@@ -184,6 +204,7 @@ internal ref partial struct Lexer<TKeywords>
             // The string ends here. Only now does PostgreSQL check the bytes of an escape string, so an
             // unterminated one never fails that check.
             int length = close + 1 - start;
+            hadError |= ReportLiteralTooLarge(start, length, (LiteralShape)kind, diagnosticsBefore);
             if ((flags & TokenFlags.SawNonAsciiEscape) != 0 && !hadError)
             {
                 long invalid = LiteralDecoder.FindInvalidUtf8(s.Slice(start, length));
@@ -261,6 +282,8 @@ internal ref partial struct Lexer<TKeywords>
             }
 
             // A backslash.
+            int backslash = i;
+            bool hadErrorBefore = hadError;
             flags |= TokenFlags.HasEscapes;
             if (i + 1 >= s.Length)
             {
@@ -272,6 +295,11 @@ internal ref partial struct Lexer<TKeywords>
             {
                 case 'u' or 'U':
                     i = ScanUnicodeEscape(i, ref hadError);
+                    if (hadError && !hadErrorBefore)
+                    {
+                        _literalErrorOffset = backslash;
+                    }
+
                     if (i < 0)
                     {
                         return -1;
@@ -309,6 +337,7 @@ internal ref partial struct Lexer<TKeywords>
                         // L-12: no "at or near", and the position stays at the token's start.
                         Report(LexDiagnosticCode.UnsafeBackslashQuote, tokenStart);
                         hadError = true;
+                        _literalErrorOffset = backslash;
                     }
 
                     i += 2;
@@ -393,6 +422,60 @@ internal ref partial struct Lexer<TKeywords>
         // outside ASCII PostgreSQL prints only the first byte.
         ReportOnce(ref hadError, LexDiagnosticCode.InvalidSurrogatePair, end, s[end] >= 0x80 ? NearKind.FirstByte : NearKind.Text, end, 1);
         return end;
+    }
+
+    /// <summary>
+    /// A-01 (lexer.md §5.2): PostgreSQL fails as soon as the bytes it has collected for a literal reach
+    /// <see cref="LiteralByteLimit"/>. The bytes are those of the value: escapes decoded, doubled quotes
+    /// collapsed, over all segments, and a bit or hexadecimal string with its leading letter.
+    /// </summary>
+    /// <param name="diagnosticsBefore">
+    /// For a string: the number of diagnostics before this token. The token may have one already, the first error
+    /// of an escape. That error stands if PostgreSQL meets it first; otherwise this one replaces it.
+    /// </param>
+    /// <returns>Whether the literal is too large and PostgreSQL stops for that reason.</returns>
+    private bool ReportLiteralTooLarge(int start, int length, LiteralShape shape, int diagnosticsBefore = -1)
+    {
+        // A UTF-16 unit has at most 3 bytes; a bit string has one byte more than its text.
+        if ((length + 1L) * 3 < _literalLimit)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> token = _s.Slice(start, length);
+        var sink = new LimitSink(_literalLimit);
+        switch (shape)
+        {
+            case LiteralShape.Identifier or LiteralShape.UnicodeIdentifier:
+                LiteralDecoder.DecodeQuotedIdentifier(token, shape == LiteralShape.UnicodeIdentifier, ref sink);
+                break;
+            case LiteralShape.Dollar:
+                ReadOnlySpan<char> body = LiteralDecoder.DollarBody(token);
+                if (body.Length > 0)
+                {
+                    sink.Text(body, 0);
+                }
+
+                break;
+            default:
+                LiteralDecoder.DecodeQuoted(token, (QuoteKind)shape, ref sink);
+                break;
+        }
+
+        // Up to the first error the bytes are exactly PostgreSQL's. An escape with an error adds nothing before
+        // PostgreSQL raises that error, so on a tie the escape's error comes first.
+        if (sink.CrossingOffset < 0 || (diagnosticsBefore >= 0 && start + (long)sink.CrossingOffset >= _literalErrorOffset))
+        {
+            return false;
+        }
+
+        if (diagnosticsBefore >= 0 && _diagnostics is not null && _diagnostics.Count > diagnosticsBefore)
+        {
+            _diagnostics.RemoveRange(diagnosticsBefore, _diagnostics.Count - diagnosticsBefore);
+        }
+
+        Report(LexDiagnosticCode.LiteralTooLarge, -1);
+        return true;
     }
 
     /// <summary>Records the first error of a token only: PostgreSQL stops there, and the rest is recovery.</summary>

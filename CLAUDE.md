@@ -35,7 +35,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Done: the lexer, the filter, their diagnostics and the canonical token dump. **The M1 gate holds**: on all
     170,551 records the core and the filtered token streams are PostgreSQL's (`LexerOracleTests`, one test per
     golden file; `lexer.pgo` is compared as text, the rest by the `~lex` hashes).
-  - Still to do in M1: the A-01 literal limit, the scan.l reference model with in-process and differential
+  - Also done: the literal limit (A-01), confirmed on PostgreSQL at the real size (lexer.md §5.2).
+  - Still to do in M1: the scan.l reference model with in-process and differential
     fuzzing, the linear-time and allocation tests, the token agreement numbers in `report-baseline.json`, the
     throughput benchmark against `pgo_bench`, and the token oracle for PL/pgSQL's keyword list.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).

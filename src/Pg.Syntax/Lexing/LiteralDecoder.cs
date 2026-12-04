@@ -21,7 +21,21 @@ internal interface ILiteralSink
     void Byte(byte value, int sourceOffset, int sourceLength);
 }
 
-/// <summary>Collects a value as the UTF-8 bytes PostgreSQL has in its literal buffer.</summary>
+/// <summary>How the sinks take a long text: in parts, so that no byte count can overflow an <see cref="int"/>.</summary>
+internal static class TextParts
+{
+    /// <summary>The most characters of a part: about one million, at most three million bytes.</summary>
+    public const int MaxLength = 1 << 20;
+
+    /// <summary>The length of the first part of a text. A part never ends between the halves of a surrogate pair.</summary>
+    public static int Next(ReadOnlySpan<char> text) =>
+        text.Length <= MaxLength ? text.Length : char.IsHighSurrogate(text[MaxLength - 1]) ? MaxLength - 1 : MaxLength;
+}
+
+/// <summary>
+/// Collects a value as the UTF-8 bytes PostgreSQL has in its literal buffer. A value that no array can hold is cut
+/// off and <see cref="Overflowed"/> is set; PostgreSQL fails long before that size (A-01).
+/// </summary>
 internal struct Utf8Sink : ILiteralSink, IDisposable
 {
     private byte[] _buffer;
@@ -35,23 +49,43 @@ internal struct Utf8Sink : ILiteralSink, IDisposable
 
     public readonly ReadOnlySpan<byte> Bytes => _buffer.AsSpan(0, _length);
 
+    /// <summary>Whether the value was cut off because it has more bytes than an array can hold.</summary>
+    public bool Overflowed { get; private set; }
+
     public void Text(ReadOnlySpan<char> text, int sourceOffset)
     {
-        // A lone surrogate becomes U+FFFD (lexer.md §1.4).
-        Span<byte> target = Reserve(Encoding.UTF8.GetMaxByteCount(text.Length));
-        _length += Encoding.UTF8.GetBytes(text, target);
+        while (!text.IsEmpty)
+        {
+            // A lone surrogate becomes U+FFFD (lexer.md §1.4).
+            ReadOnlySpan<char> part = text[..TextParts.Next(text)];
+            Span<byte> target = Reserve(Encoding.UTF8.GetByteCount(part));
+            if (Overflowed)
+            {
+                return;
+            }
+
+            _length += Encoding.UTF8.GetBytes(part, target);
+            text = text[part.Length..];
+        }
     }
 
     public void CodePoint(int codePoint, int sourceOffset, int sourceLength)
     {
         Span<byte> target = Reserve(4);
-        _length += new Rune(codePoint).EncodeToUtf8(target);
+        if (!Overflowed)
+        {
+            _length += new Rune(codePoint).EncodeToUtf8(target);
+        }
     }
 
     public void Byte(byte value, int sourceOffset, int sourceLength)
     {
-        Reserve(1)[0] = value;
-        _length++;
+        Span<byte> target = Reserve(1);
+        if (!Overflowed)
+        {
+            target[0] = value;
+            _length++;
+        }
     }
 
     public void Dispose()
@@ -62,9 +96,16 @@ internal struct Utf8Sink : ILiteralSink, IDisposable
 
     private Span<byte> Reserve(int count)
     {
-        if (_length + count > _buffer.Length)
+        long needed = (long)_length + count;
+        if (Overflowed || needed > Array.MaxLength)
         {
-            byte[] larger = ArrayPool<byte>.Shared.Rent(Math.Max(_buffer.Length * 2, _length + count));
+            Overflowed = true;
+            return default;
+        }
+
+        if (needed > _buffer.Length)
+        {
+            byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(Math.Max(_buffer.Length * 2L, needed), Array.MaxLength));
             _buffer.AsSpan(0, _length).CopyTo(larger);
             ArrayPool<byte>.Shared.Return(_buffer);
             _buffer = larger;
@@ -74,16 +115,40 @@ internal struct Utf8Sink : ILiteralSink, IDisposable
     }
 }
 
-/// <summary>Counts the bytes of a value without building it.</summary>
-internal struct ByteCountSink : ILiteralSink
+/// <summary>
+/// Counts the bytes of a value without building it, and notes the piece with which they reach a limit: the place
+/// where PostgreSQL's literal buffer can no longer grow (lexer.md §5.2, A-01).
+/// </summary>
+internal struct LimitSink(long limit) : ILiteralSink
 {
-    public long Count;
+    private long _count;
 
-    public void Text(ReadOnlySpan<char> text, int sourceOffset) => Count += Encoding.UTF8.GetByteCount(text);
+    /// <summary>The offset in the token of the piece that reaches the limit, or -1.</summary>
+    public int CrossingOffset { get; private set; } = -1;
 
-    public void CodePoint(int codePoint, int sourceOffset, int sourceLength) => Count += new Rune(codePoint).Utf8SequenceLength;
+    public void Text(ReadOnlySpan<char> text, int sourceOffset)
+    {
+        // PostgreSQL adds such a text in one piece, so the piece's start is where it fails.
+        while (!text.IsEmpty && CrossingOffset < 0)
+        {
+            ReadOnlySpan<char> part = text[..TextParts.Next(text)];
+            Count(Encoding.UTF8.GetByteCount(part), sourceOffset);
+            text = text[part.Length..];
+        }
+    }
 
-    public void Byte(byte value, int sourceOffset, int sourceLength) => Count++;
+    public void CodePoint(int codePoint, int sourceOffset, int sourceLength) => Count(new Rune(codePoint).Utf8SequenceLength, sourceOffset);
+
+    public void Byte(byte value, int sourceOffset, int sourceLength) => Count(1, sourceOffset);
+
+    private void Count(int bytes, int sourceOffset)
+    {
+        _count += bytes;
+        if (_count >= limit && CrossingOffset < 0)
+        {
+            CrossingOffset = sourceOffset;
+        }
+    }
 }
 
 /// <summary>

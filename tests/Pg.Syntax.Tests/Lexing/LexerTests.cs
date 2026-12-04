@@ -259,3 +259,75 @@ public class LexerTests
         Assert.Equal(-1, table.Lookup(""));
     }
 }
+
+/// <summary>The literal routines hand each piece of a value to a sink together with its place in the source.</summary>
+public class LiteralSinkTests
+{
+    /// <summary>Records the pieces: what a source map is built from later.</summary>
+    private readonly struct RecordingSink(List<(string Value, int Offset, int Length, bool IsSource)> pieces) : ILiteralSink
+    {
+        public void Text(ReadOnlySpan<char> text, int sourceOffset) => pieces.Add((text.ToString(), sourceOffset, text.Length, true));
+
+        public void CodePoint(int codePoint, int sourceOffset, int sourceLength) => pieces.Add((char.ConvertFromUtf32(codePoint), sourceOffset, sourceLength, false));
+
+        public void Byte(byte value, int sourceOffset, int sourceLength) => pieces.Add((((char)value).ToString(), sourceOffset, sourceLength, false));
+    }
+
+    [Theory]
+    [InlineData("'plain'", "plain")]
+    [InlineData("'it''s'", "it|'|s")]
+    [InlineData("'a' -- c\n  'b'", "a|b")]
+    [InlineData(@"E'a\tb\x41\101\u00e9\ud83d\ude00\q\''", "a|\t|b|A|A|é|😀|q|'")]
+    [InlineData("B'0101'", "b|0101")]
+    [InlineData("x'1F'", "x|1F")]
+    [InlineData(@"U&'d\0061''t'", @"d\0061|'|t")]
+    [InlineData("$tag$ body $x$ $tag$", " body $x$ ")]
+    [InlineData("$$$$", "")]
+    public void A_string_reaches_the_sink_piece_by_piece(string token, string expectedPieces)
+    {
+        var pieces = new List<(string Value, int Offset, int Length, bool IsSource)>();
+        var sink = new RecordingSink(pieces);
+        switch (token[0])
+        {
+            case 'B':
+                LiteralDecoder.DecodeQuoted(token, QuoteKind.Bit, ref sink);
+                break;
+            case 'x':
+                LiteralDecoder.DecodeQuoted(token, QuoteKind.Hex, ref sink);
+                break;
+            case 'U':
+                TokenValues.DecodeUnicodeLiteral(token, isIdentifier: false, ref sink);
+                break;
+            default:
+                TokenValues.DecodeString(token, ref sink);
+                break;
+        }
+
+        Assert.Equal(expectedPieces, string.Join('|', pieces.Select(static piece => piece.Value)));
+
+        // The places are inside the token, in order, and never overlap; a piece of text is its source.
+        int end = 0;
+        foreach ((string value, int offset, int length, bool isSource) in pieces)
+        {
+            Assert.True(offset >= end && offset + length <= token.Length, $"piece '{value}' at {offset}+{length}");
+            Assert.True(!isSource || token.Substring(offset, length) == value, $"piece '{value}' at {offset}+{length}");
+            end = offset + length;
+        }
+
+        // And the value is the one the lexer gives the token.
+        LexedText lexed = LexedText.Lex(token);
+        Assert.Equal(string.Concat(pieces.Select(static piece => piece.Value)), lexed.CoreValueOf(0));
+    }
+
+    [Theory]
+    [InlineData("\"a\"\"b\"", false, "a|\"|b")]
+    [InlineData(@"U&""a\0062""", true, @"a\0062")]
+    public void A_quoted_identifier_reaches_the_sink_piece_by_piece(string token, bool unicode, string expectedPieces)
+    {
+        var pieces = new List<(string Value, int Offset, int Length, bool IsSource)>();
+        var sink = new RecordingSink(pieces);
+        LiteralDecoder.DecodeQuotedIdentifier(token, unicode, ref sink);
+        Assert.Equal(expectedPieces, string.Join('|', pieces.Select(static piece => piece.Value)));
+        Assert.All(pieces, piece => Assert.True(piece.Offset >= (unicode ? 3 : 1) && piece.Offset + piece.Length < token.Length));
+    }
+}

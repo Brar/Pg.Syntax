@@ -186,7 +186,11 @@ internal static class TokenValues
             return value;
         }
 
-        byte[] bytes = Encoding.UTF8.GetBytes(value);
-        return Encoding.UTF8.GetString(bytes, 0, LiteralDecoder.ClipLength(bytes, Lexer<SqlKeywords>.NameDataLength - 1));
+        // 63 bytes are at most 63 UTF-16 units, so the first 64 units decide. If the 64th is the first half of a
+        // pair it reads as three bytes here, and it lies beyond the cut either way.
+        const int Limit = Lexer<SqlKeywords>.NameDataLength;
+        Span<byte> bytes = stackalloc byte[Limit * 3];
+        int count = Encoding.UTF8.GetBytes(value.AsSpan(0, Math.Min(value.Length, Limit)), bytes);
+        return Encoding.UTF8.GetString(bytes[..LiteralDecoder.ClipLength(bytes[..count], Limit - 1)]);
     }
 }
