@@ -19,6 +19,23 @@ public enum BackslashQuoteSetting
     Off,
 }
 
+/// <summary>A keyword list for the lexer other than SQL's, with the name of each keyword's token in a dump.</summary>
+public sealed class LexerKeywordList
+{
+    /// <param name="keywords">The keywords in lower case, each with the name of its token.</param>
+    public LexerKeywordList(IEnumerable<KeyValuePair<string, string>> keywords)
+    {
+        ArgumentNullException.ThrowIfNull(keywords);
+        KeyValuePair<string, string>[] list = [.. keywords];
+        Table = KeywordTable.Create([.. list.Select(static keyword => keyword.Key)]);
+        TokenNames = [.. list.Select(static keyword => keyword.Value)];
+    }
+
+    internal KeywordTable Table { get; }
+
+    internal string[] TokenNames { get; }
+}
+
 /// <summary>
 /// The token streams of this library's lexer in the canonical text form of the test oracle
 /// (docs/design/oracle.md §5.2), so that they can be compared with PostgreSQL's, character for character:
@@ -45,6 +62,17 @@ public static class CanonicalLexerDump
     public static string Filtered(string text, BackslashQuoteSetting backslashQuote = BackslashQuoteSetting.SafeEncoding) =>
         Write(Lex(text, backslashQuote), filtered: true);
 
+    /// <summary>
+    /// The stream of the core lexer over another keyword list, as a procedural language runs it: no filter, and a
+    /// keyword's token is named as the list names it.
+    /// </summary>
+    public static string Core(string text, LexerKeywordList keywords, BackslashQuoteSetting backslashQuote = BackslashQuoteSetting.SafeEncoding)
+    {
+        ArgumentNullException.ThrowIfNull(keywords);
+        LexedText lexed = LexedText.Lex(text, new TableKeywords(keywords.Table), Mode(backslashQuote), filter: false);
+        return Write(lexed, filtered: false, keywords.TokenNames);
+    }
+
     /// <summary>Both streams of one text, lexed once.</summary>
     public static (string Core, string Filtered) Both(string text, BackslashQuoteSetting backslashQuote = BackslashQuoteSetting.SafeEncoding)
     {
@@ -55,14 +83,16 @@ public static class CanonicalLexerDump
     /// <summary>The hash the golden files keep of a dump: the first 16 hexadecimal digits of the SHA-256 of its UTF-8 bytes.</summary>
     public static string Hash(string dump) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(dump)))[..16];
 
-    private static LexedText Lex(string text, BackslashQuoteSetting backslashQuote) => LexedText.Lex(text, backslashQuote switch
+    private static LexedText Lex(string text, BackslashQuoteSetting backslashQuote) => LexedText.Lex(text, Mode(backslashQuote));
+
+    private static BackslashQuoteMode Mode(BackslashQuoteSetting backslashQuote) => backslashQuote switch
     {
         BackslashQuoteSetting.On => BackslashQuoteMode.On,
         BackslashQuoteSetting.Off => BackslashQuoteMode.Off,
         _ => BackslashQuoteMode.SafeEncoding,
-    });
+    };
 
-    private static string Write(LexedText lexed, bool filtered)
+    private static string Write(LexedText lexed, bool filtered, string[]? listTokens = null)
     {
         var dump = new StringBuilder();
         ReadOnlySpan<TokenData> tokens = lexed.Tokens;
@@ -113,7 +143,15 @@ public static class CanonicalLexerDump
                 end = tokens[k + 2].End;
             }
 
-            AppendName(dump, lexed.Text, token, filtered);
+            if (listTokens is not null && (int)token.Kind - TableKeywords.FirstKind is >= 0 and int listIndex && listIndex < listTokens.Length)
+            {
+                dump.Append(listTokens[listIndex]);
+            }
+            else
+            {
+                AppendName(dump, lexed.Text, token, filtered);
+            }
+
             dump.Append(' ').Append(positions.At(token.Start).ToString(CultureInfo.InvariantCulture))
                 .Append(' ').Append(positions.At(end).ToString(CultureInfo.InvariantCulture));
             if (token.Kind is SyntaxKind.IntegerLiteralToken or SyntaxKind.ParameterToken)

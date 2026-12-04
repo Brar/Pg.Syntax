@@ -249,9 +249,18 @@ public static class SmokeChecks
         SmokeNodeOrToken node = root;
         LanguageNodeOrToken kernelToken = ((LanguageSyntaxTree)root.SyntaxTree).FindToken(0);
         _ = CountTokens(token, node, kernelToken, 10);            // warm up
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        int count = CountTokens(token, node, kernelToken, 10_000);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Boxing would allocate in every run. The runtime itself may allocate on this thread once in a while (seen
+        // once in many runs while the code was being recompiled), so the best of three runs counts.
+        int count = 0;
+        long allocated = long.MaxValue;
+        for (int run = 0; run < 3 && allocated != 0; run++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            count = CountTokens(token, node, kernelToken, 10_000);
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
         return count == 20_000 && allocated == 0 ? null : $"count={count}, allocated {allocated} bytes";
 
         static int CountTokens(SmokeNodeOrToken token, SmokeNodeOrToken node, LanguageNodeOrToken kernelToken, int iterations)

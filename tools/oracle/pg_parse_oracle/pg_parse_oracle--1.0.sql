@@ -21,6 +21,12 @@ CREATE FUNCTION pgo_lex(batch bytea, with_values bool DEFAULT true,
     OUT id int, OUT mode int, OUT core text, OUT base text)
 RETURNS SETOF record AS 'MODULE_PATHNAME', 'pgo_lex' LANGUAGE C STRICT VOLATILE;
 
+-- The core lexer over PL/pgSQL's reserved keywords (pl_scanner.c): keyword tokens are named K_<WORD>.
+CREATE FUNCTION pgo_lex_pl(batch bytea, with_values bool DEFAULT true,
+    backslash_quote text DEFAULT 'safe_encoding',
+    OUT id int, OUT mode int, OUT core text)
+RETURNS SETOF record AS 'MODULE_PATHNAME', 'pgo_lex_pl' LANGUAGE C STRICT VOLATILE;
+
 CREATE FUNCTION pgo_bench(batch bytea, npasses int DEFAULT 10,
     backslash_quote text DEFAULT 'safe_encoding',
     OUT records int, OUT bytes bigint, OUT passes int, OUT errors bigint,
@@ -42,4 +48,5 @@ RETURNS SETOF record LANGUAGE sql AS $$
    WHERE m IS NOT NULL $$;
 
 REVOKE ALL ON FUNCTION pgo_parse(bytea,int,text,bool), pgo_parse_one(text,int,int,text,bool),
-                       pgo_lex(bytea,bool,text), pgo_bench(bytea,int,text), pgo_lex_rows(bytea) FROM PUBLIC;
+                       pgo_lex(bytea,bool,text), pgo_lex_pl(bytea,bool,text), pgo_bench(bytea,int,text),
+                       pgo_lex_rows(bytea) FROM PUBLIC;

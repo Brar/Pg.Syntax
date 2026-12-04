@@ -3,6 +3,7 @@
 #   oracle.sh info                                                    -> server_version|module version
 #   oracle.sh parse BATCH.pgob [TREE_FORMAT 0|1|2] [BACKSLASH_QUOTE]  -> COPY text on stdout
 #   oracle.sh lex   BATCH.pgob [hash|full] [BACKSLASH_QUOTE]          -> COPY text on stdout
+#   oracle.sh lexpl BATCH.pgob [hash|full] [BACKSLASH_QUOTE]          -> the core lexer over PL/pgSQL's reserved keywords
 #   oracle.sh trace BATCH.pgob [BACKSLASH_QUOTE] [full|end]           -> COPY text on stdout (PGO_VARIANT=trace);
 #                                                                        end: only the tail of each trace (its Z line)
 #   oracle.sh bench BATCH.pgob [PASSES] [BACKSLASH_QUOTE]             -> one COPY text row
@@ -53,6 +54,11 @@ COPY (SELECT id, mode, left(encode(sha256(convert_to(core, 'UTF8')), 'hex'), 16)
         FROM pgo_lex(pg_read_binary_file(:'batch'), true, :'bq')) TO STDOUT;
 SQL
     fi ;;
+  lexpl)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v what="${2:-hash}" -v bq="${3:-safe_encoding}"
+COPY (SELECT id, mode, CASE WHEN :'what' = 'full' THEN core ELSE left(encode(sha256(convert_to(core, 'UTF8')), 'hex'), 16) END
+        FROM pgo_lex_pl(pg_read_binary_file(:'batch'), true, :'bq')) TO STDOUT;
+SQL
+    ;;
   trace)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v bq="${2:-safe_encoding}" -v what="${3:-full}"
 COPY (SELECT id, mode, ok, sqlstate, cursorpos, internalpos, message,
              CASE WHEN :'what' = 'end' THEN right(trace, 64) ELSE trace END
@@ -76,5 +82,5 @@ SQL
   capture-export)
     [[ $PGO_VARIANT == capture && -f $BASE/capture/SUITES ]] || { echo "no finished capture (run capture.sh)" >&2; exit 4; }
     tar -C "$BASE/capture" -cf - . ;;
-  *) echo "usage: oracle.sh start|stop|status|stamp|info|parse|lex|trace|bench|sql|artifact|crashlog|capture-export" >&2; exit 64 ;;
+  *) echo "usage: oracle.sh start|stop|status|stamp|info|parse|lex|lexpl|trace|bench|sql|artifact|crashlog|capture-export" >&2; exit 64 ;;
 esac

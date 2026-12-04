@@ -33,7 +33,10 @@ extern void pgo_append_escaped(StringInfo out, const char *s);
 extern void pgo_append_event(StringInfo out, const char *level, int sqlerrcode,
 							 int cursorpos, const char *message);
 /* pgo_lex.c */
-extern void pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out);
+#define PGO_STREAM_CORE 0		/* core_yylex() with SQL's keywords */
+#define PGO_STREAM_BASE 1		/* base_yylex(): the stream the SQL parser reads */
+#define PGO_STREAM_PL	2		/* core_yylex() with PL/pgSQL's reserved keywords, as pl_scanner.c runs it */
+extern void pgo_lex_stream(const PgoRecord *r, int stream, bool with_values, StringInfo out);
 extern int	pgo_token_count(void);
 extern void pgo_token_at(int i, int *code, const char **name);
 /* pgo_trace.c: canonical trace (section 1.6); pgo_trace_begin raises an error unless this is the trace build */

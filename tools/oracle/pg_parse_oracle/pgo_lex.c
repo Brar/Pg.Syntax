@@ -1,9 +1,21 @@
 #include "postgres.h"
 
 #include "common/keywords.h"
+#include "common/kwlookup.h"
 #include "gramparse.h"			/* base_yy_extra_type, base_yylex(), gram.h token codes */
 #include "parser/scanner.h"
 #include "pgo.h"
+
+/*
+ * PL/pgSQL's reserved keywords: the list pl_scanner.c hands to scanner_init().
+ * The generated header defines it as static data (src/pl/plpgsql/src).  Its
+ * tokens get codes of our own, above every token of gram.h, and are dumped as
+ * K_<WORD>, the names pl_reserved_kwlist.h gives them.
+ */
+#include "pl_reserved_kwlist_d.h"
+
+#define PGO_PL_TOKEN_BASE 20000
+static uint16 pgo_pl_tokens[RESERVEDPLKEYWORDS_NUM_KEYWORDS];
 
 typedef struct PgoToken { int code; const char *name; } PgoToken;
 
@@ -24,6 +36,13 @@ pgo_token_name(int tok, char *buf, size_t buflen)
 
 	if (tok == 0)
 		return "$end";
+	if (tok >= PGO_PL_TOKEN_BASE && tok < PGO_PL_TOKEN_BASE + RESERVEDPLKEYWORDS_NUM_KEYWORDS)
+	{
+		snprintf(buf, buflen, "K_%s", GetScanKeyword(tok - PGO_PL_TOKEN_BASE, &ReservedPLKeywords));
+		for (char *p = buf + 2; *p; p++)
+			*p = pg_toupper((unsigned char) *p);
+		return buf;
+	}
 	if (tok > 0 && tok < 256)		/* {self}/{other}/dolqfailed single-char tokens */
 	{
 		if (tok > 0x20 && tok < 0x7f && tok != '\'' && tok != '\\')
@@ -87,7 +106,7 @@ pgo_append_token(StringInfo out, PgoPosMap *map, int tok, int loc, int len,
  * The caller sets backslash_quote (scanner_init copies it).
  */
 void
-pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
+pgo_lex_stream(const PgoRecord *r, int stream, bool with_values, StringInfo out)
 {
 	MemoryContext cxt = CurrentMemoryContext;
 	PgoPosMap	map;
@@ -100,7 +119,14 @@ pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
 		core_yyscan_t scanner;
 
 		error_context_stack = NULL;		/* no caller callbacks (section 2.6); PG_CATCH/PG_END_TRY restore it */
-		scanner = scanner_init(r->text, &extra.core_yy_extra, &ScanKeywords, ScanKeywordTokens);
+		if (stream == PGO_STREAM_PL)
+		{
+			for (int i = 0; i < RESERVEDPLKEYWORDS_NUM_KEYWORDS; i++)
+				pgo_pl_tokens[i] = PGO_PL_TOKEN_BASE + i;
+			scanner = scanner_init(r->text, &extra.core_yy_extra, &ReservedPLKeywords, pgo_pl_tokens);
+		}
+		else
+			scanner = scanner_init(r->text, &extra.core_yy_extra, &ScanKeywords, ScanKeywordTokens);
 		extra.have_lookahead = false;	/* what raw_parser() does for RAW_PARSE_DEFAULT */
 		for (;;)
 		{
@@ -109,7 +135,7 @@ pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
 			int			tok;
 			int			len;
 
-			tok = base ? base_yylex(&lval, &lloc, scanner)
+			tok = stream == PGO_STREAM_BASE ? base_yylex(&lval, &lloc, scanner)
 				: core_yylex(&lval.core_yystype, &lloc, scanner);
 			len = (int) strlen(extra.core_yy_extra.scanbuf + lloc);
 			pgo_append_token(out, &map, tok, lloc, len, &lval.core_yystype, with_values);

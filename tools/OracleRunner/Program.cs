@@ -67,10 +67,11 @@ static int Usage()
           grammar tune                                                  find the rules each coverage sentence must avoid (coverage-bans.tsv)
           grammar suites [--only lrstates|keywords|depth] [--offline]   generate the suites and check them on the real oracle
           grammar milestones                                            derive every nonterminal's milestone from the seeds (milestones.tsv)
-          parse [--mode m] [--trace] [--tree] [--lex] <sql>             show what the oracle says about one input
+          parse [--mode m] [--trace] [--tree] [--lex] [--plpgsql] <sql> show what the oracle says about one input
           extract [capture|deparse|static ...]                          record the natural corpus: the capture and the static sources
           generate [coverage|lrstates|keywords|depth|actions|mutants]   record the generated suites as golden files (generated/, fuzz/)
           fuzz lexer [--seed s] [--count n] [--record n]                compare the lexer with PostgreSQL on random inputs (fuzz/lexer.pgo)
+          fuzz lexer --keywords plpgsql [--seed s] [--count n]          the same over PL/pgSQL's reserved keywords, as pl_scanner.c lexes
           bench [--passes n]                                            throughput on the natural corpus: PostgreSQL's raw_parser, the lexer (-c Release)
           vectors                                                       record the documents' test vectors and compare them with the oracle
           trace                                                         from the trace build: structural trace data, gate sets, rule coverage

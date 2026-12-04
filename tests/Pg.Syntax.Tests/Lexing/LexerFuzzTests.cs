@@ -66,6 +66,51 @@ public class LexerFuzzTests
     }
 
     [Fact]
+    public void Over_PLpgSQLs_reserved_keywords_the_lexer_gives_PostgreSQLs_tokens()
+    {
+        // What PostgreSQL 19.0 says (OracleRunner parse --plpgsql): its core lexer as pl_scanner.c runs it, with
+        // the 22 reserved keywords of PL/pgSQL in place of SQL's. SELECT and NCHAR are identifiers there, and N'a'
+        // is the identifier n and a string.
+        const string Text = "BEGIN x := N'a' || nchar; IF NOT null THEN select into y; END LOOP foreach";
+        const string Expected =
+            "K_BEGIN 0 5\nIDENT 6 7 s:x\nCOLON_EQUALS 8 10\nIDENT 11 12 s:n\nSCONST 12 15 s:a\nOp 16 18 s:||\nIDENT 19 24 s:nchar\n';' 24 25\n" +
+            "K_IF 26 28\nK_NOT 29 32\nK_NULL 33 37\nK_THEN 38 42\nIDENT 43 49 s:select\nK_INTO 50 54\nIDENT 55 56 s:y\n';' 56 57\n" +
+            "K_END 58 61\nK_LOOP 62 66\nK_FOREACH 67 74\n$end 74 74\n";
+        var keywords = new LexerKeywordList(GrammarData.PlpgsqlReservedKeywords);
+        Assert.Equal(22, GrammarData.PlpgsqlReservedKeywords.Count);
+        Assert.Equal(Expected, CanonicalLexerDump.Core(Text, keywords));
+        Assert.Equal(Expected, GrammarData.PlpgsqlScanLModel.CoreDump(Encoding.UTF8.GetBytes(Text)));
+    }
+
+    [Fact]
+    public void The_lexer_agrees_with_the_scan_l_model_over_another_keyword_list()
+    {
+        // The token oracle for PL/pgSQL's keyword list (plan: M1), without an oracle: the model over that list.
+        // OracleRunner fuzz lexer --keywords plpgsql asks PostgreSQL about the same inputs.
+        var keywords = new LexerKeywordList(GrammarData.PlpgsqlReservedKeywords);
+        string[] words = [.. GrammarData.PlpgsqlReservedKeywords.Select(static keyword => keyword.Key)];
+        ScanLModel model = GrammarData.PlpgsqlScanLModel;
+        var differences = new List<string>();
+        int withKeywords = 0;
+        for (int i = 0; i < s_count / 4 && differences.Count < 5; i++)
+        {
+            string text = LexerFuzzInputs.GenerateWithWords(s_seed, i, words, loneSurrogates: true);
+            bool off = i % 4 == 0;
+            string expected = model.CoreDump(Encoding.UTF8.GetBytes(text), off ? ModelBackslashQuote.Off : ModelBackslashQuote.SafeEncoding);
+            string actual = CanonicalLexerDump.Core(text, keywords, off ? BackslashQuoteSetting.Off : BackslashQuoteSetting.SafeEncoding);
+            if (expected != actual)
+            {
+                differences.Add($"input {i}: {Show(text)}\n  the model:\n{expected}  the lexer:\n{actual}");
+            }
+
+            withKeywords += expected.Contains("\nK_", StringComparison.Ordinal) || expected.StartsWith("K_", StringComparison.Ordinal) ? 1 : 0;
+        }
+
+        Assert.True(differences.Count == 0, $"Seed {s_seed}: the lexer and the scan.l model differ over PL/pgSQL's keywords.\n" + string.Join("\n", differences));
+        Assert.InRange(withKeywords, s_count / 4 / 4, s_count / 4);
+    }
+
+    [Fact]
     public void Every_random_input_gives_a_well_formed_token_array()
     {
         for (int i = 0; i < s_count / 4; i++)

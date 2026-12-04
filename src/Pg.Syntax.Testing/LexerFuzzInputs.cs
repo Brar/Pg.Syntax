@@ -200,6 +200,39 @@ public static class LexerFuzzInputs
         return loneSurrogates ? result : Repair(result);
     }
 
+    /// <summary>
+    /// The input of <see cref="Generate"/> with some words of a list put in at random places, in either case:
+    /// for a lexer that runs over another keyword list. The input without the words is unchanged, so the
+    /// campaigns of <see cref="Generate"/> stay what they are.
+    /// </summary>
+    public static string GenerateWithWords(ulong seed, long index, IReadOnlyList<string> words, bool loneSurrogates = false)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        var text = new StringBuilder(Generate(seed, index, loneSurrogates));
+        var random = new SplitMix(~seed ^ ((ulong)index * 0x9E3779B97F4A7C15UL));
+        for (int count = random.Next(5); count > 0; count--)
+        {
+            string word = words[random.Next(words.Count)];
+            word = random.Next(3) switch
+            {
+                0 => word.ToUpperInvariant(),
+                1 => char.ToUpperInvariant(word[0]) + word[1..],
+                _ => word,
+            };
+
+            // Not between the halves of a surrogate pair.
+            int at = random.Next(text.Length + 1);
+            if (at > 0 && at < text.Length && char.IsHighSurrogate(text[at - 1]) && char.IsLowSurrogate(text[at]))
+            {
+                at--;
+            }
+
+            text.Insert(at, random.Next(3) == 0 ? word : " " + word + " ");
+        }
+
+        return text.ToString();
+    }
+
     private static void AppendAny(StringBuilder text, ref SplitMix random, bool loneSurrogates)
     {
         switch (random.Next(13))

@@ -83,8 +83,17 @@ public static class GrammarCommands
             file.Keywords.Select(static keyword => KeyValuePair.Create(keyword.Text, keyword.Token)));
         GrammarData.WriteReport(scanL, Path.Combine(directory, GrammarData.ScanLFileName));
 
+        // PL/pgSQL's reserved keywords: the list pl_scanner.c runs the core lexer with.
+        string plKeywords = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(new PgSource(context.RepoRoot).Show("src/pl/plpgsql/src/pl_reserved_kwlist.h"));
+        if (GrammarData.ParseKeywordList(plKeywords).Count == 0)
+        {
+            throw new InvalidDataException("pl_reserved_kwlist.h has no PG_KEYWORD lines.");
+        }
+
+        GrammarData.WriteReport(plKeywords, Path.Combine(directory, GrammarData.PlpgsqlReservedKeywordsFileName));
+
         Console.WriteLine("imported into " + Path.GetRelativePath(context.RepoRoot, directory));
-        foreach (string name in (string[])[GrammarData.TablesFileName, GrammarData.ReportFileName, GrammarData.ScanLFileName])
+        foreach (string name in (string[])[GrammarData.TablesFileName, GrammarData.ReportFileName, GrammarData.ScanLFileName, GrammarData.PlpgsqlReservedKeywordsFileName])
         {
             Console.WriteLine($"  {name}: {new FileInfo(Path.Combine(directory, name)).Length.ToString("N0", CultureInfo.InvariantCulture)} bytes");
         }

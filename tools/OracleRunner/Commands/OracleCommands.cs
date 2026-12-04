@@ -72,6 +72,7 @@ public static class AdHocCommands
         bool trace = context.Arguments.Flag("trace");
         bool tree = context.Arguments.Flag("tree");
         bool lex = context.Arguments.Flag("lex");
+        bool plpgsql = context.Arguments.Flag("plpgsql");
         string sql = context.Arguments.Next() ?? throw new UsageException("parse needs the SQL text.");
         context.Arguments.End();
 
@@ -102,6 +103,12 @@ public static class AdHocCommands
             LexRow dump = (await client.LexAsync(inputs, cancellationToken: context.CancellationToken))[0];
             Console.WriteLine("core tokens:\n" + dump.Core);
             Console.WriteLine("base tokens:\n" + dump.Base);
+        }
+
+        if (plpgsql)
+        {
+            LexRow dump = (await client.LexPlpgsqlAsync(inputs, cancellationToken: context.CancellationToken))[0];
+            Console.WriteLine("core tokens over PL/pgSQL's reserved keywords:\n" + dump.Core);
         }
 
         if (trace)

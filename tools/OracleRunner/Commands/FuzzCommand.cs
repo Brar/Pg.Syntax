@@ -27,10 +27,16 @@ public static class FuzzCommand
         ulong seed = ulong.Parse(context.Arguments.Option("seed") ?? LexerSeed.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture);
         int count = int.Parse(context.Arguments.Option("count") ?? "200000", NumberStyles.None, CultureInfo.InvariantCulture);
         int record = int.Parse(context.Arguments.Option("record") ?? "0", NumberStyles.None, CultureInfo.InvariantCulture);
+        string? keywords = context.Arguments.Option("keywords");
         IReadOnlyList<string> names = context.Arguments.Remaining();
-        if (names is not ["lexer"])
+        if (names is not ["lexer"] || keywords is not (null or "plpgsql") || (keywords is not null && record > 0))
         {
-            throw new UsageException("fuzz knows lexer: fuzz lexer [--seed s] [--count n] [--record n]");
+            throw new UsageException("fuzz knows lexer: fuzz lexer [--seed s] [--count n] [--record n], or fuzz lexer --keywords plpgsql [--seed s] [--count n]");
+        }
+
+        if (keywords is not null)
+        {
+            return await PlpgsqlAsync(context, seed, count);
         }
 
         var client = new OracleClient(context.Host, context.RepoRoot);
@@ -120,6 +126,68 @@ public static class FuzzCommand
                 CultureInfo.InvariantCulture,
                 $"{{ \"file\": \"fuzz/lexer.pgo\", \"generator\": \"lexer-fragments\", \"version\": {LexerFuzzInputs.GeneratorVersion}, \"seed\": {seed}, \"count\": {recorded.Count}, \"generated\": {Math.Min(record, count)}, \"committed\": \"in full\" }}"));
             session.Finish();
+        }
+
+        return differences.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The core lexer over PL/pgSQL's reserved keywords (plan: M1, the token oracle for that list): PostgreSQL's
+    /// <c>core_yylex</c> as pl_scanner.c initializes it, against the lexer over a keyword table of the same words
+    /// and against the scan.l model. The inputs are the texts of the natural corpus, which are full of these
+    /// words, and the fuzzer's inputs with the words put in.
+    /// </summary>
+    private static async Task<int> PlpgsqlAsync(CommandContext context, ulong seed, int count)
+    {
+        var client = new OracleClient(context.Host, context.RepoRoot);
+        var list = new LexerKeywordList(GrammarData.PlpgsqlReservedKeywords);
+        ScanLModel model = GrammarData.PlpgsqlScanLModel;
+        string[] words = [.. GrammarData.PlpgsqlReservedKeywords.Select(static keyword => keyword.Key)];
+        string[] natural = [.. CorpusTexts.Natural(context.RepoRoot).Where(BatchFormat.IsRepresentable)];
+        int total = natural.Length + count;
+        var differences = new List<(int Index, OracleInput Input, string What)>();
+        int withKeywords = 0;
+        for (int from = 0; from < total; from += ChunkSize)
+        {
+            OracleInput[] inputs =
+            [
+                .. Enumerable.Range(from, Math.Min(ChunkSize, total - from)).Select(i => i < natural.Length
+                    ? new OracleInput(natural[i])
+                    : new OracleInput(
+                        LexerFuzzInputs.GenerateWithWords(seed, i - natural.Length, words), RawParseMode.Default, i % 4 == 0 ? BackslashQuote.Off : BackslashQuote.Profile)),
+            ];
+            IReadOnlyList<LexRow> rows = await client.LexPlpgsqlAsync(inputs, full: false, cancellationToken: context.CancellationToken);
+            for (int k = 0; k < inputs.Length; k++)
+            {
+                bool off = inputs[k].BackslashQuote == BackslashQuote.Off;
+                string core = CanonicalLexerDump.Core(inputs[k].Text, list, off ? BackslashQuoteSetting.Off : BackslashQuoteSetting.SafeEncoding);
+                string modelCore = model.CoreDump(Encoding.UTF8.GetBytes(inputs[k].Text), off ? ModelBackslashQuote.Off : ModelBackslashQuote.SafeEncoding);
+                withKeywords += core.Contains("\nK_", StringComparison.Ordinal) || core.StartsWith("K_", StringComparison.Ordinal) ? 1 : 0;
+                bool lexerDiffers = rows[k].Core is null || CanonicalLexerDump.Hash(core) != rows[k].Core;
+                bool modelDiffers = rows[k].Core is null || CanonicalLexerDump.Hash(modelCore) != rows[k].Core;
+                if (lexerDiffers || modelDiffers)
+                {
+                    differences.Add((from + k, inputs[k], (lexerDiffers ? "the lexer" : "") + (lexerDiffers && modelDiffers ? ", " : "") + (modelDiffers ? "the scan.l model" : "")));
+                }
+            }
+
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {Math.Min(from + ChunkSize, total)} inputs, {differences.Count} differ"));
+        }
+
+        Console.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"fuzz lexer over PL/pgSQL's {words.Length} reserved keywords: {natural.Length} texts of the natural corpus and {count} generated inputs (seed {seed}); {withKeywords} have such a keyword; {differences.Count} differ from PostgreSQL"));
+        if (differences.Count > 0)
+        {
+            (int Index, OracleInput Input, string What)[] shown = [.. differences.Take(10)];
+            IReadOnlyList<LexRow> full = await client.LexPlpgsqlAsync([.. shown.Select(static d => d.Input)], full: true, cancellationToken: context.CancellationToken);
+            for (int k = 0; k < shown.Length; k++)
+            {
+                bool off = shown[k].Input.BackslashQuote == BackslashQuote.Off;
+                Console.WriteLine($"--- input {shown[k].Index}: {CanonicalText.Escape(shown[k].Input.Text)}");
+                Console.WriteLine("    differs: " + shown[k].What);
+                Console.WriteLine("PostgreSQL:\n" + full[k].Core + "the lexer:\n" + CanonicalLexerDump.Core(shown[k].Input.Text, list, off ? BackslashQuoteSetting.Off : BackslashQuoteSetting.SafeEncoding));
+            }
         }
 
         return differences.Count == 0 ? 0 : 1;

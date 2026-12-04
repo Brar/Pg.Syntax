@@ -249,6 +249,7 @@ The same script works under WSL or on native Linux CI.
 #   oracle.sh info                                                    -> server_version|module version
 #   oracle.sh parse BATCH.pgob [TREE_FORMAT 0|1|2] [BACKSLASH_QUOTE]  -> COPY text on stdout
 #   oracle.sh lex   BATCH.pgob [hash|full] [BACKSLASH_QUOTE]          -> COPY text on stdout
+#   oracle.sh lexpl BATCH.pgob [hash|full] [BACKSLASH_QUOTE]          -> the core lexer over PL/pgSQL's reserved keywords
 #   oracle.sh trace BATCH.pgob [BACKSLASH_QUOTE] [full|end]           -> COPY text on stdout (PGO_VARIANT=trace);
 #                                                                        end: only the tail of each trace (its Z line)
 #   oracle.sh bench BATCH.pgob [PASSES] [BACKSLASH_QUOTE]             -> one COPY text row
@@ -299,6 +300,11 @@ COPY (SELECT id, mode, left(encode(sha256(convert_to(core, 'UTF8')), 'hex'), 16)
         FROM pgo_lex(pg_read_binary_file(:'batch'), true, :'bq')) TO STDOUT;
 SQL
     fi ;;
+  lexpl)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v what="${2:-hash}" -v bq="${3:-safe_encoding}"
+COPY (SELECT id, mode, CASE WHEN :'what' = 'full' THEN core ELSE left(encode(sha256(convert_to(core, 'UTF8')), 'hex'), 16) END
+        FROM pgo_lex_pl(pg_read_binary_file(:'batch'), true, :'bq')) TO STDOUT;
+SQL
+    ;;
   trace)  start; { pid; cat <<'SQL'; } | q -v batch="$1" -v bq="${2:-safe_encoding}" -v what="${3:-full}"
 COPY (SELECT id, mode, ok, sqlstate, cursorpos, internalpos, message,
              CASE WHEN :'what' = 'end' THEN right(trace, 64) ELSE trace END
@@ -322,7 +328,7 @@ SQL
   capture-export)
     [[ $PGO_VARIANT == capture && -f $BASE/capture/SUITES ]] || { echo "no finished capture (run capture.sh)" >&2; exit 4; }
     tar -C "$BASE/capture" -cf - . ;;
-  *) echo "usage: oracle.sh start|stop|status|stamp|info|parse|lex|trace|bench|sql|artifact|crashlog|capture-export" >&2; exit 64 ;;
+  *) echo "usage: oracle.sh start|stop|status|stamp|info|parse|lex|lexpl|trace|bench|sql|artifact|crashlog|capture-export" >&2; exit 64 ;;
 esac
 ```
 
@@ -605,7 +611,8 @@ PGFILEDESC = "pg_parse_oracle - differential-testing oracle for raw_parser()"
 EXTENSION = pg_parse_oracle
 DATA = pg_parse_oracle--1.0.sql
 EXTRA_CLEAN = pgo_tokens.h
-PG_CPPFLAGS = -I$(top_builddir)/src/backend/parser -I$(top_srcdir)/src/backend/parser
+PG_CPPFLAGS = -I$(top_builddir)/src/backend/parser -I$(top_srcdir)/src/backend/parser \
+	-I$(top_builddir)/src/pl/plpgsql/src
 
 subdir = contrib/pg_parse_oracle
 top_builddir = ../..
@@ -618,7 +625,11 @@ $(top_builddir)/src/backend/parser/gram.h:
 pgo_tokens.h: $(top_builddir)/src/backend/parser/gram.h $(srcdir)/gen_token_names.pl
 	$(PERL) $(srcdir)/gen_token_names.pl $< > $@
 
-pgo_lex.o: pgo_tokens.h
+# PL/pgSQL's reserved keyword list, generated where plpgsql is built.
+$(top_builddir)/src/pl/plpgsql/src/pl_reserved_kwlist_d.h:
+	$(MAKE) -C $(top_builddir)/src/pl/plpgsql/src pl_reserved_kwlist_d.h
+
+pgo_lex.o: pgo_tokens.h $(top_builddir)/src/pl/plpgsql/src/pl_reserved_kwlist_d.h
 ```
 
 <!-- listing: tools/oracle/pg_parse_oracle/pg_parse_oracle.control -->
@@ -676,6 +687,12 @@ CREATE FUNCTION pgo_lex(batch bytea, with_values bool DEFAULT true,
     OUT id int, OUT mode int, OUT core text, OUT base text)
 RETURNS SETOF record AS 'MODULE_PATHNAME', 'pgo_lex' LANGUAGE C STRICT VOLATILE;
 
+-- The core lexer over PL/pgSQL's reserved keywords (pl_scanner.c): keyword tokens are named K_<WORD>.
+CREATE FUNCTION pgo_lex_pl(batch bytea, with_values bool DEFAULT true,
+    backslash_quote text DEFAULT 'safe_encoding',
+    OUT id int, OUT mode int, OUT core text)
+RETURNS SETOF record AS 'MODULE_PATHNAME', 'pgo_lex_pl' LANGUAGE C STRICT VOLATILE;
+
 CREATE FUNCTION pgo_bench(batch bytea, npasses int DEFAULT 10,
     backslash_quote text DEFAULT 'safe_encoding',
     OUT records int, OUT bytes bigint, OUT passes int, OUT errors bigint,
@@ -697,7 +714,8 @@ RETURNS SETOF record LANGUAGE sql AS $$
    WHERE m IS NOT NULL $$;
 
 REVOKE ALL ON FUNCTION pgo_parse(bytea,int,text,bool), pgo_parse_one(text,int,int,text,bool),
-                       pgo_lex(bytea,bool,text), pgo_bench(bytea,int,text), pgo_lex_rows(bytea) FROM PUBLIC;
+                       pgo_lex(bytea,bool,text), pgo_lex_pl(bytea,bool,text), pgo_bench(bytea,int,text),
+                       pgo_lex_rows(bytea) FROM PUBLIC;
 ```
 
 **Output conventions**
@@ -756,7 +774,10 @@ extern void pgo_append_escaped(StringInfo out, const char *s);
 extern void pgo_append_event(StringInfo out, const char *level, int sqlerrcode,
 							 int cursorpos, const char *message);
 /* pgo_lex.c */
-extern void pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out);
+#define PGO_STREAM_CORE 0		/* core_yylex() with SQL's keywords */
+#define PGO_STREAM_BASE 1		/* base_yylex(): the stream the SQL parser reads */
+#define PGO_STREAM_PL	2		/* core_yylex() with PL/pgSQL's reserved keywords, as pl_scanner.c runs it */
+extern void pgo_lex_stream(const PgoRecord *r, int stream, bool with_values, StringInfo out);
 extern int	pgo_token_count(void);
 extern void pgo_token_at(int i, int *code, const char **name);
 /* pgo_trace.c: canonical trace (section 1.6); pgo_trace_begin raises an error unless this is the trace build */
@@ -772,9 +793,21 @@ extern void pgo_trace_end(void);	/* appends the Z line and stops tracing; no-op 
 #include "postgres.h"
 
 #include "common/keywords.h"
+#include "common/kwlookup.h"
 #include "gramparse.h"			/* base_yy_extra_type, base_yylex(), gram.h token codes */
 #include "parser/scanner.h"
 #include "pgo.h"
+
+/*
+ * PL/pgSQL's reserved keywords: the list pl_scanner.c hands to scanner_init().
+ * The generated header defines it as static data (src/pl/plpgsql/src).  Its
+ * tokens get codes of our own, above every token of gram.h, and are dumped as
+ * K_<WORD>, the names pl_reserved_kwlist.h gives them.
+ */
+#include "pl_reserved_kwlist_d.h"
+
+#define PGO_PL_TOKEN_BASE 20000
+static uint16 pgo_pl_tokens[RESERVEDPLKEYWORDS_NUM_KEYWORDS];
 
 typedef struct PgoToken { int code; const char *name; } PgoToken;
 
@@ -795,6 +828,13 @@ pgo_token_name(int tok, char *buf, size_t buflen)
 
 	if (tok == 0)
 		return "$end";
+	if (tok >= PGO_PL_TOKEN_BASE && tok < PGO_PL_TOKEN_BASE + RESERVEDPLKEYWORDS_NUM_KEYWORDS)
+	{
+		snprintf(buf, buflen, "K_%s", GetScanKeyword(tok - PGO_PL_TOKEN_BASE, &ReservedPLKeywords));
+		for (char *p = buf + 2; *p; p++)
+			*p = pg_toupper((unsigned char) *p);
+		return buf;
+	}
 	if (tok > 0 && tok < 256)		/* {self}/{other}/dolqfailed single-char tokens */
 	{
 		if (tok > 0x20 && tok < 0x7f && tok != '\'' && tok != '\\')
@@ -858,7 +898,7 @@ pgo_append_token(StringInfo out, PgoPosMap *map, int tok, int loc, int len,
  * The caller sets backslash_quote (scanner_init copies it).
  */
 void
-pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
+pgo_lex_stream(const PgoRecord *r, int stream, bool with_values, StringInfo out)
 {
 	MemoryContext cxt = CurrentMemoryContext;
 	PgoPosMap	map;
@@ -871,7 +911,14 @@ pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
 		core_yyscan_t scanner;
 
 		error_context_stack = NULL;		/* no caller callbacks (section 2.6); PG_CATCH/PG_END_TRY restore it */
-		scanner = scanner_init(r->text, &extra.core_yy_extra, &ScanKeywords, ScanKeywordTokens);
+		if (stream == PGO_STREAM_PL)
+		{
+			for (int i = 0; i < RESERVEDPLKEYWORDS_NUM_KEYWORDS; i++)
+				pgo_pl_tokens[i] = PGO_PL_TOKEN_BASE + i;
+			scanner = scanner_init(r->text, &extra.core_yy_extra, &ReservedPLKeywords, pgo_pl_tokens);
+		}
+		else
+			scanner = scanner_init(r->text, &extra.core_yy_extra, &ScanKeywords, ScanKeywordTokens);
 		extra.have_lookahead = false;	/* what raw_parser() does for RAW_PARSE_DEFAULT */
 		for (;;)
 		{
@@ -880,7 +927,7 @@ pgo_lex_stream(const PgoRecord *r, bool base, bool with_values, StringInfo out)
 			int			tok;
 			int			len;
 
-			tok = base ? base_yylex(&lval, &lloc, scanner)
+			tok = stream == PGO_STREAM_BASE ? base_yylex(&lval, &lloc, scanner)
 				: core_yylex(&lval.core_yystype, &lloc, scanner);
 			len = (int) strlen(extra.core_yy_extra.scanbuf + lloc);
 			pgo_append_token(out, &map, tok, lloc, len, &lval.core_yystype, with_values);
@@ -1392,9 +1439,9 @@ pgo_parse_one(PG_FUNCTION_ARGS)
 
 /* -------------------------------- lex -------------------------------- */
 
-PG_FUNCTION_INFO_V1(pgo_lex);
-Datum
-pgo_lex(PG_FUNCTION_ARGS)
+/* pl: one stream, the core lexer over PL/pgSQL's reserved keywords; else the SQL lexer's two streams */
+static Datum
+pgo_lex_impl(FunctionCallInfo fcinfo, bool pl)
 {
 	ReturnSetInfo *rsinfo = (ReturnSetInfo *) fcinfo->resultinfo;
 	bytea	   *batch = PG_GETARG_BYTEA_PP(0);
@@ -1437,10 +1484,11 @@ pgo_lex(PG_FUNCTION_ARGS)
 				backslash_quote = r.bq >= 0 ? r.bq : profile_bq;	/* scanner_init() copies it */
 				initStringInfo(&core);
 				initStringInfo(&base);
-				pgo_lex_stream(&r, false, with_values, &core);
-				pgo_lex_stream(&r, true, with_values, &base);
+				pgo_lex_stream(&r, pl ? PGO_STREAM_PL : PGO_STREAM_CORE, with_values, &core);
+				if (!pl)
+					pgo_lex_stream(&r, PGO_STREAM_BASE, with_values, &base);
 				values[2] = pgo_text_datum(core.data);
-				values[3] = pgo_text_datum(base.data);
+				values[3] = pgo_text_datum(base.data);		/* the function's row type has no such column if pl */
 				nulls[2] = nulls[3] = false;
 			}
 			tuplestore_putvalues(rsinfo->setResult, rsinfo->setDesc, values, nulls);
@@ -1455,6 +1503,20 @@ pgo_lex(PG_FUNCTION_ARGS)
 	pgo_pop_gucs(nest);
 	MemoryContextDelete(reccxt);
 	return (Datum) 0;
+}
+
+PG_FUNCTION_INFO_V1(pgo_lex);
+Datum
+pgo_lex(PG_FUNCTION_ARGS)
+{
+	return pgo_lex_impl(fcinfo, false);
+}
+
+PG_FUNCTION_INFO_V1(pgo_lex_pl);
+Datum
+pgo_lex_pl(PG_FUNCTION_ARGS)
+{
+	return pgo_lex_impl(fcinfo, true);
 }
 
 /* ------------------------------- bench ------------------------------- */

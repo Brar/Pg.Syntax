@@ -82,6 +82,23 @@ public sealed class OracleClient(IOracleHost host, string repoRoot)
     }
 
     /// <summary>
+    /// The canonical token dump of the core lexer over PL/pgSQL's reserved keywords (<c>pgo_lex_pl</c>), which is
+    /// how pl_scanner.c runs it; or its hash. Keyword tokens are named <c>K_WORD</c>. <see cref="LexRow.Base"/> is null.
+    /// </summary>
+    public async Task<IReadOnlyList<LexRow>> LexPlpgsqlAsync(
+        IReadOnlyList<OracleInput> inputs, bool full = true, string backslashQuote = "safe_encoding", CancellationToken cancellationToken = default)
+    {
+        List<object> rows = await RunBatchesAsync(
+            OracleVariant.Oracle, inputs, path => ["lexpl", path, full ? "full" : "hash", backslashQuote], 3, cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. rows.Select(static row => row is string?[] f
+                ? new LexRow(CopyText.Int(f[0]), CopyText.Int(f[1]), f[2], null)
+                : new LexRow(((OracleCrash)row).Index, 0, null, null) { Crash = (OracleCrash)row }),
+        ];
+    }
+
+    /// <summary>
     /// Parses every input on the trace build. The rows carry the canonical traces, or with <paramref name="endOnly"/>
     /// only each trace's last line, which says where and why parsing ended.
     /// </summary>

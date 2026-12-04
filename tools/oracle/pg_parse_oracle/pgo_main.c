@@ -483,9 +483,9 @@ pgo_parse_one(PG_FUNCTION_ARGS)
 
 /* -------------------------------- lex -------------------------------- */
 
-PG_FUNCTION_INFO_V1(pgo_lex);
-Datum
-pgo_lex(PG_FUNCTION_ARGS)
+/* pl: one stream, the core lexer over PL/pgSQL's reserved keywords; else the SQL lexer's two streams */
+static Datum
+pgo_lex_impl(FunctionCallInfo fcinfo, bool pl)
 {
 	ReturnSetInfo *rsinfo = (ReturnSetInfo *) fcinfo->resultinfo;
 	bytea	   *batch = PG_GETARG_BYTEA_PP(0);
@@ -528,10 +528,11 @@ pgo_lex(PG_FUNCTION_ARGS)
 				backslash_quote = r.bq >= 0 ? r.bq : profile_bq;	/* scanner_init() copies it */
 				initStringInfo(&core);
 				initStringInfo(&base);
-				pgo_lex_stream(&r, false, with_values, &core);
-				pgo_lex_stream(&r, true, with_values, &base);
+				pgo_lex_stream(&r, pl ? PGO_STREAM_PL : PGO_STREAM_CORE, with_values, &core);
+				if (!pl)
+					pgo_lex_stream(&r, PGO_STREAM_BASE, with_values, &base);
 				values[2] = pgo_text_datum(core.data);
-				values[3] = pgo_text_datum(base.data);
+				values[3] = pgo_text_datum(base.data);		/* the function's row type has no such column if pl */
 				nulls[2] = nulls[3] = false;
 			}
 			tuplestore_putvalues(rsinfo->setResult, rsinfo->setDesc, values, nulls);
@@ -546,6 +547,20 @@ pgo_lex(PG_FUNCTION_ARGS)
 	pgo_pop_gucs(nest);
 	MemoryContextDelete(reccxt);
 	return (Datum) 0;
+}
+
+PG_FUNCTION_INFO_V1(pgo_lex);
+Datum
+pgo_lex(PG_FUNCTION_ARGS)
+{
+	return pgo_lex_impl(fcinfo, false);
+}
+
+PG_FUNCTION_INFO_V1(pgo_lex_pl);
+Datum
+pgo_lex_pl(PG_FUNCTION_ARGS)
+{
+	return pgo_lex_impl(fcinfo, true);
 }
 
 /* ------------------------------- bench ------------------------------- */
