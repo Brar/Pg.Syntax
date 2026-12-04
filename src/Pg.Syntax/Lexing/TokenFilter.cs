@@ -16,74 +16,116 @@ namespace Pg.Syntax.Lexing;
 /// </summary>
 internal static class TokenFilter
 {
+    private const byte Not = 1;
+    private const byte Nulls = 2;
+    private const byte With = 3;
+    private const byte Without = 4;
+    private const byte Format = 5;
+    private const byte Unicode = 6;
+    private const byte Open = 7;
+    private const byte Close = 8;
+
+    /// <summary>What the filter does at a token, by its kind; 0 for the kinds it passes by, which are nearly all.</summary>
+    private static readonly byte[] s_actions = CreateActions();
+
+    private static byte[] CreateActions()
+    {
+        byte[] actions = new byte[(int)SqlKeywords.First + SyntaxFacts.KeywordCount];
+        actions[(int)SyntaxKind.NotKeyword] = Not;
+        actions[(int)SyntaxKind.NullsKeyword] = Nulls;
+        actions[(int)SyntaxKind.WithKeyword] = With;
+        actions[(int)SyntaxKind.WithoutKeyword] = Without;
+        actions[(int)SyntaxKind.FormatKeyword] = Format;
+        actions[(int)SyntaxKind.UnicodeIdentifierToken] = Unicode;
+        actions[(int)SyntaxKind.UnicodeStringLiteralToken] = Unicode;
+        actions[(int)SyntaxKind.OpenParenToken] = Open;
+        actions[(int)SyntaxKind.OpenBracketToken] = Open;
+        actions[(int)SyntaxKind.CloseParenToken] = Close;
+        actions[(int)SyntaxKind.CloseBracketToken] = Close;
+        return actions;
+    }
+
     /// <summary>Runs the filter. Returns the deepest nesting of brackets.</summary>
     public static int Run(ReadOnlySpan<char> text, TokenData[] tokens, ref List<LexDiagnostic>? diagnostics)
     {
-        int[] stack = ArrayPool<int>.Shared.Rent(64);
+        Span<int> stack = stackalloc int[64];
+        int[]? rented = null;
         int depth = 0;
         int maxDepth = 0;
+        byte[] actions = s_actions;
         for (int k = 0; k < tokens.Length; k++)
         {
-            ref TokenData token = ref tokens[k];
-            switch (token.Kind)
+            int kind = (int)tokens[k].Kind;
+            if ((uint)kind >= (uint)actions.Length || actions[kind] == 0)
             {
-                // The test uses the kind the core lexer gave the next token, whatever lies between the two.
-                case SyntaxKind.NotKeyword:
+                continue;
+            }
+
+            ref TokenData token = ref tokens[k];
+            switch (actions[kind])
+            {
+                // The test uses the kind the core lexer gave the next token, whatever lies between the two. The
+                // last token is the end of the file, so there is always a next one.
+                case Not:
                     if (tokens[k + 1].Kind is SyntaxKind.BetweenKeyword or SyntaxKind.InKeyword or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.SimilarKeyword)
                     {
                         token.Flags |= TokenFlags.Lookahead;
                     }
 
                     break;
-                case SyntaxKind.NullsKeyword:
+                case Nulls:
                     if (tokens[k + 1].Kind is SyntaxKind.FirstKeyword or SyntaxKind.LastKeyword)
                     {
                         token.Flags |= TokenFlags.Lookahead;
                     }
 
                     break;
-                case SyntaxKind.WithKeyword:
+                case With:
                     if (tokens[k + 1].Kind is SyntaxKind.TimeKeyword or SyntaxKind.OrdinalityKeyword)
                     {
                         token.Flags |= TokenFlags.Lookahead;
                     }
 
                     break;
-                case SyntaxKind.WithoutKeyword:
+                case Without:
                     if (tokens[k + 1].Kind == SyntaxKind.TimeKeyword)
                     {
                         token.Flags |= TokenFlags.Lookahead;
                     }
 
                     break;
-                case SyntaxKind.FormatKeyword:
+                case Format:
                     if (tokens[k + 1].Kind == SyntaxKind.JsonKeyword)
                     {
                         token.Flags |= TokenFlags.Lookahead;
                     }
 
                     break;
-                case SyntaxKind.UnicodeIdentifierToken or SyntaxKind.UnicodeStringLiteralToken:
+                case Unicode:
                     if ((token.Flags & TokenFlags.HasLexError) == 0)
                     {
                         FilterUnicodeToken(text, tokens, k, ref diagnostics);
                     }
 
                     break;
-                case SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken:
+                case Open:
                     if (depth == stack.Length)
                     {
                         int[] larger = ArrayPool<int>.Shared.Rent(stack.Length * 2);
-                        stack.AsSpan(0, depth).CopyTo(larger);
-                        ArrayPool<int>.Shared.Return(stack);
-                        stack = larger;
+                        stack.CopyTo(larger);
+                        if (rented is not null)
+                        {
+                            ArrayPool<int>.Shared.Return(rented);
+                        }
+
+                        stack = rented = larger;
                     }
 
                     token.Aux = -1;
                     stack[depth++] = k;
                     maxDepth = Math.Max(maxDepth, depth);
                     break;
-                case SyntaxKind.CloseParenToken or SyntaxKind.CloseBracketToken:
+                default:
                     SyntaxKind open = token.Kind == SyntaxKind.CloseParenToken ? SyntaxKind.OpenParenToken : SyntaxKind.OpenBracketToken;
                     if (depth > 0 && tokens[stack[depth - 1]].Kind == open)
                     {
@@ -100,7 +142,11 @@ internal static class TokenFilter
             }
         }
 
-        ArrayPool<int>.Shared.Return(stack);
+        if (rented is not null)
+        {
+            ArrayPool<int>.Shared.Return(rented);
+        }
+
         return maxDepth;
     }
 

@@ -78,6 +78,12 @@ internal sealed class KeywordTable
     private static readonly System.Buffers.SearchValues<char> s_keywordChars = System.Buffers.SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789_");
 
     /// <summary>The index of a word in the table, or -1. The word may be in any case.</summary>
+    /// <summary>The start value of the hash: FNV-1a over the characters with <c>A</c> to <c>Z</c> folded.</summary>
+    public const uint HashSeed = 2166136261;
+
+    /// <summary>The hash's multiplier: <c>hash = (hash ^ character) * HashPrime</c>.</summary>
+    public const uint HashPrime = 16777619;
+
     public int Lookup(ReadOnlySpan<char> word)
     {
         if ((uint)(word.Length - _minLength) > (uint)(_maxLength - _minLength))
@@ -85,8 +91,8 @@ internal sealed class KeywordTable
             return -1;
         }
 
-        // FNV-1a over the folded characters. A character outside ASCII cannot be part of a keyword.
-        uint hash = 2166136261;
+        // A character outside ASCII cannot be part of a keyword.
+        uint hash = HashSeed;
         foreach (char raw in word)
         {
             uint c = raw;
@@ -99,9 +105,24 @@ internal sealed class KeywordTable
                 return -1;
             }
 
-            hash = (hash ^ c) * 16777619;
+            hash = (hash ^ c) * HashPrime;
         }
 
+        return Lookup(word, hash);
+    }
+
+    /// <summary>
+    /// The lookup for a caller that has the hash already: the lexer computes it while it finds the end of a word.
+    /// </summary>
+    /// <param name="foldedHash">The hash of the word as above; the word is ASCII.</param>
+    public int Lookup(ReadOnlySpan<char> word, uint foldedHash)
+    {
+        if ((uint)(word.Length - _minLength) > (uint)(_maxLength - _minLength))
+        {
+            return -1;
+        }
+
+        uint hash = foldedHash;
         for (int slot = (int)hash & _mask; ; slot = (slot + 1) & _mask)
         {
             int entry = _slots[slot];
@@ -120,10 +141,10 @@ internal sealed class KeywordTable
 
     private static uint Hash(string lowerCaseWord)
     {
-        uint hash = 2166136261;
+        uint hash = HashSeed;
         foreach (char c in lowerCaseWord)
         {
-            hash = (hash ^ c) * 16777619;
+            hash = (hash ^ c) * HashPrime;
         }
 
         return hash;
@@ -157,6 +178,9 @@ internal interface IKeywordLookup
 {
     /// <summary>The token kind of a keyword, or <see cref="SyntaxKind.None"/> if the word is none.</summary>
     SyntaxKind Lookup(ReadOnlySpan<char> word);
+
+    /// <summary>The lookup of an ASCII word whose hash (<see cref="KeywordTable.HashSeed"/>) is known.</summary>
+    SyntaxKind Lookup(ReadOnlySpan<char> word, uint foldedHash);
 }
 
 /// <summary>The 499 keywords of PostgreSQL's kwlist.h. Their kinds are consecutive, in the order of that file.</summary>
@@ -171,6 +195,12 @@ internal readonly struct SqlKeywords : IKeywordLookup
     public SyntaxKind Lookup(ReadOnlySpan<char> word)
     {
         int index = Table.Lookup(word);
+        return index < 0 ? SyntaxKind.None : First + (ushort)index;
+    }
+
+    public SyntaxKind Lookup(ReadOnlySpan<char> word, uint foldedHash)
+    {
+        int index = Table.Lookup(word, foldedHash);
         return index < 0 ? SyntaxKind.None : First + (ushort)index;
     }
 
@@ -201,6 +231,12 @@ internal readonly struct TableKeywords(KeywordTable table) : IKeywordLookup
     public SyntaxKind Lookup(ReadOnlySpan<char> word)
     {
         int index = Table.Lookup(word);
+        return index < 0 ? SyntaxKind.None : (SyntaxKind)(FirstKind + index);
+    }
+
+    public SyntaxKind Lookup(ReadOnlySpan<char> word, uint foldedHash)
+    {
+        int index = Table.Lookup(word, foldedHash);
         return index < 0 ? SyntaxKind.None : (SyntaxKind)(FirstKind + index);
     }
 }

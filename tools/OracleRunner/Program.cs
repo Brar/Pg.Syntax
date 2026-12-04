@@ -26,6 +26,7 @@ try
         "drift" => DriftCommand.Run(context),
         "generate" => await GenerateCommands.RunAsync(context),
         "fuzz" => await FuzzCommand.RunAsync(context),
+        "bench" => await BenchCommand.RunAsync(context),
         "extract" => await ExtractCommand.RunAsync(context),
         "vectors" => await VectorsCommand.RunAsync(context),
         "trace" => await TraceCommand.RunAsync(context),
@@ -70,6 +71,7 @@ static int Usage()
           extract [capture|deparse|static ...]                          record the natural corpus: the capture and the static sources
           generate [coverage|lrstates|keywords|depth|actions|mutants]   record the generated suites as golden files (generated/, fuzz/)
           fuzz lexer [--seed s] [--count n] [--record n]                compare the lexer with PostgreSQL on random inputs (fuzz/lexer.pgo)
+          bench [--passes n]                                            throughput on the natural corpus: PostgreSQL's raw_parser, the lexer (-c Release)
           vectors                                                       record the documents' test vectors and compare them with the oracle
           trace                                                         from the trace build: structural trace data, gate sets, rule coverage
           report [--update-baseline]                                    corpus statistics, and the ratchet against report-baseline.json

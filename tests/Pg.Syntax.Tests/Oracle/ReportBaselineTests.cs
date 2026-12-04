@@ -5,13 +5,13 @@ using Pg.Syntax.Oracle.Reporting;
 namespace Pg.Syntax.Tests.Oracle;
 
 /// <summary>
-/// The ratchet and the list of known differences (plan: Verification 4; oracle.md 5.3, 7.3). Until the lexer (M1)
-/// and the parser (M2) exist there is no agreement to measure; these tests keep the two files in step with the
-/// corpus, so that the first measurement starts from true denominators.
+/// The ratchet and the list of known differences (plan: Verification 4; oracle.md 5.3, 7.3). The token streams
+/// are measured (M1): a record on which the lexer no longer agrees with PostgreSQL fails the ratchet. The parser's
+/// fields come with M2; until then these tests keep their denominators in step with the corpus.
 /// </summary>
 public class ReportBaselineTests
 {
-    private static readonly Lazy<CorpusSummary> s_summary = new(static () => CorpusSummary.Read(PgoCorpus.Root));
+    private static readonly Lazy<CorpusSummary> s_summary = new(static () => CorpusSummary.Read(PgoCorpus.Root, measureTokens: true));
 
     [Fact]
     public void The_baseline_has_the_denominators_of_the_corpus()
@@ -19,6 +19,18 @@ public class ReportBaselineTests
         JsonObject baseline = JsonNode.Parse(File.ReadAllText(Path.Combine(PgoCorpus.Root, ReportCommand.BaselineFileName)))!.AsObject();
         List<string> problems = ReportCommand.Compare(s_summary.Value.ToBaseline(), baseline);
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    [Fact]
+    public void The_token_streams_of_every_record_agree_and_the_baseline_says_so()
+    {
+        JsonObject baseline = JsonNode.Parse(File.ReadAllText(Path.Combine(PgoCorpus.Root, ReportCommand.BaselineFileName)))!.AsObject();
+        Assert.Empty(s_summary.Value.TokenDifferences);
+        foreach ((string name, StratumCounts counts) in s_summary.Value.ByStratum)
+        {
+            Assert.Equal(counts.Records - counts.Skipped, counts.TokensAgree);
+            Assert.Equal(counts.TokensAgree, (int)baseline["strata"]![name]!["agree"]!["tokens"]!);
+        }
     }
 
     [Fact]
@@ -34,10 +46,11 @@ public class ReportBaselineTests
 
         // Agreement that was reached once must not fall.
         baseline = JsonNode.Parse(measured.ToJsonString())!.AsObject();
-        baseline["strata"]!["natural"]!["agree"]!["tokens"] = 5;
+        int tokens = (int)measured["strata"]!["natural"]!["agree"]!["tokens"]!;
+        baseline["strata"]!["natural"]!["agree"]!["tokens"] = tokens + 5;
         baseline["strata"]!["generated"]!["gates"]!["M2"]!["agree"] = 7;
         List<string> problems = ReportCommand.Compare(measured, baseline);
-        Assert.Contains("natural: agreement on tokens fell from 5 to 0", problems);
+        Assert.Contains($"natural: agreement on tokens fell from {tokens + 5} to {tokens}", problems);
         Assert.Contains("generated.M2: agreement fell from 7 to 0", problems);
 
         baseline["pg"] = "another build";

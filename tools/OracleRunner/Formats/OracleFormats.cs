@@ -47,6 +47,9 @@ public sealed record ParseRow(
     public OracleCrash? Crash { get; init; }
 }
 
+/// <summary>The row of <c>pgo_bench</c>: PostgreSQL's <c>raw_parser</c> over a batch, timed inside the server.</summary>
+public sealed record BenchRow(int Records, long Bytes, int Passes, long Errors, long TotalNanoseconds, double NanosecondsPerRecord, double MegabytesPerSecond);
+
 /// <summary>A row of <c>pgo_lex</c>: the canonical dumps of the core and base token streams, or their hashes.</summary>
 public sealed record LexRow(int Id, int Mode, string? Core, string? Base)
 {

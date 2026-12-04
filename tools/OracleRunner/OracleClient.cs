@@ -98,6 +98,41 @@ public sealed class OracleClient(IOracleHost host, string repoRoot)
         ];
     }
 
+    /// <summary>
+    /// <c>pgo_bench</c>: how fast PostgreSQL's <c>raw_parser</c> runs over the inputs, all in one batch and one
+    /// backend, after a warm-up pass.
+    /// </summary>
+    public async Task<BenchRow> BenchAsync(IReadOnlyList<OracleInput> inputs, int passes, CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(_workDirectory);
+        string path = Path.Combine(_workDirectory, $"b{Interlocked.Increment(ref _batchNumber):D5}.pgob");
+        await using (FileStream file = File.Create(path))
+        {
+            BatchFormat.Write(file, inputs, 0);
+        }
+
+        try
+        {
+            await using IAsyncDisposable run = await Host.BeginRunAsync(OracleVariant.Oracle, cancellationToken).ConfigureAwait(false);
+            using var output = new MemoryStream();
+            OracleRunResult result = await Host.RunAsync(
+                "oracle.sh", OracleVariant.Oracle, ["bench", Host.ToOraclePath(path), passes.ToString(CultureInfo.InvariantCulture)], output, cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+            {
+                throw new OracleCallException("bench", result);
+            }
+
+            string?[] f = CopyText.Read(output.GetBuffer().AsSpan(0, (int)output.Length)).Single();
+            return new BenchRow(
+                CopyText.Int(f[0]), long.Parse(f[1]!, CultureInfo.InvariantCulture), CopyText.Int(f[2]), long.Parse(f[3]!, CultureInfo.InvariantCulture),
+                long.Parse(f[4]!, CultureInfo.InvariantCulture), double.Parse(f[5]!, CultureInfo.InvariantCulture), double.Parse(f[6]!, CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>Fetches a grammar artefact of the oracle build (gram.y, gram.c, gram.h, gram.output, kwlist.h, BUILDINFO).</summary>
     public async Task<byte[]> GetArtifactAsync(string name, OracleVariant variant = OracleVariant.Oracle, CancellationToken cancellationToken = default)
     {

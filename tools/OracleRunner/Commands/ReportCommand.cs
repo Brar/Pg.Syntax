@@ -13,9 +13,9 @@ namespace Pg.Syntax.Oracle.Commands;
 /// <c>artifacts/oracle/report</c>, and the ratchet against <c>Oracle/report-baseline.json</c>. It needs no oracle.
 /// </summary>
 /// <remarks>
-/// In M0 there is nothing to compare the recordings with, so the report gives the denominators and the baseline
-/// holds agreement 0. M1 adds the token streams and M2 the parser's outcomes and first errors; from then on the
-/// baseline only moves up.
+/// The report lexes every record and counts those whose token streams are PostgreSQL's (M1). M2 adds the parser's
+/// outcomes and first errors; until then those fields and the gate sets hold agreement 0. The baseline only moves
+/// up.
 /// </remarks>
 public static class ReportCommand
 {
@@ -28,7 +28,7 @@ public static class ReportCommand
         bool update = context.Arguments.Flag("update-baseline");
         context.Arguments.End();
         string root = CorpusStore.RootOf(context.RepoRoot);
-        CorpusSummary summary = CorpusSummary.Read(root);
+        CorpusSummary summary = CorpusSummary.Read(root, measureTokens: true);
         JsonObject measured = summary.ToBaseline();
 
         string directory = Path.Combine(context.RepoRoot, "artifacts", "oracle", "report");
@@ -40,6 +40,13 @@ public static class ReportCommand
             Console.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
                 $"{name}: {counts.Records} records in {counts.Files} files; {counts.Accepted} accepted, {counts.SyntaxErrors} syntax errors, {counts.CheckErrors} stopped by a check, {counts.Skipped} skipped"));
+        }
+
+        Console.WriteLine("token streams: " + string.Join(", ", summary.ByStratum.Select(static pair => string.Create(
+            CultureInfo.InvariantCulture, $"{pair.Key} {pair.Value.TokensAgree} of {pair.Value.Records - pair.Value.Skipped}"))));
+        foreach (string difference in summary.TokenDifferences)
+        {
+            Console.WriteLine("  differs: " + difference);
         }
 
         Console.WriteLine("report: " + Path.Combine(directory, "summary.md"));
@@ -144,7 +151,8 @@ public static class ReportCommand
             JsonObject agree = node!["agree"]!.AsObject();
             foreach (string field in agree.Select(static pair => pair.Key).ToArray())
             {
-                agree[field] = Math.Max((int)agree[field]!, (int?)old["agree"]?[field] ?? 0);
+                // What was reached is kept, but never more than the stratum has records now.
+                agree[field] = Math.Min((int)node["records"]!, Math.Max((int)agree[field]!, (int?)old["agree"]?[field] ?? 0));
             }
 
             foreach ((string gate, JsonNode? value) in node["gates"]!.AsObject())

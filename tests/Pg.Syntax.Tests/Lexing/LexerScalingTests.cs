@@ -105,15 +105,18 @@ public class LexerScalingTests
     [InlineData("INSERT INTO t (a) VALUES (E'a\\n', U&'d\\0061t' , $q$ body $q$, x'1F') /* c */ ;\n")]
     public void Lexing_allocates_the_token_array_and_nothing_per_token(string statement)
     {
-        string text = string.Concat(Enumerable.Repeat(statement, 20_000));
+        // 150 statements: some thousand tokens, and a result below the size at which arrays go to the large
+        // object heap. Larger results cause full collections, after which the pool may drop its buffers; then
+        // the working buffer would be counted too.
+        string text = string.Concat(Enumerable.Repeat(statement, 150));
         LexedText warmUp = LexedText.Lex(text);
         int tokens = warmUp.Tokens.Length;
         Assert.Empty(warmUp.Diagnostics);
 
         // The result is the array of tokens, 16 bytes each, and one small object. The working buffer comes from
-        // the pool, which may have to make a new one now and then: the best of several runs counts.
+        // the pool; should the pool have to make a new one, another run does without: the best of the runs counts.
         long best = long.MaxValue;
-        for (int run = 0; run < 5; run++)
+        for (int run = 0; run < 50; run++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             LexedText lexed = LexedText.Lex(text);
@@ -122,7 +125,7 @@ public class LexerScalingTests
             best = Math.Min(best, allocated);
         }
 
-        Assert.True(tokens > 300_000);
-        Assert.InRange(best, 16L * tokens, (16L * tokens) + 1024);
+        Assert.InRange(tokens, 2_000, 5_000);
+        Assert.InRange(best, 16L * tokens, (16L * tokens) + 256);
     }
 }

@@ -48,6 +48,7 @@ internal enum CharClass : byte
 internal static class CharClasses
 {
     private static readonly CharClass[] s_ascii = CreateAscii();
+    private static readonly byte[] s_identifierPart = CreateIdentifierParts();
 
     /// <summary>scan.l's <c>{space}</c>.</summary>
     public static readonly SearchValues<char> Space = SearchValues.Create(" \t\n\r\f\v");
@@ -68,6 +69,13 @@ internal static class CharClasses
     public static CharClass Of(char c) => c < 128 ? s_ascii[c] : CharClass.Ident;
 
     /// <summary><c>ident_start</c>: a letter, an underscore, or any character from U+0080 on.</summary>
+    /// <summary>
+    /// What an ASCII character is inside an identifier: 0 for none of its characters, 2 for <c>A</c> to <c>Z</c>
+    /// (which fold), 1 for the others: small letters, digits, <c>_</c> and <c>$</c>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static byte IdentifierPart(char asciiCharacter) => s_identifierPart[asciiCharacter];
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsIdentifierStart(char c) => (uint)((c | 0x20) - 'a') <= 'z' - 'a' || c == '_' || c >= 0x80;
 
@@ -94,6 +102,22 @@ internal static class CharClasses
         }
 
         return new string(rest[..count]);
+    }
+
+    private static byte[] CreateIdentifierParts()
+    {
+        byte[] parts = new byte[128];
+        foreach (char c in "abcdefghijklmnopqrstuvwxyz0123456789_$")
+        {
+            parts[c] = 1;
+        }
+
+        for (char c = 'A'; c <= 'Z'; c++)
+        {
+            parts[c] = 2;
+        }
+
+        return parts;
     }
 
     private static CharClass[] CreateAscii()

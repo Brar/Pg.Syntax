@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Pg.Syntax.Oracle.Formats;
+using Pg.Syntax.Oracle.Recording;
+using Pg.Syntax.Testing;
 
 namespace Pg.Syntax.Oracle.Reporting;
 
@@ -39,6 +41,11 @@ public sealed class StratumCounts
     public int[] Gates { get; } = new int[9];
 
     public int Rejected => SyntaxErrors + CheckErrors;
+
+    /// <summary>
+    /// Records on which the lexer's core and filtered token streams are PostgreSQL's; -1 if this was not measured.
+    /// </summary>
+    public int TokensAgree { get; set; } = -1;
 }
 
 /// <summary>
@@ -77,11 +84,21 @@ public sealed class CorpusSummary
         };
     }
 
+    /// <summary>Whether the agreement of the lexer was measured (<see cref="StratumCounts.TokensAgree"/>).</summary>
+    public bool TokensMeasured { get; private init; }
+
+    /// <summary>The first records on which the lexer's token streams differ from PostgreSQL's, as file and id.</summary>
+    public List<string> TokenDifferences { get; } = [];
+
     /// <summary>Reads the corpus below <paramref name="root"/> (the Oracle folder), verified against its manifest.</summary>
-    public static CorpusSummary Read(string root)
+    /// <param name="measureTokens">
+    /// Also lex every record and compare the token streams with the recorded ones (plan: M1; about 20 seconds).
+    /// </param>
+    public static CorpusSummary Read(string root, bool measureTokens = false)
     {
         PgoManifest manifest = PgoManifest.Parse(File.ReadAllBytes(Path.Combine(root, PgoManifest.FileName)));
-        var summary = new CorpusSummary { Stamp = manifest.Stamp };
+        var summary = new CorpusSummary { Stamp = manifest.Stamp, TokensMeasured = measureTokens };
+        var specs = new GeneratorSpecs();
         var gates = new Dictionary<string, string>(StringComparer.Ordinal);
         string gatesPath = Path.Combine(root, "gates.tsv");
         if (File.Exists(gatesPath))
@@ -113,9 +130,30 @@ public sealed class CorpusSummary
 
             PgoFile file = PgoFile.Parse(bytes, path);
             string? fileGates = gates.GetValueOrDefault(path);
+            int tokensAgree = 0;
+            if (measureTokens)
+            {
+                foreach (PgoRecord record in file.Records)
+                {
+                    if (TokensAgree(record, specs))
+                    {
+                        tokensAgree++;
+                    }
+                    else if (record.Outcome != PgoOutcome.Skip && summary.TokenDifferences.Count < 20)
+                    {
+                        summary.TokenDifferences.Add($"{path} @{record.Id}");
+                    }
+                }
+            }
+
             foreach (StratumCounts counts in (StratumCounts[])[Get(summary.ByStratum, StratumOf(path)), Get(summary.BySource, SourceOf(path))])
             {
                 counts.Files++;
+                if (measureTokens)
+                {
+                    counts.TokensAgree = Math.Max(counts.TokensAgree, 0) + tokensAgree;
+                }
+
                 for (int i = 0; i < file.Records.Count; i++)
                 {
                     PgoRecord record = file.Records[i];
@@ -162,10 +200,29 @@ public sealed class CorpusSummary
         }
     }
 
+    /// <summary>Whether the lexer gives a record the token streams PostgreSQL gave it, the core one and the filtered one.</summary>
+    private static bool TokensAgree(PgoRecord record, GeneratorSpecs specs)
+    {
+        if (record.Outcome == PgoOutcome.Skip || record.CoreHash is null)
+        {
+            return false;
+        }
+
+        string text = record.Text ?? specs.Resolve(record.Origin).Text;
+        (string core, string filtered) = CanonicalLexerDump.Both(text, record.BackslashQuote switch
+        {
+            BackslashQuote.Off => BackslashQuoteSetting.Off,
+            BackslashQuote.On => BackslashQuoteSetting.On,
+            _ => BackslashQuoteSetting.SafeEncoding,
+        });
+        return (record.CoreDump is not null ? core == record.CoreDump : CanonicalLexerDump.Hash(core) == record.CoreHash)
+            && (record.BaseDump is not null ? filtered == record.BaseDump : CanonicalLexerDump.Hash(filtered) == record.BaseHash);
+    }
+
     /// <summary>
     /// The baseline of the ratchet (plan: Verification 4): the denominators per stratum and gate set, and the
-    /// agreement reached so far. Agreement can only be measured once the lexer (M1) and the parser (M2) exist; until
-    /// then it is 0 everywhere.
+    /// agreement reached so far. The token streams are measured from M1 on (if this summary measured them); the
+    /// parser's fields and the gate sets come with M2 and are 0 until then.
     /// </summary>
     public JsonObject ToBaseline()
     {
@@ -184,7 +241,7 @@ public sealed class CorpusSummary
                 ["accepted"] = counts.Accepted,
                 ["rejected"] = counts.Rejected,
                 ["skipped"] = counts.Skipped,
-                ["agree"] = new JsonObject { ["tokens"] = 0, ["outcome"] = 0, ["firstError"] = 0, ["notices"] = 0, ["statements"] = 0 },
+                ["agree"] = new JsonObject { ["tokens"] = Math.Max(counts.TokensAgree, 0), ["outcome"] = 0, ["firstError"] = 0, ["notices"] = 0, ["statements"] = 0 },
                 ["gates"] = gates,
             });
         }
@@ -197,8 +254,24 @@ public sealed class CorpusSummary
         var text = new StringBuilder();
         text.Append("# Corpus report\n\n");
         text.Append(CultureInfo.InvariantCulture, $"Recorded on {Stamp.Pg} ({Stamp.Oracle}).\n\n");
-        text.Append("Agreement of the C# lexer and parser is not measured yet: the lexer comes with M1, the parser with M2.\n");
-        text.Append("Until then this report gives the denominators. Strata are never added up (oracle.md 7.1).\n\n");
+        text.Append("Strata are never added up (oracle.md 7.1). The parser's agreement (outcome, first error, notices, statements) is\n");
+        text.Append("not measured yet: the parser comes with M2.\n\n");
+        if (TokensMeasured)
+        {
+            text.Append("## Token streams (M1)\n\nRecords on which both the core and the filtered token stream of the lexer are PostgreSQL's.\n\n");
+            text.Append("| Stratum | Records | Agree | Differ |\n|---|---|---|---|\n");
+            foreach ((string name, StratumCounts c) in ByStratum)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"| {name} | {c.Records - c.Skipped} | {c.TokensAgree} | {c.Records - c.Skipped - c.TokensAgree} |\n");
+            }
+
+            text.Append('\n');
+            foreach (string difference in TokenDifferences)
+            {
+                text.Append("- differs: ").Append(difference).Append('\n');
+            }
+        }
+
         text.Append("## Strata\n\n| Stratum | Files | Records | Accepted | Syntax errors | Stopped by a check | Skipped | With notices | Whole scripts | As specs | Text (bytes) | Rules of gram.y reduced |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach ((string name, StratumCounts c) in ByStratum)
         {

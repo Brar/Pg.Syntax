@@ -49,17 +49,26 @@ internal ref partial struct Lexer<TKeywords>
     /// <summary>Lexes the text and hands out the tokens (the last one is the end of the file) and the diagnostics.</summary>
     public (TokenData[] Tokens, List<LexDiagnostic>? Diagnostics) Run()
     {
+        ReadOnlySpan<char> s = _s;
         while (true)
         {
-            SkipTrivia();
-            if (_p >= _s.Length)
+            // Trivia can only start with whitespace, - or /. Most tokens follow the token before them directly, or
+            // after one blank, so the call is worth avoiding.
+            int start = _p;
+            char c = At(start);
+            if (c <= ' ' || c == '-' || c == '/')
             {
-                Add(SyntaxKind.EndOfFileToken, _s.Length, 0);
-                break;
+                SkipTrivia();
+                start = _p;
+                if (start >= s.Length)
+                {
+                    Add(SyntaxKind.EndOfFileToken, s.Length, 0);
+                    break;
+                }
+
+                c = s[start];
             }
 
-            int start = _p;
-            char c = _s[start];
             switch (CharClasses.Of(c))
             {
                 case CharClass.Ident:
@@ -160,7 +169,7 @@ internal ref partial struct Lexer<TKeywords>
             }
         }
 
-        var tokens = new TokenData[_count];
+        TokenData[] tokens = GC.AllocateUninitializedArray<TokenData>(_count);
         _tokens.AsSpan(0, _count).CopyTo(tokens);
         ArrayPool<TokenData>.Shared.Return(_tokens);
         _tokens = [];
@@ -171,22 +180,32 @@ internal ref partial struct Lexer<TKeywords>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly char At(int index) => (uint)index < (uint)_s.Length ? _s[index] : '\0';
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Add(SyntaxKind kind, int start, int length, TokenFlags flags = TokenFlags.None, int aux = 0)
     {
-        if (_count == _tokens.Length)
+        TokenData[] tokens = _tokens;
+        int count = _count;
+        if ((uint)count >= (uint)tokens.Length)
         {
-            TokenData[] larger = ArrayPool<TokenData>.Shared.Rent(_tokens.Length * 2);
-            _tokens.AsSpan(0, _count).CopyTo(larger);
-            ArrayPool<TokenData>.Shared.Return(_tokens);
-            _tokens = larger;
+            tokens = Grow();
         }
 
-        ref TokenData token = ref _tokens[_count++];
+        _count = count + 1;
+        ref TokenData token = ref tokens[count];
         token.Start = start;
         token.Length = length;
         token.Kind = kind;
         token.Flags = flags;
         token.Aux = aux;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private TokenData[] Grow()
+    {
+        TokenData[] larger = ArrayPool<TokenData>.Shared.Rent(_tokens.Length * 2);
+        _tokens.AsSpan(0, _count).CopyTo(larger);
+        ArrayPool<TokenData>.Shared.Return(_tokens);
+        return _tokens = larger;
     }
 
     /// <summary>
@@ -213,8 +232,13 @@ internal ref partial struct Lexer<TKeywords>
             char c = s[p];
             if (c is ' ' or '\n' or '\t' or '\r' or '\f' or '\v')
             {
-                int rest = s[p..].IndexOfAnyExcept(CharClasses.Space);
-                p = rest < 0 ? s.Length : p + rest;
+                // One blank between two tokens is the common case; a longer run is skipped at once.
+                p++;
+                if (p < s.Length && s[p] <= ' ')
+                {
+                    int rest = s[p..].IndexOfAnyExcept(CharClasses.Space);
+                    p = rest < 0 ? s.Length : p + rest;
+                }
             }
             else if (c == '-' && p + 1 < s.Length && s[p + 1] == '-')
             {
@@ -418,8 +442,60 @@ internal ref partial struct Lexer<TKeywords>
 
     private void ScanIdentifierOrKeyword(int start)
     {
-        int end = IdentifierRunEnd(start);
-        ReadOnlySpan<char> word = _s[start..end];
+        // Most words are short and ASCII. One pass over such a word finds its end, whether it has a capital
+        // letter, and the hash the keyword lookup needs.
+        const int ShortWord = 32;
+        ReadOnlySpan<char> s = _s;
+        int limit = Math.Min(s.Length, start + ShortWord);
+        int end = start;
+        uint hash = KeywordTable.HashSeed;
+        bool hasCapital = false;
+        bool complete = false;
+        while (end < limit)
+        {
+            uint c = s[end];
+            if (c >= 0x80)
+            {
+                break;
+            }
+
+            byte part = CharClasses.IdentifierPart((char)c);
+            if (part == 0)
+            {
+                complete = true;
+                break;
+            }
+
+            if (part == 2)
+            {
+                hasCapital = true;
+                c |= 0x20;
+            }
+
+            hash = (hash ^ c) * KeywordTable.HashPrime;
+            end++;
+        }
+
+        if (complete || end == s.Length)
+        {
+            _p = end;
+            SyntaxKind shortKeyword = _keywords.Lookup(s[start..end], hash);
+            if (shortKeyword != SyntaxKind.None)
+            {
+                Add(shortKeyword, start, end - start);
+            }
+            else
+            {
+                // At most 32 bytes: never truncated.
+                Add(SyntaxKind.IdentifierToken, start, end - start, hasCapital ? TokenFlags.NeedsDowncase : TokenFlags.None);
+            }
+
+            return;
+        }
+
+        // A long word, or one with a character outside ASCII.
+        end = IdentifierRunEnd(end);
+        ReadOnlySpan<char> word = s[start..end];
         _p = end;
         SyntaxKind keyword = _keywords.Lookup(word);
         if (keyword != SyntaxKind.None)
