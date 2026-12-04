@@ -192,7 +192,15 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 - The grammar oracle (GrammarTools) only screens and generates. Whatever it predicts, only the real oracle's
   answer is ever recorded or trusted; a difference between the two is a bug to find, on either side.
 - In the trace and in GrammarTools a rule number is bison's table index: gram.output's rule number plus 1.
-- **Never run `git clean` here.** `refs/`, `artifacts/` (the planning and session backups) and any new, still
+- **Bugs found on the way go to `bugs/`** (user, 2026-12-04): one file per bug, written when the bug is found.
+  The folder is gitignored and exists on this machine only; `bugs/README.md` has the rules, the template and the
+  index. It covers bugs in our code and tools and bugs in other software (PostgreSQL, .NET tooling, services).
+  - Some may matter for security. For a bug in other software, committed files (docs, comments, test names, commit
+    messages) describe the behaviour only as far as the parser must reproduce it, and say nothing about a possible
+    security impact. This reading of "they might be CVEs" is Claude's; nothing is reported anywhere without the
+    user.
+  - Do not search public sources with a bug's description without asking.
+- **Never run `git clean` here.** `refs/`, `artifacts/` (the planning and session backups), `bugs/` and any new, still
   untracked work would be deleted. Use `dotnet build --no-incremental` for a clean build.
 - Multi-file heredoc commands in the Bash tool can fail on quoting: create source files with the Write tool, and run
   longer Python edits from a script file written with the Write tool. For C# edits use the Edit tool: a heredoc

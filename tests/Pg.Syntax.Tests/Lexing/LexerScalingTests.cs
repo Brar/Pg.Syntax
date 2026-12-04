@@ -12,7 +12,7 @@ public class LexerScalingTests
     /// <summary>
     /// The size of each input in characters. Linear work on it takes some tens of milliseconds. Quadratic work
     /// takes minutes even where each step is a vectorized scan: a megabyte was too small to tell (the first
-    /// version of this test let such a case pass in 3 seconds on a fast machine).
+    /// version of this test let such a case pass on a fast machine; it failed only on a slower one).
     /// </summary>
     private const int Size = 1 << 22;
 

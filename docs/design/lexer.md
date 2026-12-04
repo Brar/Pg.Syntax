@@ -1540,7 +1540,7 @@ The lexer and the filter are written (`src/Pg.Syntax/Lexing`, all internal). Thi
 
 **Stability**
 - Linear time: 43 adversarial inputs of four megabytes each (`LexerScalingTests`).
-- **A second bug was found here, by CI's slower machine**: the lexer was quadratic on operator characters between comments (`+/**/+/**/…`, or `*/*` repeated). It looked for the end of the run of operator characters before it cut the run at a comment start, and after each comment it looked again, to the end of the text. The tokens were right, so neither the corpus nor the fuzzing could see it; the test had inputs of one megabyte and a limit of ten seconds, which a fast machine met in three. Now the search stops at the cut, and the test uses four megabytes, on which the old code needs 35 seconds and linear code some tens of milliseconds.
+- **A second bug was found here, by CI's slower machine**: the lexer was quadratic on operator characters between comments (`+/**/+/**/…`, or `*/*` repeated). It looked for the end of the run of operator characters before it cut the run at a comment start, and after each comment it looked again, to the end of the text. The tokens were right, so neither the corpus nor the fuzzing could see it; the test had inputs of one megabyte and a limit of ten seconds, which a fast machine met. Now the search stops at the cut, and the test uses four megabytes, on which the old code needs 35 seconds and linear code some tens of milliseconds.
 - No allocation per token: lexing allocates the token array (16 bytes per token) and one object.
 - No exception for any input, also near the largest possible string: long texts reach the sinks in parts, so no byte count overflows.
 
