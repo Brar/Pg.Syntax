@@ -334,6 +334,18 @@ All of these are Claude's (P) and open to change.
   integer token carries its value, and such a token has none. lexer.md §5.3 says "the nominal kind".
 - **CS1573 is off in `src/`** (a parameter without a `<param>` tag where another has one). CS1591 still demands
   documentation on every public member.
+- **scan.l is test data, not a vendored file.** The reference model needs scan.l's patterns where no PostgreSQL
+  clone exists (CI). The plan lists `vendor/postgresql` as `PG_COMMIT`, `kwlist.h` and `errcodes.txt`, so scan.l
+  goes where the grammar's build artefacts already are: `tests/Pg.Syntax.GrammarTools/Data/REL_19/scan.l.gz`,
+  written by `OracleRunner grammar import` from the pinned commit of the clone.
+- **The reference model is the core lexer only.** It models scan.l, as the plan says. parser.c's filter has no
+  second model; the vectors, the mutants and the differential fuzzing against PostgreSQL cover it.
+- **`fuzz/lexer.pgo`**: the first 10,000 inputs of the fixed-seed campaign (9,772 distinct) are committed in
+  full, 1.8 MB, so every test run replays them against both the lexer and the model. Larger campaigns are run
+  and not stored. The file's records also carry PostgreSQL's parse result, so they join the fuzz stratum of the
+  parser's gates.
+- **`OracleRunner` references `Pg.Syntax.Testing`**, and through it the product: the fuzzing and (next) the
+  report compare the lexer with the oracle.
 - **`oracle.sh start` leaked its lock to the server** (found on 2026-12-04; in the script since M0 step 5): a server
   started through `start` inherited the lock's descriptor and held the lock for as long as it ran, so every later
   call waited 300 seconds and failed. Until then every server had been started by a build, which takes another

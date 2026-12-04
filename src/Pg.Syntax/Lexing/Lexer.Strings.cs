@@ -135,12 +135,13 @@ internal static class QuoteScanning
         return count;
     }
 
-    public static int ParseHex(ReadOnlySpan<char> digits)
+    /// <summary>The value of up to eight hexadecimal digits. Unsigned: <c>\UFFFFFFFF</c> is no negative number.</summary>
+    public static uint ParseHex(ReadOnlySpan<char> digits)
     {
-        int value = 0;
+        uint value = 0;
         foreach (char c in digits)
         {
-            value = (value << 4) | CharClasses.HexValue(c);
+            value = (value << 4) | (uint)CharClasses.HexValue(c);
         }
 
         return value;
@@ -374,7 +375,7 @@ internal ref partial struct Lexer<TKeywords>
             return end;
         }
 
-        int codePoint = QuoteScanning.ParseHex(s.Slice(backslash + 2, need));
+        uint codePoint = QuoteScanning.ParseHex(s.Slice(backslash + 2, need));
         if (codePoint is >= 0xDC00 and <= 0xDFFF)
         {
             ReportOnce(ref hadError, LexDiagnosticCode.InvalidSurrogatePair, backslash, NearKind.Text, backslash, end - backslash);     // L-08
@@ -409,7 +410,7 @@ internal ref partial struct Lexer<TKeywords>
                 return secondEnd;
             }
 
-            int second = QuoteScanning.ParseHex(s.Slice(end + 2, secondNeed));
+            uint second = QuoteScanning.ParseHex(s.Slice(end + 2, secondNeed));
             if (second is not (>= 0xDC00 and <= 0xDFFF))
             {
                 ReportOnce(ref hadError, LexDiagnosticCode.InvalidSurrogatePair, end, NearKind.Text, end, secondEnd - end);    // L-08

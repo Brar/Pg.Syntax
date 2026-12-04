@@ -289,29 +289,29 @@ internal static class LiteralDecoder
                         break;
                     }
 
-                    int codePoint = QuoteScanning.ParseHex(s.Slice(i + 2, need));
+                    uint codePoint = QuoteScanning.ParseHex(s.Slice(i + 2, need));
                     if (codePoint is >= 0xD800 and <= 0xDBFF)
                     {
                         // The low surrogate must follow at once.
-                        int second = -1;
+                        uint second = 0;
                         int secondEnd = escapeEnd;
                         if (escapeEnd + 1 < s.Length && s[escapeEnd] == '\\' && s[escapeEnd + 1] is 'u' or 'U')
                         {
                             int secondNeed = s[escapeEnd + 1] == 'u' ? 4 : 8;
                             int secondHave = QuoteScanning.CountHexDigits(s, escapeEnd + 2, secondNeed);
                             secondEnd = escapeEnd + 2 + secondHave;
-                            second = secondHave == secondNeed ? QuoteScanning.ParseHex(s.Slice(escapeEnd + 2, secondNeed)) : -1;
+                            second = secondHave == secondNeed ? QuoteScanning.ParseHex(s.Slice(escapeEnd + 2, secondNeed)) : 0;
                         }
 
                         sink.CodePoint(
-                            second is >= 0xDC00 and <= 0xDFFF ? 0x10000 + ((codePoint - 0xD800) << 10) + (second - 0xDC00) : Replacement,
+                            second is >= 0xDC00 and <= 0xDFFF ? (int)(0x10000 + ((codePoint - 0xD800) << 10) + (second - 0xDC00)) : Replacement,
                             i,
                             secondEnd - i);
                         i = secondEnd;
                     }
                     else
                     {
-                        sink.CodePoint(codePoint is 0 or > 0x10FFFF or (>= 0xDC00 and <= 0xDFFF) ? Replacement : codePoint, i, escapeEnd - i);
+                        sink.CodePoint(codePoint is 0 or > 0x10FFFF or (>= 0xDC00 and <= 0xDFFF) ? Replacement : (int)codePoint, i, escapeEnd - i);
                         i = escapeEnd;
                     }
 

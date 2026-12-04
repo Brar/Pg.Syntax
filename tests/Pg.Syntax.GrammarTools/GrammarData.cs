@@ -14,6 +14,9 @@ public static class GrammarData
     public const string TablesFileName = "gram.tables.json.gz";
     public const string ReportFileName = "gram.output.gz";
 
+    /// <summary>scan.l of the pinned commit, as it is: the patterns of the lexer's reference model.</summary>
+    public const string ScanLFileName = "scan.l.gz";
+
     private static readonly JsonSerializerOptions s_json = new()
     {
         Converters = { new JsonStringEnumConverter() },
@@ -21,6 +24,13 @@ public static class GrammarData
 
     private static readonly Lazy<Grammar> s_grammar = new(static () => new Grammar(ReadFile(Open(TablesFileName))));
     private static readonly Lazy<Automaton> s_automaton = new(static () => Automaton.Read(ReadText(Open(ReportFileName)), s_grammar.Value));
+
+    private static readonly Lazy<Flex.ScanLModel> s_scanLModel = new(static () => new Flex.ScanLModel(
+        Flex.FlexSpec.Parse(ReadText(Open(ScanLFileName))),
+        s_grammar.Value.Keywords.Select(static keyword => KeyValuePair.Create(keyword.Text, keyword.Token))));
+
+    /// <summary>The reference model of PostgreSQL's core lexer, on the committed scan.l. Loaded once.</summary>
+    public static Flex.ScanLModel ScanLModel => s_scanLModel.Value;
 
     /// <summary>The grammar of the pinned release. Loaded once.</summary>
     public static Grammar Grammar => s_grammar.Value;

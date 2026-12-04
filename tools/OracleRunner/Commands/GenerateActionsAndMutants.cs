@@ -239,8 +239,8 @@ public static class GenerateActionsAndMutants
             .Select(static group => string.Create(CultureInfo.InvariantCulture, $"{group.Key} {group.Count()} ({group.Count(static r => r.Record.Outcome == PgoOutcome.Ok)} accepted)"))));
 
         // The campaigns: what was generated from which seed. Larger campaigns are added here as seeds only.
-        session.Store.WriteText("fuzz/campaigns.json", string.Create(
+        Campaigns.Update(session.Store, "fuzz/mutants.pgo", string.Create(
             CultureInfo.InvariantCulture,
-            $"[\n  {{ \"file\": \"fuzz/mutants.pgo\", \"generator\": \"token-mutants\", \"version\": {TokenMutator.GeneratorVersion}, \"seed\": {seed}, \"count\": {recorded.Count}, \"seeds\": {records.Length}, \"committed\": \"in full\" }}\n]\n"));
+            $"{{ \"file\": \"fuzz/mutants.pgo\", \"generator\": \"token-mutants\", \"version\": {TokenMutator.GeneratorVersion}, \"seed\": {seed}, \"count\": {recorded.Count}, \"seeds\": {records.Length}, \"committed\": \"in full\" }}"));
     }
 }

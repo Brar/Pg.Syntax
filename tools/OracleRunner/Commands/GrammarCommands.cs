@@ -75,8 +75,16 @@ public static class GrammarCommands
         GrammarData.WriteFile(file, Path.Combine(directory, GrammarData.TablesFileName));
         GrammarData.WriteReport(report, Path.Combine(directory, GrammarData.ReportFileName));
 
+        // scan.l, for the lexer's reference model. It is no artefact of the build, so it comes from the pinned
+        // commit of the clone; the model refuses a file whose rules it does not translate.
+        string scanL = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(new PgSource(context.RepoRoot).Show("src/backend/parser/scan.l"));
+        _ = new Pg.Syntax.GrammarTools.Flex.ScanLModel(
+            Pg.Syntax.GrammarTools.Flex.FlexSpec.Parse(scanL),
+            file.Keywords.Select(static keyword => KeyValuePair.Create(keyword.Text, keyword.Token)));
+        GrammarData.WriteReport(scanL, Path.Combine(directory, GrammarData.ScanLFileName));
+
         Console.WriteLine("imported into " + Path.GetRelativePath(context.RepoRoot, directory));
-        foreach (string name in (string[])[GrammarData.TablesFileName, GrammarData.ReportFileName])
+        foreach (string name in (string[])[GrammarData.TablesFileName, GrammarData.ReportFileName, GrammarData.ScanLFileName])
         {
             Console.WriteLine($"  {name}: {new FileInfo(Path.Combine(directory, name)).Length.ToString("N0", CultureInfo.InvariantCulture)} bytes");
         }

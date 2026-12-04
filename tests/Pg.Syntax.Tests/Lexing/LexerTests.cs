@@ -51,8 +51,8 @@ public class LexerTests
             [SyntaxKind.SelectKeyword, SyntaxKind.IdentifierToken, SyntaxKind.CommaToken, SyntaxKind.StringLiteralToken, SyntaxKind.IdentifierToken, SyntaxKind.EndOfFileToken],
             Kinds(lexed));
         Assert.True(lexed.HasLoneSurrogate);
-        Assert.Equal("a�b", lexed.CoreValueOf(1));
-        Assert.Equal("�", lexed.CoreValueOf(3));
+        Assert.Equal("a\uFFFDb", lexed.CoreValueOf(1));
+        Assert.Equal("\uFFFD", lexed.CoreValueOf(3));
         LexDiagnostic warning = Assert.Single(lexed.Diagnostics);
         Assert.Equal((LexDiagnosticCode.LoneSurrogate, 8), (warning.Code, warning.Position));
         Assert.Null(lexed.FirstError);
@@ -61,7 +61,7 @@ public class LexerTests
         Assert.DoesNotContain(LexedText.Lex(new string('\uD800', 21)).Diagnostics, static d => d.IsNotice);
         LexedText truncated = LexedText.Lex(new string('\uD800', 22));
         Assert.Contains(truncated.Diagnostics, static d => d.Code == LexDiagnosticCode.IdentifierTruncated);
-        Assert.Equal(new string('�', 21), truncated.CoreValueOf(0));
+        Assert.Equal(new string('\uFFFD', 21), truncated.CoreValueOf(0));
     }
 
     [Fact]
@@ -153,6 +153,20 @@ public class LexerTests
         LexedText lexed = LexedText.Lex(sql);
         RenderedDiagnostic rendered = LexMessages.Render(lexed, lexed.FirstError!.Value);
         Assert.Equal((sqlState, message, hint, position), (rendered.SqlState, rendered.Message, rendered.Hint, rendered.CursorPosition));
+    }
+
+    [Theory]
+    [InlineData(@"SELECT E'\UFFFFFFFF'")]
+    [InlineData(@"SELECT E'\U80000000'")]
+    [InlineData(@"SELECT E'\U00110000'")]
+    public void An_escape_beyond_the_code_points_is_an_error_and_its_value_can_still_be_read(string sql)
+    {
+        // Found by fuzzing against the scan.l model: eight digits do not fit a signed 32-bit number, so the value
+        // looked negative, the error was missed and decoding threw.
+        LexedText lexed = LexedText.Lex(sql);
+        RenderedDiagnostic rendered = LexMessages.Render(lexed, Assert.Single(lexed.Diagnostics));
+        Assert.Equal(("42601", "invalid Unicode escape value at or near \"" + sql[9..^1] + "\"", 10), (rendered.SqlState, rendered.Message, rendered.CursorPosition));
+        Assert.Equal("\uFFFD", lexed.CoreValueOf(1));
     }
 
     [Fact]

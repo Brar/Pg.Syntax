@@ -267,7 +267,7 @@ internal static class LexMessages
         message = diagnostic.Near switch
         {
             NearKind.Text => string.Concat(message, " at or near \"", lexed.Text.AsSpan(diagnostic.NearStart, diagnostic.NearLength), "\""),
-            NearKind.FirstByte => message + " at or near \"�\"",
+            NearKind.FirstByte => message + " at or near \"\uFFFD\"",
             NearKind.EndOfInput => message + " at end of input",
             _ => message,
         };

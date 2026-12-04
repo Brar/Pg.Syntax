@@ -33,12 +33,16 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **M1 is in progress** (the lexer and the lookahead filter; `docs/design/lexer.md`; plan: M1; go-ahead on
   2026-12-04).
   - Done: the lexer, the filter, their diagnostics and the canonical token dump. **The M1 gate holds**: on all
-    170,551 records the core and the filtered token streams are PostgreSQL's (`LexerOracleTests`, one test per
+    180,323 records the core and the filtered token streams are PostgreSQL's (`LexerOracleTests`, one test per
     golden file; `lexer.pgo` is compared as text, the rest by the `~lex` hashes).
   - Also done: the literal limit (A-01), confirmed on PostgreSQL at the real size (lexer.md §5.2).
-  - Still to do in M1: the scan.l reference model with in-process and differential
-    fuzzing, the linear-time and allocation tests, the token agreement numbers in `report-baseline.json`, the
-    throughput benchmark against `pgo_bench`, and the token oracle for PL/pgSQL's keyword list.
+  - Also done: the scan.l reference model (`GrammarTools/Flex`: flex's matching on the patterns of the real
+    scan.l, the actions translated from C; it reproduces PostgreSQL's core stream on the whole corpus), fuzzing
+    against it in every test run (`LexerFuzzTests`, 200,000 inputs; `PGSYNTAX_FUZZ_SEED`/`_COUNT` for more),
+    differential fuzzing against PostgreSQL (`OracleRunner fuzz lexer`: 5.2 million inputs without a difference),
+    and the linear-time and allocation tests (`LexerScalingTests`).
+  - Still to do in M1: the token agreement numbers in `report-baseline.json`, the throughput benchmark against
+    `pgo_bench`, and the token oracle for PL/pgSQL's keyword list.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -59,14 +63,18 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     `~/pgparser`: `oracle` (pristine), `trace` (bison's YYDEBUG trace) and `capture` (records every `raw_parser`
     input).
   - `tools/OracleRunner`: drives the oracle (WSL host, batches, the crash protocol) and is the only writer of
-    golden files: `extract`, `generate`, `vectors`, `trace`, `record`, `verify`, `report`, `drift`.
+    golden files: `extract`, `generate`, `fuzz`, `vectors`, `trace`, `record`, `verify`, `report`, `drift`.
   - `tests/Pg.Syntax.GrammarTools` (test-only, never ground truth): bison's tables and report of the oracle build
     (`Data/REL_19`), the gram.y reader, the grammar oracle (`LalrSimulator`, a port of bison's parser loop), the
     lookahead analysis, the generators, the milestone map and the structural rule set. Bison's own trace of every
-    one of the 169,352 stored records equals the grammar oracle's.
-  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 170,551 records of what PostgreSQL 19.0 says (39 MB).
+    one of the 179,124 stored records equals the grammar oracle's.
+    - `Flex/`: the lexer's reference model. `FlexSpec` reads scan.l (`Data/REL_19/scan.l.gz`, written by
+      `grammar import`), `FlexAutomaton` matches as flex does, `ScanLModel` holds the translated actions and
+      refuses a scan.l whose rules it does not know.
+  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 180,323 records of what PostgreSQL 19.0 says (38.8 MB).
     - `capture/` (PostgreSQL's own suites), `deparse/`, `pg/` (static sources): the natural corpus.
-    - `generated/` (coverage, lrstates, keywords, depth, actions), `fuzz/mutants.pgo` (20,000 token mutants).
+    - `generated/` (coverage, lrstates, keywords, depth, actions), `fuzz/mutants.pgo` (20,000 token mutants),
+      `fuzz/lexer.pgo` (9,772 inputs of the lexer fuzzer; `fuzz/campaigns.json` names seeds and counts).
     - `vectors.pgo`, `lexer.pgo`: the test vectors of the normative documents. All of them agree with PostgreSQL.
     - `manifest.tsv` pins every file; `gates.tsv` gives each record's milestone; `report-baseline.json` is the
       ratchet; `known-diffs.tsv` is empty. `PgoCorpus` loads the files for tests.
@@ -80,7 +88,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   `ORACLE_RUNNER` = `true`. Until then `nightly.yml` skips its job.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 (P, open to change). "Open after step 6" there is the list to read before M1.
-  - Committed test data is 42.5 MB of the plan's 50 MB cap.
+  - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
+    GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
 - Resume: the last session is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
   2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It ended on 2026-12-03
@@ -125,6 +134,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Record the committed inputs again (pin bump) | `OracleRunner record [--source capture/]` |
 | Record the documents' vectors and compare | `OracleRunner vectors` (report: `artifacts/oracle/vectors-report.md`) |
 | Regenerate a suite | `OracleRunner generate coverage\|lrstates\|keywords\|depth\|actions\|mutants` (depth: 4 min) |
+| Fuzz the lexer against PostgreSQL | `OracleRunner fuzz lexer [--seed s] [--count n]` (5 million inputs: 2 min); `--record 10000` rewrites `fuzz/lexer.pgo` |
+| Fuzz the lexer against the scan.l model | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LexerFuzzTests"` (no oracle; 1 min) |
 | Gate sets, trace data, rule coverage | `OracleRunner trace` (about 4 min; after any change of the corpus or the map) |
 | Corpus statistics and the ratchet | `OracleRunner report [--update-baseline]` (no oracle needed) |
 
