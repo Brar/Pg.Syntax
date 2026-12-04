@@ -108,8 +108,12 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
 - Resume: the last session is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
   2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It did M0 step 6
-  (2026-12-03) and M1 (2026-12-04), and ended with everything committed and pushed and the oracle servers stopped
-  (any oracle command starts them again). The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the
+  (2026-12-03) and M1 (2026-12-04), then set up `bugs/`, rewrote the history and dropped the runner, and ended with
+  everything committed and pushed and the oracle servers stopped (any oracle command starts them again).
+  - **To pick up**: read "Open after M1" and "2026-12-04, after M1" in `docs/planning/decisions.md`, and
+    `bugs/README.md` (not in git; it also has open points about the public repository that are written nowhere
+    else). M1 still awaits the user's word that it is done; M2 awaits the go-ahead.
+  - The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the
   gitignored `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/` (up
   to step 6) and `artifacts/session-archive-2026-12-04/` (with M1). The step 2
   record is in `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
