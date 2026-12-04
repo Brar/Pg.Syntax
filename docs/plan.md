@@ -717,7 +717,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - Also: the lexer runs over any `KeywordTable`; the literal routines are generic over a sink (used later for the
     decoder and `SourceMap`); and a token oracle for PL/pgSQL's reserved-keyword list.
   - The M1 lexer benchmark records MB/s and B/token at exit, against the ≥ 300 MB/s estimate.
-  - **Status (2026-12-04): done**, to be confirmed by the user. The record is in `docs/design/lexer.md`, "M1
+  - **Status (2026-12-04): done**, confirmed by the user on that day. The record is in `docs/design/lexer.md`, "M1
     findings".
     - Token streams equal PostgreSQL's on all 180,323 records; the vectors are confirmed; A-01 is confirmed at the
       real size.

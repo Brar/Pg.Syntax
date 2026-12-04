@@ -369,7 +369,7 @@ All of these are Claude's (P) and open to change.
 
 ### Open after M1
 
-- **For the user**: confirm M1 and give the go-ahead for M2 (asked on 2026-12-04: "not today").
+- **For the user**: the go-ahead for M2 (asked on 2026-12-04: "not today", then "next week"). M1 is confirmed.
 - **For M2**:
   - Who owns the token array (the lexer copies it once today), and whether the lexer's truncation notices after
     the first error are dropped or kept as recovery information (lexer.md §8.3).
@@ -389,7 +389,9 @@ All of these are Claude's (P) and open to change.
 | Should Claude look up or report what `bugs/` records about other software? | **No.** |
 | Is 257 MB/s acceptable for now, or more tuning before M2? | **"Ok."** |
 | The self-hosted runner: register it, or drop it and keep the oracle checks manual? | **Drop.** The runner had come into the plan as one clause of the option chosen for "How should version control, hosting and CI be set up?" (2026-10-02) and was never discussed on its own. `nightly.yml` is removed; the oracle tier is run by hand. |
-| May M2 begin? | **"not today."** |
+| May M2 begin? | **"not today."** Later that day: **"Next week."** |
+| Is M1 done? | **"Yes, I guess."** M1 is confirmed. |
+| Should more be done about the history that was replaced (it stays reachable on GitHub for those who have an old commit id)? | **"No. It's probably fine."** |
 
 What follows from the runner decision (P): the oracle tier is a list of commands in CLAUDE.md, to be run after work
 on the lexer, the parser, the corpus or `tools/oracle` and before a milestone is reported done. Nothing checks

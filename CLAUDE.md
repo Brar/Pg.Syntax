@@ -30,7 +30,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   with the C# 15 smoke test, the kernel and generator skeletons, the oracle with OracleRunner and GrammarTools, and
   the recorded corpus with reporting and the CI tiers.
   - All M0 exit conditions are met: CI runs on GitHub (`ci.yml`, six jobs, green since 2026-12-04).
-- **M1 is done** (the lexer and the lookahead filter; 2026-12-04), **to be confirmed by the user**. The record is
+- **M1 is done** (the lexer and the lookahead filter; 2026-12-04; confirmed by the user that day). The record is
   `docs/design/lexer.md`, "M1 findings"; the choices and what is open are in `docs/planning/decisions.md`, "M1" and
   "Open after M1".
   - **The gate holds**: on all 180,323 records the core and the filtered token streams are PostgreSQL's
@@ -112,7 +112,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   everything committed and pushed and the oracle servers stopped (any oracle command starts them again).
   - **To pick up**: read "Open after M1" and "2026-12-04, after M1" in `docs/planning/decisions.md`, and
     `bugs/README.md` (not in git; it also has open points about the public repository that are written nowhere
-    else). M1 still awaits the user's word that it is done; M2 awaits the go-ahead.
+    else). M1 is confirmed. M2 awaits the go-ahead; the user said "next week" on 2026-12-04, which is no go-ahead yet.
   - The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the
   gitignored `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/` (up
   to step 6) and `artifacts/session-archive-2026-12-04/` (with M1). The step 2
