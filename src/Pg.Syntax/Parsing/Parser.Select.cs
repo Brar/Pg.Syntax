@@ -313,8 +313,9 @@ internal sealed partial class Parser
 
         if (_cur == SyntaxKind.TableKeyword)
         {
+            // simple_select: TABLE relation_expr
             EatToken();
-            Unsupported("TABLE");
+            ParseRelationExpr();
             return;
         }
 
@@ -373,8 +374,7 @@ internal sealed partial class Parser
         if (_cur == SyntaxKind.FromKeyword)
         {
             EatToken();
-            Unsupported("FROM");
-            return;
+            ParseFromList();
         }
 
         LrReduce(q);            // from_clause

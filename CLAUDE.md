@@ -55,8 +55,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
     first error, and bison's stack height. It covers a_expr, b_expr, c_expr with the single pass over parentheses,
     function calls, the special function forms except the JSON ones, type names with casts and typed literals,
-    a SELECT without FROM (target list, WHERE, GROUP BY, HAVING, WINDOW, DISTINCT, set operations, VALUES,
-    ORDER BY, LIMIT/OFFSET/FETCH, the locking clauses), window specifications and CALL. An operand carries what PostgreSQL's `exprLocation` would give for its
+    SELECT (target list, FROM with joins, subqueries, functions and their aliases, WHERE, GROUP BY, HAVING,
+    WINDOW, DISTINCT, set operations, VALUES, TABLE, ORDER BY, LIMIT/OFFSET/FETCH, the locking clauses), window
+    specifications and CALL. An operand carries what PostgreSQL's `exprLocation` would give for its
     node, because some checks point there. Where it meets grammar it does not implement it says so
     (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
@@ -65,11 +66,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
     Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
-  - Measured on 2026-12-22: 34,235 corpus records are in the gate and all of them pass. Of the 13,221 LR-state
-    probes that aim at a state of the spike, the gate covers 10,825 (`artifacts/parser-spike/_states.txt` lists
+  - Measured on 2026-12-22: 53,383 corpus records are in the gate (27,350 of them from PostgreSQL's own test
+    suites) and all of them pass. Of the 14,624 LR-state probes that aim at a state of the spike, the gate
+    covers 10,935 (`artifacts/parser-spike/_states.txt` lists
     the others with the rule that keeps each out; `_checks.txt` lists the action errors the gate holds).
-  - Not yet in the spike: FROM (most probes of the newer states need it), INTO, TABLE, WITH, the JSON function
-    forms, the PL/pgSQL and type-name modes, recovery after the first error, and the tree.
+  - Not yet in the spike: the PL/pgSQL and type-name modes (3,195 of the probes outside the gate are theirs),
+    INTO, WITH, XMLTABLE, JSON_TABLE, the JSON function forms, every statement but SELECT and CALL, recovery
+    after the first error, and the tree.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's

@@ -336,55 +336,17 @@ internal sealed partial class Parser
         }
     }
 
-    /// <summary>
-    /// gram.y: qualified_name. A name with the full syntax of indirection, which is then checked: only names, and
-    /// at most three of them (DP-14-39, CHK-14-11, CHK-14-12). Bison reduces it on any token, so the checks come
-    /// before a syntax error at the token after the name.
-    /// </summary>
+    /// <summary>gram.y: qualified_name. A relation name, with its checks (DP-14-39).</summary>
     private void ParseQualifiedName()
     {
         int m = LrMark();
-        int first = _pos;
         if (!ParserKinds.IsColId(_cur))
         {
             SyntaxError();
             return;
         }
 
-        EatToken();
-        if (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
-        {
-            int list = LrMark();
-            bool onlyNames = true;
-            int names = 1;
-            string text = NameOf(first);
-            do
-            {
-                if (ParseIndirectionEl() == IndirectionKind.Name)
-                {
-                    names++;
-                    text = string.Concat(text, ".", NameOf(_last));
-                }
-                else
-                {
-                    onlyNames = false;
-                }
-
-                LrReduce(list);
-            }
-            while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
-
-            if (!onlyNames)
-            {
-                // check_qualified_name: parser_yyerror("syntax error"), which reads like bison's own.
-                SyntaxError();
-            }
-            else if (names > 3)
-            {
-                Report(ParseErrorCode.ImproperQualifiedName, _pos, _tokens[first].Start, -1, text);
-            }
-        }
-
+        CheckQualifiedName(ParseDottedName());
         LrReduce(m);
     }
 

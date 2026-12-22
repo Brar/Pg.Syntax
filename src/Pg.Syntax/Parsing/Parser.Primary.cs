@@ -124,44 +124,16 @@ internal sealed partial class Parser
 
                 LrReduce(m);
                 return Primary(first);
+        }
 
-            case SyntaxKind.CurrentCatalogKeyword:
-            case SyntaxKind.CurrentDateKeyword:
-            case SyntaxKind.CurrentRoleKeyword:
-            case SyntaxKind.CurrentUserKeyword:
-            case SyntaxKind.SessionUserKeyword:
-            case SyntaxKind.SystemUserKeyword:
-            case SyntaxKind.UserKeyword:
-                // func_expr_common_subexpr: the SQL value functions that take nothing.
-                EatToken();
+        switch (TryParseKeywordFunction(m))
+        {
+            case KeywordFunction.Parsed:
                 return Primary(first);
-
-            case SyntaxKind.CurrentTimeKeyword:
-            case SyntaxKind.CurrentTimestampKeyword:
-            case SyntaxKind.LocaltimeKeyword:
-            case SyntaxKind.LocaltimestampKeyword:
-                // ... and those with an optional precision: '(' is always taken (DP-13-20).
-                EatToken();
-                if (_cur == SyntaxKind.OpenParenToken)
-                {
-                    EatToken();
-                    Expect(SyntaxKind.IntegerLiteralToken);
-                    Expect(SyntaxKind.CloseParenToken);
-                    LrReduce(m);
-                }
-
-                return Primary(first);
-
-            case SyntaxKind.CastKeyword:
-                // func_expr_common_subexpr: CAST '(' a_expr AS Typename ')'
-                EatToken();
-                Expect(SyntaxKind.OpenParenToken);
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.AsKeyword);
-                ParseTypename();
-                Expect(SyntaxKind.CloseParenToken);
-                LrReduce(m);
-                return Primary(first);
+            case KeywordFunction.ParsedUnlocated:
+                return Unlocated(first);
+            case KeywordFunction.Unsupported:
+                return default;
         }
 
         if (ParserKinds.IsColId(kind))
@@ -196,18 +168,6 @@ internal sealed partial class Parser
                             LrReduce(m);
                             return Primary(first);
                     }
-
-                    if (s_functionForms.Contains(kind))
-                    {
-                        if (!TryParseFunctionForm(m, kind))
-                        {
-                            Unsupported("a special function form");
-                            return default;
-                        }
-
-                        // PostgreSQL's exprLocation knows no JsonScalarExpr.
-                        return kind == SyntaxKind.JsonScalarKeyword ? Unlocated(first) : Primary(first);
-                    }
                 }
 
                 if (BeginsTypedLiteral(kind, next))
@@ -222,32 +182,106 @@ internal sealed partial class Parser
 
         if (ParserKinds.IsTypeFunctionName(kind))
         {
-            if (kind == SyntaxKind.CollationKeyword && Peek() == SyntaxKind.ForKeyword)
-            {
-                // func_expr_common_subexpr: COLLATION FOR '(' a_expr ')'
+            return ParseNamePrimary(m, isColId: false, columnNameKeyword: false) ? Primary(first) : Unlocated(first);
+        }
+
+        SyntaxError();
+        return default;
+    }
+
+    private enum KeywordFunction : byte
+    {
+        /// <summary>The current token begins no special function form; nothing is shifted.</summary>
+        None,
+
+        /// <summary>A form was parsed and is closed.</summary>
+        Parsed,
+
+        /// <summary>A form was parsed whose node has no location in PostgreSQL (JsonScalarExpr).</summary>
+        ParsedUnlocated,
+
+        /// <summary>A form the spike does not implement; the parse has stopped.</summary>
+        Unsupported,
+    }
+
+    /// <summary>
+    /// gram.y: func_expr_common_subexpr. The function forms that begin with their own keyword: the SQL value
+    /// functions, CAST, COLLATION FOR, and the keywords of <see cref="s_functionForms"/> before <c>(</c>
+    /// (DP-13-15, DP-13-20). Closed at <paramref name="m"/> + 1.
+    /// </summary>
+    private KeywordFunction TryParseKeywordFunction(int m)
+    {
+        SyntaxKind kind = _cur;
+        switch (kind)
+        {
+            case SyntaxKind.CurrentCatalogKeyword:
+            case SyntaxKind.CurrentDateKeyword:
+            case SyntaxKind.CurrentRoleKeyword:
+            case SyntaxKind.CurrentUserKeyword:
+            case SyntaxKind.SessionUserKeyword:
+            case SyntaxKind.SystemUserKeyword:
+            case SyntaxKind.UserKeyword:
+                // The SQL value functions that take nothing.
+                EatToken();
+                return KeywordFunction.Parsed;
+
+            case SyntaxKind.CurrentTimeKeyword:
+            case SyntaxKind.CurrentTimestampKeyword:
+            case SyntaxKind.LocaltimeKeyword:
+            case SyntaxKind.LocaltimestampKeyword:
+                // ... and those with an optional precision: '(' is always taken.
+                EatToken();
+                if (_cur == SyntaxKind.OpenParenToken)
+                {
+                    EatToken();
+                    Expect(SyntaxKind.IntegerLiteralToken);
+                    Expect(SyntaxKind.CloseParenToken);
+                    LrReduce(m);
+                }
+
+                return KeywordFunction.Parsed;
+
+            case SyntaxKind.CastKeyword:
+                // CAST '(' a_expr AS Typename ')'
+                EatToken();
+                Expect(SyntaxKind.OpenParenToken);
+                ParseExpr(0, ExprFlags.None);
+                Expect(SyntaxKind.AsKeyword);
+                ParseTypename();
+                Expect(SyntaxKind.CloseParenToken);
+                LrReduce(m);
+                return KeywordFunction.Parsed;
+
+            case SyntaxKind.CollationKeyword when Peek() == SyntaxKind.ForKeyword:
+                // COLLATION FOR '(' a_expr ')'
                 EatToken();
                 EatToken();
                 Expect(SyntaxKind.OpenParenToken);
                 ParseExpr(0, ExprFlags.None);
                 Expect(SyntaxKind.CloseParenToken);
                 LrReduce(m);
-                return Primary(first);
-            }
+                return KeywordFunction.Parsed;
 
             // CURRENT_SCHEMA is a name only before what a function or type name needs; otherwise it is the SQL
-            // value function (DP-13-15).
-            if (kind == SyntaxKind.CurrentSchemaKeyword
-                && Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken))
-            {
+            // value function.
+            case SyntaxKind.CurrentSchemaKeyword
+                when Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken):
                 EatToken();
-                return Primary(first);
-            }
-
-            return ParseNamePrimary(m, isColId: false, columnNameKeyword: false) ? Primary(first) : Unlocated(first);
+                return KeywordFunction.Parsed;
         }
 
-        SyntaxError();
-        return default;
+        if (!s_functionForms.Contains(kind) || Peek() != SyntaxKind.OpenParenToken)
+        {
+            return KeywordFunction.None;
+        }
+
+        if (!TryParseFunctionForm(m, kind))
+        {
+            Unsupported("a JSON function form");
+            return KeywordFunction.Unsupported;
+        }
+
+        return kind == SyntaxKind.JsonScalarKeyword ? KeywordFunction.ParsedUnlocated : KeywordFunction.Parsed;
     }
 
     /// <summary>
