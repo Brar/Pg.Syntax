@@ -50,6 +50,36 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-12-08.</summary>
     FloatPrecisionTooLarge,
+
+    /// <summary>CHK-11-02.</summary>
+    MultipleOrderBy,
+
+    /// <summary>CHK-11-03.</summary>
+    MultipleOffset,
+
+    /// <summary>CHK-11-04.</summary>
+    MultipleLimit,
+
+    /// <summary>CHK-11-05.</summary>
+    WithTiesWithoutOrderBy,
+
+    /// <summary>CHK-11-06.</summary>
+    SkipLockedWithTies,
+
+    /// <summary>CHK-11-08.</summary>
+    LimitCommaSyntax,
+
+    /// <summary>CHK-14-12: makeRangeVarFromQualifiedName. The message names the names.</summary>
+    ImproperQualifiedName,
+
+    /// <summary>CHK-13-07.</summary>
+    WithinGroupMultipleOrderBy,
+
+    /// <summary>CHK-13-08.</summary>
+    WithinGroupDistinct,
+
+    /// <summary>CHK-13-09.</summary>
+    WithinGroupVariadic,
 }
 
 /// <summary>
@@ -60,7 +90,8 @@ internal enum ParseErrorCode : byte
 /// <param name="Sequence">The order of raising among the parser's diagnostics.</param>
 /// <param name="Position">The UTF-16 offset of the cursor position, or -1 for none.</param>
 /// <param name="NearToken">For the messages that end in "at or near": the token they name.</param>
-internal readonly record struct ParseDiagnostic(ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken);
+/// <param name="Argument">For a message with a part taken from the text: that part.</param>
+internal readonly record struct ParseDiagnostic(ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken, string? Argument = null);
 
 /// <summary>The texts of the parser's diagnostics.</summary>
 internal static class ParseMessages
@@ -79,6 +110,16 @@ internal static class ParseMessages
             ParseErrorCode.TypeModifierOrderBy => ("type modifier cannot have ORDER BY", "42601", false),
             ParseErrorCode.FloatPrecisionTooSmall => ("precision for type float must be at least 1 bit", "22023", false),
             ParseErrorCode.FloatPrecisionTooLarge => ("precision for type float must be less than 54 bits", "22023", false),
+            ParseErrorCode.MultipleOrderBy => ("multiple ORDER BY clauses not allowed", "42601", false),
+            ParseErrorCode.MultipleOffset => ("multiple OFFSET clauses not allowed", "42601", false),
+            ParseErrorCode.MultipleLimit => ("multiple LIMIT clauses not allowed", "42601", false),
+            ParseErrorCode.WithTiesWithoutOrderBy => ("WITH TIES cannot be specified without ORDER BY clause", "42601", false),
+            ParseErrorCode.SkipLockedWithTies => ("SKIP LOCKED and WITH TIES options cannot be used together", "42601", false),
+            ParseErrorCode.LimitCommaSyntax => ("LIMIT #,# syntax is not supported", "42601", false),
+            ParseErrorCode.ImproperQualifiedName => ("improper qualified name (too many dotted names): " + diagnostic.Argument, "42601", false),
+            ParseErrorCode.WithinGroupMultipleOrderBy => ("cannot use multiple ORDER BY clauses with WITHIN GROUP", "42601", false),
+            ParseErrorCode.WithinGroupDistinct => ("cannot use DISTINCT with WITHIN GROUP", "42601", false),
+            ParseErrorCode.WithinGroupVariadic => ("cannot use VARIADIC with WITHIN GROUP", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
@@ -103,6 +144,7 @@ internal static class ParseMessages
             }
         }
 
-        return new RenderedDiagnostic("ERROR", sqlState, message, null, lexed.CursorPosition(diagnostic.Position));
+        string? hint = diagnostic.Code == ParseErrorCode.LimitCommaSyntax ? "Use separate LIMIT and OFFSET clauses." : null;
+        return new RenderedDiagnostic("ERROR", sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
     }
 }

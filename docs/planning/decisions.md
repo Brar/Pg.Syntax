@@ -430,6 +430,10 @@ before the spike passes.
 - **The large-stack retry** is the simple form of syntax-tree.md §5.1: when the stack runs low the parse stops and
   runs again on a thread with 256 MB. Preselection by bracket depth, the worker contract and the hard cap are left
   for M2 proper.
+- **An operand carries its PostgreSQL location.** Some checks point at `exprLocation` of an expression (the first
+  sort key of a second ORDER BY). Without nodes the parser computes that value while it parses, by the rules of
+  nodeFuncs.c and of the gram.y actions that build each node (parentheses leave no node; a subscripted value has
+  none; `x AT TIME ZONE z` is at AT). The plan's `PgLocation` over the tree replaces this when nodes exist.
 - **`LalrSimulator` (GrammarTools) can stop where the lexer failed** and shows its stack, so that the gate can tell
   which rules bison had begun.
 

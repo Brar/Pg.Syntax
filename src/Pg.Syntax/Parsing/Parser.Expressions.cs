@@ -47,14 +47,40 @@ internal sealed partial class Parser
 
     private enum OperandKind : byte
     {
+        /// <summary>An expression with an operator of a_expr or b_expr applied.</summary>
         Other,
 
-        /// <summary>A bare <c>ROW(…)</c> or <c>(a, b)</c>: it can be the left side of OVERLAPS.</summary>
+        /// <summary>A c_expr and nothing more.</summary>
+        Primary,
+
+        /// <summary>A bare <c>ROW(…)</c> or <c>(a, b)</c>: a c_expr that can be the left side of OVERLAPS.</summary>
         Row,
+
+        /// <summary>A sign before one numeric literal.</summary>
+        SignedNumber,
     }
 
-    /// <summary>What a procedure knows about the operand it parsed, as far as later decisions and checks need it.</summary>
-    private readonly record struct Operand(OperandKind Kind, int Count, int FirstToken);
+    /// <summary>
+    /// What a procedure knows about the operand it parsed, as far as later decisions and checks need it. While the
+    /// spike builds no tree, this stands for the node.
+    /// </summary>
+    /// <param name="Count">For a row or a list: the number of expressions.</param>
+    /// <param name="FirstToken">The first token: gram.y's <c>@1</c> of the expression.</param>
+    /// <param name="Location">
+    /// What PostgreSQL's <c>exprLocation</c> gives for the node: a UTF-16 offset, or -1 where PostgreSQL knows none.
+    /// It is often not the first token: parentheses do not count, and a subscripted value has no location.
+    /// </param>
+    /// <param name="Elements">For a row: the location of its first expression that has one, or -1.</param>
+    private readonly record struct Operand(OperandKind Kind, int Count, int FirstToken, int Location, int Elements = -1);
+
+    /// <summary>A c_expr whose location is its first token.</summary>
+    private Operand Primary(int first) => new(OperandKind.Primary, 0, first, _tokens[first].Start);
+
+    /// <summary>A c_expr for which PostgreSQL knows no location (A_Indirection and some JSON nodes).</summary>
+    private static Operand Unlocated(int first) => new(OperandKind.Primary, 0, first, -1);
+
+    /// <summary>An expression whose location is its first token: one that begins with its operator.</summary>
+    private Operand Prefixed(int first) => new(OperandKind.Other, 0, first, _tokens[first].Start);
 
     private static readonly KindSet s_primaryStartOthers = new(
         SyntaxKind.IntegerLiteralToken, SyntaxKind.NumericLiteralToken, SyntaxKind.StringLiteralToken, SyntaxKind.BitStringLiteralToken,
@@ -107,23 +133,28 @@ internal sealed partial class Parser
             case SyntaxKind.MinusToken:
                 // %prec UMINUS: only a type cast binds into the operand.
                 EatToken();
-                ParseExpr(LevelUnaryOperand, flags);
+                Operand signed = ParseExpr(LevelUnaryOperand, flags);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+
+                // OFFSET and FETCH take a sign before one number where they take no other expression (DP-11-11).
+                return signed.Kind == OperandKind.Primary && signed.FirstToken == _last
+                    && _tokens[_last].Kind is SyntaxKind.IntegerLiteralToken or SyntaxKind.NumericLiteralToken
+                    ? new Operand(OperandKind.SignedNumber, 0, first, _tokens[first].Start)
+                    : Prefixed(first);
 
             case SyntaxKind.OperatorToken:
                 // qual_Op a_expr %prec Op
                 EatToken();
                 ParseExpr(LevelOp + 1, flags);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Prefixed(first);
 
             case SyntaxKind.OperatorKeyword when Peek() == SyntaxKind.OpenParenToken:
                 // At the start of an operand, OPERATOR ( is always the operator syntax (PREC-13-23).
                 ParseOperatorSyntax();
                 ParseExpr(LevelOp + 1, flags);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Prefixed(first);
 
             case SyntaxKind.NotKeyword when !restricted:
             case ParserKinds.NotLa when !restricted:
@@ -131,25 +162,19 @@ internal sealed partial class Parser
                 EatToken();
                 ParseExpr(LevelIs, ExprFlags.None);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Prefixed(first);
 
             case SyntaxKind.UniqueKeyword when !restricted:
                 ParseUniquePredicate(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Prefixed(first);
 
             case SyntaxKind.DefaultKeyword when !restricted:
                 EatToken();
-                return new Operand(OperandKind.Other, 0, first);
+                return Prefixed(first);
         }
 
         Operand primary = ParseCExpr(m);
-        if (!restricted && primary.Kind == OperandKind.Row && _cur == SyntaxKind.OverlapsKeyword)
-        {
-            ParseOverlaps(m, primary);
-            return new Operand(OperandKind.Other, 0, first);
-        }
-
-        return primary;
+        return !restricted && primary.Kind == OperandKind.Row && _cur == SyntaxKind.OverlapsKeyword ? ParseOverlaps(m, primary) : primary;
     }
 
     /// <summary>
@@ -185,6 +210,11 @@ internal sealed partial class Parser
                 break;
             }
 
+            // PostgreSQL's location of the new node: the operand's if it has one, else the operator (exprLocation
+            // takes the leftmost of the two). The forms that differ say so.
+            const int LeftmostOfOperandAndOperator = -2;
+            int operatorStart = _tokens[_pos].Start;
+            int location = LeftmostOfOperandAndOperator;
             pending = 0;
             switch (kind)
             {
@@ -203,6 +233,7 @@ internal sealed partial class Parser
                     EatToken();
                     ParseAnyName();
                     LrReduce(m);
+                    location = operand.Location;    // CollateClause: its argument's, and nothing else
                     break;
 
                 case SyntaxKind.AtKeyword:
@@ -212,13 +243,21 @@ internal sealed partial class Parser
                             EatToken();
                             EatToken();
                             Expect(SyntaxKind.ZoneKeyword);
-                            ParseExpr(LevelAt + 1, ExprFlags.None);
+                            Operand zone = ParseExpr(LevelAt + 1, ExprFlags.None);
                             LrReduce(m);
+
+                            // timezone(zone, value) at AT: the zone is the first argument, and it stands right of AT.
+                            if (zone.Location >= 0)
+                            {
+                                location = operatorStart;
+                            }
+
                             break;
                         case SyntaxKind.LocalKeyword:
                             EatToken();
                             EatToken();
                             LrReduce(m);
+                            location = operand.Location;    // timezone(value), without a location of its own
                             break;
                         default:
                             if (target)
@@ -411,9 +450,15 @@ internal sealed partial class Parser
                         return operand;
                     }
 
-                    if (ParseIs(restricted, inner))
+                    switch (ParseIs(restricted, inner))
                     {
-                        pending = LevelIs;
+                        case IsForm.DistinctFrom:
+                            pending = LevelIs;
+                            break;
+                        case IsForm.Json:
+                            // JsonIsPredicate is made with @1, the first token of the whole operand.
+                            location = _tokens[operand.FirstToken].Start;
+                            break;
                     }
 
                     LrReduce(m);
@@ -438,7 +483,12 @@ internal sealed partial class Parser
                     break;
             }
 
-            operand = new Operand(OperandKind.Other, 0, operand.FirstToken);
+            if (location == LeftmostOfOperandAndOperator)
+            {
+                location = operand.Location >= 0 ? operand.Location : operatorStart;
+            }
+
+            operand = new Operand(OperandKind.Other, 0, operand.FirstToken, location);
         }
 
         return operand;
@@ -472,12 +522,23 @@ internal sealed partial class Parser
         or SyntaxKind.NormalizedKeyword or SyntaxKind.NfcKeyword or SyntaxKind.NfdKeyword or SyntaxKind.NfkcKeyword or SyntaxKind.NfkdKeyword
         or SyntaxKind.JsonKeyword;
 
+    private enum IsForm : byte
+    {
+        /// <summary>A test that ends in a keyword.</summary>
+        Postfix,
+
+        /// <summary>IS [NOT] DISTINCT FROM, the one form with a right operand.</summary>
+        DistinctFrom,
+
+        /// <summary>IS [NOT] JSON.</summary>
+        Json,
+    }
+
     /// <summary>
     /// gram.y: a_expr, b_expr (the IS forms), unicode_normal_form, json_predicate_type_constraint,
-    /// json_key_uniqueness_constraint_opt. Returns whether it was IS [NOT] DISTINCT FROM, the one form with a right
-    /// operand (DP-13-06).
+    /// json_key_uniqueness_constraint_opt (DP-13-06).
     /// </summary>
-    private bool ParseIs(bool restricted, ExprFlags inner)
+    private IsForm ParseIs(bool restricted, ExprFlags inner)
     {
         EatToken();
         TryEat(SyntaxKind.NotKeyword);
@@ -487,11 +548,11 @@ internal sealed partial class Parser
                 EatToken();
                 Expect(SyntaxKind.FromKeyword);
                 ParseExpr(LevelIs + 1, inner);
-                return true;
+                return IsForm.DistinctFrom;
 
             case SyntaxKind.DocumentKeyword:
                 EatToken();
-                return false;
+                return IsForm.Postfix;
 
             case SyntaxKind.NullKeyword when !restricted:
             case SyntaxKind.TrueKeyword when !restricted:
@@ -499,7 +560,7 @@ internal sealed partial class Parser
             case SyntaxKind.UnknownKeyword when !restricted:
             case SyntaxKind.NormalizedKeyword when !restricted:
                 EatToken();
-                return false;
+                return IsForm.Postfix;
 
             case SyntaxKind.NfcKeyword when !restricted:
             case SyntaxKind.NfdKeyword when !restricted:
@@ -507,7 +568,7 @@ internal sealed partial class Parser
             case SyntaxKind.NfkdKeyword when !restricted:
                 EatToken();
                 Expect(SyntaxKind.NormalizedKeyword);
-                return false;
+                return IsForm.Postfix;
 
             case SyntaxKind.JsonKeyword when !restricted:
                 {
@@ -531,12 +592,12 @@ internal sealed partial class Parser
                     }
 
                     LrReduce(q);
-                    return false;
+                    return IsForm.Json;
                 }
 
             default:
                 SyntaxError();
-                return false;
+                return IsForm.Postfix;
         }
     }
 
@@ -599,16 +660,16 @@ internal sealed partial class Parser
     }
 
     /// <summary>gram.y: a_expr (row OVERLAPS row), row. The left row is closed at <paramref name="m"/> + 1 (DP-13-09).</summary>
-    private void ParseOverlaps(int m, Operand left)
+    private Operand ParseOverlaps(int m, Operand left)
     {
-        EatToken();
+        int overlaps = EatToken();
         int r = LrMark();
         int rightFirst = _pos;
         int rightCount;
         if (_cur == SyntaxKind.RowKeyword)
         {
             EatToken();
-            rightCount = ParseExplicitRowTail();
+            rightCount = ParseExplicitRowTail().Count;
         }
         else if (_cur == SyntaxKind.OpenParenToken)
         {
@@ -638,7 +699,7 @@ internal sealed partial class Parser
         else
         {
             SyntaxError();
-            return;
+            return default;
         }
 
         LrReduce(r);
@@ -654,6 +715,10 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+
+        // overlaps(...) at OVERLAPS, with the expressions of both rows as arguments: the first of them that has a
+        // location decides, and those of the left row stand left of OVERLAPS.
+        return new Operand(OperandKind.Other, 0, left.FirstToken, left.Elements >= 0 ? left.Elements : _tokens[overlaps].Start);
     }
 
     /// <summary>gram.y: a_expr (UNIQUE …), opt_unique_null_treatment (DP-13-10, CHK-13-03).</summary>

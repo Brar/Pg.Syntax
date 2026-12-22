@@ -152,6 +152,43 @@ public class ParserSpikeTests
         Assert.True(covered > 0);
     }
 
+    /// <summary>
+    /// Which errors of gram.y's actions the gate holds: per message (without the part taken from the text), the
+    /// records of the corpus that end in it and how many of them are in the gate. Written to
+    /// artifacts/parser-spike/_checks.txt.
+    /// </summary>
+    [Fact]
+    public void The_action_errors_in_the_gate_are_counted()
+    {
+        SpikeGate gate = s_gate.Value;
+        var counts = new SortedDictionary<string, (int All, int InGate)>(StringComparer.Ordinal);
+        foreach (string path in PgoCorpus.Files)
+        {
+            foreach (PgoRecord record in PgoCorpus.Load(path).Records)
+            {
+                if (record.SourceRule == 0 || record.Message is not PgoText message || record.Text is null)
+                {
+                    continue;
+                }
+
+                string key = PgoText.Template(message.Value);
+                int quote = key.IndexOf(" at or near", StringComparison.Ordinal);
+                key = quote < 0 ? key : key[..quote];
+                SpikeVerdict verdict = gate.Check(record, record.Text, out _);
+                (int all, int inGate) = counts.GetValueOrDefault(key);
+                counts[key] = (all + 1, inGate + (verdict == SpikeVerdict.OutOfGate ? 0 : 1));
+                Assert.True(verdict is SpikeVerdict.OutOfGate or SpikeVerdict.Pass, $"{record.Id}: {record.Text}");
+            }
+        }
+
+        string directory = RepositoryRoot.Combine("artifacts", "parser-spike");
+        Directory.CreateDirectory(directory);
+        File.WriteAllLines(
+            Path.Combine(directory, "_checks.txt"),
+            counts.Select(static pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Value.InGate,6} of {pair.Value.All,6}  {pair.Key}")));
+        Assert.Contains(counts, static pair => pair.Value.InGate > 0);
+    }
+
     /// <summary>Writes what a file's run found to artifacts/parser-spike, for reading while the spike grows.</summary>
     private static void Report(string path, int inGate, List<string> problems)
     {

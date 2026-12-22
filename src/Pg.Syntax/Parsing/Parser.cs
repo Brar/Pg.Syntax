@@ -300,14 +300,14 @@ internal sealed partial class Parser
 
     private int Horizon(int token) => token < 0 ? -1 : token + TokenFilter.ExtraRead(_tokens, token);
 
-    private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken)
+    private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken, string? argument = null)
     {
         if (_stopped)
         {
             return;
         }
 
-        _error = new ParseDiagnostic(code, Horizon(raiseToken), 0, position, nearToken);
+        _error = new ParseDiagnostic(code, Horizon(raiseToken), 0, position, nearToken, argument);
         Stop();
     }
 
@@ -319,6 +319,11 @@ internal sealed partial class Parser
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Check(ParseErrorCode code, Trigger trigger, int positionToken) =>
         Report(code, trigger == Trigger.Lookahead ? _pos : _last, positionToken < 0 ? -1 : _tokens[positionToken].Start, -1);
+
+    /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with a position in the text, or -1 for none.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CheckAt(ParseErrorCode code, Trigger trigger, int position) =>
+        Report(code, trigger == Trigger.Lookahead ? _pos : _last, position, -1);
 
     /// <summary>A <c>parser_yyerror</c> of a gram.y action: it names the token bison read last.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

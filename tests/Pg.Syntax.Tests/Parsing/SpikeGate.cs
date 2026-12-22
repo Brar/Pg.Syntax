@@ -437,7 +437,8 @@ internal sealed class SpikeGate
             : "accepted";
         bool same = record.Outcome == PgoOutcome.Ok
             ? outcome.FirstError is null
-            : outcome.FirstError is RenderedDiagnostic e && e.SqlState == record.SqlState && e.CursorPosition == record.Position && record.Message!.Value.Matches(e.Message);
+            : outcome.FirstError is RenderedDiagnostic e && e.SqlState == record.SqlState && e.CursorPosition == record.Position
+                && record.Message!.Value.Matches(e.Message) && (record.Hint is PgoText hint ? e.Hint is string ourHint && hint.Matches(ourHint) : e.Hint is null);
         if (!same)
         {
             string theirs = record.Outcome == PgoOutcome.Ok

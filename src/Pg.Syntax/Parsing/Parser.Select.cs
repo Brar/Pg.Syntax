@@ -80,33 +80,133 @@ internal sealed partial class Parser
         }
     }
 
-    /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens. Returns whether it is a select in parentheses and nothing else.</summary>
-    private bool ParseSelectStmt()
+    /// <summary>
+    /// What a select has that a later ORDER BY, LIMIT or WITH may not repeat: the fields of PostgreSQL's SelectStmt
+    /// that insertSelectOptions tests. A select in parentheses keeps them, so they add up over the levels.
+    /// </summary>
+    private struct SelectInfo
+    {
+        /// <summary>A select_with_parens and nothing after it.</summary>
+        public bool Parenthesized;
+        public bool HasSort;
+        public bool HasOffset;
+        public bool HasCount;
+        public bool HasSkipLocked;
+    }
+
+    /// <summary>The select of the parenthesized group that <see cref="ParseParen"/> has just found to be one.</summary>
+    private SelectInfo _parenSelect;
+
+    /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens.</summary>
+    private SelectInfo ParseSelectStmt()
     {
         int m = LrMark();
         if (_cur is SyntaxKind.WithKeyword or ParserKinds.WithLa)
         {
             Unsupported("WITH");
-            return false;
+            return default;
         }
 
-        bool bare = ParseSelectOperand();
-        return ContinueSelect(m, bare);
+        SelectInfo select = ParseSelectOperand();
+        return ContinueSelect(m, select);
     }
 
     /// <summary>
-    /// The rest of a select_no_parens after its first select_clause, which is closed at <paramref name="m"/> + 1:
-    /// set operations, then ORDER BY, LIMIT and locking.
+    /// gram.y: select_no_parens, opt_sort_clause, opt_select_limit, opt_for_locking_clause. The rest of a select
+    /// after its first select_clause, which is closed at <paramref name="m"/> + 1: set operations, then ORDER BY,
+    /// and the locking and limit clauses in either order (DP-11-04). Then insertSelectOptions' checks, which bison
+    /// reaches before it looks at what follows (CHK-11-02 to CHK-11-06).
     /// </summary>
-    private bool ContinueSelect(int m, bool bare)
+    private SelectInfo ContinueSelect(int m, SelectInfo select)
     {
-        bare = ParseSetOperations(m, 0, bare);
-        if (_cur is SyntaxKind.OrderKeyword or SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword or SyntaxKind.ForKeyword)
+        select = ParseSetOperations(m, 0, select);
+        bool sorted = false;
+        int sortLocation = -1;
+        int tail = LrMark();
+        if (_cur == SyntaxKind.OrderKeyword)
         {
-            Unsupported("ORDER BY, LIMIT, OFFSET, FETCH or FOR after a select");
+            sortLocation = ParseSortClause();
+            sorted = true;
         }
 
-        return bare;
+        LimitInfo limit = LimitInfo.None;
+        bool skipLocked = false;
+        if (_cur == SyntaxKind.ForKeyword)
+        {
+            LrReduce(tail);     // opt_sort_clause, also when empty
+            skipLocked = ParseForLockingClause();
+            int q = LrMark();
+            if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword)
+            {
+                limit = ParseSelectLimit();
+            }
+
+            LrReduce(q);        // opt_select_limit
+        }
+        else if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword)
+        {
+            LrReduce(tail);     // opt_sort_clause
+            limit = ParseSelectLimit();
+            int q = LrMark();
+            if (_cur == SyntaxKind.ForKeyword)
+            {
+                skipLocked = ParseForLockingClause();
+            }
+
+            LrReduce(q);        // opt_for_locking_clause
+        }
+        else if (!sorted)
+        {
+            return select;      // select_no_parens: simple_select, or a select in parentheses as it is
+        }
+
+        // insertSelectOptions, in its order.
+        if (sorted)
+        {
+            if (select.HasSort)
+            {
+                CheckAt(ParseErrorCode.MultipleOrderBy, Trigger.Lookahead, sortLocation);
+            }
+
+            select.HasSort = true;
+        }
+
+        select.HasSkipLocked |= skipLocked;
+        if (limit.OffsetToken >= 0)
+        {
+            if (select.HasOffset)
+            {
+                Check(ParseErrorCode.MultipleOffset, Trigger.Lookahead, limit.OffsetToken);
+            }
+
+            select.HasOffset = true;
+        }
+
+        if (limit.CountToken >= 0)
+        {
+            if (select.HasCount)
+            {
+                Check(ParseErrorCode.MultipleLimit, Trigger.Lookahead, limit.CountToken);
+            }
+
+            select.HasCount = true;
+        }
+
+        if (limit.WithTiesToken >= 0)
+        {
+            if (!select.HasSort)
+            {
+                Check(ParseErrorCode.WithTiesWithoutOrderBy, Trigger.Lookahead, limit.WithTiesToken);
+            }
+            else if (select.HasSkipLocked)
+            {
+                Check(ParseErrorCode.SkipLockedWithTies, Trigger.Lookahead, limit.WithTiesToken);
+            }
+        }
+
+        LrReduce(m);
+        select.Parenthesized = false;
+        return select;
     }
 
     private static bool ContinuesSelect(SyntaxKind kind) =>
@@ -115,9 +215,10 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: simple_select (select_clause UNION | INTERSECT | EXCEPT set_quantifier select_clause), set_quantifier.
-    /// UNION and EXCEPT are left-associative on one level, INTERSECT binds tighter.
+    /// UNION and EXCEPT are left-associative on one level, INTERSECT binds tighter. A set operation is a new
+    /// select: it has none of what its operands have.
     /// </summary>
-    private bool ParseSetOperations(int m, int minLevel, bool bare)
+    private SelectInfo ParseSetOperations(int m, int minLevel, SelectInfo select)
     {
         while (true)
         {
@@ -129,7 +230,7 @@ internal sealed partial class Parser
             };
             if (level == 0 || level < minLevel)
             {
-                return bare;
+                return select;
             }
 
             EatToken();
@@ -141,37 +242,35 @@ internal sealed partial class Parser
 
             LrReduce(q);        // set_quantifier, also when empty
             int r = LrMark();
-            bool rightBare = ParseSelectOperand();
-            ParseSetOperations(r, level + 1, rightBare);
+            SelectInfo right = ParseSelectOperand();
+            ParseSetOperations(r, level + 1, right);
             LrReduce(m);
-            bare = false;
+            select = default;
         }
     }
 
-    /// <summary>
-    /// gram.y: select_clause. A simple_select without set operations, or a select in parentheses. Returns whether
-    /// it was in parentheses.
-    /// </summary>
-    private bool ParseSelectOperand()
+    /// <summary>gram.y: select_clause. A simple_select without set operations, or a select in parentheses.</summary>
+    private SelectInfo ParseSelectOperand()
     {
         int m = LrMark();
         if (_cur != SyntaxKind.OpenParenToken)
         {
             ParseSimpleSelect();
             LrReduce(m);
-            return false;
+            return default;
         }
 
         if (!EnterRecursion())
         {
-            return true;
+            return default;
         }
 
+        SelectInfo select = default;
         EatToken();
         if (_cur is SyntaxKind.OpenParenToken or SyntaxKind.SelectKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.TableKeyword
             or SyntaxKind.WithKeyword or ParserKinds.WithLa)
         {
-            ParseSelectStmt();
+            select = ParseSelectStmt();
             Expect(SyntaxKind.CloseParenToken);
         }
         else
@@ -181,7 +280,8 @@ internal sealed partial class Parser
 
         LrReduce(m);            // select_with_parens
         LeaveRecursion();
-        return true;
+        select.Parenthesized = true;
+        return select;
     }
 
     /// <summary>

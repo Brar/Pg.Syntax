@@ -89,30 +89,23 @@ internal sealed partial class Parser
             case SyntaxKind.FalseKeyword:
             case SyntaxKind.NullKeyword:
                 EatToken();
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
 
             case SyntaxKind.ParameterToken:
                 // PARAM opt_indirection: the empty list is pushed before the next token is read.
                 EatToken();
-                ParseOptIndirection(LrMark(), Trigger.LastShifted);
+                bool subscripted = ParseOptIndirection(LrMark(), Trigger.LastShifted);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return subscripted ? Unlocated(first) : Primary(first);
 
             case SyntaxKind.OpenParenToken:
-                switch (ParseParen(ParenMode.Primary, out int count))
-                {
-                    case ParenKind.Subquery:
-                        FinishSubqueryPrimary(m);
-                        return new Operand(OperandKind.Other, 0, first);
-                    case ParenKind.Row:
-                        return new Operand(OperandKind.Row, count, first);
-                    default:
-                        return new Operand(OperandKind.Other, 0, first);
-                }
+                return ParseParen(ParenMode.Primary, out Operand content) == ParenKind.Subquery
+                    ? FinishSubqueryPrimary(m) ? Unlocated(first) : Primary(first)
+                    : content;
 
             case SyntaxKind.CaseKeyword:
                 ParseCase(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
 
             case SyntaxKind.ArrayKeyword:
                 EatToken();
@@ -130,7 +123,7 @@ internal sealed partial class Parser
                 }
 
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
 
             case SyntaxKind.CurrentCatalogKeyword:
             case SyntaxKind.CurrentDateKeyword:
@@ -141,7 +134,7 @@ internal sealed partial class Parser
             case SyntaxKind.UserKeyword:
                 // func_expr_common_subexpr: the SQL value functions that take nothing.
                 EatToken();
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
 
             case SyntaxKind.CurrentTimeKeyword:
             case SyntaxKind.CurrentTimestampKeyword:
@@ -157,7 +150,7 @@ internal sealed partial class Parser
                     LrReduce(m);
                 }
 
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
 
             case SyntaxKind.CastKeyword:
                 // func_expr_common_subexpr: CAST '(' a_expr AS Typename ')'
@@ -168,7 +161,7 @@ internal sealed partial class Parser
                 ParseTypename();
                 Expect(SyntaxKind.CloseParenToken);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
         }
 
         if (ParserKinds.IsColId(kind))
@@ -184,16 +177,16 @@ internal sealed partial class Parser
                         case SyntaxKind.RowKeyword:
                             {
                                 EatToken();
-                                int rowCount = ParseExplicitRowTail();
+                                (int rowCount, int rowLocation) = ParseExplicitRowTail();
                                 LrReduce(m);
-                                return new Operand(OperandKind.Row, rowCount, first);
+                                return new Operand(OperandKind.Row, rowCount, first, _tokens[first].Start, rowLocation);
                             }
 
                         case SyntaxKind.ExistsKeyword:
                             EatToken();
                             ParseSelectOperand();
                             LrReduce(m);
-                            return new Operand(OperandKind.Other, 0, first);
+                            return Primary(first);
 
                         case SyntaxKind.GroupingKeyword:
                             EatToken();
@@ -201,7 +194,7 @@ internal sealed partial class Parser
                             ParseExprList();
                             Expect(SyntaxKind.CloseParenToken);
                             LrReduce(m);
-                            return new Operand(OperandKind.Other, 0, first);
+                            return Primary(first);
                     }
 
                     if (s_functionForms.Contains(kind))
@@ -212,19 +205,19 @@ internal sealed partial class Parser
                             return default;
                         }
 
-                        return new Operand(OperandKind.Other, 0, first);
+                        // PostgreSQL's exprLocation knows no JsonScalarExpr.
+                        return kind == SyntaxKind.JsonScalarKeyword ? Unlocated(first) : Primary(first);
                     }
                 }
 
                 if (BeginsTypedLiteral(kind, next))
                 {
                     ParseTypedLiteral(m);
-                    return new Operand(OperandKind.Other, 0, first);
+                    return Primary(first);
                 }
             }
 
-            ParseNamePrimary(m, isColId: true, columnNameKeyword);
-            return new Operand(OperandKind.Other, 0, first);
+            return ParseNamePrimary(m, isColId: true, columnNameKeyword) ? Primary(first) : Unlocated(first);
         }
 
         if (ParserKinds.IsTypeFunctionName(kind))
@@ -238,7 +231,7 @@ internal sealed partial class Parser
                 ParseExpr(0, ExprFlags.None);
                 Expect(SyntaxKind.CloseParenToken);
                 LrReduce(m);
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
             }
 
             // CURRENT_SCHEMA is a name only before what a function or type name needs; otherwise it is the SQL
@@ -247,11 +240,10 @@ internal sealed partial class Parser
                 && Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken))
             {
                 EatToken();
-                return new Operand(OperandKind.Other, 0, first);
+                return Primary(first);
             }
 
-            ParseNamePrimary(m, isColId: false, columnNameKeyword: false);
-            return new Operand(OperandKind.Other, 0, first);
+            return ParseNamePrimary(m, isColId: false, columnNameKeyword: false) ? Primary(first) : Unlocated(first);
         }
 
         SyntaxError();
@@ -261,13 +253,15 @@ internal sealed partial class Parser
     /// <summary>
     /// gram.y: columnref, func_name, func_application, func_expr, AexprConst (func_name Sconst). A name, its
     /// indirection, and then what the next token makes of it: a call, a typed literal or a column (DP-13-16).
+    /// Returns whether PostgreSQL knows a location for it.
     /// </summary>
-    private void ParseNamePrimary(int m, bool isColId, bool columnNameKeyword)
+    private bool ParseNamePrimary(int m, bool isColId, bool columnNameKeyword)
     {
         EatToken();
         bool hasIndirection = false;
         bool improperStar = false;
         bool onlyNames = true;
+        bool subscripted = false;
         if (isColId && _cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
         {
             // indirection: indirection_el | indirection indirection_el
@@ -281,6 +275,7 @@ internal sealed partial class Parser
                 improperStar |= afterStar;
                 afterStar |= element == IndirectionKind.Star;
                 onlyNames &= element == IndirectionKind.Name;
+                subscripted |= element == IndirectionKind.Subscript;
             }
             while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
         }
@@ -291,12 +286,12 @@ internal sealed partial class Parser
             {
                 // check_func_name's "syntax error", or no rule at all for a column-name keyword before '('.
                 SyntaxError();
-                return;
+                return true;
             }
 
             LrReduce(m);        // func_name
             ParseFunctionArguments(m);
-            return;
+            return true;
         }
 
         if (_cur == SyntaxKind.StringLiteralToken)
@@ -304,21 +299,21 @@ internal sealed partial class Parser
             if (!onlyNames || (columnNameKeyword && !hasIndirection))
             {
                 SyntaxError();
-                return;
+                return true;
             }
 
             // AexprConst: func_name Sconst
             LrReduce(m);
             EatToken();
             LrReduce(m);
-            return;
+            return true;
         }
 
         if (!isColId)
         {
             // A type-or-function-name keyword is a function or type name only.
             SyntaxError();
-            return;
+            return true;
         }
 
         // columnref (makeColumnRef): "*" must be the last element.
@@ -328,10 +323,14 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+
+        // makeColumnRef: with a subscript the column is inside an A_Indirection, which has no location.
+        return !subscripted;
     }
 
     /// <summary>
-    /// gram.y: func_application (from its <c>(</c>), func_arg_list, func_expr (the empty decorations). The name is
+    /// gram.y: func_application (from its <c>(</c>), func_arg_list, func_expr, within_group_clause, filter_clause,
+    /// null_treatment, over_clause, AexprConst (func_name '(' func_arg_list opt_sort_clause ')' Sconst). The name is
     /// closed at <paramref name="m"/> + 1 (DP-13-18, DP-13-19).
     /// </summary>
     /// <param name="decorations">
@@ -342,7 +341,10 @@ internal sealed partial class Parser
     {
         EatToken();
         bool plainList = false;     // func_name '(' func_arg_list opt_sort_clause ')': what a type with modifiers looks like too
+        bool distinct = false;
+        bool variadic = false;
         int firstNamed = -1;
+        int orderBy = -1;
         if (_cur == SyntaxKind.CloseParenToken)
         {
             EatToken();
@@ -358,10 +360,12 @@ internal sealed partial class Parser
             {
                 EatToken();
                 ParseFuncArgExpr();
+                variadic = true;
             }
             else
             {
                 bool quantified = _cur is SyntaxKind.AllKeyword or SyntaxKind.DistinctKeyword;
+                distinct = _cur == SyntaxKind.DistinctKeyword;
                 if (quantified)
                 {
                     EatToken();
@@ -380,6 +384,7 @@ internal sealed partial class Parser
                         EatToken();
                         ParseFuncArgExpr();
                         plainList = false;
+                        variadic = true;
                         break;
                     }
 
@@ -396,11 +401,11 @@ internal sealed partial class Parser
             int sort = LrMark();
             if (_cur == SyntaxKind.OrderKeyword)
             {
-                Unsupported("ORDER BY in a function call");
-                return;
+                orderBy = _pos;
+                ParseSortClause();
             }
 
-            LrReduce(sort);     // opt_sort_clause: EMPTY
+            LrReduce(sort);     // opt_sort_clause, also when empty
             Expect(SyntaxKind.CloseParenToken);
         }
 
@@ -413,11 +418,15 @@ internal sealed partial class Parser
         if (plainList && _cur == SyntaxKind.StringLiteralToken)
         {
             // AexprConst: func_name '(' func_arg_list opt_sort_clause ')' Sconst. The arguments are type modifiers
-            // (CHK-14-08). Bison reduces without reading on.
+            // (CHK-14-08, CHK-14-09). Bison reduces without reading on.
             EatToken();
             if (firstNamed >= 0)
             {
                 Check(ParseErrorCode.TypeModifierParameterName, Trigger.LastShifted, firstNamed);
+            }
+            else if (orderBy >= 0)
+            {
+                Check(ParseErrorCode.TypeModifierOrderBy, Trigger.LastShifted, orderBy);
             }
 
             LrReduce(m);
@@ -428,14 +437,23 @@ internal sealed partial class Parser
 
         // func_expr: within_group_clause filter_clause null_treatment over_clause, in this order, each possibly
         // empty (DP-13-19).
+        int within = -1;
         int q = LrMark();
         if (_cur == SyntaxKind.WithinKeyword)
         {
-            EatToken();
+            within = EatToken();
             Expect(SyntaxKind.GroupKeyword);
             Expect(SyntaxKind.OpenParenToken);
-            Unsupported("WITHIN GROUP");
-            return;
+            if (_cur == SyntaxKind.OrderKeyword)
+            {
+                ParseSortClause();
+            }
+            else
+            {
+                SyntaxError();
+            }
+
+            Expect(SyntaxKind.CloseParenToken);
         }
 
         LrReduce(q);
@@ -459,7 +477,8 @@ internal sealed partial class Parser
 
         LrReduce(q);
         q = LrMark();
-        if (_cur == SyntaxKind.OverKeyword)
+        bool over = _cur == SyntaxKind.OverKeyword;
+        if (over)
         {
             EatToken();
             if (ParserKinds.IsColId(_cur))
@@ -478,6 +497,26 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);
+
+        // CHK-13-07 to CHK-13-09, at WITHIN. After OVER bison reduces without reading on; without it, it has read
+        // the next token to see that no OVER comes.
+        if (within >= 0)
+        {
+            Trigger trigger = over ? Trigger.LastShifted : Trigger.Lookahead;
+            if (orderBy >= 0)
+            {
+                Check(ParseErrorCode.WithinGroupMultipleOrderBy, trigger, within);
+            }
+            else if (distinct)
+            {
+                Check(ParseErrorCode.WithinGroupDistinct, trigger, within);
+            }
+            else if (variadic)
+            {
+                Check(ParseErrorCode.WithinGroupVariadic, trigger, within);
+            }
+        }
+
         LrReduce(m);
     }
 
@@ -506,25 +545,30 @@ internal sealed partial class Parser
     /// as many parentheses as it can: what a group is is decided at the first token that is not <c>(</c> and after
     /// each inner <c>)</c>.
     /// </summary>
-    /// <param name="count">For a row or a list: the number of expressions.</param>
-    private ParenKind ParseParen(ParenMode mode, out int count)
+    /// <param name="content">
+    /// For an expression at a primary and for a row: the c_expr it is. For a list: the number of its expressions.
+    /// For a select, <see cref="_parenSelect"/> says what it has.
+    /// </param>
+    private ParenKind ParseParen(ParenMode mode, out Operand content)
     {
-        count = 0;
+        content = default;
         if (!EnterRecursion())
         {
             return ParenKind.Expression;
         }
 
         int m = LrMark();
-        EatToken();
+        int open = EatToken();
         int im = LrMark();
         ParenKind result;
+        Operand first;
         if (_cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword or ParserKinds.WithLa
             || (_cur == SyntaxKind.ValuesKeyword && Peek() == SyntaxKind.OpenParenToken))
         {
-            ParseSelectStmt();
+            SelectInfo select = ParseSelectStmt();
             Expect(SyntaxKind.CloseParenToken);
             LrReduce(m);
+            _parenSelect = select;
             LeaveRecursion();
             return ParenKind.Subquery;
         }
@@ -532,8 +576,7 @@ internal sealed partial class Parser
         if (_cur == SyntaxKind.OpenParenToken)
         {
             int innerFirst = _pos;
-            ParenKind inner = ParseParen(ParenMode.Primary, out int innerCount);
-            var seed = new Operand(inner == ParenKind.Row ? OperandKind.Row : OperandKind.Other, innerCount, innerFirst);
+            ParenKind inner = ParseParen(ParenMode.Primary, out Operand seed);
             if (inner == ParenKind.Subquery)
             {
                 if (_cur == SyntaxKind.CloseParenToken)
@@ -548,31 +591,32 @@ internal sealed partial class Parser
                 if (ContinuesSelect(_cur))
                 {
                     // The inner select is the first select_clause of a larger select.
-                    ContinueSelect(im, bare: true);
+                    SelectInfo select = ContinueSelect(im, _parenSelect);
                     Expect(SyntaxKind.CloseParenToken);
                     LrReduce(m);
+                    _parenSelect = select;
                     LeaveRecursion();
                     return ParenKind.Subquery;
                 }
 
-                FinishSubqueryPrimary(im);
+                seed = FinishSubqueryPrimary(im) ? Unlocated(innerFirst) : Primary(innerFirst);
             }
 
             // The inner group is the first primary of an expression.
             if (seed.Kind == OperandKind.Row && _cur == SyntaxKind.OverlapsKeyword)
             {
-                ParseOverlaps(im, seed);
-                seed = new Operand(OperandKind.Other, 0, innerFirst);
+                seed = ParseOverlaps(im, seed);
             }
 
-            ParseOperators(im, seed, 0, ExprFlags.None);
+            first = ParseOperators(im, seed, 0, ExprFlags.None);
         }
         else
         {
-            ParseExpr(0, ExprFlags.None);
+            first = ParseExpr(0, ExprFlags.None);
         }
 
-        count = 1;
+        int count = 1;
+        int elements = first.Location;
         switch (mode)
         {
             case ParenMode.Primary when _cur == SyntaxKind.CommaToken:
@@ -580,8 +624,13 @@ internal sealed partial class Parser
                 while (_cur == SyntaxKind.CommaToken)
                 {
                     EatToken();
-                    ParseExpr(0, ExprFlags.None);
+                    Operand next = ParseExpr(0, ExprFlags.None);
                     count++;
+                    if (elements < 0)
+                    {
+                        elements = next.Location;
+                    }
+
                     if (_cur == SyntaxKind.CommaToken)
                     {
                         LrReduce(im);
@@ -590,14 +639,18 @@ internal sealed partial class Parser
 
                 Expect(SyntaxKind.CloseParenToken);
                 LrReduce(m);
+                content = new Operand(OperandKind.Row, count, open, _tokens[open].Start, elements);
                 result = ParenKind.Row;
                 break;
 
             case ParenMode.Primary:
                 // c_expr: '(' a_expr ')' opt_indirection. The empty list is pushed before the next token is read.
                 Expect(SyntaxKind.CloseParenToken);
-                ParseOptIndirection(LrMark(), Trigger.LastShifted);
+                bool subscripted = ParseOptIndirection(LrMark(), Trigger.LastShifted);
                 LrReduce(m);
+
+                // The parentheses leave no node: the location is the expression's, unless indirection wraps it.
+                content = new Operand(OperandKind.Primary, 0, open, subscripted ? -1 : first.Location);
                 result = ParenKind.Expression;
                 break;
 
@@ -611,6 +664,7 @@ internal sealed partial class Parser
                 }
 
                 Expect(SyntaxKind.CloseParenToken);
+                content = new Operand(OperandKind.Other, count, open, -1);
                 result = ParenKind.List;
                 break;
 
@@ -626,13 +680,13 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: c_expr (select_with_parens, select_with_parens indirection). The select is closed at
-    /// <paramref name="m"/> + 1 (DP-13-17, CHK-13-06).
+    /// <paramref name="m"/> + 1 (DP-13-17, CHK-13-06). Returns whether it has indirection.
     /// </summary>
-    private void FinishSubqueryPrimary(int m)
+    private bool FinishSubqueryPrimary(int m)
     {
         if (_cur is not (SyntaxKind.DotToken or SyntaxKind.OpenBracketToken))
         {
-            return;
+            return false;
         }
 
         int list = LrMark();
@@ -653,21 +707,24 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return true;
     }
 
     /// <summary>
     /// gram.y: opt_indirection. The list begins empty at <paramref name="listMark"/> + 1; then check_indirection:
-    /// <c>.*</c> must be the last element (CHK-13-04, CHK-13-05).
+    /// <c>.*</c> must be the last element (CHK-13-04, CHK-13-05). Returns whether the list has an element.
     /// </summary>
-    private void ParseOptIndirection(int listMark, Trigger emptyTrigger)
+    private bool ParseOptIndirection(int listMark, Trigger emptyTrigger)
     {
         LrReduce(listMark, emptyTrigger);
+        bool any = false;
         bool afterStar = false;
         bool improperStar = false;
         while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
         {
             IndirectionKind element = ParseIndirectionEl();
             LrReduce(listMark);
+            any = true;
             improperStar |= afterStar;
             afterStar |= element == IndirectionKind.Star;
         }
@@ -676,6 +733,8 @@ internal sealed partial class Parser
         {
             CheckNear(ParseErrorCode.ImproperUseOfStar, Trigger.Lookahead);
         }
+
+        return any;
     }
 
     /// <summary>gram.y: indirection_el, opt_slice_bound, attr_name.</summary>
@@ -731,36 +790,44 @@ internal sealed partial class Parser
         return IndirectionKind.Subscript;
     }
 
-    /// <summary>gram.y: explicit_row, after ROW. Returns the number of expressions.</summary>
-    private int ParseExplicitRowTail()
+    /// <summary>gram.y: explicit_row, after ROW. Returns what <see cref="ParseExprList"/> returns.</summary>
+    private (int Count, int Location) ParseExplicitRowTail()
     {
         Expect(SyntaxKind.OpenParenToken);
-        int count = 0;
+        (int Count, int Location) list = (0, -1);
         if (_cur != SyntaxKind.CloseParenToken)
         {
-            count = ParseExprList();
+            list = ParseExprList();
         }
 
         Expect(SyntaxKind.CloseParenToken);
-        return count;
+        return list;
     }
 
-    /// <summary>gram.y: expr_list. Returns the number of expressions.</summary>
-    private int ParseExprList()
+    /// <summary>
+    /// gram.y: expr_list. Returns the number of expressions, and the location of the first of them that has one
+    /// (PostgreSQL's exprLocation of a list).
+    /// </summary>
+    private (int Count, int Location) ParseExprList()
     {
         int m = LrMark();
-        ParseExpr(0, ExprFlags.None);
+        int location = ParseExpr(0, ExprFlags.None).Location;
         LrReduce(m);
         int count = 1;
         while (_cur == SyntaxKind.CommaToken)
         {
             EatToken();
-            ParseExpr(0, ExprFlags.None);
+            Operand next = ParseExpr(0, ExprFlags.None);
+            if (location < 0)
+            {
+                location = next.Location;
+            }
+
             LrReduce(m);
             count++;
         }
 
-        return count;
+        return (count, location);
     }
 
     /// <summary>gram.y: array_expr, array_expr_list. From its <c>[</c>.</summary>
