@@ -1,0 +1,106 @@
+# The rules of gram.y that the M2 spike parser implements (plan: M2, "Spike first"). A record of the corpus is in
+# the spike's gate if bison parses it with these rules alone (SpikeGate). Hand-written; it grows with the parser.
+#
+#   name            every rule of the nonterminal
+#   name: symbols   one rule, as GrammarTools prints it (%empty for an empty rule)
+#   !name: symbols  leave this rule out
+
+# Statements and the minimal SELECT.
+parse_toplevel: stmtmulti
+stmtmulti
+toplevel_stmt: stmt
+stmt: SelectStmt
+stmt: %empty
+SelectStmt
+select_with_parens
+select_no_parens: simple_select
+select_clause
+simple_select: SELECT opt_all_clause opt_target_list into_clause from_clause where_clause group_clause having_clause window_clause
+simple_select: SELECT distinct_clause target_list into_clause from_clause where_clause group_clause having_clause window_clause
+distinct_clause
+simple_select: select_clause UNION set_quantifier select_clause
+simple_select: select_clause INTERSECT set_quantifier select_clause
+simple_select: select_clause EXCEPT set_quantifier select_clause
+set_quantifier
+opt_all_clause
+opt_target_list
+target_list
+target_el
+into_clause: %empty
+from_clause: %empty
+where_clause
+group_clause: %empty
+having_clause
+window_clause: %empty
+
+# Expressions.
+a_expr
+!a_expr: a_expr TYPECAST Typename
+b_expr
+!b_expr: b_expr TYPECAST Typename
+c_expr
+columnref
+indirection
+indirection_el
+opt_indirection
+opt_slice_bound
+AexprConst: Iconst
+AexprConst: FCONST
+AexprConst: Sconst
+AexprConst: BCONST
+AexprConst: XCONST
+AexprConst: TRUE_P
+AexprConst: FALSE_P
+AexprConst: NULL_P
+AexprConst: func_name Sconst
+AexprConst: func_name '(' func_arg_list opt_sort_clause ')' Sconst
+Iconst
+Sconst
+func_expr: func_application within_group_clause filter_clause null_treatment over_clause
+func_application
+func_name
+func_arg_list
+func_arg_expr
+param_name
+opt_sort_clause: %empty
+within_group_clause: %empty
+filter_clause
+null_treatment
+over_clause: OVER ColId
+over_clause: %empty
+case_expr
+case_arg
+when_clause_list
+when_clause
+case_default
+array_expr
+array_expr_list
+expr_list
+explicit_row
+implicit_row
+row
+sub_type
+subquery_Op
+qual_Op
+all_Op
+MathOp
+any_operator
+any_name
+attrs
+attr_name
+opt_asymmetric
+unicode_normal_form
+json_predicate_type_constraint
+json_key_uniqueness_constraint_opt
+opt_unique_null_treatment
+
+# Names.
+ColId
+ColLabel
+BareColLabel
+type_function_name
+unreserved_keyword
+col_name_keyword
+type_func_name_keyword
+reserved_keyword
+bare_label_keyword

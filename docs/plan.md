@@ -736,6 +736,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - Nothing is frozen before it passes.
     - If a probe class cannot be matched by hand-written procedures, stop and take the evidence to the user, because
       using tables would need a new U decision.
+    - **Status (2026-12-22): begun.** The spike parser (`src/Pg.Syntax/Parsing`) builds no tree yet; it decides
+      accept or reject, the first error and bison's stack height. Its gate is the corpus records that bison parses
+      with the rules of `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` alone. The record of its choices is in
+      `docs/planning/decisions.md`, "M2 spike".
   - Then: stmtmulti; SELECT/VALUES/TABLE with FROM, joins and subqueries; set operations with ORDER/LIMIT; the full
     expression grammar, including Typename (casts and typed literals need it); the paren procedure.
   - insertSelectOptions and the column-reference checks; the large-stack fallback; recovery basics.

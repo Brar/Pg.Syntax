@@ -13,6 +13,12 @@ public enum LalrOutcome
 
     /// <summary>Bison's stack reached YYMAXDEPTH: <c>memory exhausted</c>.</summary>
     Exhausted,
+
+    /// <summary>
+    /// The tokens ended where bison needed another one, and the caller said they are not the whole input: the
+    /// lexer raised an error while bison read on.
+    /// </summary>
+    Incomplete,
 }
 
 /// <summary>The result of a simulated parse.</summary>
@@ -46,6 +52,10 @@ public sealed class LalrSimulator(Grammar grammar)
     private readonly BisonTables _t = grammar.Tables;
     private int[] _stack = new int[256];
     private (int First, int Last)[] _spans = new (int, int)[256];
+    private int _count;
+
+    /// <summary>The states on the stack when the last parse ended, the start state first.</summary>
+    public ReadOnlySpan<int> Stack => _stack.AsSpan(0, _count);
 
     /// <summary>Called for every reduction with the rule's table index, before the rule's symbols are popped.</summary>
     public Action<int>? OnReduce { get; set; }
@@ -59,7 +69,11 @@ public sealed class LalrSimulator(Grammar grammar)
     /// </summary>
     /// <param name="tokens">The base tokens as symbol numbers, without the end of input.</param>
     /// <param name="trace">Receives the canonical trace of oracle.md 1.6, as the trace build writes it.</param>
-    public LalrResult Parse(ReadOnlySpan<int> tokens, int modeToken = -1, StringBuilder? trace = null)
+    /// <param name="incomplete">
+    /// Whether the tokens stop before the end of the input. The parse then ends as <see cref="LalrOutcome.Incomplete"/>
+    /// where bison reads past them, instead of reading the end of the input.
+    /// </param>
+    public LalrResult Parse(ReadOnlySpan<int> tokens, int modeToken = -1, StringBuilder? trace = null, bool incomplete = false)
     {
         int first = modeToken >= 0 ? -1 : 0;    // index of the first token read
         int next = first;                       // index of the next token to fetch
@@ -109,6 +123,12 @@ public sealed class LalrSimulator(Grammar grammar)
                 if (lookahead < 0)
                 {
                     lookaheadIndex = next++;
+                    if (incomplete && lookaheadIndex >= tokens.Length)
+                    {
+                        _count = count;
+                        return new LalrResult(LalrOutcome.Incomplete, lookaheadIndex, state, count, false, firstRaising, shifts, highest);
+                    }
+
                     lookahead = lookaheadIndex < 0 ? modeToken : lookaheadIndex < tokens.Length ? tokens[lookaheadIndex] : BisonTables.EndSymbol;
                     trace?.Append(CultureInfo.InvariantCulture, $"F {lookaheadIndex}\n");
                 }
@@ -145,6 +165,7 @@ public sealed class LalrSimulator(Grammar grammar)
             }
 
             // yyreduce
+            _count = count;
             OnReduce?.Invoke(rule);
             if (firstRaising == 0 && grammar.Rules[rule].CanRaise)
             {
@@ -189,6 +210,7 @@ public sealed class LalrSimulator(Grammar grammar)
 
         LalrResult End(LalrOutcome outcome, int token, bool explicitError)
         {
+            _count = count;
             if (trace is not null)
             {
                 string la = lookahead >= 0 ? lookaheadIndex.ToString(CultureInfo.InvariantCulture) : "-";

@@ -47,8 +47,24 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
     array). The user accepted this for now (2026-12-04).
-- **Next**: M2, the vertical slice (plan: M2; it begins with a spike). It starts only with the user's go-ahead
-  (asked on 2026-12-04: "not today").
+- **M2 has begun with its spike** (2026-12-22; plan: M2, "Spike first"). The user said "Let's use up the remaining
+  token budget here … foreground work only"; that this is the go-ahead for M2 is Claude's reading, not the user's
+  words (`docs/planning/decisions.md`, "M2 spike").
+  - **Foreground work only** (user, 2026-12-22): no background agents, no background commands. Commit and push
+    each verified part, so that nothing is lost when the budget ends.
+  - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
+    first error, and bison's stack height. It covers a_expr, b_expr, c_expr with the single pass over parentheses,
+    and a minimal SELECT (target list, WHERE, HAVING, DISTINCT, set operations). Where it meets grammar it does
+    not implement it says so (`ParseOutcome.Unsupported`).
+  - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
+    implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
+    the outcome and first error with the golden record and the stack heights with the grammar oracle's
+    (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
+    Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
+  - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
+  - Not yet in the spike: type names (`::`, CAST, typed literals of type keywords), the special function forms,
+    FROM, GROUP BY, WINDOW, ORDER BY/LIMIT/locking, VALUES, TABLE, WITH, window specifications, WITHIN GROUP,
+    the PL/pgSQL and type-name modes, recovery after the first error, and the tree.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -129,6 +145,7 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | All tests | `dotnet test` |
 | One test | `dotnet test --project tests/Pg.Syntax.Tests --filter-method "*Runs_on_dotnet_11"` |
 | One class | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LanguageSmokeTests"` |
+| The spike parser's gate | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserSpikeTests"` (40 s; details in `artifacts/parser-spike`) |
 | Tests under tr-TR | `PGSYNTAX_TEST_CULTURE=tr-TR dotnet test` |
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |

@@ -370,6 +370,7 @@ All of these are Claude's (P) and open to change.
 ### Open after M1
 
 - **For the user**: the go-ahead for M2 (asked on 2026-12-04: "not today", then "next week"). M1 is confirmed.
+  (2026-12-22: see "M2 spike" below for how the work began.)
 - **For M2**:
   - Who owns the token array (the lexer copies it once today), and whether the lexer's truncation notices after
     the first error are dropped or kept as recovery information (lexer.md §8.3).
@@ -396,6 +397,45 @@ All of these are Claude's (P) and open to change.
 What follows from the runner decision (P): the oracle tier is a list of commands in CLAUDE.md, to be run after work
 on the lexer, the parser, the corpus or `tools/oracle` and before a milestone is reported done. Nothing checks
 upstream drift on its own any more; `OracleRunner drift` has to be run.
+
+## M2 spike (from 2026-12-22)
+
+| Question or event | Answer |
+|---|---|
+| The user, on 2026-12-22: "Let's use up the remaining token budget here so that I can reset it afterwards. This means foreground work only, so that we don't loose anything when the budget ends." | Claude took this as the go-ahead for M2 ("May M2 begin?" had been answered "Next week." on 2026-12-04) and said so before starting. **The message does not name M2: that reading is Claude's (P).** Work is done in the foreground only (no background agents or commands), and each verified part is committed and pushed. |
+
+Choices made in the spike. All of them are Claude's (P) and open to change; the plan says that nothing is frozen
+before the spike passes.
+
+- **The spike builds no tree.** `Pg.Syntax.Parsing.Parser` decides what PostgreSQL accepts, where its first error
+  is, and how high bison's stack is; its procedures return only what later decisions and checks need (whether an
+  operand is a row, how many elements it has, its first token). The plan's spike list is "a_expr/b_expr/c_expr,
+  ParseParen and a minimal SELECT, with LR accounting, ordering keys and trigger policies"; nodes need the
+  generator's node model, which the plan freezes only after the spike. Node construction is added to these
+  procedures afterwards.
+- **The spike's gate is a list of rules** (`tests/Pg.Syntax.Tests/Parsing/spike-rules.txt`), not a list of
+  nonterminals: several nonterminals are implemented in part (a SELECT without FROM). A record of the corpus is in
+  the gate if bison reduces only listed rules on it and, where bison stops, the rules it had begun are listed.
+  The plan's exit rule is worded for nonterminals; this is its finer form for the spike.
+- **"Not implemented" is an outcome of its own.** Where the parser meets grammar it does not have, it says so
+  instead of guessing. Inside the gate that counts as a failure. An introducing keyword is shifted first (FROM,
+  `::`, GROUP BY), so that an error PostgreSQL finds right after it is still reported.
+- **The stack heights compared are those that can decide "memory exhausted"**: the height after every shift, and the
+  highest push of an empty rule since the shift before. The design (syntax-tree.md §3.7) compares the highest push
+  of any kind between two shifts; a reduction of a rule with symbols never raises the stack above the shift before
+  it, so it cannot be the push that exhausts it, and following it would mean closing every one-symbol rule of
+  gram.y in the parser.
+- **The filter's five token kinds** (NOT_LA and its like) are constants outside the kind manifest
+  (`ParserKinds`), so no token of a tree can have them and name tests never accept them.
+- **The large-stack retry** is the simple form of syntax-tree.md §5.1: when the stack runs low the parse stops and
+  runs again on a thread with 256 MB. Preselection by bracket depth, the worker contract and the hard cap are left
+  for M2 proper.
+- **`LalrSimulator` (GrammarTools) can stop where the lexer failed** and shows its stack, so that the gate can tell
+  which rules bison had begun.
+
+Found on the way: where bison meets a token it cannot use, it may first reduce empty rules by default, each of which
+pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. The parser does
+these pushes only where its procedures happen to make them; no test covers the case yet.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

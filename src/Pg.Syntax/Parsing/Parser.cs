@@ -1,0 +1,377 @@
+using System.Runtime.CompilerServices;
+using Pg.Syntax.Lexing;
+using Pg.Syntax.Syntax;
+
+namespace Pg.Syntax.Parsing;
+
+/// <summary>What the parser says about a text: PostgreSQL's first error, or none.</summary>
+/// <param name="FirstError">The error at which PostgreSQL stops, or null if it accepts the text.</param>
+/// <param name="Unsupported">
+/// The grammar the parser met that it does not implement yet, or null. Then <paramref name="FirstError"/> says
+/// nothing. (M2 spike: the parser covers expressions and a minimal SELECT.)
+/// </param>
+internal readonly record struct ParseOutcome(RenderedDiagnostic? FirstError, string? Unsupported)
+{
+    public bool IsAccepted => FirstError is null && Unsupported is null;
+}
+
+/// <summary>
+/// The recursive-descent parser for gram.y (plan: "Parser"; syntax-tree.md §3). This is the M2 spike: it decides
+/// what PostgreSQL accepts and where it reports its first error, and it keeps bison's stack height, but it builds no
+/// tree yet. Nothing here is frozen.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Bison's stack height</b> (syntax-tree.md §3.7). PostgreSQL's only depth limit is bison's stack of 10,000
+/// entries, so the parser counts what bison would have on its stack: <see cref="EatToken()"/> pushes a token, and
+/// every nonterminal of gram.y that a procedure completes is closed with <see cref="LrReduce"/> on the height it
+/// started at. A rule without symbols still pushes its nonterminal.
+/// </para>
+/// <para>
+/// <b>The first error</b> (syntax-tree.md §4.2, §4.8). A diagnostic is ordered by the token PostgreSQL was reading
+/// when it raised it. The lexer's errors are known before parsing; the parser never sees the token whose reading
+/// raises the first of them. At its own first error the parser stops: every procedure then sees the end of the
+/// input and returns.
+/// </para>
+/// </remarks>
+internal sealed partial class Parser
+{
+    /// <summary>Bison's YYMAXDEPTH: the push that makes the stack this high fails with "memory exhausted".</summary>
+    public const int MaxLrDepth = 10_000;
+
+    /// <summary>The stack of the thread that parses what the caller's stack cannot hold (syntax-tree.md §5.1).</summary>
+    private const int LargeStackBytes = 256 * 1024 * 1024;
+
+    private readonly LexedText _lexed;
+    private readonly TokenData[] _tokens;
+    private readonly int _end;                  // the index of the end-of-file token
+    private readonly List<int>? _shifts;        // per shift: the token, the height after it, the peak since the shift before
+    private int _limit;                         // the first token the grammar does not get to see
+    private int _pos;                           // the current token: the lookahead
+    private int _last = -1;                     // the last token shifted
+    private SyntaxKind _cur;                    // the parser's kind of the current token
+    private int _lr = 1;                        // bison's stack height: state 0 is on it
+    private int _peak;                          // the highest push since the last shift
+    private int _depth;                         // the nesting of the recursive procedures
+    private bool _stopped;                      // after the first error: every token is the end of the input
+    private bool _stackLow;
+    private ParseDiagnostic? _error;
+    private string? _unsupported;
+    private int _unsupportedIndex;
+
+    private Parser(LexedText lexed, List<int>? shifts)
+    {
+        _lexed = lexed;
+        _tokens = lexed.Tokens;
+        _end = _tokens.Length - 1;
+        _shifts = shifts;
+        _limit = _end;
+
+        // PostgreSQL raises a lexer error while it reads the token, and the filter reads ahead: the grammar never
+        // gets the first token whose reading reaches the error (syntax-tree.md §4.8).
+        if (lexed.FirstError is LexDiagnostic first)
+        {
+            int k = 0;
+            while (k < _end && k + TokenFilter.ExtraRead(_tokens, k) < first.RaiseIndex)
+            {
+                k++;
+            }
+
+            _limit = k;
+        }
+
+        _pos = 0;
+        while ((_tokens[_pos].Flags & TokenFlags.UescapeClause) != 0)
+        {
+            _pos++;
+        }
+
+        _cur = KindAt(_pos);
+    }
+
+    /// <summary>Parses a text as SQL statements (gram.y: parse_toplevel in the default mode).</summary>
+    /// <param name="shifts">
+    /// If given, receives three numbers per token shifted: its index, bison's stack height after the shift, and the
+    /// highest push since the shift before. The tests compare them with bison's own.
+    /// </param>
+    public static ParseOutcome Parse(LexedText lexed, List<int>? shifts = null)
+    {
+        var parser = new Parser(lexed, shifts);
+        parser.ParseToplevel();
+        if (parser._stackLow)
+        {
+            // The caller's stack is too small for this nesting: once more, on a thread with a large one.
+            shifts?.Clear();
+            parser = new Parser(lexed, shifts);
+            var thread = new Thread(parser.ParseToplevel, LargeStackBytes) { IsBackground = true, Name = "Pg.Syntax deep parse" };
+            thread.Start();
+            thread.Join();
+        }
+
+        return parser.Outcome();
+    }
+
+    private ParseOutcome Outcome()
+    {
+        LexDiagnostic? lexError = _lexed.FirstError;
+        if (_stackLow)
+        {
+            return new ParseOutcome(null, "nesting deeper than the large stack");
+        }
+
+        // The lexer's error wins unless the parser raised first: the stage of the lexer and the filter sorts before
+        // the parser's at the same token.
+        if (_unsupported is not null && !(lexError is LexDiagnostic early && early.RaiseIndex <= _unsupportedIndex))
+        {
+            return new ParseOutcome(null, _unsupported);
+        }
+
+        if (_error is ParseDiagnostic error && !(lexError is LexDiagnostic earlier && earlier.RaiseIndex <= error.RaiseIndex))
+        {
+            return new ParseOutcome(ParseMessages.Render(_lexed, error), null);
+        }
+
+        return new ParseOutcome(lexError is LexDiagnostic lexical ? LexMessages.Render(_lexed, lexical) : null, null);
+    }
+
+    // ---- The cursor (syntax-tree.md §3.2) ----
+
+    private SyntaxKind KindAt(int index)
+    {
+        if (index >= _limit)
+        {
+            return SyntaxKind.EndOfFileToken;
+        }
+
+        ref readonly TokenData token = ref _tokens[index];
+        SyntaxKind kind = token.Kind;
+        if ((token.Flags & TokenFlags.Lookahead) != 0)
+        {
+            return kind switch
+            {
+                SyntaxKind.NotKeyword => ParserKinds.NotLa,
+                SyntaxKind.NullsKeyword => ParserKinds.NullsLa,
+                SyntaxKind.WithKeyword => ParserKinds.WithLa,
+                SyntaxKind.WithoutKeyword => ParserKinds.WithoutLa,
+                _ => ParserKinds.FormatLa,
+            };
+        }
+
+        return kind switch
+        {
+            SyntaxKind.UnicodeIdentifierToken => SyntaxKind.IdentifierToken,
+            SyntaxKind.UnicodeStringLiteralToken => SyntaxKind.StringLiteralToken,
+            _ => kind,
+        };
+    }
+
+    /// <summary>The kind of the token after the current one. A U&amp; token and its UESCAPE clause are one token.</summary>
+    private SyntaxKind Peek()
+    {
+        int index = _pos;
+        if (index >= _limit)
+        {
+            return SyntaxKind.EndOfFileToken;
+        }
+
+        do
+        {
+            index++;
+        }
+        while ((_tokens[index].Flags & TokenFlags.UescapeClause) != 0);
+        return KindAt(index);
+    }
+
+    /// <summary>Shifts the current token. Returns its index.</summary>
+    private int EatToken()
+    {
+        int index = _pos;
+        if (index >= _limit)
+        {
+            return index;       // the end of the input is never shifted here
+        }
+
+        int next = index + 1;
+        while ((_tokens[next].Flags & TokenFlags.UescapeClause) != 0)
+        {
+            next++;
+        }
+
+        _last = index;
+        _pos = next;
+        _cur = KindAt(next);
+        LrShift(index);
+        return index;
+    }
+
+    private bool TryEat(SyntaxKind kind)
+    {
+        if (_cur != kind)
+        {
+            return false;
+        }
+
+        EatToken();
+        return true;
+    }
+
+    /// <summary>Shifts the current token if it is of the kind; otherwise reports a syntax error at it.</summary>
+    private void Expect(SyntaxKind kind)
+    {
+        if (_cur == kind)
+        {
+            EatToken();
+        }
+        else
+        {
+            SyntaxError();
+        }
+    }
+
+    // ---- Bison's stack height (syntax-tree.md §3.7) ----
+
+    private int LrMark() => _lr;
+
+    private void LrShift(int token)
+    {
+        int height = ++_lr;
+        if (height > _peak)
+        {
+            _peak = height;
+        }
+
+        if (_shifts is not null)
+        {
+            _shifts.Add(token);
+            _shifts.Add(height);
+            _shifts.Add(_peak);
+        }
+
+        _peak = 0;
+        if (height >= MaxLrDepth)
+        {
+            Report(ParseErrorCode.MemoryExhausted, token, _tokens[token].Start, token);
+        }
+    }
+
+    /// <summary>
+    /// Closes a nonterminal that began at the height <paramref name="mark"/>: bison pops the rule's symbols and
+    /// pushes the nonterminal. If nothing was shifted since the mark, the rule was empty and the stack grows.
+    /// </summary>
+    /// <param name="trigger">
+    /// For an empty rule: whether bison has read the next token when it pushes. This decides which token "memory
+    /// exhausted" names.
+    /// </param>
+    private void LrReduce(int mark, Trigger trigger = Trigger.Lookahead)
+    {
+        if (_stopped)
+        {
+            return;
+        }
+
+        int height = mark + 1;
+        if (height > _lr)
+        {
+            if (height > _peak)
+            {
+                _peak = height;
+            }
+
+            if (height >= MaxLrDepth)
+            {
+                _lr = height;
+                int token = trigger == Trigger.Lookahead ? _pos : _last;
+                Report(ParseErrorCode.MemoryExhausted, token, _tokens[token].Start, token);
+                return;
+            }
+        }
+
+        _lr = height;
+    }
+
+    /// <summary>The end of the input is shifted too: bison accepts after it.</summary>
+    private void ShiftEnd()
+    {
+        _last = _pos;
+        LrShift(_pos);
+    }
+
+    // ---- Errors ----
+
+    private int Horizon(int token) => token < 0 ? -1 : token + TokenFilter.ExtraRead(_tokens, token);
+
+    private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken)
+    {
+        if (_stopped)
+        {
+            return;
+        }
+
+        _error = new ParseDiagnostic(code, Horizon(raiseToken), 0, position, nearToken);
+        Stop();
+    }
+
+    /// <summary>base_yyerror: a syntax error at the current token.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void SyntaxError() => Report(ParseErrorCode.SyntaxError, _pos, _tokens[_pos].Start, _pos);
+
+    /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with the position of a token.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Check(ParseErrorCode code, Trigger trigger, int positionToken) =>
+        Report(code, trigger == Trigger.Lookahead ? _pos : _last, positionToken < 0 ? -1 : _tokens[positionToken].Start, -1);
+
+    /// <summary>A <c>parser_yyerror</c> of a gram.y action: it names the token bison read last.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CheckNear(ParseErrorCode code, Trigger trigger)
+    {
+        int token = trigger == Trigger.Lookahead ? _pos : _last;
+        Report(code, token, _tokens[token].Start, token);
+    }
+
+    /// <summary>Grammar this spike does not implement yet. The outcome then says so instead of guessing.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Unsupported(string what)
+    {
+        if (_stopped)
+        {
+            return;
+        }
+
+        _unsupported = what;
+        _unsupportedIndex = Horizon(_pos);
+        Stop();
+    }
+
+    /// <summary>The virtual end of the input (syntax-tree.md §5.2): from here on every procedure just returns.</summary>
+    private void Stop()
+    {
+        _stopped = true;
+        _limit = _pos;
+        _cur = SyntaxKind.EndOfFileToken;
+    }
+
+    // ---- The recursion guard (syntax-tree.md §5.1) ----
+
+    /// <summary>
+    /// Enters a procedure that can nest. Returns false if the stack is nearly used up: the parse then stops and
+    /// runs again on a thread with a large stack.
+    /// </summary>
+    private bool EnterRecursion()
+    {
+        if (++_depth > 20 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            _depth--;
+            if (!_stopped)
+            {
+                _stackLow = true;
+                Stop();
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private void LeaveRecursion() => _depth--;
+}

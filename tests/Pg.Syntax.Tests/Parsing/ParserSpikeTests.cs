@@ -1,0 +1,117 @@
+using System.Globalization;
+using System.Text;
+using Pg.Syntax.Lexing;
+using Pg.Syntax.Oracle.Formats;
+using Pg.Syntax.Oracle.Recording;
+using Pg.Syntax.Parsing;
+using Pg.Syntax.Tests.Oracle;
+
+namespace Pg.Syntax.Tests.Parsing;
+
+/// <summary>
+/// The M2 spike (plan: M2, "Spike first"): on every record of the corpus that the spike's rules cover, the parser's
+/// outcome and first error are PostgreSQL's, and its count of bison's stack is bison's (<see cref="SpikeGate"/>).
+/// </summary>
+public class ParserSpikeTests
+{
+    private static readonly GeneratorSpecs s_specs = new();
+
+    // The tests of a class run one after the other, so one gate serves them all.
+    private static readonly Lazy<SpikeGate> s_gate = new(static () => new SpikeGate());
+
+    public static TheoryData<string> AllFiles() => PgoCorpus.FilesBelow("");
+
+    private static ParseOutcome Parse(string text) => Parser.Parse(LexedText.Lex(text));
+
+    private static string Describe(string text)
+    {
+        ParseOutcome outcome = Parse(text);
+        return outcome.Unsupported is string what ? "unsupported: " + what
+            : outcome.FirstError is RenderedDiagnostic error ? string.Create(CultureInfo.InvariantCulture, $"{error.SqlState} at {error.CursorPosition}: {error.Message}")
+            : "accepted";
+    }
+
+    [Theory]
+    [InlineData("", "accepted")]
+    [InlineData(";;", "accepted")]
+    [InlineData("SELECT", "accepted")]
+    [InlineData("SELECT 1", "accepted")]
+    [InlineData("SELECT 1, 2 AS b, c d", "accepted")]
+    [InlineData("SELECT 1 = 2 = 3", "42601 at 14: syntax error at or near \"=\"")]
+    [InlineData("SELECT 1 IS NULL IS NULL", "accepted")]
+    [InlineData("SELECT 1 IN (1) IN (true)", "accepted")]
+    [InlineData("SELECT 2 between", "accepted")]
+    [InlineData("SELECT 1 = 2 between", "42601 at 21: syntax error at end of input")]
+    [InlineData("SELECT 1 NOT NULL", "42601 at 14: syntax error at or near \"NULL\"")]
+    [InlineData("SELECT ((SELECT 1))", "accepted")]
+    [InlineData("SELECT ((SELECT 1) UNION SELECT 2)", "accepted")]
+    [InlineData("SELECT (1,2) OVERLAPS (3)", "42601 at 25: syntax error at or near \")\"")]
+    [InlineData("SELECT (1,2,3) OVERLAPS (3,4)", "42601 at 8: wrong number of parameters on left side of OVERLAPS expression")]
+    [InlineData("SELECT UNIQUE (SELECT 1) +", "0A000 at 8: UNIQUE predicate is not yet implemented")]
+    [InlineData("SELECT $1.*.x", "42601 at 14: improper use of \"*\" at end of input")]
+    [InlineData("SELECT 1 2", "42601 at 10: syntax error at or near \"2\"")]
+    [InlineData("SELECT 'abc", "42601 at 8: unterminated quoted string at or near \"'abc\"")]
+    public void The_parser_says_what_PostgreSQL_says(string text, string expected) => Assert.Equal(expected, Describe(text));
+
+    [Fact]
+    public void Deep_nesting_is_parsed_on_a_large_stack_up_to_bisons_limit()
+    {
+        // syntax-tree.md §3.7: SELECT, then N parentheses around 1. 9,993 are accepted; with 9,994 the empty
+        // opt_indirection after the first ')' is bison's 10,000th stack entry.
+        Assert.Equal("accepted", Describe("SELECT " + new string('(', 9993) + "1" + new string(')', 9993)));
+        Assert.Equal(
+            "42601 at 10003: memory exhausted at or near \")\"",
+            Describe("SELECT " + new string('(', 9994) + "1" + new string(')', 9994)));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllFiles))]
+    public void On_the_spikes_gate_the_parser_is_PostgreSQL(string path)
+    {
+        SpikeGate gate = s_gate.Value;
+        PgoFile file = PgoCorpus.Load(path);
+        var problems = new List<string>();
+        int inGate = 0;
+        foreach (PgoRecord record in file.Records)
+        {
+            string text;
+            lock (s_specs)
+            {
+                text = record.Text ?? s_specs.Resolve(record.Origin).Text;
+            }
+
+            SpikeVerdict verdict = gate.Check(record, text, out string detail);
+            if (verdict == SpikeVerdict.OutOfGate)
+            {
+                continue;
+            }
+
+            inGate++;
+            if (verdict != SpikeVerdict.Pass)
+            {
+                string excerpt = text.Length <= 300 ? text : text[..300] + "…";
+                problems.Add($"{verdict} {record.Id}: {excerpt.ReplaceLineEndings("\\n")}\n    {detail}");
+            }
+        }
+
+        Report(path, inGate, problems);
+        Assert.True(
+            problems.Count == 0,
+            $"{problems.Count} of the {inGate} records of {path} in the spike's gate differ from PostgreSQL.\n" + string.Join("\n", problems.Take(8)));
+    }
+
+    /// <summary>Writes what a file's run found to artifacts/parser-spike, for reading while the spike grows.</summary>
+    private static void Report(string path, int inGate, List<string> problems)
+    {
+        string directory = RepositoryRoot.Combine("artifacts", "parser-spike");
+        Directory.CreateDirectory(directory);
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"{path}\t{inGate} in the gate\t{problems.Count} differ\n");
+        foreach (string problem in problems)
+        {
+            text.Append(problem).Append('\n');
+        }
+
+        File.WriteAllText(Path.Combine(directory, path.Replace('/', '_') + ".txt"), text.ToString(), new UTF8Encoding(false));
+    }
+}
