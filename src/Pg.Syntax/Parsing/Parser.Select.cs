@@ -197,7 +197,7 @@ internal sealed partial class Parser
             case SyntaxKind.TableKeyword:
             case SyntaxKind.WithKeyword:
             case ParserKinds.WithLa:
-                ParseSelectStmt();
+                ParseSelectStmt(dataModificationAllowed: true);
                 break;
             case SyntaxKind.CallKeyword:
                 ParseCallStmt();
@@ -243,34 +243,49 @@ internal sealed partial class Parser
         public bool HasOffset;
         public bool HasCount;
         public bool HasSkipLocked;
+        public bool HasWith;
     }
 
     /// <summary>The select of the parenthesized group that <see cref="ParseParen"/> has just found to be one.</summary>
     private SelectInfo _parenSelect;
 
-    /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens.</summary>
-    private SelectInfo ParseSelectStmt()
+    /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens. A select, with a WITH clause before it or without.</summary>
+    /// <param name="dataModificationAllowed">
+    /// Whether INSERT, UPDATE, DELETE or MERGE may follow the WITH clause: where a statement stands, not where
+    /// only a select does (DP-11-01). The spike does not implement them.
+    /// </param>
+    private SelectInfo ParseSelectStmt(bool dataModificationAllowed = false)
     {
         int m = LrMark();
+        int with = -1;
         if (_cur is SyntaxKind.WithKeyword or ParserKinds.WithLa)
         {
-            Unsupported("WITH");
-            return default;
+            with = _pos;
+            ParseWithClause();
+            if (dataModificationAllowed && IsDataModification(_cur))
+            {
+                Unsupported("INSERT, UPDATE, DELETE or MERGE");
+                return default;
+            }
         }
 
+        int clause = LrMark();
         SelectInfo select = ParseSelectOperand();
-        return ContinueSelect(m, select);
+        return ContinueSelect(m, clause, select, with);
     }
 
     /// <summary>
     /// gram.y: select_no_parens, opt_sort_clause, opt_select_limit, opt_for_locking_clause. The rest of a select
     /// after its first select_clause, which is closed at <paramref name="m"/> + 1: set operations, then ORDER BY,
     /// and the locking and limit clauses in either order (DP-11-04). Then insertSelectOptions' checks, which bison
-    /// reaches before it looks at what follows (CHK-11-02 to CHK-11-06).
+    /// reaches before it looks at what follows (CHK-11-02 to CHK-11-07).
     /// </summary>
-    private SelectInfo ContinueSelect(int m, SelectInfo select)
+    /// <param name="m">The height at which the select_no_parens began.</param>
+    /// <param name="clause">The height at which its first select_clause began: after the WITH clause, if there is one.</param>
+    /// <param name="with">The WITH token of its WITH clause, or -1.</param>
+    private SelectInfo ContinueSelect(int m, int clause, SelectInfo select, int with)
     {
-        select = ParseSetOperations(m, 0, select);
+        select = ParseSetOperations(clause, 0, select);
         bool sorted = false;
         int sortLocation = -1;
         int tail = LrMark();
@@ -311,7 +326,7 @@ internal sealed partial class Parser
 
             LrReduce(q);        // opt_for_locking_clause
         }
-        else if (!sorted)
+        else if (!sorted && with < 0)
         {
             return select;      // select_no_parens: simple_select, or a select in parentheses as it is
         }
@@ -358,6 +373,16 @@ internal sealed partial class Parser
             {
                 Check(ParseErrorCode.SkipLockedWithTies, trigger, limit.WithTiesToken);
             }
+        }
+
+        if (with >= 0)
+        {
+            if (select.HasWith)
+            {
+                Check(ParseErrorCode.MultipleWith, trigger, with);
+            }
+
+            select.HasWith = true;
         }
 
         LrReduce(m);
@@ -512,8 +537,7 @@ internal sealed partial class Parser
         if (_cur == SyntaxKind.IntoKeyword)
         {
             EatToken();
-            Unsupported("INTO");
-            return;
+            ParseIntoTarget();
         }
 
         LrReduce(q);            // into_clause

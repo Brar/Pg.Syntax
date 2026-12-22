@@ -296,7 +296,7 @@ internal sealed partial class Parser
             ParenKind inner = ParseParen(ParenMode.Primary, out Operand seed);
             if (inner == ParenKind.Subquery && ContinuesSelect(_cur))
             {
-                ContinueSelect(list, _parenSelect);
+                ContinueSelect(list, list, _parenSelect, -1);
                 query = true;
             }
             else

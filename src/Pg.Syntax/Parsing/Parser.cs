@@ -30,9 +30,12 @@ internal enum ParseMode : byte
 /// <param name="FirstError">The error at which PostgreSQL stops, or null if it accepts the text.</param>
 /// <param name="Unsupported">
 /// The grammar the parser met that it does not implement yet, or null. Then <paramref name="FirstError"/> says
-/// nothing. (M2 spike: the parser covers expressions and a minimal SELECT.)
+/// nothing.
 /// </param>
-internal readonly record struct ParseOutcome(RenderedDiagnostic? FirstError, string? Unsupported)
+/// <param name="Notices">
+/// The notices and warnings PostgreSQL emits before it stops or accepts, in its order; null stands for none.
+/// </param>
+internal readonly record struct ParseOutcome(RenderedDiagnostic? FirstError, string? Unsupported, RenderedDiagnostic[]? Notices = null)
 {
     public bool IsAccepted => FirstError is null && Unsupported is null;
 }
@@ -79,6 +82,7 @@ internal sealed partial class Parser
     private bool _stopped;                      // after the first error: every token is the end of the input
     private bool _stackLow;
     private ParseDiagnostic? _error;
+    private List<ParseDiagnostic>? _warnings;
     private string? _unsupported;
     private int _unsupportedIndex;
 
@@ -164,10 +168,57 @@ internal sealed partial class Parser
 
         if (_error is ParseDiagnostic error && !(lexError is LexDiagnostic earlier && earlier.RaiseIndex <= error.RaiseIndex))
         {
-            return new ParseOutcome(ParseMessages.Render(_lexed, error), null);
+            // Everything the lexer said about the tokens PostgreSQL had read by then came before.
+            return new ParseOutcome(ParseMessages.Render(_lexed, error), null, Notices(error.RaiseIndex, 0));
         }
 
-        return new ParseOutcome(lexError is LexDiagnostic lexical ? LexMessages.Render(_lexed, lexical) : null, null);
+        return lexError is LexDiagnostic lexical
+            ? new ParseOutcome(LexMessages.Render(_lexed, lexical), null, Notices(lexical.RaiseIndex - 1, Array.IndexOf(_lexed.Diagnostics, lexical)))
+            : new ParseOutcome(null, null, Notices(int.MaxValue, 0));
+    }
+
+    /// <summary>
+    /// The notices and warnings PostgreSQL emits before it stops, in its order (syntax-tree.md §4.2): the lexer's
+    /// and the filter's by the token PostgreSQL was reading, the parser's after those of the same token.
+    /// </summary>
+    /// <param name="lastIndex">The parser's warnings and the lexer's notices count up to this raise index.</param>
+    /// <param name="lexerEnd">
+    /// The lexer's notices before this place in its list count as well: where the lexer's own error is the
+    /// outcome, those it raised before it at the same token.
+    /// </param>
+    private RenderedDiagnostic[] Notices(int lastIndex, int lexerEnd)
+    {
+        LexDiagnostic[] lexical = _lexed.Diagnostics;
+        if (lexical.Length == 0 && _warnings is null)
+        {
+            return [];
+        }
+
+        var notices = new List<RenderedDiagnostic>();
+        int nextWarning = 0;
+        int warnings = _warnings?.Count ?? 0;
+        for (int i = 0; i < lexical.Length; i++)
+        {
+            LexDiagnostic diagnostic = lexical[i];
+            if (!diagnostic.IsNotice || (diagnostic.RaiseIndex > lastIndex && i >= lexerEnd))
+            {
+                continue;
+            }
+
+            for (; nextWarning < warnings && _warnings![nextWarning].RaiseIndex < diagnostic.RaiseIndex; nextWarning++)
+            {
+                notices.Add(ParseMessages.Render(_lexed, _warnings[nextWarning]));
+            }
+
+            notices.Add(LexMessages.Render(_lexed, diagnostic));
+        }
+
+        for (; nextWarning < warnings && _warnings![nextWarning].RaiseIndex <= lastIndex; nextWarning++)
+        {
+            notices.Add(ParseMessages.Render(_lexed, _warnings[nextWarning]));
+        }
+
+        return [.. notices];
     }
 
     // ---- The cursor (syntax-tree.md §3.2) ----
@@ -381,6 +432,16 @@ internal sealed partial class Parser
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void CheckAt(ParseErrorCode code, Trigger trigger, int position) =>
         Report(code, trigger == Trigger.Lookahead ? _pos : _last, position, -1);
+
+    /// <summary>An <c>ereport(WARNING)</c> of a gram.y action: PostgreSQL goes on.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Warn(ParseErrorCode code, Trigger trigger, int positionToken)
+    {
+        if (!_stopped)
+        {
+            (_warnings ??= []).Add(new ParseDiagnostic(code, Horizon(trigger == Trigger.Lookahead ? _pos : _last), _warnings.Count, _tokens[positionToken].Start, -1));
+        }
+    }
 
     /// <summary>A <c>parser_yyerror</c> of a gram.y action: it names the token bison read last.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

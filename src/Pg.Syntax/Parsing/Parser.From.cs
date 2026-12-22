@@ -315,7 +315,7 @@ internal sealed partial class Parser
 
                 if (ContinuesSelect(_cur))
                 {
-                    SelectInfo select = ContinueSelect(im, _parenSelect);
+                    SelectInfo select = ContinueSelect(im, im, _parenSelect, -1);
                     Expect(SyntaxKind.CloseParenToken);
                     LrReduce(m);
                     _parenSelect = select;

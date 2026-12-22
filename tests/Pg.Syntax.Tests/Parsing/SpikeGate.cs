@@ -442,6 +442,23 @@ internal sealed class SpikeGate
             ? outcome.FirstError is null
             : outcome.FirstError is RenderedDiagnostic e && e.SqlState == record.SqlState && e.CursorPosition == record.Position
                 && record.Message!.Value.Matches(e.Message) && (record.Hint is PgoText hint ? e.Hint is string ourHint && hint.Matches(ourHint) : e.Hint is null);
+        // The notices and warnings before the outcome, as an ordered list.
+        RenderedDiagnostic[] notices = outcome.Notices ?? [];
+        bool sameNotices = notices.Length == record.Notices.Count;
+        for (int i = 0; sameNotices && i < notices.Length; i++)
+        {
+            PgoNotice expected = record.Notices[i];
+            sameNotices = notices[i].Severity == expected.Level && notices[i].SqlState == expected.SqlState
+                && notices[i].CursorPosition == expected.Position && expected.Message.Matches(notices[i].Message);
+        }
+
+        if (same && !sameNotices)
+        {
+            detail = $"PostgreSQL emits {record.Notices.Count} notices before the outcome [{string.Join(" | ", record.Notices.Select(static notice => $"{notice.Level} {notice.SqlState} at {notice.Position}: {notice.Message}"))}]; "
+                + $"the parser {notices.Length} [{string.Join(" | ", notices.Select(static notice => $"{notice.Severity} {notice.SqlState} at {notice.CursorPosition}: {notice.Message}"))}]";
+            return SpikeVerdict.WrongOutcome;
+        }
+
         if (!same)
         {
             string theirs = record.Outcome == PgoOutcome.Ok

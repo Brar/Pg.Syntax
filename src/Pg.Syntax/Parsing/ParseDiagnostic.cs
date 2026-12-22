@@ -66,6 +66,9 @@ internal enum ParseErrorCode : byte
     /// <summary>CHK-11-06.</summary>
     SkipLockedWithTies,
 
+    /// <summary>CHK-11-07.</summary>
+    MultipleWith,
+
     /// <summary>CHK-11-08.</summary>
     LimitCommaSyntax,
 
@@ -98,6 +101,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-14-07. The message names the encoding.</summary>
     UnrecognizedJsonEncoding,
+
+    /// <summary>NW-11-01, NW-11-02 and the two in CREATE TABLE: a WARNING.</summary>
+    GlobalIsDeprecated,
 }
 
 /// <summary>
@@ -133,6 +139,7 @@ internal static class ParseMessages
             ParseErrorCode.MultipleLimit => ("multiple LIMIT clauses not allowed", "42601", false),
             ParseErrorCode.WithTiesWithoutOrderBy => ("WITH TIES cannot be specified without ORDER BY clause", "42601", false),
             ParseErrorCode.SkipLockedWithTies => ("SKIP LOCKED and WITH TIES options cannot be used together", "42601", false),
+            ParseErrorCode.MultipleWith => ("multiple WITH clauses not allowed", "42601", false),
             ParseErrorCode.LimitCommaSyntax => ("LIMIT #,# syntax is not supported", "42601", false),
             ParseErrorCode.ImproperQualifiedName => ("improper qualified name (too many dotted names): " + diagnostic.Argument, "42601", false),
             ParseErrorCode.WithinGroupMultipleOrderBy => ("cannot use multiple ORDER BY clauses with WITHIN GROUP", "42601", false),
@@ -144,6 +151,7 @@ internal static class ParseMessages
             ParseErrorCode.FrameCurrentRowWithPreceding => ("frame starting from current row cannot have preceding rows", "42P20", false),
             ParseErrorCode.FrameFollowingWithPreceding => ("frame starting from following row cannot have preceding rows", "42P20", false),
             ParseErrorCode.UnrecognizedJsonEncoding => ("unrecognized JSON encoding: " + diagnostic.Argument, "22023", false),
+            ParseErrorCode.GlobalIsDeprecated => ("GLOBAL is deprecated in temporary table creation", "01000", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
@@ -169,6 +177,7 @@ internal static class ParseMessages
         }
 
         string? hint = diagnostic.Code == ParseErrorCode.LimitCommaSyntax ? "Use separate LIMIT and OFFSET clauses." : null;
-        return new RenderedDiagnostic("ERROR", sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
+        string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
+        return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
     }
 }
