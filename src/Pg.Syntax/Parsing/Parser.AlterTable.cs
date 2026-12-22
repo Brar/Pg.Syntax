@@ -91,6 +91,26 @@ internal sealed partial class Parser
                 ParseAlterCollationOrTextSearch(m);
                 return;
 
+            // MAPPING after USER is the keyword only before FOR; otherwise it is the user's name.
+            case SyntaxKind.UserKeyword when Peek() == SyntaxKind.MappingKeyword && PeekSecond() == SyntaxKind.ForKeyword:
+                Unsupported("ALTER USER MAPPING");
+                return;
+
+            case SyntaxKind.RoleKeyword:
+            case SyntaxKind.UserKeyword:
+            case SyntaxKind.GroupKeyword:
+                ParseAlterRoleStmt(m);
+                return;
+
+            case SyntaxKind.DatabaseKeyword:
+            case SyntaxKind.TablespaceKeyword:
+                ParseAlterDatabaseOrTablespace(m);
+                return;
+
+            case SyntaxKind.SystemKeyword:
+                ParseAlterSystemStmt(m);
+                return;
+
             default:
                 Unsupported("an ALTER statement of a later part");
                 return;

@@ -94,6 +94,22 @@ internal sealed partial class Parser
                     ParseCreateCastOrConversion(m);
                     return;
 
+                // MAPPING after USER is the keyword only before FOR or IF; otherwise it is the user's name.
+                case SyntaxKind.UserKeyword when Peek() == SyntaxKind.MappingKeyword && PeekSecond() is SyntaxKind.ForKeyword or SyntaxKind.IfKeyword:
+                    Unsupported("CREATE USER MAPPING");
+                    return;
+
+                case SyntaxKind.RoleKeyword:
+                case SyntaxKind.UserKeyword:
+                case SyntaxKind.GroupKeyword:
+                    ParseCreateRoleStmt(m);
+                    return;
+
+                case SyntaxKind.DatabaseKeyword:
+                case SyntaxKind.TablespaceKeyword:
+                    ParseCreateDatabaseOrTablespace(m);
+                    return;
+
                 case SyntaxKind.OperatorKeyword:
                 case SyntaxKind.TypeKeyword:
                 case SyntaxKind.TextKeyword:
@@ -152,11 +168,10 @@ internal sealed partial class Parser
             default:
                 // The statements of M7 begin with these; no other token follows CREATE.
                 if (!explain && !orReplace
-                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.DatabaseKeyword or SyntaxKind.EventKeyword or SyntaxKind.ExtensionKeyword
-                        or SyntaxKind.ForeignKeyword or SyntaxKind.GroupKeyword or SyntaxKind.PolicyKeyword or SyntaxKind.PublicationKeyword
-                        or SyntaxKind.RoleKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.ServerKeyword or SyntaxKind.SubscriptionKeyword
-                        or SyntaxKind.TablespaceKeyword or SyntaxKind.UserKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword
-                        or SyntaxKind.TriggerKeyword)
+                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.EventKeyword or SyntaxKind.ExtensionKeyword
+                        or SyntaxKind.ForeignKeyword or SyntaxKind.PolicyKeyword or SyntaxKind.PublicationKeyword
+                        or SyntaxKind.SchemaKeyword or SyntaxKind.ServerKeyword or SyntaxKind.SubscriptionKeyword
+                        or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword or SyntaxKind.TriggerKeyword)
                 {
                     Unsupported("a CREATE statement of a later part");
                 }

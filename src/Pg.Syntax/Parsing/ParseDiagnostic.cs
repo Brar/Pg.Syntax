@@ -203,6 +203,15 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-05-12.</summary>
     EnumDropValue,
+
+    /// <summary>CHK-15-02 to CHK-15-04. The argument is the keyword.</summary>
+    RoleKeywordNotAllowed,
+
+    /// <summary>CHK-01-01.</summary>
+    UnencryptedPassword,
+
+    /// <summary>CHK-01-02. The argument is the option.</summary>
+    UnrecognizedRoleOption,
 }
 
 /// <summary>
@@ -284,6 +293,9 @@ internal static class ParseMessages
             ParseErrorCode.RecursiveViewCheckOption => ("WITH CHECK OPTION not supported on recursive views", "0A000", false),
             ParseErrorCode.ColumnNumberOutOfRange => ("column number must be in range from 1 to 32767", "22023", false),
             ParseErrorCode.ConstraintNotValidAlter => ("constraints cannot be altered to be NOT VALID", "0A000", false),
+            ParseErrorCode.RoleKeywordNotAllowed => ($"{diagnostic.Argument} cannot be used as a role name here", "42939", false),
+            ParseErrorCode.UnencryptedPassword => ("UNENCRYPTED PASSWORD is no longer supported", "0A000", false),
+            ParseErrorCode.UnrecognizedRoleOption => ($"unrecognized role option \"{diagnostic.Argument}\"", "42601", false),
             ParseErrorCode.EnumDropValue => ("dropping an enum value is not implemented", "0A000", false),
             ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
             ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
@@ -316,6 +328,7 @@ internal static class ParseMessages
             ParseErrorCode.LimitCommaSyntax => "Use separate LIMIT and OFFSET clauses.",
             ParseErrorCode.OperatorMissingArgument => "Use NONE to denote the missing argument of a unary operator.",
             ParseErrorCode.CopyWhereWithTo => "Try the COPY (SELECT ... WHERE ...) TO variant.",
+            ParseErrorCode.UnencryptedPassword => "Remove UNENCRYPTED to store the password in encrypted form instead.",
             _ => null,
         };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
