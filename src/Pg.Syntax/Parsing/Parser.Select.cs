@@ -63,6 +63,9 @@ internal sealed partial class Parser
             case ParserKinds.WithLa:
                 ParseSelectStmt();
                 break;
+            case SyntaxKind.CallKeyword:
+                ParseCallStmt();
+                break;
             default:
                 if (OtherStatementStarts.Contains(_cur))
                 {
@@ -189,7 +192,22 @@ internal sealed partial class Parser
     {
         if (_cur == SyntaxKind.ValuesKeyword)
         {
-            Unsupported("VALUES");
+            // values_clause: VALUES '(' expr_list ')' | values_clause ',' '(' expr_list ')'
+            int values = LrMark();
+            EatToken();
+            Expect(SyntaxKind.OpenParenToken);
+            ParseExprList();
+            Expect(SyntaxKind.CloseParenToken);
+            LrReduce(values);
+            while (_cur == SyntaxKind.CommaToken)
+            {
+                EatToken();
+                Expect(SyntaxKind.OpenParenToken);
+                ParseExprList();
+                Expect(SyntaxKind.CloseParenToken);
+                LrReduce(values);
+            }
+
             return;
         }
 

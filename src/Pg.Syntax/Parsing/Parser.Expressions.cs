@@ -37,6 +37,12 @@ internal sealed partial class Parser
         /// bare column label is the operator only if the token after it fits (DP-13-11).
         /// </summary>
         Target = 2,
+
+        /// <summary>
+        /// The first argument of SUBSTRING, in its outermost operator loop: SIMILAR without TO ends the expression,
+        /// because it begins the SIMILAR … ESCAPE form of the argument list (DP-13-12).
+        /// </summary>
+        StopAtSimilar = 4,
     }
 
     private enum OperandKind : byte
@@ -355,7 +361,7 @@ internal sealed partial class Parser
                 case SyntaxKind.SimilarKeyword:
                     if (Peek() != SyntaxKind.ToKeyword)
                     {
-                        if (target)
+                        if (target || (flags & ExprFlags.StopAtSimilar) != 0)
                         {
                             return operand;
                         }

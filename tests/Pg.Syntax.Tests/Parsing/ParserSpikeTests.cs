@@ -100,6 +100,58 @@ public class ParserSpikeTests
             $"{problems.Count} of the {inGate} records of {path} in the spike's gate differ from PostgreSQL.\n" + string.Join("\n", problems.Take(8)));
     }
 
+    /// <summary>
+    /// The plan's exit of the spike is "100% on those nonterminals' LR-state probes". This reports how many probes
+    /// of the LR-state suite aim at a state of the spike, and how many of those the gate covers: a probe is outside
+    /// the gate when the sentence that leads to its state uses rules the spike does not have.
+    /// </summary>
+    [Fact]
+    public void The_probes_of_the_spikes_states_are_counted()
+    {
+        SpikeGate gate = s_gate.Value;
+        PgoFile file = PgoCorpus.Load("generated/lrstates.pgo");
+        int aimed = 0;
+        int covered = 0;
+        var statesAimed = new HashSet<int>();
+        var statesCovered = new HashSet<int>();
+        var outside = new List<string>();
+        foreach (PgoRecord record in file.Records)
+        {
+            // The origin of a probe is "state <number> <token> (<kind>)".
+            string[] words = record.Origin.Split(' ');
+            if (words is not ["state", string number, ..] || !gate.IsSpikeState(int.Parse(number, CultureInfo.InvariantCulture)))
+            {
+                continue;
+            }
+
+            int state = int.Parse(number, CultureInfo.InvariantCulture);
+            aimed++;
+            statesAimed.Add(state);
+            SpikeVerdict verdict = gate.Check(record, record.Text!, out _);
+            if (verdict == SpikeVerdict.OutOfGate)
+            {
+                outside.Add($"{record.Origin}: {record.Text}    [{gate.Why}]");
+            }
+            else
+            {
+                Assert.Equal(SpikeVerdict.Pass, verdict);
+                covered++;
+                statesCovered.Add(state);
+            }
+        }
+
+        (int all, int spike) = gate.StateCounts;
+        string directory = RepositoryRoot.Combine("artifacts", "parser-spike");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(
+            Path.Combine(directory, "_states.txt"),
+            string.Create(CultureInfo.InvariantCulture, $"{gate.RuleCount} rules listed; {spike} of {all} states belong to the spike\n")
+            + string.Create(CultureInfo.InvariantCulture, $"{aimed} probes aim at {statesAimed.Count} of these states; the gate covers {covered} probes and {statesCovered.Count} states\n")
+            + string.Join('\n', outside.Order(StringComparer.Ordinal)) + "\n",
+            new UTF8Encoding(false));
+        Assert.True(covered > 0);
+    }
+
     /// <summary>Writes what a file's run found to artifacts/parser-spike, for reading while the spike grows.</summary>
     private static void Report(string path, int inGate, List<string> problems)
     {

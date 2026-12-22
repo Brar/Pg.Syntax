@@ -54,16 +54,20 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     each verified part, so that nothing is lost when the budget ends.
   - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
     first error, and bison's stack height. It covers a_expr, b_expr, c_expr with the single pass over parentheses,
-    and a minimal SELECT (target list, WHERE, HAVING, DISTINCT, set operations). Where it meets grammar it does
-    not implement it says so (`ParseOutcome.Unsupported`).
+    function calls and the special function forms that need no type name, a minimal SELECT (target list, WHERE,
+    HAVING, DISTINCT, set operations, VALUES) and CALL. Where it meets grammar it does not implement it says so
+    (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
     implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
     the outcome and first error with the golden record and the stack heights with the grammar oracle's
     (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
     Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
-  - Not yet in the spike: type names (`::`, CAST, typed literals of type keywords), the special function forms,
-    FROM, GROUP BY, WINDOW, ORDER BY/LIMIT/locking, VALUES, TABLE, WITH, window specifications, WITHIN GROUP,
+  - Measured on 2026-12-22: 25,794 corpus records are in the gate and all of them pass. Of the 6,618 LR-state
+    probes that aim at a state of the spike, the gate covers 6,165 (`artifacts/parser-spike/_states.txt` lists the
+    others with the rule that keeps each out).
+  - Not yet in the spike: type names (`::`, CAST, TREAT, typed literals of type keywords), the JSON function
+    forms, FROM, GROUP BY, WINDOW, ORDER BY/LIMIT/locking, TABLE, WITH, window specifications, WITHIN GROUP,
     the PL/pgSQL and type-name modes, recovery after the first error, and the tree.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved

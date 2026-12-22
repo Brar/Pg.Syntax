@@ -132,19 +132,35 @@ internal sealed partial class Parser
                 LrReduce(m);
                 return new Operand(OperandKind.Other, 0, first);
 
-            case SyntaxKind.CastKeyword:
             case SyntaxKind.CurrentCatalogKeyword:
             case SyntaxKind.CurrentDateKeyword:
             case SyntaxKind.CurrentRoleKeyword:
-            case SyntaxKind.CurrentTimeKeyword:
-            case SyntaxKind.CurrentTimestampKeyword:
             case SyntaxKind.CurrentUserKeyword:
-            case SyntaxKind.LocaltimeKeyword:
-            case SyntaxKind.LocaltimestampKeyword:
             case SyntaxKind.SessionUserKeyword:
             case SyntaxKind.SystemUserKeyword:
             case SyntaxKind.UserKeyword:
-                Unsupported("a special function form");
+                // func_expr_common_subexpr: the SQL value functions that take nothing.
+                EatToken();
+                return new Operand(OperandKind.Other, 0, first);
+
+            case SyntaxKind.CurrentTimeKeyword:
+            case SyntaxKind.CurrentTimestampKeyword:
+            case SyntaxKind.LocaltimeKeyword:
+            case SyntaxKind.LocaltimestampKeyword:
+                // ... and those with an optional precision: '(' is always taken (DP-13-20).
+                EatToken();
+                if (_cur == SyntaxKind.OpenParenToken)
+                {
+                    EatToken();
+                    Expect(SyntaxKind.IntegerLiteralToken);
+                    Expect(SyntaxKind.CloseParenToken);
+                    LrReduce(m);
+                }
+
+                return new Operand(OperandKind.Other, 0, first);
+
+            case SyntaxKind.CastKeyword:
+                Unsupported("CAST");
                 return default;
         }
 
@@ -183,8 +199,13 @@ internal sealed partial class Parser
 
                     if (s_functionForms.Contains(kind))
                     {
-                        Unsupported("a special function form");
-                        return default;
+                        if (!TryParseFunctionForm(m, kind))
+                        {
+                            Unsupported("a special function form");
+                            return default;
+                        }
+
+                        return new Operand(OperandKind.Other, 0, first);
                     }
                 }
 
@@ -201,13 +222,25 @@ internal sealed partial class Parser
 
         if (ParserKinds.IsTypeFunctionName(kind))
         {
-            // CURRENT_SCHEMA is a name only before what a function or type name needs (DP-13-15).
-            if ((kind == SyntaxKind.CollationKeyword && Peek() == SyntaxKind.ForKeyword)
-                || (kind == SyntaxKind.CurrentSchemaKeyword
-                    && Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken)))
+            if (kind == SyntaxKind.CollationKeyword && Peek() == SyntaxKind.ForKeyword)
             {
-                Unsupported("a special function form");
-                return default;
+                // func_expr_common_subexpr: COLLATION FOR '(' a_expr ')'
+                EatToken();
+                EatToken();
+                Expect(SyntaxKind.OpenParenToken);
+                ParseExpr(0, ExprFlags.None);
+                Expect(SyntaxKind.CloseParenToken);
+                LrReduce(m);
+                return new Operand(OperandKind.Other, 0, first);
+            }
+
+            // CURRENT_SCHEMA is a name only before what a function or type name needs; otherwise it is the SQL
+            // value function (DP-13-15).
+            if (kind == SyntaxKind.CurrentSchemaKeyword
+                && Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken))
+            {
+                EatToken();
+                return new Operand(OperandKind.Other, 0, first);
             }
 
             ParseNamePrimary(m, isColId: false, columnNameKeyword: false);
@@ -294,7 +327,11 @@ internal sealed partial class Parser
     /// gram.y: func_application (from its <c>(</c>), func_arg_list, func_expr (the empty decorations). The name is
     /// closed at <paramref name="m"/> + 1 (DP-13-18, DP-13-19).
     /// </summary>
-    private void ParseFunctionArguments(int m)
+    /// <param name="decorations">
+    /// Whether what follows the arguments in an expression may follow here: the string of a typed literal, or
+    /// WITHIN GROUP, FILTER, the null treatment and OVER. Not after CALL.
+    /// </param>
+    private void ParseFunctionArguments(int m, bool decorations = true)
     {
         EatToken();
         bool plainList = false;     // func_name '(' func_arg_list opt_sort_clause ')': what a type with modifiers looks like too
@@ -358,6 +395,12 @@ internal sealed partial class Parser
 
             LrReduce(sort);     // opt_sort_clause: EMPTY
             Expect(SyntaxKind.CloseParenToken);
+        }
+
+        if (!decorations)
+        {
+            LrReduce(m);        // func_application
+            return;
         }
 
         if (plainList && _cur == SyntaxKind.StringLiteralToken)

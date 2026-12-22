@@ -51,16 +51,20 @@ internal sealed class SpikeGate
     private readonly LalrSimulator _simulator;
     private readonly bool[] _rules;             // by table index: listed
     private readonly bool[] _nonterminals;      // by symbol number: has a listed rule
+    private readonly bool[] _known;             // by symbol number: has a listed rule, or the parser knows where it begins
     private readonly int[] _symbolByKind = new int[3000];
     private readonly StringBuilder _trace = new();
     private readonly List<int> _expected = [];
     private readonly List<int> _actual = [];
     private readonly Dictionary<int, HashSet<int>> _leftCorners = [];
 
+    /// <summary>For the last record judged outside the gate: the rule that put it there.</summary>
+    public string Why { get; private set; } = "";
+
     public SpikeGate()
     {
         _simulator = new LalrSimulator(_grammar);
-        (_rules, _nonterminals) = ReadRules(_grammar, File.ReadAllText(RepositoryRoot.Combine("tests", "Pg.Syntax.Tests", "Parsing", "spike-rules.txt")));
+        (_rules, _nonterminals, _known) = ReadRules(_grammar, File.ReadAllText(RepositoryRoot.Combine("tests", "Pg.Syntax.Tests", "Parsing", "spike-rules.txt")));
 
         Array.Fill(_symbolByKind, BisonTables.UndefinedSymbol);
         var keywords = _grammar.Keywords.ToDictionary(static keyword => keyword.Text, StringComparer.Ordinal);
@@ -82,6 +86,15 @@ internal sealed class SpikeGate
 
     /// <summary>The number of listed rules.</summary>
     public int RuleCount => _rules.Count(static listed => listed);
+
+    /// <summary>
+    /// Whether a state of bison's automaton belongs to the spike: every rule it is in the middle of (its kernel
+    /// items) is listed.
+    /// </summary>
+    public bool IsSpikeState(int state) => _automaton.States[state].Kernel.All(item => item.Rule < 2 || _rules[item.Rule]);
+
+    /// <summary>The number of states of the automaton, and how many of them belong to the spike.</summary>
+    public (int All, int Spike) StateCounts => (_automaton.States.Count, Enumerable.Range(0, _automaton.States.Count).Count(IsSpikeState));
 
     /// <summary>gram.y's name of a token that is no keyword, or null.</summary>
     internal static string? TokenName(SyntaxKind kind) => kind switch
@@ -123,10 +136,12 @@ internal sealed class SpikeGate
 
     /// <summary>
     /// Reads the rule list: a line names a nonterminal (all its rules), one rule as <see cref="GrammarRule.ToString"/>
-    /// prints it, or with a leading <c>!</c> a rule to leave out.
+    /// prints it, with a leading <c>!</c> a rule to leave out, or with a leading <c>~</c> a nonterminal the parser
+    /// does not implement but whose first tokens it knows.
     /// </summary>
-    internal static (bool[] Rules, bool[] Nonterminals) ReadRules(Grammar grammar, string text)
+    internal static (bool[] Rules, bool[] Nonterminals, bool[] Known) ReadRules(Grammar grammar, string text)
     {
+        bool[] known = new bool[grammar.Symbols.Count];
         var byText = grammar.SourceRules.ToDictionary(static rule => rule.ToString(), StringComparer.Ordinal);
         bool[] rules = new bool[grammar.Rules.Count];
         var excluded = new List<int>();
@@ -138,7 +153,11 @@ internal sealed class SpikeGate
                 continue;
             }
 
-            if (line[0] == '!')
+            if (line[0] == '~')
+            {
+                known[grammar.Symbol(line[1..].Trim()).Number] = true;
+            }
+            else if (line[0] == '!')
             {
                 excluded.Add(Rule(line[1..].Trim()).Index);
             }
@@ -169,10 +188,11 @@ internal sealed class SpikeGate
             if (rules[i])
             {
                 nonterminals[grammar.Rules[i].Lhs.Number] = true;
+                known[grammar.Rules[i].Lhs.Number] = true;
             }
         }
 
-        return (rules, nonterminals);
+        return (rules, nonterminals, known);
 
         GrammarRule Rule(string ruleText) =>
             byText.TryGetValue(ruleText, out GrammarRule? rule) ? rule : throw new InvalidDataException($"spike-rules.txt: gram.y has no rule '{ruleText}'.");
@@ -199,14 +219,19 @@ internal sealed class SpikeGate
                 continue;
             }
 
+            // A rule that is not listed may be among them, as one more way to go on that the parser knows it lacks
+            // (a_expr: a_expr . TYPECAST Typename; select_no_parens: select_clause . sort_clause), as long as none
+            // of its tokens has been shifted: then the parser would be inside what it lacks.
             GrammarRule rule = _grammar.Rules[item.Rule];
-            if (!_nonterminals[rule.Lhs.Number])
+            if (!_nonterminals[rule.Lhs.Number] || (!_rules[item.Rule] && rule.Rhs.Take(item.Dot).Any(static symbol => symbol.IsTerminal)))
             {
+                Why = $"stops in {rule} (state {stack[top]})";
                 return false;
             }
 
-            if (atError && item.Dot < rule.Rhs.Count && !rule.Rhs[item.Dot].IsTerminal && !_nonterminals[rule.Rhs[item.Dot].Number])
+            if (atError && item.Dot < rule.Rhs.Count && !rule.Rhs[item.Dot].IsTerminal && !_known[rule.Rhs[item.Dot].Number])
             {
+                Why = $"stops before {rule.Rhs[item.Dot].Name} in {rule} (state {stack[top]})";
                 return false;
             }
 
@@ -233,6 +258,7 @@ internal sealed class SpikeGate
 
                 if (!_rules[item.Rule])
                 {
+                    Why = $"has begun {rule} (state {stack[start]})";
                     return false;
                 }
 
@@ -278,6 +304,7 @@ internal sealed class SpikeGate
         detail = "";
         if (record.Outcome == PgoOutcome.Skip || record.Mode != RawParseMode.Default)
         {
+            Why = record.Outcome == PgoOutcome.Skip ? "has no expectation" : "is not in the default mode";
             return SpikeVerdict.OutOfGate;
         }
 
@@ -373,7 +400,12 @@ internal sealed class SpikeGate
             {
                 int a = line[2..].IndexOf(' ') + 2;
                 int rule = int.Parse(line[2..a], NumberStyles.None, CultureInfo.InvariantCulture);
-                covered &= _rules[rule];
+                if (!_rules[rule] && covered)
+                {
+                    covered = false;
+                    Why = "reduces " + _grammar.Rules[rule];
+                }
+
                 if (_grammar.Tables.R2[rule] == 0)
                 {
                     int height = int.Parse(line[(line.LastIndexOf(' ') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture);
