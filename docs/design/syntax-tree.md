@@ -1938,10 +1938,10 @@ JSON_TABLE and the other statements. What it found:
   empty rule the parser pushes, the answer from the LALR tables (is the state before the push consistent?), so
   that the triggers are checked and not guessed.
 - **Statements that share a beginning are parsed once.** After `CREATE [TEMP] TABLE name`, two tokens behind a
-  parenthesis tell a list of column names (CREATE TABLE AS) from table elements. After `ALTER <kind> [IF EXISTS]
-  name`, the next one or two tokens choose between ALTER TABLE's commands, sequence options, the partition
-  commands and the statements of other milestones (RENAME, SET SCHEMA, DEPENDS ON EXTENSION). Neither needed
-  backtracking.
+  parenthesis tell a list of column names (CREATE TABLE AS) from table elements. After ALTER, the kind of object,
+  IF EXISTS and the name, the next one or two tokens choose between ALTER TABLE's commands, sequence options, the
+  partition commands and the statements of other milestones (RENAME, SET SCHEMA, DEPENDS ON EXTENSION). Neither
+  needed backtracking.
 - **A check can need to know how a type name ended.** `ALTER TABLE t ALTER c SET AS int` reports its error
   before the next token is read, `SET AS foo` after it: bison completes INT at once and a plain name only at the
   token behind it. So `ParseSimpleTypename` returns that, as the select's tail and the interval fields do.
