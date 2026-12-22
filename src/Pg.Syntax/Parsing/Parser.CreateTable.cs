@@ -8,92 +8,6 @@ namespace Pg.Syntax.Parsing;
 /// </content>
 internal sealed partial class Parser
 {
-    /// <summary>
-    /// gram.y: OptTemp, OptNoLog, and the statements that begin with CREATE. UNLOGGED belongs to a table or to a
-    /// materialized view; LOCAL and GLOBAL need TEMP or TEMPORARY after them (DP-03-04, DP-04-03).
-    /// </summary>
-    /// <param name="explain">
-    /// Whether the statement stands under EXPLAIN, where only CREATE TABLE AS and CREATE MATERIALIZED VIEW can
-    /// (DP-03-29).
-    /// </param>
-    private void ParseCreateStmt(bool explain)
-    {
-        int m = LrMark();
-        EatToken();
-        int temp = LrMark();
-        bool materializable = false;
-        switch (_cur)
-        {
-            case SyntaxKind.TempKeyword:
-            case SyntaxKind.TemporaryKeyword:
-                EatToken();
-                break;
-
-            case SyntaxKind.UnloggedKeyword:
-                EatToken();
-                materializable = true;
-                break;
-
-            case SyntaxKind.LocalKeyword:
-            case SyntaxKind.GlobalKeyword:
-                {
-                    int first = _pos;
-                    bool global = _cur == SyntaxKind.GlobalKeyword;
-                    EatToken();
-                    if (_cur is not (SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword))
-                    {
-                        SyntaxError();
-                        return;
-                    }
-
-                    EatToken();
-                    if (global)
-                    {
-                        Warn(ParseErrorCode.GlobalIsDeprecated, Trigger.LastShifted, first);
-                    }
-
-                    LrReduce(temp);
-                    break;
-                }
-
-            case SyntaxKind.TableKeyword:
-            case SyntaxKind.MaterializedKeyword:
-                LrReduce(temp);     // OptTemp or OptNoLog: EMPTY
-                materializable = true;
-                break;
-
-            default:
-                if (explain)
-                {
-                    SyntaxError();
-                }
-                else
-                {
-                    Unsupported("a CREATE statement other than CREATE TABLE and CREATE MATERIALIZED VIEW");
-                }
-
-                return;
-        }
-
-        if (_cur == SyntaxKind.TableKeyword)
-        {
-            EatToken();
-            ParseCreateTable(m, explain);
-        }
-        else if (_cur == SyntaxKind.MaterializedKeyword && materializable)
-        {
-            ParseCreateMatView(m);
-        }
-        else if (!explain && _cur is SyntaxKind.SequenceKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword)
-        {
-            Unsupported("CREATE SEQUENCE and CREATE VIEW");
-        }
-        else
-        {
-            SyntaxError();
-        }
-    }
-
     /// <summary>IF NOT EXISTS before a name: IF is that only before NOT; otherwise it is the name (DP-03-02).</summary>
     private void ParseOptIfNotExists()
     {
@@ -207,7 +121,7 @@ internal sealed partial class Parser
         LrReduce(m);
     }
 
-    /// <summary>gram.y: CreateMatViewStmt, create_mv_target, opt_reloptions. The current token is MATERIALIZED.</summary>
+    /// <summary>gram.y: CreateMatViewStmt, create_mv_target. The current token is MATERIALIZED.</summary>
     private void ParseCreateMatView(int m)
     {
         EatToken();
@@ -217,14 +131,7 @@ internal sealed partial class Parser
         ParseQualifiedName();
         ParseOptColumnList();
         ParseTableAccessMethodClause();
-        int options = LrMark();
-        if (_cur == SyntaxKind.WithKeyword)
-        {
-            EatToken();
-            ParseReloptions();
-        }
-
-        LrReduce(options);          // opt_reloptions, also when empty
+        ParseOptReloptions();
         ParseOptTableSpace();
         LrReduce(target);
         Expect(SyntaxKind.AsKeyword);

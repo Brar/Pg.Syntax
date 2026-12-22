@@ -185,6 +185,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-02-09.</summary>
     HashBoundRemainderMissing,
+
+    /// <summary>CHK-09-15, CHK-09-16.</summary>
+    RecursiveViewCheckOption,
 }
 
 /// <summary>
@@ -263,6 +266,7 @@ internal static class ParseMessages
                 ($"unrecognized hash partition bound specification \"{diagnostic.Argument}\"", "42601", false),
             ParseErrorCode.HashBoundModulusMissing => ("modulus for hash partition must be specified", "42601", false),
             ParseErrorCode.HashBoundRemainderMissing => ("remainder for hash partition must be specified", "42601", false),
+            ParseErrorCode.RecursiveViewCheckOption => ("WITH CHECK OPTION not supported on recursive views", "0A000", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
