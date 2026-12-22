@@ -160,8 +160,15 @@ internal sealed partial class Parser
                 return new Operand(OperandKind.Other, 0, first);
 
             case SyntaxKind.CastKeyword:
-                Unsupported("CAST");
-                return default;
+                // func_expr_common_subexpr: CAST '(' a_expr AS Typename ')'
+                EatToken();
+                Expect(SyntaxKind.OpenParenToken);
+                ParseExpr(0, ExprFlags.None);
+                Expect(SyntaxKind.AsKeyword);
+                ParseTypename();
+                Expect(SyntaxKind.CloseParenToken);
+                LrReduce(m);
+                return new Operand(OperandKind.Other, 0, first);
         }
 
         if (ParserKinds.IsColId(kind))
@@ -211,8 +218,8 @@ internal sealed partial class Parser
 
                 if (BeginsTypedLiteral(kind, next))
                 {
-                    Unsupported("a typed literal");
-                    return default;
+                    ParseTypedLiteral(m);
+                    return new Operand(OperandKind.Other, 0, first);
                 }
             }
 

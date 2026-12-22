@@ -44,6 +44,12 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-14-09.</summary>
     TypeModifierOrderBy,
+
+    /// <summary>CHK-12-07.</summary>
+    FloatPrecisionTooSmall,
+
+    /// <summary>CHK-12-08.</summary>
+    FloatPrecisionTooLarge,
 }
 
 /// <summary>
@@ -71,6 +77,8 @@ internal static class ParseMessages
             ParseErrorCode.UniquePredicateNotImplemented => ("UNIQUE predicate is not yet implemented", "0A000", false),
             ParseErrorCode.TypeModifierParameterName => ("type modifier cannot have parameter name", "42601", false),
             ParseErrorCode.TypeModifierOrderBy => ("type modifier cannot have ORDER BY", "42601", false),
+            ParseErrorCode.FloatPrecisionTooSmall => ("precision for type float must be at least 1 bit", "22023", false),
+            ParseErrorCode.FloatPrecisionTooLarge => ("precision for type float must be less than 54 bits", "22023", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

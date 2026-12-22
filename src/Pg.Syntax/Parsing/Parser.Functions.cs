@@ -73,6 +73,47 @@ internal sealed partial class Parser
                 ParseExpr(0, ExprFlags.None);
                 break;
 
+            case SyntaxKind.TreatKeyword:
+                // TREAT '(' a_expr AS Typename ')'
+                EatToken();
+                EatToken();
+                ParseExpr(0, ExprFlags.None);
+                Expect(SyntaxKind.AsKeyword);
+                ParseTypename();
+                break;
+
+            case SyntaxKind.XmlserializeKeyword:
+                {
+                    // XMLSERIALIZE '(' document_or_content a_expr AS SimpleTypename xml_indent_option ')'
+                    EatToken();
+                    EatToken();
+                    if (_cur is SyntaxKind.DocumentKeyword or SyntaxKind.ContentKeyword)
+                    {
+                        EatToken();
+                    }
+                    else
+                    {
+                        SyntaxError();
+                    }
+
+                    ParseExpr(0, ExprFlags.None);
+                    Expect(SyntaxKind.AsKeyword);
+                    ParseSimpleTypename();
+                    int indent = LrMark();
+                    if (_cur == SyntaxKind.IndentKeyword)
+                    {
+                        EatToken();
+                    }
+                    else if (_cur == SyntaxKind.NoKeyword)
+                    {
+                        EatToken();
+                        Expect(SyntaxKind.IndentKeyword);
+                    }
+
+                    LrReduce(indent);
+                    break;
+                }
+
             case SyntaxKind.MergeActionKeyword:
                 EatToken();
                 EatToken();

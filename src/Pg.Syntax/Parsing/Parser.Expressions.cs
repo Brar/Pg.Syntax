@@ -190,7 +190,8 @@ internal sealed partial class Parser
             {
                 case SyntaxKind.ColonColonToken:
                     EatToken();
-                    Unsupported("a type name");
+                    ParseTypename();
+                    LrReduce(m);
                     break;
 
                 case SyntaxKind.CollateKeyword:
