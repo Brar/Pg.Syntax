@@ -582,16 +582,7 @@ internal sealed partial class Parser
 
                     LrReduce(q);
 
-                    // json_key_uniqueness_constraint_opt: WITH and WITHOUT always begin it (PREC-13-25).
-                    q = LrMark();
-                    if (_cur is SyntaxKind.WithKeyword or SyntaxKind.WithoutKeyword)
-                    {
-                        EatToken();
-                        Expect(SyntaxKind.UniqueKeyword);
-                        TryEat(SyntaxKind.KeysKeyword);
-                    }
-
-                    LrReduce(q);
+                    ParseJsonKeyUniqueness();
                     return IsForm.Json;
                 }
 

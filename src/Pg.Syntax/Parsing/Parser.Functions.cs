@@ -339,6 +339,18 @@ internal sealed partial class Parser
                     break;
                 }
 
+            case SyntaxKind.JsonKeyword:
+            case SyntaxKind.JsonSerializeKeyword:
+            case SyntaxKind.JsonObjectKeyword:
+            case SyntaxKind.JsonArrayKeyword:
+            case SyntaxKind.JsonObjectaggKeyword:
+            case SyntaxKind.JsonArrayaggKeyword:
+            case SyntaxKind.JsonQueryKeyword:
+            case SyntaxKind.JsonExistsKeyword:
+            case SyntaxKind.JsonValueKeyword:
+                ParseJsonForm(kind);
+                break;
+
             default:
                 return false;
         }

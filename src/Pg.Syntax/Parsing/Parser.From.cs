@@ -216,7 +216,7 @@ internal sealed partial class Parser
                 return;
         }
 
-        switch (TryParseKeywordFunction(m))
+        switch (TryParseKeywordFunction(m, windowless: true))
         {
             case KeywordFunction.Unsupported:
                 return;
@@ -652,7 +652,7 @@ internal sealed partial class Parser
     private void ParseFuncExprWindowless()
     {
         int m = LrMark();
-        if (TryParseKeywordFunction(m) != KeywordFunction.None)
+        if (TryParseKeywordFunction(m, windowless: true) != KeywordFunction.None)
         {
             return;
         }

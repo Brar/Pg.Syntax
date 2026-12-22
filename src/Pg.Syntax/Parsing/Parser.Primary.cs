@@ -209,7 +209,10 @@ internal sealed partial class Parser
     /// functions, CAST, COLLATION FOR, and the keywords of <see cref="s_functionForms"/> before <c>(</c>
     /// (DP-13-15, DP-13-20). Closed at <paramref name="m"/> + 1.
     /// </summary>
-    private KeywordFunction TryParseKeywordFunction(int m)
+    /// <param name="windowless">
+    /// Whether this is a func_expr_windowless: then FILTER and OVER do not follow a JSON aggregate.
+    /// </param>
+    private KeywordFunction TryParseKeywordFunction(int m, bool windowless = false)
     {
         SyntaxKind kind = _cur;
         switch (kind)
@@ -277,11 +280,23 @@ internal sealed partial class Parser
 
         if (!TryParseFunctionForm(m, kind))
         {
-            Unsupported("a JSON function form");
+            Unsupported("a special function form");
             return KeywordFunction.Unsupported;
         }
 
-        return kind == SyntaxKind.JsonScalarKeyword ? KeywordFunction.ParsedUnlocated : KeywordFunction.Parsed;
+        if (kind is SyntaxKind.JsonObjectaggKeyword or SyntaxKind.JsonArrayaggKeyword && !windowless)
+        {
+            // func_expr: json_aggregate_func filter_clause over_clause
+            ParseOptFilterClause();
+            ParseOptOverClause();
+            LrReduce(m);
+        }
+
+        // PostgreSQL's exprLocation knows the JSON constructors and aggregates, but not these nodes.
+        return kind is SyntaxKind.JsonKeyword or SyntaxKind.JsonScalarKeyword or SyntaxKind.JsonSerializeKeyword or SyntaxKind.JsonQueryKeyword
+            or SyntaxKind.JsonExistsKeyword or SyntaxKind.JsonValueKeyword
+            ? KeywordFunction.ParsedUnlocated
+            : KeywordFunction.Parsed;
     }
 
     /// <summary>
@@ -491,17 +506,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);
-        q = LrMark();
-        if (_cur == SyntaxKind.FilterKeyword)
-        {
-            EatToken();
-            Expect(SyntaxKind.OpenParenToken);
-            Expect(SyntaxKind.WhereKeyword);
-            ParseExpr(0, ExprFlags.None);
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
-        LrReduce(q);
+        ParseOptFilterClause();
         q = LrMark();
         if (_cur is SyntaxKind.IgnoreKeyword or SyntaxKind.RespectKeyword)
         {
@@ -510,26 +515,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);
-        q = LrMark();
-        bool over = _cur == SyntaxKind.OverKeyword;
-        if (over)
-        {
-            EatToken();
-            if (ParserKinds.IsColId(_cur))
-            {
-                EatToken();
-            }
-            else if (_cur == SyntaxKind.OpenParenToken)
-            {
-                ParseWindowSpecification();
-            }
-            else
-            {
-                SyntaxError();
-            }
-        }
-
-        LrReduce(q);
+        bool over = ParseOptOverClause();
 
         // CHK-13-07 to CHK-13-09, at WITHIN. After OVER bison reduces without reading on; without it, it has read
         // the next token to see that no OVER comes.
@@ -551,6 +537,51 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+    }
+
+    /// <summary>gram.y: filter_clause. <c>FILTER (WHERE condition)</c>, or nothing.</summary>
+    private void ParseOptFilterClause()
+    {
+        int m = LrMark();
+        if (_cur == SyntaxKind.FilterKeyword)
+        {
+            EatToken();
+            Expect(SyntaxKind.OpenParenToken);
+            Expect(SyntaxKind.WhereKeyword);
+            ParseExpr(0, ExprFlags.None);
+            Expect(SyntaxKind.CloseParenToken);
+        }
+
+        LrReduce(m);
+    }
+
+    /// <summary>
+    /// gram.y: over_clause. <c>OVER name</c>, <c>OVER (specification)</c>, or nothing (DP-14-06). Returns whether
+    /// it is there: then bison completes the call without reading on.
+    /// </summary>
+    private bool ParseOptOverClause()
+    {
+        int m = LrMark();
+        bool over = _cur == SyntaxKind.OverKeyword;
+        if (over)
+        {
+            EatToken();
+            if (ParserKinds.IsColId(_cur))
+            {
+                EatToken();
+            }
+            else if (_cur == SyntaxKind.OpenParenToken)
+            {
+                ParseWindowSpecification();
+            }
+            else
+            {
+                SyntaxError();
+            }
+        }
+
+        LrReduce(m);
+        return over;
     }
 
     /// <summary>

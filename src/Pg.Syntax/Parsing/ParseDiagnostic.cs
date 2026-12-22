@@ -95,6 +95,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-14-06.</summary>
     FrameFollowingWithPreceding,
+
+    /// <summary>CHK-14-07. The message names the encoding.</summary>
+    UnrecognizedJsonEncoding,
 }
 
 /// <summary>
@@ -140,6 +143,7 @@ internal static class ParseMessages
             ParseErrorCode.FrameEndUnboundedPreceding => ("frame end cannot be UNBOUNDED PRECEDING", "42P20", false),
             ParseErrorCode.FrameCurrentRowWithPreceding => ("frame starting from current row cannot have preceding rows", "42P20", false),
             ParseErrorCode.FrameFollowingWithPreceding => ("frame starting from following row cannot have preceding rows", "42P20", false),
+            ParseErrorCode.UnrecognizedJsonEncoding => ("unrecognized JSON encoding: " + diagnostic.Argument, "22023", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
