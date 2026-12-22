@@ -184,18 +184,21 @@ internal sealed partial class Parser
                 ParseOptDropBehavior();
                 break;
 
-            case SyntaxKind.OwnedKeyword:
             case SyntaxKind.OperatorKeyword:
-            case SyntaxKind.UserKeyword:
             case SyntaxKind.FunctionKeyword:
             case SyntaxKind.ProcedureKeyword:
             case SyntaxKind.RoutineKeyword:
             case SyntaxKind.AggregateKeyword:
             case SyntaxKind.CastKeyword:
             case SyntaxKind.TransformKeyword:
+                ParseDropBySignature();
+                break;
+
+            case SyntaxKind.OwnedKeyword:
+            case SyntaxKind.UserKeyword:
             case SyntaxKind.RoleKeyword:
             case SyntaxKind.GroupKeyword:
-                Unsupported("DROP of a function, an operator, a role, a cast or a transform");
+                Unsupported("DROP of roles and of what they own");
                 return;
 
             default:

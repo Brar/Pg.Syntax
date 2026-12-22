@@ -7,13 +7,22 @@ internal sealed partial class Parser
 {
     /// <summary>
     /// gram.y: Typename, opt_array_bounds. <c>[</c> after a type always belongs to it; after ARRAY at most one pair
-    /// of brackets follows, and it needs its number (DP-12-20).
+    /// of brackets follows, and it needs its number (DP-12-20). Returns whether the type ends in
+    /// <c>ARRAY [ number ]</c>: then bison completes it without reading on.
     /// </summary>
-    private void ParseTypename()
+    private bool ParseTypename()
     {
         int m = LrMark();
         TryEat(SyntaxKind.SetofKeyword);
         ParseSimpleTypename();
+        bool closed = ParseArraySuffix();
+        LrReduce(m);
+        return closed;
+    }
+
+    /// <summary>The array part of a Typename, after its SimpleTypename.</summary>
+    private bool ParseArraySuffix()
+    {
         if (_cur == SyntaxKind.ArrayKeyword)
         {
             EatToken();
@@ -22,22 +31,23 @@ internal sealed partial class Parser
                 EatToken();
                 Expect(SyntaxKind.IntegerLiteralToken);
                 Expect(SyntaxKind.CloseBracketToken);
+                return true;
             }
-        }
-        else
-        {
-            int bounds = LrMark();
-            LrReduce(bounds);       // opt_array_bounds: EMPTY
-            while (_cur == SyntaxKind.OpenBracketToken)
-            {
-                EatToken();
-                TryEat(SyntaxKind.IntegerLiteralToken);
-                Expect(SyntaxKind.CloseBracketToken);
-                LrReduce(bounds);
-            }
+
+            return false;
         }
 
-        LrReduce(m);
+        int bounds = LrMark();
+        LrReduce(bounds);       // opt_array_bounds: EMPTY
+        while (_cur == SyntaxKind.OpenBracketToken)
+        {
+            EatToken();
+            TryEat(SyntaxKind.IntegerLiteralToken);
+            Expect(SyntaxKind.CloseBracketToken);
+            LrReduce(bounds);
+        }
+
+        return false;
     }
 
     /// <summary>

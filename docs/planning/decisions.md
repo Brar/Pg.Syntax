@@ -434,6 +434,11 @@ before the spike passes.
   sort key of a second ORDER BY). Without nodes the parser computes that value while it parses, by the rules of
   nodeFuncs.c and of the gram.y actions that build each node (parentheses leave no node; a subscripted value has
   none; `x AT TIME ZONE z` is at AT). The plan's `PgLocation` over the tree replaces this when nodes exist.
+- **Two types are compared by a text that stands for PostgreSQL's node** (`TypeIdentity`), for the one check that
+  asks whether two types are equal (an ordered-set aggregate's VARIADIC arguments): INT and INTEGER are the same
+  node, INT and INT4 are not. It covers the numeric keyword types and plain names with modifiers and array bounds;
+  for the bit, character, time and interval types the parser says "not implemented" unless the tokens are equal.
+  With the tree this becomes a comparison of nodes.
 - **`LalrSimulator` (GrammarTools) can stop where the lexer failed** and shows its stack, so that the gate can tell
   which rules bison had begun.
 

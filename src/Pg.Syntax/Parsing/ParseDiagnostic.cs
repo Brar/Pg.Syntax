@@ -128,6 +128,15 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-01-06.</summary>
     TimeZoneInterval,
+
+    /// <summary>CHK-07-01.</summary>
+    AggregateOutputArgument,
+
+    /// <summary>CHK-07-02.</summary>
+    OrderedSetVariadic,
+
+    /// <summary>CHK-07-05.</summary>
+    OperatorMissingArgument,
 }
 
 /// <summary>
@@ -184,6 +193,10 @@ internal static class ParseMessages
             ParseErrorCode.JsonTablePathNotString => ("only string constants are supported in JSON_TABLE path specification", "0A000", false),
             ParseErrorCode.CatalogCannotBeChanged => ("current database cannot be changed", "0A000", false),
             ParseErrorCode.TimeZoneInterval => ("time zone interval must be HOUR or HOUR TO MINUTE", "42601", false),
+            ParseErrorCode.AggregateOutputArgument => ("aggregates cannot have output arguments", "0A000", false),
+            ParseErrorCode.OrderedSetVariadic =>
+                ("an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type", "0A000", false),
+            ParseErrorCode.OperatorMissingArgument => ("missing argument", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
@@ -208,7 +221,12 @@ internal static class ParseMessages
             }
         }
 
-        string? hint = diagnostic.Code == ParseErrorCode.LimitCommaSyntax ? "Use separate LIMIT and OFFSET clauses." : null;
+        string? hint = diagnostic.Code switch
+        {
+            ParseErrorCode.LimitCommaSyntax => "Use separate LIMIT and OFFSET clauses.",
+            ParseErrorCode.OperatorMissingArgument => "Use NONE to denote the missing argument of a unary operator.",
+            _ => null,
+        };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
         return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
     }

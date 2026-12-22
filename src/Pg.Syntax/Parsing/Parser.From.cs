@@ -556,30 +556,7 @@ internal sealed partial class Parser
 
         int m = LrMark();
         EatToken();
-        int method = LrMark();
-        if (ParserKinds.IsColId(_cur) && Peek() is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
-        {
-            if (!ParseDottedName().OnlyNames)
-            {
-                SyntaxError();      // check_func_name
-            }
-        }
-        else if (ParserKinds.IsTypeFunctionName(_cur))
-        {
-            EatToken();
-        }
-        else if (ParserKinds.IsColId(_cur))
-        {
-            // A column-name keyword alone is no function name: what follows it cannot be right.
-            EatToken();
-            SyntaxError();
-        }
-        else
-        {
-            SyntaxError();
-        }
-
-        LrReduce(method);
+        ParseFuncName();
         Expect(SyntaxKind.OpenParenToken);
         ParseExprList();
         Expect(SyntaxKind.CloseParenToken);
