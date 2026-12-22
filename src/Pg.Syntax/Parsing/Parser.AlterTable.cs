@@ -74,6 +74,18 @@ internal sealed partial class Parser
                 ParseAlterFunctionStmt(m);
                 return;
 
+            case SyntaxKind.TypeKeyword:
+                ParseAlterTypeStmt(m);
+                return;
+
+            case SyntaxKind.OperatorKeyword:
+                ParseAlterOperatorStmt(m);
+                return;
+
+            case SyntaxKind.DomainKeyword:
+                ParseAlterDomainStmt(m);
+                return;
+
             default:
                 Unsupported("an ALTER statement of a later part");
                 return;

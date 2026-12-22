@@ -633,11 +633,19 @@ internal sealed partial class Parser
         LrReduce(m);
     }
 
-    /// <summary>gram.y: definition, def_list, def_elem. <c>(label [= value], ...)</c>.</summary>
+    /// <summary>gram.y: definition. <c>(label [= value], ...)</c>.</summary>
     private void ParseDefinition()
     {
         int m = LrMark();
         Expect(SyntaxKind.OpenParenToken);
+        ParseDefList();
+        Expect(SyntaxKind.CloseParenToken);
+        LrReduce(m);
+    }
+
+    /// <summary>gram.y: def_list, def_elem. Labels with optional values, separated by commas.</summary>
+    private void ParseDefList()
+    {
         int list = LrMark();
         while (true)
         {
@@ -658,9 +666,6 @@ internal sealed partial class Parser
 
             EatToken();
         }
-
-        Expect(SyntaxKind.CloseParenToken);
-        LrReduce(m);
     }
 
     /// <summary>gram.y: OptConsTableSpace. <c>USING INDEX TABLESPACE name</c>, or nothing (DP-04-28).</summary>

@@ -488,24 +488,13 @@ internal sealed partial class Parser
         LrReduce(m);
     }
 
-    /// <summary>gram.y: TableFuncElementList, TableFuncElement, opt_collate_clause.</summary>
+    /// <summary>gram.y: TableFuncElementList.</summary>
     private void ParseTableFuncElementList()
     {
         int m = LrMark();
         while (true)
         {
-            int element = LrMark();
-            ExpectColId();
-            ParseTypename();
-            int collate = LrMark();
-            if (_cur == SyntaxKind.CollateKeyword)
-            {
-                EatToken();
-                ParseAnyName();
-            }
-
-            LrReduce(collate);
-            LrReduce(element);
+            ParseTableFuncElement();
             LrReduce(m);
             if (_cur != SyntaxKind.CommaToken)
             {
@@ -514,6 +503,23 @@ internal sealed partial class Parser
 
             EatToken();
         }
+    }
+
+    /// <summary>gram.y: TableFuncElement, opt_collate_clause. A column's name, type and collation.</summary>
+    private void ParseTableFuncElement()
+    {
+        int element = LrMark();
+        ExpectColId();
+        ParseTypename();
+        int collate = LrMark();
+        if (_cur == SyntaxKind.CollateKeyword)
+        {
+            EatToken();
+            ParseAnyName();
+        }
+
+        LrReduce(collate);
+        LrReduce(element);
     }
 
     /// <summary>gram.y: name_list, name.</summary>

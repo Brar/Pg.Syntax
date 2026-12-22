@@ -238,6 +238,16 @@ internal sealed partial class Parser
     {
         int m = LrMark();
         ParseFuncName();
+        ParseAggrArgs();
+        LrReduce(m);
+    }
+
+    /// <summary>
+    /// gram.y: aggr_args. The argument types of an aggregate in parentheses: <c>*</c>, a list, or a list with
+    /// ORDER BY and a second list. The checks of an ordered-set aggregate run right after the parenthesis.
+    /// </summary>
+    private void ParseAggrArgs()
+    {
         int arguments = LrMark();
         Expect(SyntaxKind.OpenParenToken);
         if (_cur == SyntaxKind.AsteriskToken)
@@ -287,14 +297,12 @@ internal sealed partial class Parser
                 }
 
                 LrReduce(arguments);
-                LrReduce(m);
                 return;
             }
         }
 
         Expect(SyntaxKind.CloseParenToken);
         LrReduce(arguments);
-        LrReduce(m);
     }
 
     /// <summary>gram.y: aggr_args_list, aggr_arg. Returns the last argument.</summary>
@@ -487,10 +495,18 @@ internal sealed partial class Parser
     /// gram.y: operator_with_argtypes, oper_argtypes. An operator and the types of its operands; NONE stands for a
     /// missing one, and a single type is refused right after the parenthesis (DP-07-25, CHK-07-05).
     /// </summary>
-    private void ParseOperatorWithArgtypes()
+    /// <param name="argtypesRequired">
+    /// False where the operator alone is a complete element: then the types are there if a parenthesis follows.
+    /// </param>
+    private void ParseOperatorWithArgtypes(bool argtypesRequired = true)
     {
         int m = LrMark();
         ParseAnyOperator();
+        if (!argtypesRequired && _cur != SyntaxKind.OpenParenToken)
+        {
+            return;
+        }
+
         int arguments = LrMark();
         Expect(SyntaxKind.OpenParenToken);
         if (_cur == SyntaxKind.NoneKeyword)

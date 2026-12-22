@@ -784,23 +784,29 @@ internal sealed partial class Parser
         LeaveRecursion();
     }
 
+    /// <summary>An any_name: its first and last token and the number of its parts.</summary>
+    private readonly record struct AnyName(int First, int Last, int Names);
+
     /// <summary>gram.y: any_name, attrs, attr_name.</summary>
-    private void ParseAnyName()
+    private AnyName ParseAnyName()
     {
         int m = LrMark();
+        int first = _pos;
         if (!ParserKinds.IsColId(_cur))
         {
             SyntaxError();
-            return;
+            return new AnyName(first, first, 0);
         }
 
         EatToken();
+        int names = 1;
         while (_cur == SyntaxKind.DotToken)
         {
             EatToken();
             if (ParserKinds.IsColLabel(_cur))
             {
                 EatToken();
+                names++;
             }
             else
             {
@@ -811,5 +817,6 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return new AnyName(first, _last, names);
     }
 }

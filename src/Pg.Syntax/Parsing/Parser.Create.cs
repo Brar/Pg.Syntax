@@ -35,13 +35,21 @@ internal sealed partial class Parser
                         return;
                     }
 
-                    if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword)
+                    if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword or SyntaxKind.AggregateKeyword)
                     {
                         int replace = LrMark();
                         EatToken();
                         EatToken();
                         LrReduce(replace);      // opt_or_replace
-                        ParseCreateFunctionStmt(m);
+                        if (_cur == SyntaxKind.AggregateKeyword)
+                        {
+                            ParseCreateAggregate(m);
+                        }
+                        else
+                        {
+                            ParseCreateFunctionStmt(m);
+                        }
+
                         return;
                     }
 
@@ -70,6 +78,19 @@ internal sealed partial class Parser
                 case SyntaxKind.ProcedureKeyword:
                     LrReduce(LrMark());         // opt_or_replace: EMPTY
                     ParseCreateFunctionStmt(m);
+                    return;
+
+                case SyntaxKind.AggregateKeyword:
+                    LrReduce(LrMark());         // opt_or_replace: EMPTY
+                    ParseCreateAggregate(m);
+                    return;
+
+                case SyntaxKind.OperatorKeyword:
+                case SyntaxKind.TypeKeyword:
+                case SyntaxKind.TextKeyword:
+                case SyntaxKind.CollationKeyword:
+                case SyntaxKind.DomainKeyword:
+                    ParseDefineStmt(m);
                     return;
             }
         }
