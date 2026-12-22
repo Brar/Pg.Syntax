@@ -613,6 +613,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   empties the file.
   - GrammarTools computes the gate sets. A record, probe or sentence belongs to the earliest milestone whose
     nonterminals cover both its oracle trace up to the first error and the items of its error state.
+    - **Decided by the user on 2026-12-22: the rules bison had begun anywhere on its stack count, not only the
+      items of the error state** (the top of the stack). A statement of a later milestone that fails inside an
+      expression then belongs to that later milestone. This is not applied yet: until OracleRunner is changed
+      and `gates.tsv` is written again, `gates.tsv` follows the sentence above.
   - After M2, M3–M8 are re-estimated from M2's measured porting rate and may run in parallel on this map.
 - **M0, infrastructure** (in this order):
   1. **Persist the plan and all planning knowledge in the repository and commit it, before anything else.**
@@ -736,7 +740,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - Nothing is frozen before it passes.
     - If a probe class cannot be matched by hand-written procedures, stop and take the evidence to the user, because
       using tables would need a new U decision.
-    - **Status (2026-12-22): the exit condition is measured as met; the user has not confirmed it yet.** The spike
+    - **Status (2026-12-22): passed, confirmed by the user on that day.** The spike
       parser (`src/Pg.Syntax/Parsing`) builds no tree; it decides accept or reject, the first error and bison's
       stack height. Its gate is the corpus records that bison parses with the rules of
       `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` alone: 63,850 records, among them 16,805 LR-state probes,
@@ -748,7 +752,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
         This does not complete M3 to M8: their procedures build no nodes yet.
       - Findings: `docs/design/syntax-tree.md`, "M2 spike findings". Choices: `docs/planning/decisions.md`,
         "M2 spike".
-      - Open from it: the gate-set rule counts 1,207 records for M2 that need statements of later milestones.
+      - Decided by the user after it (2026-12-22; `docs/planning/decisions.md`, "after the spike"): the tree is
+        the next part of M2; before it comes a test of the empty rules' triggers; the gate-set rule changes
+        (see the exit rule), which moves 1,207 records from M2 to later milestones.
   - Then: stmtmulti; SELECT/VALUES/TABLE with FROM, joins and subqueries; set operations with ORDER/LIMIT; the full
     expression grammar, including Typename (casts and typed literals need it); the paren procedure.
   - insertSelectOptions and the column-reference checks; the large-stack fallback; recovery basics.

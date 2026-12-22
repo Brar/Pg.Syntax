@@ -466,20 +466,29 @@ Found on the way: where bison meets a token it cannot use, it may first reduce e
 pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. The parser does
 these pushes only where its procedures happen to make them; no test covers the case yet.
 
-### Open after the spike (for the user)
+### 2026-12-22, after the spike: the user's answers
 
-- **Has the spike passed?** Its exit condition is measured as met (plan: M2, status). Claude has not treated it
-  as confirmed.
-- **The gate-set rule** (P): compute `gates.tsv` from every rule bison had begun on its stack, not only from the
-  items of the top state. Today 1,207 records count for M2 that need a statement of a later milestone
-  (`docs/design/syntax-tree.md`, "M2 spike findings"). It needs `OracleRunner trace` and a new baseline.
-- **What comes next in M2**: the tree (nodes from the generator, token storage, lists), recovery after the first
-  error, and the API review. The spike's procedures return operands in place of nodes; building nodes is added
-  to them. Claude went on with grammar instead, until the parser recognized the whole of gram.y, because that
-  needs no decision. The milestones M3 to M8 are not done by that: their procedures build no tree either.
-- **The triggers of empty rules** (P): a test that takes, for every empty rule the parser pushes, from the LALR
-  tables whether bison had read the next token. The spike guessed it for the DDL grammar; the depth suite found
-  one wrong guess (`docs/design/syntax-tree.md`, "M2 spike findings").
+Asked one by one through `AskUserQuestion`, each with its context and Claude's recommendation first. The user
+chose the recommended option each time. These four are user decisions (U).
+
+| Question | Answer |
+|---|---|
+| Has the M2 spike passed? (The plan's exit condition was measured as met; the oracle tier was not run that day; the triggers of the DDL grammar's empty rules are unverified, which is outside the spike's list.) | **"Passed."** M2 proper may begin and its design may be settled step by step. The oracle tier and the triggers are follow-ups, not conditions. |
+| What should come next in M2: the tree, recovery, or hardening the recognizer first? | **"The tree."** The node model from the generator and token storage first, then node building in the existing procedures for expressions and SELECT. The three design points open for M2 (who owns the token array, the text after U+0000 as trivia, token values that are too large) go to the user one by one before Claude builds on them. |
+| Should the milestone gate sets (`gates.tsv`) be computed from every rule bison had begun on its stack, instead of only from the top state? | **"Change the rule."** A record belongs to the earliest milestone that covers every rule bison had begun anywhere on its stack. 1,207 records move from M2 to later milestones. To do: change OracleRunner, run `OracleRunner trace` and `report --update-baseline`, reword the exit rule in the plan. |
+| A test that checks, for every empty rule the parser pushes, whether bison had read the next token? | **"Add it before the tree."** The comparison goes into the gate (the grammar oracle knows it at each empty reduction, the parser records what it assumed), on all corpus records, and every trigger that differs is fixed. |
+
+### Open after the spike
+
+- **The order of the work that follows** is Claude's proposal (P): the trigger test, then the gate-set rule
+  (it needs the oracle builds in WSL), then the tree. The user decided "before the tree" for the test only.
+- **For the tree, to ask the user one by one** (from "Open after M1"): who owns the token array; the text after
+  U+0000 as trivia of the end token; values of tokens that are too large.
+- **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
+- **Not done on 2026-12-22**: the oracle tier (drift, verify, grammar validate, the lexer fuzz, report); the
+  throughput of the parser on the whole corpus; the one "not implemented" case (comparing two types written
+  differently, for the bit, character, time and interval types).
+- The milestones M3 to M8 are not done by the spike: their procedures build no tree.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

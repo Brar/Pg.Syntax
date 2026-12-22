@@ -74,8 +74,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
     Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
-  - **The spike's exit condition is measured as met; the user has not confirmed it** (plan: M2, status).
-    Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
+  - **The spike has passed** (user, 2026-12-22). Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
   - **Measured on 2026-12-22: all 180,323 records of the corpus are in the gate and all of them pass**: the
@@ -89,16 +88,26 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     exhausted" names (syntax-tree.md, "M2 spike findings"). Statements nest through SQL function bodies, so it
     can matter for each of them; the depth suite found one wrong trigger.
   - **Paused** (user, 2026-12-22, while the spike ran: "Pause after M7 is committed." "...and pushed."). The
-    grammar of M7 was the last part; it is committed and pushed. Wait for the user before any further work.
+    grammar of M7 was the last part; it is committed and pushed. The user then answered four questions (next
+    point) but has not said "Continue": wait for that before any further work.
+  - **Decided by the user on 2026-12-22** (`docs/planning/decisions.md`, "after the spike"):
+    - The tree is the next part of M2: the node model from the generator and token storage, then node building
+      in the existing procedures for expressions and SELECT. Three design points go to the user one by one
+      before anything is built on them: who owns the token array, the text after U+0000 as trivia, and token
+      values that are too large.
+    - Before the tree: a test in the gate that compares, at every push of an empty rule, whether bison had read
+      the next token (the grammar oracle knows; the parser records what it assumed), and the fixes it asks for.
+    - `gates.tsv` is to be computed from every rule bison had begun on its stack, not only from the top state.
+      Not applied yet: change OracleRunner, then `OracleRunner trace` and `report --update-baseline` (needs
+      WSL), then reword the exit rule in the plan. It moves 1,207 records from M2 to later milestones.
+    - The order (trigger test, gate-set rule, tree) is Claude's proposal; the user decided only that the test
+      comes before the tree.
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
   - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
     was measured on 2026-12-22 on the 4.8 MB of the natural corpus the parser had then (the SELECT family), and
     not again since it has the whole grammar.
-  - **To ask the user**: whether the spike has passed; what comes next in M2 (the tree, recovery, the API
-    review); Claude's proposal to compute `gates.tsv` from every rule bison had begun, not only from the top
-    state (it moves 1,207 records out of M2); and Claude's proposal for a test that takes the trigger of every
-    empty rule from the LALR tables.
+  - Not done on 2026-12-22: the oracle tier, and the parser's throughput on the whole corpus.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
