@@ -222,6 +222,25 @@ internal sealed partial class Parser
             case SyntaxKind.ExecuteKeyword:
                 ParseExecuteStmt();
                 break;
+            case SyntaxKind.DeclareKeyword:
+                ParseDeclareCursorStmt();
+                break;
+            case SyntaxKind.FetchKeyword:
+            case SyntaxKind.MoveKeyword:
+                ParseFetchStmt();
+                break;
+            case SyntaxKind.TruncateKeyword:
+            case SyntaxKind.LockKeyword:
+                ParseTruncateOrLockStmt();
+                break;
+            case SyntaxKind.DoKeyword:
+                ParseDoStmt();
+                break;
+            case SyntaxKind.VacuumKeyword:
+            case SyntaxKind.AnalyzeKeyword:
+            case SyntaxKind.AnalyseKeyword:
+                ParseVacuumOrAnalyzeStmt();
+                break;
             case SyntaxKind.DeallocateKeyword:
             case SyntaxKind.CloseKeyword:
             case SyntaxKind.ListenKeyword:

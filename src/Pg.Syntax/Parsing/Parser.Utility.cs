@@ -426,9 +426,11 @@ internal sealed partial class Parser
                 ParseExecuteStmt();
                 break;
             case SyntaxKind.DeclareKeyword:
+                ParseDeclareCursorStmt();
+                break;
             case SyntaxKind.CreateKeyword:
             case SyntaxKind.RefreshKeyword:
-                Unsupported("EXPLAIN of DECLARE, CREATE or REFRESH");
+                Unsupported("EXPLAIN of CREATE or REFRESH");
                 return;
             default:
                 SyntaxError();
