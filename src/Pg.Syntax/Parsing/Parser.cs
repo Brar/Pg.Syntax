@@ -218,6 +218,27 @@ internal sealed partial class Parser
         return KindAt(index);
     }
 
+    /// <summary>The kind of the second token after the current one.</summary>
+    private SyntaxKind PeekSecond()
+    {
+        int index = _pos;
+        for (int i = 0; i < 2; i++)
+        {
+            if (index >= _limit)
+            {
+                return SyntaxKind.EndOfFileToken;
+            }
+
+            do
+            {
+                index++;
+            }
+            while ((_tokens[index].Flags & TokenFlags.UescapeClause) != 0);
+        }
+
+        return KindAt(index);
+    }
+
     /// <summary>Shifts the current token. Returns its index.</summary>
     private int EatToken()
     {

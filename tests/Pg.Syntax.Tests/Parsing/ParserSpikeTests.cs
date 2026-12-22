@@ -189,6 +189,83 @@ public class ParserSpikeTests
         Assert.Contains(counts, static pair => pair.Value.InGate > 0);
     }
 
+    /// <summary>
+    /// The plan's exit rule for M2 is "100% on the M2 gate set": the records whose earliest milestone is M2 by the
+    /// milestone map (Oracle/gates.tsv). This counts how many of them the spike's gate holds, and lists the others
+    /// with the rule that keeps each out, in artifacts/parser-spike/_m2.txt.
+    /// </summary>
+    [Fact]
+    public void The_M2_gate_set_is_counted()
+    {
+        SpikeGate gate = s_gate.Value;
+        var milestones = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string line in File.ReadLines(Path.Combine(PgoCorpus.Root, "gates.tsv")))
+        {
+            if (line.Length > 0 && line[0] != '#' && line.Split('\t') is [string path, string digits])
+            {
+                milestones.Add(path, digits);
+            }
+        }
+
+        int all = 0;
+        int held = 0;
+        var outside = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (string path in PgoCorpus.Files)
+        {
+            PgoFile file = PgoCorpus.Load(path);
+            string digits = milestones[path];
+            Assert.Equal(file.Records.Count, digits.Length);
+            for (int i = 0; i < digits.Length; i++)
+            {
+                if (digits[i] != '2')
+                {
+                    continue;
+                }
+
+                PgoRecord record = file.Records[i];
+                string text;
+                lock (s_specs)
+                {
+                    text = record.Text ?? s_specs.Resolve(record.Origin).Text;
+                }
+
+                all++;
+                SpikeVerdict verdict = gate.Check(record, text, out _);
+                if (verdict == SpikeVerdict.OutOfGate)
+                {
+                    string why = System.Text.RegularExpressions.Regex.Replace(gate.Why, @" \(state \d+\)", "");
+                    if (!outside.TryGetValue(why, out List<string>? examples))
+                    {
+                        outside.Add(why, examples = []);
+                    }
+
+                    examples.Add(text.Length <= 120 ? text : text[..120] + "…");
+                }
+                else
+                {
+                    Assert.Equal(SpikeVerdict.Pass, verdict);
+                    held++;
+                }
+            }
+        }
+
+        var report = new StringBuilder();
+        report.Append(CultureInfo.InvariantCulture, $"{all} records are in the M2 gate set; the spike's gate holds {held} of them, and they pass\n");
+        foreach ((string why, List<string> examples) in outside.OrderByDescending(static pair => pair.Value.Count))
+        {
+            report.Append(CultureInfo.InvariantCulture, $"{examples.Count,6}  {why}\n");
+            foreach (string example in examples.Take(3))
+            {
+                report.Append("            ").Append(example.ReplaceLineEndings(" ")).Append('\n');
+            }
+        }
+
+        string directory = RepositoryRoot.Combine("artifacts", "parser-spike");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "_m2.txt"), report.ToString(), new UTF8Encoding(false));
+        Assert.True(held > 0);
+    }
+
     /// <summary>Writes what a file's run found to artifacts/parser-spike, for reading while the spike grows.</summary>
     private static void Report(string path, int inGate, List<string> problems)
     {

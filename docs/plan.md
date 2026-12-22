@@ -736,10 +736,15 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - Nothing is frozen before it passes.
     - If a probe class cannot be matched by hand-written procedures, stop and take the evidence to the user, because
       using tables would need a new U decision.
-    - **Status (2026-12-22): begun.** The spike parser (`src/Pg.Syntax/Parsing`) builds no tree yet; it decides
-      accept or reject, the first error and bison's stack height. Its gate is the corpus records that bison parses
-      with the rules of `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` alone. The record of its choices is in
-      `docs/planning/decisions.md`, "M2 spike".
+    - **Status (2026-12-22): the exit condition is measured as met; the user has not confirmed it yet.** The spike
+      parser (`src/Pg.Syntax/Parsing`) builds no tree; it decides accept or reject, the first error and bison's
+      stack height. Its gate is the corpus records that bison parses with the rules of
+      `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` alone: 63,850 records, among them 16,805 LR-state probes,
+      346 vectors of the documents and 792 depth-limit sentences, and all of them pass. No class of probes needed
+      tables. The spike went beyond its list: it has the whole grammar of M2 by the milestone map.
+      - Findings: `docs/design/syntax-tree.md`, "M2 spike findings". Choices: `docs/planning/decisions.md`,
+        "M2 spike".
+      - Open from it: the gate-set rule counts 1,207 records for M2 that need statements of later milestones.
   - Then: stmtmulti; SELECT/VALUES/TABLE with FROM, joins and subqueries; set operations with ORDER/LIMIT; the full
     expression grammar, including Typename (casts and typed literals need it); the paren procedure.
   - insertSelectOptions and the column-reference checks; the large-stack fallback; recovery basics.

@@ -1883,6 +1883,60 @@ The generator skeleton and the core's kind manifest exist (`src/Pg.Syntax.Genera
 - **A statement's location can be −1.** For the empty PL/pgSQL expression (mode `RAW_PARSE_PLPGSQL_EXPR`, empty text), `RawStmt.stmt_location` is −1: bison gives an empty production the location −1, and the expression then consists of empty productions only. Where the tree reports a statement's span from PostgreSQL's location, it has to allow for a statement without tokens. This concerns M8, where the PL/pgSQL modes become public.
 - Otherwise a statement begins at its first token and ends at the `;` that follows it, or at the end of the text. The recorder checks this on every accepted record of the corpus.
 
+### M2 spike findings (2026-12-22)
+
+The spike (`src/Pg.Syntax/Parsing`; plan: M2, "Spike first") implements §3.2, §3.4, §3.7, §3.8 and parts of §4.2,
+§4.8 and §5.1 without a tree. It covers all of M2's grammar by the milestone map and, beyond it, the WINDOW clause,
+grouping sets, locking clauses, CALL, the transaction statements and the PL/pgSQL modes; not WITH, INTO, XMLTABLE,
+JSON_TABLE and the other statements. What it found:
+
+- **Hand-written procedures match bison.** On all 63,850 corpus records that bison parses with the implemented
+  rules alone (`tests/Pg.Syntax.Tests/Parsing/spike-rules.txt`, 1,715 of gram.y's 3,476 rules), the parser accepts
+  what PostgreSQL accepts and reports PostgreSQL's first error (message, SQLSTATE, cursor position, hint), and its
+  count of bison's stack equals the grammar oracle's at every shift. That includes 16,805 LR-state probes, 792
+  sentences at bison's depth limit, 7,232 token mutants and 353 inputs that end in an action's error. No class of
+  probes needed tables or backtracking, so the plan's "stop and take the evidence to the user" did not arise.
+  - Of the 17,129 LR-state probes that aim at a state of the implemented rules, 16,753 are in this set. The others
+    reach their state through a statement the spike does not have (`artifacts/parser-spike/_states.txt`).
+  - Of the 61,166 records of the M2 gate set (`Oracle/gates.tsv`), 59,959 are in this set. The other 1,207 are
+    statements of later milestones that fail inside an expression; see the last point.
+- **§3.7, the heights that are compared.** The comparison with bison's trace uses the height after each shift and
+  the highest push of an *empty* rule since the shift before, not the highest push of any kind. A reduction of a
+  rule with symbols never raises the stack above the shift before it, so it cannot be the push that exhausts it;
+  comparing those pushes too would mean closing every one-symbol rule of gram.y (`Iconst: ICONST`) in the parser.
+  §3.7's "the maximum Bison stack height between consecutive shifts" is to be read this way.
+- **§3.7, the single pass over parentheses needs no lookahead beyond one token**, in expressions and in FROM alike:
+  a group is decided at the first token that is not `(` and after each inner `)`. The two passes are separate
+  procedures (`ParseParen`, `ParseFromParen`), because what a group can be differs; both hand a select's state on
+  to the level above, which insertSelectOptions needs.
+- **§3.8, the trigger can depend on how the construct before the check ended.** The checks of a select's tail and
+  of a PL/pgSQL assignment come after the next token is read, unless the select ends in a clause that ends in a
+  keyword (FOR READ ONLY; `OFFSET n ROWS` or `FETCH … ONLY` as the second limit clause): bison then reduces all the
+  way without reading. `r.*.f := 1 FOR READ ONLY` reports `improper use of "*" at or near "ONLY"`. The same holds
+  for the WITHIN GROUP checks after OVER. So some procedures return how they ended, and the check takes its
+  trigger from that. This is the "per call site" case of §3.8, and it is more common than the four rules the plan
+  names.
+- **§3.8, `exprLocation`.** Without nodes, an operand carries the value PostgreSQL's `exprLocation` would give for
+  its node, computed while parsing (`Operand.Location`). The rules that matter: parentheses leave no node; a
+  subscripted value (`A_Indirection`) and some JSON nodes have no location; a binary node is at its left operand if
+  that has a location, else at the operator; `x AT TIME ZONE z` is at AT; `x IS JSON` is at the first *token* of x.
+  With the tree this becomes the iterative `PgLocation` of §3.8.
+- **§5.1, every cycle of procedures needs the guard.** A JSON key is parsed without `ParseExpr`, and nested keys
+  overflowed the stack until that procedure got a guard of its own. `ParserRecursionTests` now reads the parser's
+  source and fails if a cycle of calls has no `EnterRecursion` on it. It matches calls by name and does not check
+  that the guard comes before the recursive call.
+- **Not covered: empty rules reduced by default before a syntax error.** Where bison meets a token it cannot use,
+  it may first reduce empty rules by default, each of which pushes. At the stack limit such a push reports
+  "memory exhausted" instead of the syntax error. The parser makes these pushes only where its procedures happen to
+  make them; the depth suite has no sentence for the case.
+- **The gate-set rule misses rules that have begun.** A record belongs to "the earliest milestone whose
+  nonterminals cover both its oracle trace up to the first error and the items of its error state" (plan). The
+  items of the error state are those of the top of bison's stack only. `CREATE TABLE t (i int DEFAULT (100, ))`
+  reduces only expression rules and stops in an expression state, so it counts for M2, though no parser reaches
+  that state without CREATE TABLE. The spike's gate asks more: the rules bison had begun anywhere on its stack must
+  be implemented (`SpikeGate.RulesInProgressAreListed`). Claude's proposal (P): compute `gates.tsv` that way too.
+  It moves 1,207 records from M2 to later milestones.
+
 ---
 
 Baseline rendered by `tools/planning/m0_step2.py render`; review items applied by hand.

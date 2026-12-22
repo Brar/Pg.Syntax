@@ -57,8 +57,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     function calls, the special function forms except the JSON ones, type names with casts and typed literals,
     SELECT (target list, FROM with joins, subqueries, functions and their aliases, WHERE, GROUP BY, HAVING,
     WINDOW, DISTINCT, set operations, VALUES, TABLE, ORDER BY, LIMIT/OFFSET/FETCH, the locking clauses), window
-    specifications, the JSON function forms, CALL, and the type-name, PL/pgSQL expression and PL/pgSQL
-    assignment modes. An operand carries what PostgreSQL's `exprLocation` would give for its
+    specifications, the JSON function forms, CALL, the transaction statements, and the type-name, PL/pgSQL
+    expression and PL/pgSQL assignment modes. That is all of M2's grammar by the milestone map, and some of M3
+    and M8. An operand carries what PostgreSQL's `exprLocation` would give for its
     node, because some checks point there. Where it meets grammar it does not implement it says so
     (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
@@ -67,14 +68,19 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
     Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
-  - Measured on 2026-12-22: 63,041 corpus records are in the gate and all of them pass. Of the 16,595 LR-state
-    probes that aim at a state of the spike, the gate covers 16,237 (`artifacts/parser-spike/_states.txt` lists
+  - **The spike's exit condition is measured as met; the user has not confirmed it** (plan: M2, status).
+    Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
+  - Measured on 2026-12-22: 63,850 corpus records are in the gate and all of them pass. Of the 61,166 records of
+    the plan's M2 gate set, the gate holds 59,959 (`_m2.txt` lists the rest: statements of later milestones that
+    fail inside an expression). Of the 17,129 LR-state probes that aim at a state of the spike, the gate covers
+    16,753 (`artifacts/parser-spike/_states.txt` lists
     the others with the rule that keeps each out; `_checks.txt` lists the action errors the gate holds).
-  - Not yet in the spike: INTO, WITH, XMLTABLE, JSON_TABLE, the legacy transaction statements (the last piece
-    of M2's grammar by the milestone map), every other statement but SELECT and CALL, recovery after the first
-    error, and the tree.
-  - **Every procedure on a recursive cycle needs `EnterRecursion`.** Nothing checks that yet (`bugs/0012`): a
-    direct call of `ParseOperand` or `ParseCExpr` that does not come through `ParseExpr` is where it goes wrong.
+  - Not yet in the spike: INTO, WITH, XMLTABLE, JSON_TABLE, every statement but SELECT, CALL and the
+    transaction statements, recovery after the first error, and the tree.
+  - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
+    the parser's source and fails on a cycle of calls without it.
+  - **To ask the user**: whether the spike has passed; and Claude's proposal to compute `gates.tsv` from every
+    rule bison had begun, not only from the top state (it moves 1,207 records out of M2).
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's

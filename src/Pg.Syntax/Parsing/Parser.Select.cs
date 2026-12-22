@@ -202,6 +202,21 @@ internal sealed partial class Parser
             case SyntaxKind.CallKeyword:
                 ParseCallStmt();
                 break;
+            case SyntaxKind.BeginKeyword:
+            case SyntaxKind.EndKeyword:
+            case SyntaxKind.AbortKeyword:
+            case SyntaxKind.CommitKeyword:
+            case SyntaxKind.RollbackKeyword:
+            case SyntaxKind.StartKeyword:
+            case SyntaxKind.SavepointKeyword:
+            case SyntaxKind.ReleaseKeyword:
+                ParseTransactionStmt();
+                break;
+
+            // PREPARE TRANSACTION 'id' is the two-phase commit; any other PREPARE names a statement (DP-09-19).
+            case SyntaxKind.PrepareKeyword when Peek() == SyntaxKind.TransactionKeyword && PeekSecond() == SyntaxKind.StringLiteralToken:
+                ParseTransactionStmt();
+                break;
             default:
                 if (OtherStatementStarts.Contains(_cur))
                 {
