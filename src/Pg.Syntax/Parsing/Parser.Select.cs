@@ -245,6 +245,9 @@ internal sealed partial class Parser
             case SyntaxKind.CopyKeyword:
                 ParseCopyStmt();
                 break;
+            case SyntaxKind.CreateKeyword:
+                ParseCreateStmt(explain: false);
+                break;
             case SyntaxKind.ReindexKeyword:
                 ParseReindexStmt();
                 break;

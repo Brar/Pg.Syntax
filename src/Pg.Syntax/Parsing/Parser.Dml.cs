@@ -549,13 +549,12 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: index_elem, index_elem_options, opt_collate, opt_qualified_name. A column, a function call, or an
-    /// expression in parentheses; then an optional collation, operator class and ordering. A name is a column
-    /// unless what follows makes it a function (DP-07-08, DP-07-09).
+    /// What an index element, a partition key and a statistics parameter begin with: a column, a function call, or
+    /// an expression in its own parentheses. A name is a column unless what follows makes it a function
+    /// (DP-04-04, DP-04-05).
     /// </summary>
-    private void ParseIndexElem()
+    private void ParseIndexElemHead()
     {
-        int m = LrMark();
         if (_cur == SyntaxKind.OpenParenToken)
         {
             EatToken();
@@ -570,7 +569,17 @@ internal sealed partial class Parser
         {
             ParseFuncExprWindowless();
         }
+    }
 
+    /// <summary>
+    /// gram.y: index_elem, index_elem_options, opt_collate, opt_qualified_name. A column, a function call, or an
+    /// expression in parentheses; then an optional collation, operator class and ordering. A name is a column
+    /// unless what follows makes it a function (DP-07-08, DP-07-09).
+    /// </summary>
+    private void ParseIndexElem()
+    {
+        int m = LrMark();
+        ParseIndexElemHead();
         int options = LrMark();
         int q = LrMark();
         if (_cur == SyntaxKind.CollateKeyword)

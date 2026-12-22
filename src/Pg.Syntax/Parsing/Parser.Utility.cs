@@ -432,8 +432,8 @@ internal sealed partial class Parser
                 ParseRefreshMatViewStmt();
                 break;
             case SyntaxKind.CreateKeyword:
-                Unsupported("EXPLAIN of CREATE");
-                return;
+                ParseCreateStmt(explain: true);
+                break;
             default:
                 SyntaxError();
                 return;

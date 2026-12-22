@@ -146,6 +146,45 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-03-03.</summary>
     CopyWhereWithTo,
+
+    /// <summary>CHK-03-05, CHK-03-06.</summary>
+    MultipleCollate,
+
+    /// <summary>CHK-03-07.</summary>
+    GeneratedAlwaysRequired,
+
+    /// <summary>gram.y 6331, in ConstraintAttributeSpec.</summary>
+    InitiallyDeferredNotDeferrable,
+
+    /// <summary>gram.y 6339, in ConstraintAttributeSpec.</summary>
+    ConflictingConstraintProperties,
+
+    /// <summary>CHK-03-08 to CHK-03-13: processCASbits. The argument is the whole message.</summary>
+    ConstraintCannotBeMarked,
+
+    /// <summary>CHK-04-01.</summary>
+    MatchPartialNotImplemented,
+
+    /// <summary>CHK-04-02. The argument is SET NULL or SET DEFAULT.</summary>
+    KeyActionColumnList,
+
+    /// <summary>CHK-04-03. The argument is the strategy.</summary>
+    UnrecognizedPartitionStrategy,
+
+    /// <summary>CHK-02-05.</summary>
+    HashBoundModulusTwice,
+
+    /// <summary>CHK-02-06.</summary>
+    HashBoundRemainderTwice,
+
+    /// <summary>CHK-02-07. The argument is the word.</summary>
+    HashBoundUnrecognized,
+
+    /// <summary>CHK-02-08.</summary>
+    HashBoundModulusMissing,
+
+    /// <summary>CHK-02-09.</summary>
+    HashBoundRemainderMissing,
 }
 
 /// <summary>
@@ -209,6 +248,21 @@ internal static class ParseMessages
             ParseErrorCode.RoleNameReserved => ($"role name \"{diagnostic.Argument}\" is reserved", "42939", false),
             ParseErrorCode.CopyProgramStdio => ("STDIN/STDOUT not allowed with PROGRAM", "42601", false),
             ParseErrorCode.CopyWhereWithTo => ("WHERE clause not allowed with COPY TO", "42601", false),
+            ParseErrorCode.MultipleCollate => ("multiple COLLATE clauses not allowed", "42601", false),
+            ParseErrorCode.GeneratedAlwaysRequired => ("for a generated column, GENERATED ALWAYS must be specified", "42601", false),
+            ParseErrorCode.InitiallyDeferredNotDeferrable => ("constraint declared INITIALLY DEFERRED must be DEFERRABLE", "42601", false),
+            ParseErrorCode.ConflictingConstraintProperties => ("conflicting constraint properties", "42601", false),
+            ParseErrorCode.ConstraintCannotBeMarked => (diagnostic.Argument ?? "", "0A000", false),
+            ParseErrorCode.MatchPartialNotImplemented => ("MATCH PARTIAL not yet implemented", "0A000", false),
+            ParseErrorCode.KeyActionColumnList =>
+                ($"a column list with {diagnostic.Argument} is only supported for ON DELETE actions", "0A000", false),
+            ParseErrorCode.UnrecognizedPartitionStrategy => ($"unrecognized partitioning strategy \"{diagnostic.Argument}\"", "22023", false),
+            ParseErrorCode.HashBoundModulusTwice => ("modulus for hash partition provided more than once", "42710", false),
+            ParseErrorCode.HashBoundRemainderTwice => ("remainder for hash partition provided more than once", "42710", false),
+            ParseErrorCode.HashBoundUnrecognized =>
+                ($"unrecognized hash partition bound specification \"{diagnostic.Argument}\"", "42601", false),
+            ParseErrorCode.HashBoundModulusMissing => ("modulus for hash partition must be specified", "42601", false),
+            ParseErrorCode.HashBoundRemainderMissing => ("remainder for hash partition must be specified", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

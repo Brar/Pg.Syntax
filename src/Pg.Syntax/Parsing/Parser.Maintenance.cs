@@ -202,8 +202,7 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: RefreshMatViewStmt, opt_with_data. WITH is the clause only as the plain token: before TIME or
-    /// ORDINALITY the filter makes another token of it, which nothing accepts here (DP-04-12).
+    /// gram.y: RefreshMatViewStmt. <c>REFRESH MATERIALIZED VIEW [CONCURRENTLY] name [WITH [NO] DATA]</c>.
     /// </summary>
     private void ParseRefreshMatViewStmt()
     {
@@ -213,15 +212,7 @@ internal sealed partial class Parser
         Expect(SyntaxKind.ViewKeyword);
         ParseOptKeyword(SyntaxKind.ConcurrentlyKeyword);
         ParseQualifiedName();
-        int data = LrMark();
-        if (_cur == SyntaxKind.WithKeyword)
-        {
-            EatToken();
-            TryEat(SyntaxKind.NoKeyword);
-            Expect(SyntaxKind.DataKeyword);
-        }
-
-        LrReduce(data);             // opt_with_data, also when empty
+        ParseOptWithData();
         LrReduce(m);
     }
 

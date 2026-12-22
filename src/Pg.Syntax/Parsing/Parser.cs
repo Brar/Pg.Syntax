@@ -425,8 +425,8 @@ internal sealed partial class Parser
 
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with the position of a token.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void Check(ParseErrorCode code, Trigger trigger, int positionToken) =>
-        Report(code, trigger == Trigger.Lookahead ? _pos : _last, positionToken < 0 ? -1 : _tokens[positionToken].Start, -1);
+    private void Check(ParseErrorCode code, Trigger trigger, int positionToken, string? argument = null) =>
+        Report(code, trigger == Trigger.Lookahead ? _pos : _last, positionToken < 0 ? -1 : _tokens[positionToken].Start, -1, argument);
 
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with a position in the text, or -1 for none.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
