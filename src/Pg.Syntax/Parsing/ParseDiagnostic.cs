@@ -140,6 +140,12 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-15-01, CHK-15-05. The message names the role.</summary>
     RoleNameReserved,
+
+    /// <summary>CHK-03-02, CHK-03-04.</summary>
+    CopyProgramStdio,
+
+    /// <summary>CHK-03-03.</summary>
+    CopyWhereWithTo,
 }
 
 /// <summary>
@@ -201,6 +207,8 @@ internal static class ParseMessages
                 ("an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type", "0A000", false),
             ParseErrorCode.OperatorMissingArgument => ("missing argument", "42601", false),
             ParseErrorCode.RoleNameReserved => ($"role name \"{diagnostic.Argument}\" is reserved", "42939", false),
+            ParseErrorCode.CopyProgramStdio => ("STDIN/STDOUT not allowed with PROGRAM", "42601", false),
+            ParseErrorCode.CopyWhereWithTo => ("WHERE clause not allowed with COPY TO", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 
@@ -229,6 +237,7 @@ internal static class ParseMessages
         {
             ParseErrorCode.LimitCommaSyntax => "Use separate LIMIT and OFFSET clauses.",
             ParseErrorCode.OperatorMissingArgument => "Use NONE to denote the missing argument of a unary operator.",
+            ParseErrorCode.CopyWhereWithTo => "Try the COPY (SELECT ... WHERE ...) TO variant.",
             _ => null,
         };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";

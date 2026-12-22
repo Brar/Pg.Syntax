@@ -242,6 +242,24 @@ internal sealed partial class Parser
             case SyntaxKind.ReassignKeyword:
                 ParseReassignOwnedStmt();
                 break;
+            case SyntaxKind.CopyKeyword:
+                ParseCopyStmt();
+                break;
+            case SyntaxKind.ReindexKeyword:
+                ParseReindexStmt();
+                break;
+            case SyntaxKind.ClusterKeyword:
+                ParseClusterStmt();
+                break;
+            case SyntaxKind.RepackKeyword:
+                ParseRepackStmt();
+                break;
+            case SyntaxKind.RefreshKeyword:
+                ParseRefreshMatViewStmt();
+                break;
+            case SyntaxKind.WaitKeyword:
+                ParseWaitStmt();
+                break;
             case SyntaxKind.VacuumKeyword:
             case SyntaxKind.AnalyzeKeyword:
             case SyntaxKind.AnalyseKeyword:

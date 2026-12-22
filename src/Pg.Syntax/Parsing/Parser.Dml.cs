@@ -581,19 +581,22 @@ internal sealed partial class Parser
 
         LrReduce(q);            // opt_collate, also when empty
 
-        // Any ColId here is the operator class, also the words that begin clauses elsewhere.
+        // Any ColId here is the operator class, also the words that begin clauses elsewhere. Its parameters
+        // follow in parentheses.
         q = LrMark();
         if (ParserKinds.IsColId(_cur))
         {
             ParseAnyName();
             if (_cur == SyntaxKind.OpenParenToken)
             {
-                Unsupported("operator class parameters");
-                return;
+                ParseReloptions();
             }
         }
+        else
+        {
+            LrReduce(q);        // opt_qualified_name: EMPTY
+        }
 
-        LrReduce(q);            // opt_qualified_name
         q = LrMark();
         if (_cur is SyntaxKind.AscKeyword or SyntaxKind.DescKeyword)
         {
