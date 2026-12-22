@@ -137,6 +137,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-07-05.</summary>
     OperatorMissingArgument,
+
+    /// <summary>CHK-15-01, CHK-15-05. The message names the role.</summary>
+    RoleNameReserved,
 }
 
 /// <summary>
@@ -197,6 +200,7 @@ internal static class ParseMessages
             ParseErrorCode.OrderedSetVariadic =>
                 ("an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type", "0A000", false),
             ParseErrorCode.OperatorMissingArgument => ("missing argument", "42601", false),
+            ParseErrorCode.RoleNameReserved => ($"role name \"{diagnostic.Argument}\" is reserved", "42939", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

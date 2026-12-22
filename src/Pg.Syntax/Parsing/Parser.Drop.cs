@@ -198,8 +198,8 @@ internal sealed partial class Parser
             case SyntaxKind.UserKeyword:
             case SyntaxKind.RoleKeyword:
             case SyntaxKind.GroupKeyword:
-                Unsupported("DROP of roles and of what they own");
-                return;
+                ParseDropRoles();
+                break;
 
             default:
                 SyntaxError();

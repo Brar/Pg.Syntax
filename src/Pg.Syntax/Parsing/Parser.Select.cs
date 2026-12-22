@@ -239,6 +239,9 @@ internal sealed partial class Parser
             case SyntaxKind.DropKeyword:
                 ParseDropStmt();
                 break;
+            case SyntaxKind.ReassignKeyword:
+                ParseReassignOwnedStmt();
+                break;
             case SyntaxKind.VacuumKeyword:
             case SyntaxKind.AnalyzeKeyword:
             case SyntaxKind.AnalyseKeyword:
