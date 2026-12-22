@@ -215,6 +215,21 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-04-04.</summary>
     ExtensionFromNotSupported,
+
+    /// <summary>CHK-05-07: a parser_yyerror, which names the token bison read last.</summary>
+    DuplicateTriggerEvents,
+
+    /// <summary>CHK-05-02 to CHK-05-04. The argument is the mark.</summary>
+    ConstraintTriggerMarked,
+
+    /// <summary>CHK-05-05.</summary>
+    OrReplaceConstraintTrigger,
+
+    /// <summary>CHK-05-10.</summary>
+    AssertionNotImplemented,
+
+    /// <summary>CHK-05-01. The argument is the option.</summary>
+    UnrecognizedRowSecurityOption,
 }
 
 /// <summary>
@@ -300,6 +315,11 @@ internal static class ParseMessages
             ParseErrorCode.UnencryptedPassword => ("UNENCRYPTED PASSWORD is no longer supported", "0A000", false),
             ParseErrorCode.UnrecognizedRoleOption => ($"unrecognized role option \"{diagnostic.Argument}\"", "42601", false),
             ParseErrorCode.ExtensionFromNotSupported => ("CREATE EXTENSION ... FROM is no longer supported", "0A000", false),
+            ParseErrorCode.DuplicateTriggerEvents => ("duplicate trigger events specified", "42601", true),
+            ParseErrorCode.ConstraintTriggerMarked => ($"constraint triggers cannot be marked {diagnostic.Argument}", "0A000", false),
+            ParseErrorCode.OrReplaceConstraintTrigger => ("CREATE OR REPLACE CONSTRAINT TRIGGER is not supported", "0A000", false),
+            ParseErrorCode.AssertionNotImplemented => ("CREATE ASSERTION is not yet implemented", "0A000", false),
+            ParseErrorCode.UnrecognizedRowSecurityOption => ($"unrecognized row security option \"{diagnostic.Argument}\"", "42601", false),
             ParseErrorCode.EnumDropValue => ("dropping an enum value is not implemented", "0A000", false),
             ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
             ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
@@ -333,6 +353,7 @@ internal static class ParseMessages
             ParseErrorCode.OperatorMissingArgument => "Use NONE to denote the missing argument of a unary operator.",
             ParseErrorCode.CopyWhereWithTo => "Try the COPY (SELECT ... WHERE ...) TO variant.",
             ParseErrorCode.UnencryptedPassword => "Remove UNENCRYPTED to store the password in encrypted form instead.",
+            ParseErrorCode.UnrecognizedRowSecurityOption => "Only PERMISSIVE or RESTRICTIVE policies are supported currently.",
             _ => null,
         };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";

@@ -11,12 +11,24 @@ internal sealed partial class Parser
 {
     /// <summary>
     /// The statements whose rule has opt_or_replace after CREATE, which is done; the current token begins the rest:
-    /// CreateFunctionStmt, DefineStmt (AGGREGATE), CreatePLangStmt and CreateTransformStmt (DP-07-28, DP-08-05).
+    /// CreateFunctionStmt, DefineStmt (AGGREGATE), CreatePLangStmt, CreateTransformStmt, CreateTrigStmt and
+    /// RuleStmt (DP-07-28, DP-08-05, DP-05-11).
     /// </summary>
-    private void ParseCreateAfterOptOrReplace(int m)
+    /// <param name="create">The CREATE token.</param>
+    /// <param name="orReplace">Whether OR REPLACE is written.</param>
+    private void ParseCreateAfterOptOrReplace(int m, int create, bool orReplace)
     {
         switch (_cur)
         {
+            case SyntaxKind.TriggerKeyword:
+            case SyntaxKind.ConstraintKeyword:
+                ParseCreateTrigStmt(m, create, orReplace);
+                break;
+
+            case SyntaxKind.RuleKeyword:
+                ParseRuleStmt(m);
+                break;
+
             case SyntaxKind.AggregateKeyword:
                 ParseCreateAggregate(m);
                 break;

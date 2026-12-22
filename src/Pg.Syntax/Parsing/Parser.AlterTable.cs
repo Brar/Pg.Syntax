@@ -130,13 +130,16 @@ internal sealed partial class Parser
                 ParseAlterDefaultPrivilegesStmt(m);
                 return;
 
-            // The statements that the parser does not implement yet begin with these.
             case SyntaxKind.EventKeyword:
             case SyntaxKind.PolicyKeyword:
-            case SyntaxKind.PublicationKeyword:
             case SyntaxKind.RuleKeyword:
-            case SyntaxKind.SubscriptionKeyword:
             case SyntaxKind.TriggerKeyword:
+                ParseAlterTriggerOrPolicy(m);
+                return;
+
+            // The statements that the parser does not implement yet begin with these.
+            case SyntaxKind.PublicationKeyword:
+            case SyntaxKind.SubscriptionKeyword:
                 Unsupported("an ALTER statement of a later part");
                 return;
 

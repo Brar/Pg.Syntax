@@ -21,7 +21,7 @@ internal sealed partial class Parser
     private void ParseCreateStmt(bool explain)
     {
         int m = LrMark();
-        EatToken();
+        int create = EatToken();
         bool orReplace = false;
         if (!explain)
         {
@@ -36,25 +36,20 @@ internal sealed partial class Parser
                     }
 
                     if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword or SyntaxKind.AggregateKeyword
-                        or SyntaxKind.TransformKeyword or SyntaxKind.TrustedKeyword or SyntaxKind.ProceduralKeyword or SyntaxKind.LanguageKeyword)
+                        or SyntaxKind.TransformKeyword or SyntaxKind.TrustedKeyword or SyntaxKind.ProceduralKeyword or SyntaxKind.LanguageKeyword
+                        or SyntaxKind.TriggerKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword)
                     {
                         int replace = LrMark();
                         EatToken();
                         EatToken();
                         LrReduce(replace);      // opt_or_replace
-                        ParseCreateAfterOptOrReplace(m);
+                        ParseCreateAfterOptOrReplace(m, create, orReplace: true);
                         return;
                     }
 
                     if (PeekSecond() is not (SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.LocalKeyword
                         or SyntaxKind.GlobalKeyword or SyntaxKind.UnloggedKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword))
                     {
-                        if (PeekSecond() is SyntaxKind.TriggerKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword)
-                        {
-                            Unsupported("CREATE OR REPLACE of a trigger or a rule");
-                            return;
-                        }
-
                         // Nothing else follows OR REPLACE.
                         EatToken();
                         EatToken();
@@ -83,8 +78,23 @@ internal sealed partial class Parser
                 case SyntaxKind.TrustedKeyword:
                 case SyntaxKind.ProceduralKeyword:
                 case SyntaxKind.LanguageKeyword:
+                case SyntaxKind.TriggerKeyword:
+                case SyntaxKind.ConstraintKeyword:
+                case SyntaxKind.RuleKeyword:
                     LrReduce(LrMark());         // opt_or_replace: EMPTY
-                    ParseCreateAfterOptOrReplace(m);
+                    ParseCreateAfterOptOrReplace(m, create, orReplace: false);
+                    return;
+
+                case SyntaxKind.EventKeyword:
+                    ParseCreateEventTrigStmt(m);
+                    return;
+
+                case SyntaxKind.AssertionKeyword:
+                    ParseCreateAssertionStmt(m, create);
+                    return;
+
+                case SyntaxKind.PolicyKeyword:
+                    ParseCreatePolicyStmt(m);
                     return;
 
                 case SyntaxKind.AccessKeyword:
@@ -174,9 +184,7 @@ internal sealed partial class Parser
             default:
                 // The statements of M7 begin with these; no other token follows CREATE.
                 if (!explain && !orReplace
-                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.EventKeyword or SyntaxKind.PolicyKeyword
-                        or SyntaxKind.PublicationKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.SubscriptionKeyword
-                        or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword or SyntaxKind.TriggerKeyword)
+                    && _cur is SyntaxKind.PublicationKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.SubscriptionKeyword)
                 {
                     Unsupported("a CREATE statement of a later part");
                 }
