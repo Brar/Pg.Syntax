@@ -120,8 +120,11 @@ internal sealed partial class Parser
                 ParseAlterSimpleObject(m);
                 return;
 
-            // The statements that the parser does not implement yet begin with these.
             case SyntaxKind.DefaultKeyword:
+                ParseAlterDefaultPrivilegesStmt(m);
+                return;
+
+            // The statements that the parser does not implement yet begin with these.
             case SyntaxKind.EventKeyword:
             case SyntaxKind.ExtensionKeyword:
             case SyntaxKind.ForeignKeyword:

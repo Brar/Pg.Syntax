@@ -251,6 +251,12 @@ internal sealed partial class Parser
             case SyntaxKind.AlterKeyword:
                 ParseAlterStmt();
                 break;
+            case SyntaxKind.GrantKeyword:
+                ParseGrantStmt();
+                break;
+            case SyntaxKind.RevokeKeyword:
+                ParseRevokeStmt();
+                break;
             case SyntaxKind.ReindexKeyword:
                 ParseReindexStmt();
                 break;
