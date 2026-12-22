@@ -390,4 +390,286 @@ internal sealed partial class Parser
 
     /// <summary>The value of a name token: what the lexer made of an identifier, or the keyword in lower case.</summary>
     private string NameOf(int token) => _lexed.FilteredValueOf(token) ?? SyntaxFacts.GetKeywordText(_tokens[token].Kind) ?? "";
+
+    /// <summary>gram.y: group_clause (after GROUP BY), group_by_list.</summary>
+    private void ParseGroupByList()
+    {
+        int m = LrMark();
+        ParseGroupByItem();
+        LrReduce(m);
+        while (_cur == SyntaxKind.CommaToken)
+        {
+            EatToken();
+            ParseGroupByItem();
+            LrReduce(m);
+        }
+    }
+
+    /// <summary>
+    /// gram.y: group_by_item, empty_grouping_set, rollup_clause, cube_clause, grouping_sets_clause. At the start of
+    /// an item, <c>()</c>, <c>CUBE (</c>, <c>ROLLUP (</c> and <c>GROUPING SETS</c> are the grouping forms; anything
+    /// else is an expression (DP-11-12).
+    /// </summary>
+    private void ParseGroupByItem()
+    {
+        if (!EnterRecursion())
+        {
+            return;
+        }
+
+        int m = LrMark();
+        SyntaxKind next = Peek();
+        if (_cur == SyntaxKind.OpenParenToken && next == SyntaxKind.CloseParenToken)
+        {
+            EatToken();
+            EatToken();
+            LrReduce(m);
+        }
+        else if (_cur is SyntaxKind.CubeKeyword or SyntaxKind.RollupKeyword && next == SyntaxKind.OpenParenToken)
+        {
+            EatToken();
+            EatToken();
+            ParseExprList();
+            Expect(SyntaxKind.CloseParenToken);
+            LrReduce(m);
+        }
+        else if (_cur == SyntaxKind.GroupingKeyword && next == SyntaxKind.SetsKeyword)
+        {
+            EatToken();
+            EatToken();
+            Expect(SyntaxKind.OpenParenToken);
+            ParseGroupByList();
+            Expect(SyntaxKind.CloseParenToken);
+            LrReduce(m);
+        }
+        else
+        {
+            ParseExpr(0, ExprFlags.None);
+        }
+
+        LeaveRecursion();
+    }
+
+    /// <summary>gram.y: window_clause (after WINDOW), window_definition_list, window_definition.</summary>
+    private void ParseWindowDefinitionList()
+    {
+        int m = LrMark();
+        while (true)
+        {
+            int definition = LrMark();
+            if (ParserKinds.IsColId(_cur))
+            {
+                EatToken();
+            }
+            else
+            {
+                SyntaxError();
+            }
+
+            Expect(SyntaxKind.AsKeyword);
+            if (_cur == SyntaxKind.OpenParenToken)
+            {
+                ParseWindowSpecification();
+            }
+            else
+            {
+                SyntaxError();
+            }
+
+            LrReduce(definition);
+            LrReduce(m);
+            if (_cur != SyntaxKind.CommaToken)
+            {
+                return;
+            }
+
+            EatToken();
+        }
+    }
+
+    /// <summary>
+    /// gram.y: window_specification, opt_existing_window_name, opt_partition_clause, opt_frame_clause,
+    /// opt_window_exclusion_clause. From its <c>(</c>. PARTITION, RANGE, ROWS and GROUPS are never the name of an
+    /// existing window here (DP-14-07).
+    /// </summary>
+    private void ParseWindowSpecification()
+    {
+        int m = LrMark();
+        EatToken();
+        int q = LrMark();
+        if (ParserKinds.IsColId(_cur)
+            && _cur is not (SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword))
+        {
+            EatToken();
+        }
+
+        LrReduce(q);            // opt_existing_window_name, also when empty
+        q = LrMark();
+        if (_cur == SyntaxKind.PartitionKeyword)
+        {
+            EatToken();
+            Expect(SyntaxKind.ByKeyword);
+            ParseExprList();
+        }
+
+        LrReduce(q);            // opt_partition_clause
+        q = LrMark();
+        if (_cur == SyntaxKind.OrderKeyword)
+        {
+            ParseSortClause();
+        }
+
+        LrReduce(q);            // opt_sort_clause
+        q = LrMark();
+        if (_cur is SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword)
+        {
+            EatToken();
+            ParseFrameExtent();
+            int exclusion = LrMark();
+            if (_cur == SyntaxKind.ExcludeKeyword)
+            {
+                EatToken();
+                switch (_cur)
+                {
+                    case SyntaxKind.CurrentKeyword:
+                        EatToken();
+                        Expect(SyntaxKind.RowKeyword);
+                        break;
+                    case SyntaxKind.GroupKeyword:
+                    case SyntaxKind.TiesKeyword:
+                        EatToken();
+                        break;
+                    case SyntaxKind.NoKeyword:
+                        EatToken();
+                        Expect(SyntaxKind.OthersKeyword);
+                        break;
+                    default:
+                        SyntaxError();
+                        break;
+                }
+            }
+
+            LrReduce(exclusion);
+        }
+
+        LrReduce(q);            // opt_frame_clause
+        Expect(SyntaxKind.CloseParenToken);
+        LrReduce(m);
+    }
+
+    private enum FrameBound : byte
+    {
+        UnboundedPreceding,
+        UnboundedFollowing,
+        CurrentRow,
+        OffsetPreceding,
+        OffsetFollowing,
+    }
+
+    /// <summary>
+    /// gram.y: frame_extent. One bound, or BETWEEN two bounds; then the checks of the action, which bison runs
+    /// before it reads on (DP-14-08, CHK-14-01 to CHK-14-06).
+    /// </summary>
+    private void ParseFrameExtent()
+    {
+        int m = LrMark();
+        bool between = false;
+        if (_cur == SyntaxKind.BetweenKeyword)
+        {
+            // BETWEEN is also a column name: the token after it decides, as bison's precedences do.
+            SyntaxKind next = Peek();
+            if (next is SyntaxKind.BetweenKeyword or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.SimilarKeyword or ParserKinds.NotLa)
+            {
+                EatToken();
+                SyntaxError();
+                return;
+            }
+
+            between = next is not (SyntaxKind.IsKeyword or SyntaxKind.IsnullKeyword or SyntaxKind.NotnullKeyword or SyntaxKind.ColonColonToken
+                or SyntaxKind.DotToken or SyntaxKind.OpenBracketToken or SyntaxKind.LessThanToken or SyntaxKind.GreaterThanToken
+                or SyntaxKind.EqualsToken or SyntaxKind.LessEqualsToken or SyntaxKind.GreaterEqualsToken or SyntaxKind.NotEqualsToken
+                or SyntaxKind.AsteriskToken or SyntaxKind.SlashToken or SyntaxKind.PercentToken or SyntaxKind.CaretToken
+                or SyntaxKind.AndKeyword or SyntaxKind.OrKeyword or SyntaxKind.InKeyword or SyntaxKind.CollateKeyword);
+        }
+
+        if (!between)
+        {
+            int only = _pos;
+            FrameBound bound = ParseFrameBound();
+            if (bound == FrameBound.UnboundedFollowing)
+            {
+                Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, only);
+            }
+            else if (bound == FrameBound.OffsetFollowing)
+            {
+                Check(ParseErrorCode.FrameFollowingEndsWithCurrentRow, Trigger.LastShifted, only);
+            }
+
+            return;
+        }
+
+        EatToken();
+        int startToken = _pos;
+        FrameBound start = ParseFrameBound();
+        Expect(SyntaxKind.AndKeyword);
+        int endToken = _pos;
+        FrameBound end = ParseFrameBound();
+        if (start == FrameBound.UnboundedFollowing)
+        {
+            Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, startToken);
+        }
+        else if (end == FrameBound.UnboundedPreceding)
+        {
+            Check(ParseErrorCode.FrameEndUnboundedPreceding, Trigger.LastShifted, endToken);
+        }
+        else if (start == FrameBound.CurrentRow && end == FrameBound.OffsetPreceding)
+        {
+            Check(ParseErrorCode.FrameCurrentRowWithPreceding, Trigger.LastShifted, endToken);
+        }
+        else if (start == FrameBound.OffsetFollowing && end is FrameBound.OffsetPreceding or FrameBound.CurrentRow)
+        {
+            Check(ParseErrorCode.FrameFollowingWithPreceding, Trigger.LastShifted, endToken);
+        }
+
+        LrReduce(m);
+    }
+
+    /// <summary>
+    /// gram.y: frame_bound. UNBOUNDED and CURRENT are the keywords only before PRECEDING, FOLLOWING and ROW;
+    /// otherwise they are columns of an offset expression (DP-14-09).
+    /// </summary>
+    private FrameBound ParseFrameBound()
+    {
+        int m = LrMark();
+        FrameBound bound;
+        SyntaxKind next = Peek();
+        if (_cur == SyntaxKind.UnboundedKeyword && next is SyntaxKind.PrecedingKeyword or SyntaxKind.FollowingKeyword)
+        {
+            EatToken();
+            bound = _cur == SyntaxKind.PrecedingKeyword ? FrameBound.UnboundedPreceding : FrameBound.UnboundedFollowing;
+            EatToken();
+        }
+        else if (_cur == SyntaxKind.CurrentKeyword && next == SyntaxKind.RowKeyword)
+        {
+            EatToken();
+            EatToken();
+            bound = FrameBound.CurrentRow;
+        }
+        else
+        {
+            ParseExpr(0, ExprFlags.None);
+            bound = _cur == SyntaxKind.PrecedingKeyword ? FrameBound.OffsetPreceding : FrameBound.OffsetFollowing;
+            if (_cur is SyntaxKind.PrecedingKeyword or SyntaxKind.FollowingKeyword)
+            {
+                EatToken();
+            }
+            else
+            {
+                SyntaxError();
+            }
+        }
+
+        LrReduce(m);
+        return bound;
+    }
 }

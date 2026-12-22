@@ -80,6 +80,21 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-13-09.</summary>
     WithinGroupVariadic,
+
+    /// <summary>CHK-14-01, CHK-14-03.</summary>
+    FrameStartUnboundedFollowing,
+
+    /// <summary>CHK-14-02.</summary>
+    FrameFollowingEndsWithCurrentRow,
+
+    /// <summary>CHK-14-04.</summary>
+    FrameEndUnboundedPreceding,
+
+    /// <summary>CHK-14-05.</summary>
+    FrameCurrentRowWithPreceding,
+
+    /// <summary>CHK-14-06.</summary>
+    FrameFollowingWithPreceding,
 }
 
 /// <summary>
@@ -120,6 +135,11 @@ internal static class ParseMessages
             ParseErrorCode.WithinGroupMultipleOrderBy => ("cannot use multiple ORDER BY clauses with WITHIN GROUP", "42601", false),
             ParseErrorCode.WithinGroupDistinct => ("cannot use DISTINCT with WITHIN GROUP", "42601", false),
             ParseErrorCode.WithinGroupVariadic => ("cannot use VARIADIC with WITHIN GROUP", "42601", false),
+            ParseErrorCode.FrameStartUnboundedFollowing => ("frame start cannot be UNBOUNDED FOLLOWING", "42P20", false),
+            ParseErrorCode.FrameFollowingEndsWithCurrentRow => ("frame starting from following row cannot end with current row", "42P20", false),
+            ParseErrorCode.FrameEndUnboundedPreceding => ("frame end cannot be UNBOUNDED PRECEDING", "42P20", false),
+            ParseErrorCode.FrameCurrentRowWithPreceding => ("frame starting from current row cannot have preceding rows", "42P20", false),
+            ParseErrorCode.FrameFollowingWithPreceding => ("frame starting from following row cannot have preceding rows", "42P20", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

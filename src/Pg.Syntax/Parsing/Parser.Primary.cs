@@ -487,8 +487,7 @@ internal sealed partial class Parser
             }
             else if (_cur == SyntaxKind.OpenParenToken)
             {
-                Unsupported("a window specification");
-                return;
+                ParseWindowSpecification();
             }
             else
             {

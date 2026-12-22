@@ -389,10 +389,17 @@ internal sealed partial class Parser
         q = LrMark();
         if (_cur == SyntaxKind.GroupKeyword)
         {
+            // group_clause: GROUP_P BY set_quantifier group_by_list
             EatToken();
             Expect(SyntaxKind.ByKeyword);
-            Unsupported("GROUP BY");
-            return;
+            int quantifier = LrMark();
+            if (_cur is SyntaxKind.AllKeyword or SyntaxKind.DistinctKeyword)
+            {
+                EatToken();
+            }
+
+            LrReduce(quantifier);
+            ParseGroupByList();
         }
 
         LrReduce(q);            // group_clause
@@ -408,8 +415,7 @@ internal sealed partial class Parser
         if (_cur == SyntaxKind.WindowKeyword)
         {
             EatToken();
-            Unsupported("WINDOW");
-            return;
+            ParseWindowDefinitionList();
         }
 
         LrReduce(q);            // window_clause
