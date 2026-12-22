@@ -111,8 +111,31 @@ internal sealed partial class Parser
                 ParseAlterSystemStmt(m);
                 return;
 
-            default:
+            case SyntaxKind.AggregateKeyword:
+            case SyntaxKind.ConversionKeyword:
+            case SyntaxKind.LargeKeyword:
+            case SyntaxKind.SchemaKeyword:
+            case SyntaxKind.ProceduralKeyword:
+            case SyntaxKind.LanguageKeyword:
+                ParseAlterSimpleObject(m);
+                return;
+
+            // The statements that the parser does not implement yet begin with these.
+            case SyntaxKind.DefaultKeyword:
+            case SyntaxKind.EventKeyword:
+            case SyntaxKind.ExtensionKeyword:
+            case SyntaxKind.ForeignKeyword:
+            case SyntaxKind.PolicyKeyword:
+            case SyntaxKind.PublicationKeyword:
+            case SyntaxKind.RuleKeyword:
+            case SyntaxKind.ServerKeyword:
+            case SyntaxKind.SubscriptionKeyword:
+            case SyntaxKind.TriggerKeyword:
                 Unsupported("an ALTER statement of a later part");
+                return;
+
+            default:
+                SyntaxError();
                 return;
         }
 
@@ -157,12 +180,51 @@ internal sealed partial class Parser
 
         // The statements that share this beginning.
         SyntaxKind next = Peek();
-        if (_cur == SyntaxKind.RenameKeyword
-            || (_cur == SyntaxKind.SetKeyword && next == SyntaxKind.SchemaKeyword && kind != AlterKind.Index)
-            || (kind is AlterKind.Index or AlterKind.MaterializedView && !ifExists
-                && (_cur == SyntaxKind.DependsKeyword || (_cur == SyntaxKind.NoKeyword && next == SyntaxKind.DependsKeyword))))
+        if (_cur == SyntaxKind.RenameKeyword)
         {
-            Unsupported("RENAME, SET SCHEMA and DEPENDS ON EXTENSION");
+            // RenameStmt: every kind can be renamed; a column only of the kinds that have columns of their own,
+            // and a constraint only of a table (DP-02-20).
+            EatToken();
+            if (_cur == SyntaxKind.ToKeyword)
+            {
+                EatToken();
+                ExpectColId();
+            }
+            else if (kind == AlterKind.Table && _cur == SyntaxKind.ConstraintKeyword)
+            {
+                EatToken();
+                ExpectColId();
+                Expect(SyntaxKind.ToKeyword);
+                ExpectColId();
+            }
+            else if (kind is not (AlterKind.Index or AlterKind.Sequence) && (_cur == SyntaxKind.ColumnKeyword || ParserKinds.IsColId(_cur)))
+            {
+                ParseOptKeyword(SyntaxKind.ColumnKeyword);
+                ExpectColId();
+                Expect(SyntaxKind.ToKeyword);
+                ExpectColId();
+            }
+            else
+            {
+                SyntaxError();
+            }
+
+            LrReduce(m);
+            return;
+        }
+
+        if (_cur == SyntaxKind.SetKeyword && next == SyntaxKind.SchemaKeyword && kind != AlterKind.Index)
+        {
+            ParseSetSchema();
+            LrReduce(m);
+            return;
+        }
+
+        if (kind is AlterKind.Index or AlterKind.MaterializedView && !ifExists
+            && (_cur == SyntaxKind.DependsKeyword || (_cur == SyntaxKind.NoKeyword && next == SyntaxKind.DependsKeyword)))
+        {
+            ParseDependsOnExtension();
+            LrReduce(m);
             return;
         }
 
@@ -238,7 +300,8 @@ internal sealed partial class Parser
 
         if (!ifExists && (_cur is SyntaxKind.RenameKeyword or SyntaxKind.OwnerKeyword || (_cur == SyntaxKind.SetKeyword && Peek() == SyntaxKind.SchemaKeyword)))
         {
-            Unsupported("RENAME, SET SCHEMA and OWNER TO");
+            ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+            LrReduce(m);
             return;
         }
 

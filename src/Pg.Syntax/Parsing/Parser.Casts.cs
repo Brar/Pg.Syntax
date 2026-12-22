@@ -262,7 +262,8 @@ internal sealed partial class Parser
 
             if (_cur is SyntaxKind.RenameKeyword or SyntaxKind.SetKeyword or SyntaxKind.OwnerKeyword)
             {
-                Unsupported("RENAME, SET SCHEMA and OWNER TO");
+                ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+                LrReduce(m);
                 return;
             }
 
@@ -290,7 +291,10 @@ internal sealed partial class Parser
 
         if (_cur is SyntaxKind.RenameKeyword or SyntaxKind.SetKeyword or SyntaxKind.OwnerKeyword)
         {
-            Unsupported("RENAME, SET SCHEMA and OWNER TO");
+            // A parser and a template have no owner.
+            ParseRenameOwnerOrSchema(
+                rename: true, owner: kind is SyntaxKind.DictionaryKeyword or SyntaxKind.ConfigurationKeyword, schema: true);
+            LrReduce(m);
             return;
         }
 

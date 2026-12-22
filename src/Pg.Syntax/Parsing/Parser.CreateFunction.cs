@@ -337,7 +337,16 @@ internal sealed partial class Parser
         if (_cur is SyntaxKind.RenameKeyword or SyntaxKind.OwnerKeyword or SyntaxKind.NoKeyword or SyntaxKind.DependsKeyword
             || (_cur == SyntaxKind.SetKeyword && Peek() == SyntaxKind.SchemaKeyword && ParserKinds.IsColId(PeekSecond())))
         {
-            Unsupported("RENAME, OWNER TO, SET SCHEMA and DEPENDS ON EXTENSION");
+            if (_cur is SyntaxKind.NoKeyword or SyntaxKind.DependsKeyword)
+            {
+                ParseDependsOnExtension();
+            }
+            else
+            {
+                ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+            }
+
+            LrReduce(m);
             return;
         }
 

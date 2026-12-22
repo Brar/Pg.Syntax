@@ -68,8 +68,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     TYPE, OPERATOR, OPERATOR FAMILY, DOMAIN, COLLATION and TEXT SEARCH, and the type-name, PL/pgSQL expression
     and PL/pgSQL assignment modes.
     **That is every nonterminal of M2, M3, M4, M5, M6 and M8 by the milestone map**, and of M7 the DROP
-    statements, roles, databases, tablespaces and ALTER SYSTEM. The statements that share a beginning with ALTER TABLE (RENAME, SET SCHEMA, DEPENDS ON EXTENSION)
-    belong to M7. An operand carries what PostgreSQL's `exprLocation` would give for its node, because some checks point
+    statements, roles, databases, tablespaces, ALTER SYSTEM, and RENAME, OWNER TO, SET SCHEMA and DEPENDS ON
+    EXTENSION for the kinds of object the parser has. The statements that share a beginning with ALTER TABLE (RENAME, SET SCHEMA, DEPENDS ON EXTENSION)
+    belong to M7; they are tails after the shared beginning (`Parser.AlterTails.cs`). An operand carries what PostgreSQL's `exprLocation` would give for its node, because some checks point
     there. Where it meets grammar it does not implement it says so (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
     implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
@@ -81,14 +82,14 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
-  - Measured on 2026-12-22: 156,306 of the corpus's 180,323 records are in the gate and all of them pass. Of
-    the 61,166 records of the plan's M2 gate set, the gate holds 60,911 (`_m2.txt` lists the rest: statements of
-    later milestones that fail inside an expression). Of the 44,908 LR-state probes that aim at a state of the
-    spike, the gate covers 43,809 (`artifacts/parser-spike/_states.txt` lists the others with the rule that
+  - Measured on 2026-12-22: 163,690 of the corpus's 180,323 records are in the gate and all of them pass. Of
+    the 61,166 records of the plan's M2 gate set, the gate holds 61,033 (`_m2.txt` lists the rest: statements of
+    later milestones that fail inside an expression). Of the 49,700 LR-state probes that aim at a state of the
+    spike, the gate covers 49,339 (`artifacts/parser-spike/_states.txt` lists the others with the rule that
     keeps each out; `_checks.txt` lists the action errors the gate holds).
   - Not yet in the spike: the rest of M7 (schemas, extensions, foreign data, triggers, rules, policies,
-    publications, subscriptions, COMMENT, SECURITY LABEL, GRANT, and RENAME, SET SCHEMA and OWNER TO of most
-    kinds of object), recovery after the first error, and the tree.
+    publications, subscriptions, COMMENT, SECURITY LABEL, GRANT and ALTER DEFAULT PRIVILEGES), recovery after
+    the first error, and the tree.
   - **Unverified**: the trigger of the empty rules of the DDL grammar, which decides the token that "memory
     exhausted" names (syntax-tree.md, "M2 spike findings"). Statements nest through SQL function bodies, so it
     can matter for each of them; the depth suite found one wrong trigger.

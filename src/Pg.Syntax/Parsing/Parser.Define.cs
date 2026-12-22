@@ -290,11 +290,26 @@ internal sealed partial class Parser
                 Expect(SyntaxKind.CloseParenToken);
                 break;
 
-            case SyntaxKind.RenameKeyword when next is SyntaxKind.ToKeyword or SyntaxKind.AttributeKeyword:
+            case SyntaxKind.RenameKeyword when next == SyntaxKind.AttributeKeyword:
+                {
+                    // RenameStmt: RENAME ATTRIBUTE name TO name opt_drop_behavior. The type's name is checked when the
+                    // statement is complete: after CASCADE or RESTRICT bison does not read on.
+                    EatToken();
+                    EatToken();
+                    ExpectColId();
+                    Expect(SyntaxKind.ToKeyword);
+                    ExpectColId();
+                    bool written = _cur is SyntaxKind.CascadeKeyword or SyntaxKind.RestrictKeyword;
+                    ParseOptDropBehavior();
+                    CheckRangeVarFromAnyName(name, written ? Trigger.LastShifted : Trigger.Lookahead);
+                    break;
+                }
+
+            case SyntaxKind.RenameKeyword when next == SyntaxKind.ToKeyword:
             case SyntaxKind.SetKeyword when next == SyntaxKind.SchemaKeyword:
             case SyntaxKind.OwnerKeyword:
-                Unsupported("RENAME, SET SCHEMA and OWNER TO");
-                return;
+                ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+                break;
 
             case SyntaxKind.AddKeyword:
             case SyntaxKind.DropKeyword:
@@ -384,7 +399,13 @@ internal sealed partial class Parser
 
         if (_cur == SyntaxKind.ClassKeyword && Peek() != SyntaxKind.DotToken)
         {
-            Unsupported("ALTER OPERATOR CLASS");
+            // ALTER OPERATOR CLASS any_name USING name can only be renamed, moved or given an owner.
+            EatToken();
+            ParseAnyName();
+            Expect(SyntaxKind.UsingKeyword);
+            ExpectColId();
+            ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+            LrReduce(m);
             return;
         }
 
@@ -396,7 +417,8 @@ internal sealed partial class Parser
 
         if (_cur == SyntaxKind.OwnerKeyword || (_cur == SyntaxKind.SetKeyword && Peek() == SyntaxKind.SchemaKeyword))
         {
-            Unsupported("SET SCHEMA and OWNER TO");
+            ParseRenameOwnerOrSchema(rename: false, owner: true, schema: true);
+            LrReduce(m);
             return;
         }
 
@@ -424,11 +446,19 @@ internal sealed partial class Parser
         SyntaxKind next = Peek();
         switch (_cur)
         {
+            case SyntaxKind.RenameKeyword when next == SyntaxKind.ConstraintKeyword:
+                EatToken();
+                EatToken();
+                ExpectColId();
+                Expect(SyntaxKind.ToKeyword);
+                ExpectColId();
+                break;
+
             case SyntaxKind.SetKeyword when next == SyntaxKind.SchemaKeyword:
             case SyntaxKind.RenameKeyword:
             case SyntaxKind.OwnerKeyword:
-                Unsupported("RENAME, SET SCHEMA and OWNER TO");
-                return;
+                ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
+                break;
 
             case SyntaxKind.SetKeyword:
                 EatToken();
@@ -691,8 +721,7 @@ internal sealed partial class Parser
         }
         else if (_cur is SyntaxKind.RenameKeyword or SyntaxKind.OwnerKeyword or SyntaxKind.SetKeyword)
         {
-            Unsupported("RENAME, SET SCHEMA and OWNER TO");
-            return;
+            ParseRenameOwnerOrSchema(rename: true, owner: true, schema: true);
         }
         else
         {
