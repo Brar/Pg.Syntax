@@ -261,6 +261,9 @@ internal sealed partial class Parser
             case SyntaxKind.SecurityKeyword:
                 ParseCommentOrSecLabelStmt();
                 break;
+            case SyntaxKind.ImportKeyword:
+                ParseImportForeignSchemaStmt();
+                break;
             case SyntaxKind.ReindexKeyword:
                 ParseReindexStmt();
                 break;

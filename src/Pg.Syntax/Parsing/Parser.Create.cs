@@ -96,7 +96,13 @@ internal sealed partial class Parser
 
                 // MAPPING after USER is the keyword only before FOR or IF; otherwise it is the user's name.
                 case SyntaxKind.UserKeyword when Peek() == SyntaxKind.MappingKeyword && PeekSecond() is SyntaxKind.ForKeyword or SyntaxKind.IfKeyword:
-                    Unsupported("CREATE USER MAPPING");
+                case SyntaxKind.ForeignKeyword:
+                case SyntaxKind.ServerKeyword:
+                    ParseCreateForeignStmt(m);
+                    return;
+
+                case SyntaxKind.ExtensionKeyword:
+                    ParseCreateExtensionStmt(m);
                     return;
 
                 case SyntaxKind.RoleKeyword:
@@ -168,9 +174,8 @@ internal sealed partial class Parser
             default:
                 // The statements of M7 begin with these; no other token follows CREATE.
                 if (!explain && !orReplace
-                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.EventKeyword or SyntaxKind.ExtensionKeyword
-                        or SyntaxKind.ForeignKeyword or SyntaxKind.PolicyKeyword or SyntaxKind.PublicationKeyword
-                        or SyntaxKind.SchemaKeyword or SyntaxKind.ServerKeyword or SyntaxKind.SubscriptionKeyword
+                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.EventKeyword or SyntaxKind.PolicyKeyword
+                        or SyntaxKind.PublicationKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.SubscriptionKeyword
                         or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword or SyntaxKind.TriggerKeyword)
                 {
                     Unsupported("a CREATE statement of a later part");

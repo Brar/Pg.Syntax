@@ -212,6 +212,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-01-02. The argument is the option.</summary>
     UnrecognizedRoleOption,
+
+    /// <summary>CHK-04-04.</summary>
+    ExtensionFromNotSupported,
 }
 
 /// <summary>
@@ -296,6 +299,7 @@ internal static class ParseMessages
             ParseErrorCode.RoleKeywordNotAllowed => ($"{diagnostic.Argument} cannot be used as a role name here", "42939", false),
             ParseErrorCode.UnencryptedPassword => ("UNENCRYPTED PASSWORD is no longer supported", "0A000", false),
             ParseErrorCode.UnrecognizedRoleOption => ($"unrecognized role option \"{diagnostic.Argument}\"", "42601", false),
+            ParseErrorCode.ExtensionFromNotSupported => ("CREATE EXTENSION ... FROM is no longer supported", "0A000", false),
             ParseErrorCode.EnumDropValue => ("dropping an enum value is not implemented", "0A000", false),
             ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
             ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),

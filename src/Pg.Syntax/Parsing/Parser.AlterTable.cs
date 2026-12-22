@@ -93,7 +93,13 @@ internal sealed partial class Parser
 
             // MAPPING after USER is the keyword only before FOR; otherwise it is the user's name.
             case SyntaxKind.UserKeyword when Peek() == SyntaxKind.MappingKeyword && PeekSecond() == SyntaxKind.ForKeyword:
-                Unsupported("ALTER USER MAPPING");
+            case SyntaxKind.ForeignKeyword when Peek() == SyntaxKind.DataKeyword:
+            case SyntaxKind.ServerKeyword:
+                ParseAlterForeignStmt(m);
+                return;
+
+            case SyntaxKind.ExtensionKeyword:
+                ParseAlterExtensionStmt(m);
                 return;
 
             case SyntaxKind.RoleKeyword:
@@ -126,12 +132,9 @@ internal sealed partial class Parser
 
             // The statements that the parser does not implement yet begin with these.
             case SyntaxKind.EventKeyword:
-            case SyntaxKind.ExtensionKeyword:
-            case SyntaxKind.ForeignKeyword:
             case SyntaxKind.PolicyKeyword:
             case SyntaxKind.PublicationKeyword:
             case SyntaxKind.RuleKeyword:
-            case SyntaxKind.ServerKeyword:
             case SyntaxKind.SubscriptionKeyword:
             case SyntaxKind.TriggerKeyword:
                 Unsupported("an ALTER statement of a later part");

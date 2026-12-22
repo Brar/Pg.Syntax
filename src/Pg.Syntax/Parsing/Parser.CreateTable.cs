@@ -35,40 +35,10 @@ internal sealed partial class Parser
             {
                 case SyntaxKind.OpenParenToken
                     when !(ParserKinds.IsColId(Peek()) && PeekSecond() is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken):
-                    {
-                        EatToken();
-                        int list = LrMark();
-                        if (_cur == SyntaxKind.CloseParenToken)
-                        {
-                            LrReduce(list);     // OptTableElementList: EMPTY
-                        }
-                        else
-                        {
-                            ParseTableElement(typed: false);
-                            LrReduce(list);
-                            while (_cur == SyntaxKind.CommaToken)
-                            {
-                                EatToken();
-                                ParseTableElement(typed: false);
-                                LrReduce(list);
-                            }
-                        }
-
-                        Expect(SyntaxKind.CloseParenToken);
-                        int inherit = LrMark();
-                        if (_cur == SyntaxKind.InheritsKeyword)
-                        {
-                            EatToken();
-                            Expect(SyntaxKind.OpenParenToken);
-                            ParseQualifiedNameList();
-                            Expect(SyntaxKind.CloseParenToken);
-                        }
-
-                        LrReduce(inherit);      // OptInherit, also when empty
-                        ParseCreateTableTail();
-                        LrReduce(m);
-                        return;
-                    }
+                    ParseTableElementsAndInherit();
+                    ParseCreateTableTail();
+                    LrReduce(m);
+                    return;
 
                 case SyntaxKind.OfKeyword:
                     EatToken();
@@ -119,6 +89,43 @@ internal sealed partial class Parser
 
         ParseOptWithData();
         LrReduce(m);
+    }
+
+    /// <summary>
+    /// gram.y: OptTableElementList, TableElementList, OptInherit. The elements of a table in parentheses, which
+    /// may be none, and INHERITS after them. The current token is the parenthesis.
+    /// </summary>
+    private void ParseTableElementsAndInherit()
+    {
+        EatToken();
+        int list = LrMark();
+        if (_cur == SyntaxKind.CloseParenToken)
+        {
+            LrReduce(list);         // OptTableElementList: EMPTY
+        }
+        else
+        {
+            ParseTableElement(typed: false);
+            LrReduce(list);
+            while (_cur == SyntaxKind.CommaToken)
+            {
+                EatToken();
+                ParseTableElement(typed: false);
+                LrReduce(list);
+            }
+        }
+
+        Expect(SyntaxKind.CloseParenToken);
+        int inherit = LrMark();
+        if (_cur == SyntaxKind.InheritsKeyword)
+        {
+            EatToken();
+            Expect(SyntaxKind.OpenParenToken);
+            ParseQualifiedNameList();
+            Expect(SyntaxKind.CloseParenToken);
+        }
+
+        LrReduce(inherit);          // OptInherit, also when empty
     }
 
     /// <summary>gram.y: CreateMatViewStmt, create_mv_target. The current token is MATERIALIZED.</summary>
