@@ -35,28 +35,30 @@ internal sealed partial class Parser
                         return;
                     }
 
-                    if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword or SyntaxKind.AggregateKeyword)
+                    if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword or SyntaxKind.AggregateKeyword
+                        or SyntaxKind.TransformKeyword or SyntaxKind.TrustedKeyword or SyntaxKind.ProceduralKeyword or SyntaxKind.LanguageKeyword)
                     {
                         int replace = LrMark();
                         EatToken();
                         EatToken();
                         LrReduce(replace);      // opt_or_replace
-                        if (_cur == SyntaxKind.AggregateKeyword)
-                        {
-                            ParseCreateAggregate(m);
-                        }
-                        else
-                        {
-                            ParseCreateFunctionStmt(m);
-                        }
-
+                        ParseCreateAfterOptOrReplace(m);
                         return;
                     }
 
                     if (PeekSecond() is not (SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.LocalKeyword
                         or SyntaxKind.GlobalKeyword or SyntaxKind.UnloggedKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword))
                     {
-                        Unsupported("a CREATE OR REPLACE statement of a later part");
+                        if (PeekSecond() is SyntaxKind.TriggerKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword)
+                        {
+                            Unsupported("CREATE OR REPLACE of a trigger or a rule");
+                            return;
+                        }
+
+                        // Nothing else follows OR REPLACE.
+                        EatToken();
+                        EatToken();
+                        SyntaxError();
                         return;
                     }
 
@@ -76,13 +78,20 @@ internal sealed partial class Parser
 
                 case SyntaxKind.FunctionKeyword:
                 case SyntaxKind.ProcedureKeyword:
+                case SyntaxKind.AggregateKeyword:
+                case SyntaxKind.TransformKeyword:
+                case SyntaxKind.TrustedKeyword:
+                case SyntaxKind.ProceduralKeyword:
+                case SyntaxKind.LanguageKeyword:
                     LrReduce(LrMark());         // opt_or_replace: EMPTY
-                    ParseCreateFunctionStmt(m);
+                    ParseCreateAfterOptOrReplace(m);
                     return;
 
-                case SyntaxKind.AggregateKeyword:
-                    LrReduce(LrMark());         // opt_or_replace: EMPTY
-                    ParseCreateAggregate(m);
+                case SyntaxKind.AccessKeyword:
+                case SyntaxKind.CastKeyword:
+                case SyntaxKind.DefaultKeyword:
+                case SyntaxKind.ConversionKeyword:
+                    ParseCreateCastOrConversion(m);
                     return;
 
                 case SyntaxKind.OperatorKeyword:
@@ -141,13 +150,19 @@ internal sealed partial class Parser
                 break;
 
             default:
-                if (explain)
+                // The statements of M7 begin with these; no other token follows CREATE.
+                if (!explain && !orReplace
+                    && _cur is SyntaxKind.AssertionKeyword or SyntaxKind.DatabaseKeyword or SyntaxKind.EventKeyword or SyntaxKind.ExtensionKeyword
+                        or SyntaxKind.ForeignKeyword or SyntaxKind.GroupKeyword or SyntaxKind.PolicyKeyword or SyntaxKind.PublicationKeyword
+                        or SyntaxKind.RoleKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.ServerKeyword or SyntaxKind.SubscriptionKeyword
+                        or SyntaxKind.TablespaceKeyword or SyntaxKind.UserKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.RuleKeyword
+                        or SyntaxKind.TriggerKeyword)
                 {
-                    SyntaxError();
+                    Unsupported("a CREATE statement of a later part");
                 }
                 else
                 {
-                    Unsupported("a CREATE statement of a later part");
+                    SyntaxError();
                 }
 
                 return;

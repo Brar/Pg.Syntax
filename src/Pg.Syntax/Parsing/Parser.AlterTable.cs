@@ -86,6 +86,11 @@ internal sealed partial class Parser
                 ParseAlterDomainStmt(m);
                 return;
 
+            case SyntaxKind.CollationKeyword:
+            case SyntaxKind.TextKeyword:
+                ParseAlterCollationOrTextSearch(m);
+                return;
+
             default:
                 Unsupported("an ALTER statement of a later part");
                 return;
