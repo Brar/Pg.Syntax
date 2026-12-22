@@ -257,6 +257,10 @@ internal sealed partial class Parser
             case SyntaxKind.RevokeKeyword:
                 ParseRevokeStmt();
                 break;
+            case SyntaxKind.CommentKeyword:
+            case SyntaxKind.SecurityKeyword:
+                ParseCommentOrSecLabelStmt();
+                break;
             case SyntaxKind.ReindexKeyword:
                 ParseReindexStmt();
                 break;
