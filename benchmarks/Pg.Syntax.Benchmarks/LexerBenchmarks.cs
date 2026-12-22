@@ -56,55 +56,61 @@ public class LexerBenchmarks
 
     private sealed class ThroughputConfig : ManualConfig
     {
-        public ThroughputConfig() => AddColumn(new ThroughputColumn("MB/s", megabytesPerSecond: true), new ThroughputColumn("B/token", megabytesPerSecond: false));
+        public ThroughputConfig() => AddColumn(
+            new ThroughputColumn("MB/s", megabytesPerSecond: true, static () => LexerBenchmarkInput.Bytes, Tokens),
+            new ThroughputColumn("B/token", megabytesPerSecond: false, static () => LexerBenchmarkInput.Bytes, Tokens));
+
+        private static long Tokens(string method) => method == nameof(Statements) ? LexerBenchmarkInput.StatementTokens : LexerBenchmarkInput.ScriptTokens;
     }
+}
 
-    /// <summary>MB/s from the mean time and the input's UTF-8 bytes; B/token from the allocated bytes and the token count.</summary>
-    private sealed class ThroughputColumn(string name, bool megabytesPerSecond) : IColumn
+/// <summary>MB/s from the mean time and the input's UTF-8 bytes; B/token from the allocated bytes and the token count.</summary>
+/// <param name="name">The column's title.</param>
+/// <param name="megabytesPerSecond">Whether the column shows MB/s; otherwise B/token.</param>
+/// <param name="bytes">The UTF-8 bytes of the input.</param>
+/// <param name="tokens">The tokens of the input of a benchmark method.</param>
+internal sealed class ThroughputColumn(string name, bool megabytesPerSecond, Func<long> bytes, Func<string, long> tokens) : IColumn
+{
+    public string Id => nameof(ThroughputColumn) + "." + name;
+
+    public string ColumnName => name;
+
+    public bool AlwaysShow => true;
+
+    public ColumnCategory Category => ColumnCategory.Custom;
+
+    public int PriorityInCategory => megabytesPerSecond ? 0 : 1;
+
+    public bool IsNumeric => true;
+
+    public UnitType UnitType => UnitType.Dimensionless;
+
+    public string Legend => megabytesPerSecond
+        ? "Megabytes (10^6 bytes of UTF-8) per second"
+        : "Bytes allocated per token (the end of the file counts as a token)";
+
+    public bool IsAvailable(Summary summary) => true;
+
+    public bool IsDefault(Summary summary, BenchmarkCase benchmarkCase) => false;
+
+    public string GetValue(Summary summary, BenchmarkCase benchmarkCase, SummaryStyle style) => GetValue(summary, benchmarkCase);
+
+    public string GetValue(Summary summary, BenchmarkCase benchmarkCase)
     {
-        public string Id => nameof(ThroughputColumn) + "." + name;
-
-        public string ColumnName => name;
-
-        public bool AlwaysShow => true;
-
-        public ColumnCategory Category => ColumnCategory.Custom;
-
-        public int PriorityInCategory => megabytesPerSecond ? 0 : 1;
-
-        public bool IsNumeric => true;
-
-        public UnitType UnitType => UnitType.Dimensionless;
-
-        public string Legend => megabytesPerSecond
-            ? "Megabytes (10^6 bytes of UTF-8) lexed per second"
-            : "Bytes allocated per token (the end of the file counts as a token)";
-
-        public bool IsAvailable(Summary summary) => true;
-
-        public bool IsDefault(Summary summary, BenchmarkCase benchmarkCase) => false;
-
-        public string GetValue(Summary summary, BenchmarkCase benchmarkCase, SummaryStyle style) => GetValue(summary, benchmarkCase);
-
-        public string GetValue(Summary summary, BenchmarkCase benchmarkCase)
+        BenchmarkReport? report = summary[benchmarkCase];
+        if (megabytesPerSecond)
         {
-            BenchmarkReport? report = summary[benchmarkCase];
-            bool statements = benchmarkCase.Descriptor.WorkloadMethod.Name == nameof(Statements);
-            if (megabytesPerSecond)
-            {
-                return report?.ResultStatistics is { Mean: > 0 } statistics
-                    ? (LexerBenchmarkInput.Bytes / 1e6 / (statistics.Mean / 1e9)).ToString("F0", CultureInfo.InvariantCulture)
-                    : "-";
-            }
-
-            long tokens = statements ? LexerBenchmarkInput.StatementTokens : LexerBenchmarkInput.ScriptTokens;
-            return report?.GcStats.GetBytesAllocatedPerOperation(benchmarkCase) is long allocated
-                ? ((double)allocated / tokens).ToString("F1", CultureInfo.InvariantCulture)
+            return report?.ResultStatistics is { Mean: > 0 } statistics
+                ? (bytes() / 1e6 / (statistics.Mean / 1e9)).ToString("F0", CultureInfo.InvariantCulture)
                 : "-";
         }
 
-        public override string ToString() => name;
+        return report?.GcStats.GetBytesAllocatedPerOperation(benchmarkCase) is long allocated
+            ? ((double)allocated / tokens(benchmarkCase.Descriptor.WorkloadMethod.Name)).ToString("F1", CultureInfo.InvariantCulture)
+            : "-";
     }
+
+    public override string ToString() => name;
 }
 
 /// <summary>The benchmark's input, the same in the process that measures and in the one that prints the table.</summary>

@@ -79,6 +79,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     transaction statements, recovery after the first error, and the tree.
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
+  - Cost without a tree (2026-12-22): lexing with parsing runs at 99 MB/s on the statements the parser
+    implements, lexing alone at 165 MB/s there (short statements; `ParserBenchmarks`).
   - **To ask the user**: whether the spike has passed; and Claude's proposal to compute `gates.tsv` from every
     rule bison had begun, not only from the top state (it moves 1,207 records out of M2).
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
@@ -166,6 +168,7 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
 | The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |
+| The parser benchmark (no tree yet) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*ParserBenchmarks*'` (60 s) |
 | Formatting | `dotnet format --verify-no-changes` |
 | Packages | `dotnet pack -c Release -o artifacts/packages` |
 | Grammar-spec completeness | `python tools/planning/m0_step2.py check` (needs `refs/postgresql`) |

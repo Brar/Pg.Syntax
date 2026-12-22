@@ -1929,6 +1929,11 @@ JSON_TABLE and the other statements. What it found:
   it may first reduce empty rules by default, each of which pushes. At the stack limit such a push reports
   "memory exhausted" instead of the syntax error. The parser makes these pushes only where its procedures happen to
   make them; the depth suite has no sentence for the case.
+- **Cost without a tree** (`ParserBenchmarks`, Release, this machine): on the 4.8 MB of the natural corpus that the
+  parser implements (statements of 90 bytes on average), lexing takes 29 ms (165 MB/s, 18.9 allocated bytes per
+  token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs
+  about two thirds of the lexer's time, and the 4.6 bytes per token are the parser object itself, one per
+  statement, which §3.1 rents from a cache. This is the baseline for the cost of building nodes.
 - **The gate-set rule misses rules that have begun.** A record belongs to "the earliest milestone whose
   nonterminals cover both its oracle trace up to the first error and the items of its error state" (plan). The
   items of the error state are those of the top of bison's stack only. `CREATE TABLE t (i int DEFAULT (100, ))`

@@ -96,3 +96,29 @@ public static class LexerProbe
     public static int CountCoreTokens(string text) =>
         LexedText.Lex(text, default(SqlKeywords), BackslashQuoteMode.SafeEncoding, filter: false).Tokens.Length;
 }
+
+/// <summary>What the parser of the M2 spike says about a text.</summary>
+public enum ParserProbeOutcome
+{
+    /// <summary>PostgreSQL accepts the text.</summary>
+    Accepted,
+
+    /// <summary>PostgreSQL raises an error.</summary>
+    Error,
+
+    /// <summary>The text uses grammar the parser does not implement yet.</summary>
+    NotImplemented,
+}
+
+/// <summary>What a measurement needs from the parser, which is internal to the library.</summary>
+public static class ParserProbe
+{
+    /// <summary>Lexes and parses a text as SQL statements.</summary>
+    public static ParserProbeOutcome Parse(string text)
+    {
+        Parsing.ParseOutcome outcome = Parsing.Parser.Parse(LexedText.Lex(text));
+        return outcome.Unsupported is not null ? ParserProbeOutcome.NotImplemented
+            : outcome.FirstError is null ? ParserProbeOutcome.Accepted
+            : ParserProbeOutcome.Error;
+    }
+}

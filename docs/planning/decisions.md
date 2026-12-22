@@ -449,6 +449,17 @@ Found on the way: where bison meets a token it cannot use, it may first reduce e
 pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. The parser does
 these pushes only where its procedures happen to make them; no test covers the case yet.
 
+### Open after the spike (for the user)
+
+- **Has the spike passed?** Its exit condition is measured as met (plan: M2, status). Claude has not treated it
+  as confirmed.
+- **The gate-set rule** (P): compute `gates.tsv` from every rule bison had begun on its stack, not only from the
+  items of the top state. Today 1,207 records count for M2 that need a statement of a later milestone
+  (`docs/design/syntax-tree.md`, "M2 spike findings"). It needs `OracleRunner trace` and a new baseline.
+- **What comes next in M2**: the tree (nodes from the generator, token storage, lists), recovery after the first
+  error, and the API review. The spike's procedures return operands in place of nodes; building nodes is added
+  to them. Claude went on with grammar instead (the rest of the SELECT family), because that needs no decision.
+
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
   decision.
