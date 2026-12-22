@@ -104,6 +104,24 @@ internal enum ParseErrorCode : byte
 
     /// <summary>NW-11-01, NW-11-02 and the two in CREATE TABLE: a WARNING.</summary>
     GlobalIsDeprecated,
+
+    /// <summary>CHK-12-01.</summary>
+    XmlTableOnlyOneDefault,
+
+    /// <summary>CHK-12-02.</summary>
+    XmlTableOnlyOnePath,
+
+    /// <summary>CHK-12-03. The message names the column.</summary>
+    XmlTableConflictingNull,
+
+    /// <summary>CHK-12-04. The message names the option.</summary>
+    XmlTableUnrecognizedOption,
+
+    /// <summary>CHK-12-05. The message names the option.</summary>
+    XmlTableOptionNameNotAllowed,
+
+    /// <summary>CHK-12-06.</summary>
+    JsonTablePathNotString,
 }
 
 /// <summary>
@@ -152,6 +170,12 @@ internal static class ParseMessages
             ParseErrorCode.FrameFollowingWithPreceding => ("frame starting from following row cannot have preceding rows", "42P20", false),
             ParseErrorCode.UnrecognizedJsonEncoding => ("unrecognized JSON encoding: " + diagnostic.Argument, "22023", false),
             ParseErrorCode.GlobalIsDeprecated => ("GLOBAL is deprecated in temporary table creation", "01000", false),
+            ParseErrorCode.XmlTableOnlyOneDefault => ("only one DEFAULT value is allowed", "42601", false),
+            ParseErrorCode.XmlTableOnlyOnePath => ("only one PATH value per column is allowed", "42601", false),
+            ParseErrorCode.XmlTableConflictingNull => ($"conflicting or redundant NULL / NOT NULL declarations for column \"{diagnostic.Argument}\"", "42601", false),
+            ParseErrorCode.XmlTableUnrecognizedOption => ($"unrecognized column option \"{diagnostic.Argument}\"", "42601", false),
+            ParseErrorCode.XmlTableOptionNameNotAllowed => ($"option name \"{diagnostic.Argument}\" cannot be used in XMLTABLE", "42601", false),
+            ParseErrorCode.JsonTablePathNotString => ("only string constants are supported in JSON_TABLE path specification", "0A000", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

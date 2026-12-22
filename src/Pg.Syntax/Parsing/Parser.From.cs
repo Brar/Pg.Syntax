@@ -183,10 +183,15 @@ internal sealed partial class Parser
                     ParseSelectOperand();
                     ParseOptAliasClause();
                 }
-                else if (_cur is SyntaxKind.XmltableKeyword or SyntaxKind.JsonTableKeyword && Peek() == SyntaxKind.OpenParenToken)
+                else if (_cur == SyntaxKind.XmltableKeyword && Peek() == SyntaxKind.OpenParenToken)
                 {
-                    Unsupported("XMLTABLE or JSON_TABLE");
-                    return;
+                    ParseXmlTable();
+                    ParseOptAliasClause();
+                }
+                else if (_cur == SyntaxKind.JsonTableKeyword && Peek() == SyntaxKind.OpenParenToken)
+                {
+                    ParseJsonTable();
+                    ParseOptAliasClause();
                 }
                 else
                 {
@@ -211,8 +216,15 @@ internal sealed partial class Parser
                 return;
 
             case SyntaxKind.XmltableKeyword when next == SyntaxKind.OpenParenToken:
+                ParseXmlTable();
+                ParseOptAliasClause();
+                LrReduce(m);
+                return;
+
             case SyntaxKind.JsonTableKeyword when next == SyntaxKind.OpenParenToken:
-                Unsupported("XMLTABLE or JSON_TABLE");
+                ParseJsonTable();
+                ParseOptAliasClause();
+                LrReduce(m);
                 return;
         }
 

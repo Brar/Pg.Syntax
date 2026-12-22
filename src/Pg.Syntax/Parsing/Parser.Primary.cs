@@ -80,9 +80,12 @@ internal sealed partial class Parser
         SyntaxKind kind = _cur;
         switch (kind)
         {
+            case SyntaxKind.StringLiteralToken:
+                EatToken();
+                return new Operand(OperandKind.StringConstant, 0, first, _tokens[first].Start);
+
             case SyntaxKind.IntegerLiteralToken:
             case SyntaxKind.NumericLiteralToken:
-            case SyntaxKind.StringLiteralToken:
             case SyntaxKind.BitStringLiteralToken:
             case SyntaxKind.HexStringLiteralToken:
             case SyntaxKind.TrueKeyword:
@@ -714,7 +717,9 @@ internal sealed partial class Parser
                 LrReduce(m);
 
                 // The parentheses leave no node: the location is the expression's, unless indirection wraps it.
-                content = new Operand(OperandKind.Primary, 0, open, subscripted ? -1 : first.Location);
+                content = new Operand(
+                    first.Kind == OperandKind.StringConstant && !subscripted ? OperandKind.StringConstant : OperandKind.Primary,
+                    0, open, subscripted ? -1 : first.Location);
                 result = ParenKind.Expression;
                 break;
 

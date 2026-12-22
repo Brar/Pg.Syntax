@@ -220,34 +220,7 @@ internal sealed partial class Parser
                     EatToken();
                     EatToken();
                     ParsePrimaryOnly();
-                    int argument = LrMark();
-                    Expect(SyntaxKind.PassingKeyword);
-                    if (_cur == SyntaxKind.ByKeyword && Peek() is SyntaxKind.RefKeyword or SyntaxKind.ValueKeyword)
-                    {
-                        int mechanism = LrMark();
-                        EatToken();
-                        EatToken();
-                        LrReduce(mechanism);
-                    }
-
-                    ParsePrimaryOnly();
-                    if (_cur == SyntaxKind.ByKeyword)
-                    {
-                        int mechanism = LrMark();
-                        EatToken();
-                        if (_cur is SyntaxKind.RefKeyword or SyntaxKind.ValueKeyword)
-                        {
-                            EatToken();
-                        }
-                        else
-                        {
-                            SyntaxError();
-                        }
-
-                        LrReduce(mechanism);
-                    }
-
-                    LrReduce(argument);
+                    ParseXmlExistsArgument();
                     break;
                 }
 

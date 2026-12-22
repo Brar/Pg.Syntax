@@ -53,6 +53,12 @@ internal sealed partial class Parser
         /// <summary>A c_expr and nothing more.</summary>
         Primary,
 
+        /// <summary>
+        /// A string literal and nothing more, also in parentheses: a c_expr that PostgreSQL keeps as a string
+        /// constant. A string with a type before it is a cast, not this.
+        /// </summary>
+        StringConstant,
+
         /// <summary>A bare <c>ROW(…)</c> or <c>(a, b)</c>: a c_expr that can be the left side of OVERLAPS.</summary>
         Row,
 
