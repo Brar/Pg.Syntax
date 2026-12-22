@@ -69,9 +69,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     and PL/pgSQL assignment modes.
     **That is every nonterminal of M2, M3, M4, M5, M6 and M8 by the milestone map**, and of M7 the DROP
     statements, roles, databases, tablespaces, ALTER SYSTEM, and RENAME, OWNER TO, SET SCHEMA and DEPENDS ON
-    EXTENSION for the kinds of object the parser has. The statements that share a beginning with ALTER TABLE (RENAME, SET SCHEMA, DEPENDS ON EXTENSION)
-    belong to M7; they are tails after the shared beginning (`Parser.AlterTails.cs`). An operand carries what PostgreSQL's `exprLocation` would give for its node, because some checks point
-    there. Where it meets grammar it does not implement it says so (`ParseOutcome.Unsupported`).
+    EXTENSION for the kinds of object the parser has. Those four statements share their beginning with the
+    other ALTER statements of a kind, so they are tails after it (`Parser.AlterTails.cs`). An operand carries
+    what PostgreSQL's `exprLocation` would give for its node, because some checks point there. Where the parser
+    meets grammar it does not implement it says so (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
     implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
     the outcome and first error with the golden record and the stack heights with the grammar oracle's
