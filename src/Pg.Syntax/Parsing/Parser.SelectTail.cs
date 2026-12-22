@@ -20,6 +20,12 @@ internal sealed partial class Parser
         /// <summary>The WITH of WITH TIES.</summary>
         public int WithTiesToken;
 
+        /// <summary>
+        /// Whether bison completes the select_limit without reading the token after it: it has two clauses, and
+        /// the second ends in a keyword (ROW, ROWS, ONLY or TIES).
+        /// </summary>
+        public bool Closed;
+
         public static LimitInfo None => new() { OffsetToken = -1, CountToken = -1, WithTiesToken = -1 };
     }
 
@@ -114,10 +120,10 @@ internal sealed partial class Parser
         LimitInfo limit = LimitInfo.None;
         if (_cur == SyntaxKind.OffsetKeyword)
         {
-            limit.OffsetToken = ParseOffsetClause();
+            limit.OffsetToken = ParseOffsetClause(out _);
             if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.FetchKeyword)
             {
-                ParseLimitClause(ref limit);
+                limit.Closed = ParseLimitClause(ref limit);
             }
         }
         else
@@ -125,7 +131,7 @@ internal sealed partial class Parser
             ParseLimitClause(ref limit);
             if (_cur == SyntaxKind.OffsetKeyword)
             {
-                limit.OffsetToken = ParseOffsetClause();
+                limit.OffsetToken = ParseOffsetClause(out limit.Closed);
             }
         }
 
@@ -135,9 +141,10 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: limit_clause, select_limit_value, select_offset_value, select_fetch_first_value, I_or_F_const,
-    /// first_or_next, row_or_rows (DP-11-09, DP-11-10, CHK-11-08).
+    /// first_or_next, row_or_rows (DP-11-09, DP-11-10, CHK-11-08). Returns whether the clause ends in a keyword, so
+    /// that bison completes it without reading on: the FETCH form.
     /// </summary>
-    private void ParseLimitClause(ref LimitInfo limit)
+    private bool ParseLimitClause(ref LimitInfo limit)
     {
         int m = LrMark();
         limit.CountToken = _pos;
@@ -162,7 +169,7 @@ internal sealed partial class Parser
             }
 
             LrReduce(m);
-            return;
+            return false;
         }
 
         // FETCH first_or_next [select_fetch_first_value] row_or_rows ONLY | WITH TIES
@@ -224,22 +231,26 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return true;
     }
 
     /// <summary>
     /// gram.y: offset_clause. <c>OFFSET a_expr</c>, or <c>OFFSET value ROW|ROWS</c> where the value is a c_expr or
     /// a signed number and nothing more (DP-11-11). Returns the OFFSET token.
     /// </summary>
-    private int ParseOffsetClause()
+    /// <param name="closed">Whether the clause ends in ROW or ROWS, so that bison completes it without reading on.</param>
+    private int ParseOffsetClause(out bool closed)
     {
         int m = LrMark();
         int keyword = EatToken();
         Operand value = ParseExpr(0, ExprFlags.None);
+        closed = false;
         if (_cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword)
         {
             if (value.Kind != OperandKind.Other)
             {
                 EatToken();
+                closed = true;
             }
             else
             {
@@ -253,9 +264,9 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: for_locking_clause, for_locking_items, for_locking_item, for_locking_strength, locked_rels_list,
-    /// opt_nowait_or_skip (DP-11-13). Returns whether an item says SKIP LOCKED.
+    /// opt_nowait_or_skip (DP-11-13).
     /// </summary>
-    private bool ParseForLockingClause()
+    private Locking ParseForLockingClause()
     {
         int m = LrMark();
         if (Peek() == SyntaxKind.ReadKeyword)
@@ -264,7 +275,7 @@ internal sealed partial class Parser
             EatToken();
             Expect(SyntaxKind.OnlyKeyword);
             LrReduce(m);
-            return false;
+            return Locking.ReadOnly;
         }
 
         bool skipLocked = false;
@@ -319,7 +330,22 @@ internal sealed partial class Parser
         }
         while (_cur == SyntaxKind.ForKeyword);
 
-        return skipLocked;
+        return skipLocked ? Locking.SkipLocked : Locking.Items;
+    }
+
+    /// <summary>What a for_locking_clause was.</summary>
+    private enum Locking : byte
+    {
+        None,
+
+        /// <summary>Locking items; bison reads the token after them, to see whether another item follows.</summary>
+        Items,
+
+        /// <summary>Locking items, one of which says SKIP LOCKED.</summary>
+        SkipLocked,
+
+        /// <summary>FOR READ ONLY, which locks nothing. Bison completes it without reading on.</summary>
+        ReadOnly,
     }
 
     /// <summary>gram.y: qualified_name_list.</summary>

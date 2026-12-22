@@ -437,6 +437,14 @@ before the spike passes.
 - **`LalrSimulator` (GrammarTools) can stop where the lexer failed** and shows its stack, so that the gate can tell
   which rules bison had begun.
 
+Found on the way: **a check's trigger can depend on how the construct before it ended**, not only on the rule
+that holds the check. The checks of a select's tail (insertSelectOptions) and of a PL/pgSQL assignment come after
+the next token is read, unless the select ends in a clause that ends in a keyword (FOR READ ONLY; OFFSET n ROWS
+or FETCH … ONLY as the second limit clause): then bison reduces all the way without reading, and `r.*.f := 1 FOR
+READ ONLY` reports `improper use of "*" at or near "ONLY"`. The procedures that parse such clauses say how they
+ended, and the check takes its trigger from that. The plan's trigger policy is keyed by production and
+alternative, or by call site; this is the call-site case, found by the action-timing suite.
+
 Found on the way: where bison meets a token it cannot use, it may first reduce empty rules by default, each of which
 pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. The parser does
 these pushes only where its procedures happen to make them; no test covers the case yet.

@@ -20,10 +20,45 @@ internal sealed partial class Parser
         SyntaxKind.WaitKeyword);
 
     /// <summary>
-    /// gram.y: parse_toplevel, stmtmulti. The stack is [state 0] before the first statement and
-    /// [state 0, stmtmulti, ';'] before every later one.
+    /// gram.y: parse_toplevel. The statements of the default mode, or the one construct of another mode, and then
+    /// the end of the input. In the other modes raw_parser hands bison a mode token first, which is on the stack
+    /// below everything else.
     /// </summary>
     private void ParseToplevel()
+    {
+        int m = LrMark();
+        switch (_mode)
+        {
+            case ParseMode.Default:
+                ParseStatements();
+                break;
+            case ParseMode.TypeName:
+                ParseTypename();
+                break;
+            case ParseMode.PlpgsqlExpr:
+                ParsePlpgsqlExpr();
+                break;
+            default:
+                ParsePlpgsqlAssignment();
+                break;
+        }
+
+        LrReduce(_mode == ParseMode.Default ? m : m - 1);       // parse_toplevel
+        if (_cur != SyntaxKind.EndOfFileToken)
+        {
+            SyntaxError();
+        }
+        else if (!_stopped && _pos == _end)
+        {
+            ShiftEnd();
+        }
+    }
+
+    /// <summary>
+    /// gram.y: stmtmulti. The stack is [state 0] before the first statement and [state 0, stmtmulti, ';'] before
+    /// every later one.
+    /// </summary>
+    private void ParseStatements()
     {
         int m = LrMark();
         ParseToplevelStmt();
@@ -34,15 +69,116 @@ internal sealed partial class Parser
             ParseToplevelStmt();
             LrReduce(m);
         }
+    }
 
-        if (_cur != SyntaxKind.EndOfFileToken)
+    /// <summary>
+    /// gram.y: PLpgSQL_Expr, opt_distinct_clause. What PL/pgSQL hands over as an expression: a SELECT without its
+    /// first word, and possibly nothing at all. The WITH TIES check runs when it ends, before the end of the
+    /// input is required (DP-01-02, CHK-01-12). Returns whether bison has read the token after the expression
+    /// when it completes it: it has, unless the expression ends in FOR READ ONLY.
+    /// </summary>
+    private Trigger ParsePlpgsqlExpr()
+    {
+        int m = LrMark();
+        int q = LrMark();
+        if (_cur == SyntaxKind.DistinctKeyword)
+        {
+            ParseDistinctClause();
+        }
+        else
+        {
+            TryEat(SyntaxKind.AllKeyword);
+            LrReduce(q);        // opt_all_clause, also when empty
+        }
+
+        q = LrMark();
+        if (_cur == SyntaxKind.AsteriskToken || IsAExprStart(_cur))
+        {
+            ParseTargetList();
+        }
+
+        LrReduce(q);            // opt_target_list
+        ParseFromThroughWindow();
+        q = LrMark();
+        bool sorted = _cur == SyntaxKind.OrderKeyword;
+        if (sorted)
+        {
+            ParseSortClause();
+        }
+
+        LrReduce(q);            // opt_sort_clause
+        q = LrMark();
+        LimitInfo limit = LimitInfo.None;
+        if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword)
+        {
+            limit = ParseSelectLimit();
+        }
+
+        LrReduce(q);            // opt_select_limit
+        q = LrMark();
+        Trigger trigger = Trigger.Lookahead;
+        if (_cur == SyntaxKind.ForKeyword && ParseForLockingClause() == Locking.ReadOnly)
+        {
+            trigger = Trigger.LastShifted;
+        }
+
+        LrReduce(q);            // opt_for_locking_clause
+        if (!sorted && limit.WithTiesToken >= 0)
+        {
+            Check(ParseErrorCode.WithTiesWithoutOrderBy, trigger, limit.WithTiesToken);
+        }
+
+        LrReduce(m);
+        return trigger;
+    }
+
+    /// <summary>
+    /// gram.y: PLAssignStmt, plassign_target, plassign_equals. <c>target [indirection] := expression</c>;
+    /// check_indirection runs when the statement ends (CHK-01-11).
+    /// </summary>
+    private void ParsePlpgsqlAssignment()
+    {
+        int m = LrMark();
+        if (_cur == SyntaxKind.ParameterToken || ParserKinds.IsColId(_cur))
+        {
+            EatToken();
+        }
+        else
+        {
+            SyntaxError();
+            return;
+        }
+
+        // opt_indirection: the empty list is pushed before the next token is read.
+        int list = LrMark();
+        LrReduce(list, Trigger.LastShifted);
+        bool afterStar = false;
+        bool improperStar = false;
+        while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
+        {
+            IndirectionKind element = ParseIndirectionEl();
+            LrReduce(list);
+            improperStar |= afterStar;
+            afterStar |= element == IndirectionKind.Star;
+        }
+
+        if (_cur is SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsToken)
+        {
+            EatToken();
+        }
+        else
         {
             SyntaxError();
         }
-        else if (!_stopped && _pos == _end)
+
+        // Bison completes the statement with the expression: no token is read in between.
+        Trigger trigger = ParsePlpgsqlExpr();
+        if (improperStar)
         {
-            ShiftEnd();
+            CheckNear(ParseErrorCode.ImproperUseOfStar, trigger);
         }
+
+        LrReduce(m);
     }
 
     /// <summary>gram.y: toplevel_stmt, stmt.</summary>
@@ -129,16 +265,20 @@ internal sealed partial class Parser
             sorted = true;
         }
 
+        // Bison runs the checks when it completes the select. It has read the next token by then, unless the
+        // select ends in a clause that ends in a keyword: then they come before anything about that token.
         LimitInfo limit = LimitInfo.None;
-        bool skipLocked = false;
+        Locking locking = Locking.None;
+        Trigger trigger = Trigger.Lookahead;
         if (_cur == SyntaxKind.ForKeyword)
         {
             LrReduce(tail);     // opt_sort_clause, also when empty
-            skipLocked = ParseForLockingClause();
+            locking = ParseForLockingClause();
             int q = LrMark();
             if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword)
             {
                 limit = ParseSelectLimit();
+                trigger = limit.Closed ? Trigger.LastShifted : Trigger.Lookahead;
             }
 
             LrReduce(q);        // opt_select_limit
@@ -150,7 +290,8 @@ internal sealed partial class Parser
             int q = LrMark();
             if (_cur == SyntaxKind.ForKeyword)
             {
-                skipLocked = ParseForLockingClause();
+                locking = ParseForLockingClause();
+                trigger = locking == Locking.ReadOnly ? Trigger.LastShifted : Trigger.Lookahead;
             }
 
             LrReduce(q);        // opt_for_locking_clause
@@ -165,18 +306,18 @@ internal sealed partial class Parser
         {
             if (select.HasSort)
             {
-                CheckAt(ParseErrorCode.MultipleOrderBy, Trigger.Lookahead, sortLocation);
+                CheckAt(ParseErrorCode.MultipleOrderBy, trigger, sortLocation);
             }
 
             select.HasSort = true;
         }
 
-        select.HasSkipLocked |= skipLocked;
+        select.HasSkipLocked |= locking == Locking.SkipLocked;
         if (limit.OffsetToken >= 0)
         {
             if (select.HasOffset)
             {
-                Check(ParseErrorCode.MultipleOffset, Trigger.Lookahead, limit.OffsetToken);
+                Check(ParseErrorCode.MultipleOffset, trigger, limit.OffsetToken);
             }
 
             select.HasOffset = true;
@@ -186,7 +327,7 @@ internal sealed partial class Parser
         {
             if (select.HasCount)
             {
-                Check(ParseErrorCode.MultipleLimit, Trigger.Lookahead, limit.CountToken);
+                Check(ParseErrorCode.MultipleLimit, trigger, limit.CountToken);
             }
 
             select.HasCount = true;
@@ -196,11 +337,11 @@ internal sealed partial class Parser
         {
             if (!select.HasSort)
             {
-                Check(ParseErrorCode.WithTiesWithoutOrderBy, Trigger.Lookahead, limit.WithTiesToken);
+                Check(ParseErrorCode.WithTiesWithoutOrderBy, trigger, limit.WithTiesToken);
             }
             else if (select.HasSkipLocked)
             {
-                Check(ParseErrorCode.SkipLockedWithTies, Trigger.Lookahead, limit.WithTiesToken);
+                Check(ParseErrorCode.SkipLockedWithTies, trigger, limit.WithTiesToken);
             }
         }
 
@@ -329,17 +470,8 @@ internal sealed partial class Parser
         int q = LrMark();
         if (_cur == SyntaxKind.DistinctKeyword)
         {
-            // distinct_clause, and then the target list is not optional.
-            EatToken();
-            if (_cur == SyntaxKind.OnKeyword)
-            {
-                EatToken();
-                Expect(SyntaxKind.OpenParenToken);
-                ParseExprList();
-                Expect(SyntaxKind.CloseParenToken);
-            }
-
-            LrReduce(q);
+            // After DISTINCT the target list is not optional.
+            ParseDistinctClause();
             ParseTargetList();
         }
         else
@@ -370,7 +502,29 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);            // into_clause
-        q = LrMark();
+        ParseFromThroughWindow();
+    }
+
+    /// <summary>gram.y: distinct_clause. <c>DISTINCT [ON (expressions)]</c>.</summary>
+    private void ParseDistinctClause()
+    {
+        int m = LrMark();
+        EatToken();
+        if (_cur == SyntaxKind.OnKeyword)
+        {
+            EatToken();
+            Expect(SyntaxKind.OpenParenToken);
+            ParseExprList();
+            Expect(SyntaxKind.CloseParenToken);
+        }
+
+        LrReduce(m);
+    }
+
+    /// <summary>gram.y: from_clause, where_clause, group_clause, having_clause, window_clause, in this order.</summary>
+    private void ParseFromThroughWindow()
+    {
+        int q = LrMark();
         if (_cur == SyntaxKind.FromKeyword)
         {
             EatToken();

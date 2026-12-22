@@ -57,6 +57,7 @@ internal sealed class SpikeGate
     private readonly List<int> _expected = [];
     private readonly List<int> _actual = [];
     private readonly Dictionary<int, HashSet<int>> _leftCorners = [];
+    private readonly int[] _modeTokens;         // by RawParseMode: the symbol raw_parser injects, or -1
 
     /// <summary>For the last record judged outside the gate: the rule that put it there.</summary>
     public string Why { get; private set; } = "";
@@ -66,6 +67,7 @@ internal sealed class SpikeGate
         _simulator = new LalrSimulator(_grammar);
         (_rules, _nonterminals, _known) = ReadRules(_grammar, File.ReadAllText(RepositoryRoot.Combine("tests", "Pg.Syntax.Tests", "Parsing", "spike-rules.txt")));
 
+        _modeTokens = [-1, .. ((string[])["MODE_TYPE_NAME", "MODE_PLPGSQL_EXPR", "MODE_PLPGSQL_ASSIGN1", "MODE_PLPGSQL_ASSIGN2", "MODE_PLPGSQL_ASSIGN3"]).Select(name => _grammar.Symbol(name).Number)];
         Array.Fill(_symbolByKind, BisonTables.UndefinedSymbol);
         var keywords = _grammar.Keywords.ToDictionary(static keyword => keyword.Text, StringComparer.Ordinal);
         foreach (SyntaxKind kind in Enum.GetValues<SyntaxKind>())
@@ -302,9 +304,9 @@ internal sealed class SpikeGate
     public SpikeVerdict Check(PgoRecord record, string text, out string detail)
     {
         detail = "";
-        if (record.Outcome == PgoOutcome.Skip || record.Mode != RawParseMode.Default)
+        if (record.Outcome == PgoOutcome.Skip)
         {
-            Why = record.Outcome == PgoOutcome.Skip ? "has no expectation" : "is not in the default mode";
+            Why = "has no expectation";
             return SpikeVerdict.OutOfGate;
         }
 
@@ -373,7 +375,8 @@ internal sealed class SpikeGate
                 raiseCovered = RulesInProgressAreListed(_simulator.Stack, atError: false);
             }
         };
-        LalrResult result = _simulator.Parse(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(symbols), -1, _trace, incomplete: !lexedToEnd);
+        LalrResult result = _simulator.Parse(
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(symbols), _modeTokens[(int)record.Mode], _trace, incomplete: !lexedToEnd);
         _simulator.OnReduce = null;
         _expected.Clear();
         int emptyPeak = 0;
@@ -389,9 +392,9 @@ internal sealed class SpikeGate
             {
                 int a = line[2..].IndexOf(' ') + 2;
                 int b = line[(a + 1)..].IndexOf(' ') + a + 1;
-                int token = int.Parse(line[2..a], NumberStyles.None, CultureInfo.InvariantCulture);
+                int token = int.Parse(line[2..a], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
                 int height = int.Parse(line[(a + 1)..b], NumberStyles.None, CultureInfo.InvariantCulture);
-                _expected.Add(coreIndex[token]);
+                _expected.Add(token < 0 ? -1 : coreIndex[token]);
                 _expected.Add(height);
                 _expected.Add(Math.Max(height, emptyPeak));
                 emptyPeak = 0;
@@ -425,7 +428,7 @@ internal sealed class SpikeGate
         }
 
         _actual.Clear();
-        ParseOutcome outcome = Parser.Parse(lexed, _actual);
+        ParseOutcome outcome = Parser.Parse(lexed, (ParseMode)(int)record.Mode, _actual);
         if (outcome.Unsupported is not null)
         {
             detail = "the parser does not implement " + outcome.Unsupported;

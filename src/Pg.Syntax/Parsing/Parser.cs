@@ -4,6 +4,28 @@ using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Parsing;
 
+/// <summary>What a text is parsed as: PostgreSQL's RawParseMode.</summary>
+internal enum ParseMode : byte
+{
+    /// <summary>SQL statements, separated by semicolons.</summary>
+    Default,
+
+    /// <summary>One type name.</summary>
+    TypeName,
+
+    /// <summary>An expression of PL/pgSQL: a SELECT without the word SELECT.</summary>
+    PlpgsqlExpr,
+
+    /// <summary>An assignment of PL/pgSQL whose target has one name.</summary>
+    PlpgsqlAssign1,
+
+    /// <summary>An assignment whose target has two names.</summary>
+    PlpgsqlAssign2,
+
+    /// <summary>An assignment whose target has three names.</summary>
+    PlpgsqlAssign3,
+}
+
 /// <summary>What the parser says about a text: PostgreSQL's first error, or none.</summary>
 /// <param name="FirstError">The error at which PostgreSQL stops, or null if it accepts the text.</param>
 /// <param name="Unsupported">
@@ -43,6 +65,7 @@ internal sealed partial class Parser
     private const int LargeStackBytes = 256 * 1024 * 1024;
 
     private readonly LexedText _lexed;
+    private readonly ParseMode _mode;
     private readonly TokenData[] _tokens;
     private readonly int _end;                  // the index of the end-of-file token
     private readonly List<int>? _shifts;        // per shift: the token, the height after it, the peak since the shift before
@@ -59,9 +82,10 @@ internal sealed partial class Parser
     private string? _unsupported;
     private int _unsupportedIndex;
 
-    private Parser(LexedText lexed, List<int>? shifts)
+    private Parser(LexedText lexed, ParseMode mode, List<int>? shifts)
     {
         _lexed = lexed;
+        _mode = mode;
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
         _shifts = shifts;
@@ -87,22 +111,34 @@ internal sealed partial class Parser
         }
 
         _cur = KindAt(_pos);
+
+        // In the other modes bison shifts a mode token before the text (plan: "+1 in MODE parses"). It has no index.
+        if (mode != ParseMode.Default)
+        {
+            _lr = 2;
+            if (shifts is not null)
+            {
+                shifts.Add(-1);
+                shifts.Add(2);
+                shifts.Add(2);
+            }
+        }
     }
 
-    /// <summary>Parses a text as SQL statements (gram.y: parse_toplevel in the default mode).</summary>
+    /// <summary>Parses a text as PostgreSQL's raw_parser does in the given mode.</summary>
     /// <param name="shifts">
     /// If given, receives three numbers per token shifted: its index, bison's stack height after the shift, and the
     /// highest push since the shift before. The tests compare them with bison's own.
     /// </param>
-    public static ParseOutcome Parse(LexedText lexed, List<int>? shifts = null)
+    public static ParseOutcome Parse(LexedText lexed, ParseMode mode = ParseMode.Default, List<int>? shifts = null)
     {
-        var parser = new Parser(lexed, shifts);
+        var parser = new Parser(lexed, mode, shifts);
         parser.ParseToplevel();
         if (parser._stackLow)
         {
             // The caller's stack is too small for this nesting: once more, on a thread with a large one.
             shifts?.Clear();
-            parser = new Parser(lexed, shifts);
+            parser = new Parser(lexed, mode, shifts);
             var thread = new Thread(parser.ParseToplevel, LargeStackBytes) { IsBackground = true, Name = "Pg.Syntax deep parse" };
             thread.Start();
             thread.Join();
