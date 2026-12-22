@@ -35,10 +35,20 @@ internal sealed partial class Parser
                         return;
                     }
 
+                    if (PeekSecond() is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword)
+                    {
+                        int replace = LrMark();
+                        EatToken();
+                        EatToken();
+                        LrReduce(replace);      // opt_or_replace
+                        ParseCreateFunctionStmt(m);
+                        return;
+                    }
+
                     if (PeekSecond() is not (SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.LocalKeyword
                         or SyntaxKind.GlobalKeyword or SyntaxKind.UnloggedKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword))
                     {
-                        Unsupported("a CREATE OR REPLACE statement other than CREATE OR REPLACE VIEW");
+                        Unsupported("a CREATE OR REPLACE statement of a later part");
                         return;
                     }
 
@@ -54,6 +64,12 @@ internal sealed partial class Parser
 
                 case SyntaxKind.StatisticsKeyword:
                     ParseCreateStatsStmt(m);
+                    return;
+
+                case SyntaxKind.FunctionKeyword:
+                case SyntaxKind.ProcedureKeyword:
+                    LrReduce(LrMark());         // opt_or_replace: EMPTY
+                    ParseCreateFunctionStmt(m);
                     return;
             }
         }

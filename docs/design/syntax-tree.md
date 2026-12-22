@@ -1929,6 +1929,24 @@ JSON_TABLE and the other statements. What it found:
   it may first reduce empty rules by default, each of which pushes. At the stack limit such a push reports
   "memory exhausted" instead of the syntax error. The parser makes these pushes only where its procedures happen to
   make them; the depth suite has no sentence for the case.
+- **The trigger of an empty rule is unverified outside the expression grammar.** "memory exhausted" names the token
+  bison read last, so each push of an empty rule needs to know whether bison had read on (§3.7). The depth suite
+  nests SQL function bodies, and it caught one such push with the wrong trigger (the empty statement list after
+  `BEGIN ATOMIC`). Statements nest through these bodies, so every statement can stand at the stack limit, and the
+  same question arises for each of the several hundred empty rules of the DDL grammar. The spike gave them the
+  usual trigger (the next token was read) without checking. Claude's proposal (P): a test that takes, for each
+  empty rule the parser pushes, the answer from the LALR tables (is the state before the push consistent?), so
+  that the triggers are checked and not guessed.
+- **Statements that share a beginning are parsed once.** After `CREATE [TEMP] TABLE name`, two tokens behind a
+  parenthesis tell a list of column names (CREATE TABLE AS) from table elements. After `ALTER <kind> [IF EXISTS]
+  name`, the next one or two tokens choose between ALTER TABLE's commands, sequence options, the partition
+  commands and the statements of other milestones (RENAME, SET SCHEMA, DEPENDS ON EXTENSION). Neither needed
+  backtracking.
+- **A check can need to know how a type name ended.** `ALTER TABLE t ALTER c SET AS int` reports its error
+  before the next token is read, `SET AS foo` after it: bison completes INT at once and a plain name only at the
+  token behind it. So `ParseSimpleTypename` returns that, as the select's tail and the interval fields do.
+- **One check compares two types as nodes** (an ordered-set aggregate's VARIADIC arguments): INT equals INTEGER
+  but not INT4. Without nodes the spike compares a text that stands for the node (`TypeIdentity`).
 - **Cost without a tree** (`ParserBenchmarks`, Release, this machine): on the 4.8 MB of the natural corpus that the
   parser implements (statements of 90 bytes on average), lexing takes 29 ms (165 MB/s, 18.9 allocated bytes per
   token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs

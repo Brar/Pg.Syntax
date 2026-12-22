@@ -197,6 +197,9 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-02-04. The argument is the option.</summary>
     SequenceOptionNotSupported,
+
+    /// <summary>CHK-07-03.</summary>
+    TableFunctionOutArguments,
 }
 
 /// <summary>
@@ -278,6 +281,7 @@ internal static class ParseMessages
             ParseErrorCode.RecursiveViewCheckOption => ("WITH CHECK OPTION not supported on recursive views", "0A000", false),
             ParseErrorCode.ColumnNumberOutOfRange => ("column number must be in range from 1 to 32767", "22023", false),
             ParseErrorCode.ConstraintNotValidAlter => ("constraints cannot be altered to be NOT VALID", "0A000", false),
+            ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
             ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };

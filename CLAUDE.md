@@ -62,10 +62,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     CHECKPOINT, DISCARD, DECLARE/FETCH/MOVE, TRUNCATE, LOCK, DO, VACUUM, ANALYZE, COPY, REINDEX, CLUSTER, REPACK,
     REFRESH, WAIT, DROP, REASSIGN OWNED, CREATE TABLE (columns, constraints, LIKE, partitions), CREATE TABLE AS,
     CREATE MATERIALIZED VIEW, CREATE SEQUENCE, CREATE VIEW, CREATE INDEX, CREATE STATISTICS, ALTER TABLE and its
-    kin (INDEX, SEQUENCE, VIEW, MATERIALIZED VIEW, FOREIGN TABLE), ALTER SEQUENCE, ALTER STATISTICS, and the
-    type-name, PL/pgSQL expression and PL/pgSQL assignment modes.
-    **That is every nonterminal of M2, M3, M4, M5 and M8 by the milestone map**, and the DROP statements of M6
-    and M7. The statements that share a beginning with ALTER TABLE (RENAME, SET SCHEMA, DEPENDS ON EXTENSION)
+    kin (INDEX, SEQUENCE, VIEW, MATERIALIZED VIEW, FOREIGN TABLE), ALTER SEQUENCE, ALTER STATISTICS, CREATE
+    FUNCTION and PROCEDURE with SQL bodies, ALTER FUNCTION, and the type-name, PL/pgSQL expression and PL/pgSQL
+    assignment modes.
+    **That is every nonterminal of M2, M3, M4, M5 and M8 by the milestone map**, the DROP statements of M6
+    and M7, and the functions of M6. The statements that share a beginning with ALTER TABLE (RENAME, SET SCHEMA, DEPENDS ON EXTENSION)
     belong to M7. An operand carries what PostgreSQL's `exprLocation` would give for its node, because some checks point
     there. Where it meets grammar it does not implement it says so (`ParseOutcome.Unsupported`).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
@@ -78,14 +79,17 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
-  - Measured on 2026-12-22: 137,129 of the corpus's 180,323 records are in the gate and all of them pass. Of
-    the 61,166 records of the plan's M2 gate set, the gate holds 60,665 (`_m2.txt` lists the rest: statements of
-    later milestones that fail inside an expression). Of the 38,370 LR-state probes that aim at a state of the
-    spike, the gate covers 36,012 (`artifacts/parser-spike/_states.txt` lists the others with the rule that
+  - Measured on 2026-12-22: 144,332 of the corpus's 180,323 records are in the gate and all of them pass. Of
+    the 61,166 records of the plan's M2 gate set, the gate holds 60,720 (`_m2.txt` lists the rest: statements of
+    later milestones that fail inside an expression). Of the 39,527 LR-state probes that aim at a state of the
+    spike, the gate covers 37,181 (`artifacts/parser-spike/_states.txt` lists the others with the rule that
     keeps each out; `_checks.txt` lists the action errors the gate holds).
-  - Not yet in the spike: the DDL statements of M6 and M7 (functions, types, operators, domains, roles,
+  - Not yet in the spike: the rest of the DDL statements of M6 and M7 (types, operators, domains, roles,
     schemas, triggers, rules, policies, publications, COMMENT, GRANT, RENAME and their kin), recovery after the
     first error, and the tree.
+  - **Unverified**: the trigger of the empty rules of the DDL grammar, which decides the token that "memory
+    exhausted" names (syntax-tree.md, "M2 spike findings"). Statements nest through SQL function bodies, so it
+    can matter for each of them; the depth suite found one wrong trigger.
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
   - Cost without a tree (2026-12-22): lexing with parsing runs at 99 MB/s on the statements the parser
