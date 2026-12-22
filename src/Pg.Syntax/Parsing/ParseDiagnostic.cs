@@ -188,6 +188,15 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-09-15, CHK-09-16.</summary>
     RecursiveViewCheckOption,
+
+    /// <summary>CHK-02-01.</summary>
+    ColumnNumberOutOfRange,
+
+    /// <summary>CHK-02-02.</summary>
+    ConstraintNotValidAlter,
+
+    /// <summary>CHK-02-04. The argument is the option.</summary>
+    SequenceOptionNotSupported,
 }
 
 /// <summary>
@@ -267,6 +276,9 @@ internal static class ParseMessages
             ParseErrorCode.HashBoundModulusMissing => ("modulus for hash partition must be specified", "42601", false),
             ParseErrorCode.HashBoundRemainderMissing => ("remainder for hash partition must be specified", "42601", false),
             ParseErrorCode.RecursiveViewCheckOption => ("WITH CHECK OPTION not supported on recursive views", "0A000", false),
+            ParseErrorCode.ColumnNumberOutOfRange => ("column number must be in range from 1 to 32767", "22023", false),
+            ParseErrorCode.ConstraintNotValidAlter => ("constraints cannot be altered to be NOT VALID", "0A000", false),
+            ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

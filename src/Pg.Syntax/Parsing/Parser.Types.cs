@@ -52,11 +52,13 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: SimpleTypename, GenericType, ConstInterval, opt_type_modifiers. A type keyword with its own form, or
-    /// any other type name with attributes and modifiers (DP-12-22).
+    /// any other type name with attributes and modifiers (DP-12-22). Returns whether bison completes the type
+    /// without reading on: it ends in a word or a parenthesis after which nothing of the type can follow.
     /// </summary>
-    private void ParseSimpleTypename()
+    private bool ParseSimpleTypename()
     {
         int m = LrMark();
+        bool closed;
         if (_cur == SyntaxKind.IntervalKeyword)
         {
             // ConstInterval opt_interval | ConstInterval '(' Iconst ')': after a precision no fields follow (DP-12-23).
@@ -66,25 +68,26 @@ internal sealed partial class Parser
                 EatToken();
                 Expect(SyntaxKind.IntegerLiteralToken);
                 Expect(SyntaxKind.CloseParenToken);
+                closed = true;
             }
             else
             {
-                ParseOptInterval(out _);
+                ParseOptInterval(out closed);
             }
 
             LrReduce(m);
-            return;
+            return closed;
         }
 
-        if (ParseKeywordTypename(m))
+        if (ParseKeywordTypename(m, out closed))
         {
-            return;
+            return closed;
         }
 
         if (!ParserKinds.IsTypeFunctionName(_cur))
         {
             SyntaxError();
-            return;
+            return false;
         }
 
         // GenericType: type_function_name [attrs] opt_type_modifiers
@@ -101,15 +104,20 @@ internal sealed partial class Parser
             while (_cur == SyntaxKind.DotToken);
         }
 
-        ParseOptTypeModifiers();
+        closed = ParseOptTypeModifiers();
         LrReduce(m);
+        return closed;
     }
 
-    /// <summary>gram.y: opt_type_modifiers. <c>(</c> after a type name is always its modifiers.</summary>
-    private void ParseOptTypeModifiers()
+    /// <summary>
+    /// gram.y: opt_type_modifiers. <c>(</c> after a type name is always its modifiers. Returns whether they are
+    /// there.
+    /// </summary>
+    private bool ParseOptTypeModifiers()
     {
         int q = LrMark();
-        if (_cur == SyntaxKind.OpenParenToken)
+        bool written = _cur == SyntaxKind.OpenParenToken;
+        if (written)
         {
             EatToken();
             ParseExprList();
@@ -117,6 +125,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);
+        return written;
     }
 
     /// <summary>
@@ -125,8 +134,10 @@ internal sealed partial class Parser
     /// ConstTypename. The types that begin with their own keyword, closed at <paramref name="m"/> + 1. Returns
     /// false, with nothing shifted, if the current token begins none of them.
     /// </summary>
-    private bool ParseKeywordTypename(int m)
+    /// <param name="closed">Whether bison completes the type without reading on.</param>
+    private bool ParseKeywordTypename(int m, out bool closed)
     {
+        closed = false;
         switch (_cur)
         {
             case SyntaxKind.IntKeyword:
@@ -137,6 +148,7 @@ internal sealed partial class Parser
             case SyntaxKind.BooleanKeyword:
             case SyntaxKind.JsonKeyword:
                 EatToken();
+                closed = true;
                 return true;
 
             case SyntaxKind.FloatKeyword:
@@ -145,6 +157,7 @@ internal sealed partial class Parser
                     int q = LrMark();
                     if (_cur == SyntaxKind.OpenParenToken)
                     {
+                        closed = true;
                         EatToken();
                         int precision = _pos;
                         Expect(SyntaxKind.IntegerLiteralToken);
@@ -170,13 +183,14 @@ internal sealed partial class Parser
                 EatToken();
                 EatToken();
                 LrReduce(m);
+                closed = true;
                 return true;
 
             case SyntaxKind.DecimalKeyword:
             case SyntaxKind.DecKeyword:
             case SyntaxKind.NumericKeyword:
                 EatToken();
-                ParseOptTypeModifiers();
+                closed = ParseOptTypeModifiers();
                 LrReduce(m);
                 return true;
 
@@ -185,6 +199,7 @@ internal sealed partial class Parser
                 ParseOptVarying();
                 if (_cur == SyntaxKind.OpenParenToken)
                 {
+                    closed = true;
                     EatToken();
                     ParseExprList();
                     Expect(SyntaxKind.CloseParenToken);
@@ -199,13 +214,13 @@ internal sealed partial class Parser
                 EatToken();
                 ParseOptVarying();
                 LrReduce(m);        // character
-                ParseOptLength();
+                closed = ParseOptLength();
                 LrReduce(m);
                 return true;
 
             case SyntaxKind.VarcharKeyword:
                 EatToken();
-                ParseOptLength();
+                closed = ParseOptLength();
                 LrReduce(m);
                 return true;
 
@@ -222,7 +237,7 @@ internal sealed partial class Parser
 
                 ParseOptVarying();
                 LrReduce(m);        // character
-                ParseOptLength();
+                closed = ParseOptLength();
                 LrReduce(m);
                 return true;
 
@@ -235,6 +250,7 @@ internal sealed partial class Parser
                     int zone = LrMark();
                     if (_cur is ParserKinds.WithLa or ParserKinds.WithoutLa)
                     {
+                        closed = true;
                         EatToken();
                         Expect(SyntaxKind.TimeKeyword);
                         Expect(SyntaxKind.ZoneKeyword);
@@ -258,15 +274,18 @@ internal sealed partial class Parser
         LrReduce(q);
     }
 
-    /// <summary>The optional <c>'(' Iconst ')'</c> of the character and time types.</summary>
-    private void ParseOptLength()
+    /// <summary>The optional <c>'(' Iconst ')'</c> of the character and time types. Returns whether it is there.</summary>
+    private bool ParseOptLength()
     {
-        if (_cur == SyntaxKind.OpenParenToken)
+        if (_cur != SyntaxKind.OpenParenToken)
         {
-            EatToken();
-            Expect(SyntaxKind.IntegerLiteralToken);
-            Expect(SyntaxKind.CloseParenToken);
+            return false;
         }
+
+        EatToken();
+        Expect(SyntaxKind.IntegerLiteralToken);
+        Expect(SyntaxKind.CloseParenToken);
+        return true;
     }
 
     /// <summary>The fields of an interval qualifier, as far as a check asks about them.</summary>
@@ -405,7 +424,7 @@ internal sealed partial class Parser
         }
         else
         {
-            ParseKeywordTypename(m);
+            ParseKeywordTypename(m, out _);
             Expect(SyntaxKind.StringLiteralToken);
         }
 

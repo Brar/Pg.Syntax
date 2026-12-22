@@ -278,15 +278,12 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: TableElement, TypedTableElement, columnDef, columnOptions, column_storage, opt_column_storage,
-    /// column_compression, opt_column_compression, create_generic_options. A column, LIKE, or a constraint.
-    /// EXCLUDE begins a constraint only before a parenthesis or USING; otherwise it is a column's name
-    /// (DP-03-05 to DP-03-07, CHK-03-05, CHK-03-06).
+    /// gram.y: TableElement, TypedTableElement. A column, LIKE, or a constraint. EXCLUDE begins a constraint only
+    /// before a parenthesis or USING; otherwise it is a column's name (DP-03-05).
     /// </summary>
     /// <param name="typed">Whether the table has its columns from a type or a parent: then a column has no type.</param>
     private void ParseTableElement(bool typed)
     {
-        int m = LrMark();
         switch (_cur)
         {
             case SyntaxKind.LikeKeyword when !typed:
@@ -304,6 +301,17 @@ internal sealed partial class Parser
                 return;
         }
 
+        ParseColumn(typed);
+    }
+
+    /// <summary>
+    /// gram.y: columnDef, columnOptions, column_storage, opt_column_storage, column_compression,
+    /// opt_column_compression. A column with its type, storage, compression, options and constraints; or, in a
+    /// typed table, a column's name with its constraints (DP-03-06, DP-03-07, CHK-03-05, CHK-03-06).
+    /// </summary>
+    private void ParseColumn(bool typed)
+    {
+        int m = LrMark();
         if (!ParserKinds.IsColId(_cur))
         {
             SyntaxError();
@@ -1391,93 +1399,107 @@ internal sealed partial class Parser
             or SyntaxKind.LoggedKeyword or SyntaxKind.MaxvalueKeyword or SyntaxKind.MinvalueKeyword or SyntaxKind.OwnedKeyword
             or SyntaxKind.SequenceKeyword or SyntaxKind.StartKeyword or SyntaxKind.RestartKeyword or SyntaxKind.UnloggedKeyword;
 
-    /// <summary>
-    /// gram.y: SeqOptList, SeqOptElem, opt_by. One or more options of a sequence, without separators. RESTART
-    /// takes a value only if WITH, a number or a sign follows (DP-04-16).
-    /// </summary>
+    /// <summary>gram.y: SeqOptList. One or more options of a sequence, without separators.</summary>
     private void ParseSeqOptList()
     {
         int list = LrMark();
         do
         {
-            int m = LrMark();
-            switch (_cur)
-            {
-                case SyntaxKind.AsKeyword:
-                    EatToken();
-                    ParseSimpleTypename();
-                    break;
-
-                case SyntaxKind.CacheKeyword:
-                case SyntaxKind.MaxvalueKeyword:
-                case SyntaxKind.MinvalueKeyword:
-                    EatToken();
-                    ParseNumericOnly();
-                    break;
-
-                case SyntaxKind.CycleKeyword:
-                case SyntaxKind.LoggedKeyword:
-                case SyntaxKind.UnloggedKeyword:
-                    EatToken();
-                    break;
-
-                case SyntaxKind.NoKeyword:
-                    EatToken();
-                    if (_cur is SyntaxKind.CycleKeyword or SyntaxKind.MaxvalueKeyword or SyntaxKind.MinvalueKeyword)
-                    {
-                        EatToken();
-                    }
-                    else
-                    {
-                        SyntaxError();
-                    }
-
-                    break;
-
-                case SyntaxKind.IncrementKeyword:
-                    EatToken();
-                    ParseOptKeyword(SyntaxKind.ByKeyword);
-                    ParseNumericOnly();
-                    break;
-
-                case SyntaxKind.OwnedKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.ByKeyword);
-                    ParseAnyName();
-                    break;
-
-                case SyntaxKind.SequenceKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.NameKeyword);
-                    ParseAnyName();
-                    break;
-
-                case SyntaxKind.StartKeyword:
-                    EatToken();
-                    ParseOptWith();
-                    ParseNumericOnly();
-                    break;
-
-                case SyntaxKind.RestartKeyword:
-                    EatToken();
-                    if (_cur is SyntaxKind.WithKeyword or ParserKinds.WithLa or SyntaxKind.IntegerLiteralToken or SyntaxKind.NumericLiteralToken
-                        or SyntaxKind.PlusToken or SyntaxKind.MinusToken)
-                    {
-                        ParseOptWith();
-                        ParseNumericOnly();
-                    }
-
-                    break;
-
-                default:
-                    SyntaxError();
-                    return;
-            }
-
-            LrReduce(m);
+            ParseSeqOptElem();
             LrReduce(list);
         }
         while (BeginsSeqOptElem(_cur));
+    }
+
+    /// <summary>
+    /// gram.y: SeqOptElem, opt_by. One option of a sequence. RESTART takes a value only if WITH, a number or a
+    /// sign follows (DP-04-16). Returns whether bison completes the option without reading on.
+    /// </summary>
+    private bool ParseSeqOptElem()
+    {
+        int m = LrMark();
+        bool closed = true;
+        switch (_cur)
+        {
+            case SyntaxKind.AsKeyword:
+                EatToken();
+                closed = ParseSimpleTypename();
+                break;
+
+            case SyntaxKind.CacheKeyword:
+            case SyntaxKind.MaxvalueKeyword:
+            case SyntaxKind.MinvalueKeyword:
+                EatToken();
+                ParseNumericOnly();
+                break;
+
+            case SyntaxKind.CycleKeyword:
+            case SyntaxKind.LoggedKeyword:
+            case SyntaxKind.UnloggedKeyword:
+                EatToken();
+                break;
+
+            case SyntaxKind.NoKeyword:
+                EatToken();
+                if (_cur is SyntaxKind.CycleKeyword or SyntaxKind.MaxvalueKeyword or SyntaxKind.MinvalueKeyword)
+                {
+                    EatToken();
+                }
+                else
+                {
+                    SyntaxError();
+                }
+
+                break;
+
+            case SyntaxKind.IncrementKeyword:
+                EatToken();
+                ParseOptKeyword(SyntaxKind.ByKeyword);
+                ParseNumericOnly();
+                break;
+
+            case SyntaxKind.OwnedKeyword:
+                EatToken();
+                Expect(SyntaxKind.ByKeyword);
+                ParseAnyName();
+                closed = false;
+                break;
+
+            case SyntaxKind.SequenceKeyword:
+                EatToken();
+                Expect(SyntaxKind.NameKeyword);
+                ParseAnyName();
+                closed = false;
+                break;
+
+            case SyntaxKind.StartKeyword:
+                EatToken();
+                ParseOptWith();
+                ParseNumericOnly();
+                break;
+
+            case SyntaxKind.RestartKeyword:
+                EatToken();
+                if (_cur is SyntaxKind.WithKeyword or ParserKinds.WithLa or SyntaxKind.IntegerLiteralToken or SyntaxKind.NumericLiteralToken
+                    or SyntaxKind.PlusToken or SyntaxKind.MinusToken)
+                {
+                    ParseOptWith();
+                    ParseNumericOnly();
+                }
+                else
+                {
+                    closed = false;
+                }
+
+                break;
+
+            default:
+                SyntaxError();
+                return false;
+        }
+
+        LrReduce(m);
+        return closed;
     }
 
     /// <summary>gram.y: NumericOnly, SignedIconst. A number with an optional sign (DP-04-17).</summary>

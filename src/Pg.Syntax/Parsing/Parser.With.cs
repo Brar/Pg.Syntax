@@ -156,7 +156,7 @@ internal sealed partial class Parser
                 return;
         }
 
-        if (ParseKeywordTypename(m))
+        if (ParseKeywordTypename(m, out _))
         {
             // ConstTypename Sconst
             Expect(SyntaxKind.StringLiteralToken);

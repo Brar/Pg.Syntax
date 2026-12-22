@@ -248,6 +248,9 @@ internal sealed partial class Parser
             case SyntaxKind.CreateKeyword:
                 ParseCreateStmt(explain: false);
                 break;
+            case SyntaxKind.AlterKeyword:
+                ParseAlterStmt();
+                break;
             case SyntaxKind.ReindexKeyword:
                 ParseReindexStmt();
                 break;
