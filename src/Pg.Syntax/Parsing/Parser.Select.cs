@@ -199,6 +199,13 @@ internal sealed partial class Parser
             case ParserKinds.WithLa:
                 ParseSelectStmt(dataModificationAllowed: true);
                 break;
+            case SyntaxKind.InsertKeyword:
+            case SyntaxKind.UpdateKeyword:
+            case SyntaxKind.DeleteKeyword:
+            case SyntaxKind.MergeKeyword:
+                LrReduce(m);        // opt_with_clause: EMPTY
+                ParseDataModification(m);
+                break;
             case SyntaxKind.CallKeyword:
                 ParseCallStmt();
                 break;
@@ -252,7 +259,7 @@ internal sealed partial class Parser
     /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens. A select, with a WITH clause before it or without.</summary>
     /// <param name="dataModificationAllowed">
     /// Whether INSERT, UPDATE, DELETE or MERGE may follow the WITH clause: where a statement stands, not where
-    /// only a select does (DP-11-01). The spike does not implement them.
+    /// only a select does (DP-11-01).
     /// </param>
     private SelectInfo ParseSelectStmt(bool dataModificationAllowed = false)
     {
@@ -264,7 +271,8 @@ internal sealed partial class Parser
             ParseWithClause();
             if (dataModificationAllowed && IsDataModification(_cur))
             {
-                Unsupported("INSERT, UPDATE, DELETE or MERGE");
+                // The WITH clause belongs to a data-modifying statement (DP-11-01).
+                ParseDataModification(m);
                 return default;
             }
         }

@@ -76,12 +76,15 @@ internal sealed partial class Parser
         Expect(SyntaxKind.OpenParenToken);
         if (IsDataModification(_cur))
         {
-            Unsupported("INSERT, UPDATE, DELETE or MERGE");
-            LeaveRecursion();
-            return;
+            int statement = LrMark();
+            LrReduce(statement);    // opt_with_clause: EMPTY
+            ParseDataModification(statement);
+        }
+        else
+        {
+            ParseSelectStmt(dataModificationAllowed: true);
         }
 
-        ParseSelectStmt(dataModificationAllowed: true);
         Expect(SyntaxKind.CloseParenToken);
         q = LrMark();
         if (_cur == SyntaxKind.SearchKeyword)

@@ -282,28 +282,7 @@ internal sealed partial class Parser
         do
         {
             int item = LrMark();
-            EatToken();
-            switch (_cur)
-            {
-                case SyntaxKind.UpdateKeyword:
-                case SyntaxKind.ShareKeyword:
-                    EatToken();
-                    break;
-                case SyntaxKind.NoKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.KeyKeyword);
-                    Expect(SyntaxKind.UpdateKeyword);
-                    break;
-                case SyntaxKind.KeyKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.ShareKeyword);
-                    break;
-                default:
-                    SyntaxError();
-                    break;
-            }
-
-            LrReduce(item);     // for_locking_strength
+            ParseForLockingStrength();
             int rels = LrMark();
             if (_cur == SyntaxKind.OfKeyword)
             {
@@ -331,6 +310,34 @@ internal sealed partial class Parser
         while (_cur == SyntaxKind.ForKeyword);
 
         return skipLocked ? Locking.SkipLocked : Locking.Items;
+    }
+
+    /// <summary>gram.y: for_locking_strength. <c>FOR UPDATE | NO KEY UPDATE | SHARE | KEY SHARE</c>.</summary>
+    private void ParseForLockingStrength()
+    {
+        int m = LrMark();
+        EatToken();
+        switch (_cur)
+        {
+            case SyntaxKind.UpdateKeyword:
+            case SyntaxKind.ShareKeyword:
+                EatToken();
+                break;
+            case SyntaxKind.NoKeyword:
+                EatToken();
+                Expect(SyntaxKind.KeyKeyword);
+                Expect(SyntaxKind.UpdateKeyword);
+                break;
+            case SyntaxKind.KeyKeyword:
+                EatToken();
+                Expect(SyntaxKind.ShareKeyword);
+                break;
+            default:
+                SyntaxError();
+                break;
+        }
+
+        LrReduce(m);
     }
 
     /// <summary>What a for_locking_clause was.</summary>

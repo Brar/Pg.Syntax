@@ -458,7 +458,9 @@ these pushes only where its procedures happen to make them; no test covers the c
   (`docs/design/syntax-tree.md`, "M2 spike findings"). It needs `OracleRunner trace` and a new baseline.
 - **What comes next in M2**: the tree (nodes from the generator, token storage, lists), recovery after the first
   error, and the API review. The spike's procedures return operands in place of nodes; building nodes is added
-  to them. Claude went on with grammar instead (the rest of the SELECT family), because that needs no decision.
+  to them. Claude went on with grammar instead (the rest of the SELECT family, then INSERT, UPDATE, DELETE and
+  MERGE: the grammar of M3 and M4), because that needs no decision. These milestones are not done by that: their
+  procedures build no tree either.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's
