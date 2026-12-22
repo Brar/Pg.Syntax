@@ -101,9 +101,16 @@ internal sealed partial class Parser
     /// gram.y: transaction_mode_list_or_empty, transaction_mode_list, transaction_mode_item, iso_level. The items
     /// may be separated by commas or by nothing (DP-09-20).
     /// </summary>
-    private void ParseTransactionModes()
+    /// <param name="required">Whether the list may not be empty: gram.y's transaction_mode_list itself.</param>
+    private void ParseTransactionModes(bool required = false)
     {
         int m = LrMark();
+        if (required && !BeginsTransactionMode(_cur))
+        {
+            SyntaxError();
+            return;
+        }
+
         if (BeginsTransactionMode(_cur))
         {
             ParseTransactionMode();

@@ -122,6 +122,12 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-12-06.</summary>
     JsonTablePathNotString,
+
+    /// <summary>CHK-01-05.</summary>
+    CatalogCannotBeChanged,
+
+    /// <summary>CHK-01-06.</summary>
+    TimeZoneInterval,
 }
 
 /// <summary>
@@ -176,6 +182,8 @@ internal static class ParseMessages
             ParseErrorCode.XmlTableUnrecognizedOption => ($"unrecognized column option \"{diagnostic.Argument}\"", "42601", false),
             ParseErrorCode.XmlTableOptionNameNotAllowed => ($"option name \"{diagnostic.Argument}\" cannot be used in XMLTABLE", "42601", false),
             ParseErrorCode.JsonTablePathNotString => ("only string constants are supported in JSON_TABLE path specification", "0A000", false),
+            ParseErrorCode.CatalogCannotBeChanged => ("current database cannot be changed", "0A000", false),
+            ParseErrorCode.TimeZoneInterval => ("time zone interval must be HOUR or HOUR TO MINUTE", "42601", false),
             _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
         };
 

@@ -59,7 +59,7 @@ internal sealed partial class Parser
             }
             else
             {
-                ParseOptInterval();
+                ParseOptInterval(out _);
             }
 
             LrReduce(m);
@@ -259,10 +259,29 @@ internal sealed partial class Parser
         }
     }
 
-    /// <summary>gram.y: opt_interval, interval_second. TO after a field is always taken (DP-12-23, DP-13-29).</summary>
-    private void ParseOptInterval()
+    /// <summary>The fields of an interval qualifier, as far as a check asks about them.</summary>
+    private enum IntervalFields : byte
+    {
+        None,
+
+        /// <summary>HOUR, MINUTE or HOUR TO MINUTE: what a time zone's interval may have.</summary>
+        HourOrMinute,
+
+        Other,
+    }
+
+    /// <summary>
+    /// gram.y: opt_interval, interval_second. TO after a field is always taken (DP-12-23, DP-13-29).
+    /// </summary>
+    /// <param name="closed">
+    /// Whether bison completes the qualifier without reading on: it ends in a word after which nothing of the
+    /// qualifier can follow (MONTH, the second field of a range but SECOND, or a precision).
+    /// </param>
+    private IntervalFields ParseOptInterval(out bool closed)
     {
         int q = LrMark();
+        IntervalFields fields = IntervalFields.Other;
+        closed = false;
         switch (_cur)
         {
             case SyntaxKind.YearKeyword:
@@ -270,11 +289,13 @@ internal sealed partial class Parser
                 if (TryEat(SyntaxKind.ToKeyword))
                 {
                     Expect(SyntaxKind.MonthKeyword);
+                    closed = true;
                 }
 
                 break;
             case SyntaxKind.MonthKeyword:
                 EatToken();
+                closed = true;
                 break;
             case SyntaxKind.DayKeyword:
                 EatToken();
@@ -283,57 +304,70 @@ internal sealed partial class Parser
                     if (_cur is SyntaxKind.HourKeyword or SyntaxKind.MinuteKeyword)
                     {
                         EatToken();
+                        closed = true;
                     }
                     else
                     {
-                        ParseIntervalSecond();
+                        closed = ParseIntervalSecond();
                     }
                 }
 
                 break;
             case SyntaxKind.HourKeyword:
                 EatToken();
+                fields = IntervalFields.HourOrMinute;
                 if (TryEat(SyntaxKind.ToKeyword))
                 {
                     if (_cur == SyntaxKind.MinuteKeyword)
                     {
                         EatToken();
+                        closed = true;
                     }
                     else
                     {
-                        ParseIntervalSecond();
+                        fields = IntervalFields.Other;
+                        closed = ParseIntervalSecond();
                     }
                 }
 
                 break;
             case SyntaxKind.MinuteKeyword:
                 EatToken();
+                fields = IntervalFields.HourOrMinute;
                 if (TryEat(SyntaxKind.ToKeyword))
                 {
-                    ParseIntervalSecond();
+                    fields = IntervalFields.Other;
+                    closed = ParseIntervalSecond();
                 }
 
                 break;
             case SyntaxKind.SecondKeyword:
-                ParseIntervalSecond();
+                closed = ParseIntervalSecond();
+                break;
+            default:
+                fields = IntervalFields.None;
                 break;
         }
 
         LrReduce(q);
+        return fields;
     }
 
-    private void ParseIntervalSecond()
+    /// <summary>gram.y: interval_second. Returns whether it has a precision.</summary>
+    private bool ParseIntervalSecond()
     {
         int m = LrMark();
         if (_cur != SyntaxKind.SecondKeyword)
         {
             SyntaxError();
-            return;
+            return false;
         }
 
         EatToken();
+        bool precision = _cur == SyntaxKind.OpenParenToken;
         ParseOptLength();
         LrReduce(m);
+        return precision;
     }
 
     /// <summary>
@@ -356,7 +390,7 @@ internal sealed partial class Parser
             else
             {
                 Expect(SyntaxKind.StringLiteralToken);
-                ParseOptInterval();
+                ParseOptInterval(out _);
             }
         }
         else
