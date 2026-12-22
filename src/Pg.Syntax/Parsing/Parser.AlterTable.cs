@@ -137,10 +137,12 @@ internal sealed partial class Parser
                 ParseAlterTriggerOrPolicy(m);
                 return;
 
-            // The statements that the parser does not implement yet begin with these.
             case SyntaxKind.PublicationKeyword:
+                ParseAlterPublicationStmt(m);
+                return;
+
             case SyntaxKind.SubscriptionKeyword:
-                Unsupported("an ALTER statement of a later part");
+                ParseAlterSubscriptionStmt(m);
                 return;
 
             default:

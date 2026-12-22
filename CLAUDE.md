@@ -53,28 +53,21 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **Foreground work only** (user, 2026-12-22): no background agents, no background commands. Commit and push
     each verified part, so that nothing is lost when the budget ends.
   - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
-    first error, and bison's stack height. It covers a_expr, b_expr, c_expr with the single pass over parentheses,
-    function calls, the special function forms with the JSON ones, type names with casts and typed literals,
-    SELECT (target list, FROM with joins, subqueries, functions, XMLTABLE, JSON_TABLE and aliases, WHERE,
-    GROUP BY, HAVING, WINDOW, DISTINCT, INTO, WITH, set operations, VALUES, TABLE, ORDER BY, LIMIT/OFFSET/FETCH,
-    the locking clauses), window specifications, INSERT, UPDATE, DELETE and MERGE, CALL, the transaction
-    statements, SET/RESET/SHOW, EXPLAIN, PREPARE/EXECUTE/DEALLOCATE, CLOSE, LISTEN/UNLISTEN/NOTIFY, LOAD,
-    CHECKPOINT, DISCARD, DECLARE/FETCH/MOVE, TRUNCATE, LOCK, DO, VACUUM, ANALYZE, COPY, REINDEX, CLUSTER, REPACK,
-    REFRESH, WAIT, DROP, REASSIGN OWNED, CREATE TABLE (columns, constraints, LIKE, partitions), CREATE TABLE AS,
-    CREATE MATERIALIZED VIEW, CREATE SEQUENCE, CREATE VIEW, CREATE INDEX, CREATE STATISTICS, ALTER TABLE and its
-    kin (INDEX, SEQUENCE, VIEW, MATERIALIZED VIEW, FOREIGN TABLE), ALTER SEQUENCE, ALTER STATISTICS, CREATE
-    FUNCTION and PROCEDURE with SQL bodies, ALTER FUNCTION, CREATE AGGREGATE, OPERATOR, TYPE, TEXT SEARCH,
-    COLLATION, DOMAIN, OPERATOR CLASS and FAMILY, LANGUAGE, ACCESS METHOD, CAST, TRANSFORM and CONVERSION, ALTER
-    TYPE, OPERATOR, OPERATOR FAMILY, DOMAIN, COLLATION and TEXT SEARCH, and the type-name, PL/pgSQL expression
-    and PL/pgSQL assignment modes.
-    **That is every nonterminal of M2, M3, M4, M5, M6 and M8 by the milestone map**, and of M7 the DROP
-    statements, roles, databases, tablespaces, ALTER SYSTEM, GRANT, REVOKE, ALTER DEFAULT PRIVILEGES, COMMENT,
-    SECURITY LABEL, extensions, foreign-data wrappers, servers, foreign tables, user mappings, IMPORT FOREIGN
-    SCHEMA, triggers, event triggers, assertions, rules, policies, and RENAME, OWNER TO, SET SCHEMA and DEPENDS
-    ON EXTENSION for the kinds of object the parser has. Those four statements share their beginning with the
-    other ALTER statements of a kind, so they are tails after it (`Parser.AlterTails.cs`). An operand carries
-    what PostgreSQL's `exprLocation` would give for its node, because some checks point there. Where the parser
-    meets grammar it does not implement it says so (`ParseOutcome.Unsupported`).
+    first error, and bison's stack height. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
+    the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
+    area: expressions with the single pass over parentheses, types, SELECT with FROM and its tail, the JSON and
+    XML forms, DML, the utility statements, and the DDL statements (`Parser.CreateTable.cs`,
+    `Parser.AlterTable.cs`, `Parser.CreateFunction.cs`, `Parser.Define.cs`, `Parser.Grant.cs` and others).
+    - Statements that share a beginning are parsed once and told apart after it: CREATE TABLE and CREATE TABLE
+      AS by two tokens behind a parenthesis; the ALTER statements of a kind by the token after the name, with
+      RENAME, OWNER TO, SET SCHEMA and DEPENDS ON EXTENSION as tails (`Parser.AlterTails.cs`).
+    - A CREATE statement knows where it stands (`CreateContext`): as a statement, under EXPLAIN, or as an
+      element of CREATE SCHEMA.
+    - An operand carries what PostgreSQL's `exprLocation` would give for its node, because some checks point
+      there. A type name and some clauses say whether bison completes them without reading on, because a check
+      after them takes its trigger from that.
+    - `ParseOutcome.Unsupported` remains for one case: a check that compares two types written differently, in
+      the forms `TypeIdentity` does not cover (bit, character, time and interval types).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
     implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
     the outcome and first error with the golden record and the stack heights with the grammar oracle's
@@ -85,22 +78,27 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
-  - Measured on 2026-12-22: 177,579 of the corpus's 180,323 records are in the gate and all of them pass. Of
-    the 61,166 records of the plan's M2 gate set, the gate holds 61,132 (`_m2.txt` lists the rest: statements of
-    later milestones that fail inside an expression). Of the 59,439 LR-state probes that aim at a state of the
-    spike, the gate covers 59,169 (`artifacts/parser-spike/_states.txt` lists the others with the rule that
-    keeps each out; `_checks.txt` lists the action errors the gate holds).
-  - Not yet in the spike: the rest of M7 (CREATE SCHEMA, publications and subscriptions), recovery after the
-    first error, and the tree.
+  - **Measured on 2026-12-22: all 180,323 records of the corpus are in the gate and all of them pass**: the
+    outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it, and bison's
+    stack height at every shift. Among them are all 60,985 LR-state probes, all 2,869 records that end in an
+    action's error, the depth-limit sentences and the 20,000 token mutants (`artifacts/parser-spike/` has the
+    reports of the last run).
+  - Not in the spike: recovery after the first error, and the tree. No milestone is done by it: M2 to M8 each
+    need their nodes and their API.
   - **Unverified**: the trigger of the empty rules of the DDL grammar, which decides the token that "memory
     exhausted" names (syntax-tree.md, "M2 spike findings"). Statements nest through SQL function bodies, so it
     can matter for each of them; the depth suite found one wrong trigger.
+  - **Paused** (user, 2026-12-22, while the spike ran: "Pause after M7 is committed." "...and pushed."). The
+    grammar of M7 was the last part; it is committed and pushed. Wait for the user before any further work.
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
-  - Cost without a tree (2026-12-22): lexing with parsing runs at 99 MB/s on the statements the parser
-    implements, lexing alone at 165 MB/s there (short statements; `ParserBenchmarks`).
-  - **To ask the user**: whether the spike has passed; and Claude's proposal to compute `gates.tsv` from every
-    rule bison had begun, not only from the top state (it moves 1,207 records out of M2).
+  - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
+    was measured on 2026-12-22 on the 4.8 MB of the natural corpus the parser had then (the SELECT family), and
+    not again since it has the whole grammar.
+  - **To ask the user**: whether the spike has passed; what comes next in M2 (the tree, recovery, the API
+    review); Claude's proposal to compute `gates.tsv` from every rule bison had begun, not only from the top
+    state (it moves 1,207 records out of M2); and Claude's proposal for a test that takes the trigger of every
+    empty rule from the LALR tables.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -158,7 +156,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
     GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
-- Resume: the last session is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
+- The M2 spike was done on 2026-12-22 in the session `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (the one of M0 steps
+  2 to 5, resumed). It ended with everything committed and pushed; the oracle servers were not used.
+- Resume: the session before that is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
   2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It did M0 step 6
   (2026-12-03) and M1 (2026-12-04), then set up `bugs/`, rewrote the history and dropped the runner, and ended with
   everything committed and pushed and the oracle servers stopped (any oracle command starts them again).

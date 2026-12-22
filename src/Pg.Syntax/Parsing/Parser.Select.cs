@@ -246,7 +246,7 @@ internal sealed partial class Parser
                 ParseCopyStmt();
                 break;
             case SyntaxKind.CreateKeyword:
-                ParseCreateStmt(explain: false);
+                ParseCreateStmt(CreateContext.Statement);
                 break;
             case SyntaxKind.AlterKeyword:
                 ParseAlterStmt();

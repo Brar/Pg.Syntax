@@ -432,7 +432,7 @@ internal sealed partial class Parser
                 ParseRefreshMatViewStmt();
                 break;
             case SyntaxKind.CreateKeyword:
-                ParseCreateStmt(explain: true);
+                ParseCreateStmt(CreateContext.Explain);
                 break;
             default:
                 SyntaxError();

@@ -24,17 +24,18 @@ internal sealed partial class Parser
     /// OptInherit. TABLE is shifted. The token after the name decides the form; after a parenthesis the two tokens
     /// behind it tell a list of column names from a list of table elements (DP-03-01, DP-03-03).
     /// </summary>
-    private void ParseCreateTable(int m, bool explain)
+    private void ParseCreateTable(int m, CreateContext context)
     {
+        bool schema = context == CreateContext.SchemaElement;
         ParseOptIfNotExists();
         int target = LrMark();
         ParseQualifiedName();
-        if (!explain)
+        if (context != CreateContext.Explain)
         {
             switch (_cur)
             {
                 case SyntaxKind.OpenParenToken
-                    when !(ParserKinds.IsColId(Peek()) && PeekSecond() is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken):
+                    when schema || !(ParserKinds.IsColId(Peek()) && PeekSecond() is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken):
                     ParseTableElementsAndInherit();
                     ParseCreateTableTail();
                     LrReduce(m);
@@ -57,6 +58,13 @@ internal sealed partial class Parser
                     ParseCreateTableTail();
                     LrReduce(m);
                     return;
+            }
+
+            if (schema)
+            {
+                // An element of CREATE SCHEMA has no AS form.
+                SyntaxError();
+                return;
             }
         }
 

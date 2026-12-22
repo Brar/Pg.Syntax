@@ -718,18 +718,23 @@ internal sealed partial class Parser
     /// (CHK-14-11, CHK-14-12). Bison reduces a qualified name on any token, so these come before a syntax error at
     /// the token after it.
     /// </summary>
-    private void CheckQualifiedName(DottedName name)
+    private void CheckQualifiedName(DottedName name) => CheckQualifiedNameLater(name, _last, Trigger.Lookahead);
+
+    /// <summary>The same where the check runs later than the name ends.</summary>
+    /// <param name="last">The last token of the name.</param>
+    /// <param name="trigger">Whether bison has read the next token when it runs the check.</param>
+    private void CheckQualifiedNameLater(DottedName name, int last, Trigger trigger)
     {
         if (!name.OnlyNames)
         {
             // check_qualified_name: parser_yyerror("syntax error"), which reads like bison's own.
-            SyntaxError();
+            CheckNear(ParseErrorCode.SyntaxError, trigger);
         }
         else if (name.Names > 3 && !_stopped)
         {
             // The names, joined as NameListToString joins them. They are the tokens between the dots.
             string text = "";
-            for (int token = name.First; token <= _last; token++)
+            for (int token = name.First; token <= last; token++)
             {
                 if (_tokens[token].Kind != SyntaxKind.DotToken && (_tokens[token].Flags & Lexing.TokenFlags.UescapeClause) == 0)
                 {
@@ -737,7 +742,7 @@ internal sealed partial class Parser
                 }
             }
 
-            Report(ParseErrorCode.ImproperQualifiedName, _pos, _tokens[name.First].Start, -1, text);
+            Check(ParseErrorCode.ImproperQualifiedName, trigger, name.First, text);
         }
     }
 }

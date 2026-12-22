@@ -403,6 +403,7 @@ upstream drift on its own any more; `OracleRunner drift` has to be run.
 | Question or event | Answer |
 |---|---|
 | The user, on 2026-12-22: "Let's use up the remaining token budget here so that I can reset it afterwards. This means foreground work only, so that we don't loose anything when the budget ends." | Claude took this as the go-ahead for M2 ("May M2 begin?" had been answered "Next week." on 2026-12-04) and said so before starting. **The message does not name M2: that reading is Claude's (P).** Work is done in the foreground only (no background agents or commands), and each verified part is committed and pushed. |
+| The user, on 2026-12-22, while the spike ran: "Pause after M7 is committed." and "...and pushed." | Claude finished the grammar of M7, which was the last part of gram.y, committed and pushed it, and stopped. |
 
 Choices made in the spike. All of them are Claude's (P) and open to change; the plan says that nothing is frozen
 before the spike passes.
@@ -441,6 +442,17 @@ before the spike passes.
   With the tree this becomes a comparison of nodes.
 - **`LalrSimulator` (GrammarTools) can stop where the lexer failed** and shows its stack, so that the gate can tell
   which rules bison had begun.
+- **The spike went on to the whole grammar.** After M2's grammar Claude added, part by part, the statements of
+  M3 to M8, until every rule of gram.y was listed (2026-12-22). The user had asked to use up the budget with
+  foreground work; that the work was grammar breadth is Claude's choice, because it needs no decision of the
+  user and the procedures stay when nodes are added. No milestone is done by it.
+- **Statements that share a beginning are parsed once**, and the token after the shared part chooses: CREATE TABLE
+  and CREATE TABLE AS; the ALTER statements of a kind, where RENAME, OWNER TO, SET SCHEMA and DEPENDS ON
+  EXTENSION (four statements in gram.y, 112 rules) are tails after the object's name.
+- **A CREATE statement is parsed with its context** (statement, EXPLAIN, element of CREATE SCHEMA), which decides
+  what it can be and where an error lands.
+- **The detail of an error is part of the outcome.** `RenderedDiagnostic` got a `Detail`, and the gate compares it.
+  Only the errors of a publication's object list have one.
 
 Found on the way: **a check's trigger can depend on how the construct before it ended**, not only on the rule
 that holds the check. The checks of a select's tail (insertSelectOptions) and of a PL/pgSQL assignment come after
@@ -463,9 +475,11 @@ these pushes only where its procedures happen to make them; no test covers the c
   (`docs/design/syntax-tree.md`, "M2 spike findings"). It needs `OracleRunner trace` and a new baseline.
 - **What comes next in M2**: the tree (nodes from the generator, token storage, lists), recovery after the first
   error, and the API review. The spike's procedures return operands in place of nodes; building nodes is added
-  to them. Claude went on with grammar instead (the rest of the SELECT family, then INSERT, UPDATE, DELETE and
-  MERGE: the grammar of M3 and M4), because that needs no decision. These milestones are not done by that: their
-  procedures build no tree either.
+  to them. Claude went on with grammar instead, until the parser recognized the whole of gram.y, because that
+  needs no decision. The milestones M3 to M8 are not done by that: their procedures build no tree either.
+- **The triggers of empty rules** (P): a test that takes, for every empty rule the parser pushes, from the LALR
+  tables whether bison had read the next token. The spike guessed it for the DDL grammar; the depth suite found
+  one wrong guess (`docs/design/syntax-tree.md`, "M2 spike findings").
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

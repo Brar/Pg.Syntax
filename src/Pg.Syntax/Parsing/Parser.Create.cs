@@ -9,21 +9,77 @@ namespace Pg.Syntax.Parsing;
 /// </content>
 internal sealed partial class Parser
 {
+    /// <summary>Where a CREATE statement stands, which decides what it can be.</summary>
+    private enum CreateContext : byte
+    {
+        Statement,
+        Explain,
+        SchemaElement,
+    }
+
     /// <summary>
     /// gram.y: OptTemp, OptNoLog, and the statements that begin with CREATE. UNLOGGED belongs to a table or to a
     /// materialized view; LOCAL and GLOBAL need TEMP or TEMPORARY after them. OR REPLACE is part of a view's own
     /// rule, and a nonterminal for the other statements (DP-03-04, DP-04-03, DP-09-14).
     /// </summary>
-    /// <param name="explain">
-    /// Whether the statement stands under EXPLAIN, where only CREATE TABLE AS and CREATE MATERIALIZED VIEW can
-    /// (DP-03-29).
+    /// <param name="context">
+    /// Where the statement stands. Under EXPLAIN only CREATE TABLE AS and CREATE MATERIALIZED VIEW can (DP-03-29);
+    /// as an element of CREATE SCHEMA only tables, indexes, sequences, triggers and views can (DP-01-10, DP-09-25).
     /// </param>
-    private void ParseCreateStmt(bool explain)
+    private void ParseCreateStmt(CreateContext context)
     {
+        bool explain = context == CreateContext.Explain;
+        bool schema = context == CreateContext.SchemaElement;
         int m = LrMark();
         int create = EatToken();
         bool orReplace = false;
-        if (!explain)
+        if (schema)
+        {
+            switch (_cur)
+            {
+                case SyntaxKind.OrKeyword:
+                    if (Peek() != SyntaxKind.ReplaceKeyword)
+                    {
+                        EatToken();
+                        SyntaxError();
+                        return;
+                    }
+
+                    if (PeekSecond() is SyntaxKind.TriggerKeyword or SyntaxKind.ConstraintKeyword)
+                    {
+                        int replace = LrMark();
+                        EatToken();
+                        EatToken();
+                        LrReduce(replace);      // opt_or_replace
+                        ParseCreateTrigStmt(m, create, orReplace: true);
+                        return;
+                    }
+
+                    EatToken();
+                    EatToken();
+                    if (_cur is not (SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.LocalKeyword
+                        or SyntaxKind.GlobalKeyword or SyntaxKind.UnloggedKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword))
+                    {
+                        SyntaxError();
+                        return;
+                    }
+
+                    orReplace = true;
+                    break;
+
+                case SyntaxKind.UniqueKeyword:
+                case SyntaxKind.IndexKeyword:
+                    ParseIndexStmt(m);
+                    return;
+
+                case SyntaxKind.TriggerKeyword:
+                case SyntaxKind.ConstraintKeyword:
+                    LrReduce(LrMark());         // opt_or_replace: EMPTY
+                    ParseCreateTrigStmt(m, create, orReplace: false);
+                    return;
+            }
+        }
+        else if (!explain)
         {
             switch (_cur)
             {
@@ -97,6 +153,18 @@ internal sealed partial class Parser
                     ParseCreatePolicyStmt(m);
                     return;
 
+                case SyntaxKind.PublicationKeyword:
+                    ParseCreatePublicationStmt(m);
+                    return;
+
+                case SyntaxKind.SubscriptionKeyword:
+                    ParseCreateSubscriptionStmt(m);
+                    return;
+
+                case SyntaxKind.SchemaKeyword:
+                    ParseCreateSchemaStmt(m);
+                    return;
+
                 case SyntaxKind.AccessKeyword:
                 case SyntaxKind.CastKeyword:
                 case SyntaxKind.DefaultKeyword:
@@ -147,7 +215,7 @@ internal sealed partial class Parser
 
             case SyntaxKind.UnloggedKeyword:
                 EatToken();
-                materializable = true;
+                materializable = !schema;
                 break;
 
             case SyntaxKind.LocalKeyword:
@@ -173,7 +241,7 @@ internal sealed partial class Parser
                 }
 
             case SyntaxKind.TableKeyword:
-            case SyntaxKind.MaterializedKeyword:
+            case SyntaxKind.MaterializedKeyword when !schema:
             case SyntaxKind.SequenceKeyword:
             case SyntaxKind.ViewKeyword:
             case SyntaxKind.RecursiveKeyword:
@@ -182,17 +250,8 @@ internal sealed partial class Parser
                 break;
 
             default:
-                // The statements of M7 begin with these; no other token follows CREATE.
-                if (!explain && !orReplace
-                    && _cur is SyntaxKind.PublicationKeyword or SyntaxKind.SchemaKeyword or SyntaxKind.SubscriptionKeyword)
-                {
-                    Unsupported("a CREATE statement of a later part");
-                }
-                else
-                {
-                    SyntaxError();
-                }
-
+                // No other token follows CREATE.
+                SyntaxError();
                 return;
         }
 
@@ -210,7 +269,7 @@ internal sealed partial class Parser
         else if (_cur == SyntaxKind.TableKeyword)
         {
             EatToken();
-            ParseCreateTable(m, explain);
+            ParseCreateTable(m, context);
         }
         else if (_cur == SyntaxKind.MaterializedKeyword && materializable)
         {

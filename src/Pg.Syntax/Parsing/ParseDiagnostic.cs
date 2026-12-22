@@ -230,6 +230,30 @@ internal enum ParseErrorCode : byte
 
     /// <summary>CHK-05-01. The argument is the option.</summary>
     UnrecognizedRowSecurityOption,
+
+    /// <summary>CHK-09-03. It has a detail.</summary>
+    PublicationListNoPrefix,
+
+    /// <summary>CHK-09-01. It has a detail.</summary>
+    PublicationAllTablesTwice,
+
+    /// <summary>CHK-09-02. It has a detail.</summary>
+    PublicationAllSequencesTwice,
+
+    /// <summary>CHK-09-04.</summary>
+    PublicationInvalidTableName,
+
+    /// <summary>CHK-09-05.</summary>
+    PublicationWhereForSchema,
+
+    /// <summary>CHK-09-06.</summary>
+    PublicationColumnsForSchema,
+
+    /// <summary>CHK-09-07.</summary>
+    PublicationInvalidSchemaName,
+
+    /// <summary>CHK-01-03, CHK-01-04.</summary>
+    SchemaIfNotExistsElements,
 }
 
 /// <summary>
@@ -320,6 +344,13 @@ internal static class ParseMessages
             ParseErrorCode.OrReplaceConstraintTrigger => ("CREATE OR REPLACE CONSTRAINT TRIGGER is not supported", "0A000", false),
             ParseErrorCode.AssertionNotImplemented => ("CREATE ASSERTION is not yet implemented", "0A000", false),
             ParseErrorCode.UnrecognizedRowSecurityOption => ($"unrecognized row security option \"{diagnostic.Argument}\"", "42601", false),
+            ParseErrorCode.PublicationListNoPrefix or ParseErrorCode.PublicationAllTablesTwice or ParseErrorCode.PublicationAllSequencesTwice =>
+                ("invalid publication object list", "42601", false),
+            ParseErrorCode.PublicationInvalidTableName => ("invalid table name", "42601", false),
+            ParseErrorCode.PublicationWhereForSchema => ("WHERE clause not allowed for schema", "42601", false),
+            ParseErrorCode.PublicationColumnsForSchema => ("column specification not allowed for schema", "42601", false),
+            ParseErrorCode.PublicationInvalidSchemaName => ("invalid schema name", "42601", false),
+            ParseErrorCode.SchemaIfNotExistsElements => ("CREATE SCHEMA IF NOT EXISTS cannot include schema elements", "0A000", false),
             ParseErrorCode.EnumDropValue => ("dropping an enum value is not implemented", "0A000", false),
             ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
             ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
@@ -356,7 +387,15 @@ internal static class ParseMessages
             ParseErrorCode.UnrecognizedRowSecurityOption => "Only PERMISSIVE or RESTRICTIVE policies are supported currently.",
             _ => null,
         };
+        string? detail = diagnostic.Code switch
+        {
+            ParseErrorCode.PublicationListNoPrefix =>
+                "One of TABLE or TABLES IN SCHEMA must be specified before a standalone table or schema name.",
+            ParseErrorCode.PublicationAllTablesTwice => "ALL TABLES can be specified only once.",
+            ParseErrorCode.PublicationAllSequencesTwice => "ALL SEQUENCES can be specified only once.",
+            _ => null,
+        };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
-        return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
+        return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail);
     }
 }

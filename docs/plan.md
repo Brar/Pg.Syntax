@@ -742,6 +742,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
       `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` alone: 63,850 records, among them 16,805 LR-state probes,
       346 vectors of the documents and 792 depth-limit sentences, and all of them pass. No class of probes needed
       tables. The spike went beyond its list: it has the whole grammar of M2 by the milestone map.
+      - **Later on 2026-12-22 the spike parser was extended to the whole of gram.y** (all 3,476 rules), still
+        without a tree. All 180,323 records of the corpus are in its gate and pass, with all 60,985 LR-state
+        probes and all 2,869 records that end in an action's error. No statement needed tables or backtracking.
+        This does not complete M3 to M8: their procedures build no nodes yet.
       - Findings: `docs/design/syntax-tree.md`, "M2 spike findings". Choices: `docs/planning/decisions.md`,
         "M2 spike".
       - Open from it: the gate-set rule counts 1,207 records for M2 that need statements of later milestones.

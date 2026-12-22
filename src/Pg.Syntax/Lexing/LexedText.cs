@@ -225,7 +225,9 @@ internal sealed class LexedText
 /// <summary>A diagnostic as PostgreSQL reports it to a client.</summary>
 /// <param name="Severity"><c>ERROR</c>, <c>NOTICE</c> or, for a warning of this library, <c>WARNING</c>.</param>
 /// <param name="CursorPosition">One-based, in characters; 0 if there is none.</param>
-internal readonly record struct RenderedDiagnostic(string Severity, string SqlState, string Message, string? Hint, int CursorPosition);
+/// <param name="Detail">PostgreSQL's DETAIL line, which only a few errors of the parser have.</param>
+internal readonly record struct RenderedDiagnostic(
+    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail = null);
 
 /// <summary>The texts of the lexer's and the filter's diagnostics (lexer.md §5).</summary>
 internal static class LexMessages

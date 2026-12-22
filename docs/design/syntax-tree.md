@@ -1890,6 +1890,14 @@ The spike (`src/Pg.Syntax/Parsing`; plan: M2, "Spike first") implements ยง3.2, ย
 grouping sets, locking clauses, CALL, the transaction statements and the PL/pgSQL modes; not WITH, INTO, XMLTABLE,
 JSON_TABLE and the other statements. What it found:
 
+- **Extended to the whole grammar (later on 2026-12-22).** The numbers of the next point are those of the first
+  report. The parser was then extended, part by part, to every rule of gram.y (3,476 rules), still without a
+  tree. All 180,323 records of the corpus are in its gate and pass: the outcome, the first error with detail and
+  hint, the notices before it, and the stack height at every shift; among them all 60,985 LR-state probes and
+  all 2,869 records that end in an action's error. No statement needed tables or backtracking; the parser
+  never looks further than two tokens behind the current one. The points below hold for the whole grammar unless they say
+  otherwise.
+
 - **Hand-written procedures match bison.** On all 63,850 corpus records that bison parses with the implemented
   rules alone (`tests/Pg.Syntax.Tests/Parsing/spike-rules.txt`, 1,715 of gram.y's 3,476 rules), the parser accepts
   what PostgreSQL accepts and reports PostgreSQL's first error (message, SQLSTATE, cursor position, hint), and its

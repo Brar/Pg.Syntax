@@ -13,7 +13,8 @@ internal sealed partial class Parser
     /// grant_role_opt_value. Privileges on objects and roles granted to roles begin alike; ON or TO after the
     /// list tells them apart (DP-06-18, DP-07-03, DP-07-04).
     /// </summary>
-    private void ParseGrantStmt()
+    /// <param name="schemaElement">Whether the statement is an element of CREATE SCHEMA, where roles cannot be granted.</param>
+    private void ParseGrantStmt(bool schemaElement = false)
     {
         int m = LrMark();
         EatToken();
@@ -27,7 +28,7 @@ internal sealed partial class Parser
             ParseOptGrantGrantOption();
             ParseOptGrantedBy();
         }
-        else if (list && _cur == SyntaxKind.ToKeyword)
+        else if (list && !schemaElement && _cur == SyntaxKind.ToKeyword)
         {
             EatToken();
             ParseRoleList();

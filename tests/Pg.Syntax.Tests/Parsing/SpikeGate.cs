@@ -441,7 +441,8 @@ internal sealed class SpikeGate
         bool same = record.Outcome == PgoOutcome.Ok
             ? outcome.FirstError is null
             : outcome.FirstError is RenderedDiagnostic e && e.SqlState == record.SqlState && e.CursorPosition == record.Position
-                && record.Message!.Value.Matches(e.Message) && (record.Hint is PgoText hint ? e.Hint is string ourHint && hint.Matches(ourHint) : e.Hint is null);
+                && record.Message!.Value.Matches(e.Message) && (record.Hint is PgoText hint ? e.Hint is string ourHint && hint.Matches(ourHint) : e.Hint is null)
+                && (record.Detail is PgoText theirDetail ? e.Detail is string ourDetail && theirDetail.Matches(ourDetail) : e.Detail is null);
         // The notices and warnings before the outcome, as an ordered list.
         RenderedDiagnostic[] notices = outcome.Notices ?? [];
         bool sameNotices = notices.Length == record.Notices.Count;
