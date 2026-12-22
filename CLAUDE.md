@@ -47,11 +47,14 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
     array). The user accepted this for now (2026-12-04).
-- **M2 has begun with its spike** (2026-12-22; plan: M2, "Spike first"). The user said "Let's use up the remaining
-  token budget here … foreground work only"; that this is the go-ahead for M2 is Claude's reading, not the user's
-  words (`docs/planning/decisions.md`, "M2 spike").
-  - **Foreground work only** (user, 2026-12-22): no background agents, no background commands. Commit and push
-    each verified part, so that nothing is lost when the budget ends.
+- **M2: the spike has passed (user, 2026-12-22); the tree is next, and nothing of it has begun.** The spike was
+  started on 2026-12-22 after the user said "Let's use up the remaining token budget here … foreground work
+  only"; that this was the go-ahead for M2 was Claude's reading at the time (`docs/planning/decisions.md`, "M2
+  spike"). The user has since confirmed the spike and decided what follows (below).
+  - **Foreground work only** (user, 2026-12-22): no background agents, no background commands; commit and push
+    each verified part. The user gave this for the session that used up the token budget before a reset, "so
+    that we don't loose anything when the budget ends". Whether it still holds after the reset has not been
+    said: ask before using background work.
   - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
     first error, and bison's stack height. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
@@ -107,7 +110,49 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
     was measured on 2026-12-22 on the 4.8 MB of the natural corpus the parser had then (the SELECT family), and
     not again since it has the whole grammar.
-  - Not done on 2026-12-22: the oracle tier, and the parser's throughput on the whole corpus.
+  - **What to know when work resumes** (the state at the end of 2026-12-22):
+    - No milestone is done by the spike: M2 to M8 each need their nodes and their API. The parser builds no
+      tree and stops at the first error.
+    - The trigger test and the gate-set rule are decided and not started. `gates.tsv` and the exit rule in the
+      plan still follow the old rule; the plan says so under the exit rule.
+    - The triggers of the DDL grammar's empty rules are unverified until that test exists (`bugs/0013`, local,
+      has the one the depth suite caught; two more were set by reasoning: after ALTER DEFAULT PRIVILEGES and
+      after CREATE SCHEMA ... AUTHORIZATION role).
+    - `RenderedDiagnostic` (`Lexing/LexedText.cs`) got a `Detail` for PostgreSQL's DETAIL line. Only the errors
+      of a publication's object list have one, and the gate compares it.
+    - One "not implemented" case is left (`TypeIdentity`, above); no corpus record reaches it. Two fallbacks in
+      the code can say it too, but nothing reaches them: every function form and every statement start has its
+      procedure.
+    - The oracle tier was not run after the parser work (drift, verify, grammar validate, the lexer fuzz,
+      report). The parser was checked against the recorded corpus only. The tier is due before M2 is reported
+      done, and the gate-set change needs the oracle builds anyway. No oracle server was started.
+    - The parser's throughput is not measured on the whole corpus; the 99 MB/s above is from the SELECT family.
+    - CI was green for every push of 2026-12-22, up to the record of the user's answers.
+  - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
+    - `_cur` is the current token's kind after the lookahead filter: NOT_LA and its like are kinds of their own
+      (`ParserKinds.NotLa`, …) and never names. `Peek()` and `PeekSecond()` look one and two tokens further, and
+      nothing looks further. `EatToken()` shifts and returns the token's index; `Expect(kind)`, `ExpectColId()`
+      and `ExpectColLabel()` report a syntax error at the current token if it does not fit.
+    - After the first error `Stop()` makes every token the end of the input, so procedures simply run on.
+      `_stopped` guards code that reads a token's value (`NameOf`) or decides a check from what was parsed.
+    - Stack height: `int m = LrMark()` where a nonterminal begins, `LrReduce(m)` where bison reduces it. A rule
+      over no tokens pushes: `LrReduce(mark)` with nothing shifted since the mark, or `LrReduce(LrMark())`.
+      Rules of one symbol are not mirrored. An empty rule takes `Trigger.LastShifted` where it is the only
+      action of its state, because bison pushes it without reading on.
+    - The checks of gram.y's actions: `Check(code, trigger, token[, argument])`, `CheckAt(code, trigger,
+      position)`, `CheckNear(code, trigger)` for `parser_yyerror`, `Warn` for warnings. The trigger says whether
+      bison had read the next token when the action ran; a lexer error in that token wins only then. Where it
+      depends on how the construct before ended, the procedure that parsed it returns that ("closed").
+    - A new message is a `ParseErrorCode` with its text, SQLSTATE, hint and detail in `ParseMessages.Render`
+      (`ParseDiagnostic.cs`).
+    - A procedure on a cycle of calls enters `EnterRecursion()` and leaves with `LeaveRecursion()` on every
+      path. `ParserRecursionTests` matches calls by name, so two overloads that call each other look like a
+      cycle: give them different names.
+    - A new rule goes into `spike-rules.txt`: a nonterminal's name for all its rules, `name: symbols` for one,
+      `!name: symbols` to leave one out, `~name` for "its first tokens are known, it is not implemented".
+    - Before writing a rule's procedure, read its decision procedures and checks in the spec
+      (`docs/grammar-spec/chunk-NN.md`, DP and CHK entries) and gram.y's action for the position and the order
+      of its checks. In the DDL work of the spike they needed no correction.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
   by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
@@ -120,7 +165,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     the lexer in `Lexing/` (all internal): `Lexer<TKeywords>` (scan.l by hand, generic over the keyword list),
     `TokenFilter` (parser.c's `base_yylex` as flags on the core tokens), `LiteralDecoder`/`TokenValues` (values,
     generic over a struct sink), `LexedText` (the entry point: text, tokens, diagnostics in PostgreSQL's order,
-    cursor positions) and `LexMessages`. `SyntaxNode`, `SyntaxTree` and `SyntaxToken` are M2.
+    cursor positions) and `LexMessages`. `Parsing/` (internal) is the spike parser: `Parser` in one partial file
+    per area, `ParseOutcome`, and `ParseDiagnostic.cs` with the error codes and their messages. `SyntaxNode`,
+    `SyntaxTree` and `SyntaxToken` are M2.
+  - `tests/Pg.Syntax.Tests/Parsing`: the spike's gate (`spike-rules.txt`, `SpikeGate`, `ParserSpikeTests`),
+    `ParserFirstSetTests` and `ParserRecursionTests`. `ParserProbe` (in `src/Pg.Syntax.Testing/CorpusTexts.cs`)
+    runs the parser for tests and for `ParserBenchmarks`. For the gate, `LalrSimulator` can stop where the lexer
+    failed (`LalrOutcome.Incomplete`) and shows its stack.
   - `src/Pg.Syntax.Testing` (not packed): the shared test utilities. `CanonicalLexerDump` writes the lexer's token
     streams in the oracle's text form. It and `Pg.Syntax.Tests` are the only assemblies that see internals.
   - `src/Pg.Syntax.Generators`: the generator skeleton. `tests/Pg.Syntax.Smoke`: a miniature language on the kernel.
@@ -165,19 +216,32 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
     GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
-- The M2 spike was done on 2026-12-22 in the session `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (the one of M0 steps
-  2 to 5, resumed). It ended with everything committed and pushed; the oracle servers were not used.
-- Resume: the session before that is `2ac28513-b604-4092-a4a9-e512b7b5077e` (`claude --resume
-  2ac28513-b604-4092-a4a9-e512b7b5077e` in this folder; transcripts are kept five years). It did M0 step 6
-  (2026-12-03) and M1 (2026-12-04), then set up `bugs/`, rewrote the history and dropped the runner, and ended with
-  everything committed and pushed and the oracle servers stopped (any oracle command starts them again).
-  - **To pick up**: read "Open after M1" and "2026-12-04, after M1" in `docs/planning/decisions.md`, and
-    `bugs/README.md` (not in git; it also has open points about the public repository that are written nowhere
-    else). M1 is confirmed. M2 awaits the go-ahead; the user said "next week" on 2026-12-04, which is no go-ahead yet.
-  - The session before it (`5b1c8078-…`, steps 2 to 5) is copied to the
-  gitignored `artifacts/session-archive-2026-11-12/`, and this one to `artifacts/session-archive-2026-12-03/` (up
-  to step 6) and `artifacts/session-archive-2026-12-04/` (with M1). The step 2
-  record is in `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
+- **Resume**: the M2 spike was done on 2026-12-22 in the session `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude
+  --resume 5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; it is the session of M0 steps 2 to 5, resumed;
+  transcripts are kept five years). It ended with everything committed and pushed, the user's four answers
+  recorded, and no oracle server running.
+  - **To pick up**: read "2026-12-22, after the spike: the user's answers" and "Open after the spike" in
+    `docs/planning/decisions.md`, "M2 spike findings" in `docs/design/syntax-tree.md`, and `bugs/README.md` (not
+    in git; it also has open points about the public repository that are written nowhere else). Then wait for
+    the user's "Continue". The work that follows, in the order Claude proposes: the trigger test, the gate-set
+    rule, the tree, with its three design questions asked first and one by one.
+  - The session of M0 step 6 and M1 is `2ac28513-b604-4092-a4a9-e512b7b5077e`. It also set up `bugs/`, rewrote
+    the history and dropped the self-hosted runner.
+  - Local copies of the transcripts (gitignored): `artifacts/session-archive-2026-11-12/` (`5b1c8078-…` up to
+    step 5), `artifacts/session-archive-2026-12-03/` and `artifacts/session-archive-2026-12-04/` (`2ac28513-…`),
+    and `artifacts/session-archive-2026-12-22/` (`5b1c8078-…` with the spike). The step 2 record is in
+    `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
+  - `artifacts/session-tools/` (gitignored, on this machine only) keeps the helper scripts of the spike work.
+    They assume Git Bash and this folder's path, and are easy to write again:
+    - `spike.sh`: builds the tests, runs `ParserSpikeTests` and prints how many records are in the gate and what
+      differs, from `artifacts/parser-spike/`.
+    - `commit.sh <message file>`: build without warnings, all tests, the whitespace format of the parser's files
+      with the CR stripped, the format check, then add, commit and push. It adds only `src/Pg.Syntax/Parsing`,
+      `tests/Pg.Syntax.Tests/Parsing`, `tests/Pg.Syntax.GrammarTools`, `CLAUDE.md` and `docs`: stage any other
+      changed file by hand before it.
+    - `rules.py <nonterminals>`: their rules from `gram.output.gz`, with bison's table index.
+    - `todo.py [milestones]`: the nonterminals of the milestone map that `spike-rules.txt` does not list.
+    - `tags.py`: the statement tags of the corpus's accepted records, by count.
 
 ## Build and test
 
@@ -197,6 +261,7 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |
 | The parser benchmark (no tree yet) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*ParserBenchmarks*'` (60 s) |
 | Formatting | `dotnet format --verify-no-changes` |
+| Fix the whitespace of the parser's files | `dotnet format whitespace --include src/Pg.Syntax/Parsing/ tests/Pg.Syntax.Tests/Parsing/`, then strip the CR it writes from those files (`sed -i 's/\r$//'`; `bugs/0009`) |
 | Packages | `dotnet pack -c Release -o artifacts/packages` |
 | Grammar-spec completeness | `python tools/planning/m0_step2.py check` (needs `refs/postgresql`) |
 | Docs rendering lint | `python tools/planning/lint_markdown.py <files>` |
@@ -282,6 +347,10 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 - Shell note: heredocs in the Bash tool collapse `\\` to `\`, though not reliably; write files that contain
   backslashes with the Write tool, and run Python edits that contain them from a script file.
 - A `cd` in a Bash call persists. Stay in the repository root: a later relative path otherwise points elsewhere.
+- A very long Bash command is not run on Windows ("too long to hand to the shell"). Write a long script or source
+  file with the Write tool (not under `/tmp`) and run it with a short command.
+- `dotnet format whitespace` moves the braces of `case X: { … }` blocks. A later text replacement must match the
+  file as it is then: read the passage first.
 - `dotnet run --no-build` of OracleRunner locks its Debug output, so a `dotnet build` during a long oracle run
   fails. Build with `-c Release` to check code meanwhile.
 
