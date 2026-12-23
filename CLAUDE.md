@@ -62,8 +62,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       statement (`_trial`): insert or skip a token, read a reserved word as a name, end the statement. Then it is parsed
       once more with the best ones and `_recovering` set; the rules of `Parser.Recovery.cs` decide only behind an error that
       nothing repairs. `recovery-examples.txt` shows what it makes of faulty texts, and `RecoveryQualityTests` measures it
-      (a ratchet: 95.6 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
-    - **Reviewed on 2026-12-23** by seven agents; what they found and what was done is in syntax-tree.md, "M2 tree findings".
+      (a ratchet: 95.7 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
+      What recovery notes on tokens (flags, `Aux`) must be gone when the statement ends: `Faulty_statements_do_not_change_each_other`.
+    - **Reviewed on 2026-12-23**, the tree by seven agents and the corrections by four more; what they found and what was done
+      is in syntax-tree.md, "M2 tree findings".
       **Open question for the user**: may an unterminated quote end at its line while recovering (decisions.md, "the review
       of the tree and of recovery")?
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),

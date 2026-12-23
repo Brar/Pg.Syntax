@@ -60,8 +60,8 @@ public class RecoveryQualityTests(ITestOutputHelper output)
                 + $"{Share(group, static result => result.HasMoreErrors),6:P1} with a second error, {Share(group, static result => result.IsNextLost),6:P1} without the next statement");
         }
 
-        Assert.True(results.Average(static result => result.Right) > 0.953, "Fewer tokens are in their place than before.");
-        Assert.True(Share(results, static result => result.HasMoreErrors) < 0.037, "More texts have a second error than before.");
+        Assert.True(results.Average(static result => result.Right) > 0.955, "Fewer tokens are in their place than before.");
+        Assert.True(Share(results, static result => result.HasMoreErrors) < 0.032, "More texts have a second error than before.");
 
         // Behind a semicolon the next statement is never lost, and without one hardly ever.
         Assert.DoesNotContain(results, static result => result.IsNextLost && result.Mistake != "cut, no semicolon");

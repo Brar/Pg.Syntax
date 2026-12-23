@@ -121,6 +121,57 @@ public class RecoveryTests
     });
 
     /// <summary>
+    /// What recovery notes on the tokens of a statement ends with it: each of several faulty texts has the trees and the
+    /// errors in a script that it has alone.
+    /// </summary>
+    [Fact]
+    public void Faulty_statements_do_not_change_each_other()
+    {
+        var mutator = new TokenMutator(GrammarData.Grammar.Keywords.Select(static keyword => keyword.Text));
+        string[] texts = [.. s_accepted.Value.Where(static text => text.Length < 400)];
+        var problems = new ConcurrentBag<string>();
+        Parallel.ForEach(Partitioner.Create(0, s_count / 4, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2 && problems.Count < 1000; i++)
+            {
+                var random = new DeterministicRandom((s_seed * 998_244_353UL) + (ulong)i);
+                string[] parts = [.. Enumerable.Range(0, 3).Select(_ => Mutate(random)).Where(static text => !StaysOpen(text)).Select(static text => text + Separator)];
+                SyntaxTree script = SyntaxTree.Parse(string.Concat(parts));
+                SyntaxTree[] alone = [.. parts.Select(static text => SyntaxTree.Parse(text))];
+                string[] expected = [.. alone.SelectMany(Statements)];
+                string[] actual = Statements(script);
+                if (!expected.SequenceEqual(actual))
+                {
+                    problems.Add($"{string.Concat(parts)}\n    alone  {string.Join(" || ", expected)}\n    script {string.Join(" || ", actual)}");
+                }
+                else if (Errors(script) != alone.Sum(Errors))
+                {
+                    problems.Add($"{string.Concat(parts)}\n    The script has {Errors(script)} errors, its parts {alone.Sum(Errors)}.");
+                }
+            }
+        });
+        Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
+
+        // Behind the first error PostgreSQL gives no notices any more.
+        static int Errors(SyntaxTree tree) => tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string Mutate(DeterministicRandom random)
+        {
+            string text = texts[random.Next(texts.Length)];
+            string donor = texts[random.Next(texts.Length)];
+            for (int k = random.Next(3); k >= 0; k--)
+            {
+                text = mutator.Mutate(text, Ranges(text), donor, Ranges(donor), random)?.Text ?? text;
+            }
+
+            return text;
+        }
+    }
+
+    private static List<(int Start, int End)> Ranges(string text) =>
+        [.. LexedText.Lex(text).Tokens.SkipLast(1).Select(static token => (token.Start, token.End))];
+
+    /// <summary>
     /// Scripts of a few statements with mistakes in them: nothing throws, the tree is whole, and the first error is that of
     /// the parse that stops there. <c>PGSYNTAX_FUZZ_SEED</c> and <c>PGSYNTAX_FUZZ_COUNT</c> choose another campaign.
     /// </summary>
@@ -151,9 +202,6 @@ public class RecoveryTests
             }
         });
         Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
-
-        static List<(int Start, int End)> Ranges(string text) =>
-            [.. LexedText.Lex(text).Tokens.SkipLast(1).Select(static token => (token.Start, token.End))];
     }
 
     /// <summary>What an error costs may not grow with what is around it: each of these texts has a million characters.</summary>
@@ -175,6 +223,8 @@ public class RecoveryTests
     [InlineData("words that begin statements", "UPDATE\n", "SELECT 1 1 ", "")]
     [InlineData("a comment before every word", "/* c */ x ", "SELECT ", "")]
     [InlineData("checks that fail", "1::float(0), ", "SELECT ", "1 1")]
+    [InlineData("windows without their parenthesis", "f() OVER PARTITION BY a), ", "SELECT ", "1")]
+    [InlineData("errors that the lexer has reported", "WITH a AS ( \"\" LIMIT ", "", "")]
     [InlineData("queries that are never closed, with errors", "(SELECT 1 WHERE a b OR ", "SELECT 1 GROUP BY ", "")]
     [InlineData("queries that are never closed, in a list", "(SELECT 1 FROM t WHERE a b, ", "SELECT ", "1")]
     [InlineData("queries that are never closed, as operands", "(SELECT 1 FROM t + ", "SELECT ", "1")]
@@ -197,7 +247,7 @@ public class RecoveryTests
         // At most two seconds in a debug build; quadratic work would take minutes.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{name}: {watch.Elapsed.TotalSeconds:F1} s");
         Assert.Null(TreeValidator.Check(tree, text));
-        Assert.True(tree.HasErrors || name == "a comment before every word");
+        Assert.True(tree.HasErrors);
         Assert.InRange(tree.Diagnostics.Length, 1, 1001);
     }
 
@@ -251,6 +301,29 @@ public class RecoveryTests
             }
 
             GC.KeepAlive(space[0]);
+        }
+    }
+
+    /// <summary>
+    /// How much stack the caller has left changes nothing in the result. Here the stack runs out behind a statement for
+    /// which the parentheses were matched again.
+    /// </summary>
+    [Fact]
+    public void A_faulty_script_has_the_same_tree_on_a_small_stack()
+    {
+        foreach (int depth in (int[])[60, 150, 400, 900])
+        {
+            string text = "SELECT 1 2, (a), f(b c d) FROM t WHERE;\nSELECT (a) b c, " + new string('(', depth) + "a";
+            SyntaxTree expected = SyntaxTree.Parse(text);
+            foreach (int stack in (int[])[256, 320, 384, 512, 768])
+            {
+                SyntaxTree? tree = null;
+                var thread = new Thread(() => tree = SyntaxTree.Parse(text), stack * 1024);
+                thread.Start();
+                thread.Join();
+                Assert.Equal(TreeText.Statements(expected), TreeText.Statements(tree!));
+                Assert.Equal(expected.Diagnostics.Length, tree!.Diagnostics.Length);
+            }
         }
     }
 
@@ -330,9 +403,12 @@ public class RecoveryTests
     [InlineData(SqlParseMode.TypeName, "numeric(10 2) x", "syntax error at or near \"2\"", "NumericTypeName[ numeric TypeModifiers[ ( 10 ~CommaToken 2 ) ] ] {x}")]
     [InlineData(SqlParseMode.PlpgsqlExpression, "a b c FROM t", "syntax error at or near \"c\"", "PlpgsqlExpression[ ExpressionTarget[ a b ] ~CommaToken c FromClause[ FROM t ] ]")]
     [InlineData(SqlParseMode.PlpgsqlAssignment1, "x = = 1", "syntax error at or near \"=\"", "PlpgsqlAssignment[ x = {=} 1 ]")]
+    [InlineData(SqlParseMode.PlpgsqlAssignment1, "order.a := a + 1", "syntax error at or near \"order\"", "PlpgsqlAssignment[ order FieldSelection[ . a ] := BinaryExpression[ a + 1 ] ]")]
+    [InlineData(SqlParseMode.PlpgsqlExpression, "desc = 1 AND b", "syntax error at or near \"desc\"", "BinaryExpression[ BinaryExpression[ desc = 1 ] AND b ]")]
+    [InlineData(SqlParseMode.TypeName, "order(3)", "syntax error at or near \"order\"", "GenericTypeName[ order TypeModifiers[ ( 3 ) ] ]")]
     [InlineData(SqlParseMode.PlpgsqlAssignment1, "a := , UNION", "syntax error at or near \",\"", "PlpgsqlAssignment[ a := ] {,} {UNION}")]
     [InlineData(SqlParseMode.PlpgsqlExpression, "= UNION", "syntax error at or near \"=\"", "{=} {UNION}")]
-    [InlineData(SqlParseMode.PlpgsqlExpression, ") UNION SELECT 1", "syntax error at or near \")\"", "{)} {UNION} {SELECT} 1")]
+    [InlineData(SqlParseMode.PlpgsqlExpression, ") UNION SELECT 1", "syntax error at or near \")\"", "{)} {UNION} {SELECT} {1}")]
     [InlineData(SqlParseMode.PlpgsqlAssignment1, "x := 1; y", "syntax error at or near \";\"", "PlpgsqlAssignment[ x := 1 ] {;} {y}")]
     public void The_other_modes_go_on_too(SqlParseMode mode, string text, string error, string expected)
     {

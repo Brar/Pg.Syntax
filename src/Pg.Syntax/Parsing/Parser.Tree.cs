@@ -10,7 +10,7 @@ using Pg.Syntax.Text;
 namespace Pg.Syntax.Parsing;
 
 /// <content>
-/// What the procedures build the tree with (syntax-tree.md §1, §4.4): handles of tokens, missing tokens, and the lists
+/// What the procedures build the tree with (syntax-tree.md §1, §3.6): handles of tokens, missing tokens, and the lists
 /// that grow while their elements are parsed.
 /// </content>
 internal sealed partial class Parser

@@ -465,7 +465,7 @@ internal sealed partial class Parser
             if (dataModificationAllowed && IsDataModification(_cur))
             {
                 // The WITH clause belongs to a data-modifying statement (DP-11-01).
-                ParseDataModificationOnly(m, TokenHandle.None);
+                ParseDataModificationOnly(m);
                 return default;
             }
         }

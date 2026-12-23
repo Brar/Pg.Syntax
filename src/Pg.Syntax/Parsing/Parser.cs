@@ -404,7 +404,11 @@ internal sealed partial class Parser
             return;
         }
 
-        if (!_trial && IsNewError(code, raiseToken))
+        if (_trial)
+        {
+            _failedChecks += code is ParseErrorCode.SyntaxError or ParseErrorCode.MemoryExhausted ? 0 : 1;
+        }
+        else if (IsNewError(code, raiseToken))
         {
             AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument, Math.Max(_last, 0)));
         }

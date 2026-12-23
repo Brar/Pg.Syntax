@@ -6,9 +6,9 @@ namespace Pg.Syntax.Parsing;
 
 /// <content>
 /// Going on after an error (syntax-tree.md §4). Every statement is first parsed as PostgreSQL does, up to its first error.
-/// So no error can come from this file before the first one. A statement that has an error is then parsed once more,
-/// from its beginning, with <see cref="_recovering"/> set: up to the known error it goes the same way, and from there on
-/// the procedures here decide what is missing and what is too much.
+/// So no error can come from this file before the first one. For a statement that has an error, Parser.Repair.cs tries
+/// corrections. Then the statement is parsed for the last time, with these and with <see cref="_recovering"/> set. Behind
+/// the first error that nothing corrects, the known error, the procedures here decide what is missing and what is too much.
 /// </content>
 /// <remarks>
 /// <para>
@@ -33,11 +33,11 @@ internal sealed partial class Parser
 
     private readonly bool _full;                // ErrorRecovery.Full
     private readonly int _maxErrors;
-    private readonly Stack<int> _groups = new();    // while recovering: the open parentheses and brackets; −1 for a missing one
+    private Stack<int> _groups = null!;         // while recovering: the open parentheses and brackets; −1 for a missing one
     private bool _hasMoreErrors;                // more errors than _maxErrors were found
     private bool _tolerant;                     // the procedures running now go on after an action's error
-    private bool _recovering;                   // this is the second parse of a statement
-    private int _firstError = -1;               // in the second parse: the token of the error that the first one has found
+    private bool _recovering;                   // this is the last parse of a faulty statement
+    private int _firstError = -1;               // in the last parse: the token of the error that the strict one has found
     private int _knownError = -1;               // while recovering: the token of the first error that no correction repairs
     private int _lastError = -1;                // the token of the last error, also of one that is not reported
     private int _lastSyntaxError = -1;          // the token of the last syntax error that was reported
@@ -47,7 +47,7 @@ internal sealed partial class Parser
     private Dictionary<int, bool>? _firstOfLine;
     private List<(string What, int Position)>? _undecided;
     private HashSet<int>? _lexErrorPositions;
-    private Dictionary<ParseErrorCode, int>? _reported;     // in the second parse: how many errors of actions the first one has reported
+    private Dictionary<ParseErrorCode, int>? _reported;     // in the last parse: how many errors of actions the strict one has reported
 
     // ---- Errors ----
 
@@ -75,7 +75,7 @@ internal sealed partial class Parser
             return;
         }
 
-        Debug.Assert(!_recovering || NextToken(_pos) >= _knownError, "Up to the known error the second parse goes the way of the first.");
+        Debug.Assert(!_recovering || NextToken(_pos) >= _knownError, "Up to the known error the last parse goes the way of the last attempt.");
         if (IsNewSyntaxError(_pos))
         {
             ReportFoundErrors(int.MaxValue);
@@ -107,17 +107,23 @@ internal sealed partial class Parser
         {
             if (_firstError >= 0)
             {
-                return IsNewSyntaxError(raiseToken);
+                if (!IsNewSyntaxError(raiseToken))
+                {
+                    return false;
+                }
+
+                ReportFoundErrors(int.MaxValue);
+                return true;
             }
 
-            // The first error of a statement. The one before it can have failed at the same token: SELECT a FROM t, and on
-            // the next line DELETE t.
-            bool isKnown = raiseToken == _lastSyntaxError;
-            _lastSyntaxError = raiseToken;
+            // The first error of a statement. The one before it can have failed at the same token, SELECT a FROM t and on the
+            // next line DELETE t, or behind it.
+            bool isKnown = raiseToken <= _lastSyntaxError;
+            _lastSyntaxError = Math.Max(_lastSyntaxError, raiseToken);
             return !isKnown && !(_full && HasLexError(raiseToken));
         }
 
-        // The second parse meets the errors of actions again that the first one has reported, some of them a little later.
+        // The last parse meets the errors of actions again that the strict one has reported, some of them a little later.
         if (_reported is not null && _reported.TryGetValue(code, out int count) && count > 0)
         {
             _reported[code] = count - 1;
@@ -144,7 +150,7 @@ internal sealed partial class Parser
             int token = _foundErrors[_nextFoundError++];
             if (!HasLexError(token))
             {
-                _lastSyntaxError = token;
+                _lastSyntaxError = Math.Max(_lastSyntaxError, token);
                 AddError(new ParseDiagnostic(ParseErrorCode.SyntaxError, Horizon(token), _errors?.Count ?? 0, _tokens[token].Start, token));
             }
         }
@@ -187,7 +193,7 @@ internal sealed partial class Parser
 
     // ---- Statements ----
 
-    /// <summary>Where a statement begins, and what to go back to for its second parse.</summary>
+    /// <summary>Where a statement begins, and what to go back to before it is parsed again.</summary>
     private readonly record struct StatementMark(int Token, int Missing, int Height, int Nodes, int Separators, int Last, int Errors);
 
     private StatementMark MarkStatement() => new(_pos, _tree.MissingCount, _lr, _nodeCount, _separatorCount, _last, _errors?.Count ?? 0);
@@ -278,6 +284,7 @@ internal sealed partial class Parser
         _knownError = -1;
         if (_stackLow)
         {
+            ForgetEdits();          // the next parser sees the same tokens
             return result;
         }
 
@@ -334,18 +341,17 @@ internal sealed partial class Parser
             Resume();
         }
 
-        if (statement is MissingStatementSyntax)
-        {
-            statement = null;
-        }
-
+        Debug.Assert(statement is not MissingStatementSyntax, "A statement without tokens is none.");
         if (endsHere)
         {
             return statement;
         }
 
+        bool hasSyntaxError = reason == ParseErrorCode.SyntaxError;
         int end = FindEndOfStatement(
-            mark.Token, endHere: statement is SelectStatementSyntax && reason == ParseErrorCode.SyntaxError && _pos > mark.Token && IsStatementAt(mark, _pos));
+            mark.Token,
+            endHere: statement is SelectStatementSyntax && hasSyntaxError && _pos > mark.Token && IsStatementAt(mark, _pos),
+            strongStarts: hasSyntaxError);
         if (_pos == end && _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken))
         {
             RecoveryError();        // only the semicolon is missing
@@ -428,43 +434,24 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// Runs procedures that do not go on after an error where others that do have called them: a data modification in a
-    /// WITH clause. After an error the caller goes on behind it.
+    /// Runs procedures that do not go on after a syntax error where others that do have called them: a data modification in
+    /// a WITH clause. After an error the caller goes on behind it. Every check in there is one of an expression, a type or a
+    /// query, whose procedures go on after it.
     /// </summary>
-    /// <param name="open">The handle of the parenthesis around it, or that of no token.</param>
-    private void ParseDataModificationOnly(int m, int open)
+    private void ParseDataModificationOnly(int m)
     {
-        bool tolerant = _tolerant;
         bool recovering = _recovering;
-        _tolerant = false;
-        _recovering = false;
         int end = _visibleEnd;
+        _recovering = false;
         ParseDataModification(m);
-        _tolerant = tolerant;
         _recovering = recovering;
-        if (!(recovering || _trial) || !_stopped || _stackLow || _stopReason == ParseErrorCode.MemoryExhausted)
-        {
-            return;
-        }
-
-        // An error of an action says nothing against the tokens: the rest of the statement belongs to it.
-        if (_stopReason != ParseErrorCode.SyntaxError)
-        {
-            _stopped = false;
-            _visibleEnd = end;
-            _limit = Math.Min(end, _insertAt);
-            MoveTo(FirstFrom(_pos));
-            int close = open > 0 && _tokens[TokenHandle.RawIndex(open)].Aux is >= 0 and int partner ? partner : int.MaxValue;
-            while (_pos < close && _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken) && !IsInserted)
-            {
-                _last = _pos;
-                MoveTo(FirstFrom(_pos + 1));
-            }
-        }
-        else if (recovering)
+        if (recovering && _stopped && !_stackLow && _stopReason != ParseErrorCode.MemoryExhausted)
         {
             _lastError = _pos;
-            Resume();
+            _stopped = false;
+            _visibleEnd = end;      // a correction can have ended the statement
+            _limit = Math.Min(end, _insertAt);
+            MoveTo(FirstFrom(_pos));
         }
     }
 
@@ -476,7 +463,10 @@ internal sealed partial class Parser
     /// </summary>
     /// <param name="first">The statement's first token.</param>
     /// <param name="endHere">Whether the current token ends it too, if it is outside of all that.</param>
-    private int FindEndOfStatement(int first, bool endHere)
+    /// <param name="strongStarts">
+    /// Whether a word behind the current token that only begins statements ends it too (<see cref="IsStrongStart"/>).
+    /// </param>
+    private int FindEndOfStatement(int first, bool endHere, bool strongStarts)
     {
         // psqlscan.l, psqlscan_track_identifier: BEGIN, CASE and END count after CREATE [OR REPLACE] FUNCTION | PROCEDURE.
         int i = first;
@@ -492,11 +482,18 @@ internal sealed partial class Parser
             isRoutine = _tokens[next].Kind is SyntaxKind.FunctionKeyword or SyntaxKind.ProcedureKeyword;
         }
 
+        strongStarts &= !HoldsStatements(_tokens[first].Kind);
+        bool canHoldQuery = _tokens[first].Kind == SyntaxKind.InsertKeyword;
         int begins = 0;
         int firstSemicolon = -1;
         while (i < _end)
         {
             if (i == _pos && endHere && begins == 0)
+            {
+                return i;
+            }
+
+            if (strongStarts && i > _pos && IsStrongStart(i) && !(canHoldQuery && KindOf(i) is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword))
             {
                 return i;
             }
@@ -536,6 +533,13 @@ internal sealed partial class Parser
     }
 
     /// <summary>
+    /// Whether a statement can have another one as its part, so that the first word of one at the start of a line says
+    /// nothing: the body of a function or a rule, the statement that is explained, the actions of MERGE.
+    /// </summary>
+    private static bool HoldsStatements(SyntaxKind first) => first is SyntaxKind.CreateKeyword or SyntaxKind.ExplainKeyword or SyntaxKind.PrepareKeyword
+        or SyntaxKind.CopyKeyword or SyntaxKind.DeclareKeyword or SyntaxKind.MergeKeyword;
+
+    /// <summary>
     /// Whether a statement begins at a token at which nothing else fits: a word that begins one, at the start of a line or
     /// with another word behind it.
     /// </summary>
@@ -573,7 +577,8 @@ internal sealed partial class Parser
                 or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.BetweenKeyword or SyntaxKind.AscKeyword or SyntaxKind.DescKeyword
                 or SyntaxKind.ThenKeyword or SyntaxKind.ElseKeyword or SyntaxKind.WhenKeyword or SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword
                 or SyntaxKind.JoinKeyword or ParserKinds.NotLa or ParserKinds.NullsLa:
-                return first == SyntaxKind.EndKeyword && next == SyntaxKind.AndKeyword;
+                return next == SyntaxKind.AndKeyword
+                    && first is SyntaxKind.EndKeyword or SyntaxKind.CommitKeyword or SyntaxKind.RollbackKeyword or SyntaxKind.AbortKeyword;
             case SyntaxKind.FromKeyword:
                 return first is SyntaxKind.SelectKeyword or SyntaxKind.DeleteKeyword or SyntaxKind.FetchKeyword or SyntaxKind.MoveKeyword;
             case SyntaxKind.IntoKeyword:

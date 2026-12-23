@@ -50,6 +50,19 @@ internal static class RecoveryChecks
             }
         }
 
+        // The syntax errors come in the order of the text, and none of them twice.
+        int last = -1;
+        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "SyntaxError"))
+        {
+            int position = ((SourceLocation)diagnostic.Location).Span.Start;
+            if (position <= last)
+            {
+                return Say($"The syntax error at {position} comes behind the one at {last}.");
+            }
+
+            last = position;
+        }
+
         return null;
     }
 

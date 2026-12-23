@@ -584,11 +584,13 @@ findings". Choices made on that, all of them Claude's (P):
 
 - **Corrections are tried with the parser itself** (syntax-tree.md §4.4) instead of more rules for what to skip and to insert.
   Every attempt is a strict parse of the statement from its beginning, so a faulty statement costs up to about a hundred
-  parses if it is short and about ten if it is very long; accepted text costs nothing.
+  parses if it is short and a handful if it is very long; accepted text costs nothing.
   - The costs of the corrections are set by hand and measured on 30 queries with one mistake each
     (`RecoveryQualityTests`, a ratchet) and on 591 queries of PostgreSQL's regression tests. On 1,181 others, which played no
     part in choosing them, the result is the same.
   - The test vectors TV-019 and TV-020 are changed: `SELEC 1` and `) SELECT 1` are queries now, no `BadStatementSyntax`.
+  - **Forms of other database systems are not corrected** (`[name]`, backticks, `TOP 10`, `WITH (NOLOCK)`). A reviewer had
+    them working. They would put knowledge of other SQL dialects into this parser; open to change.
 - **The node model**: the changes for the API review are listed in syntax-tree.md, "The node model was reviewed".
 - **A diagnostic without a PostgreSQL position gets the location of the last token that was complete** when it was raised.
 - **Open: a quote that is never closed.** It takes the rest of the script with it (lexer.md §5.3), also while an editor is

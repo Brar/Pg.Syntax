@@ -78,7 +78,7 @@ internal sealed partial class Parser
             int missing = _tree.MissingCount;
             int mark = LrMark();
             LrReduce(mark);     // opt_with_clause: EMPTY
-            ParseDataModificationOnly(mark, open);
+            ParseDataModificationOnly(mark);
             statement = UnmodeledOrMissing(first, missing);
         }
         else

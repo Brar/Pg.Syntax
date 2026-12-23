@@ -119,7 +119,10 @@ internal sealed partial class Parser
         bool hasNullability = false;
         int list = LrMark();
         NodeListMark options = BeginNodes();
-        while (_cur is SyntaxKind.IdentifierToken or SyntaxKind.DefaultKeyword or SyntaxKind.NotKeyword or SyntaxKind.NullKeyword or SyntaxKind.PathKeyword)
+
+        // An option is never a name that a correction has inserted.
+        while (_cur is SyntaxKind.IdentifierToken or SyntaxKind.DefaultKeyword or SyntaxKind.NotKeyword or SyntaxKind.NullKeyword or SyntaxKind.PathKeyword
+            && !(_cur == SyntaxKind.IdentifierToken && IsInserted))
         {
             int option = LrMark();
             int token = _pos;

@@ -346,7 +346,15 @@ internal sealed partial class Parser
     }
 
     /// <summary>The value of a name token: what the lexer made of an identifier, or the keyword in lower case.</summary>
-    private string NameOf(int token) => _lexed.FilteredValueOf(token) ?? SyntaxFacts.GetKeywordText(_tokens[token].Kind) ?? "";
+    private string NameOf(int token)
+    {
+        if (_trial)
+        {
+            _attemptsRead += _tokens[token].Length / 8;     // every attempt decodes the name again, and it can be long
+        }
+
+        return _lexed.FilteredValueOf(token) ?? SyntaxFacts.GetKeywordText(_tokens[token].Kind) ?? "";
+    }
 
     /// <summary>gram.y: group_clause (after GROUP BY), group_by_list.</summary>
     private Separated<GroupingElementSyntax> ParseGroupByList()

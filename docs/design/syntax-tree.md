@@ -140,10 +140,11 @@ internal struct TokenData            // one per core_yylex token (lexer.md §9.1
 | `Continued` | lexer | multi-segment string (newline continuation) |
 | `UescapeClause` | filter | the UESCAPE keyword or escape string of a U& token's clause: the parser cursor skips it, and the tree exposes it as `UescapeClauseTrivia` (§1.5) |
 | `Skipped` | parser | recovery skipped it (§1.3) |
+| `ReadAsName` | parser | while a faulty statement is parsed again: a reserved word that a correction reads as an identifier (§4.4) |
 | `AsName` | parser | a keyword eaten in a name slot: `SyntaxToken.Kind` is `IdentifierToken`, `LexicalKind` the keyword (§1.4, §1.11) |
 
 - The other stored lexer bits (`DoubledQuote`, `NeedsDowncase`, `Unterminated`, `IntegerOverflow`, `HasEscapes`, `SawNonAsciiEscape`) serve value decoding. `Quoted`, `EscapeString`, `DollarQuoted`, `NationalPrefix` and `HasUescape` are derived from the kind and the token's first characters, not stored (lexer.md §2).
-- `AsName` is this document's addition to lexer.md's list [design]: it lets positional APIs report the contextual-keyword `Kind` without looking up the parent's slots. It uses one of the four free bits: lexer.md stores ten lexer bits plus `Lookahead` and `Skipped`.
+- `AsName` is this document's addition to lexer.md's list [design]: it lets positional APIs report the contextual-keyword `Kind` without looking up the parent's slots. It used one of the four free bits: lexer.md stores ten lexer bits plus `Lookahead` and `Skipped`.
 
 | `Kind` | `Aux` |
 |---|---|
@@ -176,13 +177,13 @@ Handle 0 means "no token", so `default(SyntaxToken)` never aliases raw token 0 (
 **Missing tokens**
 - They live in a side table and are addressed by `~index`.
 - `Before` is the raw index of the parser's current token when the missing token was created.
-- The table is naturally sorted by `(Before, sequence)`: the parser moves forward, and before it goes back for the second parse of a statement, the missing tokens of the first are removed (§3.5, §4.3).
+- The table is naturally sorted by `(Before, sequence)`: the parser moves forward, and before it goes back to parse a statement again, the missing tokens of the parse before are removed (§3.5, §4.3).
 - A missing token has zero width, no trivia, and position `FullStart(Before)`. That equals the previous present token's `FullSpan.End`, as in Roslyn. `FullStart` is an O(1) lookup in the per-tree position tables (§1.5), never a walk back over skipped runs.
 - Its **diagnostic is never placed on the missing token**. It goes on the offending current token, which is PG's semantics (§4).
 - The adopting node's generated constructor records itself as the token's parent in the table.
 
 **Skipped tokens**
-- The parser sets the `Skipped` flag of the token. There is no other record of it, and no skip log. Procedures never take the flag back. It is cleared in three places: before the second parse of a statement (§4.3), before the large-stack retry (§5.1), and for the tokens of a statement without nodes, which keeps all of them (§4.6).
+- The parser sets the `Skipped` flag of the token. There is no other record of it, and no skip log. Procedures never take the flag back. It is cleared in three places: before a statement is parsed again (§4.3), before the large-stack retry (§5.1), and for the tokens of a statement without nodes, which keeps all of them (§4.6).
 - A skipped token is never referenced by a node. It appears only as trivia: one `SkippedTokensTrivia` item per skipped token, in the **leading** trivia of the next present token (or EOF).
 - Roslyn sometimes attaches skipped tokens as trailing trivia. We always use leading trivia, which keeps trivia lazily computable.
 - `BadStatementSyntax` is different: it *owns* real tokens (§1.9).
@@ -645,15 +646,18 @@ This is a sketch. The generator also reads which language the assembly implement
 ```csharp
 internal sealed partial class Parser                           // the main fields
 {
-    SyntaxTree _tree; TokenData[] _tokens; int _pos, _limit;   // _limit = EOF index, or "virtual EOF" (§5.2)
+    SyntaxTree _tree; TokenData[] _tokens; int _pos;
+    int _visibleEnd;                                           // the EOF index, or a "virtual EOF" (§5.2)
+    int _limit;                                                // that, or the token before which a missing one is inserted (§4.4)
     int _last;                                                 // the token shifted last, for Trigger.LastShifted (§3.8)
-    SyntaxKind _cur;                                           // parser kind at _pos (EOF if _pos >= _limit)
+    SyntaxKind _cur;                                           // parser kind at _pos, or of the token inserted there
     SyntaxNode[] _nodes; int[] _separators;                    // list building (§3.6)
     List<ParseDiagnostic>? _errors, _warnings;                 // in the order of detection (§4.2)
     int _lr = 1;                                               // bison stack emulation (§3.7)
     int _depth; bool _stackLow;                                // RD recursion depth, and that the stack ran low (§5.1)
     bool _stopped; ParseErrorCode _stopReason;                 // every token is the end of the input now (§5.2)
-    bool _recovering; int _knownError; Stack<int> _groups;     // the second parse of a statement (§4.3 to §4.7)
+    bool _trial; List<Edit> _edits;                            // an attempt with corrections is running, and these (§4.4)
+    bool _recovering; int _knownError; Stack<int> _groups;     // the last parse of a faulty statement (§4.3 to §4.7)
 }
 ```
 
@@ -669,7 +673,7 @@ The cursor has the operations of the plan's list (Current, Peek, EatToken, EatTo
 
 ```csharp
 SyntaxKind _cur;                                   // Current
-SyntaxKind Peek(); SyntaxKind PeekSecond();        // parser kind one and two parser tokens ahead (UESCAPE-clause tokens skipped), EOF beyond _limit
+SyntaxKind Peek(); SyntaxKind PeekSecond();        // parser kind one and two parser tokens ahead (UESCAPE-clause and skipped tokens passed over), EOF from _visibleEnd on
 int EatToken();                                    // shifts the current token, also on bison's stack (§3.7); returns its index
 int Eat();                                         // the same; returns its handle
 int EatName();                                     // the same for a name: sets AsName
@@ -683,8 +687,8 @@ int ExpectColId(); int ExpectColLabel();           // name slots
 - Handles are plain `int`. `SyntaxToken` structs exist only on the public API side.
 - `EatToken` skips tokens flagged `UescapeClause` (§1.2), so the U& token and its clause are one parser token.
 - A name is only eaten after a name predicate of §3.3 has accepted the filtered kind, so `_LA` tokens are never names (plan). `EatName` sets the token's `AsName` bit (contextual-keyword model, §1.11).
-- A missing token is not counted on bison's stack.
-- While recovering, `Expect` can skip a few tokens to one of the expected kind (§4.3).
+- A missing token is not counted on bison's stack, but one that a correction inserts is: the grammar sees it (§4.4). `_pos` is then the token of the text before which it stands.
+- While recovering, `Expect` can skip a few tokens to one of the expected kind (§4.5).
 - Error paths are `NoInlining` methods, which keeps the hot methods small.
 
 ### 3.3 Keyword-category predicates
@@ -709,13 +713,13 @@ int ExpectColId(); int ExpectColLabel();           // name slots
 - **Parentheses are parsed in a single pass** with `ParseParen(allow ⊆ {Select, Expr, Row, List, Join})` (plan): a select absorbs as many parentheses as it can, and the decision is made at the first token that is not `(` and after each inner `)`. There is no scan-ahead and no decision that looks *into* nested groups, so no decision recurses over the bracket structure, whose depth YYMAXDEPTH does not bound. `insertSelectOptions` looks through parenthesized selects and keeps PostgreSQL's check order. In the code this is two procedures, `ParseParen` in expressions and `ParseFromParen` in FROM ("M2 spike findings").
 - Bracket partners in `Aux` serve recovery (what a pair of parentheses holds, §4.5, and where a statement ends, §4.6), not grammar decisions; the same filter pass records the bracket depth for the large-stack preselection (§5.1).
 - Expressions use precedence climbing that reproduces Bison's resolution; `b_expr` is a restricted mode (plan: Parser, Expressions; procedures in `docs/grammar-spec`).
-- Left-recursive gram.y lists become loops. Right-recursive rules become recursion; GrammarTools enumerates the right-recursive cycles. RD never recurses without consuming a token. Every step of a loop shifts a token, skips one, or inserts a missing comma, which happens at most once per token (§4.4); there is no separate guard like Roslyn's `IsMakingProgress`.
+- Left-recursive gram.y lists become loops. Right-recursive rules become recursion; GrammarTools enumerates the right-recursive cycles. RD never recurses without consuming a token. Every step of a loop shifts a token, skips one, or inserts a missing comma, which happens at most once per token (§4.5); there is no separate guard like Roslyn's `IsMakingProgress`.
 - The validator shall check the lookahead budget: each `Peek` distance stays within what its decision procedure declares (§1.1 invariant 7; not built yet).
 
 ### 3.5 No reset points
 
 There is **no `ResetPoint` in grammar code** (plan): no procedure speculates or backtracks, because shared prefixes are parsed once and then branched on (§3.4). The parser starts again in two cases, and neither is a decision of a procedure:
-- **The second parse of a statement with an error** (§4.3). `Rewind` goes back to the beginning of the statement. It clears the `Skipped` and `AsName` bits of its tokens, removes its missing tokens, and restores the list stacks (§3.6) and the height of bison's stack. The errors found so far stay.
+- **A statement with an error** (§4.3): for every attempt with a correction, and for the last parse. `Rewind` goes back to the beginning of the statement. It clears the `Skipped` and `AsName` bits of its tokens, removes its missing tokens, and restores the list stacks (§3.6) and the height of bison's stack. The errors found so far stay.
 - **The large-stack retry** (§5.1), which parses the whole text again from a pristine token table.
 
 Within one parse the bits, the missing tokens and the diagnostics only grow. One exception: the nodes of the parts of a statement without nodes of its own are dropped, and their missing tokens and the bits of their tokens with them (`Unmodeled`, `ForgetNames`).
@@ -730,7 +734,7 @@ Every node of the tree is adopted exactly once, by its final parent, so parent w
 ```csharp
 NodeListMark nodes = BeginNodes();
 Add(ParseTargetEl());
-while (EatComma(Element.Target)) { Add(ParseTargetEl()); }     // EatComma adds the separator; while recovering it can be a missing one (§4.4)
+while (EatComma(Element.Target)) { Add(ParseTargetEl()); }     // EatComma adds the separator; while recovering it can be a missing one (§4.5)
 Separated<TargetElementSyntax> targets = TakeSeparated<TargetElementSyntax>(nodes);
 ```
 
@@ -832,7 +836,7 @@ The helpers are reached from several productions. `check_indirection` alone is c
 4. `EnterRecursion` if the method lies on a recursive SCC of the parser's call graph (§5.1).
 5. Node construction.
 6. Checks, with their location, their trigger per alternative or call site, and their RHS gate.
-7. Where it goes on after an error, if it builds nodes: `EatComma` in a list, `SkipToClause` before a clause, `Expect` of the closing token on every path behind an opening one (§4.4, §4.5).
+7. Where it goes on after an error, if it builds nodes: `EatComma` in a list, `SkipToClause` before a clause, `Expect` of the closing token on every path behind an opening one (§4.5).
 8. Unit tests plus oracle sentences.
 
 ---
@@ -890,7 +894,7 @@ Why the statement is parsed again:
 - **The error is known while recovering.** At this token nothing in the grammar fits, so a list need not know what can follow it to be sure that something is wrong.
 - **Every statement has the first error that PostgreSQL reports for it alone.** This is tested against the parse that stops, on all faulty texts of the corpus.
 
-An error of an action (§3.8) does not disturb the grammar: the strict parse records it and goes on, where the procedures are written for that (those that build nodes). A data modification in a WITH clause has no nodes yet. If a check fails in it, it keeps its tokens up to its parenthesis, and the main query is parsed as if nothing had happened.
+An error of an action (§3.8) does not disturb the grammar: the strict parse records it and goes on, where the procedures are written for that (those that build nodes). That holds for a data modification in a WITH clause as well, though it has no nodes yet: all checks in it are those of expressions, types and queries.
 
 ### 4.4 Corrections (`Parser.Repair.cs`)
 
@@ -901,18 +905,21 @@ Most mistakes are small: a token too many, one that is missing, a reserved word 
 - it inserts tokens, which are missing tokens of the tree. An inserted name that turns out to be a whole expression, table or type becomes a `Missing{Category}Syntax`;
 - it reads a reserved word as a name (`FROM order o`, `SELECT id, desc`): the token is an `IdentifierToken` then, as a contextual keyword is;
 - it ends the statement: another one begins here, only its semicolon is missing;
+- one token can take the place of another one: `WHERE a = 1, b = 2`, `CAST(a, int)`. That is a skip and an insertion;
 - it lets two things stand that the grammar refuses although it is clear what they mean: a set operation behind the ORDER BY or LIMIT of a query without parentheses, and `a = b = c`.
 
-**What is tried** (`CollectCandidates`) is at the error, or one or two tokens before it, because PostgreSQL often finds a mistake a little later: in `SELECT c. FROM customers c JOIN …` it takes FROM for the name behind the dot and reports the second `c`. The cost of a correction says how likely the mistake is. It depends on what stands around the error: in a condition a missing AND is likely, in a list a comma; a misspelled clause keyword (`WHER`, `FORM`, `ODER BY`) is nearly free; to pass over a name, a constant or a clause keyword is expensive, because something is lost.
+**What is tried** (`CollectCandidates`) is at the error, or one or two tokens before it, because PostgreSQL often finds a mistake a little later: in `SELECT c. FROM customers c JOIN …` it takes FROM for the name behind the dot and reports the second `c`. The cost of a correction says how likely the mistake is. It depends on what stands around the error: in a condition a missing AND is likely, in a list a comma; a misspelled clause keyword (`WHER`, `FORM`, `ODER BY`) is nearly free; to pass over a name or a constant is expensive, because something is lost. The keyword of a clause in the wrong place is not passed over alone, or what is left of the clause would become a part of the one before it. A construct that has only begun (`LEFT JOIN` or `CASE` before the FROM or WHERE that was there already) gets everything it needs at once: that is the usual state while somebody types into a query.
 
 **What decides** (`FindBestEdit`):
 - A correction with which the statement fits to its end, or for the next 200 tokens, beats one that only gets further. Among those that fit, the cheapest wins.
 - If no cheap one fits, the three that get furthest are tried together with a second one behind them. In `SELECT 1 2 3` two commas are missing, and one alone seems no better than passing over the rest.
-- A correction that helps no more than two tokens further is none. Then the rules of §4.5 decide.
+- A likely correction behind which the next error looks like the same mistake once more counts as nearly fitting: in a list without commas every one of them is missing.
+- A correction with which a check of an action fails that did not fail before is rarely what was meant and counts less.
+- A correction that does not get at least two tokens further, or to the end of the statement, is none. Then the rules of §4.5 decide.
 
-**Bounds.** Every attempt begins at the statement's first token, because the state of a recursive-descent parser is its call stack. What all attempts of a statement may read is bounded by its length (`AttemptBudget`: about a hundred attempts at a short statement, fewer at a long one), and nothing is tried any more when `MaxDiagnostics` errors are found. So recovery stays linear, and one error at the end of a VALUES list of a megabyte costs about ten times what a parse without an error costs.
+**Bounds.** Every attempt begins at the statement's first token, because the state of a recursive-descent parser is its call stack. What all attempts of a statement may read is bounded by its length (`AttemptBudget`: about a hundred attempts at a short statement, four at a very long one), and what all attempts of a text may read by the length of the text. Nothing is tried any more when `MaxDiagnostics` errors are found. So recovery stays linear; one error at the end of a VALUES list of a megabyte costs half a second.
 
-**How good it is** is measured (`RecoveryQualityTests`): 30 queries, one mistake at a time in each, some 11,000 texts. 95.6 % of the tokens that are left stand where they stand in the tree of the right query, 3.4 % of the texts have a second error, and the next statement is never lost behind a semicolon. With the rules of §4.5 alone it was 86.3 % and 9.0 %. On 1,181 queries of PostgreSQL's regression tests, which played no part in choosing the costs, it is 93.2 % against 82.1 %.
+**How good it is** is measured (`RecoveryQualityTests`): 30 queries, one mistake at a time in each, some 11,000 texts. 95.7 % of the tokens that are left stand where they stand in the tree of the right query, 2.9 % of the texts have a second error, and the next statement is never lost behind a semicolon. With the rules of §4.5 alone it was 86.3 % and 9.0 %. On 1,181 queries of PostgreSQL's regression tests, which played no part in choosing the costs, it is 93.2 % against 82.1 %.
 
 ### 4.5 Where no correction helps: lists, groups and clauses
 
@@ -928,7 +935,7 @@ A token that is expected and not there:
 At any other token the list simply ends, and what is around it decides. A missing comma is inserted at most once per token, so every step makes progress.
 
 **Groups and clauses.** There is no stack of terminator sets. Two rules replace it:
-- **A pair of parentheses holds together** (`Aux`, §1.2). If the text closes a group, everything up to there belongs to it: at its end what is left over is skipped, `f(a FROM t), b` keeps `b`. If the text does not close it, the closing token is missing where the group cannot go on, and `(1 + 2 FROM t` keeps its FROM clause. A closing token without a partner fits nothing and is skipped. Corrections can change what belongs together, so the pairs are matched again with them.
+- **A pair of parentheses holds together** (`Aux`, §1.2). If the text closes a group, everything up to there belongs to it: at its end what is left over is skipped, in `a[x y z], b` that keeps `b`. If the text does not close it, the closing token is missing where the group cannot go on, and `(1 + 2 FROM t` keeps its FROM clause. A closing token without a partner fits nothing and is skipped. Corrections can change what belongs together, so the pairs are matched again with them.
 - **A clause keyword begins its clause.** Between the clauses of a query (`SkipToClause`), junk is skipped up to the next keyword of a clause that can still come. If there is none before the query ends, the junk is left to what is around the query.
 
 Both look at each token a bounded number of times: what is searched is then skipped, and the range of a search without a result is remembered.
@@ -937,6 +944,7 @@ Both look at each token a bounded number of times: what is searched is then skip
 
 - **Missing `;`**: a word that begins statements, not inside a pair of parentheses, and with something behind it with which a statement can go on (`comment AS c` is no statement).
   - At the start of a line, a word that hardly anybody uses as a name (SELECT, INSERT, UPDATE, CREATE, …) always begins the next statement. It can also have been taken for a name before the error is found: in `SELECT * FROM t⏎UPDATE u SET a = 1`, UPDATE is the alias of `t`, and PostgreSQL reports `u`.
+    Behind a WITH clause with a comma too many or without its last parenthesis, the word begins the query of that clause. Where the text is skipped up to the end of a statement, such a word ends the skipping, unless the statement can have another one as its part (CREATE, EXPLAIN, MERGE).
   - Any other such word (`show`, `start`, `lock`), or one in the middle of a line, begins one if what follows can be parsed as a statement (§4.4). `… ON CONFLICT (a) UPDATE SET b = 1` stays one statement.
   - `SELECT 1 SELECT 2` is one statement with the alias `SELECT` (TV-018); `SELECT 1 CREATE TABLE t (a int)` recovers as two (TV-064).
 - **Junk at the start of a statement**: if a correction makes a statement of it (`SELEC 1`, `) SELECT 1`), that one; otherwise a `BadStatementSyntax` with all tokens up to the end of the statement.
@@ -1032,7 +1040,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 ### 5.2 Virtual EOF
 
-- `_limit = _pos` makes `Current` return EOF. Every loop already terminates on EOF, so unwinding costs O(depth), allocates nothing, and throws nothing.
+- `_visibleEnd = _limit = _pos` makes `Current` return EOF. Every loop already terminates on EOF, so unwinding costs O(depth), allocates nothing, and throws nothing.
 - It is used for:
   - every syntax error of a strict parse (§4.3); `_limit` is then restored, and the statement is parsed again or its rest is skipped (§4.6);
   - LR overflow, which unwinds to the statement level; `_limit` is then restored, the tokens are skipped up to the end of the statement, `_lr` is re-based (§3.7), and parsing continues;
@@ -2149,6 +2157,17 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   - A clause `UESCAPE` that is not right belongs to its literal now, as §1.5 says.
   - A caller with little stack left does not lose its process any more (the probe of §5.1).
   - A diagnostic for which PostgreSQL has no position has a location: the last token of what it is about.
+- **The corrections were reviewed too** (the night of 2026-12-23): four reviewers, 40 points.
+  - Parentheses that were matched again for a faulty statement kept their new partners behind it, so the statements after it
+    could change. Now every statement of a faulty script has the tree it has alone; `RecoveryTests` compares that on random
+    scripts, and it finds the old mistake.
+  - One rule asked for no budget and was quadratic (416 KB took 171 s).
+  - An attempt that saw the end of its window inside of a parenthesis did not count as fitting, so in long lists a worse
+    correction won.
+  - Many proposals for what to try came from 886 texts written by hand. Those in a construct that has only begun, behind a
+    WITH clause and for a clause in the wrong place mattered most.
+  - **Not taken over**: forms of other database systems (names in brackets or backticks, `TOP 10`, `WITH (NOLOCK)`,
+    `INTERVAL 7 DAY`). They get errors like any other text.
 
 #### API not built yet
 
