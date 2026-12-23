@@ -50,6 +50,9 @@ internal enum TokenFlags : ushort
 
     /// <summary>Lexer: an escape string whose escapes produced a NUL or a byte above 0x7F (scan.l's saw_non_ascii).</summary>
     SawNonAsciiEscape = 1 << 12,
+
+    /// <summary>Parser: while a faulty statement is parsed again, a reserved word that it reads as an identifier.</summary>
+    ReadAsName = 1 << 13,
 }
 
 /// <summary>

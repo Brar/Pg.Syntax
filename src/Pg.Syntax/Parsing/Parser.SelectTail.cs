@@ -173,7 +173,7 @@ internal sealed partial class Parser
             {
                 // LIMIT #,# is parsed and then refused, once the second value is complete.
                 second = ParseAExpr();
-                if (!second.IsMissing)
+                if (comma > 0 && !second.ContainsMissing && value is not { ContainsMissing: true })
                 {
                     Check(ParseErrorCode.LimitCommaSyntax, Trigger.Lookahead, TokenHandle.RawIndex(keyword));
                 }

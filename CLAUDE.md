@@ -56,17 +56,22 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     tree, first part"). `SyntaxTree.Parse` builds nodes for all expressions, types and queries (the grammar of M2 and M3)
     and for the PL/pgSQL modes. `tests/Pg.Syntax.Tests/Syntax/tree-examples.txt` shows what the trees look like.
     - A statement of a later milestone is an `UnmodeledStatementSyntax` with its tokens.
-    - **Recovery** (`Parser.Recovery.cs`; syntax-tree.md §4.3 to §4.8, rewritten; `ParseOptions.Recovery`): a statement is
-      parsed strictly first, as PostgreSQL does. If it has an error and its procedures build nodes, it is parsed once more
-      with `_recovering` set. So nothing in the recovery can change the first error. `recovery-examples.txt` shows what it
-      makes of faulty texts.
+    - **Recovery** (`Parser.Repair.cs`, `Parser.Recovery.cs`; syntax-tree.md §4.3 to §4.8; `ParseOptions.Recovery`): a
+      statement is parsed strictly first, as PostgreSQL does, so nothing in the recovery can change the first error. If it
+      has an error and its procedures build nodes, small corrections are tried at the error, each with a strict parse of the
+      statement (`_trial`): insert or skip a token, read a reserved word as a name, end the statement. Then it is parsed
+      once more with the best ones and `_recovering` set; the rules of `Parser.Recovery.cs` decide only behind an error that
+      nothing repairs. `recovery-examples.txt` shows what it makes of faulty texts, and `RecoveryQualityTests` measures it
+      (a ratchet: 95.6 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
+    - **Reviewed on 2026-12-23** by seven agents; what they found and what was done is in syntax-tree.md, "M2 tree findings".
+      **Open question for the user**: may an unterminated quote end at its line while recovering (decisions.md, "the review
+      of the tree and of recovery")?
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
       `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
     - Cost: 83 MB/s with the tree (146 without), 110 allocated bytes per token. Nothing is tuned.
-    - **Missing for M2**: the rest of the API (token values, diagnostics by node,
-      `IsEquivalentTo`, `FindNode`, structured trivia, line map, cancellation), `CompareTypes` over nodes, and the API
-      review with the user.
+    - **Missing for M2**: the rest of the API, listed member by member in `docs/design/syntax-tree.md`, "API not built yet";
+      most of the stack safety of §5.1 there; `CompareTypes` over nodes; and the API review with the user.
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
     height, and builds the tree. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
@@ -142,6 +147,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       and `ExpectColLabel()` report a syntax error at the current token if it does not fit.
     - After the first error `Stop()` makes every token the end of the input, so procedures simply run on.
       `_stopped` guards code that reads a token's value (`NameOf`) or decides a check from what was parsed.
+    - **A token can be one that a correction inserted.** `_cur` has its kind then, `Eat()` returns the handle of a missing
+      token, and `_pos` is the token of the text before which it stands. So also behind a token that fits, ask for the
+      handle (`> 0`) before reading its value or its position.
     - **In a procedure that builds nodes the parse can also go on behind an error** (`_recovering`), with real tokens. So
       it must not assume anything after a `SyntaxError()` or a failed `Expect`: ask for the handle (`< 0`: missing) before
       reading a token's value, and skip a check whose parts have something missing. A list uses `EatComma(Element.X)`, a

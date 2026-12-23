@@ -1,0 +1,229 @@
+using System.Collections.Concurrent;
+using System.Text;
+using Pg.Syntax.Diagnostics;
+using Pg.Syntax.Lexing;
+using Pg.Syntax.Syntax;
+using Pg.Syntax.Tests.Syntax;
+
+namespace Pg.Syntax.Tests.Parsing;
+
+/// <summary>
+/// How good the recovery is, as a number: every query of <c>recovery-queries.txt</c> gets one mistake at a time, some
+/// eleven thousand in all, and each token that is left of the query should be where it is in the tree of the right one.
+/// </summary>
+/// <remarks>
+/// The limits are a ratchet: they stand a little below what was reached. No recovery can reach 100 %. Without a comma two
+/// columns are one, and what a query is without its first word is a guess.
+/// </remarks>
+public class RecoveryQualityTests(ITestOutputHelper output)
+{
+    private const string Next = "SELECT z FROM nt WHERE z = 1;";
+
+    /// <summary>
+    /// The nodes that a mistake may change around a token without moving it to another place: a missing operator, or a
+    /// parenthesis more or less.
+    /// </summary>
+    private static readonly HashSet<SyntaxKind> s_ignored =
+    [
+        SyntaxKind.BinaryExpression, SyntaxKind.PrefixUnaryExpression, SyntaxKind.ParenthesizedExpression, SyntaxKind.JoinedTable,
+        SyntaxKind.SetOperationQuery, SyntaxKind.QueryWithClauses,
+    ];
+
+    private static readonly string[] s_clauseWords =
+    [
+        "select", "from", "where", "group", "order", "having", "limit", "join", "on", "union", "by", "with", "as", "and", "or", "values", "left", "inner",
+        "case", "when", "then", "else", "end",
+    ];
+
+    /// <summary>A token of a faulty text: what is before it, its own text, and which token of the right query it is, or −1.</summary>
+    private readonly record struct Piece(string Gap, string Text, int Index);
+
+    [Fact]
+    public void One_mistake_leaves_the_rest_of_the_query_where_it_is()
+    {
+        string[] queries =
+        [
+            .. File.ReadLines(RepositoryRoot.Combine("tests", "Pg.Syntax.Tests", "Parsing", "recovery-queries.txt"))
+                .Where(static line => line.Length > 0 && line[0] != '#')
+                .Select(static line => line.Replace("\\n", "\n", StringComparison.Ordinal)),
+        ];
+        Assert.Equal(30, queries.Length);
+        var results = new ConcurrentBag<(string Mistake, double Right, bool HasMoreErrors, bool IsNextLost)>();
+        Parallel.ForEach(queries, query => Measure(query, results));
+
+        var table = results.GroupBy(static result => result.Mistake).OrderBy(static group => group.Key, StringComparer.Ordinal)
+            .Append(results.GroupBy(static _ => "all").Single());
+        foreach (var group in table)
+        {
+            output.WriteLine(
+                $"{group.Key,-20} {group.Count(),6} texts, {group.Average(static result => result.Right),7:P2} of the tokens in their place, "
+                + $"{Share(group, static result => result.HasMoreErrors),6:P1} with a second error, {Share(group, static result => result.IsNextLost),6:P1} without the next statement");
+        }
+
+        Assert.True(results.Average(static result => result.Right) > 0.953, "Fewer tokens are in their place than before.");
+        Assert.True(Share(results, static result => result.HasMoreErrors) < 0.037, "More texts have a second error than before.");
+
+        // Behind a semicolon the next statement is never lost, and without one hardly ever.
+        Assert.DoesNotContain(results, static result => result.IsNextLost && result.Mistake != "cut, no semicolon");
+        Assert.True(Share(results.Where(static result => result.Mistake == "cut, no semicolon"), static result => result.IsNextLost) < 0.03);
+    }
+
+    private static double Share<T>(IEnumerable<T> items, Func<T, bool> predicate) => items.Average(item => predicate(item) ? 1.0 : 0.0);
+
+    private static void Measure(string query, ConcurrentBag<(string, double, bool, bool)> results)
+    {
+        SyntaxTree right = SyntaxTree.Parse(query + ";\n" + Next);
+        Assert.False(right.HasErrors, query);
+        string[] places = [.. Places(right).Select(static token => token.Place)];
+        foreach ((string mistake, List<Piece> pieces, bool semicolon) in Mistakes(Split(query)))
+        {
+            var text = new StringBuilder();
+            var original = new Dictionary<int, int>();
+            foreach (Piece piece in pieces)
+            {
+                text.Append(piece.Gap);
+                if (piece.Index >= 0)
+                {
+                    original.Add(text.Length, piece.Index);
+                }
+
+                text.Append(piece.Text);
+            }
+
+            text.Append(semicolon ? ";\n" : "\n\n");
+            int next = text.Length;
+            SyntaxTree tree = SyntaxTree.Parse(text.Append(Next).ToString());
+            if (!tree.HasErrors)
+            {
+                continue;       // that was no mistake
+            }
+
+            int found = Places(tree).Count(token => original.TryGetValue(token.Start, out int index) && token.Place == places[index]);
+            SyntaxList<RawStatementSyntax> statements = ((StatementListSyntax)tree.Root).Statements;
+            bool isNextLost = statements.Count < 2 || statements[^1].Span.Start != next
+                || TreeText.Of(statements[^1]) != "SelectQuery[ SELECT z FromClause[ FROM nt ] WhereClause[ WHERE BinaryExpression[ z = 1 ] ] ] ;";
+            results.Add((
+                mistake, original.Count == 0 ? 1 : (double)found / original.Count,
+                tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) > 1, isNextLost));
+        }
+    }
+
+    /// <summary>Where each token of a tree stands: the kinds of the nodes around it, and whether it is in the first statement.</summary>
+    private static IEnumerable<(int Start, string Place)> Places(SyntaxTree tree)
+    {
+        SyntaxList<RawStatementSyntax> statements = ((StatementListSyntax)tree.Root).Statements;
+        int second = statements.Count > 1 ? statements[1].Span.Start : int.MaxValue;
+        foreach (SyntaxToken token in tree.GetTokens())
+        {
+            var place = new StringBuilder(token.Span.Start < second ? "1" : "2");
+            for (SyntaxNode? node = token.Parent; node is not null; node = node.Parent)
+            {
+                if (!s_ignored.Contains(node.Kind))
+                {
+                    place.Append(' ').Append(node.Kind);
+                }
+            }
+
+            yield return (token.Span.Start, place.ToString());
+        }
+    }
+
+    private static Piece[] Split(string text)
+    {
+        TokenData[] tokens = LexedText.Lex(text).Tokens;
+        var pieces = new Piece[tokens.Length - 1];
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            int end = i == 0 ? 0 : tokens[i - 1].End;
+            pieces[i] = new Piece(text[end..tokens[i].Start], text.Substring(tokens[i].Start, tokens[i].Length), i);
+        }
+
+        return pieces;
+    }
+
+    /// <summary>The query with every mistake in turn, and whether a semicolon follows it.</summary>
+    private static IEnumerable<(string Mistake, List<Piece> Pieces, bool Semicolon)> Mistakes(Piece[] query)
+    {
+        for (int i = 0; i < query.Length; i++)
+        {
+            string text = query[i].Text;
+            bool isConstant = text[0] is '\'' or (>= '0' and <= '9');
+            bool isWord = char.IsLetter(text[0]) || text[0] == '_';
+            bool isClause = s_clauseWords.Contains(text, StringComparer.OrdinalIgnoreCase);
+            if (query.Length > 1)
+            {
+                yield return ("missing " + (isClause ? "keyword" : isWord ? "word" : isConstant ? "constant" : text is "(" or ")" or "," ? text : "operator"), Without(i, 1), true);
+            }
+
+            yield return ("twice", With(i + 1, " ", text), true);
+            if (i + 1 < query.Length)
+            {
+                List<Piece> swapped = [.. query];
+                (swapped[i], swapped[i + 1]) = (query[i + 1] with { Gap = query[i].Gap }, query[i] with { Gap = " " });
+                yield return ("swapped", swapped, true);
+                yield return ("cut", [.. query[..(i + 1)]], true);
+                yield return ("cut, no semicolon", [.. query[..(i + 1)]], false);
+            }
+
+            if (i + 6 < query.Length)
+            {
+                yield return ("three tokens missing", Without(i + 1, 3), true);
+            }
+
+            if (isClause && text.Length > 2)
+            {
+                yield return ("misspelled", Instead(i, text[^1] != text[^2] ? text[..^2] + text[^1] + text[^2] : text[..1] + text), true);
+            }
+
+            if (isClause && text.Length > 3)
+            {
+                yield return ("misspelled", Instead(i, text[..1] + text[2..]), true);
+            }
+
+            if (isWord && !isClause && i > 0)
+            {
+                foreach (string reserved in (string[])["order", "user", "table", "group"])
+                {
+                    yield return ("reserved word", Instead(i, reserved), true);
+                }
+            }
+
+            if (isWord || isConstant || text == ")")
+            {
+                yield return (") too many", With(i + 1, "", ")"), true);
+                yield return ("( too many", With(i, query[i].Gap, "("), true);
+                yield return (", too many", With(i + 1, "", ","), true);
+                yield return ("word too many", With(i + 1, " ", "foo"), true);
+                yield return ("= too many", With(i + 1, " ", "="), true);
+            }
+        }
+
+        List<Piece> With(int at, string gap, string text)
+        {
+            List<Piece> pieces = [.. query];
+            pieces.Insert(at, new Piece(gap, text, -1));
+            return pieces;
+        }
+
+        List<Piece> Instead(int at, string text)
+        {
+            List<Piece> pieces = [.. query];
+            pieces[at] = new Piece(query[at].Gap, text, -1);
+            return pieces;
+        }
+
+        List<Piece> Without(int at, int count)
+        {
+            List<Piece> pieces = [.. query];
+            pieces.RemoveRange(at, count);
+            if (at > 0 && at < pieces.Count && pieces[at].Gap.Length == 0 && IsPartOfWord(pieces[at - 1].Text[^1]) && IsPartOfWord(pieces[at].Text[0]))
+            {
+                pieces[at] = pieces[at] with { Gap = " " };     // otherwise the two would become one word
+            }
+
+            return pieces;
+        }
+
+        static bool IsPartOfWord(char c) => char.IsLetterOrDigit(c) || c is '_' or '\'' or '$';
+    }
+}

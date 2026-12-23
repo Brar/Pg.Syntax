@@ -93,6 +93,38 @@ public class SyntaxTreeTests
         Assert.Null(TreeValidator.Check(tree, Text));
     }
 
+    /// <summary>
+    /// A clause that is not right belongs to its literal as well, so nothing behind it goes wrong (TV-062). Also a line
+    /// break before it is part of the literal's trivia.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT U&'x'\nUESCAPE '!' b", " \nUESCAPE '!'", null)]
+    [InlineData("SELECT U&'x' UESCAPE 'ab', b", " UESCAPE 'ab'", "invalid Unicode escape character at or near \"'ab'\"")]
+    [InlineData("SELECT U&'x' UESCAPE 5", " UESCAPE", "UESCAPE must be followed by a simple string literal at or near \"5\"")]
+    [InlineData("SELECT U&'x' UESCAPE 'abc", " UESCAPE 'abc", "unterminated quoted string at or near \"'abc\"")]
+    public void A_uescape_clause_belongs_to_its_literal_even_if_it_is_wrong(string text, string trivia, string? error)
+    {
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Assert.Equal(error, tree.FirstError?.Message);
+        SyntaxToken literal = tree.FindToken(7);
+        Assert.Equal("U&'x'", literal.Text);
+        Assert.Equal("x", literal.ValueText);
+        Assert.StartsWith(trivia.Trim(), literal.TrailingTrivia.ToString().Trim(), StringComparison.Ordinal);
+        Assert.Null(TreeValidator.Check(tree, text));
+    }
+
+    /// <summary>PostgreSQL gives no position for some diagnostics. Their location says what they are about.</summary>
+    [Theory]
+    [InlineData("SELECT a, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 10, 66)]
+    [InlineData("SELECT 1, E'\\xff'", 10, 7)]
+    [InlineData("COPY t TO PROGRAM STDOUT", 18, 6)]
+    public void A_diagnostic_without_a_position_has_a_location(string text, int start, int length)
+    {
+        Diagnostic diagnostic = Assert.Single(SyntaxTree.Parse(text).Diagnostics);
+        Assert.Equal(default, diagnostic.PostgresPosition);
+        Assert.Equal(new TextSpan(start, length), Assert.IsType<SourceLocation>(diagnostic.Location).Span);
+    }
+
     [Fact]
     public void Arguments_are_checked()
     {

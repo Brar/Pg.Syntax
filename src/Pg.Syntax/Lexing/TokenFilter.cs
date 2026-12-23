@@ -181,6 +181,16 @@ internal static class TokenFilter
             // UESCAPE: the third token must be a simple string of one byte. PostgreSQL has read it by now.
             horizon = k + 2;
             ref TokenData third = ref tokens[k + 2];
+
+            // The clause is part of the U& token from here on: the parser's cursor passes over it. That is so for a broken one
+            // as well (syntax-tree.md §1.5), only then the escapes are read with a backslash.
+            tokens[k + 1].Flags |= TokenFlags.UescapeClause;
+            token.Aux = escape;
+            if (third.Kind == SyntaxKind.StringLiteralToken)
+            {
+                third.Flags |= TokenFlags.UescapeClause;
+            }
+
             if ((third.Flags & TokenFlags.HasLexError) != 0)
             {
                 return;     // its own error comes first
@@ -213,9 +223,6 @@ internal static class TokenFilter
                 return;
             }
 
-            // The clause is part of the U& token from here on: the parser's cursor skips these two.
-            tokens[k + 1].Flags |= TokenFlags.UescapeClause;
-            third.Flags |= TokenFlags.UescapeClause;
             token.Aux = escape;
         }
 

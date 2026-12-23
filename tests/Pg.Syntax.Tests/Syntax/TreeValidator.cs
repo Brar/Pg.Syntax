@@ -145,10 +145,18 @@ internal static class TreeValidator
         }
 
         position = token.Span.End;
+        // The trivia of a U& token goes on through its UESCAPE clause, whatever line breaks are before that.
+        int clauses = token.TrailingTrivia.Count(static trivia => trivia.Kind == SyntaxKind.UescapeClauseTrivia);
         bool isLineOver = false;
         foreach (SyntaxTrivia trivia in token.TrailingTrivia)
         {
-            if (isLineOver)
+            if (trivia.Kind == SyntaxKind.UescapeClauseTrivia)
+            {
+                clauses--;
+                isLineOver = false;
+            }
+
+            if (isLineOver && clauses == 0)
             {
                 return Say($"The trailing trivia of the {token.Kind} at {token.Span} goes on behind its line.");
             }

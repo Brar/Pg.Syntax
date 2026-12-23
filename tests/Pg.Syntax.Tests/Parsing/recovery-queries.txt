@@ -1,0 +1,31 @@
+# Queries as people write them. RecoveryQualityTests.cs makes one mistake at a time in each of them. \n stands for a line break.
+SELECT c.name, count(*) AS orders, sum(o.total) AS revenue\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nWHERE o.created_at >= '2024-01-01' AND o.status = 'paid'\nGROUP BY c.name\nHAVING sum(o.total) > 1000\nORDER BY revenue DESC\nLIMIT 10
+SELECT u.id, u.email, p.title\nFROM users u\nLEFT JOIN posts p ON p.user_id = u.id AND p.published\nINNER JOIN teams t USING (team_id)\nWHERE u.active IS TRUE\nORDER BY u.id, p.title NULLS LAST
+SELECT a.x, b.y FROM a, b WHERE a.id = b.id AND a.x IN (1, 2, 3) ORDER BY 1, 2
+SELECT DISTINCT d.name FROM departments d CROSS JOIN years y NATURAL JOIN budgets WHERE y.year BETWEEN 2020 AND 2024
+WITH monthly AS (\n  SELECT date_trunc('month', created_at) AS month, sum(amount) AS total\n  FROM payments\n  GROUP BY 1\n), ranked AS (\n  SELECT month, total, rank() OVER (ORDER BY total DESC) AS r\n  FROM monthly\n)\nSELECT month, total FROM ranked WHERE r <= 3 ORDER BY month
+WITH RECURSIVE tree (id, parent_id, depth) AS (\n  SELECT id, parent_id, 0 FROM nodes WHERE parent_id IS NULL\n  UNION ALL\n  SELECT n.id, n.parent_id, t.depth + 1 FROM nodes n JOIN tree t ON n.parent_id = t.id\n)\nSELECT * FROM tree ORDER BY depth
+SELECT id, amount, row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) AS rn,\n  sum(amount) OVER w AS running\nFROM orders\nWINDOW w AS (PARTITION BY customer_id ORDER BY created_at ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)\nORDER BY id
+SELECT lag(price, 1) OVER (ORDER BY day) AS prev, price - lag(price) OVER (ORDER BY day) AS diff FROM quotes
+SELECT name FROM products WHERE price > (SELECT avg(price) FROM products) AND EXISTS (SELECT 1 FROM stock s WHERE s.product_id = products.id)
+SELECT * FROM (SELECT id, name FROM users WHERE age > 18) AS adults WHERE name LIKE 'A%' ORDER BY name
+SELECT id, (SELECT max(ts) FROM events e WHERE e.user_id = u.id) AS last_seen FROM users u WHERE id NOT IN (SELECT user_id FROM banned)
+SELECT u.id, x.total FROM users u, LATERAL (SELECT sum(o.total) AS total FROM orders o WHERE o.user_id = u.id) x WHERE x.total > 5
+SELECT data->>'name' AS name, data #>> '{address,city}' AS city, (data->'tags')::jsonb ? 'vip' AS vip FROM profiles WHERE data @> '{"active": true}'
+SELECT json_build_object('id', id, 'name', name) AS obj, jsonb_agg(item ORDER BY item) FILTER (WHERE item IS NOT NULL) AS items FROM t GROUP BY id, name
+SELECT JSON_VALUE(doc, '$.a' RETURNING int DEFAULT 0 ON EMPTY) AS a, JSON_QUERY(doc, '$.b') AS b FROM docs
+SELECT jt.id, jt.name FROM docs, JSON_TABLE(body, '$[*]' COLUMNS (id int PATH '$.id', name text PATH '$.name')) AS jt WHERE jt.id > 0
+SELECT elem.value FROM t CROSS JOIN LATERAL jsonb_array_elements(t.data) WITH ORDINALITY AS elem(value, ord) WHERE elem.ord < 3
+SELECT id, 'user' AS kind FROM users UNION ALL SELECT id, 'group' FROM groups ORDER BY id LIMIT 5 OFFSET 10
+(SELECT a FROM t1 ORDER BY a LIMIT 1) UNION (SELECT a FROM t2 ORDER BY a LIMIT 1) EXCEPT SELECT a FROM t3
+VALUES (1, 'one'), (2, 'two'), (3, 'three')
+SELECT v.id, v.label FROM (VALUES (1, 'a'), (2, 'b')) AS v (id, label) WHERE v.id = 1
+SELECT id::text, CAST(price AS numeric(10, 2)), '2024-01-01'::date + interval '1 day' AS next, created_at AT TIME ZONE 'UTC' FROM items
+SELECT CASE WHEN score >= 90 THEN 'A' WHEN score >= 80 THEN 'B' ELSE 'C' END AS grade, count(*) FROM results GROUP BY grade ORDER BY grade
+SELECT CASE status WHEN 1 THEN 'new' ELSE 'old' END, coalesce(note, '') || '!' FROM tickets WHERE NOT closed OR closed IS NULL
+SELECT extract(year FROM created_at) AS y, substring(name FROM 1 FOR 3), trim(both ' ' FROM name), position('a' IN name) FROM people
+SELECT (array_agg(x ORDER BY x))[1:3], ARRAY[1, 2, 3], tags[1], ROW(1, 2) FROM t WHERE x = ANY (ARRAY[1, 2]) AND (a, b) = (1, 2)
+SELECT city, dept, sum(salary) FROM emp GROUP BY GROUPING SETS ((city), (dept), ()) HAVING count(*) > 1
+SELECT generate_series(1, 10) AS n, now() - interval '1 hour', current_date, random() * 100
+SELECT id FROM jobs WHERE state = 'queued' ORDER BY priority FOR UPDATE SKIP LOCKED LIMIT 1
+SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY salary) AS median FROM emp TABLESAMPLE BERNOULLI (10) WHERE dept_id = 7 AND name ILIKE '%x%' ESCAPE '!'

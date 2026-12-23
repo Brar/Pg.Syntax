@@ -351,7 +351,7 @@ internal sealed partial class Parser
         // makeColumnRef: with a subscript the column is inside an A_Indirection, which has no location.
         return subscripted ? Unlocated(new ColumnReferenceSyntax(_tree, name, indirection), first) : Column();
 
-        Operand Column() => Primary(new ColumnReferenceSyntax(_tree, name, indirection), first);
+        Operand Column() => Primary(ColumnOrMissing(name, indirection), first);
     }
 
     /// <summary>

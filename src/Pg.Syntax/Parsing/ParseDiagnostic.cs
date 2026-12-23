@@ -265,7 +265,11 @@ internal enum ParseErrorCode : byte
 /// <param name="Position">The UTF-16 offset of the cursor position, or -1 for none.</param>
 /// <param name="NearToken">For the messages that end in "at or near": the token they name.</param>
 /// <param name="Argument">For a message with a part taken from the text: that part.</param>
-internal readonly record struct ParseDiagnostic(ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken, string? Argument = null);
+/// <param name="Token">
+/// The last token of what was complete when this was raised. It is the location where PostgreSQL gives no position.
+/// </param>
+internal readonly record struct ParseDiagnostic(
+    ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken, string? Argument = null, int Token = -1);
 
 /// <summary>The texts of the parser's diagnostics.</summary>
 internal static class ParseMessages
@@ -369,7 +373,13 @@ internal static class ParseMessages
             else
             {
                 // A U& token with a UESCAPE clause runs through the escape string (lexer.md §7.5).
-                int end = (tokens[diagnostic.NearToken + 1].Flags & TokenFlags.UescapeClause) != 0 ? tokens[diagnostic.NearToken + 2].End : token.End;
+                int last = diagnostic.NearToken;
+                while ((tokens[last + 1].Flags & TokenFlags.UescapeClause) != 0)
+                {
+                    last++;
+                }
+
+                int end = tokens[last].End;
                 message = string.Concat(message, " at or near \"", lexed.Text.AsSpan(token.Start, end - token.Start), "\"");
                 if (lexed.HasLoneSurrogate)
                 {
@@ -397,6 +407,6 @@ internal static class ParseMessages
         };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
         return new RenderedDiagnostic(
-            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail, diagnostic.Code.ToString(), diagnostic.Position);
+            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail, diagnostic.Code.ToString(), diagnostic.Position, diagnostic.Token);
     }
 }

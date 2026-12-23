@@ -43,10 +43,13 @@ internal sealed partial class Parser
         {
             int error = _pos;
             _lastError = error;
-            Resume();
             if (_stopReason == ParseErrorCode.SyntaxError)
             {
-                content = ParseAgain(mark, error, static parser => parser.ParseContent());
+                content = ParseAgain(mark, error, static parser => parser.ParseContent(), out _);
+            }
+            else
+            {
+                Resume();
             }
 
             if (_cur != SyntaxKind.EndOfFileToken && !_stackLow)
@@ -146,7 +149,6 @@ internal sealed partial class Parser
     private PlpgsqlExpressionSyntax? ParsePlpgsqlExpr(out Trigger trigger)
     {
         int m = LrMark();
-        int first = _pos;
         int q = LrMark();
         int all = TokenHandle.None;
         DistinctClauseSyntax? distinct = null;
@@ -194,7 +196,8 @@ internal sealed partial class Parser
 
         LrReduce(m);
         QueryTailClauseSyntax[] tailClauses = TakeNodes<QueryTailClauseSyntax>(tail);
-        return _pos == first
+        bool isEmpty = all == TokenHandle.None && distinct is null && targets.Nodes.Length == 0 && clauses == default && order is null && tailClauses.Length == 0;
+        return isEmpty
             ? null
             : new PlpgsqlExpressionSyntax(
                 _tree, all, distinct, targets.Nodes, targets.Separators, clauses.From, clauses.Where, clauses.GroupBy, clauses.Having, clauses.Window,
@@ -260,7 +263,10 @@ internal sealed partial class Parser
 
         int first = _pos;
         int missing = _tree.MissingCount;
+        bool recovering = _recovering;
+        _recovering = false;        // these procedures are not written for it
         ParseStmt();
+        _recovering = recovering;
         return _pos > first ? Unmodeled(first, missing) : null;
     }
 
@@ -459,7 +465,7 @@ internal sealed partial class Parser
             if (dataModificationAllowed && IsDataModification(_cur))
             {
                 // The WITH clause belongs to a data-modifying statement (DP-11-01).
-                ParseDataModificationOnly(m);
+                ParseDataModificationOnly(m, TokenHandle.None);
                 return default;
             }
         }
@@ -486,6 +492,23 @@ internal sealed partial class Parser
     /// <param name="withToken">The WITH token of the clause, or -1.</param>
     private SelectInfo ContinueSelect(int m, int clause, SelectInfo select, WithClauseSyntax? with, int withToken)
     {
+        while (true)
+        {
+            select = ContinueSelectOnce(m, clause, select, with, withToken, out bool isLeftSide);
+            if (!isLeftSide)
+            {
+                return select;
+            }
+        }
+    }
+
+    /// <param name="isLeftSide">
+    /// While a faulty statement is parsed again: a set operation follows behind the ORDER BY or LIMIT, and the select is
+    /// its left side.
+    /// </param>
+    private SelectInfo ContinueSelectOnce(int m, int clause, SelectInfo select, WithClauseSyntax? with, int withToken, out bool isLeftSide)
+    {
+        isLeftSide = false;
         SkipToClause(Clause.SetOperation);
         select = ParseSetOperations(clause, 0, select);
         SkipToClause(Clause.OrderBy);
@@ -533,10 +556,17 @@ internal sealed partial class Parser
             return select;      // select_no_parens: simple_select, or a select in parentheses as it is
         }
 
+        if (_cur is SyntaxKind.UnionKeyword or SyntaxKind.IntersectKeyword or SyntaxKind.ExceptKeyword && IsAllowed())
+        {
+            isLeftSide = true;
+            LrReduce(clause);
+            return new SelectInfo { Query = new QueryWithClausesSyntax(_tree, null, select.Query, order, TakeNodes<QueryTailClauseSyntax>(clauses)) };
+        }
+
         // insertSelectOptions, in its order.
         if (order is not null)
         {
-            if (select.HasSort)
+            if (select.HasSort && !order.Items[0].ContainsMissing)
             {
                 CheckAt(ParseErrorCode.MultipleOrderBy, trigger, sortLocation);
             }

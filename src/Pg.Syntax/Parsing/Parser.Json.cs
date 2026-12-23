@@ -127,7 +127,7 @@ internal sealed partial class Parser
             {
                 int token = _pos;
                 encoding = ExpectColId();
-                if (!_stopped && encoding > 0)
+                if (!_stopped && encoding > 0 && !HasLexError(token))
                 {
                     string name = NameOf(token);
                     if (!name.Equals("utf8", StringComparison.OrdinalIgnoreCase) && !name.Equals("utf16", StringComparison.OrdinalIgnoreCase)

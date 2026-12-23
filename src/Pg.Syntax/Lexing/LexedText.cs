@@ -230,7 +230,7 @@ internal sealed class LexedText
 /// <param name="Id">The name of the message template.</param>
 /// <param name="Position">The UTF-16 offset it points at; -1 if there is none.</param>
 internal readonly record struct RenderedDiagnostic(
-    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail, string Id, int Position);
+    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail, string Id, int Position, int Token = -1);
 
 /// <summary>The texts of the lexer's and the filter's diagnostics (lexer.md §5).</summary>
 internal static class LexMessages
@@ -284,7 +284,7 @@ internal static class LexMessages
 
         string severity = diagnostic.IsNotice ? "NOTICE" : diagnostic.IsLibraryWarning ? "WARNING" : "ERROR";
         return new RenderedDiagnostic(
-            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), null, diagnostic.Code.ToString(), diagnostic.Position);
+            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), null, diagnostic.Code.ToString(), diagnostic.Position, diagnostic.Token);
     }
 
     private static string InvalidByteSequence(long packed)

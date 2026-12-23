@@ -210,13 +210,16 @@ internal sealed partial class Parser
 
             if (level == pending)
             {
-                SyntaxError();
-                if (!_recovering || _stopped)
+                if (!IsAllowed())
                 {
-                    break;
+                    SyntaxError();
+                    if (!_recovering || _stopped)
+                    {
+                        break;
+                    }
                 }
 
-                pending = 0;        // while recovering, a = b = c is (a = b) = c
+                pending = 0;        // in a faulty statement a = b = c is (a = b) = c
                 if (level < minLevel)
                 {
                     break;
@@ -658,6 +661,7 @@ internal sealed partial class Parser
         int overlaps = Eat();
         int r = LrMark();
         int rightFirst = _pos;
+        bool isWhole = true;
         RowExpressionSyntax right;
         if (_cur == SyntaxKind.RowKeyword)
         {
@@ -673,6 +677,7 @@ internal sealed partial class Parser
             if (_cur != SyntaxKind.CommaToken)
             {
                 SyntaxError();
+                isWhole = false;
                 SkipToComma();
             }
 
@@ -701,7 +706,7 @@ internal sealed partial class Parser
         {
             Check(ParseErrorCode.OverlapsLeftParameters, Trigger.LastShifted, left.FirstToken);
         }
-        else if (right.Values.Count != 2 && !right.ContainsMissing)
+        else if (right.Values.Count != 2 && isWhole && !right.ContainsMissing)
         {
             Check(ParseErrorCode.OverlapsRightParameters, Trigger.LastShifted, rightFirst);
         }

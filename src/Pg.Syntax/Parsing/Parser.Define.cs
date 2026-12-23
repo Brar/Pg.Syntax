@@ -196,16 +196,7 @@ internal sealed partial class Parser
             return;
         }
 
-        string text = "";
-        for (int token = name.First; token <= name.Last; token++)
-        {
-            if (_tokens[token].Kind != SyntaxKind.DotToken && (_tokens[token].Flags & Lexing.TokenFlags.UescapeClause) == 0)
-            {
-                text = text.Length == 0 ? NameOf(token) : string.Concat(text, ".", NameOf(token));
-            }
-        }
-
-        Check(ParseErrorCode.ImproperQualifiedName, trigger, name.First, text);
+        Check(ParseErrorCode.ImproperQualifiedName, trigger, name.First, NamesOf(name.First, name.Last));
     }
 
     /// <summary>

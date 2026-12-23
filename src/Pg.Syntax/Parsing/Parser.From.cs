@@ -281,9 +281,11 @@ internal sealed partial class Parser
             int asterisk = EatOptional(SyntaxKind.AsteriskToken);
             LrReduce(m);        // relation_expr
             AliasClauseSyntax? alias = ParseOptAliasClause();
-            table = Relation(name, asterisk, alias, ParseOptTablesample());
+            TableSampleClauseSyntax? sample = ParseOptTablesample();
             LrReduce(m);
-            return table;
+            return name.Name < 0 && !name.HasIndirection && asterisk == TokenHandle.None && alias is null && sample is null
+                ? new MissingTableReferenceSyntax(_tree, name.Name)
+                : Relation(name, asterisk, alias, sample);
         }
 
         if (ParserKinds.IsTypeFunctionName(kind))
@@ -681,7 +683,7 @@ internal sealed partial class Parser
         LrReduce(m);            // func_name
         return ParseFunctionArguments(m, name.Name, name.Indirection, decorations: false);
 
-        ColumnReferenceSyntax Column() => new(_tree, name.Name, name.Indirection);
+        ExpressionSyntax Column() => ColumnOrMissing(name.Name, name.Indirection);
     }
 
     /// <summary>
@@ -730,17 +732,22 @@ internal sealed partial class Parser
         }
         else if (name.Indirection.Length > 2 && !_stopped)
         {
-            // The names, joined as NameListToString joins them. They are the tokens between the dots.
-            string text = "";
-            for (int token = name.First; token <= last; token++)
-            {
-                if (_tokens[token].Kind != SyntaxKind.DotToken && (_tokens[token].Flags & Lexing.TokenFlags.UescapeClause) == 0)
-                {
-                    text = text.Length == 0 ? NameOf(token) : string.Concat(text, ".", NameOf(token));
-                }
-            }
-
-            Check(ParseErrorCode.ImproperQualifiedName, trigger, name.First, text);
+            Check(ParseErrorCode.ImproperQualifiedName, trigger, name.First, NamesOf(name.First, last));
         }
+    }
+
+    /// <summary>The names from one token to another, joined with dots as NameListToString joins them.</summary>
+    private string NamesOf(int first, int last)
+    {
+        var text = new System.Text.StringBuilder();
+        for (int token = first; token <= last; token++)
+        {
+            if (_tokens[token].Kind != SyntaxKind.DotToken && (_tokens[token].Flags & PassedOver) == 0)
+            {
+                text.Append(text.Length == 0 ? "" : ".").Append(NameOf(token));
+            }
+        }
+
+        return text.ToString();
     }
 }

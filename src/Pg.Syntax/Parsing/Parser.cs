@@ -69,7 +69,8 @@ internal sealed partial class Parser
     private readonly TokenData[] _tokens;
     private readonly int _end;                  // the index of the end-of-file token
     private readonly List<LrStep>? _trace;      // for the tests: what bison would have done
-    private int _limit;                         // the first token the grammar does not get to see
+    private int _visibleEnd;                    // the first token the grammar does not get to see
+    private int _limit;                         // that, or the token before which a missing one is inserted (Parser.Repair.cs)
     private int _pos;                           // the current token: the lookahead
     private int _last = -1;                     // the last token shifted
     private SyntaxKind _cur;                    // the parser's kind of the current token
@@ -93,7 +94,7 @@ internal sealed partial class Parser
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
         _trace = trace;
-        _limit = _end;
+        _visibleEnd = _end;
 
         // PostgreSQL raises a lexer error while it reads the token, and the filter reads ahead: the grammar never
         // gets the first token whose reading reaches the error (syntax-tree.md §4.8). With recovery the parser goes on
@@ -106,15 +107,11 @@ internal sealed partial class Parser
                 k++;
             }
 
-            _limit = k;
+            _visibleEnd = k;
         }
 
-        _pos = 0;
-        while ((_tokens[_pos].Flags & TokenFlags.UescapeClause) != 0)
-        {
-            _pos++;
-        }
-
+        _limit = _visibleEnd;
+        _pos = FirstFrom(0);
         _cur = KindAt(_pos);
 
         // In the other modes bison shifts a mode token before the text (plan: "+1 in MODE parses"). It has no index.
@@ -216,17 +213,34 @@ internal sealed partial class Parser
 
     // ---- The cursor (syntax-tree.md §3.2) ----
 
-    private SyntaxKind KindAt(int index)
+    /// <summary>The flags of the tokens that the parser passes over: they are no tokens of the grammar.</summary>
+    private const TokenFlags PassedOver = TokenFlags.UescapeClause | TokenFlags.Skipped;
+
+    /// <summary>The first token from <paramref name="index"/> on that the grammar sees.</summary>
+    private int FirstFrom(int index)
     {
-        if (index >= _limit)
+        while ((_tokens[index].Flags & PassedOver) != 0)
         {
-            return SyntaxKind.EndOfFileToken;
+            index++;
         }
 
+        return index;
+    }
+
+    private SyntaxKind KindAt(int index) => index >= _limit ? KindBehindLimit(index) : KindOf(index);
+
+    /// <summary>The parser's kind of a token, whatever the grammar gets to see.</summary>
+    private SyntaxKind KindOf(int index)
+    {
         ref readonly TokenData token = ref _tokens[index];
         SyntaxKind kind = token.Kind;
-        if ((token.Flags & TokenFlags.Lookahead) != 0)
+        if ((token.Flags & (TokenFlags.Lookahead | TokenFlags.ReadAsName)) != 0)
         {
+            if ((token.Flags & TokenFlags.ReadAsName) != 0)
+            {
+                return SyntaxKind.IdentifierToken;
+            }
+
             return kind switch
             {
                 SyntaxKind.NotKeyword => ParserKinds.NotLa,
@@ -249,55 +263,35 @@ internal sealed partial class Parser
     private SyntaxKind Peek()
     {
         int index = _pos;
-        if (index >= _limit)
-        {
-            return SyntaxKind.EndOfFileToken;
-        }
-
-        do
-        {
-            index++;
-        }
-        while ((_tokens[index].Flags & TokenFlags.UescapeClause) != 0);
-        return KindAt(index);
+        return index >= _limit ? PeekBehindLimit(1) : KindAt(FirstFrom(index + 1));
     }
 
     /// <summary>The kind of the second token after the current one.</summary>
     private SyntaxKind PeekSecond()
     {
         int index = _pos;
-        for (int i = 0; i < 2; i++)
+        if (index < _limit)
         {
-            if (index >= _limit)
+            index = FirstFrom(index + 1);
+            if (index < _limit)
             {
-                return SyntaxKind.EndOfFileToken;
+                return KindAt(FirstFrom(index + 1));
             }
-
-            do
-            {
-                index++;
-            }
-            while ((_tokens[index].Flags & TokenFlags.UescapeClause) != 0);
         }
 
-        return KindAt(index);
+        return PeekBehindLimit(2);
     }
 
     /// <summary>Shifts the current token. Returns its index.</summary>
     private int EatToken()
     {
         int index = _pos;
-        if (index >= _limit)
+        if (index >= _limit && !EndInsertion())
         {
-            return index;       // the end of the input is never shifted here
+            return index;       // the end of the input is never shifted here, and an inserted token has been
         }
 
-        int next = index + 1;
-        while ((_tokens[next].Flags & TokenFlags.UescapeClause) != 0)
-        {
-            next++;
-        }
-
+        int next = FirstFrom(index + 1);
         if (_recovering && _cur is SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken)
         {
             _groups.Push(index);
@@ -410,11 +404,9 @@ internal sealed partial class Parser
             return;
         }
 
-        // The second parse of a statement finds again what the first one has reported.
-        if (raiseToken > _knownError && !(_reported?.Contains((code, position)) ?? false)
-            && !(code == ParseErrorCode.SyntaxError && _full && HasLexError(raiseToken)))
+        if (!_trial && IsNewError(code, raiseToken))
         {
-            AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument));
+            AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument, Math.Max(_last, 0)));
         }
 
         // An action's error does not disturb the grammar: where the procedures are written for it, they go on.
@@ -465,7 +457,7 @@ internal sealed partial class Parser
     private void Warn(ParseErrorCode code, Trigger trigger, int positionToken)
     {
         // Behind an error PostgreSQL says nothing more.
-        if (!_stopped && !_recovering && _errors is null)
+        if (!_stopped && !_recovering && !_trial && _errors is null)
         {
             (_warnings ??= []).Add(new ParseDiagnostic(code, Horizon(trigger == Trigger.Lookahead ? _pos : _last), _warnings.Count, _tokens[positionToken].Start, -1));
         }
@@ -498,7 +490,7 @@ internal sealed partial class Parser
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Unsupported(string what, Trigger trigger = Trigger.Lookahead)
     {
-        if (_stopped)
+        if (_stopped || _trial)
         {
             return;
         }
@@ -521,6 +513,7 @@ internal sealed partial class Parser
     private void Stop()
     {
         _stopped = true;
+        _visibleEnd = _pos;
         _limit = _pos;
         _cur = SyntaxKind.EndOfFileToken;
     }
@@ -529,11 +522,11 @@ internal sealed partial class Parser
 
     /// <summary>
     /// Enters a procedure that can nest. Returns false if the stack is nearly used up: the parse then stops and
-    /// runs again on a thread with a large stack.
+    /// runs again on a thread with a large stack. The first levels fit into what <see cref="Run"/> has found to be there.
     /// </summary>
     private bool EnterRecursion()
     {
-        if (++_depth > 20 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        if (++_depth > 4 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
             _depth--;
             if (!_stopped)

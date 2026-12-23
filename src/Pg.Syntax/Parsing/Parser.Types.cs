@@ -106,7 +106,9 @@ internal sealed partial class Parser
         TypeModifiersSyntax? modifiers = ParseOptTypeModifiers();
         closed = modifiers is not null;
         LrReduce(m);
-        return new GenericTypeNameSyntax(_tree, name, indirection, modifiers);
+        return name < 0 && indirection.Length == 0 && modifiers is null
+            ? new MissingSimpleTypeNameSyntax(_tree, name)
+            : new GenericTypeNameSyntax(_tree, name, indirection, modifiers);
     }
 
     /// <summary>gram.y: opt_type_modifiers. <c>(</c> after a type name is always its modifiers.</summary>

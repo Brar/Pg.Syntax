@@ -37,15 +37,17 @@ internal sealed partial class Parser
     private bool _hasMoreErrors;                // more errors than _maxErrors were found
     private bool _tolerant;                     // the procedures running now go on after an action's error
     private bool _recovering;                   // this is the second parse of a statement
-    private int _knownError = -1;               // while recovering: the token of the error that the first parse has found
+    private int _firstError = -1;               // in the second parse: the token of the error that the first one has found
+    private int _knownError = -1;               // while recovering: the token of the first error that no correction repairs
     private int _lastError = -1;                // the token of the last error, also of one that is not reported
+    private int _lastSyntaxError = -1;          // the token of the last syntax error that was reported
     private int _lastMissingComma = -1;
     private long _searchedForEnds;              // the tokens read in search of the END of function bodies
-    private (int Token, int Rank) _noClause = (-1, 0);
-    private (int Token, bool Result) _lineBreak = (-1, false);
+    private (int From, int To, int Rank, int Group) _noClause = (0, 0, 0, 0);   // where SkipToClause has found nothing
+    private Dictionary<int, bool>? _firstOfLine;
     private List<(string What, int Position)>? _undecided;
     private HashSet<int>? _lexErrorPositions;
-    private HashSet<(ParseErrorCode Code, int Position)>? _reported;     // while recovering: what the first parse has reported
+    private Dictionary<ParseErrorCode, int>? _reported;     // in the second parse: how many errors of actions the first one has reported
 
     // ---- Errors ----
 
@@ -74,11 +76,77 @@ internal sealed partial class Parser
         }
 
         Debug.Assert(!_recovering || NextToken(_pos) >= _knownError, "Up to the known error the second parse goes the way of the first.");
-        bool isNew = _pos > _knownError && (_lastError < 0 || _pos - _lastError >= TokensBetweenErrors);
-        _lastError = _pos;
-        if (isNew && !HasLexError(_pos))
+        if (IsNewSyntaxError(_pos))
         {
+            ReportFoundErrors(int.MaxValue);
             AddError(new ParseDiagnostic(ParseErrorCode.SyntaxError, Horizon(_pos), _errors?.Count ?? 0, _tokens[_pos].Start, _pos));
+        }
+    }
+
+    /// <summary>
+    /// Whether a syntax error that is found while going on says something new: it is not too close to the last one, and the
+    /// lexer has not complained about its token. Notes its place.
+    /// </summary>
+    private bool IsNewSyntaxError(int token)
+    {
+        bool isNew = token > _knownError && token != _lastSyntaxError && (_lastError < 0 || token - _lastError >= TokensBetweenErrors);
+        _lastError = Math.Max(_lastError, token);
+        if (!isNew || HasLexError(token))
+        {
+            return false;
+        }
+
+        _lastSyntaxError = token;
+        return true;
+    }
+
+    /// <summary>Whether an error that a procedure reports is not known yet.</summary>
+    private bool IsNewError(ParseErrorCode code, int raiseToken)
+    {
+        if (code == ParseErrorCode.SyntaxError)
+        {
+            if (_firstError >= 0)
+            {
+                return IsNewSyntaxError(raiseToken);
+            }
+
+            // The first error of a statement. The one before it can have failed at the same token: SELECT a FROM t, and on
+            // the next line DELETE t.
+            bool isKnown = raiseToken == _lastSyntaxError;
+            _lastSyntaxError = raiseToken;
+            return !isKnown && !(_full && HasLexError(raiseToken));
+        }
+
+        // The second parse meets the errors of actions again that the first one has reported, some of them a little later.
+        if (_reported is not null && _reported.TryGetValue(code, out int count) && count > 0)
+        {
+            _reported[code] = count - 1;
+            return false;
+        }
+
+        if (raiseToken <= _firstError)
+        {
+            return false;
+        }
+
+        ReportFoundErrors(Horizon(raiseToken));
+        return true;
+    }
+
+    /// <summary>
+    /// Reports the syntax errors that were found by trying corrections, those up to a place in the text: so the errors
+    /// come in its order.
+    /// </summary>
+    private void ReportFoundErrors(int lastIndex)
+    {
+        while (_firstError >= 0 && _foundErrors is not null && _nextFoundError < _foundErrors.Count && Horizon(_foundErrors[_nextFoundError]) <= lastIndex)
+        {
+            int token = _foundErrors[_nextFoundError++];
+            if (!HasLexError(token))
+            {
+                _lastSyntaxError = token;
+                AddError(new ParseDiagnostic(ParseErrorCode.SyntaxError, Horizon(token), _errors?.Count ?? 0, _tokens[token].Start, token));
+            }
         }
     }
 
@@ -129,7 +197,7 @@ internal sealed partial class Parser
     {
         for (int i = mark.Token; i < _pos; i++)
         {
-            _tokens[i].Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped);
+            _tokens[i].Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
         }
 
         while (_unmodeled is { Count: > 0 } && _unmodeled[^1].First >= mark.Token)
@@ -149,8 +217,9 @@ internal sealed partial class Parser
     private void Resume()
     {
         _stopped = false;
-        _limit = _end;
-        MoveTo(_pos);
+        _visibleEnd = _end;
+        _limit = Math.Min(_end, _insertAt);
+        MoveTo(FirstFrom(_pos));
     }
 
     private void MoveTo(int token)
@@ -161,36 +230,62 @@ internal sealed partial class Parser
 
     /// <summary>
     /// Parses something that stands alone, a statement or the content of a text in another mode, once more after an
-    /// error, now going on behind it.
+    /// error: with corrections where they help, and going on behind the first error that they do not repair.
     /// </summary>
     /// <param name="mark">Where it begins.</param>
     /// <param name="error">The token of the error.</param>
-    private T ParseAgain<T>(StatementMark mark, int error, Func<Parser, T> parse)
+    /// <param name="endsHere">Whether another statement begins at the current token, only without a semicolon before it.</param>
+    private T? ParseAgain<T>(StatementMark mark, int error, Func<Parser, T> parse, out bool endsHere)
+        where T : SyntaxNode?
     {
-        Rewind(mark);
-        _knownError = error;
-        _lastError = error;
-        _lastMissingComma = -1;
-        _noClause = (-1, 0);
-        _groups.Clear();
-        for (int i = mark.Errors; i < (_errors?.Count ?? 0) - 1; i++)
+        endsHere = false;
+        int unrepaired = FindRepairs(mark, error);
+        if (_stackLow)
         {
-            // Errors of actions, which the parse can meet again a little later. The last one is the syntax error.
-            (_reported ??= []).Add((_errors![i].Code, _errors[i].Position));
+            return null;        // the whole parse is done again
+        }
+
+        TakeBackEdits(mark);
+        int end = _edits is [.., { Kind: EditKind.End } last] ? last.At : _end;
+        ApplyEdits(mark.Token, end);
+        if (_edits.Count > 0 && unrepaired < end)
+        {
+            MatchGroupsAgain(mark.Token, unrepaired);
+        }
+
+        _firstError = error;
+        _knownError = unrepaired;
+        _lastError = unrepaired == int.MaxValue ? error : unrepaired;
+        _lastMissingComma = -1;
+        _noClause = (0, 0, 0, 0);
+        _groups.Clear();
+        _reported?.Clear();
+        for (int i = mark.Errors; i < (_errors?.Count ?? 0); i++)
+        {
+            if (_errors![i].Code != ParseErrorCode.SyntaxError)
+            {
+                _reported ??= [];
+                _reported[_errors[i].Code] = _reported.GetValueOrDefault(_errors[i].Code) + 1;
+            }
         }
 
         _recovering = true;
         T result = parse(this);
         _recovering = false;
+        ReportFoundErrors(int.MaxValue);
+        _reported?.Clear();
+        _firstError = -1;
         _knownError = -1;
-        _reported = null;
-        if (_stopped && !_stackLow)
+        if (_stackLow)
         {
-            _lastError = _pos;
-            Resume();
+            return result;
         }
 
-        Debug.Assert(_stackLow || _stopReason == ParseErrorCode.MemoryExhausted || _groups.Count == 0, "A parenthesis was opened and never closed.");
+        Debug.Assert(_stopReason == ParseErrorCode.MemoryExhausted || _groups.Count == 0, "A parenthesis was opened and never closed.");
+        endsHere = _edits is [.., { Kind: EditKind.End }];
+        ForgetEdits();
+        _lastError = _stopped ? _pos : _lastError;
+        Resume();
         return result;
     }
 
@@ -215,14 +310,28 @@ internal sealed partial class Parser
         ParseErrorCode reason = _stopReason;
         int error = _pos;
         _lastError = error;
-        Resume();
-        if (reason == ParseErrorCode.SyntaxError && statement is SelectStatementSyntax)
+        bool endsHere = false;
+        if (reason != ParseErrorCode.MemoryExhausted && (statement is SelectStatementSyntax || (statement is null && reason == ParseErrorCode.SyntaxError)))
         {
-            statement = ParseAgain(mark, error, static parser => parser.ParseToplevelStmt());
+            StatementSyntax? again = ParseAgain(mark, error, static parser => parser.ParseToplevelStmt(), out endsHere);
             if (_stackLow)
             {
                 return statement;
             }
+
+            statement = again;
+        }
+        else if (reason == ParseErrorCode.SyntaxError && FindStatementBehind(mark, error) is >= 0 and int next)
+        {
+            // A statement without nodes: it keeps the tokens before the next one.
+            Resume();
+            Rewind(mark with { Token = next });
+            _last = LastBefore(next);
+            return Unmodeled(mark.Token, mark.Missing);
+        }
+        else
+        {
+            Resume();
         }
 
         if (statement is MissingStatementSyntax)
@@ -230,7 +339,13 @@ internal sealed partial class Parser
             statement = null;
         }
 
-        int end = FindEndOfStatement(mark.Token, endHere: statement is not null && reason == ParseErrorCode.SyntaxError && BeginsStatement(_pos));
+        if (endsHere)
+        {
+            return statement;
+        }
+
+        int end = FindEndOfStatement(
+            mark.Token, endHere: statement is SelectStatementSyntax && reason == ParseErrorCode.SyntaxError && _pos > mark.Token && IsStatementAt(mark, _pos));
         if (_pos == end && _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken))
         {
             RecoveryError();        // only the semicolon is missing
@@ -266,19 +381,87 @@ internal sealed partial class Parser
     }
 
     /// <summary>
+    /// For a statement that is not parsed again: where the next one begins if the semicolon between them is missing, or −1.
+    /// </summary>
+    private int FindStatementBehind(StatementMark mark, int error)
+    {
+        int start = FindStatementStart(mark, error, mark.Token);
+        if (start >= 0)
+        {
+            return start;
+        }
+
+        return IsStatementAt(mark, error) ? error : -1;
+    }
+
+    /// <summary>
+    /// Whether a statement begins at the current token, behind a faulty one: at a word that only begins statements, or if
+    /// what follows can be parsed as one.
+    /// </summary>
+    private bool IsStatementAt(StatementMark mark, int token)
+    {
+        if (IsEndOfStatement(token) || !BeginsStatement(token) || IsInGroup(mark.Token, token))
+        {
+            return false;
+        }
+
+        if (IsStrongStart(token) || _hasMoreErrors)
+        {
+            return true;
+        }
+
+        StatementMark here = MarkStatement();
+        Debug.Assert(here.Token == token, "The parser is at the token.");
+        bool stopped = _stopped;
+        Attempt attempt = Try(here, token, Math.Min(_end, token + AttemptWindow));
+        Rewind(here);
+        _visibleEnd = _end;
+        _limit = Math.Min(_end, _insertAt);
+        _stopped = false;
+        MoveTo(token);
+        if (stopped)
+        {
+            Stop();
+        }
+
+        return attempt.Fits || attempt.Error - token >= 2 * LeastProgress;
+    }
+
+    /// <summary>
     /// Runs procedures that do not go on after an error where others that do have called them: a data modification in a
     /// WITH clause. After an error the caller goes on behind it.
     /// </summary>
-    private void ParseDataModificationOnly(int m)
+    /// <param name="open">The handle of the parenthesis around it, or that of no token.</param>
+    private void ParseDataModificationOnly(int m, int open)
     {
         bool tolerant = _tolerant;
         bool recovering = _recovering;
         _tolerant = false;
         _recovering = false;
+        int end = _visibleEnd;
         ParseDataModification(m);
         _tolerant = tolerant;
         _recovering = recovering;
-        if (recovering && _stopped && !_stackLow && _stopReason != ParseErrorCode.MemoryExhausted)
+        if (!(recovering || _trial) || !_stopped || _stackLow || _stopReason == ParseErrorCode.MemoryExhausted)
+        {
+            return;
+        }
+
+        // An error of an action says nothing against the tokens: the rest of the statement belongs to it.
+        if (_stopReason != ParseErrorCode.SyntaxError)
+        {
+            _stopped = false;
+            _visibleEnd = end;
+            _limit = Math.Min(end, _insertAt);
+            MoveTo(FirstFrom(_pos));
+            int close = open > 0 && _tokens[TokenHandle.RawIndex(open)].Aux is >= 0 and int partner ? partner : int.MaxValue;
+            while (_pos < close && _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken) && !IsInserted)
+            {
+                _last = _pos;
+                MoveTo(FirstFrom(_pos + 1));
+            }
+        }
+        else if (recovering)
         {
             _lastError = _pos;
             Resume();
@@ -319,6 +502,11 @@ internal sealed partial class Parser
             }
 
             SyntaxKind kind = _tokens[i].Kind;
+            if (firstSemicolon >= 0 && ++_searchedForEnds > 4L * _end)
+            {
+                return firstSemicolon;      // a script of bodies without END: do not read all of it for each of them
+            }
+
             if (kind == SyntaxKind.SemicolonToken && i >= _pos)
             {
                 if (begins == 0)
@@ -327,10 +515,6 @@ internal sealed partial class Parser
                 }
 
                 firstSemicolon = firstSemicolon < 0 ? i : firstSemicolon;
-            }
-            else if (firstSemicolon >= 0 && ++_searchedForEnds > 4L * _end)
-            {
-                return firstSemicolon;      // a script of bodies without END: do not read all of it for each of them
             }
 
             if (isRoutine)
@@ -357,7 +541,7 @@ internal sealed partial class Parser
     /// </summary>
     private bool BeginsStatement(int token)
     {
-        SyntaxKind kind = KindAt(token);
+        SyntaxKind kind = KindOf(token);
         if (kind is not (SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.TableKeyword)
             && !OtherStatementStarts.Contains(kind))
         {
@@ -370,19 +554,65 @@ internal sealed partial class Parser
             return false;
         }
 
-        return IsFirstOfLine(token) || ParserKinds.IsColLabel(KindAt(NextToken(token)));
+        int next = NextToken(token);
+        return CanGoOn(kind, next) && (IsFirstOfLine(token) || ParserKinds.IsColLabel(KindOf(next)));
+    }
+
+    /// <summary>
+    /// Whether a statement can go on with a token behind its first word. Many of these words are names of columns as well,
+    /// and what follows a name in a list or in an expression follows no such word.
+    /// </summary>
+    private bool CanGoOn(SyntaxKind first, int token)
+    {
+        SyntaxKind next = KindOf(token);
+        switch (next)
+        {
+            case SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken:
+                return true;
+            case SyntaxKind.AsKeyword or SyntaxKind.AndKeyword or SyntaxKind.OrKeyword or SyntaxKind.IsKeyword or SyntaxKind.InKeyword
+                or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.BetweenKeyword or SyntaxKind.AscKeyword or SyntaxKind.DescKeyword
+                or SyntaxKind.ThenKeyword or SyntaxKind.ElseKeyword or SyntaxKind.WhenKeyword or SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword
+                or SyntaxKind.JoinKeyword or ParserKinds.NotLa or ParserKinds.NullsLa:
+                return first == SyntaxKind.EndKeyword && next == SyntaxKind.AndKeyword;
+            case SyntaxKind.FromKeyword:
+                return first is SyntaxKind.SelectKeyword or SyntaxKind.DeleteKeyword or SyntaxKind.FetchKeyword or SyntaxKind.MoveKeyword;
+            case SyntaxKind.IntoKeyword:
+                return first is SyntaxKind.SelectKeyword or SyntaxKind.InsertKeyword or SyntaxKind.MergeKeyword;
+            case SyntaxKind.OpenParenToken:
+                return first is SyntaxKind.SelectKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.ExplainKeyword or SyntaxKind.AnalyzeKeyword
+                    or SyntaxKind.AnalyseKeyword or SyntaxKind.VacuumKeyword or SyntaxKind.CopyKeyword or SyntaxKind.ReindexKeyword
+                    or SyntaxKind.ClusterKeyword or SyntaxKind.RepackKeyword;
+            case SyntaxKind.StringLiteralToken:
+                return first is SyntaxKind.SelectKeyword or SyntaxKind.DoKeyword or SyntaxKind.LoadKeyword;
+        }
+
+        if (RankOf(next) >= 0)
+        {
+            return first == SyntaxKind.SelectKeyword;
+        }
+
+        if (!IsWord(next))
+        {
+            // SELECT 1, SELECT * and SELECT -a; FETCH 5 and FETCH -5.
+            return first == SyntaxKind.SelectKeyword
+                    ? next is not (SyntaxKind.CommaToken or SyntaxKind.DotToken or SyntaxKind.CloseParenToken or SyntaxKind.CloseBracketToken
+                        or SyntaxKind.EqualsToken or SyntaxKind.ColonColonToken)
+                : first is SyntaxKind.FetchKeyword or SyntaxKind.MoveKeyword && next is SyntaxKind.IntegerLiteralToken or SyntaxKind.MinusToken or SyntaxKind.PlusToken;
+        }
+
+        return first switch
+        {
+            SyntaxKind.EndKeyword => next is SyntaxKind.WorkKeyword or SyntaxKind.TransactionKeyword || IsFirstOfLine(token),
+            SyntaxKind.WithKeyword => next == SyntaxKind.RecursiveKeyword || KindOf(NextToken(token)) is SyntaxKind.AsKeyword or SyntaxKind.OpenParenToken,
+            _ => true,
+        };
     }
 
     /// <summary>
     /// Whether the current token, which could be a name here, is rather the first word of the next statement, and the
-    /// semicolon before it is missing: at the start of a line, with the known error right behind it. PostgreSQL takes the
-    /// UPDATE below for the alias of t and finds the error at u.
-    /// <code>
-    /// SELECT * FROM t
-    /// UPDATE u SET a = 1;
-    /// </code>
+    /// semicolon before it is missing. For what stands before an error <see cref="FindStatementStart"/> has decided that.
     /// </summary>
-    private bool IsNextStatement() => _recovering && NextToken(_pos) == _knownError && IsFirstOfLine(_pos) && BeginsStatement(_pos);
+    private bool IsNextStatement() => _recovering && _pos >= _knownError && IsStrongStart(_pos);
 
     private bool IsFirstOfLine(int token)
     {
@@ -391,32 +621,22 @@ internal sealed partial class Parser
             return true;
         }
 
-        if (_lineBreak.Token != token)
+        // What is between two tokens can be long, and it can be asked for again and again.
+        _firstOfLine ??= [];
+        if (!_firstOfLine.TryGetValue(token, out bool isFirst))
         {
             int end = _tokens[token - 1].End;
-            _lineBreak = (token, _lexed.Text.AsSpan(end, _tokens[token].Start - end).ContainsAny('\r', '\n'));
+            isFirst = _lexed.Text.AsSpan(end, _tokens[token].Start - end).ContainsAny('\r', '\n');
+            _firstOfLine.Add(token, isFirst);
         }
 
-        return _lineBreak.Result;
+        return isFirst;
     }
 
     // ---- Skipping ----
 
     /// <summary>The token behind another one and its UESCAPE clause.</summary>
-    private int NextToken(int token)
-    {
-        if (token >= _end)
-        {
-            return _end;
-        }
-
-        do
-        {
-            token++;
-        }
-        while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0);
-        return token;
-    }
+    private int NextToken(int token) => token >= _end ? _end : FirstFrom(token + 1);
 
     /// <summary>The token behind another one, or behind the whole group that it opens.</summary>
     private int Behind(int token) =>
@@ -464,6 +684,17 @@ internal sealed partial class Parser
     /// <summary>Shifts a token of the kind while recovering: the current one, one a little further on, or a missing one.</summary>
     private int ExpectOrRecover(SyntaxKind kind)
     {
+        if (_cur == kind && _pos < _knownError)
+        {
+            // Everything fits up to the known error. An inserted parenthesis closes its group whatever the text says.
+            if (kind is SyntaxKind.CloseParenToken or SyntaxKind.CloseBracketToken)
+            {
+                _groups.TryPop(out _);
+            }
+
+            return Eat();
+        }
+
         switch (kind)
         {
             case SyntaxKind.CloseParenToken:
@@ -514,7 +745,11 @@ internal sealed partial class Parser
             return Eat();           // it closes nothing else
         }
 
-        RecoveryError();
+        if (top >= 0)
+        {
+            RecoveryError();        // that the opening one is missing was an error already
+        }
+
         return Missing(kind);
     }
 
@@ -734,8 +969,14 @@ internal sealed partial class Parser
     /// <param name="next">The first clause that can come here.</param>
     private void SkipToClause(Clause next)
     {
-        if (!_recovering || _stopped || _pos < _knownError || RankOf(_cur) >= (int)next || EndsQuery(_pos)
-            || (_noClause.Token == _pos && _noClause.Rank <= (int)next))
+        if (!_recovering || _stopped || _pos < _knownError || RankOf(_cur) >= (int)next || EndsQuery(_pos))
+        {
+            return;
+        }
+
+        // A search inside a pair of parentheses ends with it; the others see the same.
+        int group = _groups.TryPeek(out int open) && open >= 0 && _tokens[open].Aux >= 0 ? open : -1;
+        if (_noClause.From <= _pos && _pos < _noClause.To && _noClause.Rank <= (int)next && _noClause.Group == group)
         {
             return;
         }
@@ -753,7 +994,7 @@ internal sealed partial class Parser
         }
         while (!EndsQuery(token));
 
-        _noClause = (_pos, (int)next);
+        _noClause = (_pos, token, (int)next, group);
     }
 
     /// <summary>Whether a token can stand behind a query: it ends the text, the statement or the group, or begins something else.</summary>

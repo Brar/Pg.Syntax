@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Infrastructure;
 using Pg.Syntax.Lexing;
@@ -30,14 +31,22 @@ internal sealed partial class Parser
     private static Parser Run(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root)
     {
         var parser = new Parser(lexed, mode, options, trace);
-        RootSyntax result = parser.ParseToplevel();
+        RootSyntax result = null!;
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            LargeStack.Run(() => result = parser.ParseToplevel());
+            root = result;
+            return parser;
+        }
+
+        result = parser.ParseToplevel();
         if (parser._stackLow)
         {
             // The caller's stack is too small for this nesting: once more from the start, on a thread with a large one.
             trace?.Clear();
             foreach (ref TokenData token in lexed.Tokens.AsSpan())
             {
-                token.Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped);
+                token.Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
 
             parser = new Parser(lexed, mode, options, trace);
@@ -54,12 +63,17 @@ internal sealed partial class Parser
     private int Eat()
     {
         Debug.Assert(_cur != SyntaxKind.EndOfFileToken, "The end of the input is no token to shift.");
-        return TokenHandle.FromRaw(EatToken());
+        return _pos >= _limit && IsInserted ? EatInserted() : TokenHandle.FromRaw(EatToken());
     }
 
     /// <summary>Shifts the current token as a name: also a keyword is an identifier there. Returns its handle.</summary>
     private int EatName()
     {
+        if (_pos >= _limit && IsInserted)
+        {
+            return EatInsertedName();
+        }
+
         _tokens[_pos].Flags |= TokenFlags.AsName;
         return Eat();
     }
@@ -83,7 +97,13 @@ internal sealed partial class Parser
     /// After an error that an action raised: a token that was shifted and that no node can have. It becomes trivia of the
     /// next one.
     /// </summary>
-    private void SkipToken(int handle) => _tokens[TokenHandle.RawIndex(handle)].Flags |= TokenFlags.Skipped;
+    private void SkipToken(int handle)
+    {
+        if (handle > 0)
+        {
+            _tokens[TokenHandle.RawIndex(handle)].Flags |= TokenFlags.Skipped;
+        }
+    }
 
     /// <summary>The handle of a token that the grammar requires here and that is not there.</summary>
     private int Missing(SyntaxKind kind) => _tree.AddMissing(kind, _pos);
@@ -105,6 +125,10 @@ internal sealed partial class Parser
     private int MissingPlaceholder() => Missing(SyntaxKind.IdentifierToken);
 
     private MissingExpressionSyntax MissingExpression() => new(_tree, MissingPlaceholder());
+
+    /// <summary>A column, or a missing expression if all there is of it is a name that a correction has inserted.</summary>
+    private ExpressionSyntax ColumnOrMissing(int name, IndirectionSyntax[] indirection) =>
+        name < 0 && indirection.Length == 0 ? new MissingExpressionSyntax(_tree, name) : new ColumnReferenceSyntax(_tree, name, indirection);
 
     private MissingQuerySyntax MissingQuery() => new(_tree, MissingPlaceholder());
 
@@ -258,7 +282,7 @@ internal sealed partial class Parser
         {
             // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
             diagnostics.Add(CreateWarning(
-                "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_limit].Start));
+                "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_visibleEnd].Start));
         }
 
         foreach ((string what, int position) in _undecided ?? [])
@@ -368,7 +392,9 @@ internal sealed partial class Parser
         Message = rendered.Message,
         Detail = rendered.Detail,
         Hint = rendered.Hint,
-        Location = rendered.Position < 0 ? Location.None : new SourceLocation(_tree, SpanAt(rendered.Position)),
+        Location = rendered.Position >= 0 ? new SourceLocation(_tree, SpanAt(rendered.Position))
+            : rendered.Token >= 0 ? new SourceLocation(_tree, new TextSpan(_tokens[rendered.Token].Start, _tokens[rendered.Token].Length))
+            : Location.None,
         PostgresPosition = isPostgres && rendered.CursorPosition > 0
             ? new PostgresPosition(PostgresPositionKind.Cursor, rendered.CursorPosition, PostgresPositionBase.Statement)
             : default,

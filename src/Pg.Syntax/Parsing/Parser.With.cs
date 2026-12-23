@@ -78,7 +78,7 @@ internal sealed partial class Parser
             int missing = _tree.MissingCount;
             int mark = LrMark();
             LrReduce(mark);     // opt_with_clause: EMPTY
-            ParseDataModificationOnly(mark);
+            ParseDataModificationOnly(mark, open);
             statement = UnmodeledOrMissing(first, missing);
         }
         else
@@ -136,7 +136,9 @@ internal sealed partial class Parser
     /// another expression of the clause. INSERT and the like are names too; then the error is behind them.
     /// </summary>
     private bool IsStatementOfWithClause() => _recovering
-        && ((_pos == _knownError && BeginsSelect(_cur) && _cur != SyntaxKind.OpenParenToken) || (NextToken(_pos) == _knownError && IsDataModification(_cur)));
+        && ((_pos >= _knownError && _cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword)
+            || (_pos == _knownError && _cur == SyntaxKind.ValuesKeyword)
+            || (NextToken(_pos) == _knownError && IsDataModification(_cur)));
 
     private CommonTableExpressionSyntax MissingCommonTableExpr(int name) => new(
         _tree, name, null, Missing(SyntaxKind.AsKeyword), TokenHandle.None, TokenHandle.None, Missing(SyntaxKind.OpenParenToken),
@@ -180,13 +182,13 @@ internal sealed partial class Parser
             if (!dotted.OnlyNames)
             {
                 CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                return new ColumnReferenceSyntax(_tree, name, indirection);
+                return ColumnOrMissing(name, indirection);
             }
 
             if (columnNameKeyword && indirection.Length == 0)
             {
                 SyntaxError();
-                return new ColumnReferenceSyntax(_tree, name, indirection);
+                return ColumnOrMissing(name, indirection);
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
