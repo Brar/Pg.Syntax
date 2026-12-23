@@ -4,17 +4,17 @@ namespace Pg.Syntax.Smoke;
 public sealed class SmokeParser
 {
     private readonly SmokeTree _tree;
-    private readonly List<SmokeToken> _tokens;
+    private readonly List<int> _tokens;
     private int _position;
     private int _errorCount;
 
-    private SmokeParser(SmokeTree tree, List<SmokeToken> tokens)
+    private SmokeParser(SmokeTree tree, List<int> tokens)
     {
         _tree = tree;
         _tokens = tokens;
     }
 
-    private SmokeToken Current => _tokens[_position];
+    private SmokeToken Current => _tree.GetToken(_tokens[_position]);
 
     /// <summary>Parses <c>[expression] [';']</c>. Never throws: errors become missing nodes and tokens.</summary>
     public static SmokeRootSyntax Parse(string text, out int errorCount)
@@ -42,9 +42,9 @@ public sealed class SmokeParser
         MissingSmokeExpressionSyntax => 0,
     };
 
-    private static List<SmokeToken> Lex(SmokeTree tree, string text)
+    private static List<int> Lex(SmokeTree tree, string text)
     {
-        List<SmokeToken> tokens = [with(capacity: text.Length + 1)];
+        List<int> tokens = [with(capacity: text.Length + 1)];
         int position = 0;
         scan:
         while (true)
@@ -95,9 +95,9 @@ public sealed class SmokeParser
         _ => 0,
     };
 
-    private SmokeToken Eat() => _tokens[_position++];
+    private int Eat() => _tokens[_position++];
 
-    private SmokeToken Missing(SmokeSyntaxKind kind)
+    private int Missing(SmokeSyntaxKind kind)
     {
         _errorCount++;
         return _tree.AddToken(kind, "", Current.Position, isMissing: true);
@@ -107,7 +107,7 @@ public sealed class SmokeParser
     {
         SmokeExpressionSyntax? expression =
             Current.Kind is SmokeSyntaxKind.SemicolonToken or SmokeSyntaxKind.EndOfFileToken ? null : ParseExpression(1);
-        SmokeToken? semicolon = Current.Kind == SmokeSyntaxKind.SemicolonToken ? Eat() : null;
+        int semicolon = Current.Kind == SmokeSyntaxKind.SemicolonToken ? Eat() : 0;
         while (Current.Kind != SmokeSyntaxKind.EndOfFileToken)
         {
             // Junk after the statement: skipped, one error each.
@@ -123,7 +123,7 @@ public sealed class SmokeParser
         SmokeExpressionSyntax left = ParsePrimary();
         while (Precedence(Current.Kind) is var precedence && precedence >= minPrecedence && precedence > 0)
         {
-            SmokeToken @operator = Eat();
+            int @operator = Eat();
             SmokeExpressionSyntax right = ParseExpression(precedence + 1);
             left = new BinaryExpressionSyntax(_tree, left, @operator, right);
         }
@@ -138,9 +138,9 @@ public sealed class SmokeParser
             case SmokeSyntaxKind.NumberToken:
                 return new NumberExpressionSyntax(_tree, Eat());
             case SmokeSyntaxKind.OpenParenToken:
-                SmokeToken open = Eat();
+                int open = Eat();
                 SmokeExpressionSyntax expression = ParseExpression(1);
-                SmokeToken close = Current.Kind == SmokeSyntaxKind.CloseParenToken ? Eat() : Missing(SmokeSyntaxKind.CloseParenToken);
+                int close = Current.Kind == SmokeSyntaxKind.CloseParenToken ? Eat() : Missing(SmokeSyntaxKind.CloseParenToken);
                 return new ParenthesizedExpressionSyntax(_tree, open, expression, close);
             default:
                 return new MissingSmokeExpressionSyntax(_tree, Missing(SmokeSyntaxKind.NumberToken));

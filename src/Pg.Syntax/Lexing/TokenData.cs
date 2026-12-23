@@ -78,16 +78,3 @@ internal struct TokenData
 
     public readonly int End => Start + Length;
 }
-
-/// <summary>How <c>\'</c> in an escape string is treated: PostgreSQL's <c>backslash_quote</c> setting.</summary>
-internal enum BackslashQuoteMode : byte
-{
-    /// <summary>Allowed, because the client encoding is a server encoding (UTF-8): PostgreSQL's default.</summary>
-    SafeEncoding,
-
-    /// <summary>Always allowed.</summary>
-    On,
-
-    /// <summary>An error (22P06).</summary>
-    Off,
-}

@@ -42,10 +42,10 @@ public class ParserModelTests
                 {
                     Sentence sentence = walks.Generate(s_seed, i);
                     string text = walks.Realize(sentence, s_seed, i);
-                    if (Difference(local.Model, local.Steps, text, (ParseMode)sentence.Mode, out bool isAccepted, out bool isRaised) is string difference)
+                    if (Difference(local.Model, local.Steps, text, (SqlParseMode)sentence.Mode, out bool isAccepted, out bool isRaised) is string difference)
                     {
                         Interlocked.Increment(ref found);
-                        problems[i] = $"WrongSteps {(ParseMode)sentence.Mode}: {text}\n    {difference}";
+                        problems[i] = $"WrongSteps {(SqlParseMode)sentence.Mode}: {text}\n    {difference}";
                     }
 
                     local.Accepted += isAccepted ? 1 : 0;
@@ -97,9 +97,9 @@ public class ParserModelTests
                 if (sentence.Mode == 0 && problems.Count < 100)
                 {
                     string walk = walks.Realize(sentence, s_seed, i);
-                    int peak = local.Model.Run(LexedText.Lex(walk), ParseMode.Default, static _ => false).PeakHeight;
+                    int peak = local.Model.Run(LexedText.Lex(walk), SqlParseMode.Default, static _ => false).PeakHeight;
                     string text = string.Concat(RandomWalks.NestStatement(LalrLimit - (i % peak)).Select(static part => new StringBuilder().Insert(0, part.Text, part.Count))) + walk;
-                    if (Difference(local.Model, local.Steps, text, ParseMode.Default, out _, out _) is string difference)
+                    if (Difference(local.Model, local.Steps, text, SqlParseMode.Default, out _, out _) is string difference)
                     {
                         problems.Add($"{LalrLimit - (i % peak)}: {walk}\n    {difference}");
                     }
@@ -120,7 +120,7 @@ public class ParserModelTests
     /// <summary>YYMAXDEPTH.</summary>
     private const int LalrLimit = 10_000;
 
-    private static string? Difference(BisonModel model, List<LrStep> steps, string text, ParseMode mode, out bool isAccepted, out bool isRaised)
+    private static string? Difference(BisonModel model, List<LrStep> steps, string text, SqlParseMode mode, out bool isAccepted, out bool isRaised)
     {
         LexedText lexed = LexedText.Lex(text);
         LalrResult result = model.Run(lexed, mode, static rule => GrammarData.Grammar.Rules[rule].CanRaise);

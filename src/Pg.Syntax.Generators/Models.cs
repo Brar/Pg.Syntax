@@ -24,24 +24,49 @@ internal sealed record LanguageModel(string Name, string Namespace, string KindE
     public string ShippedFileName => KindEnum + "s.Shipped.txt";
 
     public string QualifiedKindEnum => Naming.Qualify(Namespace, KindEnum);
+
+    /// <summary><c>sql</c> gives <c>SqlSyntaxVisitor</c>.</summary>
+    public string VisitorName => Naming.PascalCase(Name) + "SyntaxVisitor";
+
+    public string QualifiedVisitor => Naming.Qualify(Namespace, VisitorName);
+
+    public string QualifiedSlot => Naming.Qualify(Namespace, "Slot");
 }
 
 /// <summary>The hand-written types the generated nodes build on, all fully qualified.</summary>
+/// <param name="Namespace">The namespace of the root node type, which also has the list types.</param>
 /// <param name="RootName">Simple name of the root node type.</param>
 /// <param name="Root">The root node type.</param>
 /// <param name="Tree">The tree type: the first constructor parameter of the root node type.</param>
 /// <param name="Token">The token type: the value-type case of the union.</param>
 /// <param name="Union">The typed node-or-token union.</param>
-internal sealed record NodeTypes(string RootName, string Root, string Tree, string Token, string Union);
+internal sealed record NodeTypes(string Namespace, string RootName, string Root, string Tree, string Token, string Union);
 
 internal enum SlotShape
 {
+    /// <summary>A token, stored as its handle.</summary>
     Token,
+
+    /// <summary>A child node.</summary>
     Node,
+
+    /// <summary><c>SyntaxList&lt;T&gt;</c>.</summary>
+    NodeList,
+
+    /// <summary><c>SeparatedSyntaxList&lt;T&gt;</c>, stored as two arrays.</summary>
+    SeparatedList,
+
+    /// <summary><c>SyntaxTokenList</c>.</summary>
+    TokenList,
 }
 
 /// <summary>One child slot: a partial property of a node class, in declaration order.</summary>
-internal sealed record SlotModel(string Name, string Accessibility, SlotShape Shape, string Type, bool Optional);
+/// <param name="Type">The declared type without the annotation of an optional slot.</param>
+/// <param name="ElementType">For a list of nodes: the type of its elements.</param>
+/// <param name="TokenKinds">For a token slot: the kinds it can hold; empty if it says nothing about them.</param>
+/// <param name="NameCategory">For a token slot that holds a name: the member of NameCategory; otherwise empty.</param>
+internal sealed record SlotModel(
+    string Name, string Accessibility, SlotShape Shape, string Type, bool Optional, string ElementType, EquatableArray<string> TokenKinds, string NameCategory);
 
 /// <summary>A <c>[SyntaxNode]</c> class.</summary>
 internal sealed record NodeModel(
@@ -58,7 +83,7 @@ internal sealed record NodeHead(string Namespace, string Name);
 
 /// <summary>A <c>[SyntaxCategory]</c> class.</summary>
 internal sealed record CategoryModel(
-    string Namespace, string Name, string Accessibility, bool IsClosed, EquatableArray<DiagnosticInfo> Diagnostics)
+    string Namespace, string Name, string Accessibility, bool HasMissingNode, EquatableArray<DiagnosticInfo> Diagnostics)
 {
     /// <summary><c>Missing{Category}Syntax</c> (syntax-tree.md §1.9).</summary>
     public string MissingNodeName => "Missing" + Naming.WithoutSyntaxSuffix(Name) + "Syntax";

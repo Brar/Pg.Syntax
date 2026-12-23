@@ -1,0 +1,106 @@
+using Pg.Syntax.Diagnostics;
+using Pg.Syntax.Syntax;
+using Pg.Syntax.Text;
+
+namespace Pg.Syntax.Tests.Syntax;
+
+/// <summary>The tree's own behaviour: tokens, trivia, diagnostics and navigation (syntax-tree.md §1).</summary>
+public class SyntaxTreeTests
+{
+    [Fact]
+    public void An_empty_text_has_a_root_and_the_end_of_the_text()
+    {
+        SyntaxTree tree = SyntaxTree.Parse("");
+
+        StatementListSyntax root = Assert.IsType<StatementListSyntax>(tree.Root);
+        Assert.Empty(root.Statements);
+        Assert.Equal(SyntaxKind.EndOfFileToken, root.EndOfFileToken.Kind);
+        Assert.False(tree.HasErrors);
+        Assert.Empty(tree.Diagnostics);
+    }
+
+    [Fact]
+    public void Semicolons_belong_to_the_statement_before_them()
+    {
+        StatementListSyntax root = Assert.IsType<StatementListSyntax>(SyntaxTree.Parse(";CHECKPOINT; ; CHECKPOINT").Root);
+
+        Assert.Equal(["", "CHECKPOINT", "", "CHECKPOINT"], root.Statements.Select(static statement => statement.Statement?.ToString() ?? ""));
+        Assert.Equal([true, true, true, false], root.Statements.Select(static statement => statement.SemicolonToken is not null));
+    }
+
+    [Fact]
+    public void Trivia_behind_a_token_ends_with_its_line()
+    {
+        SyntaxTree tree = SyntaxTree.Parse("/* a */ CHECKPOINT /* b */ -- c\n  -- d\n;\n");
+
+        SyntaxToken checkpoint = tree.FindToken(9);
+        Assert.Equal("CHECKPOINT", checkpoint.Text);
+        Assert.Equal([SyntaxKind.MultiLineCommentTrivia, SyntaxKind.WhitespaceTrivia], checkpoint.LeadingTrivia.Select(static trivia => trivia.Kind));
+        Assert.Equal(" /* b */ -- c\n", checkpoint.TrailingTrivia.ToString());
+        Assert.Equal("  -- d\n", checkpoint.GetNextToken().LeadingTrivia.ToString());
+    }
+
+    [Fact]
+    public void The_first_error_is_PostgreSQLs_and_the_rest_of_the_text_is_kept()
+    {
+        const string Text = "CHECKPOINT; /* \U0001F418 */ + CHECKPOINT";
+        SyntaxTree tree = SyntaxTree.Parse(Text);
+
+        Diagnostic error = Assert.Single(tree.Diagnostics);
+        Assert.Same(error, tree.FirstError);
+        Assert.Equal("syntax error at or near \"+\"", error.Message);
+        Assert.Equal("42601", error.SqlState);
+        Assert.Equal("SyntaxError", error.Id);
+        Assert.True(error.IsPostgresCompatible);
+
+        // PostgreSQL counts characters, the location UTF-16 units.
+        Assert.Equal(21, error.PostgresPosition.Position);
+        Assert.Equal(new TextSpan(21, 1), Assert.IsType<SourceLocation>(error.Location).Span);
+        Assert.Equal(
+            [SyntaxKind.SkippedTokensTrivia, SyntaxKind.WhitespaceTrivia, SyntaxKind.SkippedTokensTrivia],
+            tree.Root.GetLastToken().LeadingTrivia.Select(static trivia => trivia.Kind));
+        Assert.Null(TreeValidator.Check(tree, Text));
+    }
+
+    [Fact]
+    public void The_text_behind_a_nul_is_trivia_with_a_warning()
+    {
+        const string Text = "CHECKPOINT\0 DROP";
+        SyntaxTree tree = SyntaxTree.Parse(Text);
+
+        Assert.False(tree.HasErrors);
+        Diagnostic warning = Assert.Single(tree.Diagnostics);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.False(warning.IsPostgresCompatible);
+        Assert.Null(warning.SqlState);
+        SyntaxTrivia tail = Assert.Single(tree.Root.GetLastToken().TrailingTrivia.Concat(tree.Root.GetLastToken().LeadingTrivia));
+        Assert.Equal(SyntaxKind.NulTailTrivia, tail.Kind);
+        Assert.Equal("\0 DROP", tail.ToString());
+        Assert.Null(TreeValidator.Check(tree, Text));
+    }
+
+    [Fact]
+    public void A_uescape_clause_is_trivia_of_its_literal()
+    {
+        const string Text = "LISTEN U&\"d!0061t\" UESCAPE '!' ;";
+        SyntaxTree tree = SyntaxTree.Parse(Text);
+
+        SyntaxToken name = tree.FindToken(8);
+        Assert.Equal(SyntaxKind.IdentifierToken, name.Kind);
+        Assert.Equal("dat", name.ValueText);
+        Assert.Contains(name.TrailingTrivia, static trivia => trivia.Kind == SyntaxKind.UescapeClauseTrivia && trivia.ToString() == "UESCAPE '!'");
+        Assert.Equal(";", name.GetNextToken().Text);
+        Assert.Null(TreeValidator.Check(tree, Text));
+    }
+
+    [Fact]
+    public void Arguments_are_checked()
+    {
+        Assert.Throws<ArgumentNullException>(static () => SyntaxTree.Parse(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(static () => SyntaxTree.Parse("", (SqlParseMode)6));
+        SyntaxTree tree = SyntaxTree.Parse("CHECKPOINT");
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.FindToken(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.FindToken(11));
+        Assert.Equal(SyntaxKind.EndOfFileToken, tree.FindToken(10).Kind);
+    }
+}

@@ -210,7 +210,7 @@ internal sealed class SpikeGate
         bool raisedByAction = raisingRule != 0;
         bool raiseCovered = true;
         bool raiseSeen = false;
-        LalrResult result = _bison.Run(lexed, (ParseMode)(int)record.Mode, rule => rule == raisingRule && raisedByAction, !raisedByAction ? null : rule =>
+        LalrResult result = _bison.Run(lexed, (SqlParseMode)(int)record.Mode, rule => rule == raisingRule && raisedByAction, !raisedByAction ? null : rule =>
         {
             if (rule == raisingRule && !raiseSeen)
             {
@@ -240,7 +240,7 @@ internal sealed class SpikeGate
         }
 
         _steps.Clear();
-        ParseOutcome outcome = Parser.Parse(lexed, (ParseMode)(int)record.Mode, _steps);
+        ParseOutcome outcome = Parser.Parse(lexed, (SqlParseMode)(int)record.Mode, _steps);
         if (outcome.Unsupported is not null)
         {
             detail = "the parser does not implement " + outcome.Unsupported;

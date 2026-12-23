@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Syntax;
@@ -8,7 +10,7 @@ namespace Pg.Syntax.Syntax;
 /// own typed tree and keeps its token storage internal to its assembly.
 /// </summary>
 /// <remarks>
-/// M0 skeleton (pl-plugins.md §5): navigation only. Diagnostics, trivia and embedding arrive with M1, M2 and M10a.
+/// M2 draft (pl-plugins.md §5). Trivia and embedding are still missing.
 /// The API is not frozen before the M2 review.
 /// </remarks>
 public abstract class LanguageSyntaxTree
@@ -31,6 +33,9 @@ public abstract class LanguageSyntaxTree
 
     /// <summary>The root node. Languages override it with their own node type.</summary>
     public abstract LanguageSyntaxNode Root { get; }
+
+    /// <summary>What the language's parser reports for the text, in its order.</summary>
+    public abstract ImmutableArray<Diagnostic> Diagnostics { get; }
 
     /// <summary>The token that contains <paramref name="position"/>, or the nearest one after it; the last token at the end of the text.</summary>
     /// <remarks>

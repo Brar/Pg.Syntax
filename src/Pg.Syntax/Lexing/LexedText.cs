@@ -226,8 +226,10 @@ internal sealed class LexedText
 /// <param name="Severity"><c>ERROR</c>, <c>NOTICE</c> or, for a warning of this library, <c>WARNING</c>.</param>
 /// <param name="CursorPosition">One-based, in characters; 0 if there is none.</param>
 /// <param name="Detail">PostgreSQL's DETAIL line, which only a few errors of the parser have.</param>
+/// <param name="Id">The name of the message template.</param>
+/// <param name="Position">The UTF-16 offset it points at; -1 if there is none.</param>
 internal readonly record struct RenderedDiagnostic(
-    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail = null);
+    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail, string Id, int Position);
 
 /// <summary>The texts of the lexer's and the filter's diagnostics (lexer.md §5).</summary>
 internal static class LexMessages
@@ -280,7 +282,8 @@ internal static class LexMessages
         }
 
         string severity = diagnostic.IsNotice ? "NOTICE" : diagnostic.IsLibraryWarning ? "WARNING" : "ERROR";
-        return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position));
+        return new RenderedDiagnostic(
+            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), null, diagnostic.Code.ToString(), diagnostic.Position);
     }
 
     private static string InvalidByteSequence(long packed)

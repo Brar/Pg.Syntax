@@ -1,0 +1,106 @@
+using Pg.Syntax.Text;
+
+namespace Pg.Syntax.Syntax;
+
+/// <summary>
+/// A token of the SQL syntax tree: a word, a literal, an operator or a punctuation mark. It is a small value that
+/// refers to its tree; <c>default</c> is "no token".
+/// </summary>
+public readonly struct SyntaxToken : IEquatable<SyntaxToken>
+{
+    private readonly SyntaxNode? _parent;
+    private readonly int _handle;
+
+    internal SyntaxToken(SyntaxNode parent, int handle)
+    {
+        _parent = parent;
+        _handle = handle;
+    }
+
+    /// <summary>The node that has the token; null for the default token.</summary>
+    public SyntaxNode? Parent => _parent;
+
+    /// <summary>The tree the token belongs to; null for the default token.</summary>
+    public SyntaxTree? SyntaxTree => _parent?.SyntaxTree;
+
+    internal int Handle => _handle;
+
+    /// <summary>
+    /// What the token is to the grammar. A keyword that is used as a name is an
+    /// <see cref="SyntaxKind.IdentifierToken"/>; <see cref="LexicalKind"/> says which keyword it is.
+    /// </summary>
+    public SyntaxKind Kind => _parent is null ? SyntaxKind.None : _parent.SyntaxTree.GetKind(_handle);
+
+    /// <summary>What PostgreSQL's lexer calls the token: a keyword is a keyword also where it is used as a name.</summary>
+    public SyntaxKind LexicalKind => _parent is null ? SyntaxKind.None : _parent.SyntaxTree.GetLexicalKind(_handle);
+
+    /// <summary>Whether the token is not in the text: the grammar requires it there.</summary>
+    public bool IsMissing => _handle < 0;
+
+    /// <summary>Whether the token is a keyword to the grammar, not a name.</summary>
+    public bool IsKeyword => SyntaxFacts.IsKeyword(Kind);
+
+    /// <summary>For a word that is a keyword, also where it is used as a name: its category.</summary>
+    public KeywordCategory KeywordCategory => SyntaxFacts.GetKeywordCategory(LexicalKind);
+
+    /// <summary>Where the token starts.</summary>
+    public int SpanStart => Span.Start;
+
+    /// <summary>The token's span, without trivia.</summary>
+    public TextSpan Span => _parent is null ? default : _parent.SyntaxTree.GetSpan(_handle);
+
+    /// <summary>The token's span with its leading and trailing trivia.</summary>
+    public TextSpan FullSpan => _parent is null ? default : _parent.SyntaxTree.GetFullSpan(_handle);
+
+    /// <summary>The token's text as written. A U&amp; literal's UESCAPE clause is trivia behind it.</summary>
+    public string Text => TextAsSpan.ToString();
+
+    /// <summary>The token's text as written.</summary>
+    public ReadOnlySpan<char> TextAsSpan => _parent is null ? default : _parent.SyntaxTree.Text.AsSpan(Span);
+
+    /// <summary>
+    /// The value PostgreSQL's lexer gives the token: a keyword or an unquoted identifier in lower case, a quoted
+    /// identifier or a string without its quotes and escapes, a bit or hexadecimal string with its leading <c>b</c>
+    /// or <c>x</c>. For any other token it is the text.
+    /// </summary>
+    public string ValueText => _parent is null ? "" : _parent.SyntaxTree.GetValueText(_handle);
+
+    /// <summary>The trivia before the token: what the token before it did not take.</summary>
+    public SyntaxTriviaList LeadingTrivia => _parent is null ? default : _parent.SyntaxTree.GetTrivia(this, trailing: false);
+
+    /// <summary>The trivia behind the token, up to the end of its line or the next token.</summary>
+    public SyntaxTriviaList TrailingTrivia => _parent is null ? default : _parent.SyntaxTree.GetTrivia(this, trailing: true);
+
+    /// <summary>Whether two tokens are the same token of the same tree.</summary>
+    public static bool operator ==(SyntaxToken left, SyntaxToken right) => left.Equals(right);
+
+    /// <summary>Whether two tokens differ.</summary>
+    public static bool operator !=(SyntaxToken left, SyntaxToken right) => !left.Equals(right);
+
+    /// <summary>The token as tools for any language see it.</summary>
+    public static implicit operator LanguageSyntaxToken(SyntaxToken token) => token.ToLanguageSyntaxToken();
+
+    /// <summary>The token as tools for any language see it.</summary>
+    public LanguageSyntaxToken ToLanguageSyntaxToken() => _parent is null ? default : _parent.SyntaxTree.ToKernelToken(_parent, _handle);
+
+    /// <summary>The next token of the text; the default token behind the last one. Missing tokens are left out.</summary>
+    public SyntaxToken GetNextToken() => _parent is null ? default : _parent.SyntaxTree.GetNeighbour(_handle, 1);
+
+    /// <summary>The token of the text before this one; the default token before the first one. Missing tokens are left out.</summary>
+    public SyntaxToken GetPreviousToken() => _parent is null ? default : _parent.SyntaxTree.GetNeighbour(_handle, -1);
+
+    /// <inheritdoc/>
+    public bool Equals(SyntaxToken other) => ReferenceEquals(_parent, other._parent) && _handle == other._handle;
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => obj is SyntaxToken other && Equals(other);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(_parent, _handle);
+
+    /// <inheritdoc/>
+    public override string ToString() => Text;
+
+    /// <summary>The token's text with its leading and trailing trivia.</summary>
+    public string ToFullString() => _parent is null ? "" : _parent.SyntaxTree.Text.AsSpan(FullSpan).ToString();
+}

@@ -1,0 +1,433 @@
+using System.Collections.Immutable;
+using Pg.Syntax.Diagnostics;
+using Pg.Syntax.Lexing;
+using Pg.Syntax.Parsing;
+using Pg.Syntax.Text;
+
+namespace Pg.Syntax.Syntax;
+
+/// <summary>
+/// The syntax tree of a text: what PostgreSQL's raw parser accepts, with every character of the text, or how far it
+/// got and the error it reports. A tree never changes, and threads can share it.
+/// </summary>
+/// <remarks>
+/// The tree owns the lexer's token table; nodes refer to tokens by handles, so there is no object per token
+/// (syntax-tree.md §1). What is not needed for parsing is computed when asked for. M2 draft: the API is not frozen
+/// before the M2 review.
+/// </remarks>
+public sealed class SyntaxTree : LanguageSyntaxTree
+{
+    private readonly LexedText _lexed;
+    private List<MissingToken>? _missing;       // null where nothing is missing
+    private RootSyntax? _root;
+    private ImmutableArray<Diagnostic> _diagnostics = [];
+    private PositionTables? _positions;
+    private SyntaxNode?[]? _parents;
+    private string?[]? _values;
+
+    internal SyntaxTree(LexedText lexed, SqlParseMode mode, ParseOptions options)
+        : base(SyntaxLanguageFacts.Instance, SourceText.From(lexed.Text))
+    {
+        _lexed = lexed;
+        Mode = mode;
+        Options = options;
+    }
+
+    /// <summary>The root node.</summary>
+    public override RootSyntax Root => _root!;
+
+    /// <summary>What the text was parsed as.</summary>
+    public SqlParseMode Mode { get; }
+
+    /// <summary>The settings it was parsed with.</summary>
+    public ParseOptions Options { get; }
+
+    /// <summary>
+    /// What PostgreSQL reports for the text, in its order: notices and warnings, and the error at which it stops.
+    /// Warnings of this library are marked as not PostgreSQL's.
+    /// </summary>
+    public override ImmutableArray<Diagnostic> Diagnostics => _diagnostics;
+
+    /// <summary>The error PostgreSQL reports; null if it accepts the text.</summary>
+    public Diagnostic? FirstError
+    {
+        get
+        {
+            foreach (Diagnostic diagnostic in _diagnostics)
+            {
+                if (diagnostic.Severity == DiagnosticSeverity.Error)
+                {
+                    return diagnostic;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Whether PostgreSQL rejects the text.</summary>
+    public bool HasErrors => FirstError is not null;
+
+    /// <summary>Parses SQL statements.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    public static SyntaxTree Parse(string text, ParseOptions? options = null) => Parse(text, SqlParseMode.Default, options);
+
+    /// <summary>Parses a text as PostgreSQL's <c>raw_parser</c> does in the given mode.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
+    public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((byte)mode, (byte)SqlParseMode.PlpgsqlAssignment3, nameof(mode));
+        options ??= ParseOptions.Default;
+        return Parser.ParseTree(LexedText.Lex(text, options.BackslashQuote), mode, options);
+    }
+
+    /// <summary>The token whose full span contains the position; the end-of-file token at the end of the text.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside the text.</exception>
+    public new SyntaxToken FindToken(int position)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(position);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, Text.Length);
+        return GetToken(TokenHandle.FromRaw(Positions.FindRaw(position)));
+    }
+
+    /// <summary>All tokens that are in the text, in its order. The end-of-file token is the last.</summary>
+    public IEnumerable<SyntaxToken> GetTokens()
+    {
+        PositionTables positions = Positions;
+        for (int i = 0; i < positions.Count; i++)
+        {
+            yield return GetToken(TokenHandle.FromRaw(positions.Raw(i)));
+        }
+    }
+
+    // ---- For the parser and the nodes ----
+
+    internal LexedText Lexed => _lexed;
+
+    internal ReadOnlySpan<TokenData> RawTokens => _lexed.Tokens;
+
+    internal int VisibleLength => _lexed.VisibleLength;
+
+    internal int MissingCount => _missing?.Count ?? 0;
+
+    private PositionTables Positions
+    {
+        get
+        {
+            if (_positions is null)
+            {
+                Interlocked.CompareExchange(ref _positions, new PositionTables(_lexed), null);
+            }
+
+            return _positions;
+        }
+    }
+
+    /// <summary>Notes a token that the grammar requires and the text does not have. Returns its handle.</summary>
+    internal int AddMissing(SyntaxKind kind, int before)
+    {
+        (_missing ??= []).Add(new MissingToken { Kind = kind, Before = before });
+        return TokenHandle.FromMissing(_missing.Count - 1);
+    }
+
+    /// <summary>Forgets missing tokens whose nodes are not part of the tree.</summary>
+    internal void TruncateMissing(int count) => _missing?.RemoveRange(count, _missing.Count - count);
+
+    internal void SetMissingParent(int handle, SyntaxNode parent) =>
+        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_missing!)[TokenHandle.MissingIndex(handle)].Parent = parent;
+
+    /// <summary>Ends the parse. From here on the tree does not change.</summary>
+    internal void Publish(RootSyntax root, ImmutableArray<Diagnostic> diagnostics)
+    {
+        _root = root;
+        _diagnostics = diagnostics;
+    }
+
+    internal SyntaxKind GetLexicalKind(int handle) =>
+        handle < 0 ? _missing![TokenHandle.MissingIndex(handle)].Kind : _lexed.Tokens[TokenHandle.RawIndex(handle)].Kind;
+
+    /// <summary>The kind as the grammar sees the token: a word in the place of a name is an identifier.</summary>
+    internal SyntaxKind GetKind(int handle)
+    {
+        SyntaxKind kind = GetLexicalKind(handle);
+        return kind switch
+        {
+            SyntaxKind.UnicodeIdentifierToken => SyntaxKind.IdentifierToken,
+            SyntaxKind.UnicodeStringLiteralToken => SyntaxKind.StringLiteralToken,
+            _ when handle > 0 && (_lexed.Tokens[TokenHandle.RawIndex(handle)].Flags & TokenFlags.AsName) != 0 => SyntaxKind.IdentifierToken,
+            _ => kind,
+        };
+    }
+
+    internal TextSpan GetSpan(int handle)
+    {
+        if (handle < 0)
+        {
+            return new TextSpan(Positions.GapStart(_missing![TokenHandle.MissingIndex(handle)].Before), 0);
+        }
+
+        ref readonly TokenData token = ref _lexed.Tokens[TokenHandle.RawIndex(handle)];
+        return new TextSpan(token.Start, token.Length);
+    }
+
+    internal TextSpan GetFullSpan(int handle)
+    {
+        if (handle < 0)
+        {
+            return GetSpan(handle);
+        }
+
+        int ordinal = Positions.Ordinal(TokenHandle.RawIndex(handle));
+        return TextSpan.FromBounds(Positions.FullStart(ordinal), Positions.FullEnd(ordinal));
+    }
+
+    internal SyntaxToken GetToken(int handle)
+    {
+        SyntaxNode? parent = handle < 0 ? _missing![TokenHandle.MissingIndex(handle)].Parent : Parents[TokenHandle.RawIndex(handle)];
+        return parent is null ? default : new SyntaxToken(parent, handle);
+    }
+
+    internal SyntaxToken GetNeighbour(int handle, int step)
+    {
+        int ordinal;
+        if (handle < 0)
+        {
+            // A missing token lies between the token before the gap and the one it is before.
+            ordinal = Positions.Ordinal(_missing![TokenHandle.MissingIndex(handle)].Before);
+            ordinal = step > 0 ? ordinal : ordinal - 1;
+        }
+        else
+        {
+            ordinal = Positions.Ordinal(TokenHandle.RawIndex(handle)) + step;
+        }
+
+        return (uint)ordinal < (uint)Positions.Count ? GetToken(TokenHandle.FromRaw(Positions.Raw(ordinal))) : default;
+    }
+
+    /// <summary>The number of tokens in a <see cref="TokenRange"/>.</summary>
+    internal int CountTokens(int first, int last) =>
+        first == TokenHandle.None ? 0 : Positions.Ordinal(TokenHandle.RawIndex(last)) - Positions.Ordinal(TokenHandle.RawIndex(first)) + 1;
+
+    /// <summary>The handle of a token in a <see cref="TokenRange"/> that begins with the given one.</summary>
+    internal int GetTokenOf(int first, int index) => TokenHandle.FromRaw(Positions.Raw(Positions.Ordinal(TokenHandle.RawIndex(first)) + index));
+
+    internal SyntaxTriviaList GetTrivia(SyntaxToken token, bool trailing)
+    {
+        if (token.Handle < 0)
+        {
+            int position = GetSpan(token.Handle).Start;
+            return new SyntaxTriviaList(token, position, position, 0);
+        }
+
+        int raw = TokenHandle.RawIndex(token.Handle);
+        int ordinal = Positions.Ordinal(raw);
+        return trailing
+            ? new SyntaxTriviaList(token, _lexed.Tokens[raw].End, Positions.FullEnd(ordinal), raw + 1)
+            : new SyntaxTriviaList(token, Positions.FullStart(ordinal), _lexed.Tokens[raw].Start, ordinal == 0 ? 0 : Positions.FirstRawBehind(ordinal - 1));
+    }
+
+    internal string GetValueText(int handle)
+    {
+        if (handle < 0)
+        {
+            return "";
+        }
+
+        int raw = TokenHandle.RawIndex(handle);
+        ref readonly TokenData token = ref _lexed.Tokens[raw];
+        if (SyntaxFacts.GetKeywordText(token.Kind) is { } keyword)
+        {
+            return keyword;
+        }
+
+        if (_values is null)
+        {
+            Interlocked.CompareExchange(ref _values, new string?[_lexed.Tokens.Length], null);
+        }
+
+        return _values[raw] ?? Interlocked.CompareExchange(ref _values[raw], _lexed.FilteredValueOf(raw) ?? _lexed.TextOf(raw).ToString(), null) ?? _values[raw]!;
+    }
+
+    /// <summary>The node of every token of the text. Built once, by a walk over the tree.</summary>
+    private SyntaxNode?[] Parents
+    {
+        get
+        {
+            if (_parents is null)
+            {
+                var parents = new SyntaxNode?[_lexed.Tokens.Length];
+                var pending = new Stack<SyntaxNode>();
+                pending.Push(Root);
+                while (pending.TryPop(out SyntaxNode? node))
+                {
+                    for (int i = 0; i < node.DeclaredSlotCount; i++)
+                    {
+                        Slot slot = node.GetDeclaredSlot(i);
+                        int count = slot.Count;
+                        for (int k = 0; k < count; k++)
+                        {
+                            if (slot.GetChild(k, out int handle) is { } child)
+                            {
+                                pending.Push(child);
+                            }
+                            else if (handle > 0)
+                            {
+                                parents[TokenHandle.RawIndex(handle)] = node;
+                            }
+                        }
+                    }
+                }
+
+                Interlocked.CompareExchange(ref _parents, parents, null);
+            }
+
+            return _parents;
+        }
+    }
+
+    // ---- What the kernel asks about a token ----
+
+    internal LanguageSyntaxToken ToKernelToken(SyntaxNode parent, int handle)
+    {
+#pragma warning disable PGPL001 // The implementer tier of the kernel: this is the SQL implementation.
+        return handle == TokenHandle.None ? default : CreateToken(parent, handle);
+#pragma warning restore PGPL001
+    }
+
+    /// <inheritdoc/>
+    protected override LanguageSyntaxToken FindTokenCore(int position) => FindToken(position);
+
+#pragma warning disable PGPL001
+
+    /// <inheritdoc/>
+    protected override ushort GetTokenRawKind(int handle) => (ushort)GetKind(handle);
+
+    /// <inheritdoc/>
+    protected override TextSpan GetTokenSpan(int handle) => GetSpan(handle);
+
+    /// <inheritdoc/>
+    protected override TextSpan GetTokenFullSpan(int handle) => GetFullSpan(handle);
+
+    /// <inheritdoc/>
+    protected override bool IsTokenMissing(int handle) => handle < 0;
+
+#pragma warning restore PGPL001
+
+    /// <summary>
+    /// Where the trivia of each token of the tree ends (syntax-tree.md §1.5): behind its line or before the next
+    /// token of the text. The next token's leading trivia begins there. The tokens of the tree are counted by their
+    /// ordinal; the tokens of a UESCAPE clause and those that recovery skipped are trivia and have none.
+    /// </summary>
+    private sealed class PositionTables
+    {
+        private readonly int[] _ends;
+        private readonly int[]? _raws;          // by ordinal: the index in the token table; null if they are the same
+        private readonly TokenData[] _tokens;
+        private readonly int[]? _ordinals;      // by index in the token table: the ordinal, or that of the next token of the tree
+
+        public PositionTables(LexedText lexed)
+        {
+            TokenData[] tokens = lexed.Tokens;
+            _tokens = tokens;
+            const TokenFlags Trivia = TokenFlags.UescapeClause | TokenFlags.Skipped;
+            int count = 0;
+            foreach (ref readonly TokenData token in tokens.AsSpan())
+            {
+                count += (token.Flags & Trivia) == 0 ? 1 : 0;
+            }
+
+            Count = count;
+            _ends = new int[count];
+            if (count != tokens.Length)
+            {
+                _raws = new int[count];
+                _ordinals = new int[tokens.Length];
+            }
+
+            ReadOnlySpan<char> text = lexed.Text;
+            int ordinal = 0;
+            for (int raw = 0; raw < tokens.Length; raw++)
+            {
+                _ordinals?[raw] = ordinal;
+                if ((tokens[raw].Flags & Trivia) != 0)
+                {
+                    continue;
+                }
+
+                _raws?[ordinal] = raw;
+                int next = raw + 1;
+                int position = tokens[raw].End;
+                while (next < tokens.Length && (tokens[next].Flags & TokenFlags.UescapeClause) != 0)
+                {
+                    position = tokens[next++].End;
+                }
+
+                _ends[ordinal++] = next == tokens.Length ? text.Length : TrailingEnd(text, position, tokens[next].Start);
+            }
+        }
+
+        /// <summary>The number of tokens of the tree that are in the text.</summary>
+        public int Count { get; }
+
+        public int Raw(int ordinal) => _raws is null ? ordinal : _raws[ordinal];
+
+        /// <summary>The ordinal of a token of the tree; for any other token that of the next one.</summary>
+        public int Ordinal(int raw) => _ordinals is null ? raw : _ordinals[raw];
+
+        public int FullStart(int ordinal) => ordinal == 0 ? 0 : _ends[ordinal - 1];
+
+        public int FullEnd(int ordinal) => _ends[ordinal];
+
+        /// <summary>Where a missing token is that stands before the raw token: behind the token of the tree before it.</summary>
+        public int GapStart(int raw) => FullStart(Ordinal(raw));
+
+        /// <summary>The first raw token behind a token of the tree and its UESCAPE clause.</summary>
+        public int FirstRawBehind(int ordinal) => _raws is null ? ordinal + 1 : FirstRawNotInClause(_raws[ordinal] + 1);
+
+        public int FindRaw(int position)
+        {
+            int index = Array.BinarySearch(_ends, position);
+            if (index >= 0)
+            {
+                // The position is where a token's trivia ends, so it belongs to the next token that is not empty.
+                do
+                {
+                    index++;
+                }
+                while (index < Count && _ends[index] == position);
+            }
+            else
+            {
+                index = ~index;
+            }
+
+            return Raw(Math.Min(index, Count - 1));
+        }
+
+        private int FirstRawNotInClause(int raw)
+        {
+            // Between two tokens of the tree the clause comes first; the skipped tokens follow it.
+            while ((_tokens[raw].Flags & TokenFlags.UescapeClause) != 0)
+            {
+                raw++;
+            }
+
+            return raw;
+        }
+
+        private static int TrailingEnd(ReadOnlySpan<char> text, int position, int next)
+        {
+            while (position < next)
+            {
+                if (SyntaxTriviaList.Scan(text[..next], position, out position) == SyntaxKind.EndOfLineTrivia)
+                {
+                    break;
+                }
+            }
+
+            return position;
+        }
+    }
+}

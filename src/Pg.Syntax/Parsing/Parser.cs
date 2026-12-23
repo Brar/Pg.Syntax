@@ -4,28 +4,6 @@ using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Parsing;
 
-/// <summary>What a text is parsed as: PostgreSQL's RawParseMode.</summary>
-internal enum ParseMode : byte
-{
-    /// <summary>SQL statements, separated by semicolons.</summary>
-    Default,
-
-    /// <summary>One type name.</summary>
-    TypeName,
-
-    /// <summary>An expression of PL/pgSQL: a SELECT without the word SELECT.</summary>
-    PlpgsqlExpr,
-
-    /// <summary>An assignment of PL/pgSQL whose target has one name.</summary>
-    PlpgsqlAssign1,
-
-    /// <summary>An assignment whose target has two names.</summary>
-    PlpgsqlAssign2,
-
-    /// <summary>An assignment whose target has three names.</summary>
-    PlpgsqlAssign3,
-}
-
 /// <summary>What the parser says about a text: PostgreSQL's first error, or none.</summary>
 /// <param name="FirstError">The error at which PostgreSQL stops, or null if it accepts the text.</param>
 /// <param name="Unsupported">
@@ -63,9 +41,8 @@ internal enum LrStepKind : byte
 internal readonly record struct LrStep(LrStepKind Kind, Trigger Trigger, int Token, int Height);
 
 /// <summary>
-/// The recursive-descent parser for gram.y (plan: "Parser"; syntax-tree.md §3). This is the M2 spike: it decides
-/// what PostgreSQL accepts and where it reports its first error, and it keeps bison's stack height, but it builds no
-/// tree yet. Nothing here is frozen.
+/// The recursive-descent parser for gram.y (plan: "Parser"; syntax-tree.md §3). It decides what PostgreSQL accepts and
+/// where it reports its first error, keeps bison's stack height, and builds the tree. Nothing here is frozen.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -86,11 +63,9 @@ internal sealed partial class Parser
     /// <summary>Bison's YYMAXDEPTH: the push that makes the stack this high fails with "memory exhausted".</summary>
     public const int MaxLrDepth = 10_000;
 
-    /// <summary>The stack of the thread that parses what the caller's stack cannot hold (syntax-tree.md §5.1).</summary>
-    private const int LargeStackBytes = 256 * 1024 * 1024;
-
     private readonly LexedText _lexed;
-    private readonly ParseMode _mode;
+    private readonly SqlParseMode _mode;
+    private readonly SyntaxTree _tree;
     private readonly TokenData[] _tokens;
     private readonly int _end;                  // the index of the end-of-file token
     private readonly List<LrStep>? _trace;      // for the tests: what bison would have done
@@ -107,10 +82,11 @@ internal sealed partial class Parser
     private string? _unsupported;
     private int _unsupportedIndex;
 
-    private Parser(LexedText lexed, ParseMode mode, List<LrStep>? trace)
+    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace)
     {
         _lexed = lexed;
         _mode = mode;
+        _tree = new SyntaxTree(lexed, mode, options);
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
         _trace = trace;
@@ -138,7 +114,7 @@ internal sealed partial class Parser
         _cur = KindAt(_pos);
 
         // In the other modes bison shifts a mode token before the text (plan: "+1 in MODE parses"). It has no index.
-        if (mode != ParseMode.Default)
+        if (mode != SqlParseMode.Default)
         {
             _lr = 2;
             trace?.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, -1, 2));
@@ -150,22 +126,8 @@ internal sealed partial class Parser
     /// If given, receives the steps of bison's that the parser accounts for (<see cref="LrStep"/>). The tests
     /// compare them with bison's own.
     /// </param>
-    public static ParseOutcome Parse(LexedText lexed, ParseMode mode = ParseMode.Default, List<LrStep>? trace = null)
-    {
-        var parser = new Parser(lexed, mode, trace);
-        parser.ParseToplevel();
-        if (parser._stackLow)
-        {
-            // The caller's stack is too small for this nesting: once more, on a thread with a large one.
-            trace?.Clear();
-            parser = new Parser(lexed, mode, trace);
-            var thread = new Thread(parser.ParseToplevel, LargeStackBytes) { IsBackground = true, Name = "Pg.Syntax deep parse" };
-            thread.Start();
-            thread.Join();
-        }
-
-        return parser.Outcome();
-    }
+    public static ParseOutcome Parse(LexedText lexed, SqlParseMode mode = SqlParseMode.Default, List<LrStep>? trace = null) =>
+        Run(lexed, mode, ParseOptions.Default, trace, out _).Outcome();
 
     private ParseOutcome Outcome()
     {

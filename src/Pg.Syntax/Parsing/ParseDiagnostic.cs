@@ -396,6 +396,7 @@ internal static class ParseMessages
             _ => null,
         };
         string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
-        return new RenderedDiagnostic(severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail);
+        return new RenderedDiagnostic(
+            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail, diagnostic.Code.ToString(), diagnostic.Position);
     }
 }

@@ -307,7 +307,7 @@ internal sealed partial class Parser
             }
             else
             {
-                ParseToplevelStmt();
+                ParseStmt();
             }
 
             Expect(SyntaxKind.SemicolonToken);

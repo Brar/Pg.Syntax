@@ -126,7 +126,7 @@ public static class ParserProbe
     /// What the parser says about a text, for the comparison with PostgreSQL: a line per notice or warning, in
     /// order, and then <c>ok</c> or the first error, with its detail and hint. See <see cref="Line"/>.
     /// </summary>
-    /// <param name="mode">PostgreSQL's RawParseMode, 0 to 5.</param>
+    /// <param name="mode">PostgreSQL's SqlParseMode, 0 to 5.</param>
     public static string Describe(string text, int mode, BackslashQuoteSetting backslashQuote)
     {
         Parsing.ParseOutcome outcome = Parsing.Parser.Parse(
@@ -136,7 +136,7 @@ public static class ParserProbe
                 BackslashQuoteSetting.On => BackslashQuoteMode.On,
                 _ => BackslashQuoteMode.SafeEncoding,
             }),
-            (Parsing.ParseMode)mode);
+            (SqlParseMode)mode);
         var lines = new StringBuilder();
         foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
         {

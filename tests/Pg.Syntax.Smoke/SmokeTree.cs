@@ -1,6 +1,9 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Smoke;
 using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
@@ -20,6 +23,9 @@ public readonly record struct SmokeToken(SmokeSyntaxKind Kind, string Text, int 
     internal int Index { get; init; }
 }
 
+/// <summary>Tokens that follow each other: the handles of the first and the last.</summary>
+internal readonly record struct TokenRange(int First, int Last);
+
 /// <summary>The typed tree. It owns the token table; the kernel sees tokens only through opaque handles.</summary>
 public sealed class SmokeTree : LanguageSyntaxTree
 {
@@ -33,6 +39,9 @@ public sealed class SmokeTree : LanguageSyntaxTree
     }
 
     public int ErrorCount { get; internal set; }
+
+    /// <summary>The miniature only counts its errors.</summary>
+    public override ImmutableArray<Diagnostic> Diagnostics => [];
 
     /// <summary>A covariant override: the kernel declares <c>LanguageSyntaxNode Root</c>.</summary>
     public override SmokeRootSyntax Root => _root ?? throw new InvalidOperationException("The tree is still being built.");
@@ -59,17 +68,25 @@ public sealed class SmokeTree : LanguageSyntaxTree
         return found;
     }
 
-    internal SmokeToken AddToken(SmokeSyntaxKind kind, string text, int position, bool isMissing = false)
+    /// <summary>The number of tokens from one handle to another. This language has no lists of tokens.</summary>
+    internal int CountTokens(int first, int last) => first == 0 ? 0 : last - first + 1;
+
+    internal int GetTokenOf(int first, int index) => first + index;
+
+    /// <summary>Adds a token and returns its handle: 0 stands for no token.</summary>
+    internal int AddToken(SmokeSyntaxKind kind, string text, int position, bool isMissing = false)
     {
         var token = new SmokeToken(kind, text, position, isMissing) { Index = _tokens.Count };
         _tokens.Add(token);
         _tokenParents.Add(null);
-        return token;
+        return _tokens.Count;
     }
+
+    internal SmokeToken GetToken(int handle) => handle == 0 ? default : _tokens[handle - 1];
 
     internal void SetRoot(SmokeRootSyntax root) => _root = root;
 
-    internal void SetTokenParent(SmokeToken token, SmokeNode parent) => _tokenParents[token.Index] = parent;
+    internal void SetTokenParent(int handle, SmokeNode parent) => _tokenParents[handle - 1] = parent;
 
     /// <summary>The kernel's view of a token: its parent and its handle. Skipped tokens have no parent and no kernel token.</summary>
     internal LanguageSyntaxToken ToKernelToken(SmokeToken token) =>
@@ -94,12 +111,17 @@ public closed class SmokeNode : LanguageSyntaxNode
 {
     private readonly SmokeTree _tree;
     private readonly SmokeSyntaxKind _kind;
+    private readonly int _first;
+    private readonly int _last;
     private SmokeNode? _parent;
 
-    private protected SmokeNode(SmokeTree tree, SmokeSyntaxKind kind)
+    /// <summary>The generated constructors pass the handles of the node's first and last token.</summary>
+    private protected SmokeNode(SmokeTree tree, SmokeSyntaxKind kind, int first, int last)
     {
         _tree = tree;
         _kind = kind;
+        _first = first;
+        _last = last;
     }
 
     public SmokeSyntaxKind Kind => _kind;
@@ -111,19 +133,34 @@ public closed class SmokeNode : LanguageSyntaxNode
 
     public sealed override SmokeNode? Parent => _parent;
 
-    public sealed override TextSpan Span =>
-        TryGetEdgeToken(first: true, out SmokeToken start) && TryGetEdgeToken(first: false, out SmokeToken end)
-            ? TextSpan.FromBounds(start.Position, end.Position + end.Text.Length)
-            : default;
+    public sealed override TextSpan Span
+    {
+        get
+        {
+            SmokeToken start = _tree.GetToken(_first);
+            SmokeToken end = _tree.GetToken(_last);
+            return TextSpan.FromBounds(start.Position, end.Position + end.Text.Length);
+        }
+    }
 
     /// <summary>The miniature has no trivia model, so the full span is the span.</summary>
     public sealed override TextSpan FullSpan => Span;
 
-    /// <summary>The generator's view of the slot count (the kernel's member is protected).</summary>
-    internal int TypedSlotCount => SlotCount;
+    internal int FirstHandle => _first;
 
-    /// <summary>The child in a slot, typed; emitted by the generator.</summary>
-    internal abstract SmokeNodeOrToken GetTypedSlot(int index);
+    internal int LastHandle => _last;
+
+    /// <summary>The number of slots the node declares, and what they hold; emitted by the generator.</summary>
+    internal abstract int DeclaredSlotCount { get; }
+
+    internal abstract Slot GetDeclaredSlot(int index);
+
+    public abstract void Accept(SmokeSyntaxVisitor visitor);
+
+    public abstract TResult? Accept<TResult>(SmokeSyntaxVisitor<TResult> visitor);
+
+    // The miniature has no lists, so a declared slot has at most one child, and the kernel's slots are the declared ones.
+    protected sealed override int SlotCount => DeclaredSlotCount;
 
     /// <summary>The kernel's slot access, implemented once on top of the typed one.</summary>
     protected sealed override LanguageNodeOrToken GetSlot(int index) => GetTypedSlot(index) switch
@@ -132,6 +169,15 @@ public closed class SmokeNode : LanguageSyntaxNode
         SmokeToken token => _tree.ToKernelToken(token),
         SmokeNode node => node,
     };
+
+    /// <summary>The child in a slot, typed; no value when the slot is absent or out of range.</summary>
+    internal SmokeNodeOrToken GetTypedSlot(int index)
+    {
+        Slot slot = (uint)index < (uint)DeclaredSlotCount ? GetDeclaredSlot(index) : default;
+        return slot.Count == 0 ? default(SmokeNodeOrToken)
+            : slot.GetChild(0, out int handle) is { } node ? node
+            : _tree.GetToken(handle);
+    }
 
     /// <summary>Called by the generated constructors: makes this node the parent of a child node.</summary>
     [return: NotNullIfNotNull(nameof(child))]
@@ -143,41 +189,24 @@ public closed class SmokeNode : LanguageSyntaxNode
     }
 
     /// <summary>Called by the generated constructors: makes this node the parent of a token.</summary>
-    private protected SmokeToken AdoptToken(SmokeToken token)
+    private protected int AdoptToken(int handle)
     {
-        _tree.SetTokenParent(token, this);
-        return token;
-    }
-
-    private protected SmokeToken? AdoptToken(SmokeToken? token) => token is { } present ? AdoptToken(present) : null;
-
-    /// <summary>The first or last token below this node. Iterative: it never recurses over the tree.</summary>
-    private bool TryGetEdgeToken(bool first, out SmokeToken token)
-    {
-        SmokeNode node = this;
-        descend:
-        while (true)
+        if (handle != 0)
         {
-            int count = node.TypedSlotCount;
-            for (int i = 0; i < count; i++)
-            {
-                switch (node.GetTypedSlot(first ? i : count - 1 - i))
-                {
-                    case SmokeToken found:
-                        token = found;
-                        return true;
-                    case SmokeNode child:
-                        node = child;
-                        continue descend;
-                    case null:
-                        break;
-                }
-            }
-
-            token = default;
-            return false;
+            _tree.SetTokenParent(handle, this);
         }
+
+        return handle;
     }
+
+    private protected SmokeToken Token(int handle) => _tree.GetToken(handle);
+
+    private protected SmokeToken? OptionalToken(int handle) => handle == 0 ? null : _tree.GetToken(handle);
+
+    /// <summary>Called by the generated constructors: the token is of one of the kinds its slot declares.</summary>
+    [Conditional("DEBUG")]
+    private protected void CheckToken(int handle, bool optional, params ReadOnlySpan<SmokeSyntaxKind> kinds) =>
+        Debug.Assert(handle == 0 ? optional : kinds.Contains(_tree.GetToken(handle).Kind), $"{Kind} has a token of the wrong kind.");
 }
 
 /// <summary>A node or a token: a C# 15 custom union with a non-boxing access path (syntax-tree.md §1.8).</summary>
@@ -261,6 +290,7 @@ public sealed partial class BinaryExpressionSyntax : SmokeExpressionSyntax
     public partial SmokeExpressionSyntax Left { get; }
 
     // "operator" is a C# keyword: the generated constructor parameter must be escaped.
+    [TokenKinds("PlusToken", "MinusToken", "StarToken", "SlashToken")]
     public partial SmokeToken Operator { get; }
 
     public partial SmokeExpressionSyntax Right { get; }
@@ -276,11 +306,11 @@ public sealed partial class ParenthesizedExpressionSyntax : SmokeExpressionSynta
     public partial SmokeToken CloseParenToken { get; }
 }
 
-/// <summary>A hand-written extension indexer next to the generated one: slots counted from the end.</summary>
+/// <summary>An extension indexer next to the one of <see cref="SmokeNodeFacts"/>: slots counted from the end.</summary>
 public static class SmokeNodeExtensions
 {
     extension(SmokeNode node)
     {
-        public SmokeNodeOrToken this[Index slot] => node.GetTypedSlot(slot.GetOffset(node.TypedSlotCount));
+        public SmokeNodeOrToken this[Index slot] => node.GetTypedSlot(slot.GetOffset(node.DeclaredSlotCount));
     }
 }

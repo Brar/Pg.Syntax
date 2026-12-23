@@ -17,7 +17,11 @@ public class SyntaxGeneratorTests
         public sealed class ToyTree { }
         public readonly struct ToyToken { }
         public readonly struct ToyNodeOrToken { public ToyNodeOrToken(ToyNode node) { } public ToyNodeOrToken(ToyToken token) { } }
-        public abstract class ToyNode { protected ToyNode(ToyTree tree, ToyKind kind) { } }
+        public readonly struct SyntaxList<T> { }
+        public readonly struct SeparatedSyntaxList<T> { }
+        public readonly struct SyntaxTokenList { }
+        internal readonly record struct TokenRange(int First, int Last);
+        public abstract class ToyNode { protected ToyNode(ToyTree tree, ToyKind kind, int first, int last) { } }
 
         """;
 
@@ -58,11 +62,47 @@ public class SyntaxGeneratorTests
         GeneratorRun run = GeneratorHarness.Run(TwoNodes, ("ToyKinds.manifest", Manifest));
 
         Assert.Empty(run.DiagnosticIds);
-        Assert.Equal(["ASyntax.g.cs", "BSyntax.g.cs", "ToyFacts.g.cs", "ToyKind.g.cs", "ToyNodeFacts.g.cs"], run.FileNames);
+        Assert.Equal(["ASyntax.g.cs", "BSyntax.g.cs", "ToyFacts.g.cs", "ToyKind.g.cs", "ToySyntaxVisitor.g.cs"], run.FileNames);
         string node = run.Source("ASyntax.g.cs");
-        Assert.Contains("internal ASyntax(global::Toy.ToyTree tree, global::Toy.ToyToken first, global::Toy.BSyntax? child)", node, StringComparison.Ordinal);
-        Assert.Contains(": base(tree, global::Toy.ToyKind.A)", node, StringComparison.Ordinal);
+        Assert.Contains("internal ASyntax(global::Toy.ToyTree tree, int first, global::Toy.BSyntax? child)", node, StringComparison.Ordinal);
+        Assert.Contains(": base(tree, global::Toy.ToyKind.A,", node, StringComparison.Ordinal);
+        Assert.Contains("public partial global::Toy.ToyToken First => Token(_first);", node, StringComparison.Ordinal);
         Assert.Contains("public partial global::Toy.BSyntax? Child => _child;", node, StringComparison.Ordinal);
+        Assert.Contains("public virtual void VisitA(global::Toy.ASyntax node)", run.Source("ToySyntaxVisitor.g.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emits_lists_token_kinds_and_name_categories()
+    {
+        const string Source = ToyTypes + """
+            [SyntaxNode] public sealed partial class ASyntax : ToyNode
+            {
+                public partial ToyToken? OpenToken { get; }
+                [TokenKinds("XKeyword", "YKeyword")] public partial ToyToken Sign { get; }
+                [NameSlot("ColId")] public partial ToyToken Name { get; }
+                public partial SyntaxList<BSyntax> Many { get; }
+                public partial SeparatedSyntaxList<BSyntax> Separated { get; }
+                public partial SyntaxTokenList Rest { get; }
+            }
+            [SyntaxNode] public sealed partial class BSyntax : ToyNode { public partial ToyToken Only { get; } }
+            """;
+
+        GeneratorRun run = GeneratorHarness.Run(Source, ("ToyKinds.manifest", Manifest));
+
+        Assert.Empty(run.DiagnosticIds);
+        string node = run.Source("ASyntax.g.cs");
+        Assert.Contains(
+            "(global::Toy.ToyTree tree, int openToken, int sign, int name, global::Toy.BSyntax[] many, global::Toy.BSyntax[] separated, int[] separatedSeparators, global::Toy.TokenRange rest)",
+            node, StringComparison.Ordinal);
+        Assert.Contains("CheckToken(openToken, true, global::Toy.ToyKind.OpenToken);", node, StringComparison.Ordinal);
+        Assert.Contains("CheckToken(sign, false, global::Toy.ToyKind.XKeyword, global::Toy.ToyKind.YKeyword);", node, StringComparison.Ordinal);
+        Assert.Contains("CheckToken(name, false, global::Toy.ToyKind.IdentifierToken);", node, StringComparison.Ordinal);
+        Assert.Contains("2 => NameCategory.ColId,", node, StringComparison.Ordinal);
+        Assert.Contains("4 => new(_separated, _separatedSeparators),", node, StringComparison.Ordinal);
+
+        // The first token is that of the first slot that has one; the last one that of the last slot that has one.
+        Assert.Contains("first: openToken != 0 ? openToken\n                : sign,", node, StringComparison.Ordinal);
+        Assert.Contains("last: rest.First != 0 ? rest.Last", node, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -151,18 +191,18 @@ public class SyntaxGeneratorTests
     public void Editing_a_slot_regenerates_only_that_node()
     {
         GeneratorRun first = GeneratorHarness.Run(TwoNodes, ("ToyKinds.manifest", Manifest));
-        string aggregateBefore = first.Source("ToyNodeFacts.g.cs");
+        string aggregateBefore = first.Source("ToySyntaxVisitor.g.cs");
 
         GeneratorRun second = first.Edit(TwoNodes.Replace("public partial ToyToken First { get; }", "public partial ToyToken? First { get; }", StringComparison.Ordinal));
 
         Assert.Empty(second.DiagnosticIds);
-        Assert.Contains("global::Toy.ToyToken? first", second.Source("ASyntax.g.cs"), StringComparison.Ordinal);
+        Assert.Contains("global::Toy.ToyToken? First => OptionalToken(_first);", second.Source("ASyntax.g.cs"), StringComparison.Ordinal);
 
         // The aggregate sees only the node heads (syntax-tree.md §2.4), and those did not change.
         IncrementalStepRunReason[] heads = [.. second.Result.TrackedSteps["Heads"].SelectMany(static step => step.Outputs).Select(static output => output.Reason)];
         Assert.Equal(2, heads.Length);
         Assert.All(heads, static reason => Assert.True(reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged, reason.ToString()));
-        Assert.Equal(aggregateBefore, second.Source("ToyNodeFacts.g.cs"));
+        Assert.Equal(aggregateBefore, second.Source("ToySyntaxVisitor.g.cs"));
 
         // Of the two node models, exactly one changed.
         IncrementalStepRunReason[] nodes = [.. second.Result.TrackedSteps["Nodes"].SelectMany(static step => step.Outputs).Select(static output => output.Reason)];

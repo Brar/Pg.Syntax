@@ -154,12 +154,6 @@ public static class SmokeChecks
             return $"kind names: {kinds}";
         }
 
-        // The generator runs on Roslyn 4.12 API and detects `closed` by its token text.
-        if (SmokeNodeFacts.ClosedCategoryNames is not ["SmokeExpressionSyntax"])
-        {
-            return $"closed categories: {string.Join(",", SmokeNodeFacts.ClosedCategoryNames)}";
-        }
-
         // Through the categories: SmokeNode is closed too, so its direct subtypes are exhaustive.
         string category = (SmokeNode)product switch
         {

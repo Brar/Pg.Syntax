@@ -160,7 +160,8 @@ public class ArchitectureTests
 
             foreach (MethodBase method in type.GetMethods(All).Cast<MethodBase>().Concat(type.GetConstructors(All)))
             {
-                bool visible = method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly;
+                // Nothing outside can reach a protected member of a sealed type.
+                bool visible = method.IsPublic || ((method.IsFamily || method.IsFamilyOrAssembly) && !type.IsSealed);
                 PropertyInfo? property = type.GetProperties(All).FirstOrDefault(candidate => candidate.GetMethod == method || candidate.SetMethod == method);
                 if (visible && !IsExperimental(method) && (property is null || !IsExperimental(property)))
                 {

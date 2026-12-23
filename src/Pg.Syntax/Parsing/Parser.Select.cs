@@ -24,18 +24,20 @@ internal sealed partial class Parser
     /// the end of the input. In the other modes raw_parser hands bison a mode token first, which is on the stack
     /// below everything else.
     /// </summary>
-    private void ParseToplevel()
+    private RootSyntax ParseToplevel()
     {
         int m = LrMark();
+        NodeListMark statements = BeginNodes();
+        int first = _pos;
         switch (_mode)
         {
-            case ParseMode.Default:
+            case SqlParseMode.Default:
                 ParseStatements();
                 break;
-            case ParseMode.TypeName:
+            case SqlParseMode.TypeName:
                 ParseTypename();
                 break;
-            case ParseMode.PlpgsqlExpr:
+            case SqlParseMode.PlpgsqlExpression:
                 ParsePlpgsqlExpr();
                 break;
             default:
@@ -43,7 +45,12 @@ internal sealed partial class Parser
                 break;
         }
 
-        LrReduce(_mode == ParseMode.Default ? m : m - 1);       // parse_toplevel
+        if (_mode != SqlParseMode.Default && _pos > first)
+        {
+            Add(new RawStatementSyntax(_tree, Unmodeled(first, 0), TokenHandle.None));
+        }
+
+        LrReduce(_mode == SqlParseMode.Default ? m : m - 1);       // parse_toplevel
         if (_cur != SyntaxKind.EndOfFileToken)
         {
             SyntaxError();
@@ -52,6 +59,10 @@ internal sealed partial class Parser
         {
             ShiftEnd();
         }
+
+        SkipRest();
+        ForgetNames();
+        return new StatementListSyntax(_tree, TakeNodes<RawStatementSyntax>(statements), TokenHandle.FromRaw(_end));
     }
 
     /// <summary>
@@ -61,13 +72,22 @@ internal sealed partial class Parser
     private void ParseStatements()
     {
         int m = LrMark();
-        ParseToplevelStmt();
-        LrReduce(m);
-        while (_cur == SyntaxKind.SemicolonToken)
+        while (true)
         {
-            EatToken();
-            ParseToplevelStmt();
+            StatementSyntax? statement = ParseToplevelStmt();
             LrReduce(m);
+            if (_cur != SyntaxKind.SemicolonToken)
+            {
+                // Nothing behind the last semicolon is no statement.
+                if (statement is not null)
+                {
+                    Add(new RawStatementSyntax(_tree, statement, TokenHandle.None));
+                }
+
+                break;
+            }
+
+            Add(new RawStatementSyntax(_tree, statement, Eat()));
         }
     }
 
@@ -181,8 +201,16 @@ internal sealed partial class Parser
         LrReduce(m);
     }
 
-    /// <summary>gram.y: toplevel_stmt, stmt.</summary>
-    private void ParseToplevelStmt()
+    /// <summary>gram.y: toplevel_stmt, stmt. Returns null where there is no statement.</summary>
+    private StatementSyntax? ParseToplevelStmt()
+    {
+        int first = _pos;
+        int missing = _tree.MissingCount;
+        ParseStmt();
+        return _pos > first ? Unmodeled(first, missing) : null;
+    }
+
+    private void ParseStmt()
     {
         int m = LrMark();
         switch (_cur)

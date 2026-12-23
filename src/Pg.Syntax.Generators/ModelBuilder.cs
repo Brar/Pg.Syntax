@@ -141,8 +141,24 @@ internal static class ModelBuilder
             NamespaceOf(type),
             type.Name,
             SyntaxFacts.GetText(type.DeclaredAccessibility),
-            isClosed,
+            HasMissingNode(context.Attributes),
             new EquatableArray<DiagnosticInfo>([.. diagnostics]));
+    }
+
+    private static bool HasMissingNode(System.Collections.Immutable.ImmutableArray<AttributeData> attributes)
+    {
+        foreach (AttributeData attribute in attributes)
+        {
+            foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
+            {
+                if (argument.Key == "GenerateMissingNode" && argument.Value.Value is false)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private static NodeTypes? GetNodeTypes(INamedTypeSymbol? nodeBase, INamedTypeSymbol? union)
@@ -177,6 +193,7 @@ internal static class ModelBuilder
         return tree is null || token is null
             ? null
             : new NodeTypes(
+                NamespaceOf(nodeBase),
                 nodeBase.Name,
                 nodeBase.ToDisplayString(s_typeFormat),
                 tree.ToDisplayString(s_typeFormat),
@@ -193,22 +210,90 @@ internal static class ModelBuilder
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
             && nullable.TypeArguments[0].ToDisplayString(s_typeFormat) == nodeTypes.Token)
         {
-            return new SlotModel(property.Name, accessibility, SlotShape.Token, nodeTypes.Token, Optional: true);
+            return Token(optional: true);
         }
 
         if (type.ToDisplayString(s_typeFormat) == nodeTypes.Token)
         {
-            return new SlotModel(property.Name, accessibility, SlotShape.Token, nodeTypes.Token, Optional: false);
+            return Token(optional: false);
+        }
+
+        // The lists of the language's own namespace.
+        if (type is INamedTypeSymbol { IsValueType: true } list && NamespaceOf(list) == nodeTypes.Namespace)
+        {
+            SlotShape? shape = (list.Name, list.TypeArguments.Length) switch
+            {
+                ("SyntaxList", 1) => SlotShape.NodeList,
+                ("SeparatedSyntaxList", 1) => SlotShape.SeparatedList,
+                ("SyntaxTokenList", 0) => SlotShape.TokenList,
+                _ => null,
+            };
+            if (shape is { } known)
+            {
+                string element = list.TypeArguments.Length == 1 ? list.TypeArguments[0].ToDisplayString(s_typeFormat) : "";
+                return new SlotModel(property.Name, accessibility, known, type.ToDisplayString(s_typeFormat), Optional: false, element, TokenKinds(), NameCategory());
+            }
         }
 
         if (type.IsReferenceType && type.SpecialType == SpecialType.None && type.TypeKind == TypeKind.Class)
         {
             bool optional = property.NullableAnnotation == NullableAnnotation.Annotated;
             string typeName = type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(s_typeFormat);
-            return new SlotModel(property.Name, accessibility, SlotShape.Node, typeName, optional);
+            return new SlotModel(property.Name, accessibility, SlotShape.Node, typeName, optional, "", default, "");
         }
 
         return null;
+
+        SlotModel Token(bool optional)
+        {
+            // A slot for a name holds an identifier, and a slot named after a kind holds that kind, unless an
+            // attribute says otherwise.
+            EquatableArray<string> kinds = TokenKinds();
+            string name = NameCategory();
+            if (kinds.Count == 0 && name.Length > 0)
+            {
+                kinds = new EquatableArray<string>(["IdentifierToken"]);
+            }
+            else if (kinds.Count == 0
+                && (property.Name.EndsWith("Keyword", StringComparison.Ordinal) || property.Name.EndsWith("Token", StringComparison.Ordinal)))
+            {
+                kinds = new EquatableArray<string>([property.Name]);
+            }
+
+            return new SlotModel(property.Name, accessibility, SlotShape.Token, nodeTypes.Token, optional, "", kinds, name);
+        }
+
+        EquatableArray<string> TokenKinds()
+        {
+            foreach (AttributeData attribute in property.GetAttributes())
+            {
+                if (attribute.AttributeClass?.ToDisplayString() == AttributeSource.TokenKindsAttribute && attribute.ConstructorArguments.Length == 1)
+                {
+                    var kinds = new List<string>();
+                    foreach (TypedConstant kind in attribute.ConstructorArguments[0].Values)
+                    {
+                        kinds.Add(kind.Value as string ?? "");
+                    }
+
+                    return new EquatableArray<string>([.. kinds]);
+                }
+            }
+
+            return default;
+        }
+
+        string NameCategory()
+        {
+            foreach (AttributeData attribute in property.GetAttributes())
+            {
+                if (attribute.AttributeClass?.ToDisplayString() == AttributeSource.NameSlotAttribute && attribute.ConstructorArguments.Length == 1)
+                {
+                    return attribute.ConstructorArguments[0].Value as string ?? "";
+                }
+            }
+
+            return "";
+        }
     }
 
     private static string NamespaceOf(INamedTypeSymbol type) =>

@@ -17,7 +17,7 @@ internal sealed class BisonModel
     private readonly Grammar _grammar = GrammarData.Grammar;
     private readonly LalrSimulator _simulator;
     private readonly int[] _symbolByKind = new int[3000];
-    private readonly int[] _modeTokens;         // by RawParseMode: the symbol raw_parser injects, or -1
+    private readonly int[] _modeTokens;         // by SqlParseMode: the symbol raw_parser injects, or -1
     private readonly List<int> _symbols = [];
     private readonly List<int> _tokens = [];
     private readonly List<LrStep> _steps = [];
@@ -95,7 +95,7 @@ internal sealed class BisonModel
     /// Whether a rule's action may be the one that raised, by its table index. Its reductions become steps.
     /// </param>
     /// <param name="onReduce">Called for every reduction with the rule's table index, before the symbols are popped.</param>
-    public LalrResult Run(LexedText lexed, ParseMode mode, Func<int, bool> raises, Action<int>? onReduce = null)
+    public LalrResult Run(LexedText lexed, SqlParseMode mode, Func<int, bool> raises, Action<int>? onReduce = null)
     {
         // The tokens the grammar gets: up to the one whose reading raises the lexer's first error.
         TokenData[] tokens = lexed.Tokens;

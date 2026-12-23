@@ -1,0 +1,34 @@
+namespace Pg.Syntax.Syntax;
+
+// Statements.
+
+/// <summary>gram.y: stmt. A statement.</summary>
+[SyntaxCategory]
+public closed partial class StatementSyntax : SyntaxNode;
+
+/// <summary>gram.y: SelectStmt. A query as a statement.</summary>
+[SyntaxNode]
+public sealed partial class SelectStatementSyntax : StatementSyntax
+{
+    /// <summary>The query.</summary>
+    public partial QuerySyntax Query { get; }
+}
+
+/// <summary>Tokens that begin no statement.</summary>
+[SyntaxNode]
+public sealed partial class BadStatementSyntax : StatementSyntax
+{
+    /// <summary>The s.</summary>
+    public partial SyntaxTokenList Tokens { get; }
+}
+
+/// <summary>
+/// A statement that PostgreSQL accepts and that has no nodes of its own yet: only its tokens. It goes away when every
+/// statement has its nodes.
+/// </summary>
+[SyntaxNode]
+public sealed partial class UnmodeledStatementSyntax : StatementSyntax
+{
+    /// <summary>The s.</summary>
+    public partial SyntaxTokenList Tokens { get; }
+}
