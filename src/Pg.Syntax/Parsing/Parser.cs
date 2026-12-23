@@ -473,7 +473,7 @@ internal sealed partial class Parser
 
     /// <summary>Grammar this spike does not implement yet. The outcome then says so instead of guessing.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void Unsupported(string what)
+    private void Unsupported(string what, Trigger trigger = Trigger.Lookahead)
     {
         if (_stopped)
         {
@@ -481,7 +481,7 @@ internal sealed partial class Parser
         }
 
         _unsupported = what;
-        _unsupportedIndex = Horizon(_pos);
+        _unsupportedIndex = Horizon(trigger == Trigger.Lookahead ? _pos : _last);
         Stop();
     }
 

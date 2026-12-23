@@ -14,7 +14,7 @@ namespace Pg.Syntax.GrammarTools.Generation;
 public sealed class RandomWalks
 {
     /// <summary>A change that gives other sentences or texts for the same seed raises it.</summary>
-    public const int GeneratorVersion = 1;
+    public const int GeneratorVersion = 2;
 
     private const int MaxTokens = 30;
 
@@ -66,7 +66,10 @@ public sealed class RandomWalks
         _others = new int[]?[_t.StateCount];
         foreach (LrState state in automaton.States)
         {
-            if ((state.Number == 0 || suite.IsReachable(state.Number)) && yields.Expand(suite.AccessPath(state.Number), out _) is List<int> path && !path.Contains(BisonTables.EndSymbol))
+            List<int>? path = !suite.IsReachable(state.Number) ? null
+                : yields.Expand(suite.AccessPath(state.Number), out _)
+                    ?? (suite.AccessPathWithoutFilterTokens(state.Number) is List<GrammarSymbol> plain ? yields.Expand(plain, out _) : null);
+            if (path is not null && !path.Contains(BisonTables.EndSymbol))
             {
                 Sentence sentence = _realizer.ToSentence(path);
                 starts.Add((sentence.Mode, [.. sentence.Tokens]));
@@ -129,7 +132,7 @@ public sealed class RandomWalks
             tokens.Add(token);
             if (!Advance(stack, token))
             {
-                // The token does not fit. Most walks end here; some go on behind it, which PostgreSQL never sees.
+                // The token does not fit: the walk ends here.
                 return new Sentence(mode, tokens);
             }
         }

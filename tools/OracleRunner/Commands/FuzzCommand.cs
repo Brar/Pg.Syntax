@@ -28,16 +28,17 @@ public static class FuzzCommand
         int count = int.Parse(context.Arguments.Option("count") ?? "200000", NumberStyles.None, CultureInfo.InvariantCulture);
         int record = int.Parse(context.Arguments.Option("record") ?? "0", NumberStyles.None, CultureInfo.InvariantCulture);
         string? keywords = context.Arguments.Option("keywords");
+        string? file = context.Arguments.Option("inputs");
         IReadOnlyList<string> names = context.Arguments.Remaining();
         if (names is ["parser"] && keywords is null && record == 0)
         {
-            return await FuzzParserCommand.RunAsync(context, seed, count);
+            return file is not null ? await FuzzParserCommand.RunFileAsync(context, file) : await FuzzParserCommand.RunAsync(context, seed, count);
         }
 
         if (names is not ["lexer"] || keywords is not (null or "plpgsql") || (keywords is not null && record > 0))
         {
             throw new UsageException(
-                "fuzz knows lexer and parser: fuzz lexer [--seed s] [--count n] [--record n], fuzz lexer --keywords plpgsql [--seed s] [--count n], or fuzz parser [--seed s] [--count n]");
+                "fuzz knows lexer and parser: fuzz lexer [--seed s] [--count n] [--record n], fuzz lexer --keywords plpgsql [--seed s] [--count n], fuzz parser [--seed s] [--count n], or fuzz parser --inputs file");
         }
 
         if (keywords is not null)

@@ -284,19 +284,16 @@ internal sealed partial class Parser
                     {
                         Check(ParseErrorCode.OrderedSetVariadic, Trigger.LastShifted, first.First);
                     }
-                    else if (!SameTokens(lastDirect.TypeFirst, lastDirect.TypeLast, first.TypeFirst, first.TypeLast))
+                    else
                     {
-                        // PostgreSQL compares the two types as nodes: INT and INTEGER are the same, INT and INT4
-                        // are not. Without nodes the spike knows that for the common forms of a type.
-                        string? direct = TypeIdentity(lastDirect.TypeFirst, lastDirect.TypeLast);
-                        string? aggregated = TypeIdentity(first.TypeFirst, first.TypeLast);
-                        if (direct is null || aggregated is null)
+                        switch (CompareTypes(lastDirect.TypeFirst, lastDirect.TypeLast, first.TypeFirst, first.TypeLast))
                         {
-                            Unsupported("comparing two types that are written differently");
-                        }
-                        else if (direct != aggregated)
-                        {
-                            Check(ParseErrorCode.OrderedSetVariadic, Trigger.LastShifted, first.First);
+                            case TypeComparison.Different:
+                                Check(ParseErrorCode.OrderedSetVariadic, Trigger.LastShifted, first.First);
+                                break;
+                            case TypeComparison.Unknown:
+                                Unsupported("comparing two type modifiers that are written differently", Trigger.LastShifted);
+                                break;
                         }
                     }
                 }
@@ -339,161 +336,6 @@ internal sealed partial class Parser
 
             EatToken();
         }
-    }
-
-    /// <summary>
-    /// What PostgreSQL's type node is for the tokens of a Typename, as a text that is equal exactly when the nodes
-    /// are: INT and INTEGER are both <c>pg_catalog.int4</c>, a name written out is itself, and <c>ARRAY</c> is
-    /// <c>[]</c>. Returns null for the forms this does not cover (bit, character, time and interval types, and
-    /// <c>%TYPE</c>); the caller then knows only that equal tokens give equal nodes.
-    /// </summary>
-    private string? TypeIdentity(int first, int last)
-    {
-        int i = first;
-        var identity = new System.Text.StringBuilder();
-        if (_tokens[i].Kind == SyntaxKind.SetofKeyword)
-        {
-            identity.Append("setof ");
-            i++;
-        }
-
-        bool modifiers = false;
-        switch (_tokens[i].Kind)
-        {
-            case SyntaxKind.IntKeyword or SyntaxKind.IntegerKeyword:
-                identity.Append("pg_catalog.int4");
-                i++;
-                break;
-            case SyntaxKind.SmallintKeyword:
-                identity.Append("pg_catalog.int2");
-                i++;
-                break;
-            case SyntaxKind.BigintKeyword:
-                identity.Append("pg_catalog.int8");
-                i++;
-                break;
-            case SyntaxKind.RealKeyword:
-                identity.Append("pg_catalog.float4");
-                i++;
-                break;
-            case SyntaxKind.BooleanKeyword:
-                identity.Append("pg_catalog.bool");
-                i++;
-                break;
-            case SyntaxKind.JsonKeyword:
-                identity.Append("pg_catalog.json");
-                i++;
-                break;
-            case SyntaxKind.DoubleKeyword when i < last && _tokens[i + 1].Kind == SyntaxKind.PrecisionKeyword:
-                identity.Append("pg_catalog.float8");
-                i += 2;
-                break;
-            case SyntaxKind.FloatKeyword:
-                // FLOAT(p) is float4 up to 24 bits, else float8; the precision leaves no modifier.
-                if (i + 3 <= last && _tokens[i + 1].Kind == SyntaxKind.OpenParenToken)
-                {
-                    identity.Append(_tokens[i + 2].Aux <= 24 ? "pg_catalog.float4" : "pg_catalog.float8");
-                    i += 4;
-                }
-                else
-                {
-                    identity.Append("pg_catalog.float8");
-                    i++;
-                }
-
-                break;
-            case SyntaxKind.DecimalKeyword or SyntaxKind.DecKeyword or SyntaxKind.NumericKeyword:
-                identity.Append("pg_catalog.numeric");
-                i++;
-                modifiers = true;
-                break;
-            default:
-                if (!ParserKinds.IsTypeFunctionName(KindAt(i)))
-                {
-                    return null;
-                }
-
-                identity.Append(NameOf(i++));
-                while (i < last && _tokens[i].Kind == SyntaxKind.DotToken)
-                {
-                    identity.Append('.').Append(NameOf(i + 1));
-                    i += 2;
-                }
-
-                modifiers = true;
-                break;
-        }
-
-        if (modifiers && i <= last && _tokens[i].Kind == SyntaxKind.OpenParenToken)
-        {
-            // The modifiers, token by token; the partner of the parenthesis is its end.
-            int close = _tokens[i].Aux;
-            if (close < 0 || close > last)
-            {
-                return null;
-            }
-
-            for (; i <= close; i++)
-            {
-                identity.Append(' ').Append((int)_tokens[i].Kind).Append(':').Append(_tokens[i].Kind == SyntaxKind.IntegerLiteralToken
-                    ? _tokens[i].Aux.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    : _lexed.FilteredValueOf(i) ?? "");
-            }
-        }
-
-        // The array bounds: ARRAY is one dimension of any size.
-        if (i <= last && _tokens[i].Kind == SyntaxKind.ArrayKeyword)
-        {
-            i++;
-            if (i <= last && _tokens[i].Kind == SyntaxKind.OpenBracketToken)
-            {
-                identity.Append('[').Append(_tokens[i + 1].Aux).Append(']');
-                i += 3;
-            }
-            else
-            {
-                identity.Append("[]");
-            }
-        }
-        else
-        {
-            while (i <= last && _tokens[i].Kind == SyntaxKind.OpenBracketToken)
-            {
-                if (_tokens[i + 1].Kind == SyntaxKind.IntegerLiteralToken)
-                {
-                    identity.Append('[').Append(_tokens[i + 1].Aux).Append(']');
-                    i += 3;
-                }
-                else
-                {
-                    identity.Append("[]");
-                    i += 2;
-                }
-            }
-        }
-
-        return i == last + 1 ? identity.ToString() : null;
-    }
-
-    /// <summary>Whether two ranges of tokens are the same tokens: the same kinds, and the same names and values.</summary>
-    private bool SameTokens(int first, int last, int otherFirst, int otherLast)
-    {
-        int a = first;
-        int b = otherFirst;
-        while (a <= last && b <= otherLast)
-        {
-            if (_tokens[a].Kind != _tokens[b].Kind || (_tokens[a].Flags & Lexing.TokenFlags.Lookahead) != (_tokens[b].Flags & Lexing.TokenFlags.Lookahead)
-                || !string.Equals(_lexed.FilteredValueOf(a), _lexed.FilteredValueOf(b), StringComparison.Ordinal)
-                || (_tokens[a].Kind == SyntaxKind.IntegerLiteralToken && _tokens[a].Aux != _tokens[b].Aux))
-            {
-                return false;
-            }
-
-            a++;
-            b++;
-        }
-
-        return a > last && b > otherLast;
     }
 
     /// <summary>

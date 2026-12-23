@@ -33,7 +33,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **M1 is done** (the lexer and the lookahead filter; 2026-12-04; confirmed by the user that day). The record is
   `docs/design/lexer.md`, "M1 findings"; the choices and what is open are in `docs/planning/decisions.md`, "M1" and
   "Open after M1".
-  - **The gate holds**: on all 180,323 records the core and the filtered token streams are PostgreSQL's
+  - **The gate holds**: on all records of the corpus the core and the filtered token streams are PostgreSQL's
     (`LexerOracleTests`, one test per golden file; `lexer.pgo` as text, the rest by the `~lex` hashes).
     `report-baseline.json` holds this as the ratchet (`agree.tokens`).
   - The literal limit (A-01) is confirmed on PostgreSQL at the real size (lexer.md §5.2).
@@ -67,7 +67,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       there. A type name and some clauses say whether bison completes them without reading on, because a check
       after them takes its trigger from that.
     - `ParseOutcome.Unsupported` remains for one case: a check that compares two types written differently, in
-      the forms `TypeIdentity` does not cover (bit, character, time and interval types).
+      type modifiers that are expressions (`CompareTypes`), which needs nodes.
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
     implements (now all of them). `ParserSpikeTests` runs every corpus record that bison parses with these rules alone
     and compares the outcome and first error with the golden record, and the parser's steps with bison's. **A change of
@@ -81,12 +81,15 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     does not have, 200,000 in every test run and 5,000 at bison's stack limit. `PGSYNTAX_FUZZ_SEED` and
     `PGSYNTAX_FUZZ_COUNT` choose others (8 million take 20 s). They are the quickest check of a change of the parser.
   - **`OracleRunner fuzz parser`** asks PostgreSQL about walks and token mutants, 20,000 a second. On 2026-12-23:
-    10,000,000 inputs, no difference in the notices or the first error.
+    10,000,000 inputs (seed 20261224), 44,680 of them at bison's stack limit, no difference in the notices or the first
+    error. With `--inputs <file>` it compares inputs from
+    a file. **Write systematic lists after a change of the grammar procedures**: review agents found two mistakes that
+    way (100 million inputs) which no random campaign had met.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
   - **The spike has passed** (user, 2026-12-22). Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
-  - **Measured on 2026-12-23: all 180,504 records of the corpus are in the gate and all of them pass**: the
+  - **Measured on 2026-12-23: all 180,544 records of the corpus are in the gate and all of them pass**: the
     outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it, and bison's steps.
     Among them are all 60,985 LR-state probes, all records that end in an action's error, the depth-limit sentences and
     the 20,000 token mutants (`artifacts/parser-spike/` has the reports of the last run).
@@ -97,8 +100,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     expressions and SELECT. **Three design points go to the user one by one before anything is built on them**: who
     owns the token array, the text after U+0000 as trivia, and token values that are too large.
   - **Done on 2026-12-23**, both decided the day before: the comparison of the empty rules' triggers, and the gate-set
-    rule (every rule bison had begun anywhere on its stack counts). The new rule moved 8,669 records to later
-    milestones, 3,430 of them out of M2; the question to the user had said 1,207 (decisions.md says why).
+    rule (every rule bison had begun anywhere on its stack counts). The new rule moved 8,670 records to later
+    milestones, 3,431 of them out of M2; the question to the user had said 1,207 (decisions.md says why).
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
   - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
@@ -107,8 +110,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **What to know when work resumes** (the state on 2026-12-23):
     - No milestone is done by the spike: M2 to M8 each need their nodes and their API. The parser builds no
       tree and stops at the first error.
-    - One "not implemented" case is left (`TypeIdentity`, above); no corpus record and none of the ten million fuzzed
-      inputs reached it. Two fallbacks in the code can say it too, but nothing reaches them.
+    - One "not implemented" case is left (`CompareTypes`, above); no corpus record reaches it. Two fallbacks in the code
+      can say it too, but nothing reaches them.
     - `RenderedDiagnostic` (`Lexing/LexedText.cs`) has a `Detail` for PostgreSQL's DETAIL line. Only the errors
       of a publication's object list have one.
     - Of the oracle tier, `trace`, `report` and the parser fuzzing were run on 2026-12-23. Still due before M2 is
@@ -175,15 +178,16 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - `tests/Pg.Syntax.GrammarTools` (test-only, never ground truth): bison's tables and report of the oracle build
     (`Data/REL_19`), the gram.y reader, the grammar oracle (`LalrSimulator`, a port of bison's parser loop), the
     lookahead analysis, the generators, the milestone map and the structural rule set. Bison's own trace of every
-    one of the 179,124 stored records equals the grammar oracle's.
+    one of the 179,171 stored records equals the grammar oracle's.
     - `Flex/`: the lexer's reference model. `FlexSpec` reads scan.l (`Data/REL_19/scan.l.gz`, written by
       `grammar import`), `FlexAutomaton` matches as flex does, `ScanLModel` holds the translated actions and
       refuses a scan.l whose rules it does not know.
-  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 180,504 records of what PostgreSQL 19.0 says (38.8 MB).
+  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 180,544 records of what PostgreSQL 19.0 says (38.8 MB).
     - `capture/` (PostgreSQL's own suites), `deparse/`, `pg/` (static sources): the natural corpus.
     - `generated/` (coverage, lrstates, keywords, depth, actions), `fuzz/mutants.pgo` (20,000 token mutants),
       `fuzz/lexer.pgo` (9,772 inputs of the lexer fuzzer; `fuzz/campaigns.json` names seeds and counts).
-    - `regressions.pgo`: inputs on which the parser once differed from PostgreSQL (181, written by `adopt`).
+    - `regressions.pgo`: inputs on which the parser once differed from PostgreSQL, and neighbours of them (221,
+      written by `adopt`).
     - `vectors.pgo`, `lexer.pgo`: the test vectors of the normative documents. All of them agree with PostgreSQL.
     - `manifest.tsv` pins every file; `gates.tsv` gives each record's milestone; `report-baseline.json` is the
       ratchet; `known-diffs.tsv` is empty. `PgoCorpus` loads the files for tests.
@@ -283,9 +287,10 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Record the documents' vectors and compare | `OracleRunner vectors` (report: `artifacts/oracle/vectors-report.md`) |
 | Regenerate a suite | `OracleRunner generate coverage\|lrstates\|keywords\|depth\|actions\|mutants` (depth: 4 min) |
 | Fuzz the lexer against PostgreSQL | `OracleRunner fuzz lexer [--seed s] [--count n]` (5 million inputs: 2 min); `--record 10000` rewrites `fuzz/lexer.pgo` |
-| Fuzz the parser against PostgreSQL | `OracleRunner fuzz parser [--seed s] [--count n]` (build with `-c Release`; 1 million inputs: 50 s; report: `artifacts/oracle/fuzz-parser-<seed>.txt`) |
-| Keep inputs on which the parser differed | `OracleRunner adopt <file>` (`regressions.pgo`; then `trace` and `report --update-baseline`) |
 | The same over PL/pgSQL's keywords | `OracleRunner fuzz lexer --keywords plpgsql [--count n]` (pl_scanner.c's use of the core lexer) |
+| Fuzz the parser against PostgreSQL | `OracleRunner fuzz parser [--seed s] [--count n]` (build with `-c Release`; 1 million inputs: 50 s; report: `artifacts/oracle/fuzz-parser-<seed>.txt`) |
+| Compare inputs from a file | `OracleRunner fuzz parser --inputs <file>` (per line a mode 0 to 5, a tab, the text); `parse` shows the parser's answer too |
+| Keep inputs on which the parser differed | `OracleRunner adopt <file>` (`regressions.pgo`; then `trace` and `report --update-baseline`) |
 | PostgreSQL's throughput, for context | `dotnet run -c Release --project tools/OracleRunner -- bench` (`pgo_bench`: raw_parser on the natural corpus) |
 | Fuzz the lexer against the scan.l model | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LexerFuzzTests"` (no oracle; 1 min) |
 | Gate sets, trace data, rule coverage | `OracleRunner trace` (about 4 min; after any change of the corpus or the map) |

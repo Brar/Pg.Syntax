@@ -484,13 +484,14 @@ chose the recommended option each time. These four are user decisions (U).
 |---|---|
 | The user, on 2026-12-23: "Resume. Multi-agent background work is possible again." | The go-ahead for the work after the spike. "Foreground work only" of 2026-12-22 no longer holds. |
 
-Both decisions of 2026-12-22 that come before the tree are applied:
+Two of the decisions of 2026-12-22 are applied. The user wanted the trigger test before the tree; doing the gate-set rule
+before it as well was Claude's order (P).
 
 - **The trigger test.** The gate compares, at every push of an empty rule, whether bison had read the next token.
-- **The gate-set rule.** `gates.tsv` counts every rule bison had begun anywhere on its stack. 8,669 records
-  moved to a later milestone, 3,430 of them out of M2. The question to the user had said 1,207: that number came from
+- **The gate-set rule.** `gates.tsv` counts every rule bison had begun anywhere on its stack. 8,670 records
+  moved to a later milestone, 3,431 of them out of M2. The question to the user had said 1,207: that number came from
   the spike's rule list, which already held CALL and the PL/pgSQL modes, and those belong to M8 by the map. The M2
-  gate set has 57,738 records now.
+  gate set has 57,743 records now.
 
 Choices made on the way, all of them Claude's (P):
 
@@ -502,7 +503,14 @@ Choices made on the way, all of them Claude's (P):
   them a statement PostgreSQL accepts and the parser rejected.
 - **`OracleRunner fuzz parser`** sends walks and token mutants to PostgreSQL. oracle.md §6.7 had planned such campaigns
   with a screen in front; PostgreSQL answers 20,000 inputs a second, so every input goes there.
-- **`regressions.pgo`** (planned in oracle.md §6.7) exists, with the findings of this day: 181 inputs.
+- **`regressions.pgo`** (planned in oracle.md §6.7) exists, with the findings of this day and neighbours of them: 221
+  inputs.
+- **A review by agents** (one of the harness, one of the documents, three that hunted for differences with 100 million
+  systematic inputs) followed the first version of all this. It found the two parser mistakes named in syntax-tree.md,
+  and 14 confirmed points in the harness and the documents; all are fixed. The most important: a record that fell out of
+  the gate had passed silently, and now fails the test.
+- **Two types are compared part by part** (`CompareTypes`), no longer by a text (`TypeIdentity`, above). "Not
+  implemented" is left only where type modifiers are expressions and written differently.
 - **For a record that ends in an action's error, the rules in progress count too**, not only the raising rule. Where
   several rules begin alike, all of them count, as they already did for the state at the top of the stack.
 - **The tests judge the corpus once, in parallel**, and take bison's steps from the grammar oracle directly, not from its
@@ -513,8 +521,8 @@ Choices made on the way, all of them Claude's (P):
 - **For the tree, to ask the user one by one** (from "Open after M1"): who owns the token array; the text after
   U+0000 as trivia of the end token; values of tokens that are too large.
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
-- **Not done**: the throughput of the parser on the whole corpus; the one "not implemented" case (comparing two types
-  written differently, for the bit, character, time and interval types).
+- **Not done**: the throughput of the parser on the whole corpus; the one "not implemented" case (comparing two type
+  modifiers that are expressions and written differently).
 - The milestones M3 to M8 are not done by the spike: their procedures build no tree.
 
 ## Working-style lessons from planning

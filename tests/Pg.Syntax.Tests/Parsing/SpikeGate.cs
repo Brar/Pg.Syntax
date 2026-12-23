@@ -10,10 +10,13 @@ namespace Pg.Syntax.Tests.Parsing;
 /// <summary>How the parser did on one record of the corpus.</summary>
 internal enum SpikeVerdict
 {
+    /// <summary>Nobody judged the record: a fault of the tests.</summary>
+    NotJudged,
+
     /// <summary>The record uses grammar outside <c>spike-rules.txt</c>.</summary>
     OutOfGate,
 
-    /// <summary>The outcome is PostgreSQL's and the stack heights are bison's.</summary>
+    /// <summary>The outcome is PostgreSQL's and the parser's steps are bison's.</summary>
     Pass,
 
     /// <summary>The parser says it does not implement something, though the rules say it should.</summary>
@@ -31,15 +34,15 @@ internal enum SpikeVerdict
 
 /// <summary>
 /// The gate of the M2 spike (plan: M2, "Spike first"): the records of the corpus that the spike's rules cover, and
-/// for each of them whether the parser's outcome is PostgreSQL's and its stack heights are bison's.
+/// for each of them whether the parser's outcome is PostgreSQL's and its steps are bison's.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A record is in the gate if bison parses it with the rules of <c>spike-rules.txt</c> alone: every rule it reduces
-/// is listed, and where it ends in a syntax error or an exhausted stack, the rules in progress there (the kernel
-/// items of the state) belong to listed nonterminals and wait for a terminal or a listed nonterminal. What bison
-/// does with a record comes from the grammar oracle (<see cref="BisonModel"/>), which equals bison's own trace
-/// on every record of the corpus; what PostgreSQL says about it is the golden record.
+/// is listed, and where PostgreSQL stops at an error, so are the rules bison had begun by then anywhere on its stack
+/// (<see cref="RulesInProgress"/>). What bison does with a record comes from the grammar oracle
+/// (<see cref="BisonModel"/>); what PostgreSQL says about it is the golden record. The list has every rule of
+/// gram.y since 2026-12-22, so every record is in the gate, and the tests fail if one is not.
 /// </para>
 /// <para>
 /// The steps compared are those that decide "memory exhausted" and the token it names: every shift and every push of

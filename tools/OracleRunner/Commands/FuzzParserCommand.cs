@@ -24,6 +24,9 @@ public static class FuzzParserCommand
     /// <summary>One input in so many is a walk at the limit of bison's stack. Each of those is long.</summary>
     private const int LimitEvery = 200;
 
+    /// <summary>A change of the kinds of input, or of their shares, raises it.</summary>
+    private const int MixVersion = 2;
+
     public static async Task<int> RunAsync(CommandContext context, ulong seed, int count)
     {
         var walks = new RandomWalks(GrammarData.Grammar, GrammarData.Automaton);
@@ -43,7 +46,7 @@ public static class FuzzParserCommand
             Parallel.For(0, inputs.Length, k =>
             {
                 inputs[k] = (first + k) % 2 != 0 ? Mutant(mutator, seeds, seed, first + k)
-                    : (first + k) % LimitEvery == 0 ? AtTheLimit(Walk(walks, seed, first + k), (first + k) / LimitEvery)
+                    : (first + k) % LimitEvery == 0 ? AtTheLimit(walks, seed, first + k)
                     : Walk(walks, seed, first + k);
                 ours[k] = ParserProbe.Describe(inputs[k].Text, (int)inputs[k].Mode, inputs[k].BackslashQuote switch
                 {
@@ -86,7 +89,7 @@ public static class FuzzParserCommand
         Directory.CreateDirectory(directory);
         string summary = string.Create(
             CultureInfo.InvariantCulture,
-            $"fuzz parser: seed {seed}, walks version {RandomWalks.GeneratorVersion}, mutants version {TokenMutator.GeneratorVersion}, {count} inputs ({accepted} accepted by PostgreSQL): {messages.Count} different messages; {found} differ from PostgreSQL, {crashes} without an answer");
+            $"fuzz parser: version {MixVersion}, seed {seed}, walks version {RandomWalks.GeneratorVersion}, mutants version {TokenMutator.GeneratorVersion}, {count} inputs ({accepted} accepted by PostgreSQL): {messages.Count} different messages; {found} differ from PostgreSQL, {crashes} without an answer");
         File.WriteAllText(
             Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"fuzz-parser-{seed}.txt")),
             summary + "\n"
@@ -102,22 +105,58 @@ public static class FuzzParserCommand
         return found == 0 && crashes == 0 ? 0 : 1;
     }
 
+    /// <summary>
+    /// <c>fuzz parser --inputs file</c>: the same comparison on inputs written by hand. A line is a RawParseMode, a
+    /// tab and the text, with the escapes of the canonical dumps (<c>\n</c>, <c>\t</c>, <c>\\</c>, <c>\xHH</c>,
+    /// <c>\u{…}</c>).
+    /// </summary>
+    public static async Task<int> RunFileAsync(CommandContext context, string path)
+    {
+        OracleInput[] inputs = [.. File.ReadAllLines(path).Where(static line => line.Length > 0 && line[0] != '#').Select(static line =>
+            line.Split('\t', 2) is [string mode, string text]
+                ? new OracleInput(CanonicalText.Unescape(text), (RawParseMode)int.Parse(mode, NumberStyles.None, CultureInfo.InvariantCulture))
+                : throw new InvalidDataException($"'{line}' is no mode, tab and text."))];
+        IReadOnlyList<ParseRow> rows = await new OracleClient(context.Host, context.RepoRoot).ParseAsync(inputs, cancellationToken: context.CancellationToken);
+        int differences = 0;
+        int accepted = 0;
+        for (int i = 0; i < inputs.Length; i++)
+        {
+            string theirs = rows[i].Ok is null ? "no answer\n" : Describe(rows[i]);
+            string ours = ParserProbe.Describe(inputs[i].Text, (int)inputs[i].Mode, BackslashQuoteSetting.SafeEncoding);
+            accepted += rows[i].Ok == true ? 1 : 0;
+            if (theirs != ours)
+            {
+                differences++;
+                Console.Write($"--- {inputs[i].Mode}: {CanonicalText.Escape(inputs[i].Text)}\nPostgreSQL: {theirs}the parser: {ours}");
+            }
+        }
+
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{inputs.Length} inputs ({accepted} accepted by PostgreSQL): {differences} differ"));
+        return differences == 0 ? 0 : 1;
+    }
+
     private static OracleInput Walk(RandomWalks walks, ulong seed, int index)
     {
         Sentence sentence = walks.Generate(seed, index);
         return new OracleInput(walks.Realize(sentence, seed, index), (RawParseMode)sentence.Mode);
     }
 
-    /// <summary>The walk inside SQL function bodies, so deep that the 10,000th entry of bison's stack falls into it.</summary>
-    private static OracleInput AtTheLimit(OracleInput walk, int index)
+    /// <summary>
+    /// A walk inside SQL function bodies, so deep that the 10,000th entry of bison's stack falls into it. A walk of
+    /// another mode than the default is left as it is.
+    /// </summary>
+    private static OracleInput AtTheLimit(RandomWalks walks, ulong seed, int index)
     {
+        Sentence sentence = walks.Generate(seed, index);
+        OracleInput walk = Walk(walks, seed, index);
         if (walk.Mode != RawParseMode.Default)
         {
             return walk;
         }
 
-        int length = 1 + (index % 24);      // most walks go higher than this above their statement
-        return walk with { Text = string.Concat(RandomWalks.NestStatement(10_000 - length).Select(static part => new StringBuilder().Insert(0, part.Text, part.Count))) + walk.Text };
+        int peak = new LalrSimulator(GrammarData.Grammar).Parse([.. sentence.Tokens]).PeakHeight;
+        int height = 10_000 - (index / LimitEvery % peak);
+        return walk with { Text = string.Concat(RandomWalks.NestStatement(height).Select(static part => new StringBuilder().Insert(0, part.Text, part.Count))) + walk.Text };
     }
 
     /// <summary>The mutant with an index: the first attempts whose operator applies, one to three on top of each other.</summary>
@@ -162,7 +201,7 @@ public static class FuzzParserCommand
     }
 
     /// <summary>PostgreSQL's answer in the form of <see cref="ParserProbe.Describe"/>.</summary>
-    private static string Describe(ParseRow row)
+    internal static string Describe(ParseRow row)
     {
         var lines = new StringBuilder();
         foreach ((_, DumpEvent notice) in LexerDump.Parse(row.Notices ?? "").Events)

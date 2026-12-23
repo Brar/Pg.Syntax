@@ -89,9 +89,8 @@ public static class TraceCommand
 
                 mismatches.AddRange(validation.Check(i, inputs[i], lexed[i], parsed[i], traced[i]).Select(mismatch => (path, record, mismatch)));
 
-                (int milestone, int reductions, string lines) = Walk(trace, grammar, map, structural);
-                var end = TraceEnd.Parse(trace)!.Value;
-                gates[chunk[i].Record] = (char)('0' + Math.Max(milestone, EndMilestone(record, lexed[i].Base!, end, reductions)));
+                (int reductions, string lines) = Walk(trace, structural);
+                gates[chunk[i].Record] = (char)('0' + Milestone(record, lexed[i].Base!, TraceEnd.Parse(trace)!.Value, reductions));
                 if (record.Outcome == PgoOutcome.Ok && TraceGroup(path) is string group)
                 {
                     if (!traces.TryGetValue(group, out SortedDictionary<string, string>? byId))
@@ -130,10 +129,7 @@ public static class TraceCommand
                 continue;
             }
 
-            int milestone = MilestoneMap.First;
-            simulator.OnReduce = rule => milestone = grammar.Rules[rule].Rhs.Count == 0 ? milestone : Math.Max(milestone, map.Of(grammar.Rules[rule]));
-            Replay(record, dump);
-            gates[specs[i].Record] = (char)('0' + Math.Max(milestone, EndMilestone(record, dump, end, reductions: 0)));
+            gates[specs[i].Record] = (char)('0' + Milestone(record, dump, end, reductions: -1));
         }
 
         // What the grammar oracle and PostgreSQL disagree on.
@@ -164,57 +160,64 @@ public static class TraceCommand
         WriteTraces(context.RepoRoot, session.Store.Stamp, StructuralRules.Hash(grammar), structural.Count, traces);
         return 0;
 
-        // Bison over the tokens PostgreSQL's lexer returned, up to its error if it raised one.
-        void Replay(PgoRecord record, string dump)
+        // A record's milestone: that of the rules bison reduces over tokens before PostgreSQL's first error, of the
+        // rule whose action raised it, and of the rules bison had begun anywhere on its stack by then (user,
+        // 2026-12-22). The grammar oracle makes bison's moves over the tokens PostgreSQL's lexer returned; where the
+        // parse ended, the trace says. Without a whole trace (reductions is -1) the raise is found by its rule, state
+        // and height alone.
+        int Milestone(PgoRecord record, string dump, TraceEnd end, int reductions)
         {
             LexerDump lexer = LexerDump.Parse(dump);
             bool lexedToEnd = lexer.Error is null && lexer.Tokens.Count > 0 && lexer.Tokens[^1].Name == "$end";
             int[] tokens = [.. lexer.Tokens.Where(static token => token.Name != "$end").Select(token => grammar.TryGetSymbol(token.Name, out GrammarSymbol? symbol) && symbol!.IsTerminal ? symbol.Number : BisonTables.UndefinedSymbol)];
-            simulator.Parse(tokens, modeTokens[(int)record.Mode], incomplete: !lexedToEnd);
-        }
-
-        // What the end of parsing adds to a record's milestone: the rule whose action raised, and the rules bison
-        // had begun anywhere on its stack by then (user, 2026-12-22). The trace says where parsing ended, and the
-        // grammar oracle, which makes the same moves, has the stack.
-        int EndMilestone(PgoRecord record, string dump, TraceEnd end, int reductions)
-        {
-            if (record.Outcome == PgoOutcome.Ok)
-            {
-                return 0;
-            }
-
-            int[]? stack = null;
+            int milestone = MilestoneMap.First;
             int reduced = 0;
-            simulator.OnReduce = end.RaisingRule == 0 ? null : rule =>
+            int[]? raise = null;
+            simulator.OnReduce = rule =>
             {
-                // The raise is the last reduction of the trace. Without a trace: the first of the raising rule.
-                reduced++;
-                if (stack is null && (reductions == 0 ? rule == end.RaisingRule : reduced == reductions))
+                if (raise is not null)
                 {
-                    stack = simulator.Stack.ToArray();
+                    return;     // PostgreSQL never came here
+                }
+
+                // The trace writes a reduction when its action is done, so the one that raised is not in it.
+                if (rule == end.RaisingRule && simulator.Stack[^1] == end.State && simulator.Stack.Length == end.Height && (reductions < 0 || reduced == reductions))
+                {
+                    raise = simulator.Stack.ToArray();
+                    milestone = Math.Max(milestone, map.Of(grammar.Rules[rule]));
+                    return;
+                }
+
+                // A reduction over no tokens uses nothing: "SELECT 1" reduces the empty into_clause.
+                reduced++;
+                if (simulator.ReducesTokens)
+                {
+                    milestone = Math.Max(milestone, map.Of(grammar.Rules[rule]));
                 }
             };
-            Replay(record, dump);
+            simulator.Parse(tokens, modeTokens[(int)record.Mode], incomplete: !lexedToEnd);
             simulator.OnReduce = null;
-            stack ??= simulator.Stack.ToArray();
-            if (end.RaisingRule == 0 && (stack[^1] != end.State || stack.Length != end.Height))
+            if (record.Outcome == PgoOutcome.Ok)
             {
-                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"{record.Id}: bison ended in state {end.State} at height {end.Height}, the grammar oracle in state {stack[^1]} at height {stack.Length}."));
+                return milestone;
             }
 
-            int milestone = end.RaisingRule == 0 ? 0 : map.Of(grammar.Rules[end.RaisingRule]);
-            return Math.Max(milestone, inProgress.Of(stack).Select(begun => map.Of(grammar.Rules[begun.Rule])).DefaultIfEmpty(0).Max());
+            int[] stack = raise ?? simulator.Stack.ToArray();
+            if ((end.RaisingRule != 0) != (raise is not null) || stack[^1] != end.State || stack.Length != end.Height)
+            {
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"{record.Id}: bison ended in state {end.State} at height {end.Height} with rule {end.RaisingRule}, the grammar oracle in state {stack[^1]} at height {stack.Length}."));
+            }
+
+            return Math.Max(milestone, inProgress.Milestone(stack, map));
         }
     }
 
     /// <summary>
-    /// One walk over a canonical trace: the milestone of the rules it reduces, how many reductions it has, and its
-    /// lines of the structural trace data (the heights at the shifts, and the reductions of structural rules with
-    /// their spans).
+    /// One walk over a canonical trace: how many reductions it has, and its lines of the structural trace data (the
+    /// heights at the shifts, and the reductions of structural rules with their spans).
     /// </summary>
-    private static (int Milestone, int Reductions, string Lines) Walk(string trace, Grammar grammar, MilestoneMap map, IReadOnlySet<int> structural)
+    private static (int Reductions, string Lines) Walk(string trace, IReadOnlySet<int> structural)
     {
-        int milestone = MilestoneMap.First;
         int all = 0;
         var shifts = new StringBuilder("S");
         var reductions = new StringBuilder("R");
@@ -234,12 +237,9 @@ public static class TraceCommand
                     break;
                 case 'R':
                     all++;
-
-                    // A reduction over no tokens uses nothing: "SELECT 1" reduces the empty into_clause.
                     if (line[fields[2]] is not "-")
                     {
                         int rule = int.Parse(line[fields[1]], NumberStyles.None, CultureInfo.InvariantCulture);
-                        milestone = Math.Max(milestone, map.Of(grammar.Rules[rule]));
                         if (structural.Contains(rule))
                         {
                             reductions.Append(' ').Append(line[fields[1]]).Append(' ').Append(line[fields[2]]).Append(' ').Append(line[fields[3]]);
@@ -250,7 +250,7 @@ public static class TraceCommand
             }
         }
 
-        return (milestone, all, shifts.Append('\n').Append(reductions).Append('\n').ToString());
+        return (all, shifts.Append('\n').Append(reductions).Append('\n').ToString());
     }
 
     public static string SeedsPath(string repoRoot) => Path.Combine(repoRoot, "tests", "Pg.Syntax.GrammarTools", "Data", "REL_19", MilestoneMap.SeedsFileName);

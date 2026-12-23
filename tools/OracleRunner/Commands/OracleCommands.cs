@@ -1,5 +1,6 @@
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Oracle.Hosting;
+using Pg.Syntax.Testing;
 
 namespace Pg.Syntax.Oracle.Commands;
 
@@ -93,6 +94,10 @@ public static class AdHocCommands
         Print("source   ", row.ErrorSource);
         Print("notices  ", row.Notices?.TrimEnd('\n').Replace("\n", "\n         ", StringComparison.Ordinal));
         Print("tree     ", row.Tree ?? row.TreeError);
+
+        // The parser on the same text, with the notices and the first error in one form for both.
+        string ours = ParserProbe.Describe(sql, (int)mode, BackslashQuoteSetting.SafeEncoding);
+        Console.WriteLine(ours == FuzzParserCommand.Describe(row) ? "parser   the same" : "parser   DIFFERS: " + ours.TrimEnd('\n').Replace("\n", "\n         ", StringComparison.Ordinal));
         if (row.InternalPos is not (null or 0))
         {
             Console.WriteLine($"ORACLE FAILURE: internalpos is {row.InternalPos}");

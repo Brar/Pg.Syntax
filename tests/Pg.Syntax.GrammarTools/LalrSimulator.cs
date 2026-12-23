@@ -69,6 +69,9 @@ public sealed class LalrSimulator(Grammar grammar)
     /// <summary>While <see cref="OnReduce"/> runs: whether bison holds a token that it has read and not shifted.</summary>
     public bool HasLookahead { get; private set; }
 
+    /// <summary>While <see cref="OnReduce"/> runs: whether the rule's symbols cover a token.</summary>
+    public bool ReducesTokens { get; private set; }
+
     /// <summary>Called when a state is entered that reads a lookahead, with the state and the lookahead's symbol number.</summary>
     public Action<int, int>? OnLookahead { get; set; }
 
@@ -175,14 +178,6 @@ public sealed class LalrSimulator(Grammar grammar)
             }
 
             // yyreduce
-            _count = count;
-            HasLookahead = lookahead >= 0;
-            OnReduce?.Invoke(rule);
-            if (firstRaising == 0 && grammar.Rules[rule].CanRaise)
-            {
-                firstRaising = rule;
-            }
-
             int length = _t.R2[rule];
             (int First, int Last) span = (-1, -1);
             for (int i = count - length; i < count; i++)
@@ -198,6 +193,15 @@ public sealed class LalrSimulator(Grammar grammar)
                 }
 
                 span.Last = _spans[i].Last;
+            }
+
+            _count = count;
+            HasLookahead = lookahead >= 0;
+            ReducesTokens = span.First >= 0;
+            OnReduce?.Invoke(rule);
+            if (firstRaising == 0 && grammar.Rules[rule].CanRaise)
+            {
+                firstRaising = rule;
             }
 
             if (trace is not null)

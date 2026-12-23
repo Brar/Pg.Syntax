@@ -8,8 +8,9 @@ namespace Pg.Syntax.Tests.Parsing;
 
 /// <summary>
 /// What bison does with a text, from the grammar oracle (<see cref="LalrSimulator"/>), in the terms in which the
-/// parser accounts for it (<see cref="LrStep"/>). The grammar oracle equals bison's own trace on every record of
-/// the corpus. It runs no actions: where an action raises an error in PostgreSQL, it parses on.
+/// parser accounts for it (<see cref="LrStep"/>). The grammar oracle equals bison's own trace on every record
+/// of the corpus with a stored text; of the few that are only named by a spec the end is compared. It runs no
+/// actions: where an action raises an error in PostgreSQL, it parses on.
 /// </summary>
 internal sealed class BisonModel
 {

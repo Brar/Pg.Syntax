@@ -189,7 +189,7 @@ internal sealed partial class Parser
 
         int m = LrMark();
         Operand key = ParseOperand(m, ExprFlags.None);
-        if (key.Kind != OperandKind.Other && _cur == SyntaxKind.ValueKeyword)
+        if (key.Kind is not (OperandKind.Other or OperandKind.SignedNumber) && _cur == SyntaxKind.ValueKeyword)
         {
             EatToken();
         }

@@ -44,6 +44,7 @@ public sealed class LrStateSuite
     private readonly int[]?[] _kinds;       // per lookahead state and terminal: the kind, an index into _kindNames
     private readonly List<string> _kindNames = [];
     private readonly (GrammarSymbol Symbol, int From)?[] _parent;
+    private (GrammarSymbol Symbol, int From)?[]? _unfiltered;
 
     public LrStateSuite(Grammar grammar, Automaton automaton)
     {
@@ -61,8 +62,15 @@ public sealed class LrStateSuite
             _kinds[state.Number] = Kinds(state.Number);
         }
 
-        // The cheapest way into every state: Dijkstra over shifts and gotos, a nonterminal costing its shortest yield.
-        _parent = new (GrammarSymbol, int)?[_t.StateCount];
+        _parent = CheapestPaths(static _ => true);
+    }
+
+    /// <summary>
+    /// The cheapest way into every state: Dijkstra over shifts and gotos, a nonterminal costing its shortest yield.
+    /// </summary>
+    private (GrammarSymbol Symbol, int From)?[] CheapestPaths(Func<GrammarSymbol, bool> allowed)
+    {
+        var parent = new (GrammarSymbol, int)?[_t.StateCount];
         int[] cost = new int[_t.StateCount];
         Array.Fill(cost, int.MaxValue);
         cost[0] = 0;
@@ -77,11 +85,11 @@ public sealed class LrStateSuite
             }
 
             done[state] = true;
-            LrState from = automaton.States[state];
+            LrState from = _automaton.States[state];
             foreach ((int symbol, int target) in from.Shifts.Concat(from.Gotos).OrderBy(static pair => pair.Key))
             {
-                GrammarSymbol via = grammar.Symbols[symbol];
-                if (!via.IsTerminal && !_yields.IsUsable(via))
+                GrammarSymbol via = _grammar.Symbols[symbol];
+                if (!allowed(via) || (!via.IsTerminal && !_yields.IsUsable(via)))
                 {
                     continue;
                 }
@@ -90,11 +98,13 @@ public sealed class LrStateSuite
                 if (next < cost[target])
                 {
                     cost[target] = next;
-                    _parent[target] = (via, state);
+                    parent[target] = (via, state);
                     queue.Enqueue(target, (next, target));
                 }
             }
         }
+
+        return parent;
     }
 
     /// <summary>The number of (state, action, kind) combinations the suite aims at.</summary>
@@ -113,17 +123,27 @@ public sealed class LrStateSuite
     public bool IsReachable(int state) => state == 0 || _parent[state] is not null;
 
     /// <summary>The symbols on the cheapest path from state 0 into the state.</summary>
-    public List<GrammarSymbol> AccessPath(int state)
+    public List<GrammarSymbol> AccessPath(int state) =>
+        Path(_parent, state) ?? throw new InvalidOperationException($"State {state} has no access path.");
+
+    /// <summary>
+    /// The cheapest path without a token that the lookahead filter makes, or null. Such a token needs a certain
+    /// token behind it, so the cheapest path of all may have no text.
+    /// </summary>
+    public List<GrammarSymbol>? AccessPathWithoutFilterTokens(int state) =>
+        Path(_unfiltered ??= CheapestPaths(symbol => !symbol.IsTerminal || _yields.FilterConstraint(symbol.Number) is not (_, true)), state);
+
+    private static List<GrammarSymbol>? Path((GrammarSymbol Symbol, int From)?[] parent, int state)
     {
         var path = new List<GrammarSymbol>();
-        for (int current = state; current != 0; current = _parent[current]!.Value.From)
+        for (int current = state; current != 0; current = parent[current]!.Value.From)
         {
-            if (_parent[current] is null)
+            if (parent[current] is null)
             {
-                throw new InvalidOperationException($"State {state} has no access path.");
+                return null;
             }
 
-            path.Add(_parent[current]!.Value.Symbol);
+            path.Add(parent[current]!.Value.Symbol);
         }
 
         path.Reverse();

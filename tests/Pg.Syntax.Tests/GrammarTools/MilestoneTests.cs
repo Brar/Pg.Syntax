@@ -73,11 +73,25 @@ public class MilestoneTests
         int[] tokens = [.. text.Split(' ').Select(static word => s_grammar.Keywords.FirstOrDefault(keyword => keyword.Text == word.ToLowerInvariant() && word == word.ToUpperInvariant())?.Token
             ?? (word is "1" ? "ICONST" : char.IsLetter(word[0]) ? "IDENT" : $"'{word}'")).Select(static name => s_grammar.Symbol(name).Number)];
         Assert.Equal(LalrOutcome.SyntaxError, simulator.Parse(tokens).Outcome);
-        List<BegunRule> begun = new RulesInProgress(s_grammar, GrammarData.Automaton).Of(simulator.Stack);
-        Assert.Equal(milestone, begun.Max(static rule => s_map.Of(s_grammar.Rules[rule.Rule])));
+        var inProgress = new RulesInProgress(s_grammar, GrammarData.Automaton);
+        Assert.Equal(milestone, inProgress.Milestone(simulator.Stack, s_map));
+        List<BegunRule> begun = inProgress.Of(simulator.Stack);
 
         // The state alone knows only the expression.
         Assert.Equal(2, begun.Where(rule => rule.Position == simulator.Stack.Length - 1).Max(static rule => s_map.Of(s_grammar.Rules[rule.Rule])));
+    }
+
+    [Fact]
+    public void Rules_whose_first_symbol_is_still_being_parsed_count_too()
+    {
+        // DISTINCT ON (1 + in the mode of a PL/pgSQL expression: PLpgSQL_Expr has begun, but no state on the stack has
+        // an item of it, because its first symbol is not complete.
+        var simulator = new LalrSimulator(s_grammar);
+        int[] tokens = [.. ((string[])["DISTINCT", "ON", "'('", "ICONST", "'+'"]).Select(static name => s_grammar.Symbol(name).Number)];
+        Assert.Equal(LalrOutcome.SyntaxError, simulator.Parse(tokens, s_grammar.Symbol("MODE_PLPGSQL_EXPR").Number).Outcome);
+        var inProgress = new RulesInProgress(s_grammar, GrammarData.Automaton);
+        Assert.Equal(2, inProgress.Of(simulator.Stack).Max(static rule => s_map.Of(s_grammar.Rules[rule.Rule])));
+        Assert.Equal(8, inProgress.Milestone(simulator.Stack, s_map));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Parsing;
@@ -68,23 +69,19 @@ public class ParserSpikeTests
         for (int i = 0; i < file.Texts.Length; i++)
         {
             SpikeJudgement judgement = file.Judgements[i];
-            if (judgement.Verdict == SpikeVerdict.OutOfGate)
-            {
-                continue;
-            }
-
-            inGate++;
+            inGate += judgement.Verdict == SpikeVerdict.OutOfGate ? 0 : 1;
             if (judgement.Verdict != SpikeVerdict.Pass)
             {
+                // The list has every rule of gram.y, so no record may be outside the gate either.
                 string excerpt = file.Texts[i].Length <= 300 ? file.Texts[i] : file.Texts[i][..300] + "…";
-                problems.Add($"{judgement.Verdict} {file.File.Records[i].Id}: {excerpt.ReplaceLineEndings("\\n")}\n    {judgement.Detail}");
+                problems.Add($"{judgement.Verdict} {file.File.Records[i].Id}: {excerpt.ReplaceLineEndings("\\n")}\n    {judgement.Detail}{judgement.Why}");
             }
         }
 
         Report(path, inGate, problems);
         Assert.True(
             problems.Count == 0,
-            $"{problems.Count} of the {inGate} records of {path} in the spike's gate differ from PostgreSQL.\n" + string.Join("\n", problems.Take(8)));
+            $"{problems.Count} of the {file.Texts.Length} records of {path} differ from PostgreSQL, or were not judged.\n" + string.Join("\n", problems.Take(8)));
     }
 
     /// <summary>
@@ -129,6 +126,9 @@ public class ParserSpikeTests
             }
         }
 
+        // spike-rules.txt lists every rule. If one is taken out, records fall out of the gate.
+        Assert.Equal(GrammarData.Grammar.SourceRules.Count(), gate.RuleCount);
+        Assert.Empty(outside);
         (int all, int spike) = gate.StateCounts;
         string directory = RepositoryRoot.Combine("artifacts", "parser-spike");
         Directory.CreateDirectory(directory);

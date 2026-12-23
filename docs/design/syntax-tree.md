@@ -744,7 +744,7 @@ The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth
 **Overflow**:
 - Report `memory exhausted at or near "<tok>"` (42601). `<tok>` is the most recently lexed token, as in `base_yyerror`:
   - for a shift, the shifted token;
-  - for a goto push, the token given by the trigger policy of that reduction (§3.8). In the **34 consistent states that perform an ε-reduction without reading a lookahead**, it is the last shifted token; otherwise it is the lookahead. GrammarTools lists the 34 states (12 ConstraintAttributeSpec, 5 opt_indirection, 3 OptRoleList, 3 ColQualList, routine_body_stmt_list, OptSchemaEltList and others) and asserts the count (plan: Established facts). One of them, state 3387 `c_expr: '(' a_expr ')' • opt_indirection`, lies on the main nesting cycle.
+  - for a goto push, the token given by the trigger policy of that reduction (§3.8). In the **34 consistent states that perform an ε-reduction without needing a lookahead**, it is the last shifted token, unless bison has already read the next token for what stands before ("M2 spike findings"; corrected on 2026-12-23); in every other state it is the lookahead. GrammarTools lists the 34 states (12 ConstraintAttributeSpec, 5 opt_indirection, 3 OptRoleList, 3 ColQualList, routine_body_stmt_list, OptSchemaEltList and others) and asserts the count (plan: Established facts). One of them, state 3387 `c_expr: '(' a_expr ')' • opt_indirection`, lies on the main nesting cycle.
 - Then unwind via *virtual EOF* (§5.2) and resync the statement.
 
 **Worked examples** [bison]:
@@ -1939,23 +1939,33 @@ JSON_TABLE and the other statements. What it found:
   `opt_with_clause`, `CREATE foo` pushes three times, and after a complete `SELECT x` every clause that is missing is
   pushed. At the stack limit such a push gives "memory exhausted" instead of the syntax error, at the same token. In
   most places the parser's procedures make these pushes anyway, because they take a missing part as empty and leave the
-  error to the caller. About 45 sites report the error themselves and push first (`SyntaxErrorAfterEmptyRule`).
-- **Exactly 34 states push an empty rule without reading on** (§3.7), and for them the trigger follows from what
-  stands before (`gram.output`; 2026-12-23): after a name, a keyword or a closing parenthesis bison has not read on;
-  after an optional part it has, unless that part was written. `CREATE ROLE x WITH` pushes the empty option list at
-  WITH, `CREATE ROLE x` only once the next token is read. One name is an exception: VALUES as the first column of an
-  INSERT list, which could also begin a query. Every other empty rule is pushed with the next token read.
+  error to the caller. 17 sites report the error themselves and push first (`SyntaxErrorAfterEmptyRule`).
+- **Exactly 34 states can push an empty rule without reading on** (§3.7; `gram.output`; 2026-12-23). Whether bison
+  has read on by then depends on what stands before, and for them the trigger follows from that:
+  - behind a keyword, a closing parenthesis, or a name of one part (ColId, RoleSpec) it has not;
+  - behind a qualified name (`LIKE t`) and behind a type name it has, because more of them could follow; a type name
+    that ends in `ARRAY [n]` is complete by itself;
+  - behind an optional part it has, unless that part was written. `CREATE ROLE x WITH` pushes the empty option list at
+    WITH, `CREATE ROLE x` only once the next token is read.
+  - One name is an exception: VALUES as the first column of an INSERT list, which could also begin a query.
+
+  Every other empty rule is pushed with the next token read.
 - **A name can be a function's or a column's in one and the same state.** Before `(`, a string, `:=` and `=>` bison
   takes it for a function's everywhere, also where that cannot go on. The error is then found at once, before any
   rule around the name is completed: `LIMIT 2, x := 3` is a syntax error at `:=`, not the error about `LIMIT #,#`.
   Likewise BETWEEN after a target expression is its label only before a token that can follow a target, and the
   operator before every other one.
 - **Random walks over the automaton find what the corpus lacks** (`RandomWalks`, `ParserModelTests`; 2026-12-23). They
-  start in every state and go on at random, and the grammar oracle says what bison does. Their first run found a wrong
-  rejection: a constant whose type name begins with a type keyword, where only a constant can stand
-  (`CYCLE a SET b TO json.c 's'`). Every test run does 200,000 walks, and 5,000 more nested so deep that the stack
-  runs out inside the walk. Against PostgreSQL itself: 10,000,000 inputs, half of them walks, half token mutants, with
-  no difference in the notices or the first error (`OracleRunner fuzz parser`, seed 20261223).
+  start in every state that a text can reach and go on at random, and the grammar oracle says what bison does. Their
+  first run found a wrong rejection: a constant whose type name begins with a type keyword, where only a constant can
+  stand (`CYCLE a SET b TO json.c 's'`). Every test run does 200,000 walks, and 5,000 more nested so deep that the
+  stack runs out inside the walk. Against PostgreSQL itself (`OracleRunner fuzz parser`): 10,000,000 inputs, half of
+  them walks, half token mutants, with
+  no difference in the notices or the first error (seed 20261224). 44,680 of them ran out of bison's stack.
+- **Systematic inputs find what random ones do not** (2026-12-23). Three review agents went through the grammar rule by
+  rule and compared about 100 million inputs with PostgreSQL. Two mistakes were left, neither of which any random
+  campaign had met: `JSON_OBJECT(-1 VALUE 2)` was accepted, though the key must be a primary, and the comparison of two
+  types (below) was wrong for some spellings.
 - **Statements that share a beginning are parsed once.** After `CREATE [TEMP] TABLE name`, two tokens behind a
   parenthesis tell a list of column names (CREATE TABLE AS) from table elements. After ALTER, the kind of object,
   IF EXISTS and the name, the next one or two tokens choose between ALTER TABLE's commands, sequence options, the
@@ -1965,7 +1975,9 @@ JSON_TABLE and the other statements. What it found:
   before the next token is read, `SET AS foo` after it: bison completes INT at once and a plain name only at the
   token behind it. So `ParseSimpleTypename` returns that, as the select's tail and the interval fields do.
 - **One check compares two types as nodes** (an ordered-set aggregate's VARIADIC arguments): INT equals INTEGER
-  but not INT4. Without nodes the spike compares a text that stands for the node (`TypeIdentity`).
+  but not INT4, and CHAR is `pg_catalog.bpchar(1)`. Without nodes the parser compares the parts of the TypeName node
+  (`CompareTypes`; until 2026-12-23 a text that stood for it). Modifiers that are expressions and written differently
+  stay undecided until there are nodes.
 - **Cost without a tree** (`ParserBenchmarks`, Release, this machine): on the 4.8 MB of the natural corpus that the
   parser implements (statements of 90 bytes on average), lexing takes 29 ms (165 MB/s, 18.9 allocated bytes per
   token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs
