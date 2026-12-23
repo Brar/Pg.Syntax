@@ -172,14 +172,29 @@ internal static class Emit
 
         if (arms.Length > 0)
         {
-            source.Append("    internal override NameCategory GetNameCategory(int index) => index switch\n    {\n").Append(arms).Append("        _ => NameCategory.None,\n    };\n\n");
+            source.Append("    internal override NameCategory GetDeclaredNameCategory(int index) => index switch\n    {\n").Append(arms).Append("        _ => NameCategory.None,\n    };\n\n");
         }
     }
 
     private static void AppendAccept(StringBuilder source, string kindName, LanguageModel language)
     {
-        source.Append("    /// <inheritdoc/>\n    public override void Accept(").Append(language.QualifiedVisitor).Append(" visitor) => visitor.Visit").Append(kindName).Append("(this);\n\n");
-        source.Append("    /// <inheritdoc/>\n    public override TResult? Accept<TResult>(").Append(language.QualifiedVisitor).Append("<TResult> visitor)\n        where TResult : default => visitor.Visit").Append(kindName).Append("(this);\n");
+        source.Append(Lines($$"""
+                /// <inheritdoc/>
+                public override void Accept({{language.QualifiedVisitor}} visitor)
+                {
+                    global::System.ArgumentNullException.ThrowIfNull(visitor);
+                    visitor.Visit{{kindName}}(this);
+                }
+
+                /// <inheritdoc/>
+                public override TResult? Accept<TResult>({{language.QualifiedVisitor}}<TResult> visitor)
+                    where TResult : default
+                {
+                    global::System.ArgumentNullException.ThrowIfNull(visitor);
+                    return visitor.Visit{{kindName}}(this);
+                }
+
+            """));
     }
 
     private static string KindArguments(SlotModel slot, LanguageModel language)

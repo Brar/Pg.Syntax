@@ -113,7 +113,7 @@ gram.y 14246 · role: other
 gram.y 14271 · role: clause
 
 - **Summary:** TABLESAMPLE func_name '(' expr_list ')' [REPEATABLE '(' a_expr ')'] after relation_expr [alias].
-- **Node mapping:** TableSampleClauseSyntax (TablesampleKeyword, Method QualifiedNameSyntax, '(' SeparatedSyntaxList\<ExpressionSyntax> ')', RepeatableClauseSyntax?)
+- **Node mapping:** TableSampleClauseSyntax (TablesampleKeyword, Method FunctionNameSyntax, '(' SeparatedSyntaxList\<ExpressionSyntax> ')', RepeatableClauseSyntax?)
 - **FIRST:** TABLESAMPLE
 
 ### `opt_repeatable_clause`
@@ -243,7 +243,7 @@ gram.y 14527 · role: option
 *Plan alignment (M0 step 2): a DefElem-style option-list element. Per the plan's versioning policy it is one generic node kind (keyword tokens plus an optional value), never per-option subtypes; the subtype names in the node mapping name the alternatives to recognize (README, rule 26).*
 
 - **Summary:** IDENT b_expr | DEFAULT b_expr | NOT NULL | NULL | PATH b_expr; IDENT __pg__is_not_null rejected.
-- **Node mapping:** XmlTableColumnOptionSyntax (closed: XmlTableNamedOptionSyntax, XmlTableDefaultOptionSyntax, XmlTablePathOptionSyntax, XmlTableNullabilityOptionSyntax)
+- **Node mapping:** XmlTableColumnOptionSyntax (NotKeyword?, Option token: PATH, DEFAULT, NULL or an identifier, Value ExpressionSyntax?). Its member OptionKind says what an identifier means: the values path and default are the same as the keywords.
 - **FIRST:** IDENT DEFAULT NOT NULL_P PATH
 
 ### `xml_namespace_list`
@@ -267,7 +267,7 @@ gram.y 14554 · role: other
 gram.y 14573 · role: other
 
 - **Summary:** JSON_TABLE '(' json_value_expr ',' path a_expr [AS name] [PASSING ...] COLUMNS '(' cols ')' [behavior ON ERROR] ')'.
-- **Node mapping:** JsonTableSyntax (JSON_TABLE, '(', JsonValueExpressionSyntax, ',', Path ExpressionSyntax, JsonTablePathNameSyntax?, JsonPassingClauseSyntax?, COLUMNS, '(' SeparatedSyntaxList\<JsonTableColumnSyntax> ')', JsonBehaviorClauseSyntax?, ')')
+- **Node mapping:** JsonTableSyntax (JSON_TABLE, '(', JsonInputSyntax, ',', Path ExpressionSyntax, JsonTablePathNameSyntax?, JsonPassingClauseSyntax?, COLUMNS, '(' SeparatedSyntaxList\<JsonTableColumnSyntax> ')', JsonBehaviorClauseSyntax?, ')')
 - **FIRST:** JSON_TABLE
 
 ### `json_table_path_name_opt`
@@ -307,7 +307,7 @@ gram.y 14707 · role: option
 gram.y 14712 · role: option
 
 - **Summary:** Optional PATH Sconst of a column.
-- **Node mapping:** JsonTablePathClauseSyntax? (PathKeyword, StringLiteralToken)
+- **Node mapping:** JsonTablePathClauseSyntax? (PathKeyword, PathLiteral)
 - **FIRST:** PATH | empty
 
 ### `Typename`

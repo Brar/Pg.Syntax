@@ -15,7 +15,16 @@ public readonly struct SyntaxList<T> : IReadOnlyList<T>
     public int Count => _items?.Length ?? 0;
 
     /// <inheritdoc/>
-    public T this[int index] => _items is null ? throw new ArgumentOutOfRangeException(nameof(index)) : _items[index];
+    /// <exception cref="ArgumentOutOfRangeException">There is no such node.</exception>
+    public T this[int index]
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            return _items![index];
+        }
+    }
 
     /// <summary>The nodes as a span, for loops and list patterns.</summary>
     public ReadOnlySpan<T> AsSpan() => _items;
@@ -41,8 +50,8 @@ public readonly struct SyntaxList<T> : IReadOnlyList<T>
             _index = -1;
         }
 
-        /// <inheritdoc/>
-        public readonly T Current => _items![_index];
+        /// <summary>The node the enumerator stands at; null before the first and behind the last one.</summary>
+        public readonly T Current => _items is not null && (uint)_index < (uint)_items.Length ? _items[_index] : null!;
 
         /// <inheritdoc/>
         readonly object IEnumerator.Current => Current;
@@ -50,13 +59,12 @@ public readonly struct SyntaxList<T> : IReadOnlyList<T>
         /// <inheritdoc/>
         public bool MoveNext()
         {
-            if (_items is null || _index + 1 >= _items.Length)
+            if (_items is null || _index >= _items.Length)
             {
                 return false;
             }
 
-            _index++;
-            return true;
+            return ++_index < _items.Length;
         }
 
         /// <inheritdoc/>

@@ -18,17 +18,17 @@ public sealed partial class SelectStatementSyntax : StatementSyntax
 [SyntaxNode]
 public sealed partial class BadStatementSyntax : StatementSyntax
 {
-    /// <summary>The s.</summary>
+    /// <summary>The tokens.</summary>
     public partial SyntaxTokenList Tokens { get; }
 }
 
 /// <summary>
-/// A statement that PostgreSQL accepts and that has no nodes of its own yet: only its tokens. It goes away when every
-/// statement has its nodes.
+/// A statement that has no nodes of its own yet: only its tokens. If the statement has a syntax error, these are the
+/// tokens before it. This node goes away when every statement has its nodes.
 /// </summary>
 [SyntaxNode]
 public sealed partial class UnmodeledStatementSyntax : StatementSyntax
 {
-    /// <summary>The s.</summary>
+    /// <summary>The tokens.</summary>
     public partial SyntaxTokenList Tokens { get; }
 }

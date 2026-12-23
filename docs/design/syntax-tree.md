@@ -456,6 +456,13 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    | BareColLabel | IDENT and BARE_LABEL keywords |
    | RoleSpec | NonReservedWord, except that `public` and `none` are special: gram.y compares the dequoted value, so quoting does not make them role names |
 
+   In three slots the category depends on what stands next to the name, so it is computed (`NameSlots`, the one hand-written place for this; P):
+   - the first part of a function's name (`FunctionNameSyntax`, gram.y: func_name) is a TypeFunctionName alone and a ColId before a dot;
+   - so is the first part of the type of a typed literal (`a.b 'x'`), which is a func_name too, while every other `GenericTypeNameSyntax` begins with a TypeFunctionName;
+   - the label of a target is a ColLabel behind AS and a BareColLabel without it.
+
+   Two places need quotes for words that their category accepts, because the words begin something else there: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, and `operator` as the name of a function called at the beginning of an expression.
+
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns convert to UTF-8 and UTF-32 per line (LSP `positionEncoding`), and a column inside a surrogate pair clamps to the pair's start. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
 4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test enforces this in parser and check code. Public recursive walkers guard their depth and continue on a large stack (§5.4).
 5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
@@ -508,7 +515,8 @@ public sealed partial class BetweenExpressionSyntax : ExpressionSyntax
   - `[TokenKinds(...)]` lists them as **strings**.
   - Otherwise they are inferred when the property name equals a `SyntaxKind` name (`NotKeyword`, `OpenParenToken`).
   - Strings are used because attribute arguments must not reference generated symbols: the generator cannot see its own output, and `SyntaxKind.X` would bind as an error constant.
-- **Name slots** (P; plan: API shape decisions): a `SyntaxToken` slot (or `SyntaxTokenList`) that holds a name carries `[NameSlot(NameCategory.X)]`, where `X` is ColId, TypeFunctionName, NonReservedWord, ColLabel, BareColLabel or RoleSpec (§1.11). `NameCategory` is a hand-written enum, so the argument may name it. The parser eats such a slot with the matching predicate (§3.3), and the token's `Kind` is `IdentifierToken`.
+  - A slot that is named like a kind of token holds only that kind: `RowKeyword` is ROW wherever it stands (P). A slot for one of several words is named after them (`RowOrRowsKeyword`) or after its role (`QuantifierKeyword`). `OperatorToken` is the one exception: it is the operator, whatever token that is. A test checks the declarations (`NodeDeclarationTests`), and that the keywords which a slot's summary names are those of its kinds.
+- **Name slots** (P; plan: API shape decisions): a `SyntaxToken` slot (or `SyntaxTokenList`) that holds a name carries `[NameSlot(NameCategory.X)]`, where `X` is ColId, TypeFunctionName, NonReservedWord, ColLabel, BareColLabel or RoleSpec (§1.11). `NameCategory` is a hand-written enum, so the argument may name it. The parser eats such a slot with the matching predicate (§3.3), and the token's `Kind` is `IdentifierToken`. Where the category depends on the parts next to the name (§1.11), the attribute has that of the usual case, and `NameSlots` computes it. `NameSlotTests` compares the categories with the parser: all 499 keywords in every place for a name.
 - Attributes are `internal` and `[Conditional("PGSYNTAX_CODEGEN")]`. They are visible to `ForAttributeWithMetadataName`, but no metadata is emitted. The generator adds their declarations to every compilation that uses it (`RegisterPostInitializationOutput`), so each language's assembly gets them without declaring them (P, M0 step 3).
 - Each `[SyntaxCategory(GenerateMissingNode = true)]` on a `closed partial class` produces:
   - the category's `private protected` constructor;
@@ -544,8 +552,8 @@ partial class BetweenExpressionSyntax
     { 0 => Slot.Node(_expression), 1 => Slot.Token(_notKeyword), 2 => Slot.Token(_betweenKeyword),
       3 => Slot.Token(_symmetryKeyword), 4 => Slot.Node(_lowerBound), 5 => Slot.Token(_andKeyword),
       6 => Slot.Node(_upperBound), _ => default };
-    public override void Accept(SqlSyntaxVisitor v) => v.VisitBetweenExpression(this);
-    public override TResult Accept<TResult>(SqlSyntaxVisitor<TResult> v) => v.VisitBetweenExpression(this);
+    public override void Accept(SqlSyntaxVisitor v) { ArgumentNullException.ThrowIfNull(v); v.VisitBetweenExpression(this); }
+    public override TResult Accept<TResult>(SqlSyntaxVisitor<TResult> v) { ArgumentNullException.ThrowIfNull(v); return v.VisitBetweenExpression(this); }
 }
 ```
 
@@ -569,7 +577,7 @@ Generated code for lists:
    - the allocation-free keyword lookup ([lexer.md](lexer.md) §9.8: lengths 2..17, any char ≥ U+0080 rejected before ASCII-only folding, as in `ScanKeywordLookup`);
    - the category bitmask table used by the parser predicates (§3.3);
    - `GetNodeType(kind)`;
-   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4); the aggregate only dispatches to it.
+   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4); the aggregate only dispatches to it. `NameSlots` adjusts it where it depends on the parts next to the name.
 3. Visitors and walker (plan: the generator emits the visitors and the walker):
    - `SqlSyntaxVisitor` (void) and `SqlSyntaxVisitor<TResult>`, with one `Visit{Node}` per concrete node and `DefaultVisit`.
    - The generated `SqlSyntaxWalker`, which visits the children in slot order and guards its depth (§5.4). The walk over a node's slots is emitted in that node's own file, so the aggregate needs only node names (§2.4).
@@ -2029,6 +2037,21 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   found nothing wrong in an accepted text.
 - **The node catalogue departs from §1.9 in one place.** `TypeNameSyntax` is a node (SETOF, the type, the array
   bounds), and the closed category is `SimpleTypeNameSyntax` below it, as in gram.y (Typename, SimpleTypename).
+- **The node model was reviewed** (later on 2026-12-23). The changes are proposals (P) for the API review:
+  - `x = ANY (SELECT 1)` and `x = ANY (y)` are two nodes, as for IN. `QuantifiedSubqueryComparisonExpressionSyntax` has the
+    query; `QuantifiedComparisonExpressionSyntax` has the array and the parentheses, which belong to gram.y's rule. So a
+    `ScalarSubqueryExpressionSyntax` is only what c_expr makes of a query: a value. `TreeShape` holds this.
+  - The name of a function is a node of its own, `FunctionNameSyntax` (gram.y: func_name), because other words need quotes
+    there than in a `QualifiedNameSyntax` (§1.11). It stands in calls and in TABLESAMPLE.
+  - Slots are named by one rule (§2.1), and the same thing has the same name in every node: `Precision` for the time and
+    interval types, `IntervalQualifier`, `Specification` for a window.
+  - `JsonInputSyntax` is gram.y's json_value_expr, what a JSON function reads. It was called JsonValueExpression, which
+    sounds like the function JSON_VALUE. That one is a `JsonPathFunctionExpressionSyntax`, with JSON_QUERY and JSON_EXISTS.
+  - Two members say what the kinds of the tokens do not. `XmlTableColumnOptionSyntax.OptionKind`: PostgreSQL takes an
+    identifier with the value `path` or `default` for the option of that name. `FunctionCallExpressionSyntax.IsSystemFunction`:
+    `json_object(a, b)` is always the function of `pg_catalog`, `"json_object"(a, b)` is looked up.
+  - The walker made an object for every node. On a deep tree each garbage collection reads the whole deep stack, so a walk took
+    quadratic time. Now it allocates nothing (`NodeApiTests`).
 - **A list of tokens is a range** (§1.7): the handles of its first and last token. The tokens of an unmodeled statement cost
   nothing then. The first version copied them, which was quadratic for statements nested in each other.
 - **Cost** (`ParserBenchmarks`, the natural corpus, this machine): lexing with parsing runs at 83 MB/s with the tree,

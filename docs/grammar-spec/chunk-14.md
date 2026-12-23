@@ -563,7 +563,7 @@ gram.y 17349 · role: clause
 gram.y 17356 · role: expression
 
 - **Summary:** a_expr with optional FORMAT JSON [ENCODING ...].
-- **Node mapping:** JsonValueExpressionSyntax (ExpressionSyntax + optional JsonFormatClauseSyntax)
+- **Node mapping:** JsonInputSyntax (ExpressionSyntax + optional JsonFormatClauseSyntax)
 - **FIRST:** FIRST(a_expr)
 
 ### `json_format_clause`
@@ -627,7 +627,7 @@ gram.y 17453 · role: list
 gram.y 17460 · role: expression
 
 - **Summary:** c_expr VALUE json_value_expr, or a_expr ':' json_value_expr (KEY form commented out).
-- **Node mapping:** JsonKeyValueSyntax (key ExpressionSyntax, VALUE or ':' token, JsonValueExpressionSyntax)
+- **Node mapping:** JsonKeyValueSyntax (key ExpressionSyntax, VALUE or ':' token, JsonInputSyntax)
 - **FIRST:** FIRST(a_expr)
 
 ### `json_object_constructor_null_clause_opt`
@@ -651,7 +651,7 @@ gram.y 17480 · role: option
 gram.y 17486 · role: list
 
 - **Summary:** Comma-separated json_value_exprs of JSON_ARRAY.
-- **Node mapping:** SeparatedSyntaxList\<JsonValueExpressionSyntax>
+- **Node mapping:** SeparatedSyntaxList\<JsonInputSyntax>
 - **FIRST:** FIRST(a_expr)
 
 ### `json_aggregate_func`
@@ -747,7 +747,7 @@ gram.y 17629 · role: name
 gram.y 17639 · role: name
 
 - **Summary:** type_function_name, or ColId indirection validated by check_func_name to contain only .names.
-- **Node mapping:** QualifiedNameSyntax (shared with qualified_name)
+- **Node mapping:** FunctionNameSyntax (ColId or type_function_name token + SyntaxList\<IndirectionSyntax>); before the string of a typed literal the name of a GenericTypeNameSyntax
 - **FIRST:** type_function_name | ColId followed by '.' or '['
 
 ### `AexprConst`

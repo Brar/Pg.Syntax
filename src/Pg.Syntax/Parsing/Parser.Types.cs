@@ -362,7 +362,7 @@ internal sealed partial class Parser
         {
             type = new IntervalTypeNameSyntax(_tree, Eat(), ParseOptLength(), null);
             text = Expect(SyntaxKind.StringLiteralToken);
-            if (((IntervalTypeNameSyntax)type).Modifiers is null)
+            if (((IntervalTypeNameSyntax)type).Precision is null)
             {
                 qualifier = ParseOptInterval(out _, out _);
             }

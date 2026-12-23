@@ -16,28 +16,28 @@ public sealed partial class SelectQuerySyntax : QuerySyntax
     /// <summary>The <c>ALL</c>, if it is there.</summary>
     public partial SyntaxToken? AllKeyword { get; }
 
-    /// <summary>The distinct, if there is one.</summary>
+    /// <summary>The DISTINCT clause, if there is one.</summary>
     public partial DistinctClauseSyntax? Distinct { get; }
 
     /// <summary>The target list, which can be empty.</summary>
     public partial SeparatedSyntaxList<TargetElementSyntax> Targets { get; }
 
-    /// <summary>The into, if there is one.</summary>
+    /// <summary>The INTO clause, if there is one.</summary>
     public partial IntoClauseSyntax? Into { get; }
 
-    /// <summary>The from, if there is one.</summary>
+    /// <summary>The FROM clause, if there is one.</summary>
     public partial FromClauseSyntax? From { get; }
 
-    /// <summary>The where, if there is one.</summary>
+    /// <summary>The WHERE clause, if there is one.</summary>
     public partial WhereClauseSyntax? Where { get; }
 
-    /// <summary>The group by, if there is one.</summary>
+    /// <summary>The GROUP BY clause, if there is one.</summary>
     public partial GroupByClauseSyntax? GroupBy { get; }
 
-    /// <summary>The having, if there is one.</summary>
+    /// <summary>The HAVING clause, if there is one.</summary>
     public partial HavingClauseSyntax? Having { get; }
 
-    /// <summary>The window, if there is one.</summary>
+    /// <summary>The WINDOW clause, if there is one.</summary>
     public partial WindowClauseSyntax? Window { get; }
 }
 
@@ -101,18 +101,18 @@ public sealed partial class TableQuerySyntax : QuerySyntax
 [SyntaxNode]
 public sealed partial class SetOperationQuerySyntax : QuerySyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left query.</summary>
     public partial QuerySyntax Left { get; }
 
     /// <summary><c>UNION</c>, <c>INTERSECT</c> or <c>EXCEPT</c>.</summary>
     [TokenKinds("UnionKeyword", "IntersectKeyword", "ExceptKeyword")]
-    public partial SyntaxToken OperatorKeyword { get; }
+    public partial SyntaxToken SetOperatorKeyword { get; }
 
     /// <summary><c>ALL</c> or <c>DISTINCT</c>, if it is there.</summary>
     [TokenKinds("AllKeyword", "DistinctKeyword")]
     public partial SyntaxToken? QuantifierKeyword { get; }
 
-    /// <summary>The right.</summary>
+    /// <summary>The right query.</summary>
     public partial QuerySyntax Right { get; }
 }
 
@@ -134,13 +134,13 @@ public sealed partial class ParenthesizedQuerySyntax : QuerySyntax
 [SyntaxNode]
 public sealed partial class QueryWithClausesSyntax : QuerySyntax
 {
-    /// <summary>The with, if there is one.</summary>
+    /// <summary>The WITH clause, if there is one.</summary>
     public partial WithClauseSyntax? With { get; }
 
     /// <summary>The query.</summary>
     public partial QuerySyntax Query { get; }
 
-    /// <summary>The order by, if there is one.</summary>
+    /// <summary>The ORDER BY clause, if there is one.</summary>
     public partial OrderByClauseSyntax? OrderBy { get; }
 
     /// <summary>LIMIT, OFFSET, FETCH and the locking clauses, in the order of the text.</summary>
@@ -152,7 +152,7 @@ public sealed partial class QueryWithClausesSyntax : QuerySyntax
 public closed partial class QueryTailClauseSyntax : SyntaxNode;
 
 /// <summary>
-/// gram.y: limit_clause, select_limit_value. <c>LIMIT count</c> or <c>LIMIT ALL</c>. <c>LIMIT count, count</c> is
+/// gram.y: limit_clause, select_limit_value. <c>LIMIT count</c> or <c>LIMIT ALL</c>. <c>LIMIT value, value</c> is
 /// parsed and refused.
 /// </summary>
 [SyntaxNode]
@@ -164,14 +164,14 @@ public sealed partial class LimitClauseSyntax : QueryTailClauseSyntax
     /// <summary>The <c>ALL</c>, if it is there.</summary>
     public partial SyntaxToken? AllKeyword { get; }
 
-    /// <summary>The count, if there is one.</summary>
+    /// <summary>The count; null for LIMIT ALL.</summary>
     public partial ExpressionSyntax? Count { get; }
 
     /// <summary>The <c>,</c>, if it is there.</summary>
     public partial SyntaxToken? CommaToken { get; }
 
-    /// <summary>The second count, if there is one.</summary>
-    public partial ExpressionSyntax? SecondCount { get; }
+    /// <summary>What stands behind the comma, if there is one. PostgreSQL refuses this form and gives the value no meaning.</summary>
+    public partial ExpressionSyntax? SecondValue { get; }
 }
 
 /// <summary>gram.y: offset_clause. <c>OFFSET start [ROW | ROWS]</c>.</summary>
@@ -186,7 +186,7 @@ public sealed partial class OffsetClauseSyntax : QueryTailClauseSyntax
 
     /// <summary><c>ROW</c> or <c>ROWS</c>, if it is there.</summary>
     [TokenKinds("RowKeyword", "RowsKeyword")]
-    public partial SyntaxToken? RowKeyword { get; }
+    public partial SyntaxToken? RowOrRowsKeyword { get; }
 }
 
 /// <summary>gram.y: limit_clause, first_or_next, row_or_rows. <c>FETCH FIRST [count] ROWS ONLY | WITH TIES</c>.</summary>
@@ -198,14 +198,14 @@ public sealed partial class FetchClauseSyntax : QueryTailClauseSyntax
 
     /// <summary><c>FIRST</c> or <c>NEXT</c>.</summary>
     [TokenKinds("FirstKeyword", "NextKeyword")]
-    public partial SyntaxToken FirstKeyword { get; }
+    public partial SyntaxToken FirstOrNextKeyword { get; }
 
     /// <summary>The count, if there is one.</summary>
     public partial ExpressionSyntax? Count { get; }
 
     /// <summary><c>ROW</c> or <c>ROWS</c>.</summary>
     [TokenKinds("RowKeyword", "RowsKeyword")]
-    public partial SyntaxToken RowKeyword { get; }
+    public partial SyntaxToken RowOrRowsKeyword { get; }
 
     /// <summary>The <c>ONLY</c>, if it is there.</summary>
     public partial SyntaxToken? OnlyKeyword { get; }
@@ -240,7 +240,7 @@ public sealed partial class LockingClauseSyntax : QueryTailClauseSyntax
     /// <summary>The <c>OF</c>, if it is there.</summary>
     public partial SyntaxToken? OfKeyword { get; }
 
-    /// <summary>The relations.</summary>
+    /// <summary>The tables behind OF.</summary>
     public partial SeparatedSyntaxList<QualifiedNameSyntax> Relations { get; }
 
     /// <summary>The <c>NOWAIT</c>, if it is there.</summary>
@@ -281,7 +281,7 @@ public sealed partial class ExpressionTargetSyntax : TargetElementSyntax
     /// <summary>The <c>AS</c>, if it is there.</summary>
     public partial SyntaxToken? AsKeyword { get; }
 
-    /// <summary>The label. Without AS only some words can be one.</summary>
+    /// <summary>The label, if there is one. Without AS it can only be a BareColLabel, as gram.y calls it.</summary>
     [NameSlot("ColLabel")]
     public partial SyntaxToken? Label { get; }
 }
@@ -341,7 +341,7 @@ public sealed partial class GroupByClauseSyntax : SyntaxNode
     [TokenKinds("AllKeyword", "DistinctKeyword")]
     public partial SyntaxToken? QuantifierKeyword { get; }
 
-    /// <summary>Empty for <c>GROUP BY ALL</c>.</summary>
+    /// <summary>What to group by. Also ALL and DISTINCT need at least one element, so the list is empty only after an error.</summary>
     public partial SeparatedSyntaxList<GroupingElementSyntax> Elements { get; }
 }
 
@@ -467,10 +467,10 @@ public sealed partial class SortItemSyntax : SyntaxNode
         "LessThanToken", "GreaterThanToken", "EqualsToken", "LessEqualsToken", "GreaterEqualsToken", "NotEqualsToken")]
     public partial SyntaxToken? OperatorToken { get; }
 
-    /// <summary>The qualified operator, if there is one.</summary>
+    /// <summary>The operator if it is written with OPERATOR.</summary>
     public partial QualifiedOperatorSyntax? QualifiedOperator { get; }
 
-    /// <summary>The nulls ordering, if there is one.</summary>
+    /// <summary>NULLS FIRST or NULLS LAST, if it is there.</summary>
     public partial NullsOrderingSyntax? NullsOrdering { get; }
 }
 
@@ -483,7 +483,7 @@ public sealed partial class NullsOrderingSyntax : SyntaxNode
 
     /// <summary><c>FIRST</c> or <c>LAST</c>.</summary>
     [TokenKinds("FirstKeyword", "LastKeyword")]
-    public partial SyntaxToken PositionKeyword { get; }
+    public partial SyntaxToken FirstOrLastKeyword { get; }
 }
 
 /// <summary>gram.y: with_clause, cte_list. <c>WITH [RECURSIVE] a AS (...), ...</c>.</summary>
@@ -496,7 +496,7 @@ public sealed partial class WithClauseSyntax : SyntaxNode
     /// <summary>The <c>RECURSIVE</c>, if it is there.</summary>
     public partial SyntaxToken? RecursiveKeyword { get; }
 
-    /// <summary>The expressions.</summary>
+    /// <summary>The common table expressions.</summary>
     public partial SeparatedSyntaxList<CommonTableExpressionSyntax> Expressions { get; }
 }
 
@@ -508,7 +508,7 @@ public sealed partial class CommonTableExpressionSyntax : SyntaxNode
     [NameSlot("ColId")]
     public partial SyntaxToken Name { get; }
 
-    /// <summary>The columns, if there is one.</summary>
+    /// <summary>The column names in parentheses, if there are any.</summary>
     public partial ColumnNameListSyntax? Columns { get; }
 
     /// <summary>The <c>AS</c>.</summary>
@@ -529,10 +529,10 @@ public sealed partial class CommonTableExpressionSyntax : SyntaxNode
     /// <summary>The <c>)</c>.</summary>
     public partial SyntaxToken CloseParenToken { get; }
 
-    /// <summary>The search, if there is one.</summary>
+    /// <summary>The SEARCH clause, if there is one.</summary>
     public partial CteSearchClauseSyntax? Search { get; }
 
-    /// <summary>The cycle, if there is one.</summary>
+    /// <summary>The CYCLE clause, if there is one.</summary>
     public partial CteCycleClauseSyntax? Cycle { get; }
 }
 
@@ -545,7 +545,7 @@ public sealed partial class CteSearchClauseSyntax : SyntaxNode
 
     /// <summary><c>DEPTH</c> or <c>BREADTH</c>.</summary>
     [TokenKinds("DepthKeyword", "BreadthKeyword")]
-    public partial SyntaxToken OrderKeyword { get; }
+    public partial SyntaxToken DepthOrBreadthKeyword { get; }
 
     /// <summary>The <c>FIRST</c>.</summary>
     public partial SyntaxToken FirstKeyword { get; }

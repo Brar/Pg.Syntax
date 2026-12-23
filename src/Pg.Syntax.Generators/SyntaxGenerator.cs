@@ -12,12 +12,10 @@ namespace Pg.Syntax.Generators;
 /// manifest <c>{KindEnum}s.manifest</c> (an AdditionalFile) it emits the kind enum with explicit numbers and the
 /// facts classes; from <c>kwlist.h</c>, when present, the keyword facts. For <c>[SyntaxNode]</c> classes it
 /// implements the partial properties, and for <c>[SyntaxCategory]</c> classes it adds the constructor and the
-/// <c>Missing{Category}Syntax</c> node.
+/// <c>Missing{Category}Syntax</c> node. For all of them together it emits the visitors.
 /// </para>
 /// <para>
-/// M0 step 4 skeleton. The node base must provide <c>(TTree tree, TKind kind)</c> as its constructor,
-/// <c>Adopt</c>, <c>AdoptToken</c>, <c>GetTypedSlot</c> and <c>TypedSlotCount</c>. Token storage, lists, visitors
-/// and the walker arrive with the tree API (M1, M2).
+/// What the hand-written node base must provide is said at <see cref="Emit.Node"/>.
 /// </para>
 /// </remarks>
 [Generator(LanguageNames.CSharp)]

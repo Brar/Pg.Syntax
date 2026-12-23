@@ -19,14 +19,14 @@ public sealed partial class XmlElementExpressionSyntax : ExpressionSyntax
     [NameSlot("ColLabel")]
     public partial SyntaxToken Name { get; }
 
-    /// <summary>The attributes comma, if there is one.</summary>
+    /// <summary>The comma before the attributes, if there are any.</summary>
     [TokenKinds("CommaToken")]
     public partial SyntaxToken? AttributesCommaToken { get; }
 
-    /// <summary>The attributes, if there is one.</summary>
+    /// <summary>The attributes, if there are any.</summary>
     public partial XmlAttributesSyntax? Attributes { get; }
 
-    /// <summary>The content comma, if there is one.</summary>
+    /// <summary>The comma before the content, if there is any.</summary>
     [TokenKinds("CommaToken")]
     public partial SyntaxToken? ContentCommaToken { get; }
 
@@ -99,7 +99,7 @@ public sealed partial class XmlExistsExpressionSyntax : ExpressionSyntax
     /// <summary>The path.</summary>
     public partial ExpressionSyntax Path { get; }
 
-    /// <summary>The passing.</summary>
+    /// <summary>The PASSING clause.</summary>
     public partial XmlPassingClauseSyntax Passing { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -113,13 +113,13 @@ public sealed partial class XmlPassingClauseSyntax : SyntaxNode
     /// <summary>The <c>PASSING</c>.</summary>
     public partial SyntaxToken PassingKeyword { get; }
 
-    /// <summary>The mechanism before, if there is one.</summary>
+    /// <summary>BY REF or BY VALUE before the document, if it is there.</summary>
     public partial XmlPassingMechanismSyntax? MechanismBefore { get; }
 
     /// <summary>The document.</summary>
     public partial ExpressionSyntax Document { get; }
 
-    /// <summary>The mechanism after, if there is one.</summary>
+    /// <summary>BY REF or BY VALUE behind the document, if it is there.</summary>
     public partial XmlPassingMechanismSyntax? MechanismAfter { get; }
 }
 
@@ -212,18 +212,18 @@ public sealed partial class XmlRootExpressionSyntax : ExpressionSyntax
     /// <summary>The <c>VERSION</c>.</summary>
     public partial SyntaxToken VersionKeyword { get; }
 
-    /// <summary>The version, if there is one.</summary>
+    /// <summary>The version; null for NO VALUE.</summary>
     public partial ExpressionSyntax? Version { get; }
 
-    /// <summary><c>NO</c>, if it is there.</summary>
+    /// <summary>The <c>NO</c> of NO VALUE, if it is there.</summary>
     [TokenKinds("NoKeyword")]
     public partial SyntaxToken? VersionNoKeyword { get; }
 
-    /// <summary><c>VALUE</c>, if it is there.</summary>
+    /// <summary>The <c>VALUE</c> of NO VALUE, if it is there.</summary>
     [TokenKinds("ValueKeyword")]
     public partial SyntaxToken? VersionValueKeyword { get; }
 
-    /// <summary>The standalone, if there is one.</summary>
+    /// <summary>The STANDALONE part, if there is one.</summary>
     public partial XmlRootStandaloneSyntax? Standalone { get; }
 
     /// <summary>The <c>)</c>.</summary>

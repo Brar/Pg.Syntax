@@ -93,8 +93,11 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
     /// <summary>What a declared slot holds.</summary>
     internal abstract Slot GetDeclaredSlot(int index);
 
-    /// <summary>For a declared slot that holds a name: which words fit there.</summary>
-    internal virtual NameCategory GetNameCategory(int index) => NameCategory.None;
+    /// <summary>
+    /// For a declared slot that holds a name: the category in its declaration. In some nodes it depends on the other
+    /// parts which words fit; <see cref="NameSlots"/> knows that.
+    /// </summary>
+    internal virtual NameCategory GetDeclaredNameCategory(int index) => NameCategory.None;
 
     /// <summary>Calls the visitor's method for this type of node.</summary>
     public abstract void Accept(SqlSyntaxVisitor visitor);

@@ -207,7 +207,7 @@ internal sealed partial class Parser
         int m = LrMark();
         int keyword = Eat();
         int open = Expect(SyntaxKind.OpenParenToken);
-        JsonValueExpressionSyntax document = ParseJsonValueExpr();
+        JsonInputSyntax document = ParseJsonValueExpr();
         int comma = Expect(SyntaxKind.CommaToken);
         Operand path = ParseExpr(0, ExprFlags.None);
         int q = LrMark();

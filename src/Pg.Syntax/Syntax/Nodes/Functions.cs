@@ -6,23 +6,31 @@ namespace Pg.Syntax.Syntax;
 [SyntaxNode]
 public sealed partial class FunctionCallExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The function.</summary>
-    public partial QualifiedNameSyntax Function { get; }
+    /// <summary>The name of the function.</summary>
+    public partial FunctionNameSyntax Function { get; }
 
     /// <summary>The argument list.</summary>
     public partial FunctionArgumentListSyntax ArgumentList { get; }
 
-    /// <summary>The within group, if there is one.</summary>
+    /// <summary>The WITHIN GROUP clause, if there is one.</summary>
     public partial WithinGroupClauseSyntax? WithinGroup { get; }
 
-    /// <summary>The filter, if there is one.</summary>
+    /// <summary>The FILTER clause, if there is one.</summary>
     public partial FilterClauseSyntax? Filter { get; }
 
-    /// <summary>The null treatment, if there is one.</summary>
+    /// <summary>IGNORE NULLS or RESPECT NULLS, if it is there.</summary>
     public partial NullTreatmentClauseSyntax? NullTreatment { get; }
 
-    /// <summary>The over, if there is one.</summary>
+    /// <summary>The OVER clause, if there is one.</summary>
     public partial OverClauseSyntax? Over { get; }
+
+    /// <summary>
+    /// Whether PostgreSQL calls the function in <c>pg_catalog</c>, whatever the search path says. That is so for one
+    /// call only: <c>json_object(...)</c> with neither quotes nor a schema, where the name is the keyword JSON_OBJECT.
+    /// Such a call has a plain list of arguments, without ALL, DISTINCT, VARIADIC and ORDER BY, and nothing can stand
+    /// behind it.
+    /// </summary>
+    public bool IsSystemFunction => Function.Identifier.LexicalKind == SyntaxKind.JsonObjectKeyword && Function.Indirection.Count == 0;
 }
 
 /// <summary>gram.y: func_arg_list, and what stands around it in the parentheses.</summary>
@@ -42,7 +50,7 @@ public sealed partial class FunctionArgumentListSyntax : SyntaxNode
     /// <summary>The arguments.</summary>
     public partial SeparatedSyntaxList<FunctionArgumentSyntax> Arguments { get; }
 
-    /// <summary>The order by, if there is one.</summary>
+    /// <summary>The ORDER BY clause, if there is one.</summary>
     public partial OrderByClauseSyntax? OrderBy { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -60,7 +68,7 @@ public sealed partial class FunctionArgumentSyntax : SyntaxNode
     [NameSlot("TypeFunctionName")]
     public partial SyntaxToken? Name { get; }
 
-    /// <summary>The arrow, if there is one.</summary>
+    /// <summary>The <c>=&gt;</c> or <c>:=</c> behind the name, if there is one.</summary>
     [TokenKinds("EqualsGreaterToken", "ColonEqualsToken")]
     public partial SyntaxToken? ArrowToken { get; }
 
@@ -81,7 +89,7 @@ public sealed partial class WithinGroupClauseSyntax : SyntaxNode
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
-    /// <summary>The order by.</summary>
+    /// <summary>The ORDER BY clause.</summary>
     public partial OrderByClauseSyntax OrderBy { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -127,12 +135,12 @@ public sealed partial class OverClauseSyntax : SyntaxNode
     /// <summary>The <c>OVER</c>.</summary>
     public partial SyntaxToken OverKeyword { get; }
 
-    /// <summary>The window name, if there is one.</summary>
+    /// <summary>The name of the window; null if the window is specified here.</summary>
     [NameSlot("ColId")]
     public partial SyntaxToken? WindowName { get; }
 
-    /// <summary>The window, if there is one.</summary>
-    public partial WindowSpecificationSyntax? Window { get; }
+    /// <summary>The specification of the window in parentheses; null if the window has a name.</summary>
+    public partial WindowSpecificationSyntax? Specification { get; }
 }
 
 /// <summary>
@@ -142,9 +150,9 @@ public sealed partial class OverClauseSyntax : SyntaxNode
 [SyntaxNode]
 public sealed partial class KeywordFunctionExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The function keyword.</summary>
+    /// <summary>The keyword that names the function.</summary>
     [TokenKinds("CoalesceKeyword", "GreatestKeyword", "LeastKeyword", "NullifKeyword", "XmlconcatKeyword", "MergeActionKeyword")]
-    public partial SyntaxToken FunctionKeyword { get; }
+    public partial SyntaxToken FunctionNameKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
@@ -160,14 +168,14 @@ public sealed partial class KeywordFunctionExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class SqlValueFunctionExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The function keyword.</summary>
+    /// <summary>The keyword that names the function.</summary>
     [TokenKinds(
         "CurrentDateKeyword", "CurrentTimeKeyword", "CurrentTimestampKeyword", "LocaltimeKeyword",
         "LocaltimestampKeyword", "CurrentRoleKeyword", "CurrentUserKeyword", "SessionUserKeyword", "SystemUserKeyword",
         "UserKeyword", "CurrentCatalogKeyword", "CurrentSchemaKeyword")]
-    public partial SyntaxToken FunctionKeyword { get; }
+    public partial SyntaxToken FunctionNameKeyword { get; }
 
-    /// <summary>The precision, if there is one.</summary>
+    /// <summary>The precision in parentheses, if there is one.</summary>
     public partial TypeModifiersSyntax? Precision { get; }
 }
 
@@ -177,7 +185,7 @@ public sealed partial class CastExpressionSyntax : ExpressionSyntax
 {
     /// <summary><c>CAST</c> or <c>TREAT</c>.</summary>
     [TokenKinds("CastKeyword", "TreatKeyword")]
-    public partial SyntaxToken CastKeyword { get; }
+    public partial SyntaxToken CastOrTreatKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }

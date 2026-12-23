@@ -4,6 +4,7 @@
 #                          covers exactly these tokens. A node of one of the kinds covers what bison reduced to one of
 #                          the nonterminals it is listed for.
 # <nonterminal: Kind ...   Only the second half: such a node can stand for it, but not every reduction has a node.
+# >nonterminal: Kind ...   Only the first half: in a text with an error, such a node can be where bison reduced it.
 # free: Kind ...           Nothing is checked for the node itself: no nonterminal covers its tokens.
 #
 # A kind is the name of a node class without Syntax; that of a category stands for all its nodes. Statements without
@@ -87,12 +88,15 @@ free: JsonTablePathName JsonTableColumnsClause
 # Names
 qualified_name: QualifiedName
 any_name: QualifiedName
-# (a name that nothing fits behind is a column in the tree)
-func_name: QualifiedName GenericTypeName ColumnReference
+func_name: FunctionName GenericTypeName
+# (a name that nothing fits behind is a column or a table in the tree)
+>func_name: ColumnReference QualifiedName
+# (json_object, overlay and substring are keywords to gram.y also where they are called like any other function)
+free: FunctionName
 <name: Name
 <columnElem: Name
 opt_name_list: ColumnNameList
-free: ColumnNameList FieldSelection QualifiedName OperatorQualifier
+free: ColumnNameList FieldSelection OperatorQualifier
 indirection_el: Indirection
 <qual_Op: QualifiedOperator
 <qual_all_Op: QualifiedOperator
@@ -117,6 +121,8 @@ opt_interval: IntervalQualifier
 # Expressions
 a_expr: Expression
 b_expr: Expression
+# (a_expr subquery_Op sub_type: the parentheses of an array belong to the rule, those of a query are a select_with_parens)
+<a_expr: QuantifiedComparisonExpression QuantifiedSubqueryComparisonExpression
 c_expr: Expression
 func_expr: Expression
 func_expr_windowless: Expression
@@ -134,7 +140,6 @@ opt_unique_null_treatment: NullsDistinctClause
 <Iconst: LiteralExpression
 <I_or_F_const: LiteralExpression
 <select_fetch_first_value: PrefixUnaryExpression
-<select_with_parens: ScalarSubqueryExpression
 
 # Function calls and forms
 func_arg_expr: FunctionArgument Expression
@@ -149,7 +154,7 @@ labeled_expr: LabeledExpression
 opt_xml_root_standalone: XmlRootStandalone
 xmlexists_argument: XmlPassingClause
 xml_passing_mech: XmlPassingMechanism
-json_value_expr: JsonValueExpression
+json_value_expr: JsonInput
 json_format_clause: JsonFormatClause
 json_format_clause_opt: JsonFormatClause
 json_returning_clause_opt: JsonReturningClause

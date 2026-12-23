@@ -56,14 +56,14 @@ public closed partial class SimpleTypeNameSyntax : SyntaxNode;
 [SyntaxNode]
 public sealed partial class GenericTypeNameSyntax : SimpleTypeNameSyntax
 {
-    /// <summary>The identifier.</summary>
+    /// <summary>The name, or its first part.</summary>
     [NameSlot("TypeFunctionName")]
     public partial SyntaxToken Identifier { get; }
 
     /// <summary>The other parts of the name.</summary>
     public partial SyntaxList<IndirectionSyntax> Indirection { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
+    /// <summary>The modifiers in parentheses, if there are any.</summary>
     public partial TypeModifiersSyntax? Modifiers { get; }
 }
 
@@ -71,16 +71,16 @@ public sealed partial class GenericTypeNameSyntax : SimpleTypeNameSyntax
 [SyntaxNode]
 public sealed partial class NumericTypeNameSyntax : SimpleTypeNameSyntax
 {
-    /// <summary>The type keyword.</summary>
+    /// <summary>The keyword that names the type.</summary>
     [TokenKinds(
         "IntKeyword", "IntegerKeyword", "SmallintKeyword", "BigintKeyword", "RealKeyword", "FloatKeyword",
         "DoubleKeyword", "DecimalKeyword", "DecKeyword", "NumericKeyword", "BooleanKeyword")]
-    public partial SyntaxToken TypeKeyword { get; }
+    public partial SyntaxToken TypeNameKeyword { get; }
 
     /// <summary>The <c>PRECISION</c>, if it is there.</summary>
     public partial SyntaxToken? PrecisionKeyword { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
+    /// <summary>The modifiers in parentheses, if there are any.</summary>
     public partial TypeModifiersSyntax? Modifiers { get; }
 }
 
@@ -94,7 +94,7 @@ public sealed partial class BitTypeNameSyntax : SimpleTypeNameSyntax
     /// <summary>The <c>VARYING</c>, if it is there.</summary>
     public partial SyntaxToken? VaryingKeyword { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
+    /// <summary>The modifiers in parentheses, if there are any: the length.</summary>
     public partial TypeModifiersSyntax? Modifiers { get; }
 }
 
@@ -107,12 +107,12 @@ public sealed partial class CharacterTypeNameSyntax : SimpleTypeNameSyntax
 
     /// <summary><c>CHARACTER</c>, <c>CHAR</c>, <c>VARCHAR</c> or <c>NCHAR</c>.</summary>
     [TokenKinds("CharacterKeyword", "CharKeyword", "VarcharKeyword", "NcharKeyword")]
-    public partial SyntaxToken TypeKeyword { get; }
+    public partial SyntaxToken TypeNameKeyword { get; }
 
     /// <summary>The <c>VARYING</c>, if it is there.</summary>
     public partial SyntaxToken? VaryingKeyword { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
+    /// <summary>The length in parentheses, if there is one.</summary>
     public partial TypeModifiersSyntax? Modifiers { get; }
 }
 
@@ -122,10 +122,10 @@ public sealed partial class DateTimeTypeNameSyntax : SimpleTypeNameSyntax
 {
     /// <summary><c>TIME</c> or <c>TIMESTAMP</c>.</summary>
     [TokenKinds("TimeKeyword", "TimestampKeyword")]
-    public partial SyntaxToken TypeKeyword { get; }
+    public partial SyntaxToken TypeNameKeyword { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
-    public partial TypeModifiersSyntax? Modifiers { get; }
+    /// <summary>The precision in parentheses, if there is one.</summary>
+    public partial TypeModifiersSyntax? Precision { get; }
 
     /// <summary><c>WITH</c> or <c>WITHOUT</c>, if it is there.</summary>
     [TokenKinds("WithKeyword", "WithoutKeyword")]
@@ -145,11 +145,11 @@ public sealed partial class IntervalTypeNameSyntax : SimpleTypeNameSyntax
     /// <summary>The <c>INTERVAL</c>.</summary>
     public partial SyntaxToken IntervalKeyword { get; }
 
-    /// <summary>The modifiers, if there is one.</summary>
-    public partial TypeModifiersSyntax? Modifiers { get; }
+    /// <summary>The precision in parentheses, if there is one. Then there are no fields.</summary>
+    public partial TypeModifiersSyntax? Precision { get; }
 
-    /// <summary>The qualifier, if there is one.</summary>
-    public partial IntervalQualifierSyntax? Qualifier { get; }
+    /// <summary>The fields, if they are named.</summary>
+    public partial IntervalQualifierSyntax? IntervalQualifier { get; }
 }
 
 /// <summary>gram.y: opt_interval, interval_second. The fields of an interval: <c>YEAR</c>, <c>DAY TO SECOND(3)</c>.</summary>
@@ -164,10 +164,10 @@ public sealed partial class IntervalQualifierSyntax : SyntaxNode
     public partial SyntaxToken? ToKeyword { get; }
 
     /// <summary>The last field, if there is one.</summary>
-    [TokenKinds("YearKeyword", "MonthKeyword", "DayKeyword", "HourKeyword", "MinuteKeyword", "SecondKeyword")]
+    [TokenKinds("MonthKeyword", "HourKeyword", "MinuteKeyword", "SecondKeyword")]
     public partial SyntaxToken? LastField { get; }
 
-    /// <summary>The precision, if there is one.</summary>
+    /// <summary>The precision of the seconds in parentheses, if there is one.</summary>
     public partial TypeModifiersSyntax? Precision { get; }
 }
 

@@ -43,11 +43,11 @@ public sealed partial class ParameterExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class ColumnReferenceSyntax : ExpressionSyntax
 {
-    /// <summary>The identifier.</summary>
+    /// <summary>The name, or its first part.</summary>
     [NameSlot("ColId")]
     public partial SyntaxToken Identifier { get; }
 
-    /// <summary>The indirection.</summary>
+    /// <summary>The steps behind the name: fields, a star, subscripts.</summary>
     public partial SyntaxList<IndirectionSyntax> Indirection { get; }
 }
 
@@ -58,7 +58,7 @@ public sealed partial class IndirectionExpressionSyntax : ExpressionSyntax
     /// <summary>The expression.</summary>
     public partial ExpressionSyntax Expression { get; }
 
-    /// <summary>The indirection.</summary>
+    /// <summary>The steps into the value: fields, a star, subscripts.</summary>
     public partial SyntaxList<IndirectionSyntax> Indirection { get; }
 }
 
@@ -80,7 +80,7 @@ public sealed partial class ParenthesizedExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class BinaryExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left operand.</summary>
     public partial ExpressionSyntax Left { get; }
 
     /// <summary>The operator; null if it is written with OPERATOR.</summary>
@@ -90,10 +90,10 @@ public sealed partial class BinaryExpressionSyntax : ExpressionSyntax
         "AndKeyword", "OrKeyword")]
     public partial SyntaxToken? OperatorToken { get; }
 
-    /// <summary>The qualified operator, if there is one.</summary>
+    /// <summary>The operator if it is written with OPERATOR.</summary>
     public partial QualifiedOperatorSyntax? QualifiedOperator { get; }
 
-    /// <summary>The right.</summary>
+    /// <summary>The right operand.</summary>
     public partial ExpressionSyntax Right { get; }
 }
 
@@ -105,7 +105,7 @@ public sealed partial class PrefixUnaryExpressionSyntax : ExpressionSyntax
     [TokenKinds("PlusToken", "MinusToken", "OperatorToken", "NotKeyword")]
     public partial SyntaxToken? OperatorToken { get; }
 
-    /// <summary>The qualified operator, if there is one.</summary>
+    /// <summary>The operator if it is written with OPERATOR.</summary>
     public partial QualifiedOperatorSyntax? QualifiedOperator { get; }
 
     /// <summary>The operand.</summary>
@@ -186,7 +186,7 @@ public sealed partial class LikeExpressionSyntax : ExpressionSyntax
 
     /// <summary><c>LIKE</c>, <c>ILIKE</c> or <c>SIMILAR</c>.</summary>
     [TokenKinds("LikeKeyword", "IlikeKeyword", "SimilarKeyword")]
-    public partial SyntaxToken OperatorKeyword { get; }
+    public partial SyntaxToken PatternOperatorKeyword { get; }
 
     /// <summary>The <c>TO</c>, if it is there.</summary>
     public partial SyntaxToken? ToKeyword { get; }
@@ -197,7 +197,7 @@ public sealed partial class LikeExpressionSyntax : ExpressionSyntax
     /// <summary>The <c>ESCAPE</c>, if it is there.</summary>
     public partial SyntaxToken? EscapeKeyword { get; }
 
-    /// <summary>The escape, if there is one.</summary>
+    /// <summary>The escape character, if there is one.</summary>
     public partial ExpressionSyntax? Escape { get; }
 }
 
@@ -269,13 +269,13 @@ public sealed partial class InSubqueryExpressionSyntax : ExpressionSyntax
 }
 
 /// <summary>
-/// gram.y: a_expr subquery_Op sub_type. <c>expression operator ANY | SOME | ALL (query or array)</c>. The operator
-/// can be [NOT] LIKE or ILIKE.
+/// gram.y: a_expr subquery_Op sub_type '(' a_expr ')'. <c>expression operator ANY | SOME | ALL (array)</c>. The
+/// operator can be [NOT] LIKE or ILIKE.
 /// </summary>
 [SyntaxNode]
 public sealed partial class QuantifiedComparisonExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left operand.</summary>
     public partial ExpressionSyntax Left { get; }
 
     /// <summary>The <c>NOT</c>, if it is there.</summary>
@@ -285,18 +285,55 @@ public sealed partial class QuantifiedComparisonExpressionSyntax : ExpressionSyn
     [TokenKinds(
         "OperatorToken", "PlusToken", "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "CaretToken",
         "LessThanToken", "GreaterThanToken", "EqualsToken", "LessEqualsToken", "GreaterEqualsToken", "NotEqualsToken",
-        "AndKeyword", "OrKeyword", "LikeKeyword", "IlikeKeyword")]
+        "LikeKeyword", "IlikeKeyword")]
     public partial SyntaxToken? OperatorToken { get; }
 
-    /// <summary>The qualified operator, if there is one.</summary>
+    /// <summary>The operator if it is written with OPERATOR.</summary>
     public partial QualifiedOperatorSyntax? QualifiedOperator { get; }
 
     /// <summary><c>ANY</c>, <c>SOME</c> or <c>ALL</c>.</summary>
     [TokenKinds("AnyKeyword", "SomeKeyword", "AllKeyword")]
     public partial SyntaxToken QuantifierKeyword { get; }
 
-    /// <summary>A subquery, or an array in parentheses.</summary>
-    public partial ExpressionSyntax Right { get; }
+    /// <summary>The <c>(</c>.</summary>
+    public partial SyntaxToken OpenParenToken { get; }
+
+    /// <summary>The array. Parentheses around it that the grammar does not need are part of it.</summary>
+    public partial ExpressionSyntax Array { get; }
+
+    /// <summary>The <c>)</c>.</summary>
+    public partial SyntaxToken CloseParenToken { get; }
+}
+
+/// <summary>
+/// gram.y: a_expr subquery_Op sub_type select_with_parens. <c>expression operator ANY | SOME | ALL (query)</c>. The
+/// operator can be [NOT] LIKE or ILIKE.
+/// </summary>
+[SyntaxNode]
+public sealed partial class QuantifiedSubqueryComparisonExpressionSyntax : ExpressionSyntax
+{
+    /// <summary>The left operand.</summary>
+    public partial ExpressionSyntax Left { get; }
+
+    /// <summary>The <c>NOT</c>, if it is there.</summary>
+    public partial SyntaxToken? NotKeyword { get; }
+
+    /// <summary>The operator; null if it is written with OPERATOR.</summary>
+    [TokenKinds(
+        "OperatorToken", "PlusToken", "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "CaretToken",
+        "LessThanToken", "GreaterThanToken", "EqualsToken", "LessEqualsToken", "GreaterEqualsToken", "NotEqualsToken",
+        "LikeKeyword", "IlikeKeyword")]
+    public partial SyntaxToken? OperatorToken { get; }
+
+    /// <summary>The operator if it is written with OPERATOR.</summary>
+    public partial QualifiedOperatorSyntax? QualifiedOperator { get; }
+
+    /// <summary><c>ANY</c>, <c>SOME</c> or <c>ALL</c>.</summary>
+    [TokenKinds("AnyKeyword", "SomeKeyword", "AllKeyword")]
+    public partial SyntaxToken QuantifierKeyword { get; }
+
+    /// <summary>The subquery.</summary>
+    public partial ParenthesizedQuerySyntax Subquery { get; }
 }
 
 /// <summary><c>expression IS [NOT] NULL | TRUE | FALSE | UNKNOWN | DOCUMENT</c></summary>
@@ -342,7 +379,7 @@ public sealed partial class IsNormalizedExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class IsDistinctFromExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left operand.</summary>
     public partial ExpressionSyntax Left { get; }
 
     /// <summary>The <c>IS</c>.</summary>
@@ -357,7 +394,7 @@ public sealed partial class IsDistinctFromExpressionSyntax : ExpressionSyntax
     /// <summary>The <c>FROM</c>.</summary>
     public partial SyntaxToken FromKeyword { get; }
 
-    /// <summary>The right.</summary>
+    /// <summary>The right operand.</summary>
     public partial ExpressionSyntax Right { get; }
 }
 
@@ -379,9 +416,9 @@ public sealed partial class IsJsonExpressionSyntax : ExpressionSyntax
 
     /// <summary><c>VALUE</c>, <c>ARRAY</c>, <c>OBJECT</c> or <c>SCALAR</c>, if it is there.</summary>
     [TokenKinds("ValueKeyword", "ArrayKeyword", "ObjectKeyword", "ScalarKeyword")]
-    public partial SyntaxToken? TypeKeyword { get; }
+    public partial SyntaxToken? ItemTypeKeyword { get; }
 
-    /// <summary>The key uniqueness, if there is one.</summary>
+    /// <summary>The UNIQUE KEYS clause, if there is one.</summary>
     public partial JsonKeyUniquenessClauseSyntax? KeyUniqueness { get; }
 }
 
@@ -401,13 +438,13 @@ public sealed partial class NullTestExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class OverlapsExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left row.</summary>
     public partial RowExpressionSyntax Left { get; }
 
     /// <summary>The <c>OVERLAPS</c>.</summary>
     public partial SyntaxToken OverlapsKeyword { get; }
 
-    /// <summary>The right.</summary>
+    /// <summary>The right row.</summary>
     public partial RowExpressionSyntax Right { get; }
 }
 
@@ -418,8 +455,8 @@ public sealed partial class UniquePredicateExpressionSyntax : ExpressionSyntax
     /// <summary>The <c>UNIQUE</c>.</summary>
     public partial SyntaxToken UniqueKeyword { get; }
 
-    /// <summary>The null treatment, if there is one.</summary>
-    public partial NullsDistinctClauseSyntax? NullTreatment { get; }
+    /// <summary>NULLS DISTINCT or NULLS NOT DISTINCT, if it is there.</summary>
+    public partial NullsDistinctClauseSyntax? NullsDistinct { get; }
 
     /// <summary>The subquery.</summary>
     public partial ParenthesizedQuerySyntax Subquery { get; }
@@ -447,7 +484,7 @@ public sealed partial class DefaultExpressionSyntax : ExpressionSyntax
     public partial SyntaxToken DefaultKeyword { get; }
 }
 
-/// <summary>gram.y: c_expr: select_with_parens. A query as a value.</summary>
+/// <summary>gram.y: c_expr: select_with_parens. A query as a value: at most one row with one column.</summary>
 [SyntaxNode]
 public sealed partial class ScalarSubqueryExpressionSyntax : ExpressionSyntax
 {
@@ -477,7 +514,7 @@ public sealed partial class ArraySubqueryExpressionSyntax : ExpressionSyntax
     public partial ParenthesizedQuerySyntax Subquery { get; }
 }
 
-/// <summary>gram.y: array_expr, array_expr_list. <c>ARRAY[...]</c>. The arrays inside another one have no keyword.</summary>
+/// <summary>gram.y: array_expr, array_expr_list. <c>ARRAY[...]</c>. An array inside another one can leave out the keyword.</summary>
 [SyntaxNode]
 public sealed partial class ArrayExpressionSyntax : ExpressionSyntax
 {
@@ -538,10 +575,10 @@ public sealed partial class CaseExpressionSyntax : ExpressionSyntax
     /// <summary>The value, if there is one.</summary>
     public partial ExpressionSyntax? Value { get; }
 
-    /// <summary>The when clauses.</summary>
+    /// <summary>The WHEN clauses.</summary>
     public partial SyntaxList<CaseWhenClauseSyntax> WhenClauses { get; }
 
-    /// <summary>The else clause, if there is one.</summary>
+    /// <summary>The ELSE clause, if there is one.</summary>
     public partial CaseElseClauseSyntax? ElseClause { get; }
 
     /// <summary>The <c>END</c>.</summary>

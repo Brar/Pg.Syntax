@@ -392,7 +392,7 @@ internal sealed partial class Parser
         _tokens[TokenHandle.RawIndex(keyword)].Flags |= Lexing.TokenFlags.AsName;
         return new FunctionCallExpressionSyntax(
             _tree,
-            new QualifiedNameSyntax(_tree, keyword, []),
+            new FunctionNameSyntax(_tree, keyword, []),
             new FunctionArgumentListSyntax(
                 _tree, open, TokenHandle.None, TokenHandle.None, arguments.Nodes, arguments.Separators, null, Expect(SyntaxKind.CloseParenToken)),
             null, null, null, null);

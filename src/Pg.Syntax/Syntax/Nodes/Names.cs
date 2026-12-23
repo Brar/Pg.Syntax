@@ -6,7 +6,7 @@ namespace Pg.Syntax.Syntax;
 [SyntaxNode]
 public sealed partial class NameSyntax : SyntaxNode
 {
-    /// <summary>The identifier.</summary>
+    /// <summary>The name.</summary>
     [NameSlot("ColId")]
     public partial SyntaxToken Identifier { get; }
 }
@@ -25,12 +25,27 @@ public sealed partial class ColumnNameListSyntax : SyntaxNode
     public partial SyntaxToken CloseParenToken { get; }
 }
 
-/// <summary>gram.y: qualified_name, any_name, func_name. The name of an object, with or without a schema before it: <c>a</c>, <c>a.b</c>.</summary>
+/// <summary>gram.y: qualified_name, any_name. The name of an object, with or without a schema before it: <c>a</c>, <c>a.b</c>.</summary>
 [SyntaxNode]
 public sealed partial class QualifiedNameSyntax : SyntaxNode
 {
     /// <summary>The first part of the name.</summary>
     [NameSlot("ColId")]
+    public partial SyntaxToken Identifier { get; }
+
+    /// <summary>The other parts. PostgreSQL accepts only names here; anything else is an error it reports.</summary>
+    public partial SyntaxList<IndirectionSyntax> Indirection { get; }
+}
+
+/// <summary>
+/// gram.y: func_name. The name of a function, with or without a schema before it: <c>f</c>, <c>a.f</c>. Which words can
+/// be the first part without quotes depends on that: alone it is a type_function_name, before a dot a ColId.
+/// </summary>
+[SyntaxNode]
+public sealed partial class FunctionNameSyntax : SyntaxNode
+{
+    /// <summary>The first part of the name.</summary>
+    [NameSlot("TypeFunctionName")]
     public partial SyntaxToken Identifier { get; }
 
     /// <summary>The other parts. PostgreSQL accepts only names here; anything else is an error it reports.</summary>
@@ -125,7 +140,7 @@ public sealed partial class QualifiedOperatorSyntax : SyntaxNode
 [SyntaxNode]
 public sealed partial class OperatorQualifierSyntax : SyntaxNode
 {
-    /// <summary>The identifier.</summary>
+    /// <summary>The name of the schema.</summary>
     [NameSlot("ColId")]
     public partial SyntaxToken Identifier { get; }
 

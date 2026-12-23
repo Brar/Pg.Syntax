@@ -25,7 +25,16 @@ public readonly struct SeparatedSyntaxList<T> : IReadOnlyList<T>
     public int SeparatorCount => _separators?.Length ?? 0;
 
     /// <inheritdoc/>
-    public T this[int index] => _nodes is null ? throw new ArgumentOutOfRangeException(nameof(index)) : _nodes[index];
+    /// <exception cref="ArgumentOutOfRangeException">There is no such node.</exception>
+    public T this[int index]
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            return _nodes![index];
+        }
+    }
 
     /// <summary>The token behind the node with this index.</summary>
     /// <exception cref="ArgumentOutOfRangeException">There is no such separator.</exception>

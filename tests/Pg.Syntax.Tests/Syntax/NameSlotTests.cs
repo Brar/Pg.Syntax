@@ -1,0 +1,258 @@
+using System.Runtime.CompilerServices;
+using Pg.Syntax.Syntax;
+
+namespace Pg.Syntax.Tests.Syntax;
+
+/// <summary>
+/// The name categories (syntax-tree.md §1.11) against the parser: every keyword of PostgreSQL in every place for a name.
+/// A word fits if the text has no syntax error and the word is a name in the same slot; the category of the slot must say
+/// exactly that.
+/// </summary>
+public class NameSlotTests
+{
+    /// <summary>The name in the texts for which the keywords are put in.</summary>
+    private const string Name = "zz";
+
+    private static readonly ParseOptions s_options = new() { Recovery = ErrorRecovery.StopAtFirstError };
+
+    /// <summary>Every slot that holds a name stands in at least one of these texts, with each of its categories.</summary>
+    private static readonly string[] s_texts =
+    [
+        // Names, and the steps behind them
+        "SELECT zz",
+        "SELECT zz.a",
+        "SELECT zz[1]",
+        "SELECT a.zz",
+        "SELECT (a).zz",
+        "SELECT a.zz(1)",
+        "SELECT CAST(a AS b.zz)",
+        "SELECT 1 OPERATOR(zz.+) 2",
+        "SELECT a COLLATE zz",
+        "SELECT a COLLATE zz.a",
+        "TABLE zz",
+        "SELECT 1 FROM zz",
+        "SELECT 1 FROM zz.a",
+        "SELECT 1 FROM a.zz",
+        "SELECT 1 INTO zz",
+        "SELECT 1 FROM a FOR UPDATE OF zz",
+        "SELECT 1 FROM a AS b (zz)",
+        "SELECT 1 FROM a JOIN b USING (zz)",
+
+        // Functions
+        "SELECT zz(1)",
+        "SELECT zz.f(1)",
+        "SELECT 1 FROM zz(1)",
+        "SELECT 1 FROM zz.f(1)",
+        "SELECT 1 FROM a TABLESAMPLE zz (1)",
+        "SELECT 1 FROM a TABLESAMPLE zz.b (1)",
+        "SELECT f(zz => 1)",
+        "SELECT f(1, zz := 1)",
+        "SELECT f(1) OVER zz",
+        "SELECT f(1) OVER (zz)",
+        "SELECT f(1) OVER (zz ORDER BY a)",
+        "SELECT 1 WINDOW zz AS ()",
+
+        // Types
+        "SELECT CAST(a AS zz)",
+        "SELECT CAST(a AS zz.a)",
+        "SELECT CAST(a AS zz(1))",
+        "SELECT a::zz",
+        "SELECT zz 'x'",
+        "SELECT zz(1) 'x'",
+        "SELECT zz.a 'x'",
+        "SELECT zz.a(1) 'x'",
+        "[TypeName] zz",
+
+        // Labels and aliases
+        "SELECT a AS zz",
+        "SELECT a zz",
+        "SELECT 1 FROM a AS zz",
+        "SELECT 1 FROM a zz",
+        "SELECT 1 FROM a zz (b)",
+        "SELECT 1 FROM f(1) AS zz (a int)",
+        "SELECT 1 FROM f(1) zz (a int)",
+        "SELECT 1 FROM f(1) AS (zz int)",
+        "SELECT 1 FROM a JOIN b USING (c) AS zz",
+
+        // WITH
+        "WITH zz AS (SELECT 1) SELECT 1",
+        "WITH a (zz) AS (SELECT 1) SELECT 1",
+        "WITH a AS (SELECT 1) SEARCH DEPTH FIRST BY zz SET b SELECT 1",
+        "WITH a AS (SELECT 1) SEARCH DEPTH FIRST BY b SET zz SELECT 1",
+        "WITH a AS (SELECT 1) CYCLE zz SET b USING c SELECT 1",
+        "WITH a AS (SELECT 1) CYCLE b SET zz USING c SELECT 1",
+        "WITH a AS (SELECT 1) CYCLE b SET c USING zz SELECT 1",
+
+        // XML
+        "SELECT XMLELEMENT(NAME zz)",
+        "SELECT XMLELEMENT(NAME a, XMLATTRIBUTES(b AS zz))",
+        "SELECT XMLFOREST(a AS zz)",
+        "SELECT XMLPI(NAME zz)",
+        "SELECT 1 FROM XMLTABLE(XMLNAMESPACES('u' AS zz), '/a' PASSING b COLUMNS c int)",
+        "SELECT 1 FROM XMLTABLE('/a' PASSING b COLUMNS zz FOR ORDINALITY)",
+        "SELECT 1 FROM XMLTABLE('/a' PASSING b COLUMNS zz int)",
+
+        // JSON
+        "SELECT JSON(a FORMAT JSON ENCODING zz)",
+        "SELECT JSON_VALUE(a, '$' PASSING b AS zz)",
+        "SELECT 1 FROM JSON_TABLE(a, '$' AS zz COLUMNS (b int))",
+        "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (zz FOR ORDINALITY))",
+        "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (zz int))",
+        "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (zz int EXISTS))",
+        "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (NESTED '$' AS zz COLUMNS (b int)))",
+
+        // PL/pgSQL
+        "[PlpgsqlAssignment1] zz := 1",
+        "[PlpgsqlAssignment2] zz.a := 1",
+    ];
+
+    /// <summary>
+    /// Where the grammar says something else than the category, and why. json_object, overlay and substring are called
+    /// through rules of their own (func_expr_common_subexpr), though alone they are no type_function_name. Where an
+    /// expression can begin, <c>operator(</c> begins an operator. In a window specification four words of ColId begin
+    /// its clauses.
+    /// </summary>
+    private static readonly string[] s_exceptions =
+    [
+        "SELECT zz(1): json_object, operator, overlay, substring",
+        "SELECT 1 FROM zz(1): json_object, overlay, substring",
+        "SELECT f(1) OVER (zz): groups, partition, range, rows",
+        "SELECT f(1) OVER (zz ORDER BY a): groups, partition, range, rows",
+        "SELECT zz(1) 'x': operator",
+    ];
+
+    [Fact]
+    public void The_category_of_a_slot_says_which_keywords_fit()
+    {
+        SyntaxKind[] keywords = [.. Enum.GetValues<SyntaxKind>().Where(SyntaxFacts.IsKeyword)];
+        Assert.Equal(499, keywords.Length);
+        var differences = new List<string>();
+        foreach (string line in s_texts)
+        {
+            (string text, SqlParseMode mode) = Read(line);
+            int position = text.IndexOf(Name, StringComparison.Ordinal);
+            SyntaxToken name = SyntaxTree.Parse(text, mode, s_options).FindToken(position);
+            (Type Node, int Slot) slot = SlotOf(name);
+            NameCategory category = NameSlots.GetCategory(name);
+            Assert.True(category != NameCategory.None, $"'{line}' has no name there.");
+
+            var differing = new List<string>();
+            foreach (SyntaxKind keyword in keywords)
+            {
+                string word = SyntaxFacts.GetKeywordText(keyword)!;
+                SyntaxTree tree = SyntaxTree.Parse(text.Replace(Name, word, StringComparison.Ordinal), mode, s_options);
+                SyntaxToken token = tree.FindToken(position);
+                bool fits = tree.FirstError?.Id != "SyntaxError" && token.Kind == SyntaxKind.IdentifierToken && SlotOf(token) == slot;
+                Assert.True(!fits || (token.LexicalKind == keyword && NameSlots.GetCategory(token) == category), $"'{line}' with {word}");
+                if (fits != Accepts(category, keyword))
+                {
+                    differing.Add(word);
+                }
+            }
+
+            if (differing.Count > 0)
+            {
+                differences.Add($"{line}: {string.Join(", ", differing.Order(StringComparer.Ordinal))}");
+            }
+        }
+
+        Assert.True(s_exceptions.SequenceEqual(differences), "The grammar differs from the categories here:\n" + string.Join('\n', differences));
+    }
+
+    [Fact]
+    public void Every_slot_for_a_name_is_tested_with_each_of_its_categories()
+    {
+        // The declared category is a constant of the class, so that an empty object can say it.
+        var untested = new HashSet<(Type Node, int Slot)>();
+        foreach (Type type in typeof(SyntaxNode).Assembly.GetTypes().Where(static type => type.IsSealed && type.IsAssignableTo(typeof(SyntaxNode))))
+        {
+            var node = (SyntaxNode)RuntimeHelpers.GetUninitializedObject(type);
+            for (int i = 0; i < node.DeclaredSlotCount; i++)
+            {
+                if (node.GetDeclaredNameCategory(i) != NameCategory.None)
+                {
+                    untested.Add((type, i));
+                }
+            }
+        }
+
+        Assert.True(untested.Count > 30);
+        var categories = new HashSet<(Type Node, NameCategory Category)>();
+        foreach (string line in s_texts)
+        {
+            (string text, SqlParseMode mode) = Read(line);
+            SyntaxToken name = SyntaxTree.Parse(text, mode, s_options).FindToken(text.IndexOf(Name, StringComparison.Ordinal));
+            untested.Remove(SlotOf(name));
+            categories.Add((name.Parent!.GetType(), NameSlots.GetCategory(name)));
+        }
+
+        Assert.Empty(untested);
+
+        // Those that depend on what stands next to the name.
+        Assert.Superset(
+            new HashSet<(Type, NameCategory)>
+            {
+                (typeof(FunctionNameSyntax), NameCategory.TypeFunctionName),
+                (typeof(FunctionNameSyntax), NameCategory.ColId),
+                (typeof(GenericTypeNameSyntax), NameCategory.TypeFunctionName),
+                (typeof(GenericTypeNameSyntax), NameCategory.ColId),
+                (typeof(ExpressionTargetSyntax), NameCategory.ColLabel),
+                (typeof(ExpressionTargetSyntax), NameCategory.BareColLabel),
+            },
+            categories);
+    }
+
+    [Theory]
+    [InlineData("SELECT 1", 7)]                                     // no name
+    [InlineData("SELECT a", 0)]                                     // a keyword
+    [InlineData("[PlpgsqlAssignment1] $1 := 1", 0)]                 // a parameter where a name can stand
+    [InlineData("SELECT 1 FROM XMLTABLE('/a' PASSING b COLUMNS c int \"path\" 'd')", 52)]
+    [InlineData("SELECT EXTRACT(a FROM b)", 15)]
+    public void Other_tokens_have_no_category(string line, int position)
+    {
+        (string text, SqlParseMode mode) = Read(line);
+
+        Assert.Equal(NameCategory.None, NameSlots.GetCategory(SyntaxTree.Parse(text, mode, s_options).FindToken(position)));
+        Assert.Equal(NameCategory.None, NameSlots.GetCategory(default(SyntaxToken)));
+    }
+
+    /// <summary>Which keywords the names of gram.y accept (syntax-tree.md §1.11).</summary>
+    private static bool Accepts(NameCategory category, SyntaxKind keyword) => (category, SyntaxFacts.GetKeywordCategory(keyword)) switch
+    {
+        (NameCategory.ColLabel, _) => true,
+        (NameCategory.BareColLabel, _) => SyntaxFacts.IsBareLabelKeyword(keyword),
+        (_, KeywordCategory.Unreserved) => true,
+        (NameCategory.ColId, KeywordCategory.ColumnName) => true,
+        (NameCategory.TypeFunctionName, KeywordCategory.TypeFunctionName) => true,
+        _ => false,
+    };
+
+    private static (Type Node, int Slot) SlotOf(SyntaxToken token)
+    {
+        SyntaxNode parent = token.Parent!;
+        for (int i = 0; i < parent.DeclaredSlotCount; i++)
+        {
+            Slot slot = parent.GetDeclaredSlot(i);
+            for (int j = 0; j < slot.Count; j++)
+            {
+                if (slot.GetChild(j, out int handle) is null && handle == token.Handle)
+                {
+                    return (parent.GetType(), i);
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"'{token}' is not in its parent.");
+    }
+
+    private static (string Text, SqlParseMode Mode) Read(string line)
+    {
+        if (line[0] != '[')
+        {
+            return (line, SqlParseMode.Default);
+        }
+
+        int end = line.IndexOf("] ", StringComparison.Ordinal);
+        return (line[(end + 2)..], Enum.Parse<SqlParseMode>(line[1..end]));
+    }
+}

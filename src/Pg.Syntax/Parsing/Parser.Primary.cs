@@ -32,11 +32,11 @@ internal sealed partial class Parser
         /// <summary>An implicit_row, closed.</summary>
         Row,
 
-        /// <summary>The parentheses and the expr_list of IN.</summary>
+        /// <summary>The parentheses and the expr_list of IN, or the parentheses and the one expression of ANY, SOME or ALL.</summary>
         List,
     }
 
-    /// <summary>The list that <see cref="ParseParen"/> has just found after IN: its parentheses and its expressions.</summary>
+    /// <summary>What <see cref="ParseParen"/> has just found after IN, ANY, SOME or ALL: the parentheses and the expressions.</summary>
     private readonly record struct ParenList(int Open, Separated<ExpressionSyntax> Values, int Close);
 
     private ParenList _parenList;
@@ -427,10 +427,10 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
-        return new FunctionCallExpressionSyntax(_tree, new QualifiedNameSyntax(_tree, name, indirection), arguments, withinGroup, filter, nulls, over);
+        return new FunctionCallExpressionSyntax(_tree, new FunctionNameSyntax(_tree, name, indirection), arguments, withinGroup, filter, nulls, over);
 
         FunctionCallExpressionSyntax Call(FunctionArgumentListSyntax list) =>
-            new(_tree, new QualifiedNameSyntax(_tree, name, indirection), list, null, null, null, null);
+            new(_tree, new FunctionNameSyntax(_tree, name, indirection), list, null, null, null, null);
     }
 
     /// <summary>What the checks need to know about the arguments of a call.</summary>
@@ -547,7 +547,7 @@ internal sealed partial class Parser
             SkipToken(text);
         }
 
-        return new FunctionCallExpressionSyntax(_tree, new QualifiedNameSyntax(_tree, name, indirection), arguments, null, null, null, null);
+        return new FunctionCallExpressionSyntax(_tree, new FunctionNameSyntax(_tree, name, indirection), arguments, null, null, null, null);
     }
 
     /// <summary>gram.y: filter_clause. <c>FILTER (WHERE condition)</c>, or nothing.</summary>
@@ -724,15 +724,15 @@ internal sealed partial class Parser
                     break;
                 }
 
+            case ParenMode.QuantArg:
+                _parenList = new ParenList(open, new Separated<ExpressionSyntax>([first.Node], []), Expect(SyntaxKind.CloseParenToken));
+                result = ParenKind.List;
+                break;
+
             default:
                 {
                     var group = new ParenthesizedExpressionSyntax(_tree, open, first.Node, Expect(SyntaxKind.CloseParenToken));
                     result = ParenKind.Expression;
-                    if (mode == ParenMode.QuantArg)
-                    {
-                        content = new Operand(group, OperandKind.Other, 0, openToken, -1);
-                        break;
-                    }
 
                     // c_expr: '(' a_expr ')' opt_indirection. The empty list is pushed before the next token is read.
                     IndirectionSyntax[] steps = ParseOptIndirection(LrMark(), Trigger.LastShifted);

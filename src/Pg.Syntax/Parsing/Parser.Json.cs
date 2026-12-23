@@ -54,7 +54,7 @@ internal sealed partial class Parser
 
             case SyntaxKind.JsonArrayaggKeyword:
                 {
-                    JsonValueExpressionSyntax element = ParseJsonValueExpr();
+                    JsonInputSyntax element = ParseJsonValueExpr();
                     int order = LrMark();
 
                     // json_array_aggregate_order_by_clause_opt has the shape of sort_clause
@@ -72,7 +72,7 @@ internal sealed partial class Parser
             default:
                 {
                     // JSON_QUERY, JSON_EXISTS, JSON_VALUE: the clauses come in a fixed order (DP-13-28).
-                    JsonValueExpressionSyntax document = ParseJsonValueExpr();
+                    JsonInputSyntax document = ParseJsonValueExpr();
                     int comma = Expect(SyntaxKind.CommaToken);
                     ExpressionSyntax path = ParseAExpr();
                     JsonPassingClauseSyntax? passing = ParseJsonPassing();
@@ -81,7 +81,7 @@ internal sealed partial class Parser
                     JsonWrapperClauseSyntax? wrapper = kind == SyntaxKind.JsonQueryKeyword ? ParseJsonWrapper() : null;
                     JsonQuotesClauseSyntax? quotes = kind == SyntaxKind.JsonQueryKeyword ? ParseJsonQuotes() : null;
                     (JsonBehaviorClauseSyntax? onEmpty, JsonBehaviorClauseSyntax? onError) = ParseJsonBehaviorClause(onErrorOnly: isExists);
-                    node = new JsonQueryExpressionSyntax(
+                    node = new JsonPathFunctionExpressionSyntax(
                         _tree, keyword, open, document, comma, path, passing, returning, wrapper, quotes, onEmpty, onError,
                         Expect(SyntaxKind.CloseParenToken));
                     break;
@@ -101,10 +101,10 @@ internal sealed partial class Parser
     }
 
     /// <summary>gram.y: json_value_expr, json_format_clause_opt.</summary>
-    private JsonValueExpressionSyntax ParseJsonValueExpr()
+    private JsonInputSyntax ParseJsonValueExpr()
     {
         int m = LrMark();
-        var value = new JsonValueExpressionSyntax(_tree, ParseAExpr(), ParseJsonFormat());
+        var value = new JsonInputSyntax(_tree, ParseAExpr(), ParseJsonFormat());
         LrReduce(m);
         return value;
     }
@@ -225,7 +225,7 @@ internal sealed partial class Parser
         return member;
     }
 
-    private JsonValueExpressionSyntax MissingJsonValue() => new(_tree, MissingExpression(), null);
+    private JsonInputSyntax MissingJsonValue() => new(_tree, MissingExpression(), null);
 
     /// <summary>
     /// gram.y: func_expr_common_subexpr (JSON_OBJECT), json_name_and_value_list. Nothing but RETURNING, an ordinary
@@ -283,7 +283,7 @@ internal sealed partial class Parser
     {
         int list = LrMark();
         QuerySyntax? query = null;
-        JsonValueExpressionSyntax? first = null;
+        JsonInputSyntax? first = null;
         if (_cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword or ParserKinds.WithLa
             || (_cur == SyntaxKind.ValuesKeyword && Peek() == SyntaxKind.OpenParenToken))
         {
@@ -311,7 +311,7 @@ internal sealed partial class Parser
                 }
 
                 ExpressionSyntax value = ParseOperators(list, seed, 0, ExprFlags.None).Node;
-                first = new JsonValueExpressionSyntax(_tree, value, ParseJsonFormat());
+                first = new JsonInputSyntax(_tree, value, ParseJsonFormat());
                 LrReduce(list);     // json_value_expr
             }
         }
@@ -340,7 +340,7 @@ internal sealed partial class Parser
             LrReduce(list);
         }
 
-        Separated<JsonValueExpressionSyntax> values = TakeSeparated<JsonValueExpressionSyntax>(nodes);
+        Separated<JsonInputSyntax> values = TakeSeparated<JsonInputSyntax>(nodes);
         return new JsonArrayExpressionSyntax(
             _tree, keyword, open, values.Nodes, values.Separators, ParseJsonNullClause(), ParseJsonReturning(), Expect(SyntaxKind.CloseParenToken));
     }

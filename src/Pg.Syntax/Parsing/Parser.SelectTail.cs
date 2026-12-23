@@ -145,7 +145,7 @@ internal sealed partial class Parser
                 limit.OffsetToken = _pos;
                 OffsetClauseSyntax offset = ParseOffsetClause();
                 Add(offset);
-                limit.Closed = offset.RowKeyword is not null;
+                limit.Closed = offset.RowOrRowsKeyword is not null;
             }
         }
 

@@ -43,7 +43,10 @@ public sealed partial class TypeNameRootSyntax : RootSyntax
 [SyntaxNode]
 public sealed partial class PlpgsqlExpressionRootSyntax : RootSyntax
 {
-    /// <summary>The expression; null if there is nothing but blanks and comments, which PostgreSQL accepts.</summary>
+    /// <summary>
+    /// The expression; null if no token belongs to one. PostgreSQL accepts that where there is nothing but blanks and
+    /// comments; any other text without an expression has an error.
+    /// </summary>
     public partial PlpgsqlExpressionSyntax? Expression { get; }
 
     /// <summary>The end of the text.</summary>
@@ -62,8 +65,9 @@ public sealed partial class PlpgsqlAssignmentRootSyntax : RootSyntax
 }
 
 /// <summary>
-/// gram.y: PLpgSQL_Expr. A SELECT without the word SELECT: mostly one expression, but it can have every clause of a
-/// SELECT but INTO.
+/// gram.y: PLpgSQL_Expr. A SELECT without the word SELECT: mostly one expression, but it can have ALL or DISTINCT,
+/// several targets, FROM, WHERE, GROUP BY, HAVING, WINDOW, ORDER BY, LIMIT, OFFSET, FETCH and the locking clauses. It
+/// cannot have WITH, INTO, UNION, INTERSECT or EXCEPT.
 /// </summary>
 [SyntaxNode]
 public sealed partial class PlpgsqlExpressionSyntax : SyntaxNode
@@ -71,7 +75,7 @@ public sealed partial class PlpgsqlExpressionSyntax : SyntaxNode
     /// <summary>The <c>ALL</c>, if it is there.</summary>
     public partial SyntaxToken? AllKeyword { get; }
 
-    /// <summary>The distinct clause, if there is one.</summary>
+    /// <summary>The DISTINCT clause, if there is one.</summary>
     public partial DistinctClauseSyntax? Distinct { get; }
 
     /// <summary>The target list, which can be empty.</summary>

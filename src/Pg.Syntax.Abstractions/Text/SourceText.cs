@@ -63,7 +63,8 @@ public sealed class SourceText
 
     private void CheckSpan(TextSpan span)
     {
-        if (span.Start < 0 || span.Length < 0 || span.End > Length)
+        // Not by the end: that of a span that is too long overflows.
+        if (span.Start < 0 || span.Length < 0 || span.Start > Length || span.Length > Length - span.Start)
         {
             throw new ArgumentOutOfRangeException(nameof(span), span, "The span is not inside the text.");
         }

@@ -35,17 +35,20 @@ public sealed partial class WindowSpecificationSyntax : SyntaxNode
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
-    /// <summary>The existing window, if there is one.</summary>
+    /// <summary>
+    /// The window this one starts from, if there is one. The words partition, range, rows and groups are ColId, but
+    /// without quotes they begin the clauses that follow.
+    /// </summary>
     [NameSlot("ColId")]
     public partial SyntaxToken? ExistingWindow { get; }
 
-    /// <summary>The partition by, if there is one.</summary>
+    /// <summary>The PARTITION BY clause, if there is one.</summary>
     public partial WindowPartitionClauseSyntax? PartitionBy { get; }
 
-    /// <summary>The order by, if there is one.</summary>
+    /// <summary>The ORDER BY clause, if there is one.</summary>
     public partial OrderByClauseSyntax? OrderBy { get; }
 
-    /// <summary>The frame, if there is one.</summary>
+    /// <summary>The frame clause, if there is one.</summary>
     public partial WindowFrameClauseSyntax? Frame { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -86,7 +89,7 @@ public sealed partial class WindowFrameClauseSyntax : SyntaxNode
     /// <summary>The end, if there is one.</summary>
     public partial FrameBoundSyntax? End { get; }
 
-    /// <summary>The exclusion, if there is one.</summary>
+    /// <summary>The EXCLUDE clause, if there is one.</summary>
     public partial FrameExclusionClauseSyntax? Exclusion { get; }
 }
 
@@ -142,5 +145,5 @@ public sealed partial class FrameExclusionClauseSyntax : SyntaxNode
 
     /// <summary><c>ROW</c> or <c>OTHERS</c>, if it is there.</summary>
     [TokenKinds("RowKeyword", "OthersKeyword")]
-    public partial SyntaxToken? SecondKeyword { get; }
+    public partial SyntaxToken? RowOrOthersKeyword { get; }
 }

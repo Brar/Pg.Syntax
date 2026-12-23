@@ -2,14 +2,14 @@ namespace Pg.Syntax.Syntax;
 
 // The SQL/JSON functions (docs/grammar-spec/chunk-14.md).
 
-/// <summary>gram.y: json_value_expr. <c>expression [FORMAT JSON]</c>.</summary>
+/// <summary>gram.y: json_value_expr. What a JSON function reads: <c>expression [FORMAT JSON]</c>.</summary>
 [SyntaxNode]
-public sealed partial class JsonValueExpressionSyntax : SyntaxNode
+public sealed partial class JsonInputSyntax : SyntaxNode
 {
     /// <summary>The expression.</summary>
     public partial ExpressionSyntax Expression { get; }
 
-    /// <summary>The format, if there is one.</summary>
+    /// <summary>The FORMAT clause, if there is one.</summary>
     public partial JsonFormatClauseSyntax? Format { get; }
 }
 
@@ -41,7 +41,7 @@ public sealed partial class JsonReturningClauseSyntax : SyntaxNode
     /// <summary>The type.</summary>
     public partial TypeNameSyntax Type { get; }
 
-    /// <summary>The format, if there is one.</summary>
+    /// <summary>The FORMAT clause, if there is one.</summary>
     public partial JsonFormatClauseSyntax? Format { get; }
 }
 
@@ -90,14 +90,14 @@ public sealed partial class JsonKeyValueSyntax : SyntaxNode
     public partial SyntaxToken SeparatorToken { get; }
 
     /// <summary>The value.</summary>
-    public partial JsonValueExpressionSyntax Value { get; }
+    public partial JsonInputSyntax Value { get; }
 }
 
 /// <summary>gram.y: func_expr_common_subexpr (JSON_OBJECT), json_name_and_value_list.</summary>
 [SyntaxNode]
 public sealed partial class JsonObjectExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONOBJECT</c>.</summary>
+    /// <summary>The <c>JSON_OBJECT</c>.</summary>
     public partial SyntaxToken JsonObjectKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
@@ -106,13 +106,13 @@ public sealed partial class JsonObjectExpressionSyntax : ExpressionSyntax
     /// <summary>The members.</summary>
     public partial SeparatedSyntaxList<JsonKeyValueSyntax> Members { get; }
 
-    /// <summary>The null clause, if there is one.</summary>
+    /// <summary>NULL ON NULL or ABSENT ON NULL, if it is there.</summary>
     public partial JsonNullClauseSyntax? NullClause { get; }
 
-    /// <summary>The key uniqueness, if there is one.</summary>
+    /// <summary>The UNIQUE KEYS clause, if there is one.</summary>
     public partial JsonKeyUniquenessClauseSyntax? KeyUniqueness { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -123,19 +123,19 @@ public sealed partial class JsonObjectExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class JsonArrayExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONARRAY</c>.</summary>
+    /// <summary>The <c>JSON_ARRAY</c>.</summary>
     public partial SyntaxToken JsonArrayKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The elements.</summary>
-    public partial SeparatedSyntaxList<JsonValueExpressionSyntax> Elements { get; }
+    public partial SeparatedSyntaxList<JsonInputSyntax> Elements { get; }
 
-    /// <summary>The null clause, if there is one.</summary>
+    /// <summary>NULL ON NULL or ABSENT ON NULL, if it is there.</summary>
     public partial JsonNullClauseSyntax? NullClause { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -146,7 +146,7 @@ public sealed partial class JsonArrayExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class JsonArrayQueryExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONARRAY</c>.</summary>
+    /// <summary>The <c>JSON_ARRAY</c>.</summary>
     public partial SyntaxToken JsonArrayKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
@@ -155,10 +155,10 @@ public sealed partial class JsonArrayQueryExpressionSyntax : ExpressionSyntax
     /// <summary>The query.</summary>
     public partial QuerySyntax Query { get; }
 
-    /// <summary>The format, if there is one.</summary>
+    /// <summary>The FORMAT clause, if there is one.</summary>
     public partial JsonFormatClauseSyntax? Format { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -169,7 +169,7 @@ public sealed partial class JsonArrayQueryExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class JsonObjectAggregateExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONOBJECTAGG</c>.</summary>
+    /// <summary>The <c>JSON_OBJECTAGG</c>.</summary>
     public partial SyntaxToken JsonObjectaggKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
@@ -178,22 +178,22 @@ public sealed partial class JsonObjectAggregateExpressionSyntax : ExpressionSynt
     /// <summary>The member.</summary>
     public partial JsonKeyValueSyntax Member { get; }
 
-    /// <summary>The null clause, if there is one.</summary>
+    /// <summary>NULL ON NULL or ABSENT ON NULL, if it is there.</summary>
     public partial JsonNullClauseSyntax? NullClause { get; }
 
-    /// <summary>The key uniqueness, if there is one.</summary>
+    /// <summary>The UNIQUE KEYS clause, if there is one.</summary>
     public partial JsonKeyUniquenessClauseSyntax? KeyUniqueness { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
     public partial SyntaxToken CloseParenToken { get; }
 
-    /// <summary>The filter, if there is one.</summary>
+    /// <summary>The FILTER clause, if there is one.</summary>
     public partial FilterClauseSyntax? Filter { get; }
 
-    /// <summary>The over, if there is one.</summary>
+    /// <summary>The OVER clause, if there is one.</summary>
     public partial OverClauseSyntax? Over { get; }
 }
 
@@ -201,31 +201,31 @@ public sealed partial class JsonObjectAggregateExpressionSyntax : ExpressionSynt
 [SyntaxNode]
 public sealed partial class JsonArrayAggregateExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONARRAYAGG</c>.</summary>
+    /// <summary>The <c>JSON_ARRAYAGG</c>.</summary>
     public partial SyntaxToken JsonArrayaggKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The element.</summary>
-    public partial JsonValueExpressionSyntax Element { get; }
+    public partial JsonInputSyntax Element { get; }
 
-    /// <summary>The order by, if there is one.</summary>
+    /// <summary>The ORDER BY clause, if there is one.</summary>
     public partial OrderByClauseSyntax? OrderBy { get; }
 
-    /// <summary>The null clause, if there is one.</summary>
+    /// <summary>NULL ON NULL or ABSENT ON NULL, if it is there.</summary>
     public partial JsonNullClauseSyntax? NullClause { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
     public partial SyntaxToken CloseParenToken { get; }
 
-    /// <summary>The filter, if there is one.</summary>
+    /// <summary>The FILTER clause, if there is one.</summary>
     public partial FilterClauseSyntax? Filter { get; }
 
-    /// <summary>The over, if there is one.</summary>
+    /// <summary>The OVER clause, if there is one.</summary>
     public partial OverClauseSyntax? Over { get; }
 }
 
@@ -240,9 +240,9 @@ public sealed partial class JsonParseExpressionSyntax : ExpressionSyntax
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The value.</summary>
-    public partial JsonValueExpressionSyntax Value { get; }
+    public partial JsonInputSyntax Value { get; }
 
-    /// <summary>The key uniqueness, if there is one.</summary>
+    /// <summary>The UNIQUE KEYS clause, if there is one.</summary>
     public partial JsonKeyUniquenessClauseSyntax? KeyUniqueness { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -253,7 +253,7 @@ public sealed partial class JsonParseExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class JsonScalarExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONSCALAR</c>.</summary>
+    /// <summary>The <c>JSON_SCALAR</c>.</summary>
     public partial SyntaxToken JsonScalarKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
@@ -270,35 +270,38 @@ public sealed partial class JsonScalarExpressionSyntax : ExpressionSyntax
 [SyntaxNode]
 public sealed partial class JsonSerializeExpressionSyntax : ExpressionSyntax
 {
-    /// <summary>The <c>JSONSERIALIZE</c>.</summary>
+    /// <summary>The <c>JSON_SERIALIZE</c>.</summary>
     public partial SyntaxToken JsonSerializeKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The value.</summary>
-    public partial JsonValueExpressionSyntax Value { get; }
+    public partial JsonInputSyntax Value { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
     /// <summary>The <c>)</c>.</summary>
     public partial SyntaxToken CloseParenToken { get; }
 }
 
-/// <summary><c>JSON_QUERY</c>, <c>JSON_EXISTS</c> or <c>JSON_VALUE</c>. Each has only some of the clauses.</summary>
+/// <summary>
+/// A function that looks for a path in a document: <c>JSON_QUERY</c>, <c>JSON_EXISTS</c> or <c>JSON_VALUE</c>. Each has
+/// only some of the clauses.
+/// </summary>
 [SyntaxNode]
-public sealed partial class JsonQueryExpressionSyntax : ExpressionSyntax
+public sealed partial class JsonPathFunctionExpressionSyntax : ExpressionSyntax
 {
-    /// <summary><c>JSONQUERY</c>, <c>JSONEXISTS</c> or <c>JSONVALUE</c>.</summary>
+    /// <summary><c>JSON_QUERY</c>, <c>JSON_EXISTS</c> or <c>JSON_VALUE</c>.</summary>
     [TokenKinds("JsonQueryKeyword", "JsonExistsKeyword", "JsonValueKeyword")]
-    public partial SyntaxToken FunctionKeyword { get; }
+    public partial SyntaxToken FunctionNameKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The document.</summary>
-    public partial JsonValueExpressionSyntax Document { get; }
+    public partial JsonInputSyntax Document { get; }
 
     /// <summary>The <c>,</c>.</summary>
     public partial SyntaxToken CommaToken { get; }
@@ -306,22 +309,22 @@ public sealed partial class JsonQueryExpressionSyntax : ExpressionSyntax
     /// <summary>The path.</summary>
     public partial ExpressionSyntax Path { get; }
 
-    /// <summary>The passing, if there is one.</summary>
+    /// <summary>The PASSING clause, if there is one.</summary>
     public partial JsonPassingClauseSyntax? Passing { get; }
 
-    /// <summary>The returning, if there is one.</summary>
+    /// <summary>The RETURNING clause, if there is one.</summary>
     public partial JsonReturningClauseSyntax? Returning { get; }
 
-    /// <summary>The wrapper, if there is one.</summary>
+    /// <summary>The WRAPPER clause, if there is one.</summary>
     public partial JsonWrapperClauseSyntax? Wrapper { get; }
 
-    /// <summary>The quotes, if there is one.</summary>
+    /// <summary>The QUOTES clause, if there is one.</summary>
     public partial JsonQuotesClauseSyntax? Quotes { get; }
 
-    /// <summary>The on empty, if there is one.</summary>
+    /// <summary>The ON EMPTY clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnEmpty { get; }
 
-    /// <summary>The on error, if there is one.</summary>
+    /// <summary>The ON ERROR clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnError { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -344,7 +347,7 @@ public sealed partial class JsonPassingClauseSyntax : SyntaxNode
 public sealed partial class JsonArgumentSyntax : SyntaxNode
 {
     /// <summary>The value.</summary>
-    public partial JsonValueExpressionSyntax Value { get; }
+    public partial JsonInputSyntax Value { get; }
 
     /// <summary>The <c>AS</c>.</summary>
     public partial SyntaxToken AsKeyword { get; }
@@ -354,7 +357,10 @@ public sealed partial class JsonArgumentSyntax : SyntaxNode
     public partial SyntaxToken Name { get; }
 }
 
-/// <summary>gram.y: json_wrapper_behavior. <c>WITH | WITHOUT [CONDITIONAL | UNCONDITIONAL] [ARRAY] WRAPPER</c>.</summary>
+/// <summary>
+/// gram.y: json_wrapper_behavior. <c>WITH [CONDITIONAL | UNCONDITIONAL] [ARRAY] WRAPPER</c> or <c>WITHOUT [ARRAY]
+/// WRAPPER</c>.
+/// </summary>
 [SyntaxNode]
 public sealed partial class JsonWrapperClauseSyntax : SyntaxNode
 {
@@ -401,7 +407,7 @@ public sealed partial class JsonQuotesClauseSyntax : SyntaxNode
 [SyntaxNode]
 public sealed partial class JsonBehaviorClauseSyntax : SyntaxNode
 {
-    /// <summary>The behavior keyword.</summary>
+    /// <summary><c>ERROR</c>, <c>NULL</c>, <c>TRUE</c>, <c>FALSE</c>, <c>UNKNOWN</c>, <c>EMPTY</c> or <c>DEFAULT</c>.</summary>
     [TokenKinds("ErrorKeyword", "NullKeyword", "TrueKeyword", "FalseKeyword", "UnknownKeyword", "EmptyKeyword", "DefaultKeyword")]
     public partial SyntaxToken BehaviorKeyword { get; }
 
@@ -409,7 +415,7 @@ public sealed partial class JsonBehaviorClauseSyntax : SyntaxNode
     [TokenKinds("ArrayKeyword", "ObjectKeyword")]
     public partial SyntaxToken? EmptyKindKeyword { get; }
 
-    /// <summary>The default, if there is one.</summary>
+    /// <summary>The expression behind DEFAULT, if there is one.</summary>
     public partial ExpressionSyntax? Default { get; }
 
     /// <summary>The <c>ON</c>.</summary>
@@ -417,5 +423,5 @@ public sealed partial class JsonBehaviorClauseSyntax : SyntaxNode
 
     /// <summary><c>EMPTY</c> or <c>ERROR</c>.</summary>
     [TokenKinds("EmptyKeyword", "ErrorKeyword")]
-    public partial SyntaxToken EventKeyword { get; }
+    public partial SyntaxToken EmptyOrErrorKeyword { get; }
 }

@@ -626,24 +626,30 @@ internal sealed partial class Parser
     /// gram.y: a_expr (a_expr subquery_Op sub_type …), sub_type. The operator is shifted and closed as subquery_Op
     /// at <paramref name="m"/> + 2 (DP-13-03).
     /// </summary>
-    private QuantifiedComparisonExpressionSyntax ParseQuantified(int m, ExpressionSyntax left, int not, int token, QualifiedOperatorSyntax? qualified)
+    private ExpressionSyntax ParseQuantified(int m, ExpressionSyntax left, int not, int token, QualifiedOperatorSyntax? qualified)
     {
         int quantifier = Eat();         // ANY, SOME or ALL
-        ExpressionSyntax right;
         if (_cur != SyntaxKind.OpenParenToken)
         {
             SyntaxError();
-            right = MissingExpression();
         }
         else
         {
-            right = ParseParen(ParenMode.QuantArg, out Operand content) == ParenKind.Subquery
-                ? new ScalarSubqueryExpressionSyntax(_tree, (ParenthesizedQuerySyntax)_parenSelect.Query)
-                : content.Node;
+            ParenKind kind = ParseParen(ParenMode.QuantArg, out _);
             LrReduce(m);
+            switch (kind)
+            {
+                case ParenKind.Subquery:
+                    return new QuantifiedSubqueryComparisonExpressionSyntax(
+                        _tree, left, not, token, qualified, quantifier, (ParenthesizedQuerySyntax)_parenSelect.Query);
+                case ParenKind.List:
+                    return new QuantifiedComparisonExpressionSyntax(
+                        _tree, left, not, token, qualified, quantifier, _parenList.Open, _parenList.Values.Nodes[0], _parenList.Close);
+            }
         }
 
-        return new QuantifiedComparisonExpressionSyntax(_tree, left, not, token, qualified, quantifier, right);
+        return new QuantifiedComparisonExpressionSyntax(
+            _tree, left, not, token, qualified, quantifier, Missing(SyntaxKind.OpenParenToken), MissingExpression(), Missing(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>gram.y: a_expr (row OVERLAPS row), row. The left row is closed at <paramref name="m"/> + 1 (DP-13-09).</summary>

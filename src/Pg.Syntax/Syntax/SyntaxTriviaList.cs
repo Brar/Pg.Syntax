@@ -6,7 +6,7 @@ namespace Pg.Syntax.Syntax;
 
 /// <summary>
 /// The trivia before or behind a token. Nothing is stored for it: enumerating the list reads the text between the
-/// tokens again. To use an index many times, copy the list to an array first.
+/// tokens again. The list has no index and no count yet: to use one, copy it to an array.
 /// </summary>
 public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
 {

@@ -51,13 +51,13 @@ internal sealed class TreeShape
                     continue;
                 }
 
-                int nonterminal = grammar.Symbol(parts[0].TrimStart('<')).Number;
+                int nonterminal = grammar.Symbol(parts[0].TrimStart('<', '>')).Number;
                 if (parts[0][0] != '<')
                 {
                     (required[nonterminal] ??= []).UnionWith(kinds);
                 }
 
-                foreach (SyntaxKind kind in kinds)
+                foreach (SyntaxKind kind in parts[0][0] != '>' ? kinds : [])
                 {
                     (stands[(int)kind - FirstNodeKind] ??= []).Add(nonterminal);
                 }
@@ -141,10 +141,9 @@ internal sealed class TreeShape
         {
             KindsOfAcceptedTexts.Add(node.Kind);
 
-            // '(' a_expr ')' with indirection, PARAM with indirection, and ANY '(' a_expr ')' are one rule with what is around them.
+            // '(' a_expr ')', PARAM and select_with_parens are one rule with the indirection behind them.
             if (_rules.Free.Contains(node.Kind)
-                || (node.Parent is IndirectionExpressionSyntax && node is ParenthesizedExpressionSyntax or ParameterExpressionSyntax)
-                || (node.Parent is QuantifiedComparisonExpressionSyntax && node is ParenthesizedExpressionSyntax))
+                || (node.Parent is IndirectionExpressionSyntax && node is ParenthesizedExpressionSyntax or ParameterExpressionSyntax or ScalarSubqueryExpressionSyntax))
             {
                 continue;
             }

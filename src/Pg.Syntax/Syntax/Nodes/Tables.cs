@@ -27,7 +27,7 @@ public sealed partial class RelationTableReferenceSyntax : TableReferenceSyntax
     /// <summary>The alias, if there is one.</summary>
     public partial AliasClauseSyntax? Alias { get; }
 
-    /// <summary>The sample, if there is one.</summary>
+    /// <summary>The TABLESAMPLE clause, if there is one.</summary>
     public partial TableSampleClauseSyntax? Sample { get; }
 }
 
@@ -110,7 +110,7 @@ public sealed partial class RowsFromItemSyntax : SyntaxNode
     /// <summary>The function.</summary>
     public partial ExpressionSyntax Function { get; }
 
-    /// <summary>The column definitions, if there is one.</summary>
+    /// <summary>The column definitions, if there are any.</summary>
     public partial ColumnDefinitionListSyntax? ColumnDefinitions { get; }
 }
 
@@ -142,7 +142,7 @@ public sealed partial class TableFunctionElementSyntax : SyntaxNode
     /// <summary>The type.</summary>
     public partial TypeNameSyntax Type { get; }
 
-    /// <summary>The collate, if there is one.</summary>
+    /// <summary>The COLLATE clause, if there is one.</summary>
     public partial CollateClauseSyntax? Collate { get; }
 }
 
@@ -164,7 +164,7 @@ public sealed partial class SubqueryTableReferenceSyntax : TableReferenceSyntax
 [SyntaxNode]
 public sealed partial class JoinedTableSyntax : TableReferenceSyntax
 {
-    /// <summary>The left.</summary>
+    /// <summary>The left table.</summary>
     public partial TableReferenceSyntax Left { get; }
 
     /// <summary>The <c>NATURAL</c>, if it is there.</summary>
@@ -172,7 +172,7 @@ public sealed partial class JoinedTableSyntax : TableReferenceSyntax
 
     /// <summary><c>CROSS</c>, <c>INNER</c>, <c>LEFT</c>, <c>RIGHT</c> or <c>FULL</c>, if it is there.</summary>
     [TokenKinds("CrossKeyword", "InnerKeyword", "LeftKeyword", "RightKeyword", "FullKeyword")]
-    public partial SyntaxToken? TypeKeyword { get; }
+    public partial SyntaxToken? JoinTypeKeyword { get; }
 
     /// <summary>The <c>OUTER</c>, if it is there.</summary>
     public partial SyntaxToken? OuterKeyword { get; }
@@ -180,10 +180,10 @@ public sealed partial class JoinedTableSyntax : TableReferenceSyntax
     /// <summary>The <c>JOIN</c>.</summary>
     public partial SyntaxToken JoinKeyword { get; }
 
-    /// <summary>The right.</summary>
+    /// <summary>The right table.</summary>
     public partial TableReferenceSyntax Right { get; }
 
-    /// <summary>The qualification, if there is one.</summary>
+    /// <summary>The ON or USING clause, if there is one.</summary>
     public partial JoinQualificationSyntax? Qualification { get; }
 }
 
@@ -226,7 +226,7 @@ public sealed partial class JoinUsingClauseSyntax : JoinQualificationSyntax
     /// <summary>The <c>USING</c>.</summary>
     public partial SyntaxToken UsingKeyword { get; }
 
-    /// <summary>The columns.</summary>
+    /// <summary>The column names in parentheses.</summary>
     public partial ColumnNameListSyntax Columns { get; }
 
     /// <summary>The <c>AS</c>, if it is there.</summary>
@@ -234,7 +234,7 @@ public sealed partial class JoinUsingClauseSyntax : JoinQualificationSyntax
 
     /// <summary>The alias, if there is one.</summary>
     [NameSlot("ColId")]
-    public partial SyntaxToken? Alias { get; }
+    public partial SyntaxToken? AliasName { get; }
 }
 
 /// <summary>gram.y: alias_clause, func_alias_clause.</summary>
@@ -252,7 +252,7 @@ public sealed partial class AliasClauseSyntax : TableAliasSyntax
     [NameSlot("ColId")]
     public partial SyntaxToken Name { get; }
 
-    /// <summary>The columns, if there is one.</summary>
+    /// <summary>The column names in parentheses, if there are any.</summary>
     public partial ColumnNameListSyntax? Columns { get; }
 }
 
@@ -284,8 +284,8 @@ public sealed partial class TableSampleClauseSyntax : SyntaxNode
     /// <summary>The <c>TABLESAMPLE</c>.</summary>
     public partial SyntaxToken TablesampleKeyword { get; }
 
-    /// <summary>The method.</summary>
-    public partial QualifiedNameSyntax Method { get; }
+    /// <summary>The name of the sampling method.</summary>
+    public partial FunctionNameSyntax Method { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
@@ -296,7 +296,7 @@ public sealed partial class TableSampleClauseSyntax : SyntaxNode
     /// <summary>The <c>)</c>.</summary>
     public partial SyntaxToken CloseParenToken { get; }
 
-    /// <summary>The repeatable, if there is one.</summary>
+    /// <summary>The REPEATABLE clause, if there is one.</summary>
     public partial RepeatableClauseSyntax? Repeatable { get; }
 }
 
@@ -330,16 +330,16 @@ public sealed partial class XmlTableReferenceSyntax : TableReferenceSyntax
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
-    /// <summary>The namespaces, if there is one.</summary>
+    /// <summary>The XMLNAMESPACES clause, if there is one.</summary>
     public partial XmlNamespacesClauseSyntax? Namespaces { get; }
 
     /// <summary>The <c>,</c>, if it is there.</summary>
     public partial SyntaxToken? CommaToken { get; }
 
-    /// <summary>The row.</summary>
+    /// <summary>The path of the rows.</summary>
     public partial ExpressionSyntax Row { get; }
 
-    /// <summary>The passing.</summary>
+    /// <summary>The PASSING clause.</summary>
     public partial XmlPassingClauseSyntax Passing { get; }
 
     /// <summary>The <c>COLUMNS</c>.</summary>
@@ -379,7 +379,7 @@ public sealed partial class XmlNamespaceSyntax : SyntaxNode
     /// <summary>The <c>DEFAULT</c>, if it is there.</summary>
     public partial SyntaxToken? DefaultKeyword { get; }
 
-    /// <summary>The uri.</summary>
+    /// <summary>The URI.</summary>
     public partial ExpressionSyntax Uri { get; }
 
     /// <summary>The <c>AS</c>, if it is there.</summary>
@@ -425,8 +425,9 @@ public sealed partial class XmlTableValueColumnSyntax : XmlTableColumnSyntax
 }
 
 /// <summary>
-/// gram.y: xmltable_column_option_el. <c>PATH expression</c>, <c>DEFAULT expression</c>, <c>[NOT] NULL</c>, or any
-/// other name, which PostgreSQL refuses.
+/// gram.y: xmltable_column_option_el. <c>PATH expression</c>, <c>DEFAULT expression</c> or <c>[NOT] NULL</c>. The grammar
+/// also takes an identifier for the option. PostgreSQL then compares its value: <c>path</c> and <c>default</c> mean the
+/// same as the keywords, and it refuses every other one.
 /// </summary>
 [SyntaxNode]
 public sealed partial class XmlTableColumnOptionSyntax : SyntaxNode
@@ -434,12 +435,48 @@ public sealed partial class XmlTableColumnOptionSyntax : SyntaxNode
     /// <summary>The <c>NOT</c>, if it is there.</summary>
     public partial SyntaxToken? NotKeyword { get; }
 
-    /// <summary><c>PATH</c>, <c>DEFAULT</c>, <c>NULL</c> or <c>IdentifierToken</c>.</summary>
+    /// <summary><c>PATH</c>, <c>DEFAULT</c> or <c>NULL</c>, or an identifier, which can mean PATH or DEFAULT: see <see cref="OptionKind"/>.</summary>
     [TokenKinds("PathKeyword", "DefaultKeyword", "NullKeyword", "IdentifierToken")]
-    public partial SyntaxToken OptionKeyword { get; }
+    public partial SyntaxToken Option { get; }
 
-    /// <summary>The value, if there is one.</summary>
+    /// <summary>The value; null for NULL and NOT NULL.</summary>
     public partial ExpressionSyntax? Value { get; }
+
+    /// <summary>
+    /// What the option says, for an identifier by its value as PostgreSQL compares it: <c>"path"</c> and
+    /// <c>U&amp;"\0070ath"</c> are PATH, <c>"PATH"</c> is not.
+    /// </summary>
+    public XmlTableColumnOptionKind OptionKind => Option.Kind switch
+    {
+        SyntaxKind.PathKeyword => XmlTableColumnOptionKind.Path,
+        SyntaxKind.DefaultKeyword => XmlTableColumnOptionKind.Default,
+        SyntaxKind.NullKeyword => NotKeyword is null ? XmlTableColumnOptionKind.Null : XmlTableColumnOptionKind.NotNull,
+        _ => Option.ValueText switch
+        {
+            "path" => XmlTableColumnOptionKind.Path,
+            "default" => XmlTableColumnOptionKind.Default,
+            _ => XmlTableColumnOptionKind.Unknown,
+        },
+    };
+}
+
+/// <summary>What an <see cref="XmlTableColumnOptionSyntax"/> says about its column.</summary>
+public enum XmlTableColumnOptionKind : byte
+{
+    /// <summary>A name that PostgreSQL does not know and refuses.</summary>
+    Unknown,
+
+    /// <summary>PATH: where the value is.</summary>
+    Path,
+
+    /// <summary>DEFAULT: the value where there is none.</summary>
+    Default,
+
+    /// <summary>NULL: the column can be null.</summary>
+    Null,
+
+    /// <summary>NOT NULL: the column cannot be null.</summary>
+    NotNull,
 }
 
 /// <summary>gram.y: table_ref: [LATERAL] json_table. <c>JSON_TABLE(document, path COLUMNS (...))</c>.</summary>
@@ -449,14 +486,14 @@ public sealed partial class JsonTableReferenceSyntax : TableReferenceSyntax
     /// <summary>The <c>LATERAL</c>, if it is there.</summary>
     public partial SyntaxToken? LateralKeyword { get; }
 
-    /// <summary>The <c>JSONTABLE</c>.</summary>
+    /// <summary>The <c>JSON_TABLE</c>.</summary>
     public partial SyntaxToken JsonTableKeyword { get; }
 
     /// <summary>The <c>(</c>.</summary>
     public partial SyntaxToken OpenParenToken { get; }
 
     /// <summary>The document.</summary>
-    public partial JsonValueExpressionSyntax Document { get; }
+    public partial JsonInputSyntax Document { get; }
 
     /// <summary>The <c>,</c>.</summary>
     public partial SyntaxToken CommaToken { get; }
@@ -464,16 +501,16 @@ public sealed partial class JsonTableReferenceSyntax : TableReferenceSyntax
     /// <summary>The path.</summary>
     public partial ExpressionSyntax Path { get; }
 
-    /// <summary>The path name, if there is one.</summary>
+    /// <summary>The name of the path, if it has one.</summary>
     public partial JsonTablePathNameSyntax? PathName { get; }
 
-    /// <summary>The passing, if there is one.</summary>
+    /// <summary>The PASSING clause, if there is one.</summary>
     public partial JsonPassingClauseSyntax? Passing { get; }
 
-    /// <summary>The columns.</summary>
+    /// <summary>The COLUMNS clause.</summary>
     public partial JsonTableColumnsClauseSyntax Columns { get; }
 
-    /// <summary>The on error, if there is one.</summary>
+    /// <summary>The ON ERROR clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnError { get; }
 
     /// <summary>The <c>)</c>.</summary>
@@ -542,22 +579,22 @@ public sealed partial class JsonTableRegularColumnSyntax : JsonTableColumnSyntax
     /// <summary>The type.</summary>
     public partial TypeNameSyntax Type { get; }
 
-    /// <summary>The format, if there is one.</summary>
+    /// <summary>The FORMAT clause, if there is one.</summary>
     public partial JsonFormatClauseSyntax? Format { get; }
 
-    /// <summary>The path, if there is one.</summary>
+    /// <summary>The PATH clause, if there is one.</summary>
     public partial JsonTablePathClauseSyntax? Path { get; }
 
-    /// <summary>The wrapper, if there is one.</summary>
+    /// <summary>The WRAPPER clause, if there is one.</summary>
     public partial JsonWrapperClauseSyntax? Wrapper { get; }
 
-    /// <summary>The quotes, if there is one.</summary>
+    /// <summary>The QUOTES clause, if there is one.</summary>
     public partial JsonQuotesClauseSyntax? Quotes { get; }
 
-    /// <summary>The on empty, if there is one.</summary>
+    /// <summary>The ON EMPTY clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnEmpty { get; }
 
-    /// <summary>The on error, if there is one.</summary>
+    /// <summary>The ON ERROR clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnError { get; }
 }
 
@@ -575,10 +612,10 @@ public sealed partial class JsonTableExistsColumnSyntax : JsonTableColumnSyntax
     /// <summary>The <c>EXISTS</c>.</summary>
     public partial SyntaxToken ExistsKeyword { get; }
 
-    /// <summary>The path, if there is one.</summary>
+    /// <summary>The PATH clause, if there is one.</summary>
     public partial JsonTablePathClauseSyntax? Path { get; }
 
-    /// <summary>The on error, if there is one.</summary>
+    /// <summary>The ON ERROR clause, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnError { get; }
 }
 
@@ -592,13 +629,14 @@ public sealed partial class JsonTableNestedColumnSyntax : JsonTableColumnSyntax
     /// <summary>The <c>PATH</c>, if it is there.</summary>
     public partial SyntaxToken? PathKeyword { get; }
 
-    /// <summary>The string.</summary>
-    public partial SyntaxToken StringLiteralToken { get; }
+    /// <summary>The path, a string.</summary>
+    [TokenKinds("StringLiteralToken")]
+    public partial SyntaxToken PathLiteral { get; }
 
-    /// <summary>The path name, if there is one.</summary>
+    /// <summary>The name of the path, if it has one.</summary>
     public partial JsonTablePathNameSyntax? PathName { get; }
 
-    /// <summary>The columns.</summary>
+    /// <summary>The COLUMNS clause.</summary>
     public partial JsonTableColumnsClauseSyntax Columns { get; }
 }
 
@@ -609,6 +647,7 @@ public sealed partial class JsonTablePathClauseSyntax : SyntaxNode
     /// <summary>The <c>PATH</c>.</summary>
     public partial SyntaxToken PathKeyword { get; }
 
-    /// <summary>The string.</summary>
-    public partial SyntaxToken StringLiteralToken { get; }
+    /// <summary>The path, a string.</summary>
+    [TokenKinds("StringLiteralToken")]
+    public partial SyntaxToken PathLiteral { get; }
 }

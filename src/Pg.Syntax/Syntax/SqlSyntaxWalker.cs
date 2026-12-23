@@ -28,9 +28,16 @@ public abstract class SqlSyntaxWalker : SqlSyntaxVisitor
         }
         else
         {
-            LargeStack.Run(() => node.Accept(this));
+            VisitOnLargeStack(node);
         }
     }
+
+    /// <summary>
+    /// A method of its own, because the object that holds what a lambda captures is made where the captured variable
+    /// begins: in <see cref="Visit"/> that would be one for every node.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void VisitOnLargeStack(SyntaxNode node) => LargeStack.Run(() => node.Accept(this));
 
     /// <summary>Visits the children of the node.</summary>
     public override void DefaultVisit(SyntaxNode node)

@@ -547,7 +547,7 @@ internal sealed partial class Parser
 
         int m = LrMark();
         int keyword = Eat();
-        QualifiedNameSyntax method = ParseFuncName();
+        FunctionNameSyntax method = ParseFuncName();
         int open = Expect(SyntaxKind.OpenParenToken);
         ExprList arguments = ParseExprList();
         int close = Expect(SyntaxKind.CloseParenToken);

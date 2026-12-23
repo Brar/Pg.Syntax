@@ -37,7 +37,10 @@ public abstract class LanguageSyntaxTree
     /// <summary>What the language's parser reports for the text, in its order.</summary>
     public abstract ImmutableArray<Diagnostic> Diagnostics { get; }
 
-    /// <summary>The token that contains <paramref name="position"/>, or the nearest one after it; the last token at the end of the text.</summary>
+    /// <summary>
+    /// The token whose full span contains <paramref name="position"/>; where no full span does, because the language keeps
+    /// no trivia, the nearest token after it; the last token at the end of the text.
+    /// </summary>
     /// <remarks>
     /// A token is a struct, so a language cannot override this with its own token type. It declares a typed
     /// <c>new FindToken</c> instead and implements <see cref="FindTokenCore"/>.

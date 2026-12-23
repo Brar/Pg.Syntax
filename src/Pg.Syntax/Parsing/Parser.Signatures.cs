@@ -157,7 +157,7 @@ internal sealed partial class Parser
     /// gram.y: func_name, where a function must be named: one name that may be a function's, or a qualified name.
     /// A column-name keyword alone is neither.
     /// </summary>
-    private QualifiedNameSyntax ParseFuncName()
+    private FunctionNameSyntax ParseFuncName()
     {
         int m = LrMark();
         int name;
@@ -184,7 +184,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
-        return new QualifiedNameSyntax(_tree, name, indirection);
+        return new FunctionNameSyntax(_tree, name, indirection);
     }
 
     /// <summary>

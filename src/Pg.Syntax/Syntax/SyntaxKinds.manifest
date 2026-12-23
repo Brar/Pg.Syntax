@@ -567,10 +567,10 @@
 3003 MissingStatement Stands for a missing statement.
 3004 SelectStatement gram.y: SelectStmt. A query as a statement.
 3005 BadStatement Tokens that begin no statement.
-3006 UnmodeledStatement A statement that PostgreSQL accepts and that has no nodes of its own yet: only its tokens. It goes away when every statement has its nodes.
+3006 UnmodeledStatement A statement that has no nodes of its own yet: only its tokens. It goes away when every statement has its nodes.
 3007 Name gram.y: name, in a list of names.
 3008 ColumnNameList Names in parentheses: (a, b).
-3009 QualifiedName gram.y: qualified_name, any_name, func_name. The name of an object, with or without a schema before it: a, a.b.
+3009 QualifiedName gram.y: qualified_name, any_name. The name of an object, with or without a schema before it: a, a.b.
 3010 MissingIndirection Stands for a missing indirection.
 3011 FieldSelection .name
 3012 StarSelection .*
@@ -608,7 +608,7 @@
 3044 BetweenExpression gram.y: a_expr (BETWEEN), opt_asymmetric. expression [NOT] BETWEEN [SYMMETRIC] lower AND upper.
 3045 InListExpression expression [NOT] IN (value, ...)
 3046 InSubqueryExpression expression [NOT] IN (query)
-3047 QuantifiedComparisonExpression gram.y: a_expr subquery_Op sub_type. expression operator ANY | SOME | ALL (query or array). The operator can be [NOT] LIKE or ILIKE.
+3047 QuantifiedComparisonExpression gram.y: a_expr subquery_Op sub_type '(' a_expr ')'. expression operator ANY | SOME | ALL (array). The operator can be [NOT] LIKE or ILIKE.
 3048 IsExpression expression IS [NOT] NULL | TRUE | FALSE | UNKNOWN | DOCUMENT
 3049 IsNormalizedExpression expression IS [NOT] [NFC] NORMALIZED
 3050 IsDistinctFromExpression expression IS [NOT] DISTINCT FROM expression
@@ -618,10 +618,10 @@
 3054 UniquePredicateExpression UNIQUE (query), which PostgreSQL parses and refuses.
 3055 NullsDistinctClause gram.y: opt_unique_null_treatment. NULLS [NOT] DISTINCT.
 3056 DefaultExpression DEFAULT. The grammar takes it in every expression; PostgreSQL refuses it later where it makes no sense.
-3057 ScalarSubqueryExpression gram.y: c_expr: select_with_parens. A query as a value.
+3057 ScalarSubqueryExpression gram.y: c_expr: select_with_parens. A query as a value: at most one row with one column.
 3058 ExistsExpression EXISTS (query)
 3059 ArraySubqueryExpression ARRAY(query)
-3060 ArrayExpression gram.y: array_expr, array_expr_list. ARRAY[...]. The arrays inside another one have no keyword.
+3060 ArrayExpression gram.y: array_expr, array_expr_list. ARRAY[...]. An array inside another one can leave out the keyword.
 3061 RowExpression gram.y: explicit_row, implicit_row, row. ROW(a, b), or (a, b) with two values or more.
 3062 GroupingExpression GROUPING(a, b)
 3063 CaseExpression gram.y: case_expr, case_arg. CASE [value] WHEN ... THEN ... [ELSE ...] END.
@@ -655,7 +655,7 @@
 3091 ParenthesizedQuery gram.y: select_with_parens. (query). Each pair of parentheses is a node.
 3092 QueryWithClauses gram.y: select_no_parens. A query with WITH before it, or with ORDER BY, LIMIT, OFFSET, FETCH or a locking clause behind it.
 3093 MissingQueryTailClause Stands for a missing query tail clause.
-3094 LimitClause gram.y: limit_clause, select_limit_value. LIMIT count or LIMIT ALL. LIMIT count, count is parsed and refused.
+3094 LimitClause gram.y: limit_clause, select_limit_value. LIMIT count or LIMIT ALL. LIMIT value, value is parsed and refused.
 3095 OffsetClause gram.y: offset_clause. OFFSET start [ROW | ROWS].
 3096 FetchClause gram.y: limit_clause, first_or_next, row_or_rows. FETCH FIRST [count] ROWS ONLY | WITH TIES.
 3097 LockingClause gram.y: for_locking_item, for_locking_strength, locked_rels_list, opt_nowait_or_skip. FOR UPDATE [OF t] [NOWAIT | SKIP LOCKED].
@@ -718,7 +718,7 @@
 3154 MissingXmlTableColumn Stands for a missing xml table column.
 3155 XmlTableOrdinalityColumn name FOR ORDINALITY
 3156 XmlTableValueColumn name type [options]
-3157 XmlTableColumnOption gram.y: xmltable_column_option_el. PATH expression, DEFAULT expression, [NOT] NULL, or any other name, which PostgreSQL refuses.
+3157 XmlTableColumnOption gram.y: xmltable_column_option_el. PATH expression, DEFAULT expression or [NOT] NULL. An identifier with the value path or default means the same as the keyword.
 3158 JsonTableReference gram.y: table_ref: [LATERAL] json_table. JSON_TABLE(document, path COLUMNS (...)).
 3159 JsonTablePathName gram.y: json_table_path_name_opt. AS name.
 3160 JsonTableColumnsClause gram.y: json_table_column_definition_list. COLUMNS (...).
@@ -740,7 +740,7 @@
 3176 XmlRootExpression gram.y: xml_root_version, opt_xml_root_standalone. XMLROOT(xml, VERSION version | NO VALUE [, STANDALONE YES | NO | NO VALUE]).
 3177 XmlRootStandalone gram.y: opt_xml_root_standalone. , STANDALONE YES | NO | NO VALUE.
 3178 XmlSerializeExpression gram.y: xml_indent_option. XMLSERIALIZE(CONTENT xml AS type [[NO] INDENT]).
-3179 JsonValueExpression gram.y: json_value_expr. expression [FORMAT JSON].
+3179 JsonInput gram.y: json_value_expr. What a JSON function reads: expression [FORMAT JSON].
 3180 JsonFormatClause gram.y: json_format_clause. FORMAT JSON [ENCODING name].
 3181 JsonReturningClause gram.y: json_returning_clause_opt. RETURNING type [FORMAT JSON].
 3182 JsonNullClause gram.y: json_object_constructor_null_clause_opt, json_array_constructor_null_clause_opt. NULL ON NULL or ABSENT ON NULL.
@@ -754,13 +754,15 @@
 3190 JsonParseExpression JSON(text [WITH UNIQUE KEYS])
 3191 JsonScalarExpression JSON_SCALAR(value)
 3192 JsonSerializeExpression JSON_SERIALIZE(value [RETURNING type])
-3193 JsonQueryExpression JSON_QUERY, JSON_EXISTS or JSON_VALUE. Each has only some of the clauses.
+3193 JsonPathFunctionExpression A function that looks for a path in a document: JSON_QUERY, JSON_EXISTS or JSON_VALUE. Each has only some of the clauses.
 3194 JsonPassingClause gram.y: json_passing_clause_opt, json_arguments. PASSING value AS name, ....
 3195 JsonArgument gram.y: json_argument. value AS name.
-3196 JsonWrapperClause gram.y: json_wrapper_behavior. WITH | WITHOUT [CONDITIONAL | UNCONDITIONAL] [ARRAY] WRAPPER.
+3196 JsonWrapperClause gram.y: json_wrapper_behavior. WITH [CONDITIONAL | UNCONDITIONAL] [ARRAY] WRAPPER or WITHOUT [ARRAY] WRAPPER.
 3197 JsonQuotesClause gram.y: json_quotes_clause_opt. KEEP | OMIT QUOTES [ON SCALAR STRING].
 3198 JsonBehaviorClause gram.y: json_behavior, json_behavior_type, json_behavior_clause_opt, json_on_error_clause_opt. NULL | ERROR | EMPTY ARRAY | DEFAULT expression ... ON EMPTY | ON ERROR.
 3199 PlpgsqlExpressionRoot gram.y: parse_toplevel (MODE_PLPGSQL_EXPR).
 3200 PlpgsqlAssignmentRoot gram.y: parse_toplevel (MODE_PLPGSQL_ASSIGN1 to 3).
 3201 PlpgsqlExpression gram.y: PLpgSQL_Expr. A SELECT without the word SELECT.
 3202 PlpgsqlAssignment gram.y: PLAssignStmt. target := expression.
+3203 FunctionName gram.y: func_name. The name of a function, with or without a schema before it: f, a.f.
+3204 QuantifiedSubqueryComparisonExpression gram.y: a_expr subquery_Op sub_type select_with_parens. expression operator ANY | SOME | ALL (query). The operator can be [NOT] LIKE or ILIKE.
