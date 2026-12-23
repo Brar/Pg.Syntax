@@ -544,7 +544,12 @@ M2 API review:
 - **`UnmodeledStatementSyntax`**: until a statement has nodes of its own, the tree has its tokens.
 - **`SqlParseMode`** is the name of the modes, as pl-plugins.md has it; the parser's internal enum is gone.
 - **Where the parser cannot decide** (two type modifiers that are expressions and written differently), the tree says so
-  with a warning of this library, and the text is only parsed up to there.
+  with a warning of this library. With `StopAtFirstError` the text is only parsed up to there; with `Full` the parse goes
+  on ("recovery", below).
+- **Not as the first design had it** (noted when syntax-tree.md was compared with the code): every parse has a parser object
+  of its own, and there is no cache of them; a token that was skipped has a flag, and there is no log; a node has one kind;
+  the walker is written by hand, though the plan has the generator emit it; the large stack always has 256 MB. The members
+  of the API that are still missing are listed in syntax-tree.md, "API not built yet".
 - **The shape of every tree is compared with bison's parse** (`TreeShape`), in the gate and on the random walks. The plan
   names structural traces; this uses the reductions of the grammar oracle, which equal PostgreSQL's trace.
 - **The tests**: the server GC was never on, because its property was misspelled; it is now, and the deep texts get only
@@ -563,8 +568,12 @@ Claude's (P):
 - **bison's rule against cascades**: no new syntax error before three tokens fit. The design had "one per position".
 - **A word that begins a statement at the start of a line** counts as such behind an error, also where PostgreSQL has taken it
   for an alias.
-- **`ParseOptions.Recovery`** (`Full` by default) and **`MaxDiagnostics`** (1,000) as the design has them. `LargeStackSize` and
-  the cancellation are not there yet.
+- **`ParseOptions.Recovery`** (`Full` by default) and **`MaxDiagnostics`** (1,000) as the design has them, but without the heap
+  it had for the cap: the errors are found in the order of their keys. `LargeStackSize` and the cancellation are not there
+  yet.
+- **`Full` also goes on behind a check that the parser cannot decide**, as if PostgreSQL had no objection. The warning then
+  says that PostgreSQL may reject this, and the syntax errors behind it are reported. Until recovery came, the text was
+  only parsed up to such a check; with `StopAtFirstError` it still is.
 - **`Diagnostic.IsPostgresCompatible`** stays true for the errors behind the first one: they are PostgreSQL's messages, though
   PostgreSQL itself stops before them.
 

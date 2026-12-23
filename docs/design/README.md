@@ -22,6 +22,8 @@ The raw results are under [`../planning/workflows/`](../planning/workflows/READM
 The test vectors of `lexer.md`, `syntax-tree.md` and `oracle.md` were recorded on PostgreSQL 19.0 in M0 step 6
 (`OracleRunner vectors`); each appendix says what was compared. No expectation had to be corrected.
 
-Later steps add what they found: each document has "M0 step N findings" where an implementation step confirmed or
-changed it. In `oracle.md` the code listings of `tools/oracle` are the files themselves, kept equal by
+Later steps add what they found: a document that an implementation step confirmed or changed has a section of findings
+("M0 step N findings", "M1 findings", "M2 spike findings", "M2 tree findings"). `syntax-tree.md` describes the tree
+and the parser as they are built since 2026-12-22 (M2) and marks what is not built yet; its section "API not built yet"
+lists the missing members. In `oracle.md` the code listings of `tools/oracle` are the files themselves, kept equal by
 `python tools/planning/sync_listings.py check` (M0 step 5).

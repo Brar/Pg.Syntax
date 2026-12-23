@@ -201,6 +201,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     renumber.
   - Equatable incremental models; nullability is read via `NullableAnnotation`. Snapshot and incrementality tests.
   - The keyword table is generated from `vendor/postgresql/kwlist.h`.
+- **As implemented so far (2026-12-23, Claude's choices, P; open to change)**: a skipped token has a flag, and there is no
+  skip log. A list of tokens is a range of the token table, not an array. The walker is written by hand over
+  `ChildNodesAndTokens`; the generator emits the visitors. What is still missing of the members above is listed in
+  `docs/design/syntax-tree.md`, "API not built yet".
 - **v2-readiness constraints** (so a v2 can be added without breaking v1 users):
   - The public API never exposes the storage: no token indices, no `TokenData`, no handles, no table types.
     `SyntaxToken`, `SyntaxTrivia` and `SyntaxNodeOrToken` are opaque structs whose members are independent of how
@@ -322,6 +326,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - The severities stay Error/Warning/Notice (U, 2026-11-05): library-only advice is marked by Layer = Advisory and
     `IsPostgresCompatible = false`, not by a severity of its own.
 - **Diagnostic cap**: a bounded heap that never drops anything keyed at or before the FirstError.
+  - **As implemented (2026-12-23, Claude's choice, P; open to change)**: without a heap. The parser finds its errors in the
+    order of their keys, and once the cap is reached no error behind the first one is added.
 - **`StopAtFirstError` mode** uses a virtual EOF at the earliest key.
 
 ### Parser (recursive descent; per-nonterminal procedures in `docs/grammar-spec`)
@@ -370,7 +376,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   - Cascade suppression applies only to recovery errors.
   - **As implemented (2026-12-23, Claude's choice, P; open to change)**: a statement with an error is parsed twice, first
     strictly and then recovering, so that recovery cannot touch the first error. Matched parentheses and the clause
-    keywords take the place of the terminator-set stack and its counters (`docs/design/syntax-tree.md` §4.3 to §4.8).
+    keywords take the place of the terminator-set stack and its counters (`docs/design/syntax-tree.md` §4.3 to §4.8). A
+    BEGIN ATOMIC body does not resync at its own `;` yet: that comes with the nodes of CREATE FUNCTION.
 - **Citations**: each parse method's doc comment starts with `gram.y: <nonterminal>`, listing several names when
   nonterminals are inlined. A source-scanning test fails unless each of the 743 nonterminals is cited or marked
   inlined/unused in `docs/grammar-spec`.
@@ -560,6 +567,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
      corpus record, coverage sentence, LR-state probe, mutant and depth-boundary input.
    - **Structural**: projected reduction traces with token spans equal the oracle's committed traces for operators,
      set operations, joins and clauses. A `nodeToString` projection is optional later.
+     - **As implemented (2026-12-23, Claude's choice, P; open to change)**: `TreeShape` compares every node of a tree with
+       bison's reductions, for all rules that have nodes. The reductions come from the grammar oracle, whose trace equals
+       the trace build's (`docs/design/oracle.md` §6.9).
    - Round-trip and tree-validator invariants: ownership, order, parents, ≥ 1 token per node, diagnostic order,
      recursion and lookahead (Peek distance) budgets.
    - Recovery: in `S_bad; S_ok`, the S_ok subtree equals parsing S_ok alone.
@@ -757,6 +767,14 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
       - Decided by the user after it (2026-12-22; `docs/planning/decisions.md`, "after the spike"): the tree is
         the next part of M2; before it comes a test of the empty rules' triggers; the gate-set rule changes
         (see the exit rule). The test and the rule were done on 2026-12-23.
+    - **Status of the tree (2026-12-23): in progress.** `SyntaxTree.Parse` builds nodes for all queries, expressions and
+      types, that is for the grammar of M2 and M3, and for the PL/pgSQL modes of M8. A statement of any other kind has only
+      its tokens. The parse goes on after errors. No milestone is done by this.
+      - Missing for M2: the rest of the API (`docs/design/syntax-tree.md`, "API not built yet"), most of the C# stack safety
+        beyond the second run on a large stack (§5.1 there), the comparison of two types over nodes, the allocation-budget
+        tests, and the API review.
+      - Findings: `docs/design/syntax-tree.md`, "M2 tree findings". Choices: `docs/planning/decisions.md`, "the tree, first
+        part" and "recovery".
   - Then: stmtmulti; SELECT/VALUES/TABLE with FROM, joins and subqueries; set operations with ORDER/LIMIT; the full
     expression grammar, including Typename (casts and typed literals need it); the paren procedure.
   - insertSelectOptions and the column-reference checks; the large-stack fallback; recovery basics.

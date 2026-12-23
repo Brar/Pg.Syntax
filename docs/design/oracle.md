@@ -2428,6 +2428,14 @@ EVENT  := '!' (NOTICE|WARNING|ERROR) ' ' SQLSTATE ' ' CURSORPOS ' ' ESC '\n'
 
 **As built** (M0 step 6). `PgoCorpus` reads the files from the repository (`tests/Pg.Syntax.Tests/Oracle`), like the vendored files, and does not copy them to the output: a thousand files, copied for Debug and again for Release, would triple the corpus on disk for nothing. It hands out a file only if it has the manifest's hash. The tests that exist in M0 check the corpus itself (`PgoCorpusTests`, `ReportBaselineTests`): the manifest lists exactly the files on disk, every file is byte for byte what the writer produces from its records, every id is the hash of its input, every generator spec rebuilds its input, every record has a gate set, and the trace data covers every accepted record. The comparing tests (`LexerOracleTests`, `ParserOracleTests` and the others above) come with the lexer and the parser.
 
+**As built** (M1 and M2, 2026-12-23). Most of the comparing tests exist, some under other names:
+- `LexerOracleTests` is as designed (M1).
+- `ParserSpikeTests` is what `ParserOracleTests` was to be. It has one test per file and compares, on every record, the outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it and bison's steps. `SpikeRun` judges the whole corpus once, in parallel, for all tests that need it.
+- `SyntaxTreeCorpusTests` takes the place of `RoundTripTests` and `StructuralTests`: `TreeValidator` checks that a tree has every character and every token in one place, and `TreeShape` compares its shape with bison's parse (section 6.9).
+- `RecoveryTests` is as designed: it puts an accepted text behind every faulty text of the default mode that ends with nothing left open (and has at most 2,000 characters).
+- `ParserModelTests` takes the place of `GrammarOracleTests`: random walks over bison's automaton, judged by the grammar oracle.
+- Not built yet: the comparison with `~stmts`, and `verify --out`. The parser has had no known difference so far, so no test reads `known-diffs.tsv` but the one of its form.
+
 ### 5.4 Re-recording
 
 - `record` rewrites the files and the manifest deterministically. It refuses to mix stamps: every file names `PG_COMMIT`.
@@ -2733,6 +2741,11 @@ Accept/reject alone does not catch wrong tree shapes.
 - **(c) LR stack heights.** The C# stack-depth accounting (`LrPush`/`LrMark`/`LrReduce`) reports, per shifted token, the height after the shift and the peak since the previous shift. Both must equal the `(h, p)` pairs of the trace build's `S` lines on every traced record (plan: "stack-height diffs against a YYDEBUG oracle build").
 - **(d) Later and optional:** a C# `PgNodeWriter` reproducing `nodeToString` for raw trees, compared with the `~tree` hashes.
 
+**As built** (M2, 2026-12-23; `TreeShape`, `BisonModel`).
+- (a) is not built yet: the trees have the statements, but nothing compares them with `~stmts`.
+- (b) works the other way round, and there is no `PGSYNTAX_TRACE` build. `tree-shape.txt` says which node stands for which nonterminal. Every reduction of such a nonterminal has a node over the same tokens, and every node covers what bison reduced to a nonterminal it stands for. This holds for all rules that have nodes, not only for the structural set; statements without nodes of their own are left out. The reductions are the grammar oracle's, whose trace equals the trace build's on every stored record. It is checked on every record of the corpus and on every random walk.
+- (c) compares more than the heights at the shifts: every shift and every push of an empty rule in order, with the height after it and whether bison had read the next token, and for an action's error whether bison had read on (`docs/design/syntax-tree.md`, "M2 spike findings").
+
 ---
 
 ## 7. Statistics, reporting, triage
@@ -2784,7 +2797,8 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 - `OracleRunner report` exists as far as M0 can measure: records, outcomes, parse modes and gate sets per stratum and source, and the rules of gram.y each stratum reduces (the natural corpus 2,474 of 3,476; with the generated suites 3,458). It writes `artifacts/oracle/report/summary.md` and `summary.json`.
 - `report-baseline.json` holds the denominators per stratum and gate set and agreement 0. `report` fails when the baseline is not of this corpus or when agreement falls; `--update-baseline` rewrites it and never lowers agreement. A test keeps it in step with the corpus.
 - `known-diffs.tsv` exists and is empty; a test checks its form.
-- Triage, clustering and `trend.csv` need mismatches, so they come with M1 and M2.
+- Triage, clustering and `trend.csv` need mismatches, so they come with M1 and M2. (2026-12-23: they are not built. The lexer and the parser have no difference on the corpus, so there is nothing to cluster.)
+- `report` compares the token streams since M1 (`agree.tokens`). It does not run the parser: in `report-baseline.json` the agreement on outcomes, first errors, notices and statements is still 0, and so is that of the gate sets. `ParserSpikeTests` holds the parser to the corpus instead (section 5.3).
 - `.github/workflows/nightly.yml` is the oracle tier: drift check, oracle builds, `verify --sample`, `grammar validate`, `report`. It has not run: the repository has no remote and no runner yet. The runner finds the PostgreSQL clone through `PGO_PGREPO`. **Removed on 2026-12-04**, when the user dropped the runner; its steps are the oracle tier that CLAUDE.md lists, run by hand.
 - The per-push tier needs nothing new: `dotnet test` reads the committed files.
 

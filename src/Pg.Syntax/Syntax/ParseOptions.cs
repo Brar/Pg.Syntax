@@ -62,7 +62,9 @@ public sealed record ParseOptions
     public ErrorRecovery Recovery { get; init; } = ErrorRecovery.Full;
 
     /// <summary>
-    /// How many diagnostics a tree has at most. What PostgreSQL reports, up to its first error, is never left out.
+    /// Limits the errors behind the first one: no more of them are listed once the tree has this many diagnostics, and a
+    /// warning says that some are left out. What PostgreSQL reports, up to its first error, is always listed, however much
+    /// it is. The warnings of this library come on top. A value below 1 counts as 1.
     /// </summary>
     public int MaxDiagnostics { get; init; } = 1000;
 }

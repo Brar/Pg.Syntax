@@ -3,9 +3,15 @@
 A hand-written, recursive-descent parser for PostgreSQL 19's SQL syntax in C# 15 / .NET 11, with a full-fidelity,
 typed, immutable syntax tree.
 
-**Status: work in progress. Nothing is released, and there is no parser yet.** The infrastructure (milestone M0)
-and the lexer (M1) exist: on 180,000 recorded inputs the lexer's token streams are exactly PostgreSQL's. The parser
-starts with M2.
+**Status: work in progress. Nothing is released, and the API is a draft.**
+
+- The infrastructure (milestone M0) and the lexer (M1) are done.
+- The parser recognizes the whole grammar. On all 180,544 recorded inputs the token streams, the accept/reject decision,
+  the notices and the first error are exactly PostgreSQL's.
+- The syntax tree is being built (M2). Queries with everything in them (expressions, types, joins, common table
+  expressions) and the PL/pgSQL expression and assignment modes have typed nodes. A statement of any other kind has only
+  its tokens so far.
+- After an error the parser goes on: it repairs what it can and also reports the errors behind the first one.
 
 ## Goals
 
@@ -18,10 +24,11 @@ starts with M2.
 
 ## How compatibility is checked
 
-A real PostgreSQL 19.0, built from source with a small test module, is the ground truth. What it says about 170,000
+A real PostgreSQL 19.0, built from source with a small test module, is the ground truth. What it says about 180,544
 inputs is recorded in [`tests/Pg.Syntax.Tests/Oracle`](tests/Pg.Syntax.Tests/Oracle): the statements of PostgreSQL's
-own test suites, its documentation and extension scripts, and generated suites that cover every rule and every
-parser state of `gram.y`. The tests compare this library with those recordings and need no PostgreSQL installation.
+own test suites, its documentation and extension scripts, generated suites that cover the rules and the parser states
+of `gram.y`, and statements with random mistakes. The tests compare this library with those recordings and need no
+PostgreSQL installation.
 
 ## Where to read more
 

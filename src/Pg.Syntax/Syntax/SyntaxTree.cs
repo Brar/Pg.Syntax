@@ -7,8 +7,10 @@ using Pg.Syntax.Text;
 namespace Pg.Syntax.Syntax;
 
 /// <summary>
-/// The syntax tree of a text: what PostgreSQL's raw parser accepts, with every character of the text, or how far it
-/// got and the error it reports. A tree never changes, and threads can share it.
+/// The syntax tree of a text, with every character of it. If PostgreSQL's raw parser rejects the text,
+/// <see cref="FirstError"/> is the error it reports. The tree then holds what the parser made of the text by going on, or
+/// with <see cref="ErrorRecovery.StopAtFirstError"/> what comes before the error. A tree never changes, and threads can
+/// share it.
 /// </summary>
 /// <remarks>
 /// The tree owns the lexer's token table; nodes refer to tokens by handles, so there is no object per token
@@ -43,8 +45,10 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     public ParseOptions Options { get; }
 
     /// <summary>
-    /// What PostgreSQL reports for the text, in its order: notices and warnings, and the error at which it stops.
-    /// Warnings of this library are marked as not PostgreSQL's.
+    /// What PostgreSQL reports for the text, in its order: notices and warnings, and the error at which it stops. With
+    /// <see cref="ErrorRecovery.Full"/> the errors that the parser found by going on come next. They are in PostgreSQL's
+    /// words too, but PostgreSQL itself does not get that far. The warnings of this library come last;
+    /// <see cref="Diagnostic.IsPostgresCompatible"/> is false for them alone.
     /// </summary>
     public override ImmutableArray<Diagnostic> Diagnostics => _diagnostics;
 

@@ -4,6 +4,8 @@
 >
 > Source: workflow results [03-design-tree](../planning/workflows/pgparser-crosscut-design/agents/03-design-tree.md), [06-review-tree](../planning/workflows/pgparser-crosscut-design/agents/06-review-tree.md). Where the design and a review disagree, the review wins. Every review item is applied and listed under [Review items](#review-items) with the place it was applied.
 
+> **State of the code (2026-12-23).** The tree and the parser are being built (M2). Where something was built differently from the first design, this document describes what was built. Unless it is marked (U), such a difference is Claude's choice (P). What is designed and not there yet is marked "not built yet". The members of the public API that are missing are listed in one place: [API not built yet](#api-not-built-yet).
+
 Status tags used below:
 - **[regress]**: confirmed by a PostgreSQL regress `expected/*.out` file.
 - **[bison]**: derived from bison/LALR semantics and gram.y. It must be confirmed by the oracle; these items are listed in §11.
@@ -95,9 +97,9 @@ Everything is owned by one `SyntaxTree` [design]:
 
 | Layer | Content | Lifetime |
 |---|---|---|
-| Text | `string Text` plus the parsed `TextSpan Span` (a segment of a script, or the whole string) | immutable |
-| Token table | `TokenData[]` (1:1 with `core_yylex` tokens, UESCAPE-clause tokens included; last entry is EOF; the exact array that the lexer hands out, which the tree then owns: U, 2026-12-23), `MissingToken[]`, sorted `int[] Skipped`, lexer-diagnostic index | written during parse, frozen at publication |
-| Position tables | trailing-trivia end and full start per raw token, token→parent (§1.4, §1.5) | built lazily after publication in O(n), published with `Interlocked` |
+| Text | the text (the kernel's `SourceText Text`) plus the parsed `TextSpan Span` (a segment of a script, or the whole string). A span is not built yet: the tree covers the whole text | immutable |
+| Token table | `TokenData[]` (1:1 with `core_yylex` tokens, UESCAPE-clause tokens included; last entry is EOF; the exact array that the lexer hands out, which the tree then owns: U, 2026-12-23), the missing tokens, the lexer's diagnostics. That a token was skipped is a flag on it (§1.3) | written during parse, frozen at publication |
+| Position tables | trailing-trivia end per token of the tree (§1.5), and token→parent (§1.4) | built lazily after publication in O(n), published with `Interlocked` |
 | Nodes | typed sealed classes created bottom-up by the parser, each with a parent pointer and first/last token handles. This is a single "red-only" layer with no green layer. | immutable after publication |
 
 Validator invariants, checked in tests after every parse:
@@ -106,9 +108,11 @@ Validator invariants, checked in tests after every parse:
 3. Within every node, child tokens are in strictly increasing tree order. Key: raw `r → (r,1,0)`, missing `m → (Before_m,0,m)`.
 4. Every node has ≥ 1 token (present or missing). `Span` and `FullSpan` contain the children's spans.
 5. `child.Parent == node` for every child, and the root's parent is null.
-6. The diagnostics are sorted by `DiagnosticKey` (§4.2). `FirstError` is the first entry with Severity Error.
+6. The diagnostics are in the order of their keys (§4.2). `FirstError` is the first entry with Severity Error.
 7. Lookahead budget (there is no speculation, §3.5): every `Peek` distance stays within the lookahead its decision procedure declares in `docs/grammar-spec`, so token examinations are O(n). The budget is also checked on the deep-nesting generators.
 8. RD recursion depth ≤ `F_max` · LR depth + 64, where `F_max` is measured per recursive cycle. No other code recurses over the tree (§5.4).
+
+`TreeValidator` checks 1 to 5 on every record of the corpus and on every random walk, with recovery and without. The first error and the notices before it (6) are compared with PostgreSQL's. Not checked yet: the order of the errors behind the first one, 7 and 8. The cursor offers no lookahead beyond two tokens (§3.2).
 
 ### 1.2 `TokenData` (16 bytes)
 
@@ -143,15 +147,15 @@ internal struct TokenData            // one per core_yylex token (lexer.md §9.1
 
 | `Kind` | `Aux` |
 |---|---|
-| `(` `)` `[` `]` | raw index of the matching bracket, −1 if unmatched. The filter pass computes it with a pooled stack and records the bracket and prefix-operator depths for the large-stack preselection (lexer.md §9.9). |
+| `(` `)` `[` `]` | raw index of the matching bracket, −1 if unmatched. The filter pass computes it with a stack and records the deepest nesting of brackets for the large-stack preselection (lexer.md §9.9). The preselection itself and the depth of prefix operators are not built yet (§5.1). |
 | `IntegerLiteralToken` (ICONST) | int32 value (`process_integer_literal` guarantees it fits) |
 | `ParameterToken` (`$n`) | n |
 | a U& token with a UESCAPE clause | the escape character |
 | otherwise | 0 |
 
 The parser's kind view is derived, never stored (lexer.md §9.1): a token with the `Lookahead` bit maps to its `_LA` kind, `UnicodeIdentifierToken` and `UnicodeStringLiteralToken` are seen as `IdentifierToken` and `StringLiteralToken`, and tokens with `UescapeClause` are skipped by the cursor.
-- The five `_LA` kinds are **internal** `SyntaxKind` values outside the public range, so they never appear in the CST.
-- Optionally the filter also writes a transient pooled `ushort[] parseKinds` (2 B/token) for cache density in the hot loop.
+- The five `_LA` kinds are constants of the parser (`ParserKinds`, 2990 to 2994). The kind manifest does not have them, so they never appear in the CST.
+- An option that is not built: the filter could also write a transient pooled `ushort[] parseKinds` (2 B/token) for cache density in the hot loop.
 
 ### 1.3 Token handles, missing and skipped tokens
 
@@ -159,13 +163,12 @@ The parser's kind view is derived, never stored (lexer.md §9.1): a token with t
 internal static class TokenHandle
 {
     public const int None = 0;                                    // absent optional token; also default(SyntaxToken)
-    public const int NodeMarker = int.MinValue;                   // used inside SyntaxNodeOrToken
     public static int FromRaw(int index) => index + 1;            // raw token r → r + 1 (≥ 1)
     public static int FromMissing(int index) => ~index;           // missing token m → ~m (≤ −1)
-    public static bool IsRaw(int h) => h > 0;                     // raw index = h − 1
-    public static bool IsMissing(int h) => h < 0 && h != NodeMarker;   // missing index = ~h
+    public static int RawIndex(int handle) => handle - 1;         // for a handle > 0
+    public static int MissingIndex(int handle) => ~handle;        // for a handle < 0
 }
-internal readonly record struct MissingToken(SyntaxKind Kind, int Before);   // index = creation sequence
+internal struct MissingToken { public SyntaxKind Kind; public int Before; public SyntaxNode? Parent; }   // index = creation sequence
 ```
 
 Handle 0 means "no token", so `default(SyntaxToken)` never aliases raw token 0 (§1.4).
@@ -173,13 +176,13 @@ Handle 0 means "no token", so `default(SyntaxToken)` never aliases raw token 0 (
 **Missing tokens**
 - They live in a side table and are addressed by `~index`.
 - `Before` is the raw index of the parser's current token when the missing token was created.
-- The table is naturally sorted by `(Before, sequence)`, because the parser only moves forward and never resets (§3.5).
+- The table is naturally sorted by `(Before, sequence)`: the parser moves forward, and before it goes back for the second parse of a statement, the missing tokens of the first are removed (§3.5, §4.3).
 - A missing token has zero width, no trivia, and position `FullStart(Before)`. That equals the previous present token's `FullSpan.End`, as in Roslyn. `FullStart` is an O(1) lookup in the per-tree position tables (§1.5), never a walk back over skipped runs.
 - Its **diagnostic is never placed on the missing token**. It goes on the offending current token, which is PG's semantics (§4).
-- The adopting node's generated constructor records the token's parent in a lazily created `SyntaxNode?[]` (a rare path).
+- The adopting node's generated constructor records itself as the token's parent in the table.
 
 **Skipped tokens**
-- The parser sets the `Skipped` flag and appends the index to a skip log, which is naturally sorted. Neither is ever undone: grammar code never resets (§3.5), and the large-stack retry starts from a pristine token table (§5.1).
+- The parser sets the `Skipped` flag of the token. There is no other record of it, and no skip log. Procedures never take the flag back. It is cleared in three places: before the second parse of a statement (§4.3), before the large-stack retry (§5.1), and for the tokens of a statement without nodes, which keeps all of them (§4.6).
 - A skipped token is never referenced by a node. It appears only as trivia: one `SkippedTokensTrivia` item per skipped token, in the **leading** trivia of the next present token (or EOF).
 - Roslyn sometimes attaches skipped tokens as trailing trivia. We always use leading trivia, which keeps trivia lazily computable.
 - `BadStatementSyntax` is different: it *owns* real tokens (§1.9).
@@ -260,13 +263,13 @@ The split follows Roslyn's `LexSyntaxTrivia(isTrailing)`:
 - **Leading trivia of present token T** is everything from the end of the previous present token's trailing trivia up to `T.Start`. That covers the remaining whitespace, comments and newlines, plus every skipped token between them as `SkippedTokensTrivia`.
 - The first present token starts its leading trivia at `Span.Start`. EOF's leading trivia is the rest of the visible segment.
 
-**Position tables** (plan; makes the API never quadratic). Per-tree `int[]` tables hold, for each raw token, the end of its trailing trivia and its full start (the trailing end of the previous present token). They are built lazily in one O(n) pass and published with `Interlocked` (§7). `FullSpan`, the position of a missing token (`FullStart(Before)`) and the `Contains*` ranges (§1.6) read them, so none of them rescans trivia or walks back over skipped runs.
+**Position tables** (plan; makes the API never quadratic). A per-tree `int[]` holds, for each token of the tree, the end of its trailing trivia. Its full start is the trailing end of the previous one. If the text has skipped tokens or UESCAPE clauses, two more tables map between the token table and the tokens of the tree. They are built lazily in one O(n) pass and published with `Interlocked` (§7). `FullSpan` and the position of a missing token (`FullStart(Before)`) read them, and so will the `Contains*` ranges (§1.6), so none of them rescans trivia or walks back over skipped runs.
 
 `SyntaxTrivia` is a 32-byte readonly struct: owner `SyntaxToken`, start, length, kind.
-- `GetStructure()` lazily creates a `SkippedTokensTriviaSyntax` or a `UescapeClauseTriviaSyntax` (structured trivia).
+- `GetStructure()` lazily creates a `SkippedTokensTriviaSyntax` or a `UescapeClauseTriviaSyntax` (structured trivia). It is not built yet, and neither are the two node types: the trivia items have their kind and span only.
   - Its `ParentTrivia` is the trivia item and its `Parent` is null. A `SkippedTokensTriviaSyntax`'s `Tokens` holds the one skipped token; a `UescapeClauseTriviaSyntax` holds the UESCAPE keyword and the escape string, with the gap between them as their trivia.
   - It is cached per tree (rare path).
-- `SyntaxTriviaList` is a struct `(owner, start, end, trailing)` with a struct enumerator that scans the gap without allocating. `Count` and the indexer materialize the gap's items once, on first indexed access, into a per-tree cache published with `Interlocked`, so an indexed loop over a gap of 10⁶ line breaks is linear, not quadratic.
+- `SyntaxTriviaList` is a struct `(owner, start, end, first raw token inside)` with a struct enumerator that scans the gap without allocating. `Count` and the indexer (not built yet) materialize the gap's items once, on first indexed access, into a per-tree cache published with `Interlocked`, so an indexed loop over a gap of 10⁶ line breaks is linear, not quadratic.
 
 ### 1.6 `SyntaxNode` base
 
@@ -277,25 +280,26 @@ public closed partial class SyntaxNode : LanguageSyntaxNode   // storage-free ke
     private SyntaxNode? _parent;            // 8  set once by the adopting parent's constructor (no speculation, §3.5), frozen at publication
     private readonly int _first, _last;     // 8  token handles (never None)
     private readonly SyntaxKind _kind;      // 2
-    private readonly NodeFlags _flags;      // 2  IsMissing | ContainsMissing | IsStructuredTrivia
-    // object header 16 → 44 bytes → 48 bytes allocated
-    private protected SyntaxNode(SyntaxTree tree, SyntaxKind kind, int first, int last, NodeFlags flags);
+    private NodeFlags _flags;               // 1  ContainsMissing | ContainsPresent; collected while the constructor adopts the children
+    // object header 16 → 43 bytes → 48 bytes allocated
+    private protected SyntaxNode(SyntaxTree tree, SyntaxKind kind, int first, int last);
 
     public SyntaxKind Kind { get; }                         // members the kernel declares abstract are sealed overrides here:
     public sealed override SyntaxTree SyntaxTree { get; }   public sealed override SyntaxNode? Parent { get; }   // covariant, non-virtual
     public sealed override TextSpan Span { get; }           public sealed override TextSpan FullSpan { get; }   public int SpanStart { get; }
     public bool IsMissing { get; }    public bool ContainsMissing { get; }
-    public bool ContainsSkippedText { get; }     // binary search in Skipped over the full-span raw range (below)
+    public bool ContainsSkippedText { get; }     // over the full-span raw range (below)
     public bool ContainsDiagnostics { get; }     // binary search in a position-sorted diagnostics index, over the full span
     public SyntaxToken GetFirstToken(); public SyntaxToken GetLastToken();
-    public ChildSyntaxList ChildNodesAndTokens();                 // struct list, struct enumerator, flattens lists
-    public ChildNodeEnumerable ChildNodes(); public ChildTokenEnumerable ChildTokens();   // struct enumerables
+    public ChildNodeOrTokenList ChildNodesAndTokens();            // struct list, struct enumerator, flattens lists
+    public IEnumerable<SyntaxNode> ChildNodes(); public IEnumerable<SyntaxToken> ChildTokens();   // iterators (first design: struct enumerables)
     public IEnumerable<SyntaxNode> Ancestors(); public IEnumerable<SyntaxNode> AncestorsAndSelf();
     public T? FirstAncestorOrSelf<T>(Func<T, bool>? predicate = null) where T : SyntaxNode;
     public IEnumerable<SyntaxNode> DescendantNodes(Func<SyntaxNode, bool>? descendIntoChildren = null);   // iterative
     public IEnumerable<SyntaxNode> DescendantNodesAndSelf(Func<SyntaxNode, bool>? descendIntoChildren = null);
     public IEnumerable<SyntaxNodeOrToken> DescendantNodesAndTokens(Func<SyntaxNode, bool>? descendIntoChildren = null);
-    public IEnumerable<SyntaxToken> DescendantTokens(); public IEnumerable<SyntaxTrivia> DescendantTrivia();
+    public IEnumerable<SyntaxToken> DescendantTokens(Func<SyntaxNode, bool>? descendIntoChildren = null);
+    public IEnumerable<SyntaxTrivia> DescendantTrivia();
     public TraversalEnumerable Traverse();       // iterative Enter/Exit events for arbitrarily deep trees
     public SyntaxToken FindToken(int position); public SyntaxNode FindNode(TextSpan span, bool getInnermostNodeForTie = false);
     public SyntaxTriviaList GetLeadingTrivia(); public SyntaxTriviaList GetTrailingTrivia();
@@ -306,16 +310,16 @@ public closed partial class SyntaxNode : LanguageSyntaxNode   // storage-free ke
     public SourceText GetText();         // Text[FullSpan] as a zero-copy SourceText window
     public void WriteTo(TextWriter writer);
     public abstract void Accept(SqlSyntaxVisitor visitor);
-    public abstract TResult Accept<TResult>(SqlSyntaxVisitor<TResult> visitor);
-    internal abstract int SlotCount { get; }
-    internal abstract Slot GetSlot(int index);   // generated
+    public abstract TResult? Accept<TResult>(SqlSyntaxVisitor<TResult> visitor);
+    internal abstract int DeclaredSlotCount { get; }
+    internal abstract Slot GetDeclaredSlot(int index);   // generated; a list is one slot
 }
 ```
 
-- **Kernel base** (P/R; plan: Pluggable procedural languages). `SyntaxNode` derives from the storage-free kernel's `LanguageSyntaxNode` in `Pg.Syntax.Abstractions` ([pl-plugins.md](pl-plugins.md) §5), and `SyntaxTree` from `LanguageSyntaxTree` (§8). The kernel declares abstract navigation; the core implements it with **sealed covariant overrides**, so typed access through `SyntaxNode` stays non-virtual. No member of either exposes storage. Covariance needs reference types, so members whose typed form returns the `SyntaxToken` struct (such as `FindToken`) map to the kernel's token type through `SyntaxToken`'s conversion to `LanguageSyntaxToken`; the exact member mapping is fixed with the kernel API at the M2 API review.
+- **Kernel base** (P/R; plan: Pluggable procedural languages). `SyntaxNode` derives from the storage-free kernel's `LanguageSyntaxNode` in `Pg.Syntax.Abstractions` ([pl-plugins.md](pl-plugins.md) §5), and `SyntaxTree` from `LanguageSyntaxTree` (§8). The kernel declares abstract navigation; the core implements it with **sealed covariant overrides**, so typed access through `SyntaxNode` stays non-virtual. No member of either exposes storage. Covariance needs reference types, so a member whose typed form returns a struct cannot be an override. The kernel's `FindToken` and `ChildNodesAndTokens` are therefore not virtual, and neither is `Ancestors`. The core declares typed members of the same name (`new`), implements the kernel's abstract `FindTokenCore`, `SlotCount` and `GetSlot`, and converts `SyntaxToken` to `LanguageSyntaxToken`. This mapping is open until the M2 API review, which fixes the kernel API.
 - `Span` and `FullSpan` are O(1): `_first`/`_last` plus the per-tree position tables (§1.5).
 - **`ContainsSkippedText` and `ContainsDiagnostics` are defined over the full span**, as in Roslyn. The searched raw range is `(previousPresent(first), last]`, where a missing first or last token is mapped through its `Before`. This includes skipped tokens in the leading trivia of the node's first token.
-- `ChildNodesAndTokens` is built on `GetSlot`. A `Slot` is a 32-byte struct: node | token handle | `SyntaxNode[]` (a covariant read of `T[]`) | separator/token-list `int[]`.
+- `ChildNodesAndTokens` is built on `GetDeclaredSlot`. A `Slot` is a small struct: a node, a token handle, a `SyntaxNode[]` (a covariant read of `T[]`) with its separator handles, or a range of tokens. The kernel's `SlotCount` and `GetSlot`, for which every element of a list is a slot of its own, are computed from it.
 - There is no node factory, `With*` or rewriter API, and no incremental reparse: these are v1 non-goals of the user's scope decision (U; see §1). Tokens are source-backed, and editing means editing text and reparsing. The editable tree is documented as a potential v2 ([`v2-editable-tree.md`](v2-editable-tree.md)).
 
 ### 1.7 Lists
@@ -326,8 +330,8 @@ public readonly struct SyntaxList<T> : IReadOnlyList<T> where T : SyntaxNode
     public int Count; public T this[int i]; public ReadOnlySpan<T> AsSpan(); public Enumerator GetEnumerator(); }
 
 public readonly struct SeparatedSyntaxList<T> : IReadOnlyList<T> where T : SyntaxNode
-{   private readonly T[] _nodes; private readonly int[] _separators;   // separators.Length == nodes.Length − 1
-    public SyntaxToken GetSeparator(int i);      // parent = _nodes[0].Parent
+{   private readonly SyntaxNode? _parent; private readonly T[] _nodes; private readonly int[] _separators;   // separators.Length == nodes.Length − 1
+    public int SeparatorCount; public SyntaxToken GetSeparator(int i);
     public ReadOnlySpan<T> AsSpan(); public SyntaxNodeOrTokenList GetWithSeparators(); }
 
 public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
@@ -344,14 +348,14 @@ public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
 [Union]                                         // System.Runtime.CompilerServices.UnionAttribute
 public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
 {
-    private readonly SyntaxNode? _node;         // the node, or the token's parent
-    private readonly int _token;                // TokenHandle.NodeMarker when this wraps a node
+    private readonly SyntaxNode? _node;         // the node, or null
+    private readonly SyntaxToken _token;        // the token, or default
 
-    public SyntaxNodeOrToken(SyntaxNode node)   { _node = node; _token = TokenHandle.NodeMarker; }   // case type 1
-    public SyntaxNodeOrToken(SyntaxToken token) { _node = token.Parent; _token = token.Handle; }      // case type 2 (internal handle)
+    public SyntaxNodeOrToken(SyntaxNode node)   { _node = node; _token = default; }   // case type 1
+    public SyntaxNodeOrToken(SyntaxToken token) { _node = null; _token = token; }     // case type 2
 
-    public bool HasValue => _node is not null;                         // `x is null` lowers to !HasValue
-    public object? Value => !HasValue ? null : IsNode ? _node : AsToken();   // union contract; boxes tokens
+    public bool HasValue => _node is not null || _token.Parent is not null;           // `x is null` lowers to !HasValue
+    public object? Value => _node is not null ? _node : _token.Parent is not null ? _token : null;   // union contract; boxes tokens
     public bool TryGetValue([MaybeNullWhen(false)] out SyntaxNode node);    // non-boxing path used by patterns
     public bool TryGetValue(out SyntaxToken token);                         // non-boxing path used by patterns
 
@@ -374,27 +378,29 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
 ### 1.9 Closed categories, missing nodes, bad statements, roots
 
 ```csharp
-[SyntaxCategory] public closed partial class RootSyntax : SyntaxNode;            // (no Missing node)
+[SyntaxCategory(GenerateMissingNode = false)] public closed partial class RootSyntax : SyntaxNode;
 [SyntaxCategory] public closed partial class StatementSyntax : SyntaxNode;
 [SyntaxCategory] public closed partial class ExpressionSyntax : SyntaxNode;
-[SyntaxCategory] public closed partial class TypeNameSyntax : SyntaxNode;
+[SyntaxCategory] public closed partial class QuerySyntax : SyntaxNode;            // simple, set operation, parentheses, VALUES, TABLE, with clauses
+[SyntaxCategory] public closed partial class SimpleTypeNameSyntax : SyntaxNode;   // TypeNameSyntax is a node around it, as in gram.y
 [SyntaxCategory] public closed partial class TableReferenceSyntax : SyntaxNode;
-// … TableElement, ColumnConstraint, TableConstraint, AlterTableAction, SelectQuery (simple/setop/parens/values/table),
-//   GroupingElement, WindowFrameBound, DefinitionArgument (def_arg), RoleSpec, PrivilegeTarget, ObjectReference,
-//   SequenceOption, GenericOption, PartitionBoundSpec, JsonTableColumn, XmlTableColumn, TransactionMode, …
+// and the categories of the smaller parts of a query (src/Pg.Syntax/Syntax/Nodes)
+// with later milestones: TableElement, ColumnConstraint, TableConstraint, AlterTableAction, DefinitionArgument (def_arg),
+//   RoleSpec, PrivilegeTarget, ObjectReference, SequenceOption, GenericOption, PartitionBoundSpec, TransactionMode, …
 ```
 
 - **`SyntaxNode` itself is `closed`** [design] (P, decision log: closed category bases).
   - This blocks external derivation, the same effect as Roslyn's internal constructor.
   - It also lets internal helpers switch exhaustively.
-  - An example is the port of `exprLocation` (`PgLocation`, an iterative loop, §3.8). The compiler then forces every expression type to be handled.
+  - An example is the port of `exprLocation` (`PgLocation`, an iterative loop, §3.8; not built yet). The compiler then forces every expression type to be handled.
   - Closed-category membership is frozen within a major (versioning policy, §1.11).
   - **Open** (plan; settled at the M2 API review, not here): the PL design's `ExtensionSyntaxNode` seam versus separate embedded trees. A closed `SyntaxNode` cannot gain the seam within 19.x, so either v1 reserves the member or v2 commits to separate trees.
 - **`Missing{Category}Syntax` is generated for each category** (opt-out per category).
-  - It holds one missing `Placeholder` token whose kind is the expected token if exactly one was expected, else `IdentifierToken`.
+  - It holds one missing `Placeholder` token. Its kind is `IdentifierToken`. (First design: the expected kind if exactly one was expected.)
   - Every exhaustive switch over a category must therefore handle "missing" explicitly.
   - This replaces Roslyn's `IdentifierName(missing)` convention, which does not fit statements, table elements or ALTER actions.
-- **`BadStatementSyntax : StatementSyntax`** has `SyntaxTokenList Tokens` (≥ 1 real token). It represents junk at statement start, up to the resync point.
+- **`BadStatementSyntax : StatementSyntax`** has `SyntaxTokenList Tokens` (≥ 1 real token). It represents junk at statement start, up to the end of the statement (§4.6).
+- **`UnmodeledStatementSyntax : StatementSyntax`** has the tokens of a statement whose nodes come with a later milestone. It is temporary: it goes away with M8.
 - **Roots** (closed `RootSyntax`):
 
 ```csharp
@@ -403,11 +409,11 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
     public partial SyntaxToken EndOfFileToken { get; } }
 [SyntaxNode] public sealed partial class RawStatementSyntax : SyntaxNode          // ↔ PG RawStmt; ≥ 1 of the two present
 {   public partial StatementSyntax? Statement { get; }     // null = empty statement (";;")
-    public partial SyntaxToken? SemicolonToken { get; } }  // null = last statement without ';'
+    public partial SyntaxToken? SemicolonToken { get; } }  // null = last statement without ';', or a ';' that is missing (§4.6)
 [SyntaxNode] public sealed partial class TypeNameRootSyntax : RootSyntax          // RAW_PARSE_TYPE_NAME
 {   public partial TypeNameSyntax TypeName { get; } public partial SyntaxToken EndOfFileToken { get; } }
 [SyntaxNode] public sealed partial class PlpgsqlExpressionRootSyntax : RootSyntax // RAW_PARSE_PLPGSQL_EXPR
-{   public partial PlpgsqlExpressionSyntax Expression { get; } public partial SyntaxToken EndOfFileToken { get; } }
+{   public partial PlpgsqlExpressionSyntax? Expression { get; } public partial SyntaxToken EndOfFileToken { get; } }   // null: PostgreSQL accepts an empty text here
 [SyntaxNode] public sealed partial class PlpgsqlAssignmentRootSyntax : RootSyntax // RAW_PARSE_PLPGSQL_ASSIGN1..3
 {   public partial PlpgsqlAssignmentSyntax Assignment { get; } public partial SyntaxToken EndOfFileToken { get; } }
 ```
@@ -416,14 +422,14 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
 - `SELECT 1;;` becomes `[Raw(Select, ;), Raw(null, ;)]`.
 - The trailing empty `toplevel_stmt` after the last `;` is implicit.
 
-The **psql-script root** (plan: Roots and Script API) is the fifth root. It holds a script's statements and its `PsqlMetaCommandSyntax` nodes (raw arguments, full fidelity) plus EOF. Its exact shape, including how a segment that psql transforms before sending (§8, `Pg.Syntax.Scripting`) is attached, is specified with the Script API in M9. Full meta-command parsing comes in M11, as a separate model over these nodes, because no new node types may ship within a major (§1.11).
+The **psql-script root** (plan: Roots and Script API; not built yet) is the fifth root. It holds a script's statements and its `PsqlMetaCommandSyntax` nodes (raw arguments, full fidelity) plus EOF. Its exact shape, including how a segment that psql transforms before sending (§8, `Pg.Syntax.Scripting`) is attached, is specified with the Script API in M9. Full meta-command parsing comes in M11, as a separate model over these nodes, because no new node types may ship within a major (§1.11).
 
 ### 1.10 Positions
 
 - All positions and spans are absolute UTF-16 offsets into `Text`; UTF-16 is the native position encoding (§1.11). A diagnostic's `Location` is the exact span of the token or node it concerns.
 - The PostgreSQL position (`PostgresPosition`, PG's `errposition`) is Kind `Cursor` with position `1 + code points in Text[Span.Start .. offset)`, where `offset` is PostgreSQL's location. It is Kind `None` when PostgreSQL reports no position; no-position is a first-class value, not 0 (R). A lone surrogate counts as one code point.
-  - The lexer records `HasSurrogates` per tree. Without surrogates the value is simply `offset − Span.Start + 1`.
-  - Otherwise the positions of all kept diagnostics are computed at publication in one sweep over the text in offset order, O(n + d log d). The public conversions (`ToPostgresPosition`/`FromPostgresPosition`) use a lazily built per-4K-block surrogate prefix count: O(1) per call after an O(n) build. Nothing rescans from `Span.Start` per diagnostic.
+  - The lexer records whether the text has surrogates. Without surrogates the value is simply `offset − Span.Start + 1`.
+  - Otherwise a per-4K-block count of the surrogate pairs, built on first use, gives each position: O(1) per call after an O(n) build (`LexedText.CursorPosition`). Nothing rescans from `Span.Start` per diagnostic. The public conversions (`ToPostgresPosition`/`FromPostgresPosition`), which are not built yet, use the same counts.
 - EOF is located at the end of the visible text (`Span.End`, or the first U+0000), matching flex's `<<EOF>>` with `SET_YYLLOC`, which runs after trailing whitespace and comments.
 - **Out-of-domain input** that PostgreSQL can never receive is handled as defined behaviour and is not oracle-tested. Its library diagnostics are marked `IsPostgresCompatible = false` (plan: Lexer, Input domain; [lexer.md](lexer.md) §1.3–§1.4):
   - **U+0000**: the PostgreSQL-visible text ends at the first U+0000 (C-string semantics). EOF is placed there, the rest of the input becomes `NulTailTrivia` (EOF's trailing trivia, §1.5), and one library warning is added. Accept/reject equals raw_parser's on the visible prefix.
@@ -464,15 +470,15 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    Two places need quotes for words that their category accepts, because the words begin something else there: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, and `operator` as the name of a function called at the beginning of an expression.
 
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns convert to UTF-8 and UTF-32 per line (LSP `positionEncoding`), and a column inside a surrogate pair clamps to the pair's start. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
-4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test enforces this in parser and check code. Public recursive walkers guard their depth and continue on a large stack (§5.4).
-5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
+4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
+5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R; not built yet). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
    - `Exact`: every token and trivia item has the same kind and text.
    - `Semantic`: whitespace and comments are ignored. Keywords compare by kind, so keyword case is ignored; identifiers compare by `ValueText` (`"foo"` ≡ `foo`, `"Foo"` ≢ `foo`); ICONST compares by value (`1_000` ≡ `0x3E8`); strings compare by decoded value (`'a'` ≡ `$$a$$` ≡ `E'a'` ≡ `U&'\0061'`); FCONST and operators compare by text, because PostgreSQL keeps FCONST text (`1.50` ≢ `1.5`).
    - The comparison is iterative.
 6. **The diagnostic ordering representation is internal** (P; the ordering keys themselves are R). The public API exposes only positions, spans and the order of `Diagnostics` (§4.2).
 7. **Versioning policy** (P/R).
    - The package major is tied to the PostgreSQL major (19.x). "v1" and "v2" name tree generations, not package versions.
-   - Membership of a closed category is frozen within a major; the generator checks it against the shipped kind manifest (§2.3). New node types arrive only with a new major, because exhaustive switches in consumer code break otherwise.
+   - Membership of a closed category is frozen within a major; the generator shall check it against the shipped kind manifest (§2.3). New node types arrive only with a new major, because exhaustive switches in consumer code break otherwise.
    - Within a major, fixes and back-patched syntax add optional slots, tokens or alternatives inside existing node types, never subtypes. Option-list elements (DefElem-style alternatives) are therefore modelled generically, as keyword tokens plus an optional value.
    - Each release records the REL_19_STABLE commit it matches.
 
@@ -502,7 +508,7 @@ public sealed partial class BetweenExpressionSyntax : ExpressionSyntax
 
 **Rules**, each enforced by a generator diagnostic (`PGSG001–PGSG010`, plus the manifest rules of §2.3, which are `PGSG020–PGSG029`). Assigned so far (M0 step 4): PGSG001 node not `sealed partial`, PGSG002 category not `closed partial`, PGSG003 unsupported slot type, PGSG004 no node base configured, PGSG020 manifest missing, PGSG021 invalid manifest line, PGSG022 kind without a manifest entry, PGSG023 shipped kind removed or renumbered.
 - The type is a `sealed partial class` deriving from `SyntaxNode` through categories.
-- Exactly one part carries `[SyntaxNode(params string[] kinds)]`. Several kinds means a multi-kind node, which receives the kind as a constructor argument.
+- Exactly one part carries `[SyntaxNode]`. A node has one kind: its class name without `Syntax`. (The first design also had nodes of several kinds. No node needed that.)
 - **Slots** are the `partial` property declarations in that part, in **declaration order** (= child order). Allowed slot types:
   - `SyntaxToken`, `SyntaxToken?`
   - `T` or `T?` where `T : SyntaxNode`
@@ -516,7 +522,7 @@ public sealed partial class BetweenExpressionSyntax : ExpressionSyntax
   - Otherwise they are inferred when the property name equals a `SyntaxKind` name (`NotKeyword`, `OpenParenToken`).
   - Strings are used because attribute arguments must not reference generated symbols: the generator cannot see its own output, and `SyntaxKind.X` would bind as an error constant.
   - A slot that is named like a kind of token holds only that kind: `RowKeyword` is ROW wherever it stands (P). A slot for one of several words is named after them (`RowOrRowsKeyword`) or after its role (`QuantifierKeyword`). `OperatorToken` is the one exception: it is the operator, whatever token that is. A test checks the declarations (`NodeDeclarationTests`), and that the keywords which a slot's summary names are those of its kinds.
-- **Name slots** (P; plan: API shape decisions): a `SyntaxToken` slot (or `SyntaxTokenList`) that holds a name carries `[NameSlot(NameCategory.X)]`, where `X` is ColId, TypeFunctionName, NonReservedWord, ColLabel, BareColLabel or RoleSpec (§1.11). `NameCategory` is a hand-written enum, so the argument may name it. The parser eats such a slot with the matching predicate (§3.3), and the token's `Kind` is `IdentifierToken`. Where the category depends on the parts next to the name (§1.11), the attribute has that of the usual case, and `NameSlots` computes it. `NameSlotTests` compares the categories with the parser: all 499 keywords in every place for a name.
+- **Name slots** (P; plan: API shape decisions): a `SyntaxToken` slot that holds a name carries `[NameSlot("X")]`, where `X` is ColId, TypeFunctionName, NonReservedWord, ColLabel, BareColLabel or RoleSpec (§1.11). `NameCategory` is a hand-written enum; the attribute takes the member's name as a string, as `[TokenKinds]` does, because the generator adds the same attribute to every language. The parser eats such a slot with the matching predicate (§3.3), and the token's `Kind` is `IdentifierToken`. Where the category depends on the parts next to the name (§1.11), the attribute has that of the usual case, and `NameSlots` computes it. `NameSlotTests` compares the categories with the parser: all 499 keywords in every place for a name.
 - Attributes are `internal` and `[Conditional("PGSYNTAX_CODEGEN")]`. They are visible to `ForAttributeWithMetadataName`, but no metadata is emitted. The generator adds their declarations to every compilation that uses it (`RegisterPostInitializationOutput`), so each language's assembly gets them without declaring them (P, M0 step 3).
 - Each `[SyntaxCategory(GenerateMissingNode = true)]` on a `closed partial class` produces:
   - the category's `private protected` constructor;
@@ -534,32 +540,33 @@ partial class BetweenExpressionSyntax
         int symmetryKeyword, ExpressionSyntax lowerBound, int andKeyword, ExpressionSyntax upperBound)
         : base(tree, SyntaxKind.BetweenExpression,
                first: expression.FirstHandle,            // first slot required ⇒ direct; else a ?: chain to the first required slot
-               last: upperBound.LastHandle,
-               flags: Flags.Of(expression) | Flags.OfToken(notKeyword) | Flags.OfToken(betweenKeyword) | …)
+               last: upperBound.LastHandle)
     {
-        Validate.Token(tree, betweenKeyword, SyntaxKind.BetweenKeyword);                    // [Conditional("DEBUG")]
-        Validate.OptionalToken(tree, symmetryKeyword, SyntaxKind.AsymmetricKeyword, SyntaxKind.SymmetricKeyword);
-        _expression = Adopt(expression);  _notKeyword = AdoptToken(notKeyword);  …        // Adopt sets child._parent = this;
-        _upperBound = Adopt(upperBound);                                                  // AdoptToken records missing parents
+        _expression = Adopt(expression);                                                  // sets child._parent, collects the flags
+        CheckToken(notKeyword, optional: true, SyntaxKind.NotKeyword);                    // [Conditional("DEBUG")]
+        _notKeyword = AdoptToken(notKeyword);                                             // records the parent of a missing token
+        // … the other slots, in order
+        _upperBound = Adopt(upperBound);
     }
 
     public partial ExpressionSyntax Expression => _expression;
-    public partial SyntaxToken? NotKeyword => _notKeyword == TokenHandle.None ? null : new SyntaxToken(this, _notKeyword);
-    public partial SyntaxToken BetweenKeyword => new(this, _betweenKeyword);
+    public partial SyntaxToken? NotKeyword => OptionalToken(_notKeyword);
+    public partial SyntaxToken BetweenKeyword => Token(_betweenKeyword);
     // …
-    internal override int SlotCount => 7;
-    internal override Slot GetSlot(int i) => i switch
-    { 0 => Slot.Node(_expression), 1 => Slot.Token(_notKeyword), 2 => Slot.Token(_betweenKeyword),
-      3 => Slot.Token(_symmetryKeyword), 4 => Slot.Node(_lowerBound), 5 => Slot.Token(_andKeyword),
-      6 => Slot.Node(_upperBound), _ => default };
-    public override void Accept(SqlSyntaxVisitor v) { ArgumentNullException.ThrowIfNull(v); v.VisitBetweenExpression(this); }
-    public override TResult Accept<TResult>(SqlSyntaxVisitor<TResult> v) { ArgumentNullException.ThrowIfNull(v); return v.VisitBetweenExpression(this); }
+    internal override int DeclaredSlotCount => 7;
+    internal override Slot GetDeclaredSlot(int index) => index switch
+    { 0 => new(_expression), 1 => new(_notKeyword), 2 => new(_betweenKeyword), 3 => new(_symmetryKeyword),
+      4 => new(_lowerBound), 5 => new(_andKeyword), 6 => new(_upperBound), _ => default };
+    public override void Accept(SqlSyntaxVisitor visitor) { ArgumentNullException.ThrowIfNull(visitor); visitor.VisitBetweenExpression(this); }
+    public override TResult? Accept<TResult>(SqlSyntaxVisitor<TResult> visitor) where TResult : default { … return visitor.VisitBetweenExpression(this); }
 }
 ```
 
+A node with name slots also overrides `GetNameCategory(int index)` (internal).
+
 Generated code for lists:
-- `T[] _x` (+ `int[] _xSeparators`) fields.
-- A constructor loop that adopts the elements.
+- `T[] _x` (+ `int[] _xSeparators`) fields; a `TokenRange` for a list of tokens.
+- `AdoptList` and `AdoptTokens`, which adopt the elements and separators in a loop.
 - `first`/`last` computed as `x.Length > 0 ? x[0].FirstHandle : <next>`.
 
 ### 2.3 Aggregated outputs
@@ -568,19 +575,19 @@ Generated code for lists:
    - Ranges: `None = 0`; token and trivia kinds 1–999; keyword kinds 1000–2999, explicit and independent of kwlist order; node kinds 3000+.
    - Format (M0 step 4): the file is `{KindEnum}s.manifest`, one kind per line as `<number> <Name> [description]`, with `#` comments. The description becomes the enum member's documentation. A name ending in `Token` or `Trivia` must be in 1–999, one ending in `Keyword` in 1000–2999, any other name is a node kind. A keyword's kind is the PascalCase of its text plus `Keyword` (`current_date` gives `CurrentDateKeyword`).
    - Generator errors: a declared node, token or keyword kind without a manifest entry; a renumbered or reused value; a removed entry (deleted kinds stay as `[Obsolete]`).
-   - `SyntaxKinds.Shipped.txt` records the kinds of the last release. The generator checks closed-category membership against it, so a new subtype of a shipped closed category within a major is an error (versioning policy, §1.11).
+   - `SyntaxKinds.Shipped.txt` records the kinds of the last release; it is empty until the first one. The generator reports a shipped kind that was removed or renumbered. It shall also check closed-category membership against the file, so that a new subtype of a shipped closed category within a major is an error (versioning policy, §1.11); that is not built yet.
    - The keyword entries are checked by a test against the **vendored REL_19 `kwlist.h`** (`vendor/postgresql/kwlist.h`, AdditionalFiles; a test asserts it is byte-identical to the file at `PG_COMMIT`).
-   - Internal `_LA` values above the public range are hand-written constants.
+   - The parser's `_LA` kinds are hand-written constants outside the manifest (§1.2).
 2. `SyntaxFacts`:
-   - `GetText(kind)`;
-   - `GetKeywordCategory(kind)` and `IsBareLabel(kind)` from kwlist;
-   - the allocation-free keyword lookup ([lexer.md](lexer.md) §9.8: lengths 2..17, any char ≥ U+0080 rejected before ASCII-only folding, as in `ScanKeywordLookup`);
-   - the category bitmask table used by the parser predicates (§3.3);
-   - `GetNodeType(kind)`;
-   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4); the aggregate only dispatches to it. `NameSlots` adjusts it where it depends on the parts next to the name.
-3. Visitors and walker (plan: the generator emits the visitors and the walker):
-   - `SqlSyntaxVisitor` (void) and `SqlSyntaxVisitor<TResult>`, with one `Visit{Node}` per concrete node and `DefaultVisit`.
-   - The generated `SqlSyntaxWalker`, which visits the children in slot order and guards its depth (§5.4). The walk over a node's slots is emitted in that node's own file, so the aggregate needs only node names (§2.4).
+   - `GetKindName(kind)`, `GetKeywordText(kind)` and `IsKeyword(kind)`;
+   - `GetKeywordCategory(kind)` and `IsBareLabelKeyword(kind)` from kwlist;
+   - not built yet: the text of a token whose kind has only one, and `GetNodeType(kind)`;
+   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4) and is internal so far; `NameSlots` adjusts it where it depends on the parts next to the name.
+
+   Two tables are written by hand over these facts: the allocation-free keyword lookup (`Lexing/KeywordTable.cs`; [lexer.md](lexer.md) §9.8: lengths 2..17, any char ≥ U+0080 rejected before ASCII-only folding, as in `ScanKeywordLookup`) and the table of the parser's name predicates (`ParserKinds`, §3.3).
+3. Visitors and walker:
+   - `SqlSyntaxVisitor` (void) and `SqlSyntaxVisitor<TResult>`, with one `Visit{Node}` per concrete node and `DefaultVisit`. They are generated.
+   - `SqlSyntaxWalker`, which visits the children in slot order and guards its depth (§5.4). It is written by hand (P; the plan has the generator emit it): its `DefaultVisit` goes through `ChildNodesAndTokens`, so it needs no code per node.
 
 ### 2.4 Incremental generator implementation notes
 
@@ -599,32 +606,34 @@ Generated code for lists:
         var manifest = ctx.AdditionalTextsProvider.Where(static f => f.Path.EndsWith("SyntaxKinds.manifest")
                                                                    || f.Path.EndsWith("SyntaxKinds.Shipped.txt"))
                         .Select(static (f, ct) => ManifestModel.Parse(f.Path, f.GetText(ct)!));
-        var heads = nodes.Select(static (n, _) => n.Head)      // (Name, Kinds, Base, IsCategory): equal after a slot edit
+        var heads = nodes.Select(static (n, _) => n.Head)      // (Namespace, Name): equal after a slot edit
                     .WithTrackingName("Heads");
         ctx.RegisterSourceOutput(nodes, Emit.Node);                 // {Name}.g.cs per node, with its slot metadata
         ctx.RegisterSourceOutput(categories, Emit.Category);        // ctor + Missing{Category}Syntax
         ctx.RegisterSourceOutput(heads.Collect().Combine(categories.Collect()).Combine(keywords.Collect())
-                                     .Combine(manifest.Collect()), Emit.Aggregates);   // SyntaxKind, facts, visitors, walker
+                                     .Combine(manifest.Collect()), Emit.Aggregates);   // SyntaxKind, facts, visitors
     }
 }
 ```
+
+This is a sketch. The generator also reads which language the assembly implements from `[assembly: SyntaxLanguage]`; without that attribute it does nothing.
 
 - **Project setup** (`src/Pg.Syntax.Generators`, a development-only package):
   - The generator targets `netstandard2.0`, with `IsRoslynComponent` and `EnforceExtendedAnalyzerRules`.
   - It references the oldest `Microsoft.CodeAnalysis.CSharp` with partial properties (plan: Solution layout), which is 4.12, also the minimum for `IPropertySymbol.IsPartialDefinition`.
   - That API predates C# 15 and has no `SyntaxKind.ClosedKeyword`, so the generator detects the `closed` modifier by its token text.
   - Polyfills: `IsExternalInit` and a hash combiner. netstandard2.0 has no `System.Index`, so the generator's own code uses no list patterns or `^` indices.
-- **Models are equatable records** of strings and `EquatableArray<T>`. Examples: `NodeModel(Namespace, Name, BaseName, Kinds, Slots, Diagnostics)` and `SlotModel(Name, Shape, ElementType, Optional, TokenKinds, NameCategory)`.
+- **Models are equatable records** of strings and `EquatableArray<T>`. Examples: `NodeModel(Namespace, Name, Slots, Diagnostics)` and `SlotModel(Name, Accessibility, Shape, Type, Optional, ElementType, TokenKinds, NameCategory)`.
   - No `ISymbol`, `SyntaxNode` or `Location` is stored.
   - Diagnostics carry an equatable `LocationInfo` (path, TextSpan, LinePositionSpan) that is converted at output time.
-  - **The aggregates see only the narrow projection** `NodeModel.Head = (Name, Kinds, Base, IsCategory)`, so editing a slot regenerates only that node's file, not `SyntaxKind`, the facts or the visitors. Per-slot metadata (`NameCategory`) is emitted in the node's own file.
+  - **The aggregates see only the narrow projection** `NodeModel.Head = (Namespace, Name)`, so editing a slot regenerates only that node's file, not `SyntaxKind`, the facts or the visitors. Per-slot metadata (`NameCategory`) is emitted in the node's own file.
 - Slot order comes from the attributed `ClassDeclarationSyntax` member order.
 - **Optionality comes from `IPropertySymbol.NullableAnnotation`** (`Annotated`) for node slots and from `Nullable<T>` for `SyntaxToken?`. `ToDisplayString(FullyQualifiedFormat)` drops nullable reference annotations (the format sets only `EscapeKeywordIdentifiers` and `UseSpecialTypes`), so type texts use `FullyQualifiedFormat` plus `IncludeNullableReferenceTypeModifier`.
 - Output is emitted with an indented `StringBuilder`, never with `SyntaxFactory`. Output is deterministic: aggregates are sorted by name.
 - **Tests**:
-  - snapshot tests (Verify.SourceGenerators), including a node with an optional node slot (`T?`) and one with a name slot;
+  - snapshot tests (Verify.SourceGenerators), including a node with an optional node slot (`T?`) and one with a name slot (not built yet; so far direct assertions on the generated text);
   - an incrementality test: run twice with `trackIncrementalGeneratorSteps: true`, edit one slot of one node, and assert that the other nodes' steps and the aggregate step are `Cached`/`Unchanged`;
-  - manifest tests: a missing entry, a renumbered or reused value, a removed entry, and a new subtype of a shipped closed category each produce their generator error; the keyword entries match `vendor/postgresql/kwlist.h`;
+  - manifest tests: a missing entry, a renumbered or reused value, a removed entry, and a new subtype of a shipped closed category (not built yet) each produce their generator error; the keyword entries match `vendor/postgresql/kwlist.h`;
   - a compile test of the generated code with `TreatWarningsAsErrors`.
 
 ---
@@ -634,50 +643,53 @@ Generated code for lists:
 ### 3.1 State
 
 ```csharp
-internal sealed partial class Parser
+internal sealed partial class Parser                           // the main fields
 {
     SyntaxTree _tree; TokenData[] _tokens; int _pos, _limit;   // _limit = EOF index, or "virtual EOF" (§5.2)
+    int _last;                                                 // the token shifted last, for Trigger.LastShifted (§3.8)
     SyntaxKind _cur;                                           // parser kind at _pos (EOF if _pos >= _limit)
-    ValueStack<SyntaxNode> _nodeStack; ValueStack<int> _handleStack;   // list building (§3.6)
-    ValueStack<int> _skipLog; List<MissingToken>? _missing; DiagnosticBag _diags;
-    int _lr = 1, _maxLr = 10_000;                              // bison stack emulation (§3.7)
-    int _depth, _maxDepth;                                     // RD recursion depth and its hard cap (§5.1)
-    TerminatorCounters _terms;                                 // per-kind active counts (ushort[]), O(1) membership (§4.5)
-    int _lastErrorPos = -1; bool _suppressAll; RetryReason _retry;
+    SyntaxNode[] _nodes; int[] _separators;                    // list building (§3.6)
+    List<ParseDiagnostic>? _errors, _warnings;                 // in the order of detection (§4.2)
+    int _lr = 1;                                               // bison stack emulation (§3.7)
+    int _depth; bool _stackLow;                                // RD recursion depth, and that the stack ran low (§5.1)
+    bool _stopped; ParseErrorCode _stopReason;                 // every token is the end of the input now (§5.2)
+    bool _recovering; int _knownError; Stack<int> _groups;     // the second parse of a statement (§4.3 to §4.7)
 }
 ```
 
-- Parsers are rented from a `[ThreadStatic]` single-slot cache. It keeps warm buffers, and the caps (e.g. 64K entries) prevent unbounded retention.
+- The missing tokens belong to the tree (§1.3). There are no terminator counters: §4.5 says what does their work.
+- Every parse makes a parser object of its own. The first design rented parsers from a `[ThreadStatic]` single-slot cache with warm buffers. That is a tuning step and not built yet. If it comes:
   - A parser goes back to the cache only after a normal completion; one that saw an exception is dropped.
   - Returning it clears every node reference its stacks still hold (§3.6), so the cache never keeps a tree alive.
 - All tokens are pre-lexed. So, unlike Roslyn, there is no sliding token window.
 
 ### 3.2 Cursor: Current, Peek, EatToken, TryEat
 
-The cursor follows the plan's list (Current, Peek, EatToken, EatToken(kind), TryEat). `EatToken(kind)` is what the design called `Expect`.
+The cursor has the operations of the plan's list (Current, Peek, EatToken, EatToken(kind), TryEat). `EatToken(kind)` is called `Expect` in the code.
 
 ```csharp
-internal SyntaxKind Current => _cur;
-internal SyntaxKind Peek(int n);                               // parser kind n parser tokens ahead (UESCAPE-clause tokens skipped), EOF beyond _limit
-[MethodImpl(MethodImplOptions.AggressiveInlining)]
-internal int EatToken() { int h = TokenHandle.FromRaw(_pos); Advance(); LrPush(); return h; }   // handle of the eaten token
-internal int EatToken(SyntaxKind k) => _cur == k ? EatToken() : EatTokenSlow(k);                // missing token + diagnostic
-[MethodImpl(MethodImplOptions.NoInlining)]
-int EatTokenSlow(SyntaxKind k) { ReportSyntaxErrorAtCurrent(expected: k); LrPush(); return CreateMissing(k); }
-internal int EatOptional(SyntaxKind k) => _cur == k ? EatToken() : TokenHandle.None;
-internal bool TryEat(SyntaxKind k, out int handle);
-internal int EatColId();  internal int EatColLabel();  internal int EatBareColLabel(); …   // name slots: set AsName on a keyword
-internal int EatTokenAsKind(SyntaxKind k);                     // Roslyn-style: skip the wrong token, return missing k
+SyntaxKind _cur;                                   // Current
+SyntaxKind Peek(); SyntaxKind PeekSecond();        // parser kind one and two parser tokens ahead (UESCAPE-clause tokens skipped), EOF beyond _limit
+int EatToken();                                    // shifts the current token, also on bison's stack (§3.7); returns its index
+int Eat();                                         // the same; returns its handle
+int EatName();                                     // the same for a name: sets AsName
+int EatOptional(SyntaxKind kind);                  // its handle, or TokenHandle.None
+bool TryEat(SyntaxKind kind);
+int Expect(SyntaxKind kind);                       // its handle, or a syntax error and a missing token
+int ExpectOneOf(params ReadOnlySpan<SyntaxKind> kinds);
+int ExpectColId(); int ExpectColLabel();           // name slots
 ```
 
 - Handles are plain `int`. `SyntaxToken` structs exist only on the public API side.
-- `Advance()` skips tokens flagged `UescapeClause` (§1.2), so the U& token and its clause are one parser token.
-- The name-eating methods test the name predicates of §3.3 on the filtered kind, so `_LA` tokens are never names (plan). When they eat a keyword, they set its `AsName` bit (contextual-keyword model, §1.11).
-- Error and recovery paths are `NoInlining` methods, which keeps the hot methods small.
+- `EatToken` skips tokens flagged `UescapeClause` (§1.2), so the U& token and its clause are one parser token.
+- A name is only eaten after a name predicate of §3.3 has accepted the filtered kind, so `_LA` tokens are never names (plan). `EatName` sets the token's `AsName` bit (contextual-keyword model, §1.11).
+- A missing token is not counted on bison's stack.
+- While recovering, `Expect` can skip a few tokens to one of the expected kind (§4.3).
+- Error paths are `NoInlining` methods, which keeps the hot methods small.
 
 ### 3.3 Keyword-category predicates
 
-The generated table `ushort s_tokenClass[]` is indexed by `(int)kind`, including the internal `_LA` kinds, which are never in any category, so name predicates, which test the filtered kind, never accept an `_LA` token (plan). Each predicate is a single AND:
+`ParserKinds` has a table with one byte per kind, which is filled once from the keyword facts. The `_LA` kinds are in no category, so name predicates, which test the filtered kind, never accept an `_LA` token (plan). Each predicate is a single AND:
 
 | Predicate | gram.y |
 |---|---|
@@ -687,56 +699,59 @@ The generated table `ushort s_tokenClass[]` is indexed by `(int)kind`, including
 | `IsColLabel` | `IDENT \| all four categories` |
 | `IsBareColLabel` | `IDENT \| bare_label_keyword` |
 
-`IDENT` includes UIDENT (`U&"…"`, with or without a UESCAPE clause). These predicates are the parser side of `NameCategory` (§1.11); RoleSpec is NonReservedWord plus the `CURRENT_ROLE`, `CURRENT_USER` and `SESSION_USER` keywords, with the `public`/`none` handling in its action. The FIRST sets used by dispatch (`IsAExprStart`, `IsSelectStart`, `IsStatementStart`, …) are hand-written `KindSet` constants. A **test compares each one with the FIRST sets that GrammarTools computes from gram.y**.
+`IDENT` includes UIDENT (`U&"…"`, with or without a UESCAPE clause). These predicates are the parser side of `NameCategory` (§1.11); RoleSpec is NonReservedWord plus the `CURRENT_ROLE`, `CURRENT_USER` and `SESSION_USER` keywords, with the `public`/`none` handling in its action. The FIRST sets used by dispatch (`IsAExprStart`, `IsBExprStart`, `IsCExprStart`, `OtherStatementStarts`) are hand-written, over `KindSet` constants. A **test compares each one with the FIRST sets that GrammarTools computes from gram.y** (`ParserFirstSetTests`).
 
 ### 3.4 Lookahead and linear time
 
 - **Lookahead uses `Current`, `Peek(n)` and FIRST sets, within Bison's read horizon** (plan: grammar-spec lessons). No decision may depend on a token Bison has not read when it makes the same decision. Peeking further is harmless for diagnostics, since lexing is eager and raises are keyed by RaiseIndex (§4.2), but it must not decide anything.
   - Keyword versus name is decided on `Current` plus `Peek(1)`. Contexts that share a merged LALR state share the decision; for example SET is never an alias after UPDATE, DELETE FROM or MERGE INTO (plan: Parser).
   - **Shared prefixes are parsed once and then branched on** (plan): `func_name '(' func_arg_list … ')'` is parsed once, and only the token after `)` (`Sconst` or not) separates a typed literal from a function call. Jumping over a bracket group to decide in advance is not used.
-- **Parentheses are parsed in a single pass** with `ParseParen(allow ⊆ {Select, Expr, Row, List, Join})` (plan): a select absorbs as many parentheses as it can, and the decision is made at the first token that is not `(` and after each inner `)`. There is no scan-ahead and no decision that looks *into* nested groups, so no decision recurses over the bracket structure, whose depth YYMAXDEPTH does not bound. `insertSelectOptions` looks through parenthesized selects and keeps PostgreSQL's check order.
-- Bracket partners in `Aux` serve recovery (`SkipUntil`, the resync rule), not grammar decisions; the same filter pass records the bracket depth for the large-stack preselection.
+- **Parentheses are parsed in a single pass** with `ParseParen(allow ⊆ {Select, Expr, Row, List, Join})` (plan): a select absorbs as many parentheses as it can, and the decision is made at the first token that is not `(` and after each inner `)`. There is no scan-ahead and no decision that looks *into* nested groups, so no decision recurses over the bracket structure, whose depth YYMAXDEPTH does not bound. `insertSelectOptions` looks through parenthesized selects and keeps PostgreSQL's check order. In the code this is two procedures, `ParseParen` in expressions and `ParseFromParen` in FROM ("M2 spike findings").
+- Bracket partners in `Aux` serve recovery (what a pair of parentheses holds, §4.5, and where a statement ends, §4.6), not grammar decisions; the same filter pass records the bracket depth for the large-stack preselection (§5.1).
 - Expressions use precedence climbing that reproduces Bison's resolution; `b_expr` is a restricted mode (plan: Parser, Expressions; procedures in `docs/grammar-spec`).
-- Left-recursive gram.y lists become loops. Right-recursive rules become recursion; GrammarTools enumerates the right-recursive cycles. RD never recurses without consuming a token, and every loop is guarded by `IsMakingProgress(ref last)`, as in Roslyn.
-- The validator checks the lookahead budget: each `Peek` distance stays within what its decision procedure declares (§1.1 invariant 7).
+- Left-recursive gram.y lists become loops. Right-recursive rules become recursion; GrammarTools enumerates the right-recursive cycles. RD never recurses without consuming a token. Every step of a loop shifts a token, skips one, or inserts a missing comma, which happens at most once per token (§4.4); there is no separate guard like Roslyn's `IsMakingProgress`.
+- The validator shall check the lookahead budget: each `Peek` distance stays within what its decision procedure declares (§1.1 invariant 7; not built yet).
 
 ### 3.5 No reset points
 
-There is **no `ResetPoint` in grammar code** (plan): the parser never speculates or backtracks, because shared prefixes are parsed once and then branched on (§3.4). Consequences:
-- The `Skipped` and `AsName` bits, the skip log, the missing-token table and the diagnostics only grow during a parse; nothing is ever undone.
-- Every node is adopted exactly once, by its final parent, so parent wiring in the generated constructor is final. The validator still checks parent consistency on every test tree.
-- The only restart is the large-stack retry, which starts again from a pristine token table (§5.1).
+There is **no `ResetPoint` in grammar code** (plan): no procedure speculates or backtracks, because shared prefixes are parsed once and then branched on (§3.4). The parser starts again in two cases, and neither is a decision of a procedure:
+- **The second parse of a statement with an error** (§4.3). `Rewind` goes back to the beginning of the statement. It clears the `Skipped` and `AsName` bits of its tokens, removes its missing tokens, and restores the list stacks (§3.6) and the height of bison's stack. The errors found so far stay.
+- **The large-stack retry** (§5.1), which parses the whole text again from a pristine token table.
+
+Within one parse the bits, the missing tokens and the diagnostics only grow. One exception: the nodes of the parts of a statement without nodes of its own are dropped, and their missing tokens and the bits of their tokens with them (`Unmodeled`, `ForgetNames`).
+
+Every node of the tree is adopted exactly once, by its final parent, so parent wiring in the generated constructor is final. The one exception is `f(1) 'x'`, where arguments move into a type's modifiers ("M2 tree findings"). The nodes of a first parse are dropped as a whole. The validator still checks parent consistency on every test tree.
 
 ### 3.6 Pooled builders
 
-- Lists are built on two shared **value stacks with marks**: `SyntaxNode[]` for elements and `int[]` for separator and token handles.
+- Lists are built on two shared **stacks with marks**: `SyntaxNode[]` for elements and `int[]` for separators.
 - Recursive descent completes inner lists before outer ones (LIFO), so nested lists simply push above their parent's elements.
 
 ```csharp
-int nm = _nodeStack.Count, hm = _handleStack.Count;
-do { _nodeStack.Push(ParseTargetEl()); if (_cur != SyntaxKind.CommaToken) break; _handleStack.Push(EatToken()); }
-while (IsMakingProgress(ref last));
-var targets = new SeparatedSyntaxList<TargetSyntax>(_nodeStack.PopToArray<TargetSyntax>(nm), _handleStack.PopToArray(hm));
+NodeListMark nodes = BeginNodes();
+Add(ParseTargetEl());
+while (EatComma(Element.Target)) { Add(ParseTargetEl()); }     // EatComma adds the separator; while recovering it can be a missing one (§4.4)
+Separated<TargetElementSyntax> targets = TakeSeparated<TargetElementSyntax>(nodes);
 ```
 
-- `PopToArray<T>` allocates an exact `T[]`, copying with a cast; a static empty array is returned when the list is empty.
-- `PopToArray` and every other truncation null out the dropped `SyntaxNode` slots, so the pooled stacks (and the cached parser, §3.1) never keep nodes alive.
-- A debug mark stack asserts the LIFO discipline.
+- `TakeNodes<T>` and `TakeSeparated<T>` allocate an exact `T[]`, copying with a cast; a static empty array is returned when the list is empty.
+- The stacks live as long as the parser object, that is for one parse, so what is left in them keeps no tree alive. A cached parser (§3.1) would have to clear them.
+- Debug assertions check that a list with separators is taken with them, and that there is one separator less than elements.
 - Diagnostics and missing lists are created lazily, because they are rare.
 
 ### 3.7 LR-depth accounting (YYMAXDEPTH emulation) [bison]
 
-The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth accounting"). **It is re-based at every top-level statement**: 1 for the first statement (state 0), 3 for every later one (`[0, stmtmulti, ';']`), and +1 in non-default modes for the shifted `MODE_*` token. The re-base also restores `_maxLr`, so a statement that ended in errors never shifts the count of the next one.
+The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth accounting"). **It is re-based at every top-level statement**: 1 for the first statement (state 0), 3 for every later one (`[0, stmtmulti, ';']`), and +1 in non-default modes for the shifted `MODE_*` token. A statement that ended in errors never shifts the count of the next one.
 
 ```csharp
-[MethodImpl(AggressiveInlining)] void LrPush()          { if (++_lr >= _maxLr) OnLrOverflow(Trigger.LastShifted); }   // the shifted token
-[MethodImpl(AggressiveInlining)] int  LrMark()          => _lr;
-[MethodImpl(AggressiveInlining)] void LrReduce(int m, Trigger t = Trigger.Lookahead)                                // goto push
-                                                         { _lr = m + 1; if (_lr >= _maxLr) OnLrOverflow(t); }
+void LrShift(int token);                                   // ++_lr; at YYMAXDEPTH "memory exhausted" at the shifted token
+int  LrMark() => _lr;
+void LrReduce(int mark, Trigger trigger = Trigger.Lookahead)   // goto push: _lr = mark + 1
+{ /* only an empty rule raises the height; at YYMAXDEPTH "memory exhausted" at the token the trigger names */ }
 ```
 
-**Discipline**: `LrPush`/`LrMark`/`LrReduce` run at every recursive construct (plan), and inside them at every gram.y nonterminal boundary that the RD code implements, wrapped in `m = LrMark() … LrReduce(m)`. This applies whether the nonterminal is its own method or is inlined, and it keeps each production's contribution exact, because any production can be the innermost one at the limit.
-- Tokens push +1 through `EatToken`/`EatToken(kind)`.
+**Discipline**: `LrShift`/`LrMark`/`LrReduce` run at every recursive construct (plan), and inside them at every gram.y nonterminal boundary that the RD code implements, wrapped in `m = LrMark() … LrReduce(m)`. This applies whether the nonterminal is its own method or is inlined, and it keeps each production's contribution exact, because any production can be the innermost one at the limit.
+- Tokens push +1 through `EatToken`, which every other eating method calls.
 - An ε-nonterminal still costs +1. For example `opt_all_clause` gives `LrReduce(m)` with nothing consumed. `func_expr: func_application within_group_clause filter_clause null_treatment over_clause` pushes four such symbols after `func_application`, whether or not the clauses are present.
 - gram.y alternatives that *duplicate* productions, such as `TABLE IF_P NOT EXISTS …` versus `TABLE …`, need no reduce. They differ only in the number of tokens.
 - **The base of each list element depends on the list's shape** (left-recursive lists become loops, each element followed by `LrReduce(m)`):
@@ -748,7 +763,7 @@ The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth
   | `list: /*EMPTY*/ \| list elem` (ε-based) | every element at `m+1`: the empty list is pushed before the first one | `opt_indirection`, `ColQualList`, `ConstraintAttributeSpec`, `routine_body_stmt_list`, `OptSchemaEltList` |
 
 - Precedence climbing matches bison automatically. The right operand is parsed in a nested call at `left + op`, and the reduction happens on return.
-- **Accounting is frozen while `_suppressAll` is set**: `OnLrOverflow` and every other path that sets `_suppressAll` set `_maxLr = int.MaxValue` until the next statement's re-base, so the missing tokens created while unwinding never re-enter `OnLrOverflow`.
+- **Accounting is frozen while `_stopped` is set** (§5.2): nothing can be shifted, `LrReduce` returns at once, and missing tokens are never counted. So the stack cannot run out a second time while the procedures unwind.
 
 **Overflow**:
 - Report `memory exhausted at or near "<tok>"` (42601). `<tok>` is the most recently lexed token, as in `base_yyerror`:
@@ -764,7 +779,7 @@ The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth
 **Verification** (plan: verified by stack-height diffs against a YYDEBUG oracle build and by boundary sentences):
 - GrammarTools enumerates every recursive cycle of gram.y, and for each production that contains a recursive slot it generates prefix + nest(N) + suffix sentences.
 - The oracle binary-searches the exact failing token, and the test asserts our position.
-- **The YYDEBUG trace build is a gate.** For every corpus statement and probe, the maximum Bison stack height between consecutive shifts is diffed against the RD's `_lr` trace. This catches miscounts without deep inputs.
+- **The YYDEBUG trace build is a gate.** For every corpus statement and probe, every shift and every push of an empty rule is compared with the RD's own trace, in order: the height after it, and whether bison had read the next token by then. This catches miscounts without deep inputs. (The first design compared the maximum height between consecutive shifts; "M2 spike findings" says why this is enough. The steps come from the grammar oracle, whose trace equals the trace build's.)
 - Per-production probes put each production innermost at the limit where the grammar allows it (a recursive prefix nested to just below YYMAXDEPTH, then the production's minimal sentence).
 - The plan's measured nesting maxima (parentheses 9 993, NOT 9 995, unary minus 9 995, array brackets 9 993, function calls 4 996, scalar subqueries 3 329, CASE 1 999) are boundary vectors at the maximum and at maximum + 1 (TV-073).
 
@@ -773,15 +788,15 @@ The counter `_lr` mirrors bison's stack entry count (R, plan: "Bison stack-depth
 ```csharp
 // opt_float: '(' Iconst ')' { if ($2 < 1) ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 //            errmsg("precision for type float must be at least 1 bit"), parser_errposition(@2))); }
-if (value < 1) Check(DiagnosticId.FloatPrecisionTooSmall, location: iconst, trigger: Trigger.LastShifted);
+if (_tokens[number].Aux < 1) Check(ParseErrorCode.FloatPrecisionTooSmall, Trigger.LastShifted, number);   // number: the token whose position it has
 ```
 
-**Location** follows PG:
+**Location** follows PG. `PgLocation` is not built yet. Until then each procedure hands on PostgreSQL's location of an operand together with its node (`Operand.Location`), by the same rules ("M2 spike findings").
 - `@n` is the first token of the n-th symbol, or no position if that symbol is ε. Our `PgLocation(node)` is the first present token's start, or −1.
 - `exprLocation(x)` is a port of nodeFuncs.c on our CST: an exhaustive switch over the closed categories. Examples: the leftmost of operator and left operand for A_Expr; a List uses its first located member; SortBy uses its expression.
   - **It is a loop, not a recursion** (R): it walks down the left-operand and first-located-member spine iteratively. Bison reduces left-associative chains eagerly, so the LR depth stays small while the CST's left spine can be O(n) deep; neither the large-stack preselection nor `EnterRecursion` would catch a recursive walk (TV-063).
   - PG's own `exprLocation` recurses without `check_stack_depth`, so it crashes for far deeper chains. Such inputs are out of domain (§1.10), and our answer is the iterative result.
-  - No parser or check code recurses over `SyntaxNode`; an analyzer test enforces this (plan: "No library algorithm recurses over the tree").
+  - No parser or check code recurses over `SyntaxNode` (plan: "No library algorithm recurses over the tree"). The test that shall enforce this is not built yet (§1.11).
 - `parser_yyerror(msg)` reports `"%s at or near \"%s\""` with the token at the trigger.
 
 **Trigger** (R; plan: "Trigger policy"):
@@ -817,7 +832,7 @@ The helpers are reached from several productions. `check_indirection` alone is c
 4. `EnterRecursion` if the method lies on a recursive SCC of the parser's call graph (§5.1).
 5. Node construction.
 6. Checks, with their location, their trigger per alternative or call site, and their RHS gate.
-7. The terminator set it pushes.
+7. Where it goes on after an error, if it builds nodes: `EatComma` in a list, `SkipToClause` before a clause, `Expect` of the closing token on every path behind an opening one (§4.4, §4.5).
 8. Unit tests plus oracle sentences.
 
 ---
@@ -852,13 +867,14 @@ Every diagnostic carries an internal ordering key `(RaiseIndex, Stage, Sequence)
   The lexer errors of the read-ahead tokens k+1 and k+2 sort before them, because their RaiseIndex is at most `horizon(k)` and Lexer < Filter. So for `SELECT 1 U&'x' UESCAPE 'abc` the unterminated string (cursor 24) comes first (TV-062).
 - **Parser diagnostics** are keyed `(horizon(t), Parser)`, where t is the lookahead at detection (`Trigger.Lookahead`) or the last shifted token (`Trigger.LastShifted`), per the trigger policy of §3.8. Within one key they are ordered by RD detection sequence.
   - Where a parser error is detected follows §3.8, "Error position on an erroneous lookahead": at the innermost construct whose Bison state has no default reduction for the lookahead, with `%nonassoc` violations reported inside the operator loop. Otherwise, completing a construct runs its checks exactly where Bison reduces, so at the same lookahead a completed construct's checks precede the syntax error that the caller then detects (TV-013).
-  - After the first parser error, parser keys are clamped to be monotone.
+  - After the first parser error, parser keys are clamped to be monotone. The code needs no clamp for that: it takes the parser's errors in the order of detection (`AddLaterErrors`), which has the same effect.
 - **Reachability** (plan): PostgreSQL stops at its first error, so `IsPostgresCompatible` NOTICEs and WARNINGs keyed after the `FirstError` are dropped. With no error, all of them are kept. Error diagnostics after the first are recovery output.
-- `Diagnostics` is the stable sort by key. `FirstError` is the first entry with Severity Error.
-- **Cap** (`MaxDiagnostics`, default 1000; plan: "a bounded heap that never drops anything keyed at or before the FirstError"):
-  - Diagnostics are collected as compact internal records in a max-heap by key. The heap bounds only the records keyed after the smallest Error key seen so far; everything keyed at or before it is kept, even beyond the cap (TV-067).
-  - When the cap dropped something, one library diagnostic (`IsPostgresCompatible = false`) is added (TV-048).
-  - Public `Diagnostic` objects are created at publication, only for kept records, so memory is bounded by the cap plus the protected prefix.
+- `Diagnostics` is the stable sort by key. The warnings of this library stand behind everything else. `FirstError` is the first entry with Severity Error.
+- **Cap** (`MaxDiagnostics`, default 1000, at least 1; plan: "a bounded heap that never drops anything keyed at or before the FirstError"):
+  - Everything keyed at or before the first error is kept, even beyond the cap (TV-067). An error behind the first one is only added while there are fewer diagnostics than the cap.
+  - No heap is needed for this. Diagnostics are collected as compact internal records, the parser's in the order of their keys and at most as many as the cap; the lexer's are sorted before the parse.
+  - When the cap dropped something, one library diagnostic (`TooManyErrors`, `IsPostgresCompatible = false`) is added (TV-048). It and the other warnings of this library do not count.
+  - Public `Diagnostic` objects are created at publication, only for kept records.
 
 ### 4.3 Two parses of a statement with an error
 
@@ -936,25 +952,37 @@ Both look at each token a bounded number of times: what is searched is then skip
 ### 5.1 Recursion guard and large-stack fallback
 
 ```csharp
-[MethodImpl(AggressiveInlining)]
-bool EnterRecursion() => ++_depth <= 32 || EnterRecursionChecked();
-bool EnterRecursionChecked() => _depth <= _maxDepth && RuntimeHelpers.TryEnsureSufficientExecutionStack() || OnInsufficientStack();
-void ExitRecursion() => _depth--;
+bool EnterRecursion()
+{
+    if (++_depth <= 20 || RuntimeHelpers.TryEnsureSufficientExecutionStack()) return true;
+    _depth--;
+    if (!_stopped) { _stackLow = true; Stop(); }     // virtual EOF (§5.2)
+    return false;
+}
+void LeaveRecursion() => _depth--;
 ```
 
-`EnterRecursion` is called only at grammar-cycle entry points: a_expr/b_expr/c_expr levels, select_with_parens, stmt in routine bodies, table_ref, json/xml constructs, and so on. **An analyzer test computes the call graph of `Parser/*.cs` and asserts that every recursive SCC calls it**; the GrammarTools cycle list cross-checks the result.
+`EnterRecursion` is called only at grammar-cycle entry points: a_expr/b_expr/c_expr levels, select_with_parens, stmt in routine bodies, table_ref, json/xml constructs, and so on. **A test computes the call graph of the parser's source and asserts that every recursive SCC calls it** (`ParserRecursionTests`). The cross-check with GrammarTools' list of cycles is not built.
 
-`OnInsufficientStack()` handles stack exhaustion without throwing:
-- It sets `_retry` (`InsufficientStack` when the stack is short; `DepthCap` when `_depth` passed the hard cap, which ends in `StatementTooDeep` without a retry), then virtual EOF and `_suppressAll`, and returns false.
+When the stack runs low, nothing is thrown:
+- `EnterRecursion` returns false, and every token is the end of the input from then on.
 - The caller returns a missing node, so the parse unwinds without exceptions.
-- For `InsufficientStack`, the driver discards the result and **re-runs the parse once on a dedicated thread** with `new Thread(start, maxStackSize)` (`IsBackground = true`) (plan: C# stack safety).
-- **The retry starts from a pristine token table**: the `Skipped` and `AsName` bits, the skip log, the missing-token table and every diagnostic of the failed attempt are cleared (or the text is re-lexed). Grammar code never resets (§3.5), so this is the only place where parser-written state is undone.
+- The driver (`Run`) discards the result and **re-runs the parse once on a dedicated thread** with `new Thread(start, maxStackSize)` (`IsBackground = true`; `LargeStack.Run`) (plan: C# stack safety).
+- **The retry starts from a pristine token table**: the `Skipped` and `AsName` bits are cleared, and a new parser with a new tree has no missing tokens and no diagnostics. The second parse of a statement takes back the same things for that statement (§3.5).
+
+**Not built yet**, of what follows down to the platform matrix:
+- `LargeStackSize`, the smaller stack of 32-bit processes and the test of the bound. The large stack always has 256 MB.
+- The hard depth cap, the stack probe at Parse entry and the preselection.
+- `StatementTooDeep`. If the large stack is too small as well, the tree ends there with the warning `NotImplemented`. If no thread can be started, the exception escapes.
+- Most of the worker contract. The worker's exceptions are rethrown on the caller, but `Parse` has no top-level guard (§5.3), and there is no semaphore and no cancellation.
+
+The design:
 - **Stack size**:
   - The default is 256 MB on 64-bit and 64 MB on 32-bit (`ParseOptions.LargeStackSize`).
   - A test checks the bound `YYMAXDEPTH × F_max (RD frames per LR symbol, ≈ 5) × frame size (≤ 1 KB in Debug)` ≈ 50 MB with ≥ 4× margin. Exceeding the LR limit is a PG error that stops descent, so this bound is a proof, not a hope.
   - The proof covers all recursion because nothing else recurses: `PgLocation` and every CST walk inside the parser are loops (§3.8), and no decision looks into bracket groups (single-pass `ParseParen`, §3.4).
 - **Hard depth cap** (plan): `_maxDepth` is `F_max · YYMAXDEPTH` (+64) where a large stack is available, which correct LR accounting never reaches, and a platform default where none is. Passing it ends in `StatementTooDeep`, so a runtime whose `TryEnsureSufficientExecutionStack` does not report reliably still cannot overflow.
-- **Stack probe at Parse entry** (plan): `Parse` checks `TryEnsureSufficientExecutionStack()` before parsing, and starts on the large-stack thread when it fails. The 32 unchecked cycle entries are sized to fit in what the probe guarantees; a test checks this per configuration.
+- **Stack probe at Parse entry** (plan): `Parse` checks `TryEnsureSufficientExecutionStack()` before parsing, and starts on the large-stack thread when it fails. The 20 unchecked cycle entries are sized to fit in what the probe guarantees; a test checks this per configuration.
 - **Preselection**: if the bracket depth or the longest run of prefix operators or `NOT` that the filter pass records exceeds 200, the parse starts directly on the large-stack thread.
 - If a thread cannot be created (WASM, sandbox), the parser returns a complete tree with `StatementTooDeep` (library-only) instead of throwing.
 
@@ -963,7 +991,7 @@ void ExitRecursion() => _depth--;
 - A failed thread start (`OutOfMemoryException`, `ThreadStartException` or `PlatformNotSupportedException` while reserving the stack or creating the thread) means "no large stack": `StatementTooDeep`.
 - A single retry: insufficient stack or the hard cap on the large thread also gives `StatementTooDeep`, never a second retry.
 - The large-stack executor is shared by the parser retry, the walker hop (§5.4) and the PL host, and it is re-entrant (plan: Pluggable procedural languages). A semaphore (`Environment.ProcessorCount` permits) limits concurrent large-stack work. Its wait is cancellable, its permit is released in `finally`, and a thread that already holds a permit (a nested hop, or `Parse` called from a walker hop) runs without waiting, so it never waits for a slot while holding one.
-- A parser instance that saw an exception is never returned to the `[ThreadStatic]` cache (§3.1).
+- A parser instance that saw an exception is never returned to the `[ThreadStatic]` cache, if there is one (§3.1).
 
 **Platform matrix** (expected behaviour; the plan's CI runs the depth suite on Windows and Linux x64, win-x86 and linux-arm64):
 
@@ -984,36 +1012,37 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 - `_limit = _pos` makes `Current` return EOF. Every loop already terminates on EOF, so unwinding costs O(depth), allocates nothing, and throws nothing.
 - It is used for:
-  - LR overflow, which unwinds to the statement level; `_limit` is then restored, the tokens are skipped up to the resync point, `_lr` is re-based (§3.7), and parsing continues;
+  - every syntax error of a strict parse (§4.3); `_limit` is then restored, and the statement is parsed again or its rest is skipped (§4.6);
+  - LR overflow, which unwinds to the statement level; `_limit` is then restored, the tokens are skipped up to the end of the statement, `_lr` is re-based (§3.7), and parsing continues;
   - insufficient stack and the hard depth cap;
   - `StopAtFirstError`, at the earliest key (§4.8);
   - future sub-range parsing (PL/pgSQL).
-- While unwinding, `_suppressAll` is set and LR accounting is frozen (§3.7). Nothing is reported at a virtual EOF.
+- While unwinding, `_stopped` is set and LR accounting is frozen (§3.7). Nothing is reported at a virtual EOF.
 
 ### 5.3 No exceptions, linear time, bounded memory
 
 - The parser never throws on content.
-- `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`.
-- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K tokens or 1K statements, and while waiting for a large-stack permit.
+- `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`. The guard is not built yet: an exception of the parser, which would be a bug, reaches the caller.
+- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K tokens or 1K statements, and while waiting for a large-stack permit (not built yet).
 - **API misuse and out-of-memory** (decided by the user, U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) throws the standard `ArgumentNullException`/`ArgumentOutOfRangeException` before doing any work. `OutOfMemoryException` inside `Parse` is caught by the top-level guard and becomes the internal-error diagnostic; elsewhere it may escape.
 - **Linear time**:
   - single-pass lexer;
   - O(1) bracket jumps in recovery;
   - single-pass `ParseParen` and bounded `Peek` distances (no speculation, §3.4–§3.5);
-  - progress guards;
-  - O(1) terminator membership (§4.5);
+  - progress in every step of a loop (§3.4);
+  - recovery that looks at each token a bounded number of times (§4.5);
   - lazy trivia that is O(gap), position tables built once in O(n), trivia lists materialized once for indexed access (§1.5).
-- **Doubling tests use deterministic operation counters** (plan: Verification): tokens examined, `Peek` calls, trivia characters scanned, and allocations. They cover every pathological generator (deep nesting, long lists, many statements, huge literals, many errors, long operator runs and long comments) and the public APIs too: `FullSpan`, `FindToken` and `FindNode` descents, trivia indexing, `GetTokens` and the `Contains*` queries, on deep chains and long lists (TV-068). The wall-clock ratio `t(2n)/t(n) ≤ 2.3` remains only as a smoke check.
+- **Doubling tests use deterministic operation counters** (plan: Verification; not built yet: so far `LexerScalingTests` and `RecoveryTests` give long inputs a time limit): tokens examined, `Peek` calls, trivia characters scanned, and allocations. They cover every pathological generator (deep nesting, long lists, many statements, huge literals, many errors, long operator runs and long comments) and the public APIs too: `FullSpan`, `FindToken` and `FindNode` descents, trivia indexing, `GetTokens` and the `Contains*` queries, on deep chains and long lists (TV-068). The wall-clock ratio `t(2n)/t(n) ≤ 2.3` remains only as a smoke check.
 - **Memory**: O(n) tables, plus the diagnostics cap (§4.2).
 
 ### 5.4 Deep trees after parsing
 
-- **No library algorithm recurses over the tree** (P/R; plan): `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation (`Ancestors`, `FindToken`, `FindNode`, `GetNextToken`/`GetPreviousToken`), `Descendant*`, `Traverse`, `PgLocation` (§3.8) and the validator use loops or explicit stacks, because left-associative chains can be 1M levels deep. `ToString` is a substring. A test enforces this in parser and check code.
-- Public recursive walkers guard their depth and continue on a large stack. The generated `SqlSyntaxWalker` (recursive by design) uses a `StackGuard`, modelled on `System.Linq.Expressions`:
-  - when `TryEnsureSufficientExecutionStack()` fails, it continues the current subtree on the large-stack thread, through the shared executor (§5.1);
-  - nested hops are bounded and never wait for a permit while holding one;
+- **No library algorithm recurses over the tree** (P/R; plan): `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation (`Ancestors`, `FindToken`, `FindNode`, `GetNextToken`/`GetPreviousToken`), `Descendant*`, `Traverse`, `PgLocation` (§3.8) and the validator use loops or explicit stacks, because left-associative chains can be 1M levels deep. `ToString` is a substring. A test shall enforce this in parser and check code (§1.11).
+- Public recursive walkers guard their depth and continue on a large stack. `SqlSyntaxWalker` (hand-written, recursive by design) asks before every node, as `System.Linq.Expressions` does:
+  - when `TryEnsureSufficientExecutionStack()` fails, it continues the current subtree on a large-stack thread (`LargeStack.Run`; the shared executor of §5.1 is not built yet);
+  - nested hops are bounded and never wait for a permit while holding one (comes with that executor);
   - exceptions thrown by visitor callbacks on the hop thread are captured with `ExceptionDispatchInfo` and rethrown on the walker's caller, so they never terminate the process;
-  - visitor callbacks may therefore run on another thread, which is documented; the iterative `Traverse()` is the alternative for thread-affine code.
+  - visitor callbacks may therefore run on another thread, which is documented; the iterative `Traverse()` is the alternative for thread-affine code. Until it is built, `DescendantNodesAndTokens` is.
 
 ---
 
@@ -1028,12 +1057,14 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 | List | 24 + 8n (`T[]`) + 24 + 4(n−1) (`int[]`), about 0.15 lists/token |
 | Trivia, values, keyword lookup, lookahead, predicates | **0** |
 | Tree object, root, empty diagnostics | constant |
-| **Total** | **set from the M2 measurement** (plan: no per-token heap objects, and per-node bytes within a B/node budget fixed at M2) |
+| **Total** | **set from the M2 measurement** (plan: no per-token heap objects, and per-node bytes within a B/node budget fixed at M2). First measurement, before any tuning (2026-12-23): 110 B/token, 20 of them the lexer's |
 | Error paths | about 200 B per diagnostic and 8 B per missing token; not budgeted |
 
 The earlier target of ≤ 64 B/token is dropped: it is not reachable with this layout. DML has about one node per token, not 0.6. `SELECT a, b FROM t WHERE x = 1;` has 12 tokens and about 13 nodes (root, RawStatement, Select, 2 targets, 3 column references, From, RangeVar, Where, Binary, Literal) at 56–72 B each: about 70 B/token for nodes, plus 16 B of `TokenData` and about 6 B of lists, so roughly 90 B/token. Options to lower it, evaluated at M2 against the measurement: token-only leaves (names and literals as `SyntaxToken` slots instead of nodes), and dropping `_tree` from nodes.
 
 ### 6.2 Hot-path techniques
+
+The parser is not tuned yet (2026-12-23). Of this list these are still to be tried: the compact kinds, struct strategies for lists, `AggressiveInlining` on the cursor, and the parser reuse.
 
 - Eager lexing into structs; `ref` access; the parser kind cached in `_cur`; optionally the compact `ushort[]` kinds.
 - `switch` on `SyntaxKind`, which compiles to jump tables. Predicates are one AND on a static table.
@@ -1048,7 +1079,7 @@ The earlier target of ≤ 64 B/token is dropped: it is not reachable with this l
 
 ### 6.3 Throughput targets and justification
 
-These are estimates. The absolute targets are set from the M1 (lexer) and M2 measurements (plan: Verification 6); the plan's own estimates are the first and third below:
+These are estimates. The absolute targets are set from the M1 (lexer) and M2 measurements (plan: Verification 6); the plan's own estimates are the first and third below. Measured so far on the natural corpus: the lexer alone 257 MB/s (2026-12-04; [lexer.md](lexer.md), "M1 findings"), lexing with parsing and the tree 83 MB/s (2026-12-23; "M2 tree findings").
 - **Lexer: ≥ 300 MB/s.** About 15–20 ns/token at ~6 chars/token, using vectorized runs and a ~4 ns keyword lookup.
 - **Parse plus full tree: ≥ 60 MB/s single-threaded.** That is a budget of ≤ 100 ns/token, split as:
   - ~25 ns dispatch and cursor;
@@ -1062,7 +1093,7 @@ These are estimates. The absolute targets are set from the M1 (lexer) and M2 mea
 
 ### 6.4 Benchmark design (BenchmarkDotNet)
 
-The plan's Verification 6 is binding; this section details it.
+The plan's Verification 6 is binding; this section details it. Built so far: `LexerBenchmarks` and `ParserBenchmarks` on the statements of the natural corpus, with `[MemoryDiagnoser]` and the columns MB/s and B/token. The rest is not built yet.
 - **Project**: `benchmarks/Pg.Syntax.Benchmarks`, Release, x64, `[MemoryDiagnoser]` (allocated bytes per operation and Gen0/1/2 collections), with `[DisassemblyDiagnoser]` on demand and `EventPipeProfiler` for allocation investigations.
 - **Custom columns**: MB/s, statements/s, ns/token, B/token and B/node. **Retained heap per KB of SQL** comes from a custom harness that keeps N trees alive and compares the heap size after forced collections.
 - **Configurations**: Workstation and Server GC; JIT, ReadyToRun and Native AOT; cold start.
@@ -1091,7 +1122,7 @@ The plan's Verification 6 is binding; this section details it.
 - `SyntaxTree`, nodes, tokens, trivia and lists are **deeply immutable after `Parse` returns**. All public members are safe for concurrent reads.
   - `_parent` and the token table are written only before publication.
   - Publication is a release: the tree reference is returned after construction, plus `Thread.Join` on the large-stack path.
-- **Lazy caches use the `field` keyword with `Interlocked`, so every reader gets the same instance:**
+- **Lazy caches are filled with `Interlocked.CompareExchange`, so every reader gets the same instance.** With the `field` keyword, for the line map (not built yet):
 
 ```csharp
 public LineMap Lines
@@ -1106,32 +1137,31 @@ public LineMap Lines
 ```
 
   The same pattern covers:
-  - the position tables: trailing-trivia end, full start and token→parent (§1.5);
-  - the materialized trivia lists (per-gap `CompareExchange`);
+  - the position tables (§1.5) and token→parent (§1.4);
   - the `string?[]` value cache (per-slot `CompareExchange`);
-  - the position-sorted diagnostics index and the per-block surrogate index (§1.10);
-  - the structured-trivia cache.
+  - the per-block surrogate counts (§1.10);
+  - not built yet: the materialized trivia lists (per-gap `CompareExchange`), the position-sorted diagnostics index and the structured-trivia cache.
 - Parser instances are never shared. `ParseOptions` is an immutable sealed record. Static tables are `readonly` and initialized at type initialization. No locks are taken on hot paths.
-- **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used. A test compares the trees from a direct parse and from a large-stack parse.
+- **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used. A test shall compare the trees from a direct parse and from a large-stack parse (not built yet).
 
 ---
 
 ## 8. Public API sketch
 
-The root namespace is `Pg.Syntax` (plan: Licensing and packages); final namespace names are fixed at the M2 API review.
+The root namespace is `Pg.Syntax` (plan: Licensing and packages); final namespace names are fixed at the M2 API review. The names below are those of the code where the code has them. What it does not have yet is listed in [API not built yet](#api-not-built-yet). `SyntaxTree` is in `Pg.Syntax.Syntax`, the options and enums are in `Pg.Syntax`.
 
 ```csharp
 namespace Pg.Syntax;
 
-public enum RawParseMode { Default, TypeName, PlpgsqlExpression, PlpgsqlAssignment1, PlpgsqlAssignment2, PlpgsqlAssignment3 }
-public enum BackslashQuote { Off, On, SafeEncoding }
+public enum SqlParseMode { Default, TypeName, PlpgsqlExpression, PlpgsqlAssignment1, PlpgsqlAssignment2, PlpgsqlAssignment3 }
+public enum BackslashQuoteMode { SafeEncoding, On, Off }
 public enum ErrorRecovery { Full, StopAtFirstError }
 public enum EquivalenceMode { Exact, Semantic }                      // §1.11
 
 public sealed record ParseOptions
 {
     public static ParseOptions Default { get; } = new();
-    public BackslashQuote BackslashQuote { get; init; } = BackslashQuote.SafeEncoding;
+    public BackslashQuoteMode BackslashQuote { get; init; } = BackslashQuoteMode.SafeEncoding;
     public ErrorRecovery Recovery { get; init; } = ErrorRecovery.Full;
     public int MaxDiagnostics { get; init; } = 1000;                  // bounds recovery output only (§4.2)
     public int LargeStackSize { get; init; } = Environment.Is64BitProcess ? 256 << 20 : 64 << 20;   // 0 = no fallback
@@ -1143,18 +1173,18 @@ public sealed record ParseOptions
 public sealed class SyntaxTree : LanguageSyntaxTree                  // storage-free kernel base (§1.11)
 {
     public static SyntaxTree Parse(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
-    public static SyntaxTree Parse(string text, RawParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default);
-    public static SyntaxTree Parse(string text, TextSpan span, RawParseMode mode = RawParseMode.Default,
+    public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default);
+    public static SyntaxTree Parse(string text, TextSpan span, SqlParseMode mode = SqlParseMode.Default,
                                    ParseOptions? options = null, CancellationToken cancellationToken = default);   // verbatim script segments, no copy
     public static SyntaxTree ParseTypeName(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
     public static SyntaxTree ParsePlpgsqlExpression(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
     public static SyntaxTree ParsePlpgsqlAssignment(string text, int dottedNameCount /* 1..3 */, ParseOptions? options = null,
                                                     CancellationToken cancellationToken = default);
 
-    public string Text { get; }                 public TextSpan Span { get; }
-    public RawParseMode Mode { get; }           public ParseOptions Options { get; }
+    public string Text { get; }                 public TextSpan Span { get; }        // the code has the kernel's SourceText Text (see "Open" below)
+    public SqlParseMode Mode { get; }           public ParseOptions Options { get; }
     public sealed override RootSyntax Root { get; }             public TRoot GetRoot<TRoot>() where TRoot : RootSyntax;
-    public ImmutableArray<Diagnostic> Diagnostics { get; }      // PostgreSQL event order (§4.2)
+    public sealed override ImmutableArray<Diagnostic> Diagnostics { get; }   // PostgreSQL event order, then the library's warnings (§4.2)
     public Diagnostic? FirstError { get; }                      // == PostgreSQL's error
     public bool HasErrors => FirstError is not null;
     public SourceText GetText();                                // Text[Span] as a zero-copy window
@@ -1189,10 +1219,10 @@ public static class SqlStates                                 // five-character 
 ```
 
 - **Diagnostic**: the plan fixes the fields (Id, Severity, SqlState, Message, Detail, Hint, Location, `PostgresPosition`, Layer, Phase, `IsPostgresCompatible`, Expected); pl-plugins.md adds `Component` and `Context`, which the PL host needs. The type lives in `Pg.Syntax.Abstractions`, and [pl-plugins.md](pl-plugins.md) §4 declares it; this document only says how raw parsing fills it. The design's `DiagnosticId Id`, `int? Position`, `int CursorPosition` and `TextSpan Span` became a string `Id`, `Location` and `PostgresPosition`, so "no position" is Kind `None`, not 0. The ordering key `(RaiseIndex, Stage, Sequence)` stays internal (§4.2).
-- **SQLSTATE catalog**: `DiagnosticCatalog` maps each id to severity, SQLSTATE, format and hint. It covers every raw-parsing site, including 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) for `invalid Unicode escape` in `E''` strings (U& strings raise it as 42601), and 22021 with no cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`. A test checks every catalog SQLSTATE against `vendor/postgresql/errcodes.txt`.
+- **SQLSTATE catalog** (not built yet: the texts and SQLSTATEs are in the two `Render` methods of `LexMessages` and `ParseMessages`, and nothing public lists them): `DiagnosticCatalog` maps each id to severity, SQLSTATE, format and hint. It covers every raw-parsing site, including 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) for `invalid Unicode escape` in `E''` strings (U& strings raise it as 42601), and 22021 with no cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`. A test checks every catalog SQLSTATE against `vendor/postgresql/errcodes.txt`.
 - **`Lines`** maps the whole `Text`, so line numbers of a segment tree are document lines and agree with its absolute positions. It breaks lines at CRLF, CR and LF only (§1.11). Trees created by `SqlScript` share the script's single instance; a standalone `Parse(text, span)` builds its own on first use, in O(|Text|).
 - **`GetTokens()`** enumerates the tree's tokens in text order: every present token, then EOF. With `includeMissing: true`, the zero-width missing tokens are interleaved at their positions. Skipped tokens and UESCAPE-clause tokens are trivia (§1.5) and are reached through `GetStructure()`. For a segment tree it yields only the segment's tokens.
-- **Open, cross-document** (settled at the M2 API review, which freezes the tree API and the Abstractions stable tier together): pl-plugins.md's kernel declares `LanguageSyntaxTree.Text` as a `SourceText` and offers lines through `SourceText.GetLines` (`TextLineCollection`), while this sketch keeps the design's `string Text` plus `TextSpan Span` (absolute offsets for segments parsed in place) and `LineMap Lines`. One text API has to serve both; the semantics above (absolute offsets, whole-text lines, CRLF/CR/LF only) are what it must keep.
+- **Open, cross-document** (settled at the M2 API review, which freezes the tree API and the Abstractions stable tier together): pl-plugins.md's kernel declares `LanguageSyntaxTree.Text` as a `SourceText` and offers lines through `SourceText.GetLines` (`TextLineCollection`), while this sketch keeps the design's `string Text` plus `TextSpan Span` (absolute offsets for segments parsed in place) and `LineMap Lines`. The code has the kernel's `SourceText Text` so far, and neither a span nor lines. One text API has to serve both; the semantics above (absolute offsets, whole-text lines, CRLF/CR/LF only) are what it must keep.
 
 Supporting namespaces (the design's `PostgreSQL.Parser.*` renamed to the plan's root, as in [pl-plugins.md](pl-plugins.md)):
 - `Pg.Syntax.Syntax`: the nodes, `SyntaxToken`, `SyntaxTrivia`, lists, `SyntaxNodeOrToken`, `SyntaxKind`, `SyntaxFacts`, the visitors and `SqlSyntaxWalker`; the kernel types of `Pg.Syntax.Abstractions` share the namespace.
@@ -1203,7 +1233,7 @@ Supporting namespaces (the design's `PostgreSQL.Parser.*` renamed to the plan's 
   - A transformed segment is parsed from its sent buffer, and spans are mapped back to the script through the offset map. `PostgresPosition` stays relative to the sent buffer, which is what PostgreSQL reports (TV-065).
   - Segments start where psql would start sending, i.e. after leading whitespace and `--` comments.
 
-C# 14/15 conveniences:
+C# 14/15 conveniences (not built yet):
 
 ```csharp
 public static class SyntaxKindExtensions
@@ -1237,21 +1267,24 @@ The appendix lists 75 vectors: TV-001…TV-055 from the design, corrected in pla
 
 ## 10. File placement
 
-Paths are relative to `src/Pg.Syntax/` unless they name another project (plan: Solution layout).
+Paths are relative to `src/Pg.Syntax/` unless they name another project (plan: Solution layout). As of 2026-12-23:
 
 | File | Contents |
 |---|---|
-| `Syntax/SyntaxTree.cs`, `SyntaxNode.cs`, `SyntaxToken.cs`, `SyntaxTrivia*.cs`, `SyntaxNodeOrToken.cs`, `Lists/*.cs`, `ChildSyntaxList.cs`, `PositionTables.cs`, `Categories.cs` | syntax infrastructure (the walker is generated) |
-| `Syntax/Nodes/*.cs` | node declarations |
+| `Syntax/SyntaxTree.cs` (with the position tables), `SyntaxNode.cs`, `SyntaxToken.cs`, `TokenHandle.cs`, `SyntaxTrivia*.cs`, `SyntaxNodeOrToken.cs`, `ChildNodeOrTokenList.cs`, `Lists/*.cs`, `SqlSyntaxWalker.cs` | syntax infrastructure |
+| `Syntax/ParseOptions.cs`, `NameCategory.cs`, `KeywordCategory.cs` | options and enums |
+| `Syntax/Nodes/*.cs` | node declarations with their categories |
 | `Syntax/SyntaxKinds.manifest`, `SyntaxKinds.Shipped.txt` | the append-only kind manifest (§2.3) |
 | `Lexing/TokenData.cs`, `TokenFilter.cs` | token table and filter ([lexer.md](lexer.md)) |
-| `Parsing/Parser.Core.cs`, `.Recovery.cs`, `.Lists.cs`, `.Depth.cs`, `.Diagnostics.cs`, `.Checks.cs`, `.<Area>.cs` | parser |
-| `Diagnostics/DiagnosticCatalog.cs` (id → severity/SQLSTATE/format/hint), `DiagnosticKey.cs` (internal) | diagnostics; the public `Diagnostic` type is in `src/Pg.Syntax.Abstractions/Diagnostics/` |
-| `Infrastructure/LargeStack.cs` (the shared re-entrant executor), `StackGuard.cs`, `ValueStack.cs` | infrastructure |
+| `Parsing/Parser.cs` (cursor, stack height, checks, recursion guard), `Parser.Tree.cs` (handles, lists, diagnostics), `Parser.Recovery.cs`, `Parser.<Area>.cs`, `ParserKinds.cs` | parser |
+| `Parsing/ParseDiagnostic.cs`, `Lexing/LexDiagnostic.cs`, `Lexing/LexedText.cs` | the internal diagnostics and their texts; the public `Diagnostic` type is in `src/Pg.Syntax.Abstractions/Diagnostics/` |
+| `Infrastructure/LargeStack.cs` | the large stack; the shared re-entrant executor is not built yet (§5.1) |
 | `Scripting/` | the psql-19 emulator and `SqlScript` (M9) |
-| `src/Pg.Syntax.Generators/SyntaxGenerator.cs`, `Models/*.cs`, `Emit/*.cs` | source generator (development-only package) |
+| `src/Pg.Syntax.Generators/SyntaxGenerator.cs`, `Models.cs`, `ModelBuilder.cs`, `Emit.cs` | source generator (development-only package) |
 
 ## 11. Items to confirm with the oracle first (M1/M2)
+
+All of them are confirmed. PostgreSQL gave the answers in M0 step 6 (`vectors.pgo`, the depth suite, the action-timing suite), and on every record of the corpus the parser gives the same notices and the same first error ("M2 spike findings"). One of the check sites of item 5 is dead code that no input reaches (gram.y:19785).
 
 1. `BEFORE INSERT OR INSERT ON …` reports at or near `"INSERT"`, cursor 35, because the reduction happens without lookahead, also when the input ends after ON; `BEFORE UPDATE OR UPDATE ON …` reports at or near `"ON"`, cursor 42 (TV-010, TV-059, TV-060).
 2. `SELECT 1::float(0) 'abc` reports the float error before the unterminated-string error, and `SELECT 1::float(0)[` reports it too (TV-008, TV-061).
@@ -1268,6 +1301,12 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - 64 of the 75 vectors name SQL texts (66 in all, since two name two each). For each, PostgreSQL's outcome, and its position, SQLSTATE and message where the vector states them, are what the vector expects.
 - The other eleven have no input for `raw_parser`: TV-053, TV-054, TV-055, TV-069 and TV-073 describe API behaviour or whole corpora; TV-065 is a psql script; TV-074 parses a span of a text; TV-052 contains U+0000; TV-040, TV-067 and TV-072 are megabytes of repetition that test this library's limits. They stay tests of the library.
 - Most of what these vectors expect (trivia, tree shape, recovery, later diagnostics) is this library's own behaviour, which no oracle can confirm. PostgreSQL confirms only the first error.
+
+**Not possible yet** (2026-12-23), because the vectors need something that is not built:
+- Nodes of a later milestone: TV-041, TV-042 and TV-064 (CREATE FUNCTION and CREATE TABLE are `UnmodeledStatementSyntax` nodes), and the second error of TV-059 and TV-060 (behind the first error of such a statement nothing more is reported).
+- Members of the API ([API not built yet](#api-not-built-yet)): `GetStructure()` in TV-025 and TV-049, `ContainsSkippedText` in TV-049, `Traverse()` in TV-035, `Lines` in TV-054 and TV-074, `FindNode` and the trivia index in TV-068, `Parse` with a span in TV-074. In TV-045 and TV-046, `ParseTypeName` and `ParsePlpgsqlAssignment` stand for `Parse` with a `SqlParseMode`.
+- §5.1 and §5.3: the preselection and the cancellation in TV-070, the stack probe in TV-071, the operation counters in TV-039 and TV-068. In TV-055, the budgets for lookahead and recursion depth (§1.1).
+- `SqlScript` in TV-065 (M9).
 
 - **TV-001** · input `"\"/* a /* b */ c */SELECT--x\\r\\n  1 ;\\n\" (Default mode)"`  
   expected: Accepted, no diagnostics. Tree tokens are [SELECT, 1, ';', EOF].
@@ -1287,7 +1326,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   Tree (changed on 2026-12-23, §4.4): one RawStatement(Select[1, 2]) without ';', with a missing comma between the targets. Round-trips.
 - **TV-006** · input `"\"SELECT 1 NOT 'abc\""` · *corrected by TR-W2*  
   expected: Exactly 1 diagnostic: 42601 'unterminated quoted string at or near "'abc"', cursor 14, raised during base_yylex's read-ahead for NOT. There is no secondary 'syntax error at or near "NOT"'.
-  NOT stays plain NOT, because the next token is SCONST, not BETWEEN/IN/LIKE/ILIKE/SIMILAR. NOT is RESERVED_KEYWORD and BARE_LABEL, so `1 NOT` is a valid target with an alias, and the string token carries HasLexError, so suppression rule 4 applies (§4.7).
+  NOT stays plain NOT, because the next token is SCONST, not BETWEEN/IN/LIKE/ILIKE/SIMILAR. NOT is RESERVED_KEYWORD and BARE_LABEL, so `1 NOT` is a valid target with an alias, and the string token carries HasLexError, so suppression rule 3 applies (§4.7).
 - **TV-007** · input `"\"SELECT 1 2 'abc\""`  
   expected: 1. [0] = 42601 'syntax error at or near "2"', cursor 10. 'abc is never lexed by PostgreSQL, because 2 is not a lookahead trigger.
   2. [1] = 42601 'unterminated quoted string at or near "'abc"', cursor 12.
@@ -1316,7 +1355,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   expected: 42601 'syntax error at or near "c"', cursor 12.
   Targets = [a with implicit alias b, c], separated by one silent missing ','. FromClause(t). 1 diagnostic.
 - **TV-017** · input `"\"SELECT (1 + 2 FROM t\""`  
-  expected: `42601 'syntax error at or near "FROM"', cursor 15. The parenthesized expression has a silent missing ')', because FROM is an active terminator. FromClause(t) is parsed. 1 diagnostic.`
+  expected: `42601 'syntax error at or near "FROM"', cursor 15. The parenthesized expression has a silent missing ')', because the text does not close the group and FROM begins a clause (§4.5). FromClause(t) is parsed. 1 diagnostic.`
 - **TV-018** · input `"\"SELECT 1 SELECT 2\""` · *corrected by TR-W1*  
   expected: FirstError = 42601 'syntax error at or near "2"', cursor 17. There is one RawStatement without ';': a Select whose only target is 1 with the bare-label alias `SELECT` (a name-slot token: Kind IdentifierToken, LexicalKind SelectKeyword, ValueText 'select'). '2' is a second target behind a missing comma (changed on 2026-12-23, §4.4). Exactly 1 diagnostic.
   SELECT is RESERVED_KEYWORD and BARE_LABEL (kwlist.h), `bare_label_keyword` includes it, and `target_el` has `a_expr BareColLabel`, so `SELECT 1 SELECT` is a valid prefix. The missing-';' recovery is exercised by TV-064 instead.
@@ -1374,7 +1413,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   Top-level statements = [CreateFunction with body [Select(1 + MissingExpression), Select(2)], Select(3)]. The body's own ';' resyncs; no top-level END/COMMIT statement appears. 1 diagnostic.
 - **TV-042** · input `"\"CREATE FUNCTION f( RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; SELECT 2; END; SELECT 3;\""`  
   expected: FirstError = 42601 'syntax error at or near "LANGUAGE"', cursor 32.
-  - The parameter list [RETURNS int] gets a silent missing ')', because LANGUAGE is an active terminator.
+  - The parameter list [RETURNS int] gets a silent missing ')', because the text does not close the group and LANGUAGE cannot go on in it (§4.5).
   - The options and the BEGIN ATOMIC body [Select 1, Select 2] parse normally.
   - Top level = [CreateFunction, Select(3)].
   - The unmatched '(' does not swallow the rest, thanks to matched-paren resync. 1 diagnostic.
@@ -1441,7 +1480,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - **TV-063** · input `"\"(SELECT 1 ORDER BY 1) ORDER BY 1\" + 100000 × \"+1\""` · *review TR-M2*  
   expected: `FirstError = 42601 'multiple ORDER BY clauses not allowed', cursor 32: exprLocation of the first sort expression reaches the leftmost '1' through a 100 000-deep left Binary spine. The iterative PgLocation computes it with no stack overflow, even on a 1 MB stack. 1 diagnostic. (Far deeper chains crash PostgreSQL itself and are out of domain, §1.10.)`
 - **TV-064** · input `"\"SELECT 1 CREATE TABLE t (a int)\""` · *review TR-M2*  
-  expected: `42601 'syntax error at or near "CREATE"', cursor 10: CREATE is AS_LABEL, so it cannot be a bare alias. Two RawStatements: Select(1) with a silent missing ';', then CreateTable(t (a int)). 1 diagnostic.`
+  expected: `42601 'syntax error at or near "CREATE"', cursor 10: CREATE is AS_LABEL, so it cannot be a bare alias. Two RawStatements: Select(1) without ';' (its SemicolonToken is null), then CreateTable(t (a int)). 1 diagnostic.`
 - **TV-065** · input `"SqlScript: \"SELECT 1\\; SELECT 2 +;\""` · *review TR-M2*  
   expected: `One segment. psql's backslash-semicolon rule sends only ';', so the sent buffer is "SELECT 1; SELECT 2 +;" and the segment is parsed from it, with an offset map back to the script. FirstError = 42601 'syntax error at or near ";"', PostgresPosition Cursor 21 (in the sent buffer, as PostgreSQL reports it); its Location is mapped back to the script's final ';' (offset 21). Parsing the script span in place would wrongly report 'syntax error at or near "\"', cursor 9.`
 - **TV-066** · input `"ParseOptions { Recovery = StopAtFirstError }: \"SELECT NOT 123abc, 1 2\""` · *review TR-D11*  
@@ -1476,9 +1515,9 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - The large-stack retry depends on creating threads with a large maxStackSize. That is impossible on WASM and some sandboxes and fragile on 32-bit, and frame sizes differ between Debug, Release and future JITs. Mitigation: a measured bound test (F_max × frame size × 10 000 with ≥ 4× margin), a hard depth cap, a stack probe at Parse entry, the worker contract (exceptions marshalled to the caller, a failed start gives StatementTooDeep, a single retry), a no-thread degradation path with a diagnostic, concurrency limiting with a cancellable semaphore, and the platform matrix (§5.1). Very deep inputs cost a thread creation each (a DoS surface, bounded by the semaphore).
 - The SqlSyntaxWalker's stack hopping runs user visitor callbacks on another thread for very deep trees. This can surprise thread-affine code; it must be documented, and the iterative Traverse() offered instead. Exceptions from callbacks on the hop thread are rethrown on the walker's caller (§5.4).
 - Lazy trivia rescanning assumes the trivia scanner and the lexer agree exactly on gap contents (nested comments, -- comments at the end of the segment, \\r handling, the UESCAPE clause, the U+0000 tail, and continued strings whose gaps belong to the token). Any disagreement breaks round-trip. Mitigation: round-trip and trivia-reconstruction tests on all corpora plus byte- and Unicode-fuzzing.
-- Parent pointers are written by constructors and are not readonly. There is no speculation (§3.5), so every node is adopted once, by its final parent; still, a bug that adopts the same node twice corrupts Parent silently. Mitigation: the validator checks parent consistency after every test parse.
+- Parent pointers are written by constructors and are not readonly. There is no speculation (§3.5), so every node is adopted once, by its final parent (with the one exception of §3.5); still, a bug that adopts the same node twice corrupts Parent silently. Mitigation: the validator checks parent consistency after every test parse.
 - The performance targets (≥ 300 MB/s lex, ≥ 60 MB/s parse+tree, ≥ 1× PG raw_parser) are cost-model estimates, not measurements; the absolute targets are set from the M1 and M2 measurements. GC promotion of large surviving trees and first-call JIT of a very large parser can dominate real workloads. Mitigation: an M2 vertical-slice benchmark, ReadyToRun/AOT guidance, and a BenchmarkDotNet CI gate.
-- The source generator owns the whole SyntaxKind enum (the kind manifest, kwlist.h and the node declarations). With about 600 nodes and roughly 100k+ generated lines, IDE responsiveness may suffer. Mitigation: per-node outputs, the narrow (Name, Kinds, Base, IsCategory) projection that keeps slot edits from regenerating the aggregates (§2.4), equatable models, incrementality tests, and measuring design-time build cost.
+- The source generator owns the whole SyntaxKind enum (the kind manifest, kwlist.h and the node declarations). With about 600 nodes and roughly 100k+ generated lines, IDE responsiveness may suffer. Mitigation: per-node outputs, the narrow projection (§2.4) that keeps slot edits from regenerating the aggregates, equatable models, incrementality tests, and measuring design-time build cost.
 - The psql-style resync heuristic (BEGIN/CASE/END after CREATE FUNCTION|PROCEDURE) misfires on edge cases such as identifiers named begin/end, and our matched-paren deviation from psql changes recovery boundaries for unbalanced input. This only affects secondary diagnostics and tree shape, never the first diagnostic.
 - Secondary (recovery) diagnostics may be confusing or numerous. Only the first error is guaranteed, and the MaxDiagnostics cap may hide later real errors.
 - Out-of-domain inputs (U+0000, lone surrogates, chains deep enough to crash PostgreSQL's exprLocation) cannot be oracle-tested. Our defined behaviour (the NUL tail as trivia, U+FFFD, library warnings, the iterative exprLocation answer) is a library choice that users might mistake for PostgreSQL behaviour, so its diagnostics are marked IsPostgresCompatible = false.
@@ -1488,7 +1527,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 
 ## Review items
 
-Every item of the review(s), verbatim, with the place it is applied.
+Every item of the review(s), verbatim, with the place it is applied. The "Applied" lines are of M0 step 2. Some of what they name was built differently since: the terminator counters, the skip log, the pooled and cleared stacks, the parser cache and the heap for the cap. The sections named say what holds now.
 
 ### Review [06-review-tree](../planning/workflows/pgparser-crosscut-design/agents/06-review-tree.md)
 
@@ -2000,7 +2039,7 @@ JSON_TABLE and the other statements. What it found:
   parser implements (statements of 90 bytes on average), lexing takes 29 ms (165 MB/s, 18.9 allocated bytes per
   token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs
   about two thirds of the lexer's time, and the 4.6 bytes per token are the parser object itself, one per
-  statement, which §3.1 rents from a cache. With the whole grammar and the whole natural corpus (9.6 MB, 2026-12-23):
+  statement, which a cache could save (§3.1). With the whole grammar and the whole natural corpus (9.6 MB, 2026-12-23):
   lexing 51 ms (190 MB/s), lexing with parsing 66 ms (146 MB/s), so 8 ns per token for the parser. This is the baseline
   for the cost of building nodes.
 - **The gate-set rule missed rules that have begun.** A record belonged to "the earliest milestone whose
@@ -2019,8 +2058,12 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 - **What is there, and what is not yet.** A statement of a later milestone is an `UnmodeledStatementSyntax`, which has
   only its tokens; that node goes away with M8. After the first error the parser sees the end of the input: what the
   grammar requires is missing (missing tokens, `Missing…` nodes), and the rest of the text is `SkippedTokensTrivia` of
-  the end token (until recovery came, below). Of the API of §1.4 to §1.6 these are missing: `TokenValue`,
-  diagnostics by node, `IsEquivalentTo`, `FindNode`, `Traverse` and structured trivia.
+  the end token (until recovery came, below). What is missing of the API is listed in
+  [API not built yet](#api-not-built-yet).
+- **Built differently from the first design** (Claude's choices, P). Every parse has a parser object of its own, with no
+  cache behind it (§3.1). There is no skip log (§1.3), and the cap on diagnostics needs no heap (§4.2). A node has one kind
+  (§2.1), and the walker is written by hand (§2.3). Of the stack safety of §5.1 the guard and the second run on a large
+  stack exist. Each section says what holds.
 - **The procedures did not change their decisions.** They return their nodes now, and the calls that count bison's stack
   stand where they stood, so the gate and the walks prove the same as before.
   - Lists grow on one stack of nodes and one of separators in the parser, and are copied to an exact array when they
@@ -2035,8 +2078,10 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   precedence, associativity and what belongs to what are bison's. It holds on all 180,544 records of the corpus and on
   every random walk; for a rejected text, for what bison had reduced before the error. The first complete run
   found nothing wrong in an accepted text.
-- **The node catalogue departs from §1.9 in one place.** `TypeNameSyntax` is a node (SETOF, the type, the array
-  bounds), and the closed category is `SimpleTypeNameSyntax` below it, as in gram.y (Typename, SimpleTypename).
+- **The node catalogue departed from §1.9 in two places**, and §1.9 follows it now. `TypeNameSyntax` is a node (SETOF, the
+  type, the array bounds), and the closed category is `SimpleTypeNameSyntax` below it, as in gram.y (Typename,
+  SimpleTypename). The expression of `PlpgsqlExpressionRootSyntax` is optional, because PostgreSQL accepts an empty text
+  as a PL/pgSQL expression; the same holds for what stands behind the `:=` of an assignment.
 - **The node model was reviewed** (later on 2026-12-23). The changes are proposals (P) for the API review:
   - `x = ANY (SELECT 1)` and `x = ANY (y)` are two nodes, as for IN. `QuantifiedSubqueryComparisonExpressionSyntax` has the
     query; `QuantifiedComparisonExpressionSyntax` has the array and the parentheses, which belong to gram.y's rule. So a
@@ -2058,7 +2103,7 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   146 without; 110 allocated bytes per token, 20 of them the lexer's. The estimates were at least 60 MB/s and about 90
   bytes (§6.1, §6.3). Nothing is tuned yet. The statements are short (17 tokens on average), so what a parse
   allocates once counts for much.
-- **Recovery** (later on 2026-12-23): §4.3 to §4.8 describe it as it is. What it makes of some 75 faulty texts is written out in
+- **Recovery** (later on 2026-12-23): §4.3 to §4.8 describe it as it is. What it makes of faulty texts is written out in
   `tests/Pg.Syntax.Tests/Syntax/recovery-examples.txt`. The tests hold it to these rules:
   - on every record of the corpus and every random walk, the notices and the first error are those of the parse that
     stops, and the tree is whole (`RecoveryChecks`);
@@ -2068,6 +2113,32 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   - They found two mistakes. A syntax error behind a broken UESCAPE clause came before the clause's own error (§4.8, the
     horizon). And two searches for the end of a statement were quadratic: one read to the end of the text for every
     word that begins a statement, one for every function body without its END.
+
+#### API not built yet
+
+What §1.4 to §1.8, §2.3 and §8 declare and the code does not have, compared member by member on 2026-12-23. The M2 API
+review starts from this list.
+
+- **`SyntaxToken`** (§1.4): `IsBareLabel` (there is `SyntaxFacts.IsBareLabelKeyword`), `Value` with the `TokenValue` union,
+  `ValueTextEquals`, `HasLeadingTrivia`, `HasTrailingTrivia`, `ContainsDiagnostics`, `GetDiagnostics` and `IsEquivalentTo`.
+  `GetNextToken` and `GetPreviousToken` have no parameter `includeZeroWidth`: they leave missing tokens out.
+- **Trivia** (§1.5): `SyntaxTrivia.GetStructure` and with it `SkippedTokensTriviaSyntax`, `UescapeClauseTriviaSyntax` and
+  their `ParentTrivia`. So nothing leads from a skipped item or a UESCAPE clause to its tokens yet, nor to the missing
+  string of a broken clause (F-01). `SyntaxTriviaList` has no `Count` and no indexer.
+- **`SyntaxNode`** (§1.6): `ContainsSkippedText`, `ContainsDiagnostics`, `GetDiagnostics`, `DescendantTrivia`, `Traverse`,
+  `FindToken` (the tree has one), `FindNode`, `IsEquivalentTo` with `EquivalenceMode`, and `GetText`.
+- **Lists** (§1.7): `SeparatedSyntaxList.GetWithSeparators` and its `SyntaxNodeOrTokenList`.
+- **`SyntaxNodeOrToken`** (§1.8): nothing is missing.
+- **`SyntaxFacts`** (§2.3): the text of a token whose kind has only one, `GetNodeType`, and a public way to the
+  `NameCategory` of a slot.
+- **`SyntaxTree`** (§8): `Parse` with a `TextSpan`, and `Span`; the `CancellationToken` of every `Parse`; `ParseTypeName`,
+  `ParsePlpgsqlExpression` and `ParsePlpgsqlAssignment` (`Parse` with a `SqlParseMode` does the same); `GetRoot<TRoot>`;
+  `GetText`; `Lines` with `LineMap` and `LinePosition`; `includeMissing` of `GetTokens`.
+- **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics; the conversions between
+  offsets and PostgreSQL's positions (§1.10); the extension members. `Diagnostic.Expected` exists and is always empty.
+
+The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,
+`SeparatorCount` on separated lists, and `FullSpan` and `Any` on trivia lists.
 
 ---
 

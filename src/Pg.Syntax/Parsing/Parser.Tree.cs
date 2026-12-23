@@ -279,7 +279,8 @@ internal sealed partial class Parser
 
     /// <summary>
     /// The errors behind the first one, by the token at which they were raised; the lexer's come before the parser's at
-    /// the same token (syntax-tree.md §4.2).
+    /// the same token (syntax-tree.md §4.2). <see cref="_errors"/> is in the order of detection, and taking it in that order
+    /// has the effect of the clamped keys of §4.2.
     /// </summary>
     private void AddLaterErrors(ImmutableArray<Diagnostic>.Builder diagnostics)
     {
