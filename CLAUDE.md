@@ -71,7 +71,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
       `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
-    - Cost: 83 MB/s with the tree (146 without), 110 allocated bytes per token. Nothing is tuned.
+    - Cost: about 80 MB/s with the tree (146 without), 116 allocated bytes per token (110 before recovery came). Nothing is
+      tuned.
     - **Missing for M2**: the rest of the API, listed member by member in `docs/design/syntax-tree.md`, "API not built yet";
       most of the stack safety of §5.1 there; `CompareTypes` over nodes; and the API review with the user.
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack

@@ -2131,7 +2131,8 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   nothing then. The first version copied them, which was quadratic for statements nested in each other.
 - **Cost** (`ParserBenchmarks`, the natural corpus, this machine): lexing with parsing runs at 83 MB/s with the tree,
   146 without; 110 allocated bytes per token, 20 of them the lexer's. The estimates were at least 60 MB/s and about 90
-  bytes (§6.1, §6.3). Nothing is tuned yet. The statements are short (17 tokens on average), so what a parse
+  bytes (§6.1, §6.3). With recovery the speed is the same for accepted text, and the parser object is larger: 116 bytes per
+  token. Nothing is tuned yet. The statements are short (17 tokens on average), so what a parse
   allocates once counts for much.
 - **Recovery** (later on 2026-12-23): §4.3 to §4.8 describe it as it is. What it makes of faulty texts is written out in
   `tests/Pg.Syntax.Tests/Syntax/recovery-examples.txt`. The tests hold it to these rules:
