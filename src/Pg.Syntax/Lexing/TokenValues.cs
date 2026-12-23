@@ -74,7 +74,7 @@ internal static class TokenValues
                 return null;
         }
 
-        var sink = new Utf8Sink(tokenText.Length + 8);
+        var sink = new Utf16Sink(tokenText.Length);
         try
         {
             switch (token.Kind)
@@ -93,7 +93,7 @@ internal static class TokenValues
                     break;
             }
 
-            return Encoding.UTF8.GetString(sink.Bytes);
+            return sink.GetValue();
         }
         finally
         {
@@ -113,26 +113,23 @@ internal static class TokenValues
             return GetCoreValue(text, token);
         }
 
-        byte[] decoded = DecodeUnicodeToken(text, tokens, index);
-        int length = token.Kind == SyntaxKind.UnicodeIdentifierToken && decoded.Length >= Lexer<SqlKeywords>.NameDataLength
-            ? LiteralDecoder.ClipLength(decoded, Lexer<SqlKeywords>.NameDataLength - 1)
-            : decoded.Length;
-        return Encoding.UTF8.GetString(decoded.AsSpan(0, length));
+        string value = DecodeUnicodeToken(text, tokens, index);
+        return token.Kind == SyntaxKind.UnicodeIdentifierToken ? TruncateIdentifier(value) : value;
     }
 
-    /// <summary>The de-escaped bytes of a <c>U&amp;</c> token, before any truncation.</summary>
-    public static byte[] DecodeUnicodeToken(ReadOnlySpan<char> text, ReadOnlySpan<TokenData> tokens, int index)
+    /// <summary>The value of a <c>U&amp;</c> token, before any truncation.</summary>
+    public static string DecodeUnicodeToken(ReadOnlySpan<char> text, ReadOnlySpan<TokenData> tokens, int index)
     {
         ref readonly TokenData token = ref tokens[index];
         ReadOnlySpan<char> tokenText = text.Slice(token.Start, token.Length);
         bool hasClause = index + 2 < tokens.Length && (tokens[index + 1].Flags & TokenFlags.UescapeClause) != 0;
-        var literal = new Utf8Sink(tokenText.Length + 8);
-        var value = new Utf8Sink(tokenText.Length + 8);
+        var literal = new Utf16Sink(tokenText.Length);
+        var value = new Utf16Sink(tokenText.Length);
         try
         {
             DecodeUnicodeLiteral(tokenText, token.Kind == SyntaxKind.UnicodeIdentifierToken, ref literal);
-            UnicodeEscapes.Decode(literal.Bytes, hasClause ? (byte)token.Aux : (byte)'\\', ref value);
-            return value.Bytes.ToArray();
+            UnicodeEscapes.Decode<char, Utf16Sink>(literal.GetValue(), hasClause ? (byte)token.Aux : (byte)'\\', ref value);
+            return value.GetValue();
         }
         finally
         {
@@ -158,9 +155,9 @@ internal static class TokenValues
             }
             else
             {
-                var sink = new Utf8Sink(tokenText.Length + 8);
+                var sink = new Utf16Sink(tokenText.Length);
                 LiteralDecoder.DecodeQuotedIdentifier(tokenText, unicode: false, ref sink);
-                value = Encoding.UTF8.GetString(sink.Bytes);
+                value = sink.GetValue();
                 sink.Dispose();
             }
         }
@@ -181,16 +178,17 @@ internal static class TokenValues
         }
 
         untruncated = value;
-        if ((flags & TokenFlags.Truncated) == 0)
-        {
-            return value;
-        }
+        return (flags & TokenFlags.Truncated) == 0 ? value : TruncateIdentifier(value);
+    }
 
+    /// <summary>scansup.c's <c>truncate_identifier</c>: a name of 64 bytes or more is cut to at most 63, between characters.</summary>
+    public static string TruncateIdentifier(string value)
+    {
         // 63 bytes are at most 63 UTF-16 units, so the first 64 units decide. If the 64th is the first half of a
         // pair it reads as three bytes here, and it lies beyond the cut either way.
         const int Limit = Lexer<SqlKeywords>.NameDataLength;
         Span<byte> bytes = stackalloc byte[Limit * 3];
         int count = Encoding.UTF8.GetBytes(value.AsSpan(0, Math.Min(value.Length, Limit)), bytes);
-        return Encoding.UTF8.GetString(bytes[..LiteralDecoder.ClipLength(bytes[..count], Limit - 1)]);
+        return count < Limit ? value : Encoding.UTF8.GetString(bytes[..LiteralDecoder.ClipLength(bytes[..count], Limit - 1)]);
     }
 }

@@ -62,8 +62,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
     - Cost: 83 MB/s with the tree (146 without), 110 allocated bytes per token. Nothing is tuned.
     - **Missing for M2**: recovery (syntax-tree.md §4), the rest of the API (token values, diagnostics by node,
-      `IsEquivalentTo`, `FindNode`, structured trivia, line map, cancellation), the whole value of literals beyond 2 GB
-      (`Utf8Sink`), `CompareTypes` over nodes, and the API review with the user.
+      `IsEquivalentTo`, `FindNode`, structured trivia, line map, cancellation), `CompareTypes` over nodes, and the API
+      review with the user.
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
     height, and builds the tree. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
@@ -108,8 +108,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - No milestone is done by the spike: M2 to M8 each need their nodes and their API.
   - **Decided by the user on 2026-12-23** (the three design points of the tree; `docs/planning/decisions.md`, "before the
     tree"): the tree owns the exact token array the lexer hands out (one copy, as today); the text behind a U+0000 is
-    trivia of the end token, with a warning; a literal too large for PostgreSQL has its whole value, so the silent cut
-    of `Utf8Sink` beyond 2 GB has to go.
+    trivia of the end token, with a warning; a literal too large for PostgreSQL has its whole value. All three are done.
   - **Done on 2026-12-23**, both decided the day before: the comparison of the empty rules' triggers, and the gate-set
     rule (every rule bison had begun anywhere on its stack counts). The new rule moved 8,670 records to later
     milestones, 3,431 of them out of M2; the question to the user had said 1,207 (decisions.md says why).

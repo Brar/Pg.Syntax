@@ -33,8 +33,84 @@ internal static class TextParts
 }
 
 /// <summary>
-/// Collects a value as the UTF-8 bytes PostgreSQL has in its literal buffer. A value that no array can hold is cut
-/// off and <see cref="Overflowed"/> is set; PostgreSQL fails long before that size (A-01).
+/// Collects a value as a .NET string. A value is never longer than its source text, whose length the buffer has, so
+/// every value fits, also one that is too large for PostgreSQL (A-01).
+/// </summary>
+internal struct Utf16Sink : ILiteralSink, IDisposable
+{
+    private readonly char[] _buffer;
+    private int _length;
+    private byte[]? _bytes;         // the bytes of the escapes just read: several can form one character
+    private int _byteCount;
+
+    /// <param name="sourceLength">The length of the token's text.</param>
+    public Utf16Sink(int sourceLength) => _buffer = ArrayPool<char>.Shared.Rent(Math.Max(sourceLength, 16));
+
+    public void Text(ReadOnlySpan<char> text, int sourceOffset)
+    {
+        EndBytes();
+        Span<char> target = _buffer.AsSpan(_length, text.Length);
+        text.CopyTo(target);
+
+        // By piece: a half at the end of one is no pair with a half at the start of the next (lexer.md §1.4).
+        LexedText.ReplaceLoneSurrogates(target);
+        _length += text.Length;
+    }
+
+    public void CodePoint(int codePoint, int sourceOffset, int sourceLength)
+    {
+        EndBytes();
+        _length += new Rune(codePoint).EncodeToUtf16(_buffer.AsSpan(_length));
+    }
+
+    public void Byte(byte value, int sourceOffset, int sourceLength)
+    {
+        if (_bytes is null || _byteCount == _bytes.Length)
+        {
+            byte[] larger = ArrayPool<byte>.Shared.Rent(_byteCount == 0 ? 64 : (int)Math.Min(2L * _byteCount, Array.MaxLength));
+            if (_bytes is not null)
+            {
+                _bytes.CopyTo(larger, 0);
+                ArrayPool<byte>.Shared.Return(_bytes);
+            }
+
+            _bytes = larger;
+        }
+
+        _bytes[_byteCount++] = value;
+    }
+
+    /// <summary>The value collected so far.</summary>
+    public string GetValue()
+    {
+        EndBytes();
+        return new string(_buffer, 0, _length);
+    }
+
+    public void Dispose()
+    {
+        ArrayPool<char>.Shared.Return(_buffer);
+        if (_bytes is not null)
+        {
+            ArrayPool<byte>.Shared.Return(_bytes);
+            _bytes = null;
+        }
+    }
+
+    private void EndBytes()
+    {
+        if (_byteCount > 0)
+        {
+            _length += Encoding.UTF8.GetChars(_bytes.AsSpan(0, _byteCount), _buffer.AsSpan(_length));
+            _byteCount = 0;
+        }
+    }
+}
+
+/// <summary>
+/// Collects a value as the UTF-8 bytes PostgreSQL has in its literal buffer, for the checks that count or read bytes. A
+/// value that no array can hold is cut off and <see cref="Overflowed"/> is set; PostgreSQL has failed long before that
+/// size (A-01), so nothing it says is lost.
 /// </summary>
 internal struct Utf8Sink : ILiteralSink, IDisposable
 {

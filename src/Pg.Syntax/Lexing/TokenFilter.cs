@@ -1,4 +1,6 @@
 using System.Buffers;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using Pg.Syntax.Syntax;
 
@@ -222,7 +224,7 @@ internal static class TokenFilter
         var literal = new Utf8Sink(tokenText.Length + 8);
         var value = new Utf8Sink(tokenText.Length + 8);
         TokenValues.DecodeUnicodeLiteral(tokenText, isIdentifier, ref literal);
-        (LexDiagnosticCode error, int offset) = UnicodeEscapes.Decode(literal.Bytes, escape, ref value);
+        (LexDiagnosticCode error, int offset) = UnicodeEscapes.Decode<byte, Utf8Sink>(literal.Bytes, escape, ref value);
         if (error != LexDiagnosticCode.None)
         {
             // The cursor is "token start + 3 + offset in the literal", in bytes. That ignores collapsed quotes and
@@ -290,12 +292,20 @@ internal static class TokenFilter
 internal static class UnicodeEscapes
 {
     /// <summary>
-    /// Decodes a literal. Returns the first error and the byte offset in the literal at which PostgreSQL reports
-    /// it, or <see cref="LexDiagnosticCode.None"/>. After an error the output holds what was decoded up to it.
+    /// Decodes a literal. Returns the first error and the offset in the literal at which PostgreSQL reports it, or
+    /// <see cref="LexDiagnosticCode.None"/>. After an error the output holds what was decoded up to it.
     /// </summary>
-    public static (LexDiagnosticCode Error, int Offset) Decode<TSink>(ReadOnlySpan<byte> literal, byte escape, ref TSink output)
+    /// <typeparam name="TUnit">
+    /// The unit of the literal: its UTF-8 bytes, as PostgreSQL reads it and counts the offset, or its characters, for the
+    /// value alone. An escape is ASCII in both.
+    /// </typeparam>
+    /// <typeparam name="TSink">What takes the value.</typeparam>
+    public static (LexDiagnosticCode Error, int Offset) Decode<TUnit, TSink>(ReadOnlySpan<TUnit> literal, byte escapeCharacter, ref TSink output)
+        where TUnit : unmanaged, IBinaryInteger<TUnit>
         where TSink : struct, ILiteralSink
     {
+        var escape = TUnit.CreateTruncating(escapeCharacter);
+        var plus = TUnit.CreateTruncating('+');
         int pairFirst = 0;
         int i = 0;
         while (i < literal.Length)
@@ -307,8 +317,10 @@ internal static class UnicodeEscapes
                     return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
                 }
 
-                output.Byte(literal[i], i, 1);
-                i++;
+                int run = literal[i..].IndexOf(escape);
+                run = run < 0 ? literal.Length - i : run;
+                Copy(literal.Slice(i, run), i, ref output);
+                i += run;
                 continue;
             }
 
@@ -321,7 +333,7 @@ internal static class UnicodeEscapes
                     return (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, i);
                 }
 
-                output.Byte(escape, i, 2);
+                output.CodePoint(escapeCharacter, i, 2);
                 i += 2;
                 continue;
             }
@@ -330,7 +342,7 @@ internal static class UnicodeEscapes
                 codePoint = ParseHex(literal.Slice(i + 1, 4));
                 length = 5;
             }
-            else if (i + 1 < literal.Length && literal[i + 1] == '+' && HexDigits(literal, i + 2, 6))
+            else if (i + 1 < literal.Length && literal[i + 1] == plus && HexDigits(literal, i + 2, 6))
             {
                 codePoint = ParseHex(literal.Slice(i + 2, 6));
                 length = 8;
@@ -377,16 +389,34 @@ internal static class UnicodeEscapes
         return pairFirst != 0 ? (LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral, literal.Length) : (LexDiagnosticCode.None, 0);
     }
 
-    private static bool HexDigits(ReadOnlySpan<byte> bytes, int start, int count)
+    /// <summary>Hands on what is no escape.</summary>
+    private static void Copy<TUnit, TSink>(ReadOnlySpan<TUnit> units, int offset, ref TSink output)
+        where TUnit : unmanaged, IBinaryInteger<TUnit>
+        where TSink : struct, ILiteralSink
     {
-        if (start + count > bytes.Length)
+        if (typeof(TUnit) == typeof(char))
+        {
+            output.Text(MemoryMarshal.Cast<TUnit, char>(units), offset);
+            return;
+        }
+
+        foreach (TUnit unit in units)
+        {
+            output.Byte(byte.CreateTruncating(unit), offset++, 1);
+        }
+    }
+
+    private static bool HexDigits<TUnit>(ReadOnlySpan<TUnit> units, int start, int count)
+        where TUnit : unmanaged, IBinaryInteger<TUnit>
+    {
+        if (start + count > units.Length)
         {
             return false;
         }
 
         for (int i = start; i < start + count; i++)
         {
-            if (!CharClasses.IsHexDigit((char)bytes[i]))
+            if (!CharClasses.IsHexDigit((char)ushort.CreateTruncating(units[i])))
             {
                 return false;
             }
@@ -395,12 +425,13 @@ internal static class UnicodeEscapes
         return true;
     }
 
-    private static int ParseHex(ReadOnlySpan<byte> digits)
+    private static int ParseHex<TUnit>(ReadOnlySpan<TUnit> digits)
+        where TUnit : unmanaged, IBinaryInteger<TUnit>
     {
         int value = 0;
-        foreach (byte digit in digits)
+        foreach (TUnit digit in digits)
         {
-            value = (value << 4) | CharClasses.HexValue((char)digit);
+            value = (value << 4) | CharClasses.HexValue((char)ushort.CreateTruncating(digit));
         }
 
         return value;

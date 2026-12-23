@@ -157,6 +157,10 @@ public class LiteralLimitTests
         Assert.False(bytes.Overflowed);
         Assert.True(bytes.Bytes.SequenceEqual(Encoding.UTF8.GetBytes(text)));
         bytes.Dispose();
+        var characters = new Utf16Sink(text.Length);
+        characters.Text(text, 0);
+        Assert.Equal(LexedText.ReplaceLoneSurrogates(text), characters.GetValue());
+        characters.Dispose();
 
         int total = Encoding.UTF8.GetByteCount(text);
         var exact = new LimitSink(total);

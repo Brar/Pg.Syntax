@@ -120,18 +120,19 @@ internal sealed class LexedText
         : string.Create(value.Length, value, static (target, source) =>
         {
             source.CopyTo(target);
-            for (int i = 0; i < target.Length; i++)
-            {
-                if (char.IsHighSurrogate(target[i]) && i + 1 < target.Length && char.IsLowSurrogate(target[i + 1]))
-                {
-                    i++;
-                }
-                else if (char.IsSurrogate(target[i]))
-                {
-                    target[i] = '\uFFFD';
-                }
-            }
+            ReplaceLoneSurrogates(target);
         });
+
+    /// <summary>Replaces every lone surrogate of a text by U+FFFD.</summary>
+    internal static void ReplaceLoneSurrogates(Span<char> text)
+    {
+        for (int i = FirstLoneSurrogate(text); i >= 0;)
+        {
+            text[i] = '\uFFFD';
+            int next = FirstLoneSurrogate(text[(i + 1)..]);
+            i = next < 0 ? -1 : i + 1 + next;
+        }
+    }
 
     private static int FirstLoneSurrogate(ReadOnlySpan<char> text)
     {
@@ -306,9 +307,8 @@ internal static class LexMessages
         string kept;
         if (token.Kind == SyntaxKind.UnicodeIdentifierToken)
         {
-            byte[] decoded = TokenValues.DecodeUnicodeToken(lexed.Text, lexed.Tokens, tokenIndex);
-            full = Encoding.UTF8.GetString(decoded);
-            kept = Encoding.UTF8.GetString(decoded, 0, LiteralDecoder.ClipLength(decoded, Lexer<SqlKeywords>.NameDataLength - 1));
+            full = TokenValues.DecodeUnicodeToken(lexed.Text, lexed.Tokens, tokenIndex);
+            kept = TokenValues.TruncateIdentifier(full);
         }
         else
         {
