@@ -1,10 +1,8 @@
 using System.Globalization;
-using System.Text;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 
@@ -23,8 +21,11 @@ internal enum SpikeVerdict
     /// <summary>The outcome or the first error differs from PostgreSQL's.</summary>
     WrongOutcome,
 
-    /// <summary>The outcome is right, but bison's stack was not as high as the parser thinks at some shift.</summary>
-    WrongHeights,
+    /// <summary>
+    /// The outcome is right, but the parser's account of bison's steps is not: a shift, the push of an empty rule,
+    /// or whether bison had read the next token then.
+    /// </summary>
+    WrongSteps,
 }
 
 /// <summary>
@@ -36,54 +37,33 @@ internal enum SpikeVerdict
 /// A record is in the gate if bison parses it with the rules of <c>spike-rules.txt</c> alone: every rule it reduces
 /// is listed, and where it ends in a syntax error or an exhausted stack, the rules in progress there (the kernel
 /// items of the state) belong to listed nonterminals and wait for a terminal or a listed nonterminal. What bison
-/// does with a record comes from the grammar oracle (<see cref="LalrSimulator"/>), which equals bison's own trace
+/// does with a record comes from the grammar oracle (<see cref="BisonModel"/>), which equals bison's own trace
 /// on every record of the corpus; what PostgreSQL says about it is the golden record.
 /// </para>
 /// <para>
-/// The heights compared are those that decide "memory exhausted": the height after every shift, and the highest
-/// push of an empty rule since the shift before.
+/// The steps compared are those that decide "memory exhausted" and the token it names: every shift and every push of
+/// a rule without symbols, with the height after it and with whether bison had read the next token by then
+/// (<see cref="BisonModel.Agrees"/>). They are compared up to the point where PostgreSQL stops, so also between
+/// the last shift and a syntax error, where bison still reduces by default.
 /// </para>
 /// </remarks>
 internal sealed class SpikeGate
 {
     private readonly Grammar _grammar = GrammarData.Grammar;
     private readonly Automaton _automaton = GrammarData.Automaton;
-    private readonly LalrSimulator _simulator;
+    private readonly BisonModel _bison = new();
     private readonly bool[] _rules;             // by table index: listed
     private readonly bool[] _nonterminals;      // by symbol number: has a listed rule
     private readonly bool[] _known;             // by symbol number: has a listed rule, or the parser knows where it begins
-    private readonly int[] _symbolByKind = new int[3000];
-    private readonly StringBuilder _trace = new();
-    private readonly List<int> _expected = [];
-    private readonly List<int> _actual = [];
+    private readonly List<LrStep> _steps = [];
     private readonly Dictionary<int, HashSet<int>> _leftCorners = [];
-    private readonly int[] _modeTokens;         // by RawParseMode: the symbol raw_parser injects, or -1
 
     /// <summary>For the last record judged outside the gate: the rule that put it there.</summary>
     public string Why { get; private set; } = "";
 
     public SpikeGate()
     {
-        _simulator = new LalrSimulator(_grammar);
         (_rules, _nonterminals, _known) = ReadRules(_grammar, File.ReadAllText(RepositoryRoot.Combine("tests", "Pg.Syntax.Tests", "Parsing", "spike-rules.txt")));
-
-        _modeTokens = [-1, .. ((string[])["MODE_TYPE_NAME", "MODE_PLPGSQL_EXPR", "MODE_PLPGSQL_ASSIGN1", "MODE_PLPGSQL_ASSIGN2", "MODE_PLPGSQL_ASSIGN3"]).Select(name => _grammar.Symbol(name).Number)];
-        Array.Fill(_symbolByKind, BisonTables.UndefinedSymbol);
-        var keywords = _grammar.Keywords.ToDictionary(static keyword => keyword.Text, StringComparer.Ordinal);
-        foreach (SyntaxKind kind in Enum.GetValues<SyntaxKind>())
-        {
-            string? name = SyntaxFacts.GetKeywordText(kind) is string text ? keywords[text].Token : TokenName(kind);
-            if (name is not null)
-            {
-                _symbolByKind[(int)kind] = _grammar.Symbol(name).Number;
-            }
-        }
-
-        _symbolByKind[(int)ParserKinds.NotLa] = _grammar.Symbol("NOT_LA").Number;
-        _symbolByKind[(int)ParserKinds.NullsLa] = _grammar.Symbol("NULLS_LA").Number;
-        _symbolByKind[(int)ParserKinds.WithLa] = _grammar.Symbol("WITH_LA").Number;
-        _symbolByKind[(int)ParserKinds.WithoutLa] = _grammar.Symbol("WITHOUT_LA").Number;
-        _symbolByKind[(int)ParserKinds.FormatLa] = _grammar.Symbol("FORMAT_LA").Number;
     }
 
     /// <summary>The number of listed rules.</summary>
@@ -97,44 +77,6 @@ internal sealed class SpikeGate
 
     /// <summary>The number of states of the automaton, and how many of them belong to the spike.</summary>
     public (int All, int Spike) StateCounts => (_automaton.States.Count, Enumerable.Range(0, _automaton.States.Count).Count(IsSpikeState));
-
-    /// <summary>gram.y's name of a token that is no keyword, or null.</summary>
-    internal static string? TokenName(SyntaxKind kind) => kind switch
-    {
-        SyntaxKind.IdentifierToken or SyntaxKind.UnicodeIdentifierToken => "IDENT",
-        SyntaxKind.IntegerLiteralToken => "ICONST",
-        SyntaxKind.NumericLiteralToken => "FCONST",
-        SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeStringLiteralToken => "SCONST",
-        SyntaxKind.BitStringLiteralToken => "BCONST",
-        SyntaxKind.HexStringLiteralToken => "XCONST",
-        SyntaxKind.OperatorToken => "Op",
-        SyntaxKind.ParameterToken => "PARAM",
-        SyntaxKind.ColonColonToken => "TYPECAST",
-        SyntaxKind.DotDotToken => "DOT_DOT",
-        SyntaxKind.ColonEqualsToken => "COLON_EQUALS",
-        SyntaxKind.EqualsGreaterToken => "EQUALS_GREATER",
-        SyntaxKind.LessEqualsToken => "LESS_EQUALS",
-        SyntaxKind.GreaterEqualsToken => "GREATER_EQUALS",
-        SyntaxKind.NotEqualsToken => "NOT_EQUALS",
-        SyntaxKind.CommaToken => "','",
-        SyntaxKind.OpenParenToken => "'('",
-        SyntaxKind.CloseParenToken => "')'",
-        SyntaxKind.OpenBracketToken => "'['",
-        SyntaxKind.CloseBracketToken => "']'",
-        SyntaxKind.DotToken => "'.'",
-        SyntaxKind.SemicolonToken => "';'",
-        SyntaxKind.ColonToken => "':'",
-        SyntaxKind.PlusToken => "'+'",
-        SyntaxKind.MinusToken => "'-'",
-        SyntaxKind.AsteriskToken => "'*'",
-        SyntaxKind.SlashToken => "'/'",
-        SyntaxKind.PercentToken => "'%'",
-        SyntaxKind.CaretToken => "'^'",
-        SyntaxKind.LessThanToken => "'<'",
-        SyntaxKind.GreaterThanToken => "'>'",
-        SyntaxKind.EqualsToken => "'='",
-        _ => null,
-    };
 
     /// <summary>
     /// Reads the rule list: a line names a nonterminal (all its rules), one rule as <see cref="GrammarRule.ToString"/>
@@ -317,103 +259,29 @@ internal sealed class SpikeGate
             _ => BackslashQuoteMode.SafeEncoding,
         });
 
-        // The tokens the grammar gets: up to the one whose reading raises the lexer's first error.
-        TokenData[] tokens = lexed.Tokens;
-        int end = tokens.Length - 1;
-        int limit = end;
-        if (lexed.FirstError is LexDiagnostic lexError)
-        {
-            limit = 0;
-            while (limit < end && limit + TokenFilter.ExtraRead(tokens, limit) < lexError.RaiseIndex)
-            {
-                limit++;
-            }
-        }
-
-        var symbols = new List<int>(limit);
-        var coreIndex = new List<int>(limit + 1);
-        for (int k = 0; k < limit; k++)
-        {
-            if ((tokens[k].Flags & TokenFlags.UescapeClause) != 0)
-            {
-                continue;
-            }
-
-            int symbol = _symbolByKind[(int)tokens[k].Kind];
-            if ((tokens[k].Flags & TokenFlags.Lookahead) != 0)
-            {
-                symbol = _symbolByKind[(int)(tokens[k].Kind switch
-                {
-                    SyntaxKind.NotKeyword => ParserKinds.NotLa,
-                    SyntaxKind.NullsKeyword => ParserKinds.NullsLa,
-                    SyntaxKind.WithKeyword => ParserKinds.WithLa,
-                    SyntaxKind.WithoutKeyword => ParserKinds.WithoutLa,
-                    _ => ParserKinds.FormatLa,
-                })];
-            }
-
-            symbols.Add(symbol);
-            coreIndex.Add(k);
-        }
-
-        coreIndex.Add(limit);
-        bool lexedToEnd = limit == end;
-        bool raisedByAction = record.SourceRule != 0;
-
         // What bison does, and whether the listed rules are all it needs.
         // Where an action raised, the grammar oracle parses on. The rules in progress are then taken where it first
         // reduces the raising rule, which is the raise itself unless an earlier use of the rule passed its check.
-        _trace.Clear();
+        int raisingRule = record.SourceRule;
+        bool raisedByAction = raisingRule != 0;
         bool raiseCovered = true;
         bool raiseSeen = false;
-        int raisingRule = record.SourceRule;
-        _simulator.OnReduce = !raisedByAction ? null : rule =>
+        LalrResult result = _bison.Run(lexed, (ParseMode)(int)record.Mode, rule => rule == raisingRule && raisedByAction, !raisedByAction ? null : rule =>
         {
             if (rule == raisingRule && !raiseSeen)
             {
                 raiseSeen = true;
-                raiseCovered = RulesInProgressAreListed(_simulator.Stack, atError: false);
+                raiseCovered = RulesInProgressAreListed(_bison.Stack, atError: false);
             }
-        };
-        LalrResult result = _simulator.Parse(
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(symbols), _modeTokens[(int)record.Mode], _trace, incomplete: !lexedToEnd);
-        _simulator.OnReduce = null;
-        _expected.Clear();
-        int emptyPeak = 0;
+        });
         bool covered = true;
-        foreach (ReadOnlySpan<char> line in _trace.ToString().AsSpan().EnumerateLines())
+        foreach (int rule in _bison.Rules)
         {
-            if (line.IsEmpty)
+            if (!_rules[rule])
             {
-                continue;
-            }
-
-            if (line[0] == 'S')
-            {
-                int a = line[2..].IndexOf(' ') + 2;
-                int b = line[(a + 1)..].IndexOf(' ') + a + 1;
-                int token = int.Parse(line[2..a], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-                int height = int.Parse(line[(a + 1)..b], NumberStyles.None, CultureInfo.InvariantCulture);
-                _expected.Add(token < 0 ? -1 : coreIndex[token]);
-                _expected.Add(height);
-                _expected.Add(Math.Max(height, emptyPeak));
-                emptyPeak = 0;
-            }
-            else if (line[0] == 'R')
-            {
-                int a = line[2..].IndexOf(' ') + 2;
-                int rule = int.Parse(line[2..a], NumberStyles.None, CultureInfo.InvariantCulture);
-                if (!_rules[rule] && covered)
-                {
-                    covered = false;
-                    Why = "reduces " + _grammar.Rules[rule];
-                }
-
-                if (_grammar.Tables.R2[rule] == 0)
-                {
-                    int height = int.Parse(line[(line.LastIndexOf(' ') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture);
-                    emptyPeak = Math.Max(emptyPeak, height + 1);
-                }
+                covered = false;
+                Why = "reduces " + _grammar.Rules[rule];
+                break;
             }
         }
 
@@ -422,13 +290,13 @@ internal sealed class SpikeGate
             return SpikeVerdict.OutOfGate;
         }
 
-        if (!raisedByAction && result.Outcome != LalrOutcome.Accepted && !RulesInProgressAreListed(_simulator.Stack, result.Outcome != LalrOutcome.Incomplete))
+        if (!raisedByAction && result.Outcome != LalrOutcome.Accepted && !RulesInProgressAreListed(_bison.Stack, result.Outcome != LalrOutcome.Incomplete))
         {
             return SpikeVerdict.OutOfGate;
         }
 
-        _actual.Clear();
-        ParseOutcome outcome = Parser.Parse(lexed, (ParseMode)(int)record.Mode, _actual);
+        _steps.Clear();
+        ParseOutcome outcome = Parser.Parse(lexed, (ParseMode)(int)record.Mode, _steps);
         if (outcome.Unsupported is not null)
         {
             detail = "the parser does not implement " + outcome.Unsupported;
@@ -469,33 +337,6 @@ internal sealed class SpikeGate
             return SpikeVerdict.WrongOutcome;
         }
 
-        // Where an action or the lexer raised, bison's shifts stop where the parser's do; the grammar oracle's go on.
-        bool prefix = raisedByAction || !lexedToEnd;
-        int common = Math.Min(_expected.Count, _actual.Count);
-        int difference = -1;
-        for (int i = 0; i < common; i++)
-        {
-            if (_expected[i] != _actual[i])
-            {
-                difference = i / 3 * 3;
-                break;
-            }
-        }
-
-        if (difference < 0 && (prefix ? _actual.Count > _expected.Count : _actual.Count != _expected.Count))
-        {
-            difference = common / 3 * 3;
-        }
-
-        if (difference >= 0)
-        {
-            detail = $"at shift {difference / 3}: bison {Shift(_expected, difference)}, the parser {Shift(_actual, difference)} (token, height after the shift, highest push before it)";
-            return SpikeVerdict.WrongHeights;
-        }
-
-        return SpikeVerdict.Pass;
-
-        static string Shift(List<int> shifts, int index) =>
-            index + 2 < shifts.Count ? string.Create(CultureInfo.InvariantCulture, $"({shifts[index]}, {shifts[index + 1]}, {shifts[index + 2]})") : "(none)";
+        return _bison.Agrees(_steps, out detail) ? SpikeVerdict.Pass : SpikeVerdict.WrongSteps;
     }
 }

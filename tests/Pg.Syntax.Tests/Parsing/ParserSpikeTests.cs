@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
-using Pg.Syntax.Oracle.Recording;
 using Pg.Syntax.Parsing;
 using Pg.Syntax.Tests.Oracle;
 
@@ -14,11 +13,6 @@ namespace Pg.Syntax.Tests.Parsing;
 /// </summary>
 public class ParserSpikeTests
 {
-    private static readonly GeneratorSpecs s_specs = new();
-
-    // The tests of a class run one after the other, so one gate serves them all.
-    private static readonly Lazy<SpikeGate> s_gate = new(static () => new SpikeGate());
-
     public static TheoryData<string> AllFiles() => PgoCorpus.FilesBelow("");
 
     private static ParseOutcome Parse(string text) => Parser.Parse(LexedText.Lex(text));
@@ -68,29 +62,22 @@ public class ParserSpikeTests
     [MemberData(nameof(AllFiles))]
     public void On_the_spikes_gate_the_parser_is_PostgreSQL(string path)
     {
-        SpikeGate gate = s_gate.Value;
-        PgoFile file = PgoCorpus.Load(path);
+        SpikeFile file = SpikeRun.Files[path];
         var problems = new List<string>();
         int inGate = 0;
-        foreach (PgoRecord record in file.Records)
+        for (int i = 0; i < file.Texts.Length; i++)
         {
-            string text;
-            lock (s_specs)
-            {
-                text = record.Text ?? s_specs.Resolve(record.Origin).Text;
-            }
-
-            SpikeVerdict verdict = gate.Check(record, text, out string detail);
-            if (verdict == SpikeVerdict.OutOfGate)
+            SpikeJudgement judgement = file.Judgements[i];
+            if (judgement.Verdict == SpikeVerdict.OutOfGate)
             {
                 continue;
             }
 
             inGate++;
-            if (verdict != SpikeVerdict.Pass)
+            if (judgement.Verdict != SpikeVerdict.Pass)
             {
-                string excerpt = text.Length <= 300 ? text : text[..300] + "…";
-                problems.Add($"{verdict} {record.Id}: {excerpt.ReplaceLineEndings("\\n")}\n    {detail}");
+                string excerpt = file.Texts[i].Length <= 300 ? file.Texts[i] : file.Texts[i][..300] + "…";
+                problems.Add($"{judgement.Verdict} {file.File.Records[i].Id}: {excerpt.ReplaceLineEndings("\\n")}\n    {judgement.Detail}");
             }
         }
 
@@ -108,15 +95,17 @@ public class ParserSpikeTests
     [Fact]
     public void The_probes_of_the_spikes_states_are_counted()
     {
-        SpikeGate gate = s_gate.Value;
-        PgoFile file = PgoCorpus.Load("generated/lrstates.pgo");
+        var gate = new SpikeGate();
+        SpikeFile file = SpikeRun.Files["generated/lrstates.pgo"];
         int aimed = 0;
         int covered = 0;
         var statesAimed = new HashSet<int>();
         var statesCovered = new HashSet<int>();
         var outside = new List<string>();
-        foreach (PgoRecord record in file.Records)
+        for (int i = 0; i < file.Texts.Length; i++)
         {
+            PgoRecord record = file.File.Records[i];
+
             // The origin of a probe is "state <number> <token> (<kind>)".
             string[] words = record.Origin.Split(' ');
             if (words is not ["state", string number, ..] || !gate.IsSpikeState(int.Parse(number, CultureInfo.InvariantCulture)))
@@ -127,14 +116,14 @@ public class ParserSpikeTests
             int state = int.Parse(number, CultureInfo.InvariantCulture);
             aimed++;
             statesAimed.Add(state);
-            SpikeVerdict verdict = gate.Check(record, record.Text!, out _);
-            if (verdict == SpikeVerdict.OutOfGate)
+            SpikeJudgement judgement = file.Judgements[i];
+            if (judgement.Verdict == SpikeVerdict.OutOfGate)
             {
-                outside.Add($"{record.Origin}: {record.Text}    [{gate.Why}]");
+                outside.Add($"{record.Origin}: {record.Text}    [{judgement.Why}]");
             }
             else
             {
-                Assert.Equal(SpikeVerdict.Pass, verdict);
+                Assert.Equal(SpikeVerdict.Pass, judgement.Verdict);
                 covered++;
                 statesCovered.Add(state);
             }
@@ -160,12 +149,12 @@ public class ParserSpikeTests
     [Fact]
     public void The_action_errors_in_the_gate_are_counted()
     {
-        SpikeGate gate = s_gate.Value;
         var counts = new SortedDictionary<string, (int All, int InGate)>(StringComparer.Ordinal);
-        foreach (string path in PgoCorpus.Files)
+        foreach (SpikeFile file in SpikeRun.Files.Values)
         {
-            foreach (PgoRecord record in PgoCorpus.Load(path).Records)
+            for (int i = 0; i < file.Texts.Length; i++)
             {
+                PgoRecord record = file.File.Records[i];
                 if (record.SourceRule == 0 || record.Message is not PgoText message || record.Text is null)
                 {
                     continue;
@@ -174,7 +163,7 @@ public class ParserSpikeTests
                 string key = PgoText.Template(message.Value);
                 int quote = key.IndexOf(" at or near", StringComparison.Ordinal);
                 key = quote < 0 ? key : key[..quote];
-                SpikeVerdict verdict = gate.Check(record, record.Text, out _);
+                SpikeVerdict verdict = file.Judgements[i].Verdict;
                 (int all, int inGate) = counts.GetValueOrDefault(key);
                 counts[key] = (all + 1, inGate + (verdict == SpikeVerdict.OutOfGate ? 0 : 1));
                 Assert.True(verdict is SpikeVerdict.OutOfGate or SpikeVerdict.Pass, $"{record.Id}: {record.Text}");
@@ -197,7 +186,6 @@ public class ParserSpikeTests
     [Fact]
     public void The_M2_gate_set_is_counted()
     {
-        SpikeGate gate = s_gate.Value;
         var milestones = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string line in File.ReadLines(Path.Combine(PgoCorpus.Root, "gates.tsv")))
         {
@@ -212,9 +200,9 @@ public class ParserSpikeTests
         var outside = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (string path in PgoCorpus.Files)
         {
-            PgoFile file = PgoCorpus.Load(path);
+            SpikeFile file = SpikeRun.Files[path];
             string digits = milestones[path];
-            Assert.Equal(file.Records.Count, digits.Length);
+            Assert.Equal(file.Texts.Length, digits.Length);
             for (int i = 0; i < digits.Length; i++)
             {
                 if (digits[i] != '2')
@@ -222,18 +210,12 @@ public class ParserSpikeTests
                     continue;
                 }
 
-                PgoRecord record = file.Records[i];
-                string text;
-                lock (s_specs)
-                {
-                    text = record.Text ?? s_specs.Resolve(record.Origin).Text;
-                }
-
+                string text = file.Texts[i];
+                SpikeJudgement judgement = file.Judgements[i];
                 all++;
-                SpikeVerdict verdict = gate.Check(record, text, out _);
-                if (verdict == SpikeVerdict.OutOfGate)
+                if (judgement.Verdict == SpikeVerdict.OutOfGate)
                 {
-                    string why = System.Text.RegularExpressions.Regex.Replace(gate.Why, @" \(state \d+\)", "");
+                    string why = System.Text.RegularExpressions.Regex.Replace(judgement.Why, @" \(state \d+\)", "");
                     if (!outside.TryGetValue(why, out List<string>? examples))
                     {
                         outside.Add(why, examples = []);
@@ -243,7 +225,7 @@ public class ParserSpikeTests
                 }
                 else
                 {
-                    Assert.Equal(SpikeVerdict.Pass, verdict);
+                    Assert.Equal(SpikeVerdict.Pass, judgement.Verdict);
                     held++;
                 }
             }

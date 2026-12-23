@@ -493,13 +493,17 @@ internal sealed partial class Parser
         bool ifNotExists = _cur == SyntaxKind.IfKeyword && Peek() == SyntaxKind.NotKeyword;
         ParseOptIfNotExists();
         Trigger empty = Trigger.Lookahead;
-        if (_cur == SyntaxKind.AuthorizationKeyword)
+        if (ParserKinds.IsColId(_cur))
         {
-            LrReduce(LrMark());     // opt_single_name: EMPTY
+            EatToken();
         }
         else
         {
-            ExpectColId();
+            LrReduce(LrMark());     // opt_single_name: EMPTY
+            if (_cur != SyntaxKind.AuthorizationKeyword)
+            {
+                SyntaxError();
+            }
         }
 
         if (_cur == SyntaxKind.AuthorizationKeyword)

@@ -163,7 +163,7 @@ internal sealed partial class Parser
         {
             if (!ParseDottedName().OnlyNames)
             {
-                SyntaxError();      // check_func_name
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);      // check_func_name
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
@@ -199,7 +199,7 @@ internal sealed partial class Parser
             {
                 if (!name.OnlyNames)
                 {
-                    SyntaxError();      // check_func_name
+                    CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);      // check_func_name
                     return;
                 }
 
@@ -210,6 +210,11 @@ internal sealed partial class Parser
             {
                 LrReduce(m);            // func_name
                 ParseFuncArgs();
+            }
+            else if (!name.HasIndirection && canBeCalled && NeedsFunctionName(_cur))
+            {
+                SyntaxError();
+                return;
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))

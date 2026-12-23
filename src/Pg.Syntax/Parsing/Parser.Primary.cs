@@ -303,6 +303,13 @@ internal sealed partial class Parser
     }
 
     /// <summary>
+    /// The tokens before which bison takes a name that stands alone for a type_function_name, everywhere where it
+    /// could be that or a ColId: also where such a name cannot be followed by the token.
+    /// </summary>
+    private static bool NeedsFunctionName(SyntaxKind next) =>
+        next is SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken;
+
+    /// <summary>
     /// gram.y: columnref, func_name, func_application, func_expr, AexprConst (func_name Sconst). A name, its
     /// indirection, and then what the next token makes of it: a call, a typed literal or a column (DP-13-16).
     /// Returns whether PostgreSQL knows a location for it.
@@ -334,10 +341,16 @@ internal sealed partial class Parser
 
         if (_cur == SyntaxKind.OpenParenToken)
         {
-            if (!onlyNames || (columnNameKeyword && !hasIndirection))
+            if (!onlyNames)
             {
-                // check_func_name's "syntax error", or no rule at all for a column-name keyword before '('.
-                SyntaxError();
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
+                return true;
+            }
+
+            if (columnNameKeyword && !hasIndirection)
+            {
+                // No function name: bison takes it for a column, which '(' cannot follow.
+                LrReduce(m);
                 return true;
             }
 
@@ -348,9 +361,15 @@ internal sealed partial class Parser
 
         if (_cur == SyntaxKind.StringLiteralToken)
         {
-            if (!onlyNames || (columnNameKeyword && !hasIndirection))
+            if (!onlyNames)
             {
-                SyntaxError();
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
+                return true;
+            }
+
+            if (columnNameKeyword && !hasIndirection)
+            {
+                LrReduce(m);
                 return true;
             }
 
@@ -361,9 +380,10 @@ internal sealed partial class Parser
             return true;
         }
 
-        if (!isColId)
+        if (!isColId || (!columnNameKeyword && !hasIndirection && NeedsFunctionName(_cur)))
         {
-            // A type-or-function-name keyword is a function or type name only.
+            // A type-or-function-name keyword is a function or type name only. Before := and => any name is one
+            // to bison, though only an argument's name can be followed by them.
             SyntaxError();
             return true;
         }
@@ -831,32 +851,32 @@ internal sealed partial class Parser
         }
 
         EatToken();             // '['
-        int q = LrMark();
-        if (_cur == SyntaxKind.ColonToken)
+        if (_cur == SyntaxKind.CloseBracketToken)
         {
-            LrReduce(q);        // opt_slice_bound: EMPTY
-        }
-        else
-        {
-            ParseExpr(0, ExprFlags.None);
+            LrReduce(LrMark());     // opt_slice_bound: EMPTY, although a colon must follow
+            SyntaxError();
         }
 
+        ParseOptSliceBound();
         if (_cur == SyntaxKind.ColonToken)
         {
             EatToken();
-            q = LrMark();
-            if (_cur == SyntaxKind.CloseBracketToken)
-            {
-                LrReduce(q);    // opt_slice_bound: EMPTY
-            }
-            else
-            {
-                ParseExpr(0, ExprFlags.None);
-            }
+            ParseOptSliceBound();
         }
 
         Expect(SyntaxKind.CloseBracketToken);
         return IndirectionKind.Subscript;
+    }
+
+    private void ParseOptSliceBound()
+    {
+        int m = LrMark();
+        if (IsAExprStart(_cur))
+        {
+            ParseExpr(0, ExprFlags.None);
+        }
+
+        LrReduce(m);
     }
 
     /// <summary>gram.y: explicit_row, after ROW. Returns what <see cref="ParseExprList"/> returns.</summary>
@@ -944,7 +964,7 @@ internal sealed partial class Parser
     {
         EatToken();
         int q = LrMark();
-        if (_cur != SyntaxKind.WhenKeyword)
+        if (IsAExprStart(_cur))
         {
             ParseExpr(0, ExprFlags.None);
         }

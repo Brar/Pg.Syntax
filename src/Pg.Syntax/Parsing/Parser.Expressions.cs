@@ -427,7 +427,7 @@ internal sealed partial class Parser
                 case SyntaxKind.BetweenKeyword:
                     {
                         SyntaxKind next = Peek();
-                        if (target && !IsBExprStart(next) && next is not (SyntaxKind.AsymmetricKeyword or SyntaxKind.SymmetricKeyword))
+                        if (target && FollowsTargetExpression(next))
                         {
                             return operand;
                         }
@@ -521,6 +521,17 @@ internal sealed partial class Parser
         SyntaxKind.OrKeyword => LevelOr,
         _ => 0,
     };
+
+    /// <summary>
+    /// The tokens that make BETWEEN the label of a target expression: those that can follow a target. Before any
+    /// other token it is the operator, also before one that cannot follow the operator (DP-13-11).
+    /// </summary>
+    private static bool FollowsTargetExpression(SyntaxKind kind) =>
+        kind is SyntaxKind.EndOfFileToken or SyntaxKind.CloseParenToken or SyntaxKind.SemicolonToken or SyntaxKind.CommaToken or ParserKinds.FormatLa
+            or SyntaxKind.CreateKeyword or SyntaxKind.ExceptKeyword or SyntaxKind.FetchKeyword or SyntaxKind.ForKeyword or SyntaxKind.FromKeyword
+            or SyntaxKind.GrantKeyword or SyntaxKind.GroupKeyword or SyntaxKind.HavingKeyword or SyntaxKind.IntersectKeyword or SyntaxKind.IntoKeyword
+            or SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.OnKeyword or SyntaxKind.OrderKeyword or SyntaxKind.ReturningKeyword
+            or SyntaxKind.UnionKeyword or SyntaxKind.WhereKeyword or SyntaxKind.WindowKeyword or SyntaxKind.WithKeyword;
 
     /// <summary>The tokens that make IS an operator after a target expression (DP-13-11).</summary>
     private static bool IsAfterIs(SyntaxKind kind) => kind is SyntaxKind.NullKeyword or SyntaxKind.NotKeyword or SyntaxKind.TrueKeyword

@@ -107,9 +107,12 @@ internal sealed partial class Parser
                         or SyntaxKind.GlobalKeyword or SyntaxKind.UnloggedKeyword or SyntaxKind.ViewKeyword or SyntaxKind.RecursiveKeyword))
                     {
                         // Nothing else follows OR REPLACE.
+                        int replace = LrMark();
                         EatToken();
                         EatToken();
-                        SyntaxError();
+                        LrReduce(replace);          // opt_or_replace
+                        LrReduce(LrMark());         // opt_trusted
+                        SyntaxErrorAfterEmptyRule();    // opt_procedural
                         return;
                     }
 
@@ -250,7 +253,15 @@ internal sealed partial class Parser
                 break;
 
             default:
-                // No other token follows CREATE.
+                // No other token follows CREATE. Bison finds that only after it has taken every optional word that
+                // could stand here as absent.
+                LrReduce(LrMark());                 // OptTemp, or opt_or_replace
+                if (context == CreateContext.Statement)
+                {
+                    LrReduce(LrMark());             // opt_trusted
+                    LrReduce(LrMark());             // opt_procedural
+                }
+
                 SyntaxError();
                 return;
         }

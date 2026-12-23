@@ -348,6 +348,12 @@ internal sealed partial class Parser
             return;
         }
 
+        if (!IsAExprStart(_cur))
+        {
+            SyntaxErrorAfterEmptyRule();
+            return;
+        }
+
         bool keywordForm = false;
         if (ParserKinds.IsTypeFunctionName(_cur) && Peek() is SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken)
         {
@@ -489,9 +495,14 @@ internal sealed partial class Parser
                 LrReduce(list);
             }
 
-            // func_name: ColId indirection is reduced on any token, and check_func_name with it. Its "syntax error"
-            // reads like bison's own.
-            if (!onlyNames || (columnNameKeyword && !hasIndirection) || _cur != SyntaxKind.OpenParenToken)
+            // func_name: ColId indirection is reduced on any token, and check_func_name with it.
+            if (!onlyNames)
+            {
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);
+                return;
+            }
+
+            if ((columnNameKeyword && !hasIndirection) || _cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
                 return;

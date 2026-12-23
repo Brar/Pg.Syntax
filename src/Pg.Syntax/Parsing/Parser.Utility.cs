@@ -435,7 +435,7 @@ internal sealed partial class Parser
                 ParseCreateStmt(CreateContext.Explain);
                 break;
             default:
-                SyntaxError();
+                SyntaxErrorAfterEmptyRule();        // opt_with_clause
                 return;
         }
 

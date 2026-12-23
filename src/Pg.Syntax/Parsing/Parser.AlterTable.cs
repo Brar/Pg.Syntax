@@ -146,7 +146,7 @@ internal sealed partial class Parser
                 return;
 
             default:
-                SyntaxError();
+                SyntaxErrorAfterEmptyRule();        // opt_procedural
                 return;
         }
 
@@ -215,9 +215,13 @@ internal sealed partial class Parser
                 Expect(SyntaxKind.ToKeyword);
                 ExpectColId();
             }
-            else
+            else if (kind is AlterKind.Index or AlterKind.Sequence)
             {
                 SyntaxError();
+            }
+            else
+            {
+                SyntaxErrorAfterEmptyRule();        // opt_column
             }
 
             LrReduce(m);
@@ -281,7 +285,7 @@ internal sealed partial class Parser
         else
         {
             int list = LrMark();
-            ParseAlterTableCmd();
+            ParseAlterTableCmd(orDepends: kind is AlterKind.Index or AlterKind.MaterializedView && !ifExists);
             LrReduce(list);
             while (_cur == SyntaxKind.CommaToken)
             {
@@ -339,7 +343,8 @@ internal sealed partial class Parser
     /// gram.y: alter_table_cmd, opt_column, replica_identity, set_access_method_name. One command of ALTER TABLE
     /// (DP-02-07, DP-02-10 to DP-02-12).
     /// </summary>
-    private void ParseAlterTableCmd()
+    /// <param name="orDepends">Whether [NO] DEPENDS ON EXTENSION could stand here as well.</param>
+    private void ParseAlterTableCmd(bool orDepends = false)
     {
         int m = LrMark();
         switch (_cur)
@@ -384,7 +389,7 @@ internal sealed partial class Parser
                     else
                     {
                         // The marks may be none. NOT VALID is refused when they end, whatever follows (CHK-02-02).
-                        ConstraintMarks marks = ParseConstraintAttributeSpec(out int first);
+                        ConstraintMarks marks = ParseConstraintAttributeSpec(Trigger.Lookahead, out int first);
                         if ((marks & ConstraintMarks.NotValid) != 0)
                         {
                             Check(ParseErrorCode.ConstraintNotValidAlter, Trigger.Lookahead, first);
@@ -598,6 +603,11 @@ internal sealed partial class Parser
                 break;
 
             default:
+                if (orDepends)
+                {
+                    LrReduce(LrMark());     // opt_no
+                }
+
                 SyntaxError();
                 return;
         }
@@ -767,7 +777,7 @@ internal sealed partial class Parser
                 break;
 
             default:
-                SyntaxError();
+                SyntaxErrorAfterEmptyRule();        // opt_set_data
                 break;
         }
     }

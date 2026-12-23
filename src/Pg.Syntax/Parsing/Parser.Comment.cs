@@ -132,7 +132,7 @@ internal sealed partial class Parser
                     break;
 
                 default:
-                    SyntaxError();
+                    SyntaxErrorAfterEmptyRule();    // opt_procedural
                     return;
             }
         }

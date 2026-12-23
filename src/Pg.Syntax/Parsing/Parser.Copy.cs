@@ -123,15 +123,17 @@ internal sealed partial class Parser
     }
 
     /// <summary>gram.y: opt_with. WITH, whichever token the filter made of it, or nothing.</summary>
-    private void ParseOptWith()
+    private bool ParseOptWith()
     {
         int m = LrMark();
-        if (_cur is SyntaxKind.WithKeyword or ParserKinds.WithLa)
+        bool written = _cur is SyntaxKind.WithKeyword or ParserKinds.WithLa;
+        if (written)
         {
             EatToken();
         }
 
         LrReduce(m);
+        return written;
     }
 
     /// <summary>

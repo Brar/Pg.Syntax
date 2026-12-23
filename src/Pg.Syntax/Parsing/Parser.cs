@@ -40,6 +40,28 @@ internal readonly record struct ParseOutcome(RenderedDiagnostic? FirstError, str
     public bool IsAccepted => FirstError is null && Unsupported is null;
 }
 
+/// <summary>What a step of <see cref="LrStep"/> is.</summary>
+internal enum LrStepKind : byte
+{
+    /// <summary>Bison shifts a token.</summary>
+    Shift,
+
+    /// <summary>Bison reduces a rule without symbols, which pushes its nonterminal.</summary>
+    EmptyRule,
+
+    /// <summary>The action of a rule raises an error.</summary>
+    Raise,
+}
+
+/// <summary>
+/// One step of bison's that decides an outcome, as the parser accounts for it: the steps that can exhaust bison's
+/// stack, and the error of an action. The tests compare them with bison's own.
+/// </summary>
+/// <param name="Trigger">For the other steps than a shift: whether bison has read the next token by then.</param>
+/// <param name="Token">The index of the token shifted, −1 for a mode token; for an error the token bison read last.</param>
+/// <param name="Height">Bison's stack height after the step.</param>
+internal readonly record struct LrStep(LrStepKind Kind, Trigger Trigger, int Token, int Height);
+
 /// <summary>
 /// The recursive-descent parser for gram.y (plan: "Parser"; syntax-tree.md §3). This is the M2 spike: it decides
 /// what PostgreSQL accepts and where it reports its first error, and it keeps bison's stack height, but it builds no
@@ -71,13 +93,12 @@ internal sealed partial class Parser
     private readonly ParseMode _mode;
     private readonly TokenData[] _tokens;
     private readonly int _end;                  // the index of the end-of-file token
-    private readonly List<int>? _shifts;        // per shift: the token, the height after it, the peak since the shift before
+    private readonly List<LrStep>? _trace;      // for the tests: what bison would have done
     private int _limit;                         // the first token the grammar does not get to see
     private int _pos;                           // the current token: the lookahead
     private int _last = -1;                     // the last token shifted
     private SyntaxKind _cur;                    // the parser's kind of the current token
     private int _lr = 1;                        // bison's stack height: state 0 is on it
-    private int _peak;                          // the highest push since the last shift
     private int _depth;                         // the nesting of the recursive procedures
     private bool _stopped;                      // after the first error: every token is the end of the input
     private bool _stackLow;
@@ -86,13 +107,13 @@ internal sealed partial class Parser
     private string? _unsupported;
     private int _unsupportedIndex;
 
-    private Parser(LexedText lexed, ParseMode mode, List<int>? shifts)
+    private Parser(LexedText lexed, ParseMode mode, List<LrStep>? trace)
     {
         _lexed = lexed;
         _mode = mode;
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
-        _shifts = shifts;
+        _trace = trace;
         _limit = _end;
 
         // PostgreSQL raises a lexer error while it reads the token, and the filter reads ahead: the grammar never
@@ -120,29 +141,24 @@ internal sealed partial class Parser
         if (mode != ParseMode.Default)
         {
             _lr = 2;
-            if (shifts is not null)
-            {
-                shifts.Add(-1);
-                shifts.Add(2);
-                shifts.Add(2);
-            }
+            trace?.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, -1, 2));
         }
     }
 
     /// <summary>Parses a text as PostgreSQL's raw_parser does in the given mode.</summary>
-    /// <param name="shifts">
-    /// If given, receives three numbers per token shifted: its index, bison's stack height after the shift, and the
-    /// highest push since the shift before. The tests compare them with bison's own.
+    /// <param name="trace">
+    /// If given, receives the steps of bison's that the parser accounts for (<see cref="LrStep"/>). The tests
+    /// compare them with bison's own.
     /// </param>
-    public static ParseOutcome Parse(LexedText lexed, ParseMode mode = ParseMode.Default, List<int>? shifts = null)
+    public static ParseOutcome Parse(LexedText lexed, ParseMode mode = ParseMode.Default, List<LrStep>? trace = null)
     {
-        var parser = new Parser(lexed, mode, shifts);
+        var parser = new Parser(lexed, mode, trace);
         parser.ParseToplevel();
         if (parser._stackLow)
         {
             // The caller's stack is too small for this nesting: once more, on a thread with a large one.
-            shifts?.Clear();
-            parser = new Parser(lexed, mode, shifts);
+            trace?.Clear();
+            parser = new Parser(lexed, mode, trace);
             var thread = new Thread(parser.ParseToplevel, LargeStackBytes) { IsBackground = true, Name = "Pg.Syntax deep parse" };
             thread.Start();
             thread.Join();
@@ -343,19 +359,7 @@ internal sealed partial class Parser
     private void LrShift(int token)
     {
         int height = ++_lr;
-        if (height > _peak)
-        {
-            _peak = height;
-        }
-
-        if (_shifts is not null)
-        {
-            _shifts.Add(token);
-            _shifts.Add(height);
-            _shifts.Add(_peak);
-        }
-
-        _peak = 0;
+        _trace?.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, token, height));
         if (height >= MaxLrDepth)
         {
             Report(ParseErrorCode.MemoryExhausted, token, _tokens[token].Start, token);
@@ -380,11 +384,7 @@ internal sealed partial class Parser
         int height = mark + 1;
         if (height > _lr)
         {
-            if (height > _peak)
-            {
-                _peak = height;
-            }
-
+            _trace?.Add(new LrStep(LrStepKind.EmptyRule, trigger, -1, height));
             if (height >= MaxLrDepth)
             {
                 _lr = height;
@@ -423,15 +423,26 @@ internal sealed partial class Parser
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void SyntaxError() => Report(ParseErrorCode.SyntaxError, _pos, _tokens[_pos].Start, _pos);
 
+    /// <summary>
+    /// A syntax error at the current token, where bison finds it only after a default reduction: in a state that
+    /// reduces a rule without symbols on every token it has no other use for. The push of that rule can exhaust
+    /// the stack before the error is found.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void SyntaxErrorAfterEmptyRule()
+    {
+        LrReduce(LrMark());
+        SyntaxError();
+    }
+
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with the position of a token.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Check(ParseErrorCode code, Trigger trigger, int positionToken, string? argument = null) =>
-        Report(code, trigger == Trigger.Lookahead ? _pos : _last, positionToken < 0 ? -1 : _tokens[positionToken].Start, -1, argument);
+        Raise(code, trigger, positionToken < 0 ? -1 : _tokens[positionToken].Start, near: false, argument);
 
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with a position in the text, or -1 for none.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void CheckAt(ParseErrorCode code, Trigger trigger, int position) =>
-        Report(code, trigger == Trigger.Lookahead ? _pos : _last, position, -1);
+    private void CheckAt(ParseErrorCode code, Trigger trigger, int position) => Raise(code, trigger, position, near: false);
 
     /// <summary>An <c>ereport(WARNING)</c> of a gram.y action: PostgreSQL goes on.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -445,10 +456,19 @@ internal sealed partial class Parser
 
     /// <summary>A <c>parser_yyerror</c> of a gram.y action: it names the token bison read last.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void CheckNear(ParseErrorCode code, Trigger trigger)
+    private void CheckNear(ParseErrorCode code, Trigger trigger) =>
+        Raise(code, trigger, _tokens[trigger == Trigger.Lookahead ? _pos : _last].Start, near: true);
+
+    private void Raise(ParseErrorCode code, Trigger trigger, int position, bool near, string? argument = null)
     {
+        if (_stopped)
+        {
+            return;
+        }
+
         int token = trigger == Trigger.Lookahead ? _pos : _last;
-        Report(code, token, _tokens[token].Start, token);
+        _trace?.Add(new LrStep(LrStepKind.Raise, trigger, token, _lr));
+        Report(code, token, position, near ? token : -1, argument);
     }
 
     /// <summary>Grammar this spike does not implement yet. The outcome then says so instead of guessing.</summary>

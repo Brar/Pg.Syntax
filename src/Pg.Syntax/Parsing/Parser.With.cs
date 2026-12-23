@@ -151,16 +151,12 @@ internal sealed partial class Parser
                 EatToken();
                 return;
 
-            case SyntaxKind.IntervalKeyword:
-                ParseTypedLiteral(m);
-                return;
         }
 
-        if (ParseKeywordTypename(m, out _))
+        if (BeginsTypedLiteral(_cur, Peek()))
         {
-            // ConstTypename Sconst
-            Expect(SyntaxKind.StringLiteralToken);
-            LrReduce(m);
+            // ConstTypename Sconst. Before any other token the keyword is the first part of a function's name.
+            ParseTypedLiteral(m);
             return;
         }
 
@@ -169,7 +165,13 @@ internal sealed partial class Parser
         {
             bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
             DottedName name = ParseDottedName();
-            if (!name.OnlyNames || (columnNameKeyword && !name.HasIndirection))
+            if (!name.OnlyNames)
+            {
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
+                return;
+            }
+
+            if (columnNameKeyword && !name.HasIndirection)
             {
                 SyntaxError();
                 return;
@@ -242,7 +244,8 @@ internal sealed partial class Parser
         switch (_cur)
         {
             case SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.UnloggedKeyword
-                when next == SyntaxKind.TableKeyword || ParserKinds.IsColId(next):
+                when !(next is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken
+                    || (FollowsTargetExpression(next) && next is not (SyntaxKind.IntoKeyword or SyntaxKind.CommaToken))):
                 EatToken();
                 ParseOptTable();
                 break;

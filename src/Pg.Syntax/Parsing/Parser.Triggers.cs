@@ -39,7 +39,7 @@ internal sealed partial class Parser
             }
 
             LrReduce(from);         // OptConstrFromTable, also when empty
-            marks = ParseConstraintAttributeSpec(out firstMark);
+            marks = ParseConstraintAttributeSpec(Trigger.Lookahead, out firstMark);
             Expect(SyntaxKind.ForKeyword);
             Expect(SyntaxKind.EachKeyword);
             Expect(SyntaxKind.RowKeyword);
@@ -321,7 +321,7 @@ internal sealed partial class Parser
         Expect(SyntaxKind.OpenParenToken);
         ParseExpr(0, ExprFlags.None);
         Expect(SyntaxKind.CloseParenToken);
-        ParseConstraintAttributeSpec(out _);
+        ParseConstraintAttributeSpec(Trigger.LastShifted, out _);
         Check(ParseErrorCode.AssertionNotImplemented, Trigger.Lookahead, create);
         LrReduce(m);
     }
@@ -408,6 +408,11 @@ internal sealed partial class Parser
             return;
         }
 
+        if (isSelect && select.Parenthesized && _cur != SyntaxKind.SemicolonToken)
+        {
+            SyntaxErrorAfterEmptyRule();    // opt_sort_clause: a select in parentheses that goes on
+        }
+
         LrReduce(list);
         while (_cur == SyntaxKind.SemicolonToken)
         {
@@ -482,7 +487,7 @@ internal sealed partial class Parser
                 return ParseSelectStmt();
 
             default:
-                SyntaxError();
+                SyntaxErrorAfterEmptyRule();        // opt_with_clause
                 return default;
         }
     }

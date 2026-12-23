@@ -26,7 +26,7 @@ public class ParserFirstSetTests
                 continue;
             }
 
-            if ((SyntaxFacts.GetKeywordText(kind) is string text ? keywords[text].Token : SpikeGate.TokenName(kind)) is string token)
+            if ((SyntaxFacts.GetKeywordText(kind) is string text ? keywords[text].Token : BisonModel.TokenName(kind)) is string token)
             {
                 yield return (kind, token);
             }

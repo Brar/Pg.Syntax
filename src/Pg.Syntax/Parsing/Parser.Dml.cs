@@ -123,13 +123,16 @@ internal sealed partial class Parser
                         return;
                     }
 
-                    // insert_column_list
+                    // insert_column_list. A column named VALUES is a name only by the token after it, so bison has
+                    // read that when it begins the indirection.
                     int list = LrMark();
+                    Trigger empty = _cur == SyntaxKind.ValuesKeyword ? Trigger.Lookahead : Trigger.LastShifted;
                     while (true)
                     {
                         int item = LrMark();
                         ExpectColId();
-                        ParseOptIndirection(LrMark(), Trigger.LastShifted);
+                        ParseOptIndirection(LrMark(), empty);
+                        empty = Trigger.LastShifted;
                         LrReduce(item);
                         LrReduce(list);
                         if (_cur != SyntaxKind.CommaToken)
@@ -561,9 +564,15 @@ internal sealed partial class Parser
             ParseExpr(0, ExprFlags.None);
             Expect(SyntaxKind.CloseParenToken);
         }
-        else if (ParserKinds.IsColId(_cur) && Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.DotToken or SyntaxKind.OpenBracketToken))
+        else if (ParserKinds.IsColId(_cur) && (Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
+            || (Peek() == SyntaxKind.OpenParenToken && ParserKinds.IsColumnNameKeyword(_cur) && !s_functionForms.Contains(_cur))))
         {
+            bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
             EatToken();
+            if (!columnNameKeyword && NeedsFunctionName(_cur))
+            {
+                SyntaxError();
+            }
         }
         else
         {

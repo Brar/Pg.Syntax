@@ -115,7 +115,7 @@ internal sealed partial class Parser
                     if (!encoding.Equals("utf8", StringComparison.OrdinalIgnoreCase) && !encoding.Equals("utf16", StringComparison.OrdinalIgnoreCase)
                         && !encoding.Equals("utf32", StringComparison.OrdinalIgnoreCase))
                     {
-                        Report(ParseErrorCode.UnrecognizedJsonEncoding, _last, _tokens[name].Start, -1, encoding);
+                        Check(ParseErrorCode.UnrecognizedJsonEncoding, Trigger.LastShifted, name, encoding);
                     }
                 }
             }
@@ -225,7 +225,7 @@ internal sealed partial class Parser
     /// </summary>
     private void ParseJsonObjectArguments()
     {
-        if (_cur is SyntaxKind.CloseParenToken or SyntaxKind.ReturningKeyword)
+        if (!IsAExprStart(_cur))
         {
             ParseJsonReturning();
             return;
@@ -276,12 +276,6 @@ internal sealed partial class Parser
     /// </summary>
     private void ParseJsonArrayArguments()
     {
-        if (_cur is SyntaxKind.CloseParenToken or SyntaxKind.ReturningKeyword)
-        {
-            ParseJsonReturning();
-            return;
-        }
-
         int list = LrMark();
         bool query = false;
         if (_cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword or ParserKinds.WithLa
@@ -317,9 +311,14 @@ internal sealed partial class Parser
                 LrReduce(list);     // json_value_expr
             }
         }
-        else
+        else if (IsAExprStart(_cur))
         {
             ParseJsonValueExpr();
+        }
+        else
+        {
+            ParseJsonReturning();   // no values: also what bison tries before any token that does not fit
+            return;
         }
 
         if (query)

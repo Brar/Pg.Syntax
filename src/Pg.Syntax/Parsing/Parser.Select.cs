@@ -319,7 +319,7 @@ internal sealed partial class Parser
                 }
                 else
                 {
-                    SyntaxError();
+                    SyntaxErrorAfterEmptyRule();    // opt_with_clause
                 }
 
                 break;
@@ -344,6 +344,10 @@ internal sealed partial class Parser
     /// <summary>The select of the parenthesized group that <see cref="ParseParen"/> has just found to be one.</summary>
     private SelectInfo _parenSelect;
 
+    /// <summary>The tokens that begin a select without a WITH clause.</summary>
+    private static bool BeginsSelect(SyntaxKind kind) =>
+        kind is SyntaxKind.SelectKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.TableKeyword or SyntaxKind.OpenParenToken;
+
     /// <summary>gram.y: SelectStmt, select_no_parens, select_with_parens. A select, with a WITH clause before it or without.</summary>
     /// <param name="dataModificationAllowed">
     /// Whether INSERT, UPDATE, DELETE or MERGE may follow the WITH clause: where a statement stands, not where
@@ -363,6 +367,11 @@ internal sealed partial class Parser
                 ParseDataModification(m);
                 return default;
             }
+        }
+        else if (dataModificationAllowed && !BeginsSelect(_cur))
+        {
+            SyntaxErrorAfterEmptyRule();            // opt_with_clause
+            return default;
         }
 
         int clause = LrMark();
@@ -548,6 +557,11 @@ internal sealed partial class Parser
             or SyntaxKind.WithKeyword or ParserKinds.WithLa)
         {
             select = ParseSelectStmt();
+            if (select.Parenthesized && _cur != SyntaxKind.CloseParenToken)
+            {
+                SyntaxErrorAfterEmptyRule();        // opt_sort_clause: a select in parentheses that goes on
+            }
+
             Expect(SyntaxKind.CloseParenToken);
         }
         else

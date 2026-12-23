@@ -109,6 +109,9 @@ public sealed class LrStateSuite
     /// <summary>The aimed-at combinations no input reached, as readable text.</summary>
     public List<string> Unreached { get; } = [];
 
+    /// <summary>Whether a path of usable symbols leads from state 0 into the state.</summary>
+    public bool IsReachable(int state) => state == 0 || _parent[state] is not null;
+
     /// <summary>The symbols on the cheapest path from state 0 into the state.</summary>
     public List<GrammarSymbol> AccessPath(int state)
     {

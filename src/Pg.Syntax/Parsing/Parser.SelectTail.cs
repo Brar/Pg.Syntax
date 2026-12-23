@@ -244,18 +244,10 @@ internal sealed partial class Parser
         int m = LrMark();
         int keyword = EatToken();
         Operand value = ParseExpr(0, ExprFlags.None);
-        closed = false;
-        if (_cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword)
+        closed = _cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword && value.Kind != OperandKind.Other;
+        if (closed)
         {
-            if (value.Kind != OperandKind.Other)
-            {
-                EatToken();
-                closed = true;
-            }
-            else
-            {
-                SyntaxError();
-            }
+            EatToken();
         }
 
         LrReduce(m);

@@ -107,7 +107,7 @@ internal sealed partial class Parser
     {
         EatToken();
         int list = LrMark();
-        if (_cur == SyntaxKind.CloseParenToken)
+        if (!BeginsTableElement(_cur))
         {
             LrReduce(list);         // OptTableElementList: EMPTY
         }
@@ -292,6 +292,12 @@ internal sealed partial class Parser
         LrReduce(m);
     }
 
+    /// <summary>The tokens that begin a TableElement (gram.y).</summary>
+    private static bool BeginsTableElement(SyntaxKind kind) =>
+        kind is SyntaxKind.LikeKeyword or SyntaxKind.ConstraintKeyword or SyntaxKind.CheckKeyword or SyntaxKind.UniqueKeyword or SyntaxKind.PrimaryKeyword
+            or SyntaxKind.ForeignKeyword or SyntaxKind.NotKeyword
+        || ParserKinds.IsColId(kind);
+
     /// <summary>
     /// gram.y: TableElement, TypedTableElement. A column, LIKE, or a constraint. EXCLUDE begins a constraint only
     /// before a parenthesis or USING; otherwise it is a column's name (DP-03-05).
@@ -334,12 +340,14 @@ internal sealed partial class Parser
         }
 
         EatToken();
+        Trigger empty = Trigger.Lookahead;      // whether bison has read on when it begins the list of constraints
         if (typed)
         {
             if (_cur == SyntaxKind.WithKeyword)
             {
                 EatToken();
                 Expect(SyntaxKind.OptionsKeyword);
+                empty = Trigger.LastShifted;
             }
         }
         else
@@ -361,10 +369,13 @@ internal sealed partial class Parser
             }
 
             LrReduce(q);            // opt_column_compression, also when empty
-            ParseCreateGenericOptions();
+            if (ParseCreateGenericOptions())
+            {
+                empty = Trigger.LastShifted;
+            }
         }
 
-        int secondCollate = ParseColQualList();
+        int secondCollate = ParseColQualList(empty);
         if (secondCollate >= 0)
         {
             // SplitColQualList, when the column is complete: bison has read the token after it.
@@ -388,12 +399,13 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: create_generic_options, generic_option_list, generic_option_elem, generic_option_name,
-    /// generic_option_arg. <c>OPTIONS (label 'value', ...)</c>, or nothing.
+    /// generic_option_arg. <c>OPTIONS (label 'value', ...)</c>, or nothing. Returns whether it is there.
     /// </summary>
-    private void ParseCreateGenericOptions()
+    private bool ParseCreateGenericOptions()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.OptionsKeyword)
+        bool written = _cur == SyntaxKind.OptionsKeyword;
+        if (written)
         {
             EatToken();
             Expect(SyntaxKind.OpenParenToken);
@@ -417,6 +429,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return written;
     }
 
     /// <summary>
@@ -424,10 +437,11 @@ internal sealed partial class Parser
     /// separators; the list ends at the first token that begins none (DP-03-08). Returns the second COLLATE of
     /// the list, or -1.
     /// </summary>
-    private int ParseColQualList()
+    /// <param name="empty">Whether bison has read the next token when it begins the list.</param>
+    private int ParseColQualList(Trigger empty)
     {
         int list = LrMark();
-        LrReduce(list);             // ColQualList: EMPTY
+        LrReduce(list, empty);      // ColQualList: EMPTY
         int collations = 0;
         int second = -1;
         while (true)
@@ -684,10 +698,11 @@ internal sealed partial class Parser
     }
 
     /// <summary>gram.y: OptConsTableSpace. <c>USING INDEX TABLESPACE name</c>, or nothing (DP-04-28).</summary>
-    private void ParseOptConsTableSpace()
+    private bool ParseOptConsTableSpace()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.UsingKeyword)
+        bool written = _cur == SyntaxKind.UsingKeyword;
+        if (written)
         {
             EatToken();
             Expect(SyntaxKind.IndexKeyword);
@@ -696,6 +711,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return written;
     }
 
     /// <summary>
@@ -729,13 +745,16 @@ internal sealed partial class Parser
     /// <summary>
     /// gram.y: key_actions, key_update, key_delete, key_action. Up to two ON clauses, one for UPDATE and one for
     /// DELETE in either order. Bison shifts ON before it sees which, so ON commits to a clause; a list of columns
-    /// is refused for ON UPDATE right after its parenthesis (DP-04-08, DP-04-09, CHK-04-02).
+    /// is refused for ON UPDATE right after its parenthesis (DP-04-08, DP-04-09, CHK-04-02). Returns whether bison
+    /// completes them without reading on: both clauses are there, and the second does not end in SET NULL or SET
+    /// DEFAULT, which a list of columns can follow.
     /// </summary>
-    private void ParseKeyActions()
+    private bool ParseKeyActions()
     {
         int m = LrMark();
         bool update = false;
         bool delete = false;
+        bool closed = false;
         while (_cur == SyntaxKind.OnKeyword && !(update && delete))
         {
             int clause = LrMark();
@@ -752,10 +771,11 @@ internal sealed partial class Parser
             else
             {
                 SyntaxError();
-                return;
+                return false;
             }
 
             EatToken();
+            closed = true;
             int action = LrMark();
             switch (_cur)
             {
@@ -776,7 +796,7 @@ internal sealed partial class Parser
                         if (_cur is not (SyntaxKind.NullKeyword or SyntaxKind.DefaultKeyword))
                         {
                             SyntaxError();
-                            return;
+                            return false;
                         }
 
                         EatToken();
@@ -792,13 +812,18 @@ internal sealed partial class Parser
                             }
                         }
 
+                        else
+                        {
+                            closed = false;
+                        }
+
                         LrReduce(columns);  // opt_column_list, also when empty
                         break;
                     }
 
                 default:
                     SyntaxError();
-                    return;
+                    return false;
             }
 
             LrReduce(action);
@@ -806,6 +831,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return update && delete && closed;
     }
 
     /// <summary>
@@ -871,6 +897,7 @@ internal sealed partial class Parser
 
         string kind;
         ConstraintMarks allowed;
+        bool closed = true;     // whether bison completes what precedes the marks without reading on
         switch (_cur)
         {
             case SyntaxKind.CheckKeyword:
@@ -936,7 +963,7 @@ internal sealed partial class Parser
                         Expect(SyntaxKind.CloseParenToken);
                         ParseOptCInclude();
                         ParseOptDefinition();
-                        ParseOptConsTableSpace();
+                        closed = ParseOptConsTableSpace();
                     }
 
                     allowed = ConstraintMarks.Deferrable;
@@ -981,7 +1008,8 @@ internal sealed partial class Parser
                     ParseOptDefinition();
                     ParseOptConsTableSpace();
                     int where = LrMark();
-                    if (_cur == SyntaxKind.WhereKeyword)
+                    closed = _cur == SyntaxKind.WhereKeyword;
+                    if (closed)
                     {
                         EatToken();
                         Expect(SyntaxKind.OpenParenToken);
@@ -1014,7 +1042,7 @@ internal sealed partial class Parser
 
                     LrReduce(columns);      // opt_column_and_period_list, also when empty
                     ParseKeyMatch();
-                    ParseKeyActions();
+                    closed = ParseKeyActions();
                     kind = "FOREIGN KEY";
                     allowed = ConstraintMarks.Deferrable | ConstraintMarks.Enforced | ConstraintMarks.NotValid;
                     break;
@@ -1025,7 +1053,7 @@ internal sealed partial class Parser
                 return;
         }
 
-        ConstraintMarks marks = ParseConstraintAttributeSpec(out int first);
+        ConstraintMarks marks = ParseConstraintAttributeSpec(closed ? Trigger.LastShifted : Trigger.Lookahead, out int first);
         CheckConstraintMarks(marks, first, kind, allowed);
         LrReduce(m);
     }
@@ -1079,10 +1107,10 @@ internal sealed partial class Parser
     /// separators. Marks that contradict each other are refused at the second of them, as soon as it is read.
     /// </summary>
     /// <param name="first">The first token of the first mark, or -1.</param>
-    private ConstraintMarks ParseConstraintAttributeSpec(out int first)
+    private ConstraintMarks ParseConstraintAttributeSpec(Trigger empty, out int first)
     {
         int list = LrMark();
-        LrReduce(list);             // ConstraintAttributeSpec: EMPTY
+        LrReduce(list, empty);      // ConstraintAttributeSpec: EMPTY
         ConstraintMarks marks = ConstraintMarks.None;
         first = -1;
         while (true)

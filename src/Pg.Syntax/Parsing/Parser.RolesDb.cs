@@ -47,8 +47,7 @@ internal sealed partial class Parser
     {
         EatToken();
         ParseRoleId(Trigger.LastShifted);
-        ParseOptWith();
-        ParseRoleOptions(create: true);
+        ParseRoleOptions(create: true, ParseOptWith() ? Trigger.LastShifted : Trigger.Lookahead);
         LrReduce(m);
     }
 
@@ -58,10 +57,11 @@ internal sealed partial class Parser
     /// UNENCRYPTED PASSWORD, which is always refused (CHK-01-01, CHK-01-02).
     /// </summary>
     /// <param name="create">Whether the options of CREATE are allowed: SYSID, ADMIN, ROLE and IN ROLE.</param>
-    private void ParseRoleOptions(bool create)
+    /// <param name="empty">Whether bison has read the next token when it begins the list: not after WITH.</param>
+    private void ParseRoleOptions(bool create, Trigger empty)
     {
         int list = LrMark();
-        LrReduce(list);             // the list begins empty
+        LrReduce(list, empty);      // the list begins empty
         while (true)
         {
             int item = LrMark();
@@ -208,8 +208,7 @@ internal sealed partial class Parser
         }
         else
         {
-            ParseOptWith();
-            ParseRoleOptions(create: false);
+            ParseRoleOptions(create: false, ParseOptWith() ? Trigger.LastShifted : Trigger.Lookahead);
         }
 
         LrReduce(m);

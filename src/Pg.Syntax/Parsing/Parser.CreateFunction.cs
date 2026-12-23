@@ -294,7 +294,7 @@ internal sealed partial class Parser
         {
             if (_cur == SyntaxKind.BeginKeyword)
             {
-                SyntaxError();
+                SyntaxErrorAfterEmptyRule();        // opt_with_clause
                 break;
             }
 
@@ -353,7 +353,7 @@ internal sealed partial class Parser
         int list = LrMark();
         if (!TryParseFuncOptItem(create: false))
         {
-            SyntaxError();
+            SyntaxErrorAfterEmptyRule();            // opt_no, before DEPENDS ON EXTENSION
             return;
         }
 

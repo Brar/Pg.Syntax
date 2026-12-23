@@ -248,11 +248,11 @@ internal sealed partial class Parser
             // A relation and a function begin alike: the token after the name decides.
             bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(kind);
             DottedName name = ParseDottedName();
-            if (_cur == SyntaxKind.OpenParenToken)
+            if (_cur == SyntaxKind.OpenParenToken && (!columnNameKeyword || name.HasIndirection))
             {
-                if (!name.OnlyNames || (columnNameKeyword && !name.HasIndirection))
+                if (!name.OnlyNames)
                 {
-                    SyntaxError();
+                    CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
                     return;
                 }
 
@@ -261,6 +261,11 @@ internal sealed partial class Parser
                 ParseOptOrdinality();
                 LrReduce(m);    // func_table
                 ParseFuncAliasClause();
+            }
+            else if (!columnNameKeyword && !name.HasIndirection && NeedsFunctionName(_cur))
+            {
+                SyntaxError();
+                return;
             }
             else
             {
@@ -656,7 +661,13 @@ internal sealed partial class Parser
         {
             bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
             DottedName name = ParseDottedName();
-            if (!name.OnlyNames || (columnNameKeyword && !name.HasIndirection) || _cur != SyntaxKind.OpenParenToken)
+            if (!name.OnlyNames)
+            {
+                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
+                return;
+            }
+
+            if ((columnNameKeyword && !name.HasIndirection) || _cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
                 return;

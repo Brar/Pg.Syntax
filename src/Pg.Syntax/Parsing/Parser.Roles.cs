@@ -51,7 +51,7 @@ internal sealed partial class Parser
         string name = NameOf(token);
         if (name == "none")
         {
-            Report(ParseErrorCode.RoleNameReserved, _last, _tokens[token].Start, -1, name);
+            Check(ParseErrorCode.RoleNameReserved, Trigger.LastShifted, token, name);
         }
 
         return name == "public" ? RoleKind.Public : RoleKind.Name;

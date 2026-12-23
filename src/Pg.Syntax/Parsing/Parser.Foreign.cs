@@ -17,9 +17,9 @@ internal sealed partial class Parser
         EatToken();
         ParseOptIfNotExists();
         ExpectColId();
-        ParseOptWith();
+        Trigger empty = ParseOptWith() ? Trigger.LastShifted : Trigger.Lookahead;
         int list = LrMark();
-        LrReduce(list);             // create_extension_opt_list: EMPTY
+        LrReduce(list, empty);      // create_extension_opt_list: EMPTY
         while (true)
         {
             int item = LrMark();
@@ -83,7 +83,7 @@ internal sealed partial class Parser
         {
             EatToken();
             int list = LrMark();
-            LrReduce(list);         // alter_extension_opt_list: EMPTY
+            LrReduce(list, Trigger.LastShifted);    // alter_extension_opt_list: EMPTY
             while (_cur == SyntaxKind.ToKeyword)
             {
                 EatToken();
@@ -162,7 +162,7 @@ internal sealed partial class Parser
                         break;
 
                     default:
-                        SyntaxError();
+                        SyntaxErrorAfterEmptyRule();        // opt_procedural
                         return;
                 }
             }
@@ -417,7 +417,7 @@ internal sealed partial class Parser
                 }
                 else if (options == 0)
                 {
-                    SyntaxError();
+                    SyntaxErrorAfterEmptyRule();    // opt_fdw_options
                 }
 
                 break;

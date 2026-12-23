@@ -163,7 +163,7 @@ internal sealed partial class Parser
                         string name = _stopped ? "" : NameOf(token);
                         if (name == "__pg__is_not_null")
                         {
-                            Report(ParseErrorCode.XmlTableOptionNameNotAllowed, _pos, _tokens[token].Start, -1, name);
+                            Check(ParseErrorCode.XmlTableOptionNameNotAllowed, Trigger.Lookahead, token, name);
                         }
 
                         found = name switch
@@ -194,7 +194,7 @@ internal sealed partial class Parser
                 ParseErrorCode.XmlTableUnrecognizedOption => NameOf(failureToken),
                 _ => null,
             };
-            Report(failure, _pos, _tokens[failureToken].Start, -1, argument);
+            Check(failure, Trigger.Lookahead, failureToken, argument);
         }
 
         LrReduce(m);

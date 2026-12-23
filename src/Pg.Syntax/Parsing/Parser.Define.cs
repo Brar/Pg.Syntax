@@ -88,13 +88,13 @@ internal sealed partial class Parser
                         if (_cur == SyntaxKind.OpenParenToken)
                         {
                             EatToken();
-                            if (_cur == SyntaxKind.CloseParenToken)
+                            if (ParserKinds.IsColId(_cur))
                             {
-                                LrReduce(LrMark());     // OptTableFuncElementList: EMPTY
+                                ParseTableFuncElementList();
                             }
                             else
                             {
-                                ParseTableFuncElementList();
+                                LrReduce(LrMark());     // OptTableFuncElementList: EMPTY
                             }
 
                             Expect(SyntaxKind.CloseParenToken);
@@ -171,8 +171,7 @@ internal sealed partial class Parser
                     // CreateDomainStmt: CREATE DOMAIN any_name opt_as Typename ColQualList
                     ParseAnyName();
                     ParseOptKeyword(SyntaxKind.AsKeyword);
-                    ParseTypename();
-                    int secondCollate = ParseColQualList();
+                    int secondCollate = ParseColQualList(ParseTypename() ? Trigger.LastShifted : Trigger.Lookahead);
                     if (secondCollate >= 0)
                     {
                         Check(ParseErrorCode.MultipleCollate, Trigger.Lookahead, secondCollate);
@@ -525,7 +524,7 @@ internal sealed partial class Parser
                         allowed = ConstraintMarks.None;
                     }
 
-                    ConstraintMarks marks = ParseConstraintAttributeSpec(out int first);
+                    ConstraintMarks marks = ParseConstraintAttributeSpec(Trigger.LastShifted, out int first);
                     CheckConstraintMarks(marks, first, kind, allowed);
                     LrReduce(constraint);
                     break;
