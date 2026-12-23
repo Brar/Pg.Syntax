@@ -1,4 +1,5 @@
 # The trees of some texts. TreeExamplesTests.cs says how to read and to update this file.
+
 # Targets, names and values
 
 ### SELECT 1, 'a' AS b, t.*, "C".d e
@@ -1305,7 +1306,7 @@ StatementList
     SemicolonToken: ';'
   EndOfFileToken: ''
 
-# Errors: the parser stops at PostgreSQL's first error. What is missing has a place in the tree, the rest is skipped.
+# Errors: what is missing has a place in the tree, what fits nothing is skipped (more in recovery-examples.txt).
 
 ### SELECT a + FROM b
 ! ERROR: syntax error at or near "FROM"
@@ -1319,27 +1320,43 @@ SelectStatement
         OperatorToken: '+' PlusToken
         Right: MissingExpression
           Placeholder: missing IdentifierToken
-skipped 'FROM'
-skipped 'b'
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: RelationTableReference
+        Relation: RelationExpression
+          Name: QualifiedName
+            Identifier: 'b' IdentifierToken
 
 ### SELECT (1, 2 FROM a; SELECT 3
 ! ERROR: syntax error at or near "FROM"
-SelectStatement
-  Query: SelectQuery
-    SelectKeyword: 'SELECT'
-    Targets[0]: ExpressionTarget
-      Expression: RowExpression
-        OpenParenToken: '('
-        Values[0]: LiteralExpression
-          Literal: '1' IntegerLiteralToken
-        Values[1]: LiteralExpression
-          Literal: '2' IntegerLiteralToken
-        CloseParenToken: missing CloseParenToken
-skipped 'FROM'
-skipped 'a'
-skipped ';'
-skipped 'SELECT'
-skipped '3'
+StatementList
+  Statements[0]: RawStatement
+    Statement: SelectStatement
+      Query: SelectQuery
+        SelectKeyword: 'SELECT'
+        Targets[0]: ExpressionTarget
+          Expression: RowExpression
+            OpenParenToken: '('
+            Values[0]: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+            Values[1]: LiteralExpression
+              Literal: '2' IntegerLiteralToken
+            CloseParenToken: missing CloseParenToken
+        From: FromClause
+          FromKeyword: 'FROM'
+          Tables[0]: RelationTableReference
+            Relation: RelationExpression
+              Name: QualifiedName
+                Identifier: 'a' IdentifierToken
+    SemicolonToken: ';'
+  Statements[1]: RawStatement
+    Statement: SelectStatement
+      Query: SelectQuery
+        SelectKeyword: 'SELECT'
+        Targets[0]: ExpressionTarget
+          Expression: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+  EndOfFileToken: ''
 
 ### SELECT f(a => 1) 'x'
 ! ERROR: type modifier cannot have parameter name
@@ -1362,9 +1379,8 @@ skipped ''x''
 
 ### nonsense
 ! ERROR: syntax error at or near "nonsense"
-StatementList
-  EndOfFileToken: ''
-skipped 'nonsense'
+BadStatement
+  Tokens[0]: 'nonsense'
 
 ### SELECT 1 WHERE
 ! ERROR: syntax error at end of input

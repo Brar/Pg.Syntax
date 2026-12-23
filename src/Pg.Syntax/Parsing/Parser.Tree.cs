@@ -76,24 +76,14 @@ internal sealed partial class Parser
         }
 
         SyntaxError();
-        return Missing(kinds[0]);
+        return _recovering && SkipToNear(kinds) ? Eat() : Missing(kinds[0]);
     }
 
     /// <summary>
-    /// After an error that an action raised: takes back the tokens from the given one on, which no node can have. They
-    /// become trivia like the rest of the text.
+    /// After an error that an action raised: a token that was shifted and that no node can have. It becomes trivia of the
+    /// next one.
     /// </summary>
-    private void GiveBack(int first)
-    {
-        Debug.Assert(_stopped, "Only a parse that has stopped can give tokens back.");
-        _pos = first;
-        _limit = first;
-        _last = first - 1;
-        while ((_tokens[_last].Flags & TokenFlags.UescapeClause) != 0)
-        {
-            _last--;
-        }
-    }
+    private void SkipToken(int handle) => _tokens[TokenHandle.RawIndex(handle)].Flags |= TokenFlags.Skipped;
 
     /// <summary>The handle of a token that the grammar requires here and that is not there.</summary>
     private int Missing(SyntaxKind kind) => _tree.AddMissing(kind, _pos);
@@ -211,7 +201,7 @@ internal sealed partial class Parser
             _unmodeled.RemoveAt(_unmodeled.Count - 1);
         }
 
-        _unmodeled.Add((first, _pos));
+        _unmodeled.Add((first, _last + 1));
         return new UnmodeledStatementSyntax(_tree, new TokenRange(TokenHandle.FromRaw(first), TokenHandle.FromRaw(_last)));
     }
 
@@ -219,14 +209,17 @@ internal sealed partial class Parser
     private StatementSyntax UnmodeledOrMissing(int first, int missing) =>
         _pos > first ? Unmodeled(first, missing) : new MissingStatementSyntax(_tree, MissingPlaceholder());
 
-    /// <summary>After the parse: the words in the unmodeled statements are what the lexer calls them.</summary>
+    /// <summary>
+    /// After the parse: the words in the unmodeled statements are what the lexer calls them, and every token in them is
+    /// one of the statement's, also one that a dropped node had skipped.
+    /// </summary>
     private void ForgetNames()
     {
         foreach ((int first, int end) in _unmodeled ?? [])
         {
             for (int i = first; i < end; i++)
             {
-                _tokens[i].Flags &= ~TokenFlags.AsName;
+                _tokens[i].Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped);
             }
         }
     }
@@ -234,13 +227,14 @@ internal sealed partial class Parser
     // ---- Diagnostics ----
 
     /// <summary>
-    /// What PostgreSQL reports, in its order: the notices and warnings and then the error at which it stops. Behind them
-    /// the warnings of this library.
+    /// What PostgreSQL reports, in its order: the notices and warnings and then the error at which it stops. Then the
+    /// errors that the parser found by going on, and behind them the warnings of this library.
     /// </summary>
     private ImmutableArray<Diagnostic> CreateDiagnostics()
     {
         ParseOutcome outcome = Outcome();
-        if (outcome.FirstError is null && outcome.Unsupported is null && outcome.Notices is null or [] && _lexed.Diagnostics.Length == 0)
+        if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && outcome.Notices is null or []
+            && _lexed.Diagnostics.Length == 0)
         {
             return [];
         }
@@ -254,21 +248,22 @@ internal sealed partial class Parser
         if (outcome.FirstError is RenderedDiagnostic error)
         {
             diagnostics.Add(CreateDiagnostic(error, isPostgres: true));
+            if (_full)
+            {
+                AddLaterErrors(diagnostics);
+            }
         }
 
         if (outcome.Unsupported is not null)
         {
             // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
-            diagnostics.Add(new Diagnostic
-            {
-                Id = "NotImplemented",
-                Severity = DiagnosticSeverity.Warning,
-                Layer = DiagnosticLayer.RawParser,
-                Component = "raw_parser",
-                Message = "the text is only parsed up to here: this library does not implement " + outcome.Unsupported,
-                Location = new SourceLocation(_tree, SpanAt(_tokens[_limit].Start)),
-                IsPostgresCompatible = false,
-            });
+            diagnostics.Add(CreateWarning(
+                "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_limit].Start));
+        }
+
+        foreach ((string what, int position) in _undecided ?? [])
+        {
+            diagnostics.Add(CreateWarning("NotImplemented", "PostgreSQL may reject this: this library does not implement " + what, position));
         }
 
         foreach (LexDiagnostic diagnostic in _lexed.Diagnostics)
@@ -281,6 +276,81 @@ internal sealed partial class Parser
 
         return diagnostics.DrainToImmutable();
     }
+
+    /// <summary>
+    /// The errors behind the first one, by the token at which they were raised; the lexer's come before the parser's at
+    /// the same token (syntax-tree.md §4.2).
+    /// </summary>
+    private void AddLaterErrors(ImmutableArray<Diagnostic>.Builder diagnostics)
+    {
+        LexDiagnostic[] lexical = _lexed.Diagnostics;
+        int nextParser = 0;
+        int parser = _errors?.Count ?? 0;
+        bool isFirst = true;        // the first error is there already
+        for (int i = 0; ; i++)
+        {
+            while (i < lexical.Length && !lexical[i].IsError)
+            {
+                i++;
+            }
+
+            int raise = i < lexical.Length ? lexical[i].RaiseIndex : int.MaxValue;
+            for (; nextParser < parser && _errors![nextParser].RaiseIndex < raise; nextParser++)
+            {
+                if (!Add(ParseMessages.Render, _errors[nextParser]))
+                {
+                    return;
+                }
+            }
+
+            if (i >= lexical.Length)
+            {
+                if (_hasMoreErrors)
+                {
+                    AddTooMany();
+                }
+
+                return;
+            }
+
+            if (!Add(LexMessages.Render, lexical[i]))
+            {
+                return;
+            }
+        }
+
+        bool Add<T>(Func<LexedText, T, RenderedDiagnostic> render, T diagnostic)
+        {
+            if (isFirst)
+            {
+                isFirst = false;
+                return true;
+            }
+
+            if (diagnostics.Count >= _maxErrors)
+            {
+                AddTooMany();
+                return false;
+            }
+
+            diagnostics.Add(CreateDiagnostic(render(_lexed, diagnostic), isPostgres: true));
+            return true;
+        }
+
+        void AddTooMany() => diagnostics.Add(CreateWarning("TooManyErrors", "the text has more errors than are listed here", -1));
+    }
+
+    /// <summary>A warning that only this library has.</summary>
+    private Diagnostic CreateWarning(string id, string message, int position) => new()
+    {
+        Id = id,
+        Severity = DiagnosticSeverity.Warning,
+        Layer = DiagnosticLayer.RawParser,
+        Component = "raw_parser",
+        Message = message,
+        Location = position < 0 ? Location.None : new SourceLocation(_tree, SpanAt(position)),
+        IsPostgresCompatible = false,
+    };
 
     private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered, bool isPostgres) => new()
     {

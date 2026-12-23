@@ -205,12 +205,13 @@ internal sealed class SpikeGate
             return SpikeVerdict.OutOfGate;
         }
 
-        LexedText lexed = LexedText.Lex(text, record.BackslashQuote switch
+        BackslashQuoteMode backslashQuote = record.BackslashQuote switch
         {
             BackslashQuote.Off => BackslashQuoteMode.Off,
             BackslashQuote.On => BackslashQuoteMode.On,
             _ => BackslashQuoteMode.SafeEncoding,
-        });
+        };
+        LexedText lexed = LexedText.Lex(text, backslashQuote);
 
         // What bison does, and whether the listed rules are all it needs.
         // Where an action raised, the grammar oracle parses on. The rules in progress are then taken where it first
@@ -250,7 +251,8 @@ internal sealed class SpikeGate
 
         _steps.Clear();
         ParseOutcome outcome = Parser.Parse(lexed, (SqlParseMode)(int)record.Mode, _steps, out SyntaxTree tree);
-        TreeProblem = TreeValidator.Check(tree, text) ?? (raisedByAction ? null : _shape.Check(tree, _bison.Reductions, outcome.IsAccepted));
+        TreeProblem = TreeValidator.Check(tree, text) ?? (raisedByAction ? null : _shape.Check(tree, _bison.Reductions, outcome.IsAccepted))
+            ?? RecoveryChecks.Compare(text, tree, backslashQuote);
         if (outcome.Unsupported is not null)
         {
             detail = "the parser does not implement " + outcome.Unsupported;

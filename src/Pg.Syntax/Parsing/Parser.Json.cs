@@ -127,7 +127,7 @@ internal sealed partial class Parser
             {
                 int token = _pos;
                 encoding = ExpectColId();
-                if (!_stopped)
+                if (!_stopped && encoding > 0)
                 {
                     string name = NameOf(token);
                     if (!name.Equals("utf8", StringComparison.OrdinalIgnoreCase) && !name.Equals("utf16", StringComparison.OrdinalIgnoreCase)
@@ -262,9 +262,8 @@ internal sealed partial class Parser
 
         NodeListMark nodes = BeginNodes();
         Add(member!);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Expression))
         {
-            AddSeparator(Eat());
             Add(ParseJsonNameAndValue(out _)!);
             LrReduce(list);
         }
@@ -335,9 +334,8 @@ internal sealed partial class Parser
         LrReduce(list);
         NodeListMark nodes = BeginNodes();
         Add(first!);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Expression))
         {
-            AddSeparator(Eat());
             Add(ParseJsonValueExpr());
             LrReduce(list);
         }
@@ -363,12 +361,10 @@ internal sealed partial class Parser
                 Add(new JsonArgumentSyntax(_tree, ParseJsonValueExpr(), Expect(SyntaxKind.AsKeyword), ExpectColLabel()));
                 LrReduce(argument);
                 LrReduce(list);
-                if (_cur != SyntaxKind.CommaToken)
+                if (!EatComma(Element.Expression))
                 {
                     break;
                 }
-
-                AddSeparator(Eat());
             }
 
             Separated<JsonArgumentSyntax> arguments = TakeSeparated<JsonArgumentSyntax>(nodes);

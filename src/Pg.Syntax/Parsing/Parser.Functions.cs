@@ -206,9 +206,8 @@ internal sealed partial class Parser
                 // expr_list
                 NodeListMark nodes = BeginNodes();
                 Add(first);
-                while (_cur == SyntaxKind.CommaToken)
+                while (EatComma(Element.Expression))
                 {
-                    AddSeparator(Eat());
                     Add(ParseAExpr());
                     LrReduce(list);
                 }
@@ -374,9 +373,8 @@ internal sealed partial class Parser
     {
         NodeListMark arguments = BeginNodes();
         Add(first);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Argument))
         {
-            AddSeparator(Eat());
             Add(ParseFuncArgExpr(TokenHandle.None, out _));
             LrReduce(list);
         }
@@ -413,12 +411,10 @@ internal sealed partial class Parser
             Add(new LabeledExpressionSyntax(_tree, value, asKeyword, asKeyword != TokenHandle.None ? ExpectColLabel() : TokenHandle.None));
             LrReduce(element);
             LrReduce(m);
-            if (_cur != SyntaxKind.CommaToken)
+            if (!EatComma(Element.Expression))
             {
                 return TakeSeparated<LabeledExpressionSyntax>(list);
             }
-
-            AddSeparator(Eat());
         }
     }
 

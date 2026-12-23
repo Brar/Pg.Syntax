@@ -41,9 +41,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseTableRef());
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Table))
         {
-            AddSeparator(Eat());
             Add(ParseTableRef());
             LrReduce(m);
         }
@@ -123,6 +122,12 @@ internal sealed partial class Parser
     private JoinQualificationSyntax ParseJoinQualification()
     {
         int m = LrMark();
+        if (_recovering && _cur is not (SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword))
+        {
+            RecoveryError();
+            SkipToNear([SyntaxKind.OnKeyword, SyntaxKind.UsingKeyword]);
+        }
+
         JoinQualificationSyntax qualification;
         if (_cur == SyntaxKind.OnKeyword)
         {
@@ -403,7 +408,7 @@ internal sealed partial class Parser
     private AliasClauseSyntax? ParseOptAliasClause()
     {
         int m = LrMark();
-        AliasClauseSyntax? alias = _cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur) ? ParseAliasClause() : null;
+        AliasClauseSyntax? alias = _cur == SyntaxKind.AsKeyword || (ParserKinds.IsColId(_cur) && !IsNextStatement()) ? ParseAliasClause() : null;
         LrReduce(m);
         return alias;
     }
@@ -437,7 +442,7 @@ internal sealed partial class Parser
         int name = TokenHandle.None;
         if (asKeyword == TokenHandle.None || _cur != SyntaxKind.OpenParenToken)
         {
-            if (asKeyword == TokenHandle.None && !ParserKinds.IsColId(_cur))
+            if (asKeyword == TokenHandle.None && (!ParserKinds.IsColId(_cur) || IsNextStatement()))
             {
                 LrReduce(m);        // EMPTY
                 return null;
@@ -481,12 +486,10 @@ internal sealed partial class Parser
         {
             Add(ParseTableFuncElement());
             LrReduce(m);
-            if (_cur != SyntaxKind.CommaToken)
+            if (!EatComma(Element.Name))
             {
                 return TakeSeparated<TableFunctionElementSyntax>(nodes);
             }
-
-            AddSeparator(Eat());
         }
     }
 
@@ -510,9 +513,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(new NameSyntax(_tree, ExpectColId()));
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Name))
         {
-            AddSeparator(Eat());
             Add(new NameSyntax(_tree, ExpectColId()));
             LrReduce(m);
         }
@@ -594,12 +596,10 @@ internal sealed partial class Parser
                 LrReduce(item);
                 LrReduce(list);
                 Add(new RowsFromItemSyntax(_tree, call, definitions));
-                if (_cur != SyntaxKind.CommaToken)
+                if (!EatComma(Element.Table))
                 {
                     break;
                 }
-
-                AddSeparator(Eat());
             }
 
             Separated<RowsFromItemSyntax> items = TakeSeparated<RowsFromItemSyntax>(nodes);

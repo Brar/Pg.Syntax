@@ -35,12 +35,10 @@ internal sealed partial class Parser
                     : new XmlNamespaceSyntax(_tree, TokenHandle.None, uri, Expect(SyntaxKind.AsKeyword), ExpectColLabel()));
                 LrReduce(element);
                 LrReduce(list);
-                if (_cur != SyntaxKind.CommaToken)
+                if (!EatComma(Element.Expression))
                 {
                     break;
                 }
-
-                AddSeparator(Eat());
             }
 
             Separated<XmlNamespaceSyntax> nodes = TakeSeparated<XmlNamespaceSyntax>(elements);
@@ -56,9 +54,8 @@ internal sealed partial class Parser
         NodeListMark columnNodes = BeginNodes();
         Add(ParseXmlTableColumn());
         LrReduce(columnsMark);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Name))
         {
-            AddSeparator(Eat());
             Add(ParseXmlTableColumn());
             LrReduce(columnsMark);
         }
@@ -143,6 +140,9 @@ internal sealed partial class Parser
                     if (name == "__pg__is_not_null")
                     {
                         Check(ParseErrorCode.XmlTableOptionNameNotAllowed, Trigger.Lookahead, token, name);
+                        LrReduce(option);
+                        LrReduce(list);
+                        continue;
                     }
 
                     kind = name switch
@@ -175,7 +175,7 @@ internal sealed partial class Parser
         {
             string? argument = failure switch
             {
-                ParseErrorCode.XmlTableConflictingNull => NameOf(column),
+                ParseErrorCode.XmlTableConflictingNull => columnName > 0 ? NameOf(column) : "",
                 ParseErrorCode.XmlTableUnrecognizedOption => NameOf(failureToken),
                 _ => null,
             };
@@ -217,7 +217,7 @@ internal sealed partial class Parser
         JsonTableColumnsClauseSyntax columns = ParseJsonTableColumns();
         JsonBehaviorClauseSyntax? onError = ParseJsonBehaviorClause(onErrorOnly: true).OnError;
         int close = Expect(SyntaxKind.CloseParenToken);
-        if (path.Kind != OperandKind.StringConstant)
+        if (path.Kind != OperandKind.StringConstant && !path.Node.ContainsMissing)
         {
             Check(ParseErrorCode.JsonTablePathNotString, Trigger.LastShifted, path.FirstToken);
         }
@@ -245,9 +245,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseJsonTableColumn());
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Name))
         {
-            AddSeparator(Eat());
             Add(ParseJsonTableColumn());
             LrReduce(m);
         }

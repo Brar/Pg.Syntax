@@ -296,7 +296,7 @@ internal sealed partial class Parser
                 IndirectionSyntax step = ParseIndirectionEl();
                 LrReduce(list);
                 Add(step);
-                improperStar |= afterStar;
+                improperStar |= afterStar && !step.ContainsMissing;
                 afterStar |= step is StarSelectionSyntax;
                 onlyNames &= step is FieldSelectionSyntax;
                 subscripted |= step is SubscriptSyntax or SliceSyntax;
@@ -409,7 +409,7 @@ internal sealed partial class Parser
 
         // CHK-13-07 to CHK-13-09, at WITHIN. After OVER bison reduces without reading on; without it, it has read
         // the next token to see that no OVER comes.
-        if (within >= 0)
+        if (within >= 0 && !arguments.ContainsMissing)
         {
             Trigger trigger = over is not null ? Trigger.LastShifted : Trigger.Lookahead;
             if (facts.OrderBy >= 0)
@@ -473,9 +473,8 @@ internal sealed partial class Parser
             int list = LrMark();
             Add(ParseFuncArgExpr(TokenHandle.None, out firstNamed));
             LrReduce(list);
-            while (_cur == SyntaxKind.CommaToken)
+            while (EatComma(Element.Argument))
             {
-                AddSeparator(Eat());
                 if (_cur == SyntaxKind.VariadicKeyword && quantifier == TokenHandle.None)
                 {
                     // func_arg_list ',' VARIADIC func_arg_expr: the last argument.
@@ -533,7 +532,7 @@ internal sealed partial class Parser
             return new TypedLiteralExpressionSyntax(_tree, type, text, null);
         }
 
-        if (!_stopped)
+        if (!_stopped && text > 0)
         {
             if (facts.FirstNamed >= 0)
             {
@@ -545,7 +544,7 @@ internal sealed partial class Parser
             }
 
             // It is a call after all, and nothing can have the string.
-            GiveBack(TokenHandle.RawIndex(text));
+            SkipToken(text);
         }
 
         return new FunctionCallExpressionSyntax(_tree, new QualifiedNameSyntax(_tree, name, indirection), arguments, null, null, null, null);
@@ -674,6 +673,11 @@ internal sealed partial class Parser
             first = ParseExpr(0, ExprFlags.None);
         }
 
+        if (_recovering && mode == ParenMode.Primary)
+        {
+            SkipToComma();
+        }
+
         switch (mode)
         {
             case ParenMode.Primary when _cur == SyntaxKind.CommaToken:
@@ -682,9 +686,8 @@ internal sealed partial class Parser
                     int elements = first.Location;
                     NodeListMark list = BeginNodes();
                     Add(first.Node);
-                    while (_cur == SyntaxKind.CommaToken)
+                    while (EatComma(Element.Expression))
                     {
-                        AddSeparator(Eat());
                         Operand next = ParseExpr(0, ExprFlags.None);
                         Add(next.Node);
                         if (elements < 0)
@@ -710,9 +713,8 @@ internal sealed partial class Parser
                 {
                     NodeListMark list = BeginNodes();
                     Add(first.Node);
-                    while (_cur == SyntaxKind.CommaToken)
+                    while (EatComma(Element.Expression))
                     {
-                        AddSeparator(Eat());
                         Add(ParseAExpr());
                         LrReduce(im);
                     }
@@ -796,7 +798,7 @@ internal sealed partial class Parser
             IndirectionSyntax step = ParseIndirectionEl();
             LrReduce(listMark);
             Add(step);
-            improperStar |= afterStar;
+            improperStar |= afterStar && !step.ContainsMissing;
             afterStar |= step is StarSelectionSyntax;
         }
         while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
@@ -862,9 +864,8 @@ internal sealed partial class Parser
         Add(first.Node);
         int location = first.Location;
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Expression))
         {
-            AddSeparator(Eat());
             Operand next = ParseExpr(0, ExprFlags.None);
             Add(next.Node);
             if (location < 0)
@@ -891,15 +892,18 @@ internal sealed partial class Parser
         int m = LrMark();
         int open = Expect(SyntaxKind.OpenBracketToken);
         Separated<ExpressionSyntax> elements = new([], []);
-        if (_cur == SyntaxKind.OpenBracketToken)
+        if (open < 0)
+        {
+            // Nothing that belongs to an array.
+        }
+        else if (_cur == SyntaxKind.OpenBracketToken)
         {
             int list = LrMark();
             NodeListMark arrays = BeginNodes();
             Add(ParseArrayExpr(TokenHandle.None));
             LrReduce(list);
-            while (_cur == SyntaxKind.CommaToken)
+            while (EatComma(Element.Array))
             {
-                AddSeparator(Eat());
                 Add(ParseArrayExpr(TokenHandle.None));
                 LrReduce(list);
             }

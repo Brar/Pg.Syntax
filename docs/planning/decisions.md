@@ -550,6 +550,24 @@ M2 API review:
 - **The tests**: the server GC was never on, because its property was misspelled; it is now, and the deep texts get only
   half of the processors.
 
+### 2026-12-23: recovery
+
+The user said "Continue" after the report that named error recovery as the next step. Choices made for it, all of them
+Claude's (P):
+
+- **A statement with an error is parsed twice** (syntax-tree.md §4.3, rewritten): strictly, and then recovering. The design
+  had one parse with recovery in it. The first error is then PostgreSQL's whatever recovery does.
+- **No stack of terminator sets**, which plan and design had. Matched parentheses and the clause keywords do its work.
+- **A missing comma is assumed at anything that can begin an element**, also at a constant. Four test vectors of the
+  design (TV-005, TV-013, TV-018, TV-049) had the token skipped, against the design's own rule for lists; they are changed.
+- **bison's rule against cascades**: no new syntax error before three tokens fit. The design had "one per position".
+- **A word that begins a statement at the start of a line** counts as such behind an error, also where PostgreSQL has taken it
+  for an alias.
+- **`ParseOptions.Recovery`** (`Full` by default) and **`MaxDiagnostics`** (1,000) as the design has them. `LargeStackSize` and
+  the cancellation are not there yet.
+- **`Diagnostic.IsPostgresCompatible`** stays true for the errors behind the first one: they are PostgreSQL's messages, though
+  PostgreSQL itself stops before them.
+
 ### Open after the spike
 
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.

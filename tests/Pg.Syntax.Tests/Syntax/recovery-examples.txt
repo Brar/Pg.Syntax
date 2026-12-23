@@ -1,0 +1,315 @@
+# What the parser makes of faulty texts. RecoveryExamplesTests.cs says how to read and to update this file.
+
+# The vectors of docs/design/syntax-tree.md
+> SELECT 1 2
+  ! 10: syntax error at or near "2"
+  SelectQuery[ SELECT 1 ~CommaToken 2 ]
+> SELECT 1 2 'abc
+  ! 10: syntax error at or near "2"
+  ! 12: unterminated quoted string at or near "'abc"
+  SelectQuery[ SELECT 1 ~CommaToken 2 ~CommaToken 'abc ]
+> (SELECT 1 ORDER BY 1) ORDER BY 2 garbage
+  ! 32: multiple ORDER BY clauses not allowed
+  ! 34: syntax error at or near "garbage"
+  QueryWithClauses[ ParenthesizedQuery[ ( QueryWithClauses[ SelectQuery[ SELECT 1 ] OrderByClause[ ORDER BY 1 ] ] ) ] OrderByClause[ ORDER BY 2 ~CommaToken garbage ] ]
+> SELECT a, , b FROM t
+  ! 11: syntax error at or near ","
+  SelectQuery[ SELECT a , ~Expression , b FromClause[ FROM t ] ]
+> SELECT a b c FROM t
+  ! 12: syntax error at or near "c"
+  SelectQuery[ SELECT ExpressionTarget[ a b ] ~CommaToken c FromClause[ FROM t ] ]
+> SELECT (1 + 2 FROM t
+  ! 15: syntax error at or near "FROM"
+  SelectQuery[ SELECT ParenthesizedExpression[ ( BinaryExpression[ 1 + 2 ] ~CloseParenToken ] FromClause[ FROM t ] ]
+> SELECT 1 SELECT 2
+  ! 17: syntax error at or near "2"
+  SelectQuery[ SELECT ExpressionTarget[ 1 SELECT ] ~CommaToken 2 ]
+> SELEC 1; SELECT 2;
+  ! 1: syntax error at or near "SELEC"
+  BadStatement[ SELEC 1 ] ; || SelectQuery[ SELECT 2 ] ;
+> ) SELECT 1
+  ! 1: syntax error at or near ")"
+  BadStatement[ ) SELECT 1 ]
+> SELECT 1 = 2 = 3
+  ! 14: syntax error at or near "="
+  SelectQuery[ SELECT BinaryExpression[ BinaryExpression[ 1 = 2 ] = 3 ] ]
+> SELECT (((
+  ! 11: syntax error at end of input
+  SelectQuery[ SELECT ParenthesizedExpression[ ( ParenthesizedExpression[ ( ParenthesizedExpression[ ( ~Expression ~CloseParenToken ] ~CloseParenToken ] ~CloseParenToken ] ]
+> (SELECT 1 ORDER BY 1) ORDER BY 1 < 2 < 3
+  ! 38: syntax error at or near "<"
+  ! 32: multiple ORDER BY clauses not allowed
+  QueryWithClauses[ ParenthesizedQuery[ ( QueryWithClauses[ SelectQuery[ SELECT 1 ] OrderByClause[ ORDER BY 1 ] ] ) ] OrderByClause[ ORDER BY BinaryExpression[ BinaryExpression[ 1 < 2 ] < 3 ] ] ]
+> SELECT 1 CREATE TABLE t (a int)
+  ! 10: syntax error at or near "CREATE"
+  SelectQuery[ SELECT 1 ] || UnmodeledStatement[ CREATE TABLE t ( a int ) ]
+> CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 +; SELECT 2; END; SELECT 3;
+  ! 69: syntax error at or near ";"
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 + ] {;} {SELECT} {2} {;} {END} ; || SelectQuery[ SELECT 3 ] ;
+> CREATE FUNCTION f( RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; SELECT 2; END; SELECT 3;
+  ! 32: syntax error at or near "LANGUAGE"
+  UnmodeledStatement[ CREATE FUNCTION f ( RETURNS int ] {LANGUAGE} {sql} {BEGIN} {ATOMIC} {SELECT} {1} {;} {SELECT} {2} {;} {END} ; || SelectQuery[ SELECT 3 ] ;
+> CREATE TRIGGER t BEFORE INSERT OR INSERT ON
+  ! 35: duplicate trigger events specified at or near "INSERT"
+  UnmodeledStatement[ CREATE TRIGGER t BEFORE INSERT OR INSERT ON ]
+
+# Typical mistakes
+> SELECT a, b, FROM t WHERE x = 1
+  ! 14: syntax error at or near "FROM"
+  SelectQuery[ SELECT a , b , ~Expression FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ]
+> SELECT a, b c d, e FROM t
+  ! 15: syntax error at or near "d"
+  SelectQuery[ SELECT a , ExpressionTarget[ b c ] ~CommaToken d , e FromClause[ FROM t ] ]
+> SELECT * FORM t WHERE x = 1;
+  ! 10: syntax error at or near "FORM"
+  SelectQuery[ SELECT * ~CommaToken ExpressionTarget[ FORM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ] ;
+> SELECT a FROM t WHERE ORDER BY b
+  ! 23: syntax error at or near "ORDER"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE ~Expression ] ] OrderByClause[ ORDER BY b ] ]
+> SELECT a FROM WHERE x = 1
+  ! 15: syntax error at or near "WHERE"
+  SelectQuery[ SELECT a FromClause[ FROM ~TableReference ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ]
+> SELECT a FROM t WHERE x = 1 AND ORDER BY b LIMIT 3
+  ! 33: syntax error at or near "ORDER"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ BinaryExpression[ x = 1 ] AND ~Expression ] ] ] OrderByClause[ ORDER BY b ] LimitClause[ LIMIT 3 ] ]
+> SELECT a FROM t JOIN u WHERE x = 1
+  ! 24: syntax error at or near "WHERE"
+  SelectQuery[ SELECT a FromClause[ FROM JoinedTable[ t JOIN u ~JoinQualification ] ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ]
+> SELECT a FROM t LEFT u ON x = y WHERE z
+  ! 22: syntax error at or near "u"
+  SelectQuery[ SELECT a FromClause[ FROM JoinedTable[ t LEFT ~JoinKeyword u JoinOnClause[ ON BinaryExpression[ x = y ] ] ] ] WhereClause[ WHERE z ] ]
+> SELECT count(* FROM t
+  ! 16: syntax error at or near "FROM"
+  SelectQuery[ SELECT FunctionCallExpression[ count FunctionArgumentList[ ( * ~CloseParenToken ] ] FromClause[ FROM t ] ]
+> SELECT f(a, b c, d), e FROM t
+  ! 15: syntax error at or near "c"
+  SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( a , b ~CommaToken c , d ) ] ] , e FromClause[ FROM t ] ]
+> SELECT f(a FROM t), b FROM u
+  ! 12: syntax error at or near "FROM"
+  SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( a {FROM} {t} ) ] ] , b FromClause[ FROM u ] ]
+> SELECT a FROM t WHERE x IN (1, 2 3) GROUP a
+  ! 34: syntax error at or near "3"
+  ! 43: syntax error at or near "a"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE InListExpression[ x IN ( 1 , 2 ~CommaToken 3 ) ] ] GroupByClause[ GROUP ~ByKeyword a ] ]
+> SELECT CASE WHEN a THEN b c END, d FROM t
+  ! 27: syntax error at or near "c"
+  SelectQuery[ SELECT CaseExpression[ CASE CaseWhenClause[ WHEN a THEN b ] {c} END ] , d FromClause[ FROM t ] ]
+> SELECT CASE WHEN a b THEN c END FROM t
+  ! 20: syntax error at or near "b"
+  SelectQuery[ SELECT CaseExpression[ CASE CaseWhenClause[ WHEN a {b} THEN c ] END ] FromClause[ FROM t ] ]
+> SELECT CASE a WHEN 1 THEN 2 FROM t
+  ! 29: syntax error at or near "FROM"
+  SelectQuery[ SELECT CaseExpression[ CASE a CaseWhenClause[ WHEN 1 THEN 2 ] ~EndKeyword ] FromClause[ FROM t ] ]
+> SELECT CAST(a int), b FROM t
+  ! 15: syntax error at or near "int"
+  SelectQuery[ SELECT CastExpression[ CAST ( a ~AsKeyword int ) ] , b FromClause[ FROM t ] ]
+> SELECT a FROM t WHERE x BETWEEN 1 2 AND 3 ORDER BY y
+  ! 35: syntax error at or near "2"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BetweenExpression[ x BETWEEN 1 {2} AND 3 ] ] ] OrderByClause[ ORDER BY y ] ]
+> SELECT a FROM t GROUP BY b HAVING c ORDR BY d LIMIT 1
+  ! 37: syntax error at or near "ORDR"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] GroupByClause[ GROUP BY b ] HavingClause[ HAVING c ] ] LimitClause[ {ORDR} {BY} {d} LIMIT 1 ] ]
+> SELECT a WHERE x FROM t ORDER BY b
+  ! 18: syntax error at or near "FROM"
+  QueryWithClauses[ SelectQuery[ SELECT a WhereClause[ WHERE x ] ] OrderByClause[ {FROM} {t} ORDER BY b ] ]
+> SELECT a FROM (SELECT b c d FROM t WHERE) AS x WHERE y
+  ! 27: syntax error at or near "d"
+  ! 41: syntax error at or near ")"
+  SelectQuery[ SELECT a FromClause[ FROM SubqueryTableReference[ ParenthesizedQuery[ ( SelectQuery[ SELECT ExpressionTarget[ b c ] ~CommaToken d FromClause[ FROM t ] WhereClause[ WHERE ~Expression ] ] ) ] AliasClause[ AS x ] ] ] WhereClause[ WHERE y ] ]
+> SELECT a FROM t WHERE (x = 1 AND (y = 2) ORDER BY z
+  ! 42: syntax error at or near "ORDER"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE ParenthesizedExpression[ ( BinaryExpression[ BinaryExpression[ x = 1 ] AND ParenthesizedExpression[ ( BinaryExpression[ y = 2 ] ) ] ] ~CloseParenToken ] ] ] OrderByClause[ ORDER BY z ] ]
+> SELECT a FROM t WHERE x = 1) ORDER BY z
+  ! 28: syntax error at or near ")"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ] OrderByClause[ {)} ORDER BY z ] ]
+> SELECT a => b, c FROM t
+  ! 10: syntax error at or near "=>"
+  SelectQuery[ SELECT a ~CommaToken {=>} b , c FromClause[ FROM t ] ]
+> SELECT a FROM t1 t2 t3, t4
+  ! 21: syntax error at or near "t3"
+  SelectQuery[ SELECT a FromClause[ FROM RelationTableReference[ t1 t2 ] ~CommaToken t3 , t4 ] ]
+> WITH a (SELECT 1) SELECT * FROM a
+  ! 9: syntax error at or near "SELECT"
+  QueryWithClauses[ WithClause[ WITH CommonTableExpression[ a ~AsKeyword ( SelectQuery[ SELECT 1 ] ) ] ] SelectQuery[ SELECT * FromClause[ FROM a ] ] ]
+> WITH a AS SELECT 1 SELECT * FROM a
+  ! 11: syntax error at or near "SELECT"
+  ! 27: syntax error at or near "*"
+  QueryWithClauses[ WithClause[ WITH CommonTableExpression[ a AS ~OpenParenToken SelectQuery[ SELECT ExpressionTarget[ 1 SELECT ] FromClause[ {*} FROM a ] ] ~CloseParenToken ] ] ~Query ]
+> WITH a AS (SELECT 1), SELECT * FROM a
+  ! 23: syntax error at or near "SELECT"
+  QueryWithClauses[ WithClause[ WITH CommonTableExpression[ a AS ( SelectQuery[ SELECT 1 ] ) ] , CommonTableExpression[ ~IdentifierToken ~AsKeyword ~OpenParenToken ~Statement ~CloseParenToken ] ] SelectQuery[ SELECT * FromClause[ FROM a ] ] ]
+> WITH a AS (INSERT INTO t VALUES (1 2) RETURNING x), b AS (SELECT 3) SELECT * FROM a b c
+  ! 36: syntax error at or near "2"
+  ! 87: syntax error at or near "c"
+  QueryWithClauses[ WithClause[ WITH CommonTableExpression[ a AS ( UnmodeledStatement[ INSERT INTO t VALUES ( 1 ] {2} {)} {RETURNING} {x} ) ] , CommonTableExpression[ b AS ( SelectQuery[ SELECT 3 ] ) ] ] SelectQuery[ SELECT * FromClause[ FROM RelationTableReference[ a b ] ~CommaToken c ] ] ]
+> SELECT 1 UNION SELCT 2 ORDER BY 1
+  ! 16: syntax error at or near "SELCT"
+  QueryWithClauses[ SetOperationQuery[ SelectQuery[ SELECT 1 ] UNION ~Query ] OrderByClause[ {SELCT} {2} ORDER BY 1 ] ]
+> SELECT 1 UNION ALL
+  ! 19: syntax error at end of input
+  SetOperationQuery[ SelectQuery[ SELECT 1 ] UNION ALL ~Query ]
+> SELECT ARRAY[1, 2 3], x[1:, y FROM t
+  ! 19: syntax error at or near "3"
+  ! 27: syntax error at or near ","
+  SelectQuery[ SELECT ArrayExpression[ ARRAY [ 1 , 2 ~CommaToken 3 ] ] , ColumnReference[ x Slice[ [ 1 : ~CloseBracketToken ] ] , y FromClause[ FROM t ] ]
+> SELECT a::, b FROM t
+  ! 11: syntax error at or near ","
+  SelectQuery[ SELECT TypeCastExpression[ a :: ~SimpleTypeName ] , b FromClause[ FROM t ] ]
+> SELECT a.b., c FROM t
+  ! 12: syntax error at or near ","
+  SelectQuery[ SELECT ColumnReference[ a FieldSelection[ . b ] FieldSelection[ . ~IdentifierToken ] ] , c FromClause[ FROM t ] ]
+> SELECT a FROM t\nSELECT b FROM u\nUPDATE t SET a = 1;
+  ! 17: syntax error at or near "SELECT"
+  ! 40: syntax error at or near "t"
+  SelectQuery[ SELECT a FromClause[ FROM t ] ] || SelectQuery[ SELECT b FromClause[ FROM u ] ] || UnmodeledStatement[ UPDATE t SET a = 1 ] ;
+> SELECT a FROM t WHERE x =\nSELECT b FROM u;
+  ! 27: syntax error at or near "SELECT"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = ~Expression ] ] ] || SelectQuery[ SELECT b FromClause[ FROM u ] ] ;
+> INSERT INTO t VALUES (1)\nINSERT INTO t VALUES (2);
+  ! 26: syntax error at or near "INSERT"
+  UnmodeledStatement[ INSERT INTO t VALUES ( 1 ) ] || UnmodeledStatement[ INSERT INTO t VALUES ( 2 ) ] ;
+> CREATE TABLE t (a int b int);\nSELECT 1;
+  ! 23: syntax error at or near "b"
+  UnmodeledStatement[ CREATE TABLE t ( a int ] {b} {int} {)} ; || SelectQuery[ SELECT 1 ] ;
+> SELECT rank() OVER (PARTITION BY a ODER BY b) FROM t
+  ! 36: syntax error at or near "ODER"
+  SelectQuery[ SELECT FunctionCallExpression[ rank FunctionArgumentList[ ( ) ] OverClause[ OVER WindowSpecification[ ( WindowPartitionClause[ PARTITION BY a ~CommaToken ODER ] {BY} {b} ) ] ] ] FromClause[ FROM t ] ]
+> SELECT rank() OVER (PARTITION a ORDER BY b), c FROM t
+  ! 31: syntax error at or near "a"
+  SelectQuery[ SELECT FunctionCallExpression[ rank FunctionArgumentList[ ( ) ] OverClause[ OVER WindowSpecification[ ( WindowPartitionClause[ PARTITION ~ByKeyword a ] OrderByClause[ ORDER BY b ] ) ] ] ] , c FromClause[ FROM t ] ]
+> SELECT a FROM t ORDER BY a DSC, b LIMIT 1
+  ! 28: syntax error at or near "DSC"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] ] OrderByClause[ ORDER BY a ~CommaToken DSC , b ] LimitClause[ LIMIT 1 ] ]
+> SELECT a FROM t LIMIT 1 2 OFFSET 3
+  ! 25: syntax error at or near "2"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] ] LimitClause[ LIMIT 1 ] OffsetClause[ {2} OFFSET 3 ] ]
+> SELECT "a FROM t; SELECT 1
+  ! 8: unterminated quoted identifier at or near ""a FROM t; SELECT 1"
+  SelectQuery[ SELECT "a FROM t; SELECT 1 ]
+> SELECT 'it's' FROM t WHERE x
+  ! 13: unterminated quoted string at or near "' FROM t WHERE x"
+  SelectQuery[ SELECT ExpressionTarget[ 'it' s ] ~CommaToken ' FROM t WHERE x ]
+> SELECT a FROM t; ; SELECT b FRM t c; SELECT 3
+  ! 33: syntax error at or near "t"
+  SelectQuery[ SELECT a FromClause[ FROM t ] ] ; || ; || SelectQuery[ SELECT ExpressionTarget[ b FRM ] ~CommaToken ExpressionTarget[ t c ] ] ; || SelectQuery[ SELECT 3 ]
+> SELECT a FROM t AS WHERE x
+  ! 20: syntax error at or near "WHERE"
+  SelectQuery[ SELECT a FromClause[ FROM RelationTableReference[ t AliasClause[ AS ~IdentifierToken ] ] ] WhereClause[ WHERE x ] ]
+> SELECT JSON_OBJECT('a' 1, 'b': 2) FROM t
+  ! 24: syntax error at or near "1"
+  ! 30: syntax error at or near ":"
+  SelectQuery[ SELECT FunctionCallExpression[ JSON_OBJECT FunctionArgumentList[ ( 'a' ~CommaToken 1 , 'b' {:} {2} ) ] ] FromClause[ FROM t ] ]
+> SELECT EXTRACT(year a) , b FROM t
+  ! 21: syntax error at or near "a"
+  SelectQuery[ SELECT ExtractExpression[ EXTRACT ( year ~FromKeyword a ) ] , b FromClause[ FROM t ] ]
+> SELECT SUBSTRING(a FROM 1 FOR), b FROM t
+  ! 30: syntax error at or near ")"
+  SelectQuery[ SELECT SubstringExpression[ SUBSTRING ( a SubstringPart[ FROM 1 ] SubstringPart[ FOR ~Expression ] ) ] , b FromClause[ FROM t ] ]
+> SELECT 1 + + FROM t
+  ! 14: syntax error at or near "FROM"
+  SelectQuery[ SELECT BinaryExpression[ 1 + PrefixUnaryExpression[ + ~Expression ] ] FromClause[ FROM t ] ]
+> SELECT * FROM t WHERE a == b AND c
+  SelectQuery[ SELECT * FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ BinaryExpression[ a == b ] AND c ] ] ]
+> SELECT * FROM t WHERE a = b && AND c
+  ! 32: syntax error at or near "AND"
+  SelectQuery[ SELECT * FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ BinaryExpression[ a = BinaryExpression[ b && ~Expression ] ] AND c ] ] ]
+> VALUES (1, 2), (3 4), 5
+  ! 19: syntax error at or near "4"
+  ! 23: syntax error at or near "5"
+  ValuesQuery[ VALUES ValuesRow[ ( 1 , 2 ) ] , ValuesRow[ ( 3 ~CommaToken 4 ) ] , ValuesRow[ ~OpenParenToken 5 ~CloseParenToken ] ]
+> TABLE t WHERE x
+  ! 9: syntax error at or near "WHERE"
+  TableQuery[ TABLE t ] {WHERE} {x}
+
+# More of them: what is missing, a semicolon forgotten, parentheses
+> WITH a AS (SELECT 1), INSERT INTO t VALUES (1)
+  ! 30: syntax error at or near "INTO"
+  UnmodeledStatement[ WITH a AS ( SELECT 1 ) , INSERT INTO t VALUES ( 1 ) ]
+> SELECT a FROM t\nUPDATE t SET a = 1; SELECT 2
+  ! 24: syntax error at or near "t"
+  SelectQuery[ SELECT a FromClause[ FROM t ] ] || UnmodeledStatement[ UPDATE t SET a = 1 ] ; || SelectQuery[ SELECT 2 ]
+> SELECT 1\nDROP TABLE x;
+  ! 15: syntax error at or near "TABLE"
+  SelectQuery[ SELECT 1 ] || UnmodeledStatement[ DROP TABLE x ] ;
+> SELECT f(1)\nFROM t\nINSERT INTO x VALUES (1);
+  ! 27: syntax error at or near "INTO"
+  SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( 1 ) ] ] FromClause[ FROM t ] ] || UnmodeledStatement[ INSERT INTO x VALUES ( 1 ) ] ;
+> SELECT * FROM f()\nDELETE FROM x;
+  ! 26: syntax error at or near "FROM"
+  SelectQuery[ SELECT * FromClause[ FROM FunctionCallExpression[ f FunctionArgumentList[ ( ) ] ] ] ] || UnmodeledStatement[ DELETE FROM x ] ;
+> SELECT a FROM t JOIN ON x = y WHERE z
+  ! 22: syntax error at or near "ON"
+  SelectQuery[ SELECT a FromClause[ FROM JoinedTable[ t JOIN ~TableReference JoinOnClause[ ON BinaryExpression[ x = y ] ] ] ] WhereClause[ WHERE z ] ]
+> SELECT a FROM (SELECT b FROM t WHERE c = ) x JOIN u USING a, b ORDER BY c
+  ! 42: syntax error at or near ")"
+  ! 59: syntax error at or near "a"
+  ! 64: syntax error at or near "ORDER"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM JoinedTable[ SubqueryTableReference[ ParenthesizedQuery[ ( SelectQuery[ SELECT b FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ c = ~Expression ] ] ] ) ] x ] JOIN u JoinUsingClause[ USING ColumnNameList[ ~OpenParenToken a , b ~CloseParenToken ] ] ] ] ] OrderByClause[ ORDER BY c ] ]
+> SELECT a FROM t WHERE EXISTS SELECT 1 FROM u
+  ! 30: syntax error at or near "SELECT"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE EXISTS ] ] {SELECT} {1} {FROM} {u}
+> SELECT a FROM t WHERE x IN 1, 2 ORDER BY b
+  ! 28: syntax error at or near "1"
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE InListExpression[ x IN ~OpenParenToken ~CloseParenToken ] ] ] OrderByClause[ {1} {,} {2} ORDER BY b ] ]
+> SELECT (SELECT max(a FROM t) FROM u
+  ! 22: syntax error at or near "FROM"
+  ! 36: syntax error at end of input
+  SelectQuery[ SELECT ParenthesizedQuery[ ( SelectQuery[ SELECT FunctionCallExpression[ max FunctionArgumentList[ ( a {FROM} {t} ) ] ] FromClause[ FROM u ] ] ~CloseParenToken ] ]
+> SELECT a FROM t WHERE x = 'a' 'b' AND c
+  ! 31: syntax error at or near "'b'"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 'a' ] ] ] {'b'} {AND} {c}
+> SELECT DISTINCT ON a, b FROM t
+  ! 20: syntax error at or near "a"
+  ! 25: syntax error at or near "FROM"
+  SelectQuery[ SELECT DistinctClause[ DISTINCT ON ~OpenParenToken a , b ~CloseParenToken ] ~Expression FromClause[ FROM t ] ]
+> SELECT a FROM t FETCH FIRST 5 ROW
+  ! 34: syntax error at end of input
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] ] FetchClause[ FETCH FIRST 5 ROW ~OnlyKeyword ] ]
+> SELECT a FROM t FOR UPDATE OF NOWAIT
+  QueryWithClauses[ SelectQuery[ SELECT a FromClause[ FROM t ] ] LockingClause[ FOR UPDATE OF NOWAIT ] ]
+> SELECT a[1, 2] FROM t
+  ! 11: syntax error at or near ","
+  SelectQuery[ SELECT ColumnReference[ a Subscript[ [ 1 {,} {2} ] ] ] FromClause[ FROM t ] ]
+> SELECT a FROM t WINDOW w (ORDER BY a), v AS (PARTITION BY b)
+  ! 26: syntax error at or near "("
+  SelectQuery[ SELECT a FromClause[ FROM t ] WindowClause[ WINDOW WindowDefinition[ w ~AsKeyword WindowSpecification[ ( OrderByClause[ ORDER BY a ] ) ] ] , WindowDefinition[ v AS WindowSpecification[ ( WindowPartitionClause[ PARTITION BY b ] ) ] ] ] ]
+> SELECT f(DISTINCT) FILTER (a > 1) FROM t
+  ! 18: syntax error at or near ")"
+  ! 28: syntax error at or near "a"
+  SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( DISTINCT ~Expression ) ] FilterClause[ FILTER ( ~WhereKeyword BinaryExpression[ a > 1 ] ) ] ] FromClause[ FROM t ] ]
+> SELECT ROW(1, 2, FROM t
+  ! 18: syntax error at or near "FROM"
+  SelectQuery[ SELECT RowExpression[ ROW ( 1 , 2 , ~Expression ~CloseParenToken ] FromClause[ FROM t ] ]
+> SELECT a AS, b FROM t
+  ! 12: syntax error at or near ","
+  SelectQuery[ SELECT ExpressionTarget[ a AS ~IdentifierToken ] , b FromClause[ FROM t ] ]
+> SELECT a AS 5, b FROM t
+  ! 13: syntax error at or near "5"
+  SelectQuery[ SELECT ExpressionTarget[ a AS ~IdentifierToken ] ~CommaToken 5 , b FromClause[ FROM t ] ]
+> SELECT a . FROM t
+  SelectQuery[ SELECT ExpressionTarget[ ColumnReference[ a FieldSelection[ . FROM ] ] t ] ]
+> SELECT -- c
+  SELECT
+> SELECT * FROM t WHERE (a = 1 OR b = 2 AND c = 3;\nSELECT 2;
+  ! 48: syntax error at or near ";"
+  SelectQuery[ SELECT * FromClause[ FROM t ] WhereClause[ WHERE ParenthesizedExpression[ ( BinaryExpression[ BinaryExpression[ a = 1 ] OR BinaryExpression[ BinaryExpression[ b = 2 ] AND BinaryExpression[ c = 3 ] ] ] ~CloseParenToken ] ] ] ; || SelectQuery[ SELECT 2 ] ;
+> SELECT JSON_TABLE(a, '$' COLUMNS (x int PATH, y text)) FROM t
+  ! 18: syntax error at or near "("
+  ! 26: syntax error at or near "COLUMNS"
+  SelectQuery[ SELECT JSON_TABLE ~CommaToken RowExpression[ ( a , '$' {COLUMNS} {(} {x} {int} {PATH} {,} {y} {text} {)} ) ] FromClause[ FROM t ] ]
+> SELECT * FROM JSON_TABLE(a, '$' COLUMNS (x int PATH, y text)) AS q
+  ! 52: syntax error at or near ","
+  SelectQuery[ SELECT * FromClause[ FROM JsonTableReference[ JSON_TABLE ( a , '$' JsonTableColumnsClause[ COLUMNS ( JsonTableRegularColumn[ x int JsonTablePathClause[ PATH ~StringLiteralToken ] ] , JsonTableRegularColumn[ y text ] ) ] ) AliasClause[ AS q ] ] ] ]
+> SELECT * FROM XMLTABLE('/a' PASSING b COLUMNS c int PATH, d text) AS q
+  ! 57: syntax error at or near ","
+  SelectQuery[ SELECT * FromClause[ FROM XmlTableReference[ XMLTABLE ( '/a' XmlPassingClause[ PASSING b ] COLUMNS XmlTableValueColumn[ c int XmlTableColumnOption[ PATH ~Expression ] ] , XmlTableValueColumn[ d text ] ) AliasClause[ AS q ] ] ] ]
+> SELECT a FROM t GROUP BY ROLLUP (a, CUBE (b c), GROUPING SETS (d, ()) HAVING x
+  ! 45: syntax error at or near "c"
+  ! 58: syntax error at or near "SETS"
+  SelectQuery[ SELECT a FromClause[ FROM t ] GroupByClause[ GROUP BY RollupGroupingElement[ ROLLUP ( a , FunctionCallExpression[ CUBE FunctionArgumentList[ ( b ~CommaToken c ) ] ] , GROUPING ~CloseParenToken ] ] HavingClause[ {SETS} {(} {d} {,} {(} {)} {)} HAVING x ] ]
+> SELECT a::numeric(10, FROM t
+  ! 23: syntax error at or near "FROM"
+  SelectQuery[ SELECT TypeCastExpression[ a :: NumericTypeName[ numeric TypeModifiers[ ( 10 , ~Expression ~CloseParenToken ] ] ] FromClause[ FROM t ] ]
+> SELECT a FROM t t1 WHERE a = ANY (SELECT 1, 2 3) AND b
+  ! 47: syntax error at or near "3"
+  SelectQuery[ SELECT a FromClause[ FROM RelationTableReference[ t t1 ] ] WhereClause[ WHERE BinaryExpression[ QuantifiedComparisonExpression[ a = ANY ParenthesizedQuery[ ( SelectQuery[ SELECT 1 , 2 ~CommaToken 3 ] ) ] ] AND b ] ] ]

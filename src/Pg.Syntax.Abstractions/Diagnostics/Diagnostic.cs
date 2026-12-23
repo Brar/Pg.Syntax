@@ -90,7 +90,10 @@ public sealed class Diagnostic
     /// <summary>The position PostgreSQL reports, which can be another one than <see cref="Location"/>, or none.</summary>
     public PostgresPosition PostgresPosition { get; init; }
 
-    /// <summary>Whether PostgreSQL reports it too. False for what only this library says.</summary>
+    /// <summary>
+    /// Whether the message is one of PostgreSQL's. False for what only this library says. PostgreSQL itself stops at the
+    /// first error of a text; what comes behind it was found by going on.
+    /// </summary>
     public bool IsPostgresCompatible { get; init; } = true;
 
     /// <summary>For a syntax error, what could have stood there; an addition of this library.</summary>

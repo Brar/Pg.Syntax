@@ -852,62 +852,71 @@ Every diagnostic carries an internal ordering key `(RaiseIndex, Stage, Sequence)
   - When the cap dropped something, one library diagnostic (`IsPostgresCompatible = false`) is added (TV-048).
   - Public `Diagnostic` objects are created at publication, only for kept records, so memory is bounded by the cap plus the protected prefix.
 
-### 4.3 Token level
+### 4.3 Two parses of a statement with an error
 
-- `EatToken(k)`: on a mismatch, report `syntax error at or near "<cur>"` (or `at end of input`) at the current token, and return a missing `k` without consuming anything.
-- `EatTokenAsKind(k)`: used when `Peek(1)` is what the construct expects after `k` (single-token deletion). It skips the current token and returns a missing `k`.
-- A required node that cannot start produces `Missing{Category}Syntax`. A dangling separator before `)` or a terminator produces a missing element.
+*(§4.3 to §4.8 were rewritten on 2026-12-23, when recovery was implemented; Claude's choices, P. The first design let the grammar procedures recover in a single parse.)*
 
-### 4.4 Lists (generic `ParseSeparatedList<TElem, TStrategy>`; a struct strategy, no delegates)
+With `ErrorRecovery.Full` every statement is parsed **strictly** first, exactly as with `StopAtFirstError`: at the first syntax error every token becomes the end of the input (§5.2), and the procedures unwind. Then:
+- A statement without an error is done. This is the only cost for accepted text: nothing.
+- A statement whose procedures build nodes is parsed **once more from its beginning, now recovering**. Up to the known error it takes the same way. The tokens and missing tokens of the first parse are forgotten (`Rewind`).
+- Any other statement keeps the tokens up to the error, and the rest of it is skipped (§4.6). So does a statement at which bison's stack runs out.
 
-After each element:
-1. On a separator, continue.
-2. On a list terminator or **any active terminator** (an O(1) test of the per-kind counters, §4.5), end the list. **Terminator wins**: for example, `LANGUAGE` after a parameter list ends the list with a missing `)`, instead of starting another parameter.
-3. If `IsElementStart(cur)`, report and insert a missing separator, then continue.
-4. Otherwise report and skip, bracket-balanced, until a separator, a terminator or an element start.
+Why two parses:
+- **The first error cannot depend on recovery.** To recover inside a list, the list has to report the error itself. But bison may run the checks of enclosing constructs before it finds the error (TV-013), and a report from inside the list would come before them. In the strict parse nobody has to decide anything.
+- **The error is known while recovering.** At this token nothing in the grammar fits, so a list need not know what can follow it to be sure that something is wrong.
+- **Every statement has the first error that PostgreSQL reports for it alone.** This is tested against the parse that stops, on all faulty texts of the corpus.
+- It costs at most two parses per statement, so it stays linear.
 
-Progress is guarded by `IsMakingProgress`.
+An error of an action (§3.8) does not disturb the grammar: the strict parse records it and goes on, where the procedures are written for that (those that build nodes).
 
-### 4.5 Clause level: the terminator stack
+**While recovering**, a token that is expected and not there:
+- reports a syntax error, subject to §4.7;
+- if a token of the expected kind stands at most five tokens further on, with no comma, clause keyword, closing parenthesis or semicolon in between, what is before it is skipped (`CASE WHEN a b THEN`);
+- otherwise it is missing. A node that cannot begin is a `Missing{Category}Syntax`.
 
-- Constructs push static `KindSet` follow sets. Examples:
-  - SELECT clause keywords plus `UNION/INTERSECT/EXCEPT`, `)`, `;`;
-  - CREATE FUNCTION options;
-  - ALTER TABLE action starts.
-- **Membership is O(1)** (plan: per-kind terminator counters). Push and pop update a per-kind `ushort[]` of active counts, so "is this kind an active terminator" is one load, not a scan of the stack. A `SkipUntil` over 10⁵ junk tokens at paren depth 9 000 therefore stays linear.
-- `SkipUntil(stop)` marks tokens as skipped. It jumps over a balanced group in O(1) using `Aux`, and never consumes a closer whose partner lies before the skip start.
-- It is written with labeled `break scan` and `continue scan` (C# 15).
+### 4.4 Lists
+
+After an element without a comma behind it (`EatComma`), at the known error, or at an identifier or constant, which nothing in SQL has behind a complete element:
+1. If another element can begin there, its comma is missing.
+2. Otherwise what fits nothing is skipped, up to a comma, something that can begin an element, or what ends the list in any case: a clause keyword, the end of the group or statement, or the beginning of a statement.
+
+At any other token the list simply ends, and what is around it decides. A missing comma is inserted at most once per token, so every step makes progress.
+
+### 4.5 Groups and clauses
+
+There is no stack of terminator sets. Two rules replace it:
+- **A pair of parentheses holds together** (`Aux`, §1.2). If the text closes a group, everything up to there belongs to it: at its end what is left over is skipped, `f(a FROM t), b` keeps `b`. If the text does not close it, the closing token is missing where the group cannot go on, and `(1 + 2 FROM t` keeps its FROM clause. A closing token without a partner fits nothing and is skipped.
+- **A clause keyword begins its clause.** Between the clauses of a query (`SkipToClause`), junk is skipped up to the next keyword of a clause that can still come. If there is none before the query ends, the junk is left to what is around the query.
+
+Both look at each token a bounded number of times: what is searched is then skipped, and a search without a result is remembered.
 
 ### 4.6 Statement level
 
-- **Missing `;`**: after a complete statement, if the current token is a statement-start keyword that cannot continue the statement, report it and begin the next statement without consuming anything.
-  - Bare-label absorption decides "cannot continue" (plan: grammar-spec lessons): after a target, a BARE_LABEL keyword is an alias. `SELECT 1 SELECT 2` is therefore one statement with the alias `SELECT` and errors at `2` (TV-018), while CREATE is AS_LABEL, so `SELECT 1 CREATE TABLE t (a int)` errors at CREATE and recovers as two statements (TV-064).
-- **Junk at statement start**: report it, then collect tokens up to the resync point into `BadStatementSyntax`.
-- **Junk after a partial statement**: report it, then skip to the resync point. The tokens become leading trivia of the `;`.
-- **Resync point** = the first `;` with paren depth 0 and begin depth 0. psql's tracker is replayed from the statement start:
-  - unquoted identifiers and keywords at depth 0 fill `init_idents`;
-  - after `CREATE [OR REPLACE] FUNCTION|PROCEDURE`, `BEGIN` increments, `CASE` increments when depth ≥ 1, and `END` decrements.
-  - One deliberate difference: **only matched parentheses count**, using `Aux`. An unmatched `(` would otherwise swallow the rest of the script.
-- **BEGIN ATOMIC bodies**: `routine_body_stmt_list` uses the same loop. It stops at `END` at relative begin depth 0, so errors inside the body resync at the body's own `;`.
-- Non-default modes do not resync. Trailing junk becomes skipped trivia on EOF with one diagnostic.
+- **Missing `;`**: if a word that begins statements stands behind a statement, at the start of a line or with another word behind it, and not inside a pair of parentheses, the next statement begins there. Such a word can also have been taken for a name before the error is found: in `SELECT * FROM t⏎UPDATE u SET a = 1`, UPDATE is the alias of `t`, and PostgreSQL reports `u`. If the known error is right behind it and it stands at the start of a line, it is no name while recovering.
+  - `SELECT 1 SELECT 2` is one statement with the alias `SELECT` (TV-018); `SELECT 1 CREATE TABLE t (a int)` recovers as two (TV-064).
+- **Junk at the start of a statement**: a `BadStatementSyntax` with all tokens up to the end of the statement.
+- **Junk after a partial statement**: it is skipped up to the end of the statement and becomes leading trivia of the `;`.
+- **A check that fails in a statement without nodes** says nothing against its tokens: the statement keeps all of them.
+- **End of the statement** = the first `;` that psql would take for it. psql's tracker is replayed from the statement start: after `CREATE [OR REPLACE] FUNCTION|PROCEDURE`, `BEGIN` increments, `CASE` increments when depth ≥ 1, and `END` decrements. Two deliberate differences, because the rest of the script must not disappear:
+  - only matched parentheses count;
+  - in a body without its END, the first `;` counts.
+- Non-default modes have no statements: trailing junk is skipped.
+- **Not yet**: a `BEGIN ATOMIC` body that resyncs at its own `;` (TV-041) comes with the nodes of CREATE FUNCTION.
 
 ### 4.7 Cascading-diagnostic suppression
 
-Cascade suppression applies only to recovery errors (plan).
-
-1. The parser reports at most one **recovery syntax error** per raw position (`_lastErrorPos`). This rule never suppresses checks, WARNINGs, NOTICEs, lexer or filter diagnostics, or anything keyed earlier.
-2. Missing tokens created at an already-reported position are silent.
-3. A skipped region produces no diagnostics beyond the one at its start.
-4. No syntax error is reported at a token flagged `HasLexError`, nor at EOF directly after an error token that reaches EOF, nor at a virtual EOF (§5.2). This avoids "unterminated string" followed by "at end of input".
-5. A check is skipped only when its own production's RHS contains missing or skipped tokens (§3.8), never because an enclosing node `ContainsMissing`.
-6. During virtual-EOF unwinding (`_suppressAll`), nothing is reported.
+1. After a syntax error no other one is reported before three tokens have been parsed, as bison does it after an error. What comes sooner is most likely a consequence of the first. A token where the skipping ended counts as the place of an error.
+2. The recovering parse does not repeat what the strict one has reported.
+3. No syntax error is reported at a token that the lexer has already complained about, nor at the end of the text behind a literal or comment without an end.
+4. A check is skipped when what it checks has something missing. `WITH TIES` without ORDER BY is not reported while recovering: the ORDER BY may be what was not understood.
+5. Lexer and filter errors are never suppressed.
 
 ### 4.8 `StopAtFirstError` mode
 
 - The parse stops at the **earliest key** among the lexer and filter Errors and the first parser Error (plan: "a virtual EOF at the earliest key").
   - Lexing is eager, so the lexer and filter Errors are known before parsing. `_limit` starts at the first parser token whose horizon reaches the RaiseIndex of the earliest of them: Bison would raise that error while fetching this token, so the grammar never sees it. Reductions that Bison performs before that fetch still run, so a `LastShifted` check keyed earlier still wins (TV-008).
-  - At the first parser Error, `_limit = _pos`.
-- Then `_suppressAll = true`. Every method unwinds naturally, building nodes with silent missing tokens; nothing is reported at the virtual EOF.
+  - With `Full` the parser goes on behind a lexer error; the keys order what it finds behind it. For that, the horizon of a token is never less than that of the one before it: behind a U& token with a broken UESCAPE clause PostgreSQL has read further than the next token.
+- Then every token is the end of the input. Every method unwinds naturally, building nodes with silent missing tokens; nothing is reported at the virtual EOF.
 - Diagnostics keyed after the first Error are dropped, so exactly the first Error remains, after the NOTICEs and WARNINGs PostgreSQL reached (TV-047, TV-066).
 - The remaining raw tokens become skipped trivia of the real EOF.
 - The tree stays complete and round-trips. Lexing stays O(n), because it is eager; parsing costs O(prefix).
@@ -1267,7 +1276,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   expected: `Accepted. Statements = [RawStatement(Statement=null, ';'), RawStatement(Statement=null, ';')]. No diagnostics. The trailing empty toplevel_stmt is implicit.`
 - **TV-005** · input `"\"SELECT 1 2\""` · *changed for plan alignment*  
   expected: Diagnostics = [42601 'syntax error at or near "2"', PostgresPosition Cursor 10].
-  Tree: one RawStatement(Select[1]) without ';'. Token '2' is skipped, so EOF.LeadingTrivia = [SkippedTokens('2')] and '1'.TrailingTrivia = [Whitespace ' ']. Round-trips.
+  Tree (changed on 2026-12-23, §4.4): one RawStatement(Select[1, 2]) without ';', with a missing comma between the targets. Round-trips.
 - **TV-006** · input `"\"SELECT 1 NOT 'abc\""` · *corrected by TR-W2*  
   expected: Exactly 1 diagnostic: 42601 'unterminated quoted string at or near "'abc"', cursor 14, raised during base_yylex's read-ahead for NOT. There is no secondary 'syntax error at or near "NOT"'.
   NOT stays plain NOT, because the next token is SCONST, not BETWEEN/IN/LIKE/ILIKE/SIMILAR. NOT is RESERVED_KEYWORD and BARE_LABEL, so `1 NOT` is a valid target with an alias, and the string token carries HasLexError, so suppression rule 4 applies (§4.7).
@@ -1289,7 +1298,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - **TV-013** · input `"\"(SELECT 1 ORDER BY 1) ORDER BY 2 garbage\""`  
   expected: 1. [0] = 'multiple ORDER BY clauses not allowed', cursor 32. The check runs during reductions at lookahead 'garbage', before the syntax error.
   2. [1] = 42601 'syntax error at or near "garbage"', cursor 34.
-  3. 'garbage' is skipped trivia on EOF.
+  3. 'garbage' is a second sort item behind a missing comma (changed on 2026-12-23, §4.4).
 - **TV-014** · input `"\"SELECT 1 FROM\""`  
   expected: `42601 'syntax error at end of input', cursor 14. The FromClause contains a MissingTableReferenceSyntax with a missing IdentifierToken. There is exactly 1 diagnostic.`
 - **TV-015** · input `"\"SELECT a, , b FROM t\""`  
@@ -1301,7 +1310,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - **TV-017** · input `"\"SELECT (1 + 2 FROM t\""`  
   expected: `42601 'syntax error at or near "FROM"', cursor 15. The parenthesized expression has a silent missing ')', because FROM is an active terminator. FromClause(t) is parsed. 1 diagnostic.`
 - **TV-018** · input `"\"SELECT 1 SELECT 2\""` · *corrected by TR-W1*  
-  expected: FirstError = 42601 'syntax error at or near "2"', cursor 17. There is one RawStatement without ';': a Select whose only target is 1 with the bare-label alias `SELECT` (a name-slot token: Kind IdentifierToken, LexicalKind SelectKeyword, ValueText 'select'). '2' is SkippedTokensTrivia in EOF's leading trivia. Exactly 1 diagnostic.
+  expected: FirstError = 42601 'syntax error at or near "2"', cursor 17. There is one RawStatement without ';': a Select whose only target is 1 with the bare-label alias `SELECT` (a name-slot token: Kind IdentifierToken, LexicalKind SelectKeyword, ValueText 'select'). '2' is a second target behind a missing comma (changed on 2026-12-23, §4.4). Exactly 1 diagnostic.
   SELECT is RESERVED_KEYWORD and BARE_LABEL (kwlist.h), `bare_label_keyword` includes it, and `target_el` has `a_expr BareColLabel`, so `SELECT 1 SELECT` is a valid prefix. The missing-';' recovery is exercised by TV-064 instead.
 - **TV-019** · input `"\"SELEC 1; SELECT 2;\""`  
   expected: 42601 'syntax error at or near "SELEC"', cursor 1.
@@ -1374,7 +1383,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   expected: `Exactly 1 diagnostic: 'syntax error at or near "SELEC"', cursor 1. Every token is skipped trivia of EOF (0 statements). The tree is complete, round-trips, and parse cost is O(prefix).`
 - **TV-048** · input `"5000 × \"x;\" with default MaxDiagnostics = 1000"`  
   expected: `FirstError = 'syntax error at or near "x"', cursor 1. Diagnostics.Length == 1001: 1000 entries plus one library 'too many errors' diagnostic with IsPostgresCompatible = false. 5000 BadStatements.`
-- **TV-049** · input `"\"SELECT 1 2 3\" — structured skipped trivia"`  
+- **TV-049** · input `"\"SELECT 1 2 3\" — structured skipped trivia"` (with StopAtFirstError since 2026-12-23: recovery makes targets of 2 and 3, §4.4)  
   expected: EOF.LeadingTrivia = [SkippedTokens('2'), Whitespace(' '), SkippedTokens('3')].
   GetStructure() on the first item returns a SkippedTokensTriviaSyntax whose Tokens[0].Kind is IntegerLiteralToken. Root.ContainsSkippedText is true. 1 diagnostic, cursor 10.
 - **TV-050** · input `"\"SELECT \\\"ab\\\"\\\"c\\\", 1 AS select\""` · *changed for plan alignment*  
@@ -2002,7 +2011,7 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 - **What is there, and what is not yet.** A statement of a later milestone is an `UnmodeledStatementSyntax`, which has
   only its tokens; that node goes away with M8. After the first error the parser sees the end of the input: what the
   grammar requires is missing (missing tokens, `Missing…` nodes), and the rest of the text is `SkippedTokensTrivia` of
-  the end token. Recovery (§4.3) is not implemented. Of the API of §1.4 to §1.6 these are missing: `TokenValue`,
+  the end token (until recovery came, below). Of the API of §1.4 to §1.6 these are missing: `TokenValue`,
   diagnostics by node, `IsEquivalentTo`, `FindNode`, `Traverse` and structured trivia.
 - **The procedures did not change their decisions.** They return their nodes now, and the calls that count bison's stack
   stand where they stood, so the gate and the walks prove the same as before.
@@ -2026,6 +2035,16 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   146 without; 110 allocated bytes per token, 20 of them the lexer's. The estimates were at least 60 MB/s and about 90
   bytes (§6.1, §6.3). Nothing is tuned yet. The statements are short (17 tokens on average), so what a parse
   allocates once counts for much.
+- **Recovery** (later on 2026-12-23): §4.3 to §4.8 describe it as it is. What it makes of some 75 faulty texts is written out in
+  `tests/Pg.Syntax.Tests/Syntax/recovery-examples.txt`. The tests hold it to these rules:
+  - on every record of the corpus and every random walk, the notices and the first error are those of the parse that
+    stops, and the tree is whole (`RecoveryChecks`);
+  - on all faulty texts of the corpus: the statements behind a faulty one have the trees they have alone, and each
+    statement's first error is the one it has alone (`RecoveryTests`);
+  - scripts of several statements with random mistakes; and 17 kinds of long faulty texts in linear time.
+  - They found two mistakes. A syntax error behind a broken UESCAPE clause came before the clause's own error (§4.8, the
+    horizon). And two searches for the end of a statement were quadratic: one read to the end of the text for every
+    word that begins a statement, one for every function body without its END.
 
 ---
 

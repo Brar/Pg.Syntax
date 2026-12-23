@@ -211,7 +211,16 @@ internal sealed partial class Parser
             if (level == pending)
             {
                 SyntaxError();
-                break;
+                if (!_recovering || _stopped)
+                {
+                    break;
+                }
+
+                pending = 0;        // while recovering, a = b = c is (a = b) = c
+                if (level < minLevel)
+                {
+                    break;
+                }
             }
 
             if (level < minLevel)
@@ -658,11 +667,11 @@ internal sealed partial class Parser
             if (_cur != SyntaxKind.CommaToken)
             {
                 SyntaxError();
+                SkipToComma();
             }
 
-            while (_cur == SyntaxKind.CommaToken)
+            while (EatComma(Element.Expression))
             {
-                AddSeparator(Eat());
                 Add(ParseAExpr());
                 if (_cur == SyntaxKind.CommaToken)
                 {
@@ -682,11 +691,11 @@ internal sealed partial class Parser
         LrReduce(r);
 
         // CHK-13-01, CHK-13-02: bison reduces without reading on, so these come before the next token.
-        if (left.Count != 2)
+        if (left.Count != 2 && !left.Node.ContainsMissing)
         {
             Check(ParseErrorCode.OverlapsLeftParameters, Trigger.LastShifted, left.FirstToken);
         }
-        else if (right.Values.Count != 2)
+        else if (right.Values.Count != 2 && !right.ContainsMissing)
         {
             Check(ParseErrorCode.OverlapsRightParameters, Trigger.LastShifted, rightFirst);
         }

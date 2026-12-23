@@ -152,7 +152,7 @@ public class ParserModelTests
         }
 
         return !model.Agrees(steps, out string detail) ? detail
-            : TreeValidator.Check(tree, text) ?? (isRaised ? null : shape.Check(tree, model.Reductions, isAccepted));
+            : TreeValidator.Check(tree, text) ?? (isRaised ? null : shape.Check(tree, model.Reductions, isAccepted)) ?? RecoveryChecks.Compare(text, tree);
 
         static string LexerError(RenderedDiagnostic error) => string.Create(CultureInfo.InvariantCulture, $"{error.SqlState} at {error.CursorPosition}: {error.Message}");
     }

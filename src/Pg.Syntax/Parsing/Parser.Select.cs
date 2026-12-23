@@ -27,28 +27,56 @@ internal sealed partial class Parser
     private RootSyntax ParseToplevel()
     {
         int m = LrMark();
-        int end = TokenHandle.FromRaw(_end);
-        TypeNameSyntax? type = null;
-        PlpgsqlExpressionSyntax? expression = null;
-        PlpgsqlAssignmentSyntax? assignment = null;
-        RawStatementSyntax[] list = [];
-        switch (_mode)
+        if (_mode == SqlParseMode.Default)
         {
-            case SqlParseMode.Default:
-                list = ParseStatements();
-                break;
-            case SqlParseMode.TypeName:
-                type = ParseTypename(out _);
-                break;
-            case SqlParseMode.PlpgsqlExpression:
-                expression = ParsePlpgsqlExpr(out _);
-                break;
-            default:
-                assignment = ParsePlpgsqlAssignment();
-                break;
+            RawStatementSyntax[] statements = ParseStatements();
+            EndToplevel(m);
+            FinishTokens();
+            return new StatementListSyntax(_tree, statements, TokenHandle.FromRaw(_end));
         }
 
-        LrReduce(_mode == SqlParseMode.Default ? m : m - 1);       // parse_toplevel
+        _tolerant = _full;
+        StatementMark mark = MarkStatement();
+        SyntaxNode? content = ParseContent();
+        EndToplevel(m - 1);
+        if (_full && _stopped && !_stackLow)
+        {
+            int error = _pos;
+            _lastError = error;
+            Resume();
+            if (_stopReason == ParseErrorCode.SyntaxError)
+            {
+                content = ParseAgain(mark, error, static parser => parser.ParseContent());
+            }
+
+            if (_cur != SyntaxKind.EndOfFileToken && !_stackLow)
+            {
+                RecoveryError();
+            }
+        }
+
+        FinishTokens();
+        int end = TokenHandle.FromRaw(_end);
+        return content switch
+        {
+            TypeNameSyntax type => new TypeNameRootSyntax(_tree, type, end),
+            PlpgsqlAssignmentSyntax assignment => new PlpgsqlAssignmentRootSyntax(_tree, assignment, end),
+            _ => new PlpgsqlExpressionRootSyntax(_tree, (PlpgsqlExpressionSyntax?)content, end),
+        };
+    }
+
+    /// <summary>The one construct of a text that is not parsed as statements.</summary>
+    private SyntaxNode? ParseContent() => _mode switch
+    {
+        SqlParseMode.TypeName => ParseTypename(out _),
+        SqlParseMode.PlpgsqlExpression => ParsePlpgsqlExpr(out _),
+        _ => ParsePlpgsqlAssignment(),
+    };
+
+    /// <summary>The end of parse_toplevel: nothing may be left, and bison shifts the end of the input.</summary>
+    private void EndToplevel(int m)
+    {
+        LrReduce(m);
         if (_cur != SyntaxKind.EndOfFileToken)
         {
             SyntaxError();
@@ -57,13 +85,13 @@ internal sealed partial class Parser
         {
             ShiftEnd();
         }
+    }
 
+    /// <summary>After the parse: what the grammar did not get to see is trivia of the end of the text.</summary>
+    private void FinishTokens()
+    {
         SkipRest();
         ForgetNames();
-        return type is not null ? new TypeNameRootSyntax(_tree, type, end)
-            : assignment is not null ? new PlpgsqlAssignmentRootSyntax(_tree, assignment, end)
-            : _mode == SqlParseMode.PlpgsqlExpression ? new PlpgsqlExpressionRootSyntax(_tree, expression, end)
-            : new StatementListSyntax(_tree, list, end);
     }
 
     /// <summary>
@@ -76,20 +104,33 @@ internal sealed partial class Parser
         NodeListMark statements = BeginNodes();
         while (true)
         {
+            StatementMark mark = MarkStatement();
             StatementSyntax? statement = ParseToplevelStmt();
             LrReduce(m);
-            if (_cur != SyntaxKind.SemicolonToken)
+            if (_full && !_stackLow && (_stopped || _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken)))
             {
-                // Nothing behind the last semicolon is no statement.
-                if (statement is not null)
-                {
-                    Add(new RawStatementSyntax(_tree, statement, TokenHandle.None));
-                }
+                statement = RecoverStatement(mark, statement);
+                _lr = m + 1;
+            }
 
+            if (_cur == SyntaxKind.SemicolonToken)
+            {
+                Add(new RawStatementSyntax(_tree, statement, Eat()));
+                continue;
+            }
+
+            // Nothing behind the last semicolon is no statement.
+            if (statement is not null)
+            {
+                Add(new RawStatementSyntax(_tree, statement, TokenHandle.None));
+            }
+
+            if (!_full || _stopped || _cur == SyntaxKind.EndOfFileToken)
+            {
                 return TakeNodes<RawStatementSyntax>(statements);
             }
 
-            Add(new RawStatementSyntax(_tree, statement, Eat()));
+            _lr = m + 2;        // another statement, as if the semicolon before it were there
         }
     }
 
@@ -123,9 +164,11 @@ internal sealed partial class Parser
         Separated<TargetElementSyntax> targets = ParseOptTargetList();
         LrReduce(q);            // opt_target_list
         SelectClauses clauses = ParseFromThroughWindow();
+        SkipToClause(Clause.OrderBy);
         q = LrMark();
         OrderByClauseSyntax? order = _cur == SyntaxKind.OrderKeyword ? ParseSortClause(out _) : null;
         LrReduce(q);            // opt_sort_clause
+        SkipToClause(Clause.Tail);
         q = LrMark();
         NodeListMark tail = BeginNodes();
         LimitInfo limit = LimitInfo.None;
@@ -135,6 +178,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);            // opt_select_limit
+        SkipToClause(Clause.Tail);
         q = LrMark();
         trigger = Trigger.Lookahead;
         if (_cur == SyntaxKind.ForKeyword && ParseForLockingClause() == Locking.ReadOnly)
@@ -143,7 +187,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);            // opt_for_locking_clause
-        if (order is null && limit.WithTiesToken >= 0)
+        if (order is null && limit.WithTiesToken >= 0 && !_recovering)
         {
             Check(ParseErrorCode.WithTiesWithoutOrderBy, trigger, limit.WithTiesToken);
         }
@@ -185,7 +229,7 @@ internal sealed partial class Parser
             IndirectionSyntax step = ParseIndirectionEl();
             LrReduce(list);
             Add(step);
-            improperStar |= afterStar;
+            improperStar |= afterStar && !step.ContainsMissing;
             afterStar |= step is StarSelectionSyntax;
         }
 
@@ -208,7 +252,10 @@ internal sealed partial class Parser
     {
         if (BeginsSelect(_cur) || _cur is SyntaxKind.WithKeyword or ParserKinds.WithLa)
         {
-            return ParseSelectStatement();
+            _tolerant = _full;
+            StatementSyntax select = ParseSelectStatement();
+            _tolerant = false;
+            return select;
         }
 
         int first = _pos;
@@ -412,7 +459,7 @@ internal sealed partial class Parser
             if (dataModificationAllowed && IsDataModification(_cur))
             {
                 // The WITH clause belongs to a data-modifying statement (DP-11-01).
-                ParseDataModification(m);
+                ParseDataModificationOnly(m);
                 return default;
             }
         }
@@ -439,7 +486,9 @@ internal sealed partial class Parser
     /// <param name="withToken">The WITH token of the clause, or -1.</param>
     private SelectInfo ContinueSelect(int m, int clause, SelectInfo select, WithClauseSyntax? with, int withToken)
     {
+        SkipToClause(Clause.SetOperation);
         select = ParseSetOperations(clause, 0, select);
+        SkipToClause(Clause.OrderBy);
         int sortLocation = -1;
         int tail = LrMark();
         OrderByClauseSyntax? order = _cur == SyntaxKind.OrderKeyword ? ParseSortClause(out sortLocation) : null;
@@ -449,11 +498,13 @@ internal sealed partial class Parser
         LimitInfo limit = LimitInfo.None;
         Locking locking = Locking.None;
         Trigger trigger = Trigger.Lookahead;
+        SkipToClause(Clause.Tail);
         NodeListMark clauses = BeginNodes();
         if (_cur == SyntaxKind.ForKeyword)
         {
             LrReduce(tail);     // opt_sort_clause, also when empty
             locking = ParseForLockingClause();
+            SkipToClause(Clause.Tail);
             int q = LrMark();
             if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.OffsetKeyword or SyntaxKind.FetchKeyword)
             {
@@ -467,6 +518,7 @@ internal sealed partial class Parser
         {
             LrReduce(tail);     // opt_sort_clause
             limit = ParseSelectLimit();
+            SkipToClause(Clause.Tail);
             int q = LrMark();
             if (_cur == SyntaxKind.ForKeyword)
             {
@@ -517,7 +569,11 @@ internal sealed partial class Parser
         {
             if (!select.HasSort)
             {
-                Check(ParseErrorCode.WithTiesWithoutOrderBy, trigger, limit.WithTiesToken);
+                // A clause that recovery did not understand may have been the ORDER BY.
+                if (!_recovering)
+                {
+                    Check(ParseErrorCode.WithTiesWithoutOrderBy, trigger, limit.WithTiesToken);
+                }
             }
             else if (select.HasSkipLocked)
             {
@@ -641,9 +697,8 @@ internal sealed partial class Parser
             NodeListMark nodes = BeginNodes();
             Add(ParseValuesRow());
             LrReduce(values);
-            while (_cur == SyntaxKind.CommaToken)
+            while (EatComma(Element.Group))
             {
-                AddSeparator(Eat());
                 Add(ParseValuesRow());
                 LrReduce(values);
             }
@@ -684,6 +739,7 @@ internal sealed partial class Parser
             LrReduce(q);        // opt_target_list
         }
 
+        SkipToClause(Clause.Into);
         q = LrMark();
         IntoClauseSyntax? into = _cur == SyntaxKind.IntoKeyword ? ParseIntoTarget(Eat()) : null;
         LrReduce(q);            // into_clause
@@ -696,7 +752,7 @@ internal sealed partial class Parser
     private ValuesRowSyntax ParseValuesRow()
     {
         int open = Expect(SyntaxKind.OpenParenToken);
-        ExprList values = _stopped ? new ExprList([], [], -1) : ParseExprList();
+        ExprList values = _stopped || (open < 0 && !IsAExprStart(_cur)) ? new ExprList([], [], -1) : ParseExprList();
         return new ValuesRowSyntax(_tree, open, values.Nodes, values.Separators, Expect(SyntaxKind.CloseParenToken));
     }
 
@@ -727,6 +783,7 @@ internal sealed partial class Parser
     /// <summary>gram.y: from_clause, where_clause, group_clause, having_clause, window_clause, in this order.</summary>
     private SelectClauses ParseFromThroughWindow()
     {
+        SkipToClause(Clause.From);
         int q = LrMark();
         FromClauseSyntax? from = null;
         if (_cur == SyntaxKind.FromKeyword)
@@ -737,9 +794,11 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);            // from_clause
+        SkipToClause(Clause.Where);
         q = LrMark();
         WhereClauseSyntax? where = _cur == SyntaxKind.WhereKeyword ? new WhereClauseSyntax(_tree, Eat(), ParseAExpr()) : null;
         LrReduce(q);            // where_clause
+        SkipToClause(Clause.GroupBy);
         q = LrMark();
         GroupByClauseSyntax? group = null;
         if (_cur == SyntaxKind.GroupKeyword)
@@ -755,9 +814,11 @@ internal sealed partial class Parser
         }
 
         LrReduce(q);            // group_clause
+        SkipToClause(Clause.Having);
         q = LrMark();
         HavingClauseSyntax? having = _cur == SyntaxKind.HavingKeyword ? new HavingClauseSyntax(_tree, Eat(), ParseAExpr()) : null;
         LrReduce(q);            // having_clause
+        SkipToClause(Clause.Window);
         q = LrMark();
         WindowClauseSyntax? window = null;
         if (_cur == SyntaxKind.WindowKeyword)
@@ -778,9 +839,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseTargetEl());
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Target))
         {
-            AddSeparator(Eat());
             Add(ParseTargetEl());
             LrReduce(m);
         }
@@ -807,7 +867,7 @@ internal sealed partial class Parser
         ExpressionSyntax value = ParseExpr(0, ExprFlags.Target).Node;
         int asKeyword = EatOptional(SyntaxKind.AsKeyword);
         int label = asKeyword != TokenHandle.None ? ExpectColLabel()
-            : ParserKinds.IsBareColLabel(_cur) ? EatName()
+            : ParserKinds.IsBareColLabel(_cur) && !IsNextStatement() ? EatName()
             : TokenHandle.None;
         LrReduce(m);
         return new ExpressionTargetSyntax(_tree, value, asKeyword, label);

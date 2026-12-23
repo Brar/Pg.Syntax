@@ -25,9 +25,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseCommonTableExpr());
         LrReduce(list);
-        while (_cur == SyntaxKind.CommaToken)
+        while (!IsStatementOfWithClause() && EatComma(Element.Name))
         {
-            AddSeparator(Eat());
             Add(ParseCommonTableExpr());
             LrReduce(list);
         }
@@ -45,15 +44,26 @@ internal sealed partial class Parser
     {
         if (!EnterRecursion())
         {
-            return new CommonTableExpressionSyntax(
-                _tree, MissingPlaceholder(), null, Missing(SyntaxKind.AsKeyword), TokenHandle.None, TokenHandle.None, Missing(SyntaxKind.OpenParenToken),
-                new MissingStatementSyntax(_tree, MissingPlaceholder()), Missing(SyntaxKind.CloseParenToken), null, null);
+            return MissingCommonTableExpr(MissingPlaceholder());
         }
 
         int m = LrMark();
+        if (IsStatementOfWithClause())
+        {
+            // Only a comma too many.
+            RecoveryError();
+            LeaveRecursion();
+            return MissingCommonTableExpr(MissingPlaceholder());
+        }
+
         int name = ExpectColId();
+
         int q = LrMark();
-        ColumnNameListSyntax? columns = _cur == SyntaxKind.OpenParenToken ? ParseColumnNameList() : null;
+
+        // In WITH a (SELECT ...) the AS is missing: the error is known, at the token behind the parenthesis.
+        ColumnNameListSyntax? columns = _cur == SyntaxKind.OpenParenToken
+            && !(_recovering && NextToken(_pos) == _knownError && Peek() is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.TableKeyword)
+            ? ParseColumnNameList() : null;
         LrReduce(q);            // opt_name_list, also when empty
         int asKeyword = Expect(SyntaxKind.AsKeyword);
         q = LrMark();
@@ -68,7 +78,7 @@ internal sealed partial class Parser
             int missing = _tree.MissingCount;
             int mark = LrMark();
             LrReduce(mark);     // opt_with_clause: EMPTY
-            ParseDataModification(mark);
+            ParseDataModificationOnly(mark);
             statement = UnmodeledOrMissing(first, missing);
         }
         else
@@ -120,6 +130,17 @@ internal sealed partial class Parser
         LeaveRecursion();
         return new CommonTableExpressionSyntax(_tree, name, columns, asKeyword, not, materialized, open, statement, close, search, cycle);
     }
+
+    /// <summary>
+    /// While recovering, at the known error: whether the statement that a WITH clause belongs to begins here, and not
+    /// another expression of the clause. INSERT and the like are names too; then the error is behind them.
+    /// </summary>
+    private bool IsStatementOfWithClause() => _recovering
+        && ((_pos == _knownError && BeginsSelect(_cur) && _cur != SyntaxKind.OpenParenToken) || (NextToken(_pos) == _knownError && IsDataModification(_cur)));
+
+    private CommonTableExpressionSyntax MissingCommonTableExpr(int name) => new(
+        _tree, name, null, Missing(SyntaxKind.AsKeyword), TokenHandle.None, TokenHandle.None, Missing(SyntaxKind.OpenParenToken),
+        new MissingStatementSyntax(_tree, MissingPlaceholder()), Missing(SyntaxKind.CloseParenToken), null, null);
 
     /// <summary>
     /// gram.y: AexprConst, where nothing but a constant can stand: a literal, TRUE, FALSE, NULL, or a string with a
@@ -192,9 +213,8 @@ internal sealed partial class Parser
             NodeListMark nodes = BeginNodes();
             Add(ParseFuncArgExpr(TokenHandle.None, out int firstNamed));
             LrReduce(list);
-            while (_cur == SyntaxKind.CommaToken)
+            while (EatComma(Element.Argument))
             {
-                AddSeparator(Eat());
                 Add(ParseFuncArgExpr(TokenHandle.None, out int named));
                 if (firstNamed < 0)
                 {

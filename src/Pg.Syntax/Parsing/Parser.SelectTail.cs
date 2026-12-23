@@ -87,12 +87,10 @@ internal sealed partial class Parser
             LrReduce(item);
             LrReduce(list);
             Add(new SortItemSyntax(_tree, key.Node, direction, usingKeyword, token, qualified, nulls));
-            if (_cur != SyntaxKind.CommaToken)
+            if (!EatComma(Element.Expression))
             {
                 break;
             }
-
-            AddSeparator(Eat());
         }
 
         LrReduce(m);
@@ -130,6 +128,7 @@ internal sealed partial class Parser
         {
             limit.OffsetToken = _pos;
             Add(ParseOffsetClause());
+            SkipToClause(Clause.Tail);
             if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.FetchKeyword)
             {
                 QueryTailClauseSyntax count = ParseLimitClause(ref limit);
@@ -140,6 +139,7 @@ internal sealed partial class Parser
         else
         {
             Add(ParseLimitClause(ref limit));
+            SkipToClause(Clause.Tail);
             if (_cur == SyntaxKind.OffsetKeyword)
             {
                 limit.OffsetToken = _pos;
@@ -173,7 +173,10 @@ internal sealed partial class Parser
             {
                 // LIMIT #,# is parsed and then refused, once the second value is complete.
                 second = ParseAExpr();
-                Check(ParseErrorCode.LimitCommaSyntax, Trigger.Lookahead, TokenHandle.RawIndex(keyword));
+                if (!second.IsMissing)
+                {
+                    Check(ParseErrorCode.LimitCommaSyntax, Trigger.Lookahead, TokenHandle.RawIndex(keyword));
+                }
             }
 
             LrReduce(m);
@@ -317,9 +320,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseQualifiedName());
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Name))
         {
-            AddSeparator(Eat());
             Add(ParseQualifiedName());
             LrReduce(m);
         }
@@ -353,9 +355,8 @@ internal sealed partial class Parser
         NodeListMark nodes = BeginNodes();
         Add(ParseGroupByItem());
         LrReduce(m);
-        while (_cur == SyntaxKind.CommaToken)
+        while (EatComma(Element.Expression))
         {
-            AddSeparator(Eat());
             Add(ParseGroupByItem());
             LrReduce(m);
         }
@@ -424,12 +425,10 @@ internal sealed partial class Parser
             Add(new WindowDefinitionSyntax(_tree, ExpectColId(), Expect(SyntaxKind.AsKeyword), ParseWindowSpecification()));
             LrReduce(definition);
             LrReduce(m);
-            if (_cur != SyntaxKind.CommaToken)
+            if (!EatComma(Element.Name))
             {
                 return TakeSeparated<WindowDefinitionSyntax>(nodes);
             }
-
-            AddSeparator(Eat());
         }
     }
 
@@ -531,7 +530,11 @@ internal sealed partial class Parser
         {
             int only = _pos;
             FrameBoundSyntax boundNode = ParseFrameBound(out FrameBound bound);
-            if (bound == FrameBound.UnboundedFollowing)
+            if (boundNode.ContainsMissing)
+            {
+                // Nothing to check.
+            }
+            else if (bound == FrameBound.UnboundedFollowing)
             {
                 Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, only);
             }
@@ -549,7 +552,11 @@ internal sealed partial class Parser
         int and = Expect(SyntaxKind.AndKeyword);
         int endToken = _pos;
         FrameBoundSyntax endNode = ParseFrameBound(out FrameBound end);
-        if (start == FrameBound.UnboundedFollowing)
+        if (startNode.ContainsMissing || endNode.ContainsMissing)
+        {
+            // Nothing to check.
+        }
+        else if (start == FrameBound.UnboundedFollowing)
         {
             Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, startToken);
         }

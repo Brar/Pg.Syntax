@@ -55,13 +55,16 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **The tree so far** (`docs/design/syntax-tree.md`, "M2 tree findings"; choices: `docs/planning/decisions.md`, "the
     tree, first part"). `SyntaxTree.Parse` builds nodes for all expressions, types and queries (the grammar of M2 and M3)
     and for the PL/pgSQL modes. `tests/Pg.Syntax.Tests/Syntax/tree-examples.txt` shows what the trees look like.
-    - A statement of a later milestone is an `UnmodeledStatementSyntax` with its tokens. After the first error the rest
-      of the text is skipped; there is no recovery yet.
+    - A statement of a later milestone is an `UnmodeledStatementSyntax` with its tokens.
+    - **Recovery** (`Parser.Recovery.cs`; syntax-tree.md §4.3 to §4.8, rewritten; `ParseOptions.Recovery`): a statement is
+      parsed strictly first, as PostgreSQL does. If it has an error and its procedures build nodes, it is parsed once more
+      with `_recovering` set. So nothing in the recovery can change the first error. `recovery-examples.txt` shows what it
+      makes of faulty texts.
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
       `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
     - Cost: 83 MB/s with the tree (146 without), 110 allocated bytes per token. Nothing is tuned.
-    - **Missing for M2**: recovery (syntax-tree.md §4), the rest of the API (token values, diagnostics by node,
+    - **Missing for M2**: the rest of the API (token values, diagnostics by node,
       `IsEquivalentTo`, `FindNode`, structured trivia, line map, cancellation), `CompareTypes` over nodes, and the API
       review with the user.
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
@@ -139,6 +142,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       and `ExpectColLabel()` report a syntax error at the current token if it does not fit.
     - After the first error `Stop()` makes every token the end of the input, so procedures simply run on.
       `_stopped` guards code that reads a token's value (`NameOf`) or decides a check from what was parsed.
+    - **In a procedure that builds nodes the parse can also go on behind an error** (`_recovering`), with real tokens. So
+      it must not assume anything after a `SyntaxError()` or a failed `Expect`: ask for the handle (`< 0`: missing) before
+      reading a token's value, and skip a check whose parts have something missing. A list uses `EatComma(Element.X)`, a
+      query's clause has `SkipToClause` before it, and every `(` or `[` that is shifted needs its `Expect` of the closing
+      one on every path. An action's error (`Check`) does not stop such a procedure either.
     - Stack height: `int m = LrMark()` where a nonterminal begins, `LrReduce(m)` where bison reduces it. A rule
       over no tokens pushes: `LrReduce(mark)` with nothing shifted since the mark, or `LrReduce(LrMark())`.
       Rules of one symbol are not mirrored. An empty rule takes `Trigger.LastShifted` where it is the only
@@ -251,6 +259,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     They assume Git Bash and this folder's path, and are easy to write again:
     - `alltests.sh`: builds and runs all tests in four processes at once (55 s). `t.sh <class>...`: builds, then runs these
       test classes at the same time.
+    - `rec.sh [walks] [seed]`: runs the walks and groups what differs, with the shortest text of each group.
     - `both.sh [walks] [seed]`: builds the tests and runs the walks and the gate at the same time. `walks.sh` runs the
       walks alone. `steps.py [text]` groups what differs by bison's step and the parser's.
     - `lr.py "<tokens>" [-q]`: runs a token sentence over `gram.output` and prints bison's steps and the state it ends
@@ -281,7 +290,8 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
 | The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |
-| Write `tree-examples.txt` again | `PGSYNTAX_UPDATE_EXAMPLES=1 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*TreeExamplesTests"`, then review the difference |
+| Write `tree-examples.txt` and `recovery-examples.txt` again | `PGSYNTAX_UPDATE_EXAMPLES=1 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ExamplesTests"`, then review the difference |
+| Scripts with random mistakes | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=700000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*RecoveryTests"` (no oracle) |
 | The parser benchmark | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*ParserBenchmarks*'` (60 s) |
 | Formatting | `dotnet format --verify-no-changes` |
 | Fix the whitespace of the parser's files | `dotnet format whitespace --include src/Pg.Syntax/Parsing/ tests/Pg.Syntax.Tests/Parsing/`, then strip the CR it writes from those files (`sed -i 's/\r$//'`; `bugs/0009`) |

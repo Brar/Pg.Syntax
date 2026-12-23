@@ -35,6 +35,19 @@ public enum BackslashQuoteMode : byte
     Off,
 }
 
+/// <summary>What the parser does after an error.</summary>
+public enum ErrorRecovery : byte
+{
+    /// <summary>
+    /// It goes on: with the rest of the statement as well as it can, and with the next statement as if nothing had
+    /// happened. The first error is PostgreSQL's all the same.
+    /// </summary>
+    Full,
+
+    /// <summary>It stops there, as PostgreSQL does. The rest of the text is skipped.</summary>
+    StopAtFirstError,
+}
+
 /// <summary>The settings of a parse.</summary>
 /// <remarks>M2 draft. The API is not frozen before the M2 review.</remarks>
 public sealed record ParseOptions
@@ -44,4 +57,12 @@ public sealed record ParseOptions
 
     /// <summary>PostgreSQL's setting <c>backslash_quote</c>.</summary>
     public BackslashQuoteMode BackslashQuote { get; init; } = BackslashQuoteMode.SafeEncoding;
+
+    /// <summary>What the parser does after an error.</summary>
+    public ErrorRecovery Recovery { get; init; } = ErrorRecovery.Full;
+
+    /// <summary>
+    /// How many diagnostics a tree has at most. What PostgreSQL reports, up to its first error, is never left out.
+    /// </summary>
+    public int MaxDiagnostics { get; init; } = 1000;
 }

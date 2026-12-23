@@ -75,9 +75,10 @@ internal sealed partial class Parser
     private SyntaxKind _cur;                    // the parser's kind of the current token
     private int _lr = 1;                        // bison's stack height: state 0 is on it
     private int _depth;                         // the nesting of the recursive procedures
-    private bool _stopped;                      // after the first error: every token is the end of the input
+    private bool _stopped;                      // after an error: every token is the end of the input
+    private ParseErrorCode _stopReason;         // the error that stopped the parse
     private bool _stackLow;
-    private ParseDiagnostic? _error;
+    private List<ParseDiagnostic>? _errors;     // in the order of raising; the first is PostgreSQL's unless the lexer's is earlier
     private List<ParseDiagnostic>? _warnings;
     private string? _unsupported;
     private int _unsupportedIndex;
@@ -86,6 +87,8 @@ internal sealed partial class Parser
     {
         _lexed = lexed;
         _mode = mode;
+        _full = options.Recovery == ErrorRecovery.Full;
+        _maxErrors = Math.Max(options.MaxDiagnostics, 1);
         _tree = new SyntaxTree(lexed, mode, options);
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
@@ -93,8 +96,9 @@ internal sealed partial class Parser
         _limit = _end;
 
         // PostgreSQL raises a lexer error while it reads the token, and the filter reads ahead: the grammar never
-        // gets the first token whose reading reaches the error (syntax-tree.md §4.8).
-        if (lexed.FirstError is LexDiagnostic first)
+        // gets the first token whose reading reaches the error (syntax-tree.md §4.8). With recovery the parser goes on
+        // there; what it finds then sorts behind the lexer's error.
+        if (!_full && lexed.FirstError is LexDiagnostic first)
         {
             int k = 0;
             while (k < _end && k + TokenFilter.ExtraRead(_tokens, k) < first.RaiseIndex)
@@ -127,12 +131,14 @@ internal sealed partial class Parser
     /// compare them with bison's own.
     /// </param>
     public static ParseOutcome Parse(LexedText lexed, SqlParseMode mode = SqlParseMode.Default, List<LrStep>? trace = null) =>
-        Run(lexed, mode, ParseOptions.Default, trace, out _).Outcome();
+        Run(lexed, mode, s_stopAtFirstError, trace, out _).Outcome();
+
+    private static readonly ParseOptions s_stopAtFirstError = new() { Recovery = ErrorRecovery.StopAtFirstError };
 
     /// <summary>The same, with the tree.</summary>
     public static ParseOutcome Parse(LexedText lexed, SqlParseMode mode, List<LrStep>? trace, out SyntaxTree tree)
     {
-        Parser parser = Run(lexed, mode, ParseOptions.Default, trace, out RootSyntax root);
+        Parser parser = Run(lexed, mode, s_stopAtFirstError, trace, out RootSyntax root);
         parser._tree.Publish(root, parser.CreateDiagnostics());
         tree = parser._tree;
         return parser.Outcome();
@@ -153,7 +159,7 @@ internal sealed partial class Parser
             return new ParseOutcome(null, _unsupported);
         }
 
-        if (_error is ParseDiagnostic error && !(lexError is LexDiagnostic earlier && earlier.RaiseIndex <= error.RaiseIndex))
+        if (_errors is [ParseDiagnostic error, ..] && !(lexError is LexDiagnostic earlier && earlier.RaiseIndex <= error.RaiseIndex))
         {
             // Everything the lexer said about the tokens PostgreSQL had read by then came before.
             return new ParseOutcome(ParseMessages.Render(_lexed, error), null, Notices(error.RaiseIndex, 0));
@@ -292,6 +298,11 @@ internal sealed partial class Parser
             next++;
         }
 
+        if (_recovering && _cur is SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken)
+        {
+            _groups.Push(index);
+        }
+
         _last = index;
         _pos = next;
         _cur = KindAt(next);
@@ -316,6 +327,11 @@ internal sealed partial class Parser
     /// </summary>
     private int Expect(SyntaxKind kind)
     {
+        if (_recovering)
+        {
+            return ExpectOrRecover(kind);
+        }
+
         if (_cur == kind)
         {
             return Eat();
@@ -379,7 +395,13 @@ internal sealed partial class Parser
 
     // ---- Errors ----
 
-    private int Horizon(int token) => token < 0 ? -1 : token + TokenFilter.ExtraRead(_tokens, token);
+    /// <summary>
+    /// The core token that PostgreSQL has read when bison holds a parser token: the filter reads ahead behind some. For a
+    /// U&amp; token it reads the UESCAPE and what follows; if that is no escape string, both stay tokens, and it has read
+    /// further by then than the UESCAPE itself.
+    /// </summary>
+    private int Horizon(int token) => token < 0 ? -1
+        : Math.Max(token + TokenFilter.ExtraRead(_tokens, token), token == 0 ? 0 : token - 1 + TokenFilter.ExtraRead(_tokens, token - 1));
 
     private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken, string? argument = null)
     {
@@ -388,13 +410,34 @@ internal sealed partial class Parser
             return;
         }
 
-        _error = new ParseDiagnostic(code, Horizon(raiseToken), 0, position, nearToken, argument);
-        Stop();
+        // The second parse of a statement finds again what the first one has reported.
+        if (raiseToken > _knownError && !(_reported?.Contains((code, position)) ?? false)
+            && !(code == ParseErrorCode.SyntaxError && _full && HasLexError(raiseToken)))
+        {
+            AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument));
+        }
+
+        // An action's error does not disturb the grammar: where the procedures are written for it, they go on.
+        if (!_tolerant || code is ParseErrorCode.SyntaxError or ParseErrorCode.MemoryExhausted)
+        {
+            _stopReason = code;
+            Stop();
+        }
     }
 
     /// <summary>base_yyerror: a syntax error at the current token.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void SyntaxError() => Report(ParseErrorCode.SyntaxError, _pos, _tokens[_pos].Start, _pos);
+    private void SyntaxError()
+    {
+        if (_recovering)
+        {
+            RecoveryError();
+        }
+        else
+        {
+            Report(ParseErrorCode.SyntaxError, _pos, _tokens[_pos].Start, _pos);
+        }
+    }
 
     /// <summary>
     /// A syntax error at the current token, where bison finds it only after a default reduction: in a state that
@@ -421,7 +464,8 @@ internal sealed partial class Parser
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Warn(ParseErrorCode code, Trigger trigger, int positionToken)
     {
-        if (!_stopped)
+        // Behind an error PostgreSQL says nothing more.
+        if (!_stopped && !_recovering && _errors is null)
         {
             (_warnings ??= []).Add(new ParseDiagnostic(code, Horizon(trigger == Trigger.Lookahead ? _pos : _last), _warnings.Count, _tokens[positionToken].Start, -1));
         }
@@ -436,6 +480,12 @@ internal sealed partial class Parser
     {
         if (_stopped)
         {
+            return;
+        }
+
+        if (code == ParseErrorCode.SyntaxError && _recovering)
+        {
+            RecoveryError();
             return;
         }
 
@@ -455,6 +505,15 @@ internal sealed partial class Parser
 
         _unsupported = what;
         _unsupportedIndex = Horizon(trigger == Trigger.Lookahead ? _pos : _last);
+        if (_full)
+        {
+            // It stays undecided, and a warning says so; the parse goes on as if PostgreSQL had no objection.
+            (_undecided ??= []).Add((what, _tokens[_last].Start));
+            _unsupported = null;
+            return;
+        }
+
+        _stopReason = ParseErrorCode.None;
         Stop();
     }
 

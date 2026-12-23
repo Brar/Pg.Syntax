@@ -44,7 +44,7 @@ public class SyntaxTreeTests
     public void The_first_error_is_PostgreSQLs_and_the_rest_of_the_text_is_kept()
     {
         const string Text = "CHECKPOINT; /* \U0001F418 */ + CHECKPOINT";
-        SyntaxTree tree = SyntaxTree.Parse(Text);
+        SyntaxTree tree = SyntaxTree.Parse(Text, new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError });
 
         Diagnostic error = Assert.Single(tree.Diagnostics);
         Assert.Same(error, tree.FirstError);

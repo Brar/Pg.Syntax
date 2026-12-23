@@ -34,7 +34,7 @@ public class TreeExamplesTests
                 }
                 else
                 {
-                    actual.Append(line).Append('\n');
+                    actual.Append(actual.Length > 0 && actual[^2] != '\n' ? "\n" : "").Append(line).Append('\n');
                 }
             }
         }
