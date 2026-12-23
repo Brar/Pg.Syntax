@@ -1531,7 +1531,7 @@ The lexer and the filter are written (`src/Pg.Syntax/Lexing`, all internal). Thi
 
 **Built differently from §9** (Claude's choices, P)
 - §9.1: `LexDiagnostic` says what its "at or near" text is with a `NearKind` (none, text, end of input, first byte) and carries the token's index and, for L-13 and F-06, the bytes. `LexedText.CursorPosition` holds the position map (pairs counted per block of 4,096 characters, built on first use); there is no separate `PgPositionMap` type.
-- §9.11: values are decoded into a pooled UTF-8 buffer (`Utf8Sink`), because PostgreSQL's limits and checks are in bytes. The routines are generic over a struct sink; `LimitSink` (A-01) is the second sink, and a test sink checks the source places they report.
+- §9.11: values are decoded into a pooled UTF-8 buffer (`Utf8Sink`), because PostgreSQL's limits and checks are in bytes. The buffer cuts a value off beyond the size of an array (about 2 GB); the user decided on 2026-12-23 that a value is always whole, so this goes with the tree's `ValueText` (M2). The routines are generic over a struct sink; `LimitSink` (A-01) is the second sink, and a test sink checks the source places they report.
 - §9.14: none of the listed C# 15 idioms is used yet. The extension members and the value union belong to the public API (M2).
 - §5.3: a malformed number is a `NumericLiteralToken` (an integer token would need a value). Within one string, only its first error is recorded; every token still has its own.
 - §8.3: the lexer records a truncation notice for every identifier, also after the first error. Dropping those PostgreSQL would not reach is left to the consumer of the diagnostics (M2); the canonical dump stops at the first error as PostgreSQL does.

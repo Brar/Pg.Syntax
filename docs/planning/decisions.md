@@ -516,10 +516,19 @@ Choices made on the way, all of them Claude's (P):
 - **The tests judge the corpus once, in parallel**, and take bison's steps from the grammar oracle directly, not from its
   textual trace.
 
+### 2026-12-23, before the tree: the user's answers
+
+Asked one by one through `AskUserQuestion`, each with its context, the measurements and Claude's recommendation first.
+The user chose the recommended option each time. These three are user decisions (U).
+
+| Question | Answer |
+|---|---|
+| Who owns the token array? (Measured: the lexer's one copy costs 1 to 3 ns per token up to 1,000 tokens and 5 to 7 ns from about 10,000 on, beside 20 ns for lexing.) | **"Tree takes the exact array."** One copy, as today; then the tree owns the exact array. Large scripts keep the slower lexing. It is internal and can change later. |
+| What happens to the text behind a U+0000? | **"Trivia of the end token."** It hangs on the end-of-file token as `NulTailTrivia`, with the library's warning; it is no error. The tree still gives back the whole input. |
+| What value does a literal have that is too large for PostgreSQL (A-01)? | **"Always the whole value."** The best value there is, with the error on the token, like every other faulty token. To do: remove the silent cut of `Utf8Sink` beyond about 2 GB of UTF-8. |
+
 ### Open after the spike
 
-- **For the tree, to ask the user one by one** (from "Open after M1"): who owns the token array; the text after
-  U+0000 as trivia of the end token; values of tokens that are too large.
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
 - **Not done**: the one "not implemented" case (comparing two type modifiers that are expressions and written
   differently).

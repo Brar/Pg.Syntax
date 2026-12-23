@@ -97,8 +97,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     need their nodes and their API.
   - **Decided by the user on 2026-12-22** (`docs/planning/decisions.md`, "after the spike"): the tree is the next part
     of M2: the node model from the generator and token storage, then node building in the existing procedures for
-    expressions and SELECT. **Three design points go to the user one by one before anything is built on them**: who
-    owns the token array, the text after U+0000 as trivia, and token values that are too large.
+    expressions and SELECT.
+  - **Decided by the user on 2026-12-23** (the three design points of the tree; `docs/planning/decisions.md`, "before the
+    tree"): the tree owns the exact token array the lexer hands out (one copy, as today); the text behind a U+0000 is
+    trivia of the end token, with a warning; a literal too large for PostgreSQL has its whole value, so the silent cut
+    of `Utf8Sink` beyond 2 GB has to go.
   - **Done on 2026-12-23**, both decided the day before: the comparison of the empty rules' triggers, and the gate-set
     rule (every rule bison had begun anywhere on its stack counts). The new rule moved 8,670 records to later
     milestones, 3,431 of them out of M2; the question to the user had said 1,207 (decisions.md says why).
@@ -114,8 +117,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       can say it too, but nothing reaches them.
     - `RenderedDiagnostic` (`Lexing/LexedText.cs`) has a `Detail` for PostgreSQL's DETAIL line. Only the errors
       of a publication's object list have one.
-    - Of the oracle tier, `trace`, `report` and the parser fuzzing were run on 2026-12-23. Still due before M2 is
-      reported done: `drift`, `verify`, `grammar validate`, `fuzz lexer`.
+    - The whole oracle tier was run on 2026-12-23 without a difference (drift, verify on 20,000 records, grammar
+      validate, 2 million lexer inputs, 10 million parser inputs, trace, report). It is due again before M2 is
+      reported done, because the parser changes with the tree.
   - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
     - `_cur` is the current token's kind after the lookahead filter: NOT_LA and its like are kinds of their own
       (`ParserKinds.NotLa`, …) and never names. `Peek()` and `PeekSecond()` look one and two tokens further, and
@@ -221,7 +225,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **To pick up**: read "2026-12-23: the two follow-ups" and "Open after the spike" in
     `docs/planning/decisions.md`, "M2 spike findings" in `docs/design/syntax-tree.md`, and `bugs/README.md` (not
     in git; it also has open points about the public repository that are written nowhere else). The work that
-    follows is the tree, with its three design questions asked first and one by one.
+    follows is the tree; its three design questions are answered. The answers were decisions, not the go-ahead: wait
+    for the user's "Continue".
   - The session of M0 step 6 and M1 is `2ac28513-b604-4092-a4a9-e512b7b5077e`. It also set up `bugs/`, rewrote
     the history and dropped the self-hosted runner.
   - Local copies of the transcripts (gitignored): `artifacts/session-archive-2026-11-12/` (`5b1c8078-…` up to

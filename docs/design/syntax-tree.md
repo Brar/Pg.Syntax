@@ -96,7 +96,7 @@ Everything is owned by one `SyntaxTree` [design]:
 | Layer | Content | Lifetime |
 |---|---|---|
 | Text | `string Text` plus the parsed `TextSpan Span` (a segment of a script, or the whole string) | immutable |
-| Token table | `TokenData[]` (1:1 with `core_yylex` tokens, UESCAPE-clause tokens included; last entry is EOF), `MissingToken[]`, sorted `int[] Skipped`, lexer-diagnostic index | written during parse, frozen at publication |
+| Token table | `TokenData[]` (1:1 with `core_yylex` tokens, UESCAPE-clause tokens included; last entry is EOF; the exact array that the lexer hands out, which the tree then owns: U, 2026-12-23), `MissingToken[]`, sorted `int[] Skipped`, lexer-diagnostic index | written during parse, frozen at publication |
 | Position tables | trailing-trivia end and full start per raw token, token→parent (§1.4, §1.5) | built lazily after publication in O(n), published with `Interlocked` |
 | Nodes | typed sealed classes created bottom-up by the parser, each with a parent pointer and first/last token handles. This is a single "red-only" layer with no green layer. | immutable after publication |
 
@@ -231,7 +231,8 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
   - strings: decoded, with UESCAPE applied using `Aux`;
   - FCONST: the literal text;
   - BCONST/XCONST: PG's `b…`/`x…` strings;
-  - ICONST/PARAM: the source text, with `Value` holding the int.
+  - ICONST/PARAM: the source text, with `Value` holding the int;
+  - a literal that is too large for PostgreSQL (A-01): the whole value, with the error on the token (U, 2026-12-23). The decoded value is never longer than the source text, so it always fits into a string.
 - Decoded values (`ValueText` of strings and of identifiers that need folding, and `Value`) are computed on demand. A per-tree lazily allocated `string?[]` caches them, filled with `Interlocked.CompareExchange`.
 
 ### 1.5 Trivia (lazy re-scan of gaps)
@@ -251,7 +252,7 @@ The trivia scanner reproduces scan.l exactly:
 - **SkippedTokensTrivia** is one item per skipped raw token. Its bounds come from `TokenData`, never from re-scanning, so `'--'` inside a skipped string stays safe.
 - **UescapeClauseTrivia** (plan; [lexer.md](lexer.md) §7.6): `U&… UESCAPE 'c'` is one logical parser token, but its clause tokens (the UESCAPE keyword and the escape string, flagged `UescapeClause`) stay in the token table. The clause is one structured item in the U& token's trailing trivia; its bounds come from `TokenData`. Diagnostics at the U& token still print "at or near" text through the end of the escape string, as PostgreSQL does (§0.5).
   - **Failed merges** keep the same shape. If UESCAPE is not followed by a simple string literal (F-01), the clause holds the UESCAPE keyword and a missing string token, and the third token stays an ordinary token for the parser. If the escape character is invalid (F-02), the clause holds both tokens. Either way the U& token is decoded best effort with `\` (lexer.md §7).
-- **NulTailTrivia** covers the text from the first U+0000 to the end, which PostgreSQL never sees (§1.10). It is EOF's trailing trivia.
+- **NulTailTrivia** covers the text from the first U+0000 to the end, which PostgreSQL never sees (§1.10). It is EOF's trailing trivia (U, 2026-12-23), and the library's diagnostic about it is a warning, not an error.
 
 The split follows Roslyn's `LexSyntaxTrivia(isTrailing)`:
 - **Trailing trivia of present token P** runs from `P.End` over whitespace and comments (a multi-line comment is included even if it spans lines). It ends after the **first EndOfLine**, or **before the next raw token** whether that token is skipped or present.
