@@ -1982,7 +1982,9 @@ JSON_TABLE and the other statements. What it found:
   parser implements (statements of 90 bytes on average), lexing takes 29 ms (165 MB/s, 18.9 allocated bytes per
   token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs
   about two thirds of the lexer's time, and the 4.6 bytes per token are the parser object itself, one per
-  statement, which §3.1 rents from a cache. This is the baseline for the cost of building nodes.
+  statement, which §3.1 rents from a cache. With the whole grammar and the whole natural corpus (9.6 MB, 2026-12-23):
+  lexing 51 ms (190 MB/s), lexing with parsing 66 ms (146 MB/s), so 8 ns per token for the parser. This is the baseline
+  for the cost of building nodes.
 - **The gate-set rule missed rules that have begun.** A record belonged to "the earliest milestone whose
   nonterminals cover both its oracle trace up to the first error and the items of its error state" (plan). The
   items of the error state are those of the top of bison's stack only. `CREATE TABLE t (i int DEFAULT (100, ))`

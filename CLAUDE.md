@@ -104,9 +104,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     milestones, 3,431 of them out of M2; the question to the user had said 1,207 (decisions.md says why).
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
-  - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
-    was measured on 2026-12-22 on the 4.8 MB of the natural corpus the parser had then (the SELECT family), and
-    not again since it has the whole grammar.
+  - Cost without a tree, on the whole natural corpus (2026-12-23, `ParserBenchmarks`): lexing with parsing runs at
+    146 MB/s, lexing alone at 190 MB/s in the same run (its spread was 13 %; the lexer benchmark had 257 MB/s on
+    2026-12-04). So the parser adds about 8 ns per token to the lexer's 27. This is the baseline for building nodes.
   - **What to know when work resumes** (the state on 2026-12-23):
     - No milestone is done by the spike: M2 to M8 each need their nodes and their API. The parser builds no
       tree and stops at the first error.
@@ -116,7 +116,6 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       of a publication's object list have one.
     - Of the oracle tier, `trace`, `report` and the parser fuzzing were run on 2026-12-23. Still due before M2 is
       reported done: `drift`, `verify`, `grammar validate`, `fuzz lexer`.
-    - The parser's throughput is not measured on the whole corpus; the 99 MB/s above is from the SELECT family.
   - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
     - `_cur` is the current token's kind after the lookahead filter: NOT_LA and its like are kinds of their own
       (`ParserKinds.NotLa`, …) and never names. `Peek()` and `PeekSecond()` look one and two tokens further, and

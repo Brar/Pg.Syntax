@@ -521,8 +521,8 @@ Choices made on the way, all of them Claude's (P):
 - **For the tree, to ask the user one by one** (from "Open after M1"): who owns the token array; the text after
   U+0000 as trivia of the end token; values of tokens that are too large.
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
-- **Not done**: the throughput of the parser on the whole corpus; the one "not implemented" case (comparing two type
-  modifiers that are expressions and written differently).
+- **Not done**: the one "not implemented" case (comparing two type modifiers that are expressions and written
+  differently).
 - The milestones M3 to M8 are not done by the spike: their procedures build no tree.
 
 ## Working-style lessons from planning
