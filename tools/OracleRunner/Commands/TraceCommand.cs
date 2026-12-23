@@ -33,7 +33,7 @@ public static class TraceCommand
     {
         context.Arguments.End();
         Grammar grammar = GrammarData.Grammar;
-        Automaton automaton = GrammarData.Automaton;
+        var inProgress = new RulesInProgress(grammar, GrammarData.Automaton);
         var map = new MilestoneMap(grammar, File.ReadAllText(SeedsPath(context.RepoRoot)));
         if (map.Problems.Count > 0)
         {
@@ -89,8 +89,9 @@ public static class TraceCommand
 
                 mismatches.AddRange(validation.Check(i, inputs[i], lexed[i], parsed[i], traced[i]).Select(mismatch => (path, record, mismatch)));
 
-                (int milestone, string lines) = Walk(trace, grammar, map, automaton, structural, record);
-                gates[chunk[i].Record] = (char)('0' + milestone);
+                (int milestone, int reductions, string lines) = Walk(trace, grammar, map, structural);
+                var end = TraceEnd.Parse(trace)!.Value;
+                gates[chunk[i].Record] = (char)('0' + Math.Max(milestone, EndMilestone(record, lexed[i].Base!, end, reductions)));
                 if (record.Outcome == PgoOutcome.Ok && TraceGroup(path) is string group)
                 {
                     if (!traces.TryGetValue(group, out SortedDictionary<string, string>? byId))
@@ -130,11 +131,9 @@ public static class TraceCommand
             }
 
             int milestone = MilestoneMap.First;
-            int[] tokens = [.. LexerDump.Parse(dump).Tokens.Where(static token => token.Name != "$end").Select(token => grammar.TryGetSymbol(token.Name, out GrammarSymbol? symbol) && symbol!.IsTerminal ? symbol.Number : BisonTables.UndefinedSymbol)];
-            simulator.OnLookahead = null;
             simulator.OnReduce = rule => milestone = grammar.Rules[rule].Rhs.Count == 0 ? milestone : Math.Max(milestone, map.Of(grammar.Rules[rule]));
-            simulator.Parse(tokens, modeTokens[(int)record.Mode]);
-            gates[specs[i].Record] = (char)('0' + Math.Max(milestone, EndMilestone(map, automaton, record, end.State, end.RaisingRule)));
+            Replay(record, dump);
+            gates[specs[i].Record] = (char)('0' + Math.Max(milestone, EndMilestone(record, dump, end, reductions: 0)));
         }
 
         // What the grammar oracle and PostgreSQL disagree on.
@@ -164,15 +163,59 @@ public static class TraceCommand
         WriteCoverage(context.RepoRoot, session.Store.Stamp, grammar, validations);
         WriteTraces(context.RepoRoot, session.Store.Stamp, StructuralRules.Hash(grammar), structural.Count, traces);
         return 0;
+
+        // Bison over the tokens PostgreSQL's lexer returned, up to its error if it raised one.
+        void Replay(PgoRecord record, string dump)
+        {
+            LexerDump lexer = LexerDump.Parse(dump);
+            bool lexedToEnd = lexer.Error is null && lexer.Tokens.Count > 0 && lexer.Tokens[^1].Name == "$end";
+            int[] tokens = [.. lexer.Tokens.Where(static token => token.Name != "$end").Select(token => grammar.TryGetSymbol(token.Name, out GrammarSymbol? symbol) && symbol!.IsTerminal ? symbol.Number : BisonTables.UndefinedSymbol)];
+            simulator.Parse(tokens, modeTokens[(int)record.Mode], incomplete: !lexedToEnd);
+        }
+
+        // What the end of parsing adds to a record's milestone: the rule whose action raised, and the rules bison
+        // had begun anywhere on its stack by then (user, 2026-12-22). The trace says where parsing ended, and the
+        // grammar oracle, which makes the same moves, has the stack.
+        int EndMilestone(PgoRecord record, string dump, TraceEnd end, int reductions)
+        {
+            if (record.Outcome == PgoOutcome.Ok)
+            {
+                return 0;
+            }
+
+            int[]? stack = null;
+            int reduced = 0;
+            simulator.OnReduce = end.RaisingRule == 0 ? null : rule =>
+            {
+                // The raise is the last reduction of the trace. Without a trace: the first of the raising rule.
+                reduced++;
+                if (stack is null && (reductions == 0 ? rule == end.RaisingRule : reduced == reductions))
+                {
+                    stack = simulator.Stack.ToArray();
+                }
+            };
+            Replay(record, dump);
+            simulator.OnReduce = null;
+            stack ??= simulator.Stack.ToArray();
+            if (end.RaisingRule == 0 && (stack[^1] != end.State || stack.Length != end.Height))
+            {
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"{record.Id}: bison ended in state {end.State} at height {end.Height}, the grammar oracle in state {stack[^1]} at height {stack.Length}."));
+            }
+
+            int milestone = end.RaisingRule == 0 ? 0 : map.Of(grammar.Rules[end.RaisingRule]);
+            return Math.Max(milestone, inProgress.Of(stack).Select(begun => map.Of(grammar.Rules[begun.Rule])).DefaultIfEmpty(0).Max());
+        }
     }
 
     /// <summary>
-    /// One walk over a canonical trace: the record's milestone, and its lines of the structural trace data (the
-    /// heights at the shifts, and the reductions of structural rules with their spans).
+    /// One walk over a canonical trace: the milestone of the rules it reduces, how many reductions it has, and its
+    /// lines of the structural trace data (the heights at the shifts, and the reductions of structural rules with
+    /// their spans).
     /// </summary>
-    private static (int Milestone, string Lines) Walk(string trace, Grammar grammar, MilestoneMap map, Automaton automaton, IReadOnlySet<int> structural, PgoRecord record)
+    private static (int Milestone, int Reductions, string Lines) Walk(string trace, Grammar grammar, MilestoneMap map, IReadOnlySet<int> structural)
     {
         int milestone = MilestoneMap.First;
+        int all = 0;
         var shifts = new StringBuilder("S");
         var reductions = new StringBuilder("R");
         Span<Range> fields = stackalloc Range[6];
@@ -183,13 +226,15 @@ public static class TraceCommand
                 continue;
             }
 
-            int count = line.Split(fields, ' ');
+            line.Split(fields, ' ');
             switch (line[0])
             {
                 case 'S':
                     shifts.Append(' ').Append(line[fields[2]]).Append(' ').Append(line[fields[3]]);
                     break;
                 case 'R':
+                    all++;
+
                     // A reduction over no tokens uses nothing: "SELECT 1" reduces the empty into_clause.
                     if (line[fields[2]] is not "-")
                     {
@@ -202,15 +247,10 @@ public static class TraceCommand
                     }
 
                     break;
-                case 'Z' when count == 5:
-                    milestone = Math.Max(milestone, EndMilestone(
-                        map, automaton, record, int.Parse(line[fields[1]], NumberStyles.None, CultureInfo.InvariantCulture),
-                        line[fields[4]] is "-" ? 0 : int.Parse(line[fields[4]], NumberStyles.None, CultureInfo.InvariantCulture)));
-                    break;
             }
         }
 
-        return (milestone, shifts.Append('\n').Append(reductions).Append('\n').ToString());
+        return (milestone, all, shifts.Append('\n').Append(reductions).Append('\n').ToString());
     }
 
     public static string SeedsPath(string repoRoot) => Path.Combine(repoRoot, "tests", "Pg.Syntax.GrammarTools", "Data", "REL_19", MilestoneMap.SeedsFileName);
@@ -221,7 +261,7 @@ public static class TraceCommand
     private static string Stratum(string path) =>
         path.StartsWith("capture/", StringComparison.Ordinal) || path.StartsWith("deparse/", StringComparison.Ordinal) || path.StartsWith("pg/", StringComparison.Ordinal) ? "natural"
         : path.StartsWith("generated/", StringComparison.Ordinal) ? "generated"
-        : path.StartsWith("fuzz/", StringComparison.Ordinal) ? "fuzz"
+        : path.StartsWith("fuzz/", StringComparison.Ordinal) || path == "regressions.pgo" ? "fuzz"
         : "vectors";
 
     /// <summary>The trace file an accepted record's lines go to: the natural corpus and the coverage sentences.</summary>
@@ -232,27 +272,14 @@ public static class TraceCommand
         : path == "generated/coverage.pgo" ? "coverage"
         : null;
 
-    /// <summary>
-    /// What the end of parsing adds to a record's milestone: the rule whose action raised, or for any other error
-    /// the rules in progress in the state where it happened (its kernel items).
-    /// </summary>
-    private static int EndMilestone(MilestoneMap map, Automaton automaton, PgoRecord record, int state, int raisingRule)
-    {
-        if (raisingRule != 0)
-        {
-            return map.Of(map.Grammar.Rules[raisingRule]);
-        }
-
-        return record.Outcome == PgoOutcome.Ok ? 0 : automaton.States[state].Kernel.Max(item => map.Of(map.Grammar.Rules[item.Rule]));
-    }
-
     private static void WriteGates(string repoRoot, PgoStamp stamp, List<(string Path, PgoFile File, char[] Gates)> files)
     {
         var text = new StringBuilder();
         text.Append("# The milestone gate set of every record (plan: Milestones, exit rule): per golden file one digit per record, in the\n");
         text.Append("# file's order. 2 to 8 is the earliest milestone whose nonterminals cover the record's trace up to the first error and\n");
-        text.Append("# the rules in progress there; 0 marks a record without an expectation. Written by `OracleRunner trace` from\n");
-        text.Append("# milestone-seeds.tsv, which the user approved on 2026-12-04; do not edit.\n");
+        text.Append("# every rule bison had begun by then, anywhere on its stack (user, 2026-12-22); 0 marks a record without an\n");
+        text.Append("# expectation. Written by `OracleRunner trace` from milestone-seeds.tsv, which the user approved on 2026-12-04; do\n");
+        text.Append("# not edit.\n");
         text.Append("#pg ").Append(stamp.Pg).Append('\n');
         var totals = new SortedDictionary<char, int>();
         foreach ((string path, _, char[] gates) in files)

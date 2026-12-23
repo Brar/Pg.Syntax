@@ -121,4 +121,35 @@ public static class ParserProbe
             : outcome.FirstError is null ? ParserProbeOutcome.Accepted
             : ParserProbeOutcome.Error;
     }
+
+    /// <summary>
+    /// What the parser says about a text, for the comparison with PostgreSQL: a line per notice or warning, in
+    /// order, and then <c>ok</c> or the first error, with its detail and hint. See <see cref="Line"/>.
+    /// </summary>
+    /// <param name="mode">PostgreSQL's RawParseMode, 0 to 5.</param>
+    public static string Describe(string text, int mode, BackslashQuoteSetting backslashQuote)
+    {
+        Parsing.ParseOutcome outcome = Parsing.Parser.Parse(
+            LexedText.Lex(text, backslashQuote switch
+            {
+                BackslashQuoteSetting.Off => BackslashQuoteMode.Off,
+                BackslashQuoteSetting.On => BackslashQuoteMode.On,
+                _ => BackslashQuoteMode.SafeEncoding,
+            }),
+            (Parsing.ParseMode)mode);
+        var lines = new StringBuilder();
+        foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
+        {
+            lines.Append(Line(notice.Severity, notice.SqlState, notice.CursorPosition, notice.Message, null, null));
+        }
+
+        return lines.Append(
+            outcome.Unsupported is string what ? "not implemented: " + what + "\n"
+            : outcome.FirstError is RenderedDiagnostic error ? Line(error.Severity, error.SqlState, error.CursorPosition, error.Message, error.Detail, error.Hint)
+            : "ok\n").ToString();
+    }
+
+    /// <summary>One message as <see cref="Describe"/> writes it.</summary>
+    public static string Line(string severity, string? sqlState, int position, string? message, string? detail, string? hint) =>
+        string.Create(CultureInfo.InvariantCulture, $"{severity} {sqlState} {position} {message}{(detail is null ? "" : " DETAIL " + detail)}{(hint is null ? "" : " HINT " + hint)}\n");
 }

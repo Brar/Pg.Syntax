@@ -2167,10 +2167,10 @@ Run it with `dotnet run --project tools/OracleRunner -- <command>`. The first gr
 
 | Command (later milestones) | What it does |
 |---|---|
-| `fuzz --seed --count` | Larger mutation campaigns and lexical fuzzing; they need the C# lexer and parser to screen (M1, M2) |
+| `fuzz lexer`, `fuzz parser` `[--seed s] [--count n]` | Lexical fuzzing (M1); random walks and token mutants, the parser against PostgreSQL (M2; section 6.7) |
 | `explain <id\|--sql text --mode m>` | Side by side: PG parse result + full lexer dumps + tree (format 2) vs the C# result vs the grammar-oracle trace around the error. Until then `parse --lex --trace --tree` shows PostgreSQL's side |
 | `minimize <id>` | ddmin |
-| `adopt <id…>` | Moves records into `regressions.pgo` |
+| `adopt <file>` | Records inputs on which the parser once differed in `regressions.pgo` (section 6.7) |
 | `bench` | `pgo_bench` vs the C# BenchmarkDotNet run on identical batches |
 
 ---
@@ -2710,7 +2710,14 @@ The expected message is `memory exhausted at or near "<tok>"` with 42601 at the 
 - Seeds are the accepted inputs of the natural corpus and the coverage sentences of at most 300 characters (72,407). The token ranges come from PostgreSQL's core lexer.
 - Nine operators, chosen with equal probability: delete, duplicate, swap with the next token, replace, insert, truncate, splice a run of up to eight tokens from another seed, insert an unbalanced parenthesis, insert a 64-byte identifier. The vocabulary is the 499 keywords, the punctuation and operators, and every form of literal.
 - The random numbers are SplitMix64 with seed 19, implemented in the tool, so the same mutants come out on every runtime. `fuzz/campaigns.json` names the campaign.
-- Screening (steps 2 to 4 of the workflow), the larger campaigns, lexical fuzzing and `regressions.pgo` need the C# lexer and parser; they come with M1 and M2.
+- Lexical fuzzing came with M1 ("M1 findings").
+
+**As built** (M2, 2026-12-23; `fuzz parser`, `adopt`).
+- **Inputs**: one half random walks over bison's automaton (`RandomWalks`): from a random state, reached by its cheapest path, on with tokens the automaton can use, mostly until one that does not fit. Some names, numbers and strings are those the actions of gram.y look at, and one text in twenty ends in a token the lexer refuses, which shows whether bison had read that far. One input in two hundred nests a walk so deep in SQL function bodies that bison's stack runs out inside it. The other half are token mutants of the seeds above, with one to three changes each.
+- **Every input goes to PostgreSQL**, 20,000 a second, so steps 2 and 3 of the workflow (screening, a sample) are not needed. Compared are the notices and the first error with its SQLSTATE, position, message, detail and hint.
+- The first campaign (seed 20261223, 10,000,000 inputs, 867,366 of them accepted) found no difference. The walks had been compared with the grammar oracle before, in `ParserModelTests`, which every test run does; that is where the differences were found.
+- **`regressions.pgo`** holds the minimized findings: 181 inputs, 174 of them at the stack limit and named by a spec. `adopt` reads them from a file (label, mode, stack height at which the statement begins or 0, text) and keeps what is there.
+- Not built: the novelty filter (step 4), `minimize` and `explain`. The differences found so far were a few tokens long as they came.
 
 ### 6.8 Minimization
 
@@ -2743,15 +2750,15 @@ The metrics are computed per source, per milestone area and per stratum, by `Ora
 
 ### 7.2 Areas and gate sets
 
-**Gate sets** follow the plan's exit rule. GrammarTools assigns each record, probe or sentence to the earliest milestone whose nonterminals cover both its oracle trace up to the first error (the trace build's reductions, or the grammar oracle's simulation over PG's base tokens where no trace is recorded) and the items of its error state. Milestones M1–M8 require 100% on their gate set, except `known-diffs.tsv` entries, each with an issue; M9 empties the file. Before M9, the other records ratchet against `report-baseline.json` (section 7.3).
+**Gate sets** follow the plan's exit rule. GrammarTools assigns each record, probe or sentence to the earliest milestone whose nonterminals cover both its oracle trace up to the first error (the trace build's reductions, or the grammar oracle's simulation over PG's base tokens where no trace is recorded) and every rule bison had begun by then, anywhere on its stack (user, 2026-12-22; before that only the items of its error state). Milestones M1–M8 require 100% on their gate set, except `known-diffs.tsv` entries, each with an issue; M9 empties the file. Before M9, the other records ratchet against `report-baseline.json` (section 7.3).
 
 **Areas** are for reporting. A mismatch is attributed to the statement that contains PG's error position (via the `~stmts` spans, or the C# parser's statement boundaries for rejected records), not to the first statement of the record, so a failure deep inside an extension script or a `\;` chain lands where it occurs. The area is that statement's CommandTag (accepted) or leading keywords (rejected), mapped to the plan's milestones: SELECT/WITH/VALUES/TABLE → M2 and M3, INSERT/UPDATE/DELETE/MERGE → M4, CREATE/ALTER TABLE → M5, and so on.
 
 **As built** (M0 step 6; `MilestoneMap`, `trace`).
 - **The map** from nonterminals to milestones did not exist. On 2026-12-03 the user decided that Claude drafts it for review. `milestone-seeds.tsv` (GrammarTools data) names every statement of `stmt` and the parts of SELECT that the plan gives to M3 (WITH, grouping sets, the WINDOW clause, locking, INTO, JSON_TABLE, XMLTABLE); every other nonterminal belongs to the earliest milestone that reaches it from a seed. `milestones.tsv` is the derived table of all 743. **The user approved the map on 2026-12-04.**
-- **A record's gate set** is the highest milestone among the nonterminals of the rules its trace reduces before the first error, and of the rule whose action raised, or else of the kernel items of the state in which parsing failed. **Reductions over no tokens do not count**: every SELECT reduces the empty `into_clause` and `window_clause`, which would put every SELECT into M3. This reading of the plan's exit rule is Claude's proposal; the approval of the map did not name it.
+- **A record's gate set** is the highest milestone among the nonterminals of the rules its trace reduces before the first error, of the rule whose action raised, and of the rules bison had begun by then anywhere on its stack (`RulesInProgress`: the kernel items of the top state, and below it, in the state where each such rule began, the kernel items that wait for a nonterminal which can begin with it; applied on 2026-12-23). **Reductions over no tokens do not count**: every SELECT reduces the empty `into_clause` and `window_clause`, which would put every SELECT into M3. This reading of the plan's exit rule is Claude's proposal; the approval of the map did not name it.
 - The traces are bison's own, from the trace build. The 1,199 records that are only named by a spec are replayed by the grammar oracle over PostgreSQL's tokens, with the trace build's last line for the end.
-- `gates.tsv` holds one digit per record. The sets: M2 58,239, M3 3,680, M4 14,559, M5 24,169, M6 19,092, M7 30,215, M8 20,597. M1, the lexer, is gated on the token streams of all records.
+- `gates.tsv` holds one digit per record. The sets: M2 57,738, M3 2,563, M4 20,803, M5 22,977, M6 18,890, M7 31,972, M8 25,561 (180,504 records; 2026-12-23). M1, the lexer, is gated on the token streams of all records.
 
 ### 7.3 Triage workflow
 

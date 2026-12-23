@@ -47,14 +47,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
     array). The user accepted this for now (2026-12-04).
-- **M2: the spike has passed (user, 2026-12-22); the tree is next, and nothing of it has begun.** The spike was
-  started on 2026-12-22 after the user said "Let's use up the remaining token budget here … foreground work
-  only"; that this was the go-ahead for M2 was Claude's reading at the time (`docs/planning/decisions.md`, "M2
-  spike"). The user has since confirmed the spike and decided what follows (below).
-  - **Foreground work only** (user, 2026-12-22): no background agents, no background commands; commit and push
-    each verified part. The user gave this for the session that used up the token budget before a reset, "so
-    that we don't loose anything when the budget ends". Whether it still holds after the reset has not been
-    said: ask before using background work.
+- **M2: the spike has passed (user, 2026-12-22), and its two follow-ups are done (2026-12-23); the tree is next, and
+  nothing of it has begun.** The spike was started on 2026-12-22 after the user said "Let's use up the remaining token
+  budget here … foreground work only"; that this was the go-ahead for M2 was Claude's reading at the time
+  (`docs/planning/decisions.md`, "M2 spike"). On 2026-12-23 the user said "Resume. Multi-agent background work is
+  possible again.": background commands and agents are allowed again.
   - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
     first error, and bison's stack height. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
@@ -72,62 +69,51 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - `ParseOutcome.Unsupported` remains for one case: a check that compares two types written differently, in
       the forms `TypeIdentity` does not cover (bit, character, time and interval types).
   - **The spike's gate**: `tests/Pg.Syntax.Tests/Parsing/spike-rules.txt` lists the gram.y rules the parser
-    implements. `ParserSpikeTests` runs every corpus record that bison parses with these rules alone and compares
-    the outcome and first error with the golden record and the stack heights with the grammar oracle's
-    (`SpikeGate`). **A change of the parser goes with a change of this list**, and the test must stay green.
-    Each run writes what differs to `artifacts/parser-spike/<file>.txt`.
+    implements (now all of them). `ParserSpikeTests` runs every corpus record that bison parses with these rules alone
+    and compares the outcome and first error with the golden record, and the parser's steps with bison's. **A change of
+    the parser goes with a change of this list**, and the test must stay green. Each run writes what differs to
+    `artifacts/parser-spike/<file>.txt`.
+    - **The steps** (`LrStep`, `BisonModel.Agrees`): every shift and every push of an empty rule in order, with the
+      stack height after it and with whether bison had read the next token; also those between the last shift and a
+      syntax error, where bison still reduces by default; and for an action's error whether bison had read on.
+    - `SpikeRun` judges the whole corpus once, in parallel, for all tests of the gate.
+  - **Random walks** (`ParserModelTests`, `RandomWalks`): the parser against bison's automaton on sentences the corpus
+    does not have, 200,000 in every test run and 5,000 at bison's stack limit. `PGSYNTAX_FUZZ_SEED` and
+    `PGSYNTAX_FUZZ_COUNT` choose others (8 million take 20 s). They are the quickest check of a change of the parser.
+  - **`OracleRunner fuzz parser`** asks PostgreSQL about walks and token mutants, 20,000 a second. On 2026-12-23:
+    10,000,000 inputs, no difference in the notices or the first error.
   - `ParserFirstSetTests` holds the parser's hand-written token sets against the FIRST sets of gram.y.
   - **The spike has passed** (user, 2026-12-22). Findings: `docs/design/syntax-tree.md`, "M2 spike findings".
   - The outcome includes the notices and warnings before it (the lexer's truncation notices, the parser's
     GLOBAL warning), and the gate compares them with PostgreSQL's as an ordered list.
-  - **Measured on 2026-12-22: all 180,323 records of the corpus are in the gate and all of them pass**: the
-    outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it, and bison's
-    stack height at every shift. Among them are all 60,985 LR-state probes, all 2,869 records that end in an
-    action's error, the depth-limit sentences and the 20,000 token mutants (`artifacts/parser-spike/` has the
-    reports of the last run).
+  - **Measured on 2026-12-23: all 180,504 records of the corpus are in the gate and all of them pass**: the
+    outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it, and bison's steps.
+    Among them are all 60,985 LR-state probes, all records that end in an action's error, the depth-limit sentences and
+    the 20,000 token mutants (`artifacts/parser-spike/` has the reports of the last run).
   - Not in the spike: recovery after the first error, and the tree. No milestone is done by it: M2 to M8 each
     need their nodes and their API.
-  - **Unverified**: the trigger of the empty rules of the DDL grammar, which decides the token that "memory
-    exhausted" names (syntax-tree.md, "M2 spike findings"). Statements nest through SQL function bodies, so it
-    can matter for each of them; the depth suite found one wrong trigger.
-  - **Paused** (user, 2026-12-22, while the spike ran: "Pause after M7 is committed." "...and pushed."). The
-    grammar of M7 was the last part; it is committed and pushed. The user then answered four questions (next
-    point) but has not said "Continue": wait for that before any further work.
-  - **Decided by the user on 2026-12-22** (`docs/planning/decisions.md`, "after the spike"):
-    - The tree is the next part of M2: the node model from the generator and token storage, then node building
-      in the existing procedures for expressions and SELECT. Three design points go to the user one by one
-      before anything is built on them: who owns the token array, the text after U+0000 as trivia, and token
-      values that are too large.
-    - Before the tree: a test in the gate that compares, at every push of an empty rule, whether bison had read
-      the next token (the grammar oracle knows; the parser records what it assumed), and the fixes it asks for.
-    - `gates.tsv` is to be computed from every rule bison had begun on its stack, not only from the top state.
-      Not applied yet: change OracleRunner, then `OracleRunner trace` and `report --update-baseline` (needs
-      WSL), then reword the exit rule in the plan. It moves 1,207 records from M2 to later milestones.
-    - The order (trigger test, gate-set rule, tree) is Claude's proposal; the user decided only that the test
-      comes before the tree.
+  - **Decided by the user on 2026-12-22** (`docs/planning/decisions.md`, "after the spike"): the tree is the next part
+    of M2: the node model from the generator and token storage, then node building in the existing procedures for
+    expressions and SELECT. **Three design points go to the user one by one before anything is built on them**: who
+    owns the token array, the text after U+0000 as trivia, and token values that are too large.
+  - **Done on 2026-12-23**, both decided the day before: the comparison of the empty rules' triggers, and the gate-set
+    rule (every rule bison had begun anywhere on its stack counts). The new rule moved 8,669 records to later
+    milestones, 3,430 of them out of M2; the question to the user had said 1,207 (decisions.md says why).
   - **Every procedure on a recursive cycle needs `EnterRecursion`** (`bugs/0012`). `ParserRecursionTests` reads
     the parser's source and fails on a cycle of calls without it.
   - Cost without a tree: lexing with parsing ran at 99 MB/s, lexing alone at 165 MB/s (`ParserBenchmarks`). That
     was measured on 2026-12-22 on the 4.8 MB of the natural corpus the parser had then (the SELECT family), and
     not again since it has the whole grammar.
-  - **What to know when work resumes** (the state at the end of 2026-12-22):
+  - **What to know when work resumes** (the state on 2026-12-23):
     - No milestone is done by the spike: M2 to M8 each need their nodes and their API. The parser builds no
       tree and stops at the first error.
-    - The trigger test and the gate-set rule are decided and not started. `gates.tsv` and the exit rule in the
-      plan still follow the old rule; the plan says so under the exit rule.
-    - The triggers of the DDL grammar's empty rules are unverified until that test exists (`bugs/0013`, local,
-      has the one the depth suite caught; two more were set by reasoning: after ALTER DEFAULT PRIVILEGES and
-      after CREATE SCHEMA ... AUTHORIZATION role).
-    - `RenderedDiagnostic` (`Lexing/LexedText.cs`) got a `Detail` for PostgreSQL's DETAIL line. Only the errors
-      of a publication's object list have one, and the gate compares it.
-    - One "not implemented" case is left (`TypeIdentity`, above); no corpus record reaches it. Two fallbacks in
-      the code can say it too, but nothing reaches them: every function form and every statement start has its
-      procedure.
-    - The oracle tier was not run after the parser work (drift, verify, grammar validate, the lexer fuzz,
-      report). The parser was checked against the recorded corpus only. The tier is due before M2 is reported
-      done, and the gate-set change needs the oracle builds anyway. No oracle server was started.
+    - One "not implemented" case is left (`TypeIdentity`, above); no corpus record and none of the ten million fuzzed
+      inputs reached it. Two fallbacks in the code can say it too, but nothing reaches them.
+    - `RenderedDiagnostic` (`Lexing/LexedText.cs`) has a `Detail` for PostgreSQL's DETAIL line. Only the errors
+      of a publication's object list have one.
+    - Of the oracle tier, `trace`, `report` and the parser fuzzing were run on 2026-12-23. Still due before M2 is
+      reported done: `drift`, `verify`, `grammar validate`, `fuzz lexer`.
     - The parser's throughput is not measured on the whole corpus; the 99 MB/s above is from the SELECT family.
-    - CI was green for every push of 2026-12-22, up to the record of the user's answers.
   - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
     - `_cur` is the current token's kind after the lookahead filter: NOT_LA and its like are kinds of their own
       (`ParserKinds.NotLa`, …) and never names. `Peek()` and `PeekSecond()` look one and two tokens further, and
@@ -138,7 +124,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - Stack height: `int m = LrMark()` where a nonterminal begins, `LrReduce(m)` where bison reduces it. A rule
       over no tokens pushes: `LrReduce(mark)` with nothing shifted since the mark, or `LrReduce(LrMark())`.
       Rules of one symbol are not mirrored. An empty rule takes `Trigger.LastShifted` where it is the only
-      action of its state, because bison pushes it without reading on.
+      action of its state and bison has not read on before; there are 34 such states
+      (`artifacts/session-tools/epsilon.py` lists them).
+    - **Where a token fits nothing, leave the error to the caller if the construct could end here**, so that the
+      callers push what bison pushes by default. A procedure that reports the error itself where bison first reduces an
+      empty rule uses `SyntaxErrorAfterEmptyRule`. An error of an action, also "syntax error" of `check_func_name`
+      and its like, goes through `Check` or `CheckNear`, never through `SyntaxError`.
+    - After a change run the walks first, then the gate: `artifacts/session-tools/both.sh` runs both.
     - The checks of gram.y's actions: `Check(code, trigger, token[, argument])`, `CheckAt(code, trigger,
       position)`, `CheckNear(code, trigger)` for `parser_yyerror`, `Warn` for warnings. The trigger says whether
       bison had read the next token when the action ran; a lexer error in that token wins only then. Where it
@@ -169,7 +161,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     per area, `ParseOutcome`, and `ParseDiagnostic.cs` with the error codes and their messages. `SyntaxNode`,
     `SyntaxTree` and `SyntaxToken` are M2.
   - `tests/Pg.Syntax.Tests/Parsing`: the spike's gate (`spike-rules.txt`, `SpikeGate`, `ParserSpikeTests`),
-    `ParserFirstSetTests` and `ParserRecursionTests`. `ParserProbe` (in `src/Pg.Syntax.Testing/CorpusTexts.cs`)
+    `BisonModel` and `ParserModelTests` (the walks), `ParserFirstSetTests` and `ParserRecursionTests`. `ParserProbe` (in `src/Pg.Syntax.Testing/CorpusTexts.cs`)
     runs the parser for tests and for `ParserBenchmarks`. For the gate, `LalrSimulator` can stop where the lexer
     failed (`LalrOutcome.Incomplete`) and shows its stack.
   - `src/Pg.Syntax.Testing` (not packed): the shared test utilities. `CanonicalLexerDump` writes the lexer's token
@@ -179,7 +171,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     `~/pgparser`: `oracle` (pristine), `trace` (bison's YYDEBUG trace) and `capture` (records every `raw_parser`
     input).
   - `tools/OracleRunner`: drives the oracle (WSL host, batches, the crash protocol) and is the only writer of
-    golden files: `extract`, `generate`, `fuzz`, `vectors`, `trace`, `record`, `verify`, `report`, `drift`.
+    golden files: `extract`, `generate`, `fuzz`, `adopt`, `vectors`, `trace`, `record`, `verify`, `report`, `drift`.
   - `tests/Pg.Syntax.GrammarTools` (test-only, never ground truth): bison's tables and report of the oracle build
     (`Data/REL_19`), the gram.y reader, the grammar oracle (`LalrSimulator`, a port of bison's parser loop), the
     lookahead analysis, the generators, the milestone map and the structural rule set. Bison's own trace of every
@@ -187,10 +179,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - `Flex/`: the lexer's reference model. `FlexSpec` reads scan.l (`Data/REL_19/scan.l.gz`, written by
       `grammar import`), `FlexAutomaton` matches as flex does, `ScanLModel` holds the translated actions and
       refuses a scan.l whose rules it does not know.
-  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 180,323 records of what PostgreSQL 19.0 says (38.8 MB).
+  - `tests/Pg.Syntax.Tests/Oracle`: **the recorded corpus**, 180,504 records of what PostgreSQL 19.0 says (38.8 MB).
     - `capture/` (PostgreSQL's own suites), `deparse/`, `pg/` (static sources): the natural corpus.
     - `generated/` (coverage, lrstates, keywords, depth, actions), `fuzz/mutants.pgo` (20,000 token mutants),
       `fuzz/lexer.pgo` (9,772 inputs of the lexer fuzzer; `fuzz/campaigns.json` names seeds and counts).
+    - `regressions.pgo`: inputs on which the parser once differed from PostgreSQL (181, written by `adopt`).
     - `vectors.pgo`, `lexer.pgo`: the test vectors of the normative documents. All of them agree with PostgreSQL.
     - `manifest.tsv` pins every file; `gates.tsv` gives each record's milestone; `report-baseline.json` is the
       ratchet; `known-diffs.tsv` is empty. `PgoCorpus` loads the files for tests.
@@ -205,7 +198,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **The oracle tier is run by hand** (user, 2026-12-04: no self-hosted runner, no nightly workflow). After work on
   the lexer, the parser, the corpus or `tools/oracle`, and before a milestone is reported done, run on this machine:
   `OracleRunner drift`, `OracleRunner verify --sample 20000` (or `--all`), `OracleRunner grammar validate`,
-  `OracleRunner fuzz lexer --count 2000000`, `OracleRunner report`, and stop the servers afterwards.
+  `OracleRunner fuzz lexer --count 2000000`, `OracleRunner fuzz parser --count 2000000`, `OracleRunner report`, and stop
+  the servers afterwards.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
   - Two CI runs failed during M1, both in `LexerScalingTests` on the Windows leg: a test that depended on memory
@@ -220,11 +214,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   --resume 5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; it is the session of M0 steps 2 to 5, resumed;
   transcripts are kept five years). It ended with everything committed and pushed, the user's four answers
   recorded, and no oracle server running.
-  - **To pick up**: read "2026-12-22, after the spike: the user's answers" and "Open after the spike" in
+  - It was resumed on 2026-12-23 for the two follow-ups.
+  - **To pick up**: read "2026-12-23: the two follow-ups" and "Open after the spike" in
     `docs/planning/decisions.md`, "M2 spike findings" in `docs/design/syntax-tree.md`, and `bugs/README.md` (not
-    in git; it also has open points about the public repository that are written nowhere else). Then wait for
-    the user's "Continue". The work that follows, in the order Claude proposes: the trigger test, the gate-set
-    rule, the tree, with its three design questions asked first and one by one.
+    in git; it also has open points about the public repository that are written nowhere else). The work that
+    follows is the tree, with its three design questions asked first and one by one.
   - The session of M0 step 6 and M1 is `2ac28513-b604-4092-a4a9-e512b7b5077e`. It also set up `bugs/`, rewrote
     the history and dropped the self-hosted runner.
   - Local copies of the transcripts (gitignored): `artifacts/session-archive-2026-11-12/` (`5b1c8078-…` up to
@@ -233,6 +227,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
   - `artifacts/session-tools/` (gitignored, on this machine only) keeps the helper scripts of the spike work.
     They assume Git Bash and this folder's path, and are easy to write again:
+    - `both.sh [walks] [seed]`: builds the tests and runs the walks and the gate at the same time. `walks.sh` runs the
+      walks alone. `steps.py [text]` groups what differs by bison's step and the parser's.
+    - `lr.py "<tokens>" [-q]`: runs a token sentence over `gram.output` and prints bison's steps and the state it ends
+      in. `epsilon.py`: the 34 states that push an empty rule without reading on.
     - `spike.sh`: builds the tests, runs `ParserSpikeTests` and prints how many records are in the gate and what
       differs, from `artifacts/parser-spike/`.
     - `commit.sh <message file>`: build without warnings, all tests, the whitespace format of the parser's files
@@ -254,7 +252,8 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | All tests | `dotnet test` |
 | One test | `dotnet test --project tests/Pg.Syntax.Tests --filter-method "*Runs_on_dotnet_11"` |
 | One class | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LanguageSmokeTests"` |
-| The spike parser's gate | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserSpikeTests"` (40 s; details in `artifacts/parser-spike`) |
+| The spike parser's gate | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserSpikeTests"` (20 s; details in `artifacts/parser-spike`) |
+| The parser on random walks | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserModelTests"` (no oracle; what differs: `artifacts/parser-spike/_walks.txt`) |
 | Tests under tr-TR | `PGSYNTAX_TEST_CULTURE=tr-TR dotnet test` |
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
@@ -284,6 +283,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Record the documents' vectors and compare | `OracleRunner vectors` (report: `artifacts/oracle/vectors-report.md`) |
 | Regenerate a suite | `OracleRunner generate coverage\|lrstates\|keywords\|depth\|actions\|mutants` (depth: 4 min) |
 | Fuzz the lexer against PostgreSQL | `OracleRunner fuzz lexer [--seed s] [--count n]` (5 million inputs: 2 min); `--record 10000` rewrites `fuzz/lexer.pgo` |
+| Fuzz the parser against PostgreSQL | `OracleRunner fuzz parser [--seed s] [--count n]` (build with `-c Release`; 1 million inputs: 50 s; report: `artifacts/oracle/fuzz-parser-<seed>.txt`) |
+| Keep inputs on which the parser differed | `OracleRunner adopt <file>` (`regressions.pgo`; then `trace` and `report --update-baseline`) |
 | The same over PL/pgSQL's keywords | `OracleRunner fuzz lexer --keywords plpgsql [--count n]` (pl_scanner.c's use of the core lexer) |
 | PostgreSQL's throughput, for context | `dotnet run -c Release --project tools/OracleRunner -- bench` (`pgo_bench`: raw_parser on the natural corpus) |
 | Fuzz the lexer against the scan.l model | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*LexerFuzzTests"` (no oracle; 1 min) |

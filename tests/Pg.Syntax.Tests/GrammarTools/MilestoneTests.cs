@@ -58,6 +58,28 @@ public class MilestoneTests
         Assert.Equal(milestone, s_map.Of(s_grammar.Symbol(nonterminal)));
     }
 
+    [Theory]
+    [InlineData("SELECT 1 +", 2)]
+    [InlineData("SELECT 1 + )", 2)]
+    [InlineData("WITH x AS ( SELECT 1 +", 3)]
+    [InlineData("INSERT INTO t VALUES ( 1 +", 4)]
+    [InlineData("CREATE TABLE t ( a INT DEFAULT 1 +", 5)]
+    [InlineData("CREATE FUNCTION f ( ) BEGIN ATOMIC SELECT ( 1", 6)]
+    [InlineData("CREATE SCHEMA s CREATE VIEW v AS SELECT ( 1 +", 7)]
+    public void A_statement_that_fails_inside_an_expression_belongs_to_the_statements_milestone(string text, int milestone)
+    {
+        // User, 2026-12-22: every rule bison had begun counts, not only those of the state it stopped in.
+        var simulator = new LalrSimulator(s_grammar);
+        int[] tokens = [.. text.Split(' ').Select(static word => s_grammar.Keywords.FirstOrDefault(keyword => keyword.Text == word.ToLowerInvariant() && word == word.ToUpperInvariant())?.Token
+            ?? (word is "1" ? "ICONST" : char.IsLetter(word[0]) ? "IDENT" : $"'{word}'")).Select(static name => s_grammar.Symbol(name).Number)];
+        Assert.Equal(LalrOutcome.SyntaxError, simulator.Parse(tokens).Outcome);
+        List<BegunRule> begun = new RulesInProgress(s_grammar, GrammarData.Automaton).Of(simulator.Stack);
+        Assert.Equal(milestone, begun.Max(static rule => s_map.Of(s_grammar.Rules[rule.Rule])));
+
+        // The state alone knows only the expression.
+        Assert.Equal(2, begun.Where(rule => rule.Position == simulator.Stack.Length - 1).Max(static rule => s_map.Of(s_grammar.Rules[rule.Rule])));
+    }
+
     [Fact]
     public void Wrong_seeds_are_reported()
     {

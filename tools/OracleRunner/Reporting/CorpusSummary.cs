@@ -69,7 +69,7 @@ public sealed class CorpusSummary
     public static string StratumOf(string path) =>
         path.StartsWith("capture/", StringComparison.Ordinal) || path.StartsWith("deparse/", StringComparison.Ordinal) || path.StartsWith("pg/", StringComparison.Ordinal) ? "natural"
         : path.StartsWith("generated/", StringComparison.Ordinal) ? "generated"
-        : path.StartsWith("fuzz/", StringComparison.Ordinal) ? "fuzz"
+        : path.StartsWith("fuzz/", StringComparison.Ordinal) || path == "regressions.pgo" ? "fuzz"
         : "vectors";
 
     /// <summary>The source a file is reported under: its folder, down to the suite.</summary>

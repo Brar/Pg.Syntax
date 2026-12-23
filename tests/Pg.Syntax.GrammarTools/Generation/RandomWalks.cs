@@ -13,13 +13,35 @@ namespace Pg.Syntax.GrammarTools.Generation;
 /// </remarks>
 public sealed class RandomWalks
 {
+    /// <summary>A change that gives other sentences or texts for the same seed raises it.</summary>
+    public const int GeneratorVersion = 1;
+
     private const int MaxTokens = 30;
+
+    /// <summary>
+    /// Names that an action of gram.y compares with: role options and role names, partition strategies and bounds,
+    /// row-security words, encodings and the options of XMLTABLE. As identifiers: a keyword among them is quoted.
+    /// </summary>
+    private static readonly string[] s_names =
+    [
+        "\"none\"", "public", "superuser", "nosuperuser", "createrole", "nocreaterole", "replication", "noreplication", "createdb", "nocreatedb",
+        "login", "nologin", "bypassrls", "nobypassrls", "noinherit", "permissive", "restrictive", "modulus", "remainder", "hash", "\"list\"",
+        "\"range\"", "utf8", "UTF16", "latin1", "\"path\"", "\"default\"", "__pg__is_not_null", "\"NONE\"", "\"Public\"",
+    ];
+
+    private static readonly string[] s_integers = ["0", "1", "2", "53", "54", "32767", "32768", "2147483647", "0x0", "0b1"];
+    private static readonly string[] s_strings = ["'s'", "''", "'utf8'", "'none'", "E'a'", "$$x$$"];
+
+    /// <summary>What the lexer refuses, at the end of a text: it shows whether bison had read that far.</summary>
+    private static readonly string[] s_broken = ["'abc", "\"\"", "1a", "/* c", "$1a", "E'\\xz'", "U&'\\zzzz'", "0x"];
 
     private readonly BisonTables _t;
     private readonly TokenRealizer _realizer;
     private readonly (int Mode, int[] Tokens)[] _starts;
     private readonly int[] _terminals;
     private readonly int _identifier;
+    private readonly int _integer;
+    private readonly int _string;
     private readonly int _semicolon;
     private readonly int[]?[] _words;       // per state: the keywords it can shift as a name
     private readonly int[]?[] _others;      // per state: the other tokens it has an action of its own for
@@ -29,6 +51,8 @@ public sealed class RandomWalks
         _t = grammar.Tables;
         _realizer = new TokenRealizer(grammar);
         _identifier = grammar.Symbol("IDENT").Number;
+        _integer = grammar.Symbol("ICONST").Number;
+        _string = grammar.Symbol("SCONST").Number;
         _semicolon = grammar.Symbol("';'").Number;
         _terminals = [.. grammar.Terminals.Select(static symbol => symbol.Number).Where(number => number != BisonTables.EndSymbol && _realizer.CanRealize([number]))];
         var yields = new MinimalYields(grammar);
@@ -118,8 +142,48 @@ public sealed class RandomWalks
         return new Sentence(mode, tokens);
     }
 
-    /// <summary>The text of a sentence.</summary>
-    public string Realize(Sentence sentence) => _realizer.Realize(sentence.Tokens);
+    /// <summary>
+    /// The text of a sentence with the same seed and index: now and then a name or number that the grammar's
+    /// actions look at, and now and then a token at the end that the lexer refuses.
+    /// </summary>
+    public string Realize(Sentence sentence, ulong seed, int index)
+    {
+        var random = new SplitMix(seed * 0xD1B54A32D192ED03UL ^ (uint)index);
+        string?[] spellings = new string?[sentence.Tokens.Count];
+        for (int i = 0; i < spellings.Length; i++)
+        {
+            int token = sentence.Tokens[i];
+            string[]? choices = token == _identifier ? s_names : token == _integer ? s_integers : token == _string ? s_strings : null;
+            if (choices is not null && random.Next(4) == 0)
+            {
+                spellings[i] = choices[random.Next(choices.Length)];
+            }
+        }
+
+        string text = _realizer.Realize(sentence.Tokens, spellings);
+        return random.Next(20) == 0 ? text + " " + s_broken[random.Next(s_broken.Length)] : text;
+    }
+
+    /// <summary>
+    /// The beginning of a text that nests SQL function bodies until a statement begins with this many entries on
+    /// bison's stack, as texts to repeat. A walk behind it meets the stack limit where the caller wants it. Every
+    /// height from 89 on can be reached.
+    /// </summary>
+    public static (int Count, string Text)[] NestStatement(int height)
+    {
+        // A body adds nine entries: CREATE opt_or_replace FUNCTION func_name func_args opt_createfunc_opt_list BEGIN
+        // ATOMIC routine_body_stmt_list. RETURNS int makes them eleven.
+        const int Body = 9;
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 89);
+        int rest = height - 1;          // state 0
+        int longer = 0;
+        for (; rest % Body != 0; rest -= Body + 2)
+        {
+            longer++;
+        }
+
+        return [(longer, "CREATE FUNCTION f()RETURNS int BEGIN ATOMIC "), (rest / Body, "CREATE FUNCTION f()BEGIN ATOMIC ")];
+    }
 
     /// <summary>A token to go on with: mostly one that bison can use now or after some default reductions.</summary>
     private int Choose(List<int> stack, ref SplitMix random)

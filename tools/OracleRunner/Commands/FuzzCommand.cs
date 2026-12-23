@@ -9,7 +9,7 @@ using Pg.Syntax.Testing;
 namespace Pg.Syntax.Oracle.Commands;
 
 /// <summary>
-/// <c>fuzz lexer</c>: differential fuzzing of the lexer against PostgreSQL (plan: Verification, fuzzing; lexer.md
+/// <c>fuzz parser</c> is <see cref="FuzzParserCommand"/>. <c>fuzz lexer</c>: differential fuzzing of the lexer against PostgreSQL (plan: Verification, fuzzing; lexer.md
 /// §10.2). The inputs of <see cref="LexerFuzzInputs"/> go to the oracle in batches; the hashes of PostgreSQL's core
 /// and filtered token streams are compared with the lexer's, and the core stream also with the scan.l reference
 /// model's. With <c>--record n</c> the first n inputs become the golden file <c>fuzz/lexer.pgo</c>, so that every
@@ -29,9 +29,15 @@ public static class FuzzCommand
         int record = int.Parse(context.Arguments.Option("record") ?? "0", NumberStyles.None, CultureInfo.InvariantCulture);
         string? keywords = context.Arguments.Option("keywords");
         IReadOnlyList<string> names = context.Arguments.Remaining();
+        if (names is ["parser"] && keywords is null && record == 0)
+        {
+            return await FuzzParserCommand.RunAsync(context, seed, count);
+        }
+
         if (names is not ["lexer"] || keywords is not (null or "plpgsql") || (keywords is not null && record > 0))
         {
-            throw new UsageException("fuzz knows lexer: fuzz lexer [--seed s] [--count n] [--record n], or fuzz lexer --keywords plpgsql [--seed s] [--count n]");
+            throw new UsageException(
+                "fuzz knows lexer and parser: fuzz lexer [--seed s] [--count n] [--record n], fuzz lexer --keywords plpgsql [--seed s] [--count n], or fuzz parser [--seed s] [--count n]");
         }
 
         if (keywords is not null)

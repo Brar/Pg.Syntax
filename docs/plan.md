@@ -562,7 +562,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
    - Recovery: in `S_bad; S_ok`, the S_ok subtree equals parsing S_ok alone.
    - Doubling tests with deterministic operation counters (linear time).
    - Fuzzing: random characters, `_`/`$`/digit-heavy lexical fragments against a literal scan.l reference model,
-     U+0000 and surrogates.
+     U+0000 and surrogates. Random walks over bison's automaton, against the grammar oracle in every test run and
+     against PostgreSQL by hand (added by Claude on 2026-12-23, P).
    - Statistics are reported per stratum (natural, generated, fuzz), with skipped and known-diff counts.
    - Test aid: libpq `reportErrorPosition` is ported, so whole ERROR/LINE/caret blocks can be checked against regress
      `.out` files. It runs in the oracle tier, because those files live in `refs/` (U, 2026-11-05).
@@ -612,11 +613,9 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 - **Exit rule (M1–M8)**: 100% on the milestone's gate set, except `known-diffs.tsv` entries, each with an issue. M9
   empties the file.
   - GrammarTools computes the gate sets. A record, probe or sentence belongs to the earliest milestone whose
-    nonterminals cover both its oracle trace up to the first error and the items of its error state.
-    - **Decided by the user on 2026-12-22: the rules bison had begun anywhere on its stack count, not only the
-      items of the error state** (the top of the stack). A statement of a later milestone that fails inside an
-      expression then belongs to that later milestone. This is not applied yet: until OracleRunner is changed
-      and `gates.tsv` is written again, `gates.tsv` follows the sentence above.
+    nonterminals cover both its oracle trace up to the first error and every rule bison had begun by then, anywhere
+    on its stack (U, 2026-12-22; until then only the items of the error state counted). So a statement of a later
+    milestone that fails inside an expression belongs to that later milestone.
   - After M2, M3–M8 are re-estimated from M2's measured porting rate and may run in parallel on this map.
 - **M0, infrastructure** (in this order):
   1. **Persist the plan and all planning knowledge in the repository and commit it, before anything else.**
@@ -754,7 +753,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
         "M2 spike".
       - Decided by the user after it (2026-12-22; `docs/planning/decisions.md`, "after the spike"): the tree is
         the next part of M2; before it comes a test of the empty rules' triggers; the gate-set rule changes
-        (see the exit rule), which moves 1,207 records from M2 to later milestones.
+        (see the exit rule). The test and the rule were done on 2026-12-23.
   - Then: stmtmulti; SELECT/VALUES/TABLE with FROM, joins and subqueries; set operations with ORDER/LIMIT; the full
     expression grammar, including Typename (casts and typed literals need it); the paren procedure.
   - insertSelectOptions and the column-reference checks; the large-stack fallback; recovery basics.

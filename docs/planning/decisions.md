@@ -463,8 +463,8 @@ ended, and the check takes its trigger from that. The plan's trigger policy is k
 alternative, or by call site; this is the call-site case, found by the action-timing suite.
 
 Found on the way: where bison meets a token it cannot use, it may first reduce empty rules by default, each of which
-pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. The parser does
-these pushes only where its procedures happen to make them; no test covers the case yet.
+pushes. At the stack limit such a push reports "memory exhausted" instead of the syntax error. (Open when the spike
+ended; done on 2026-12-23, below.)
 
 ### 2026-12-22, after the spike: the user's answers
 
@@ -478,16 +478,43 @@ chose the recommended option each time. These four are user decisions (U).
 | Should the milestone gate sets (`gates.tsv`) be computed from every rule bison had begun on its stack, instead of only from the top state? | **"Change the rule."** A record belongs to the earliest milestone that covers every rule bison had begun anywhere on its stack. 1,207 records move from M2 to later milestones. To do: change OracleRunner, run `OracleRunner trace` and `report --update-baseline`, reword the exit rule in the plan. |
 | A test that checks, for every empty rule the parser pushes, whether bison had read the next token? | **"Add it before the tree."** The comparison goes into the gate (the grammar oracle knows it at each empty reduction, the parser records what it assumed), on all corpus records, and every trigger that differs is fixed. |
 
+### 2026-12-23: the two follow-ups
+
+| Question or event | Answer |
+|---|---|
+| The user, on 2026-12-23: "Resume. Multi-agent background work is possible again." | The go-ahead for the work after the spike. "Foreground work only" of 2026-12-22 no longer holds. |
+
+Both decisions of 2026-12-22 that come before the tree are applied:
+
+- **The trigger test.** The gate compares, at every push of an empty rule, whether bison had read the next token.
+- **The gate-set rule.** `gates.tsv` counts every rule bison had begun anywhere on its stack. 8,669 records
+  moved to a later milestone, 3,430 of them out of M2. The question to the user had said 1,207: that number came from
+  the spike's rule list, which already held CALL and the PL/pgSQL modes, and those belong to M8 by the map. The M2
+  gate set has 57,738 records now.
+
+Choices made on the way, all of them Claude's (P):
+
+- **The gate compares more than the decision named**: every shift and every push of an empty rule in order, also those
+  between the last shift and a syntax error, and for an action's error whether bison had read on. 12,119 of the
+  180,323 records differed in some step. Nearly all concern only what is reported at bison's stack limit.
+- **Random walks over bison's automaton** (`RandomWalks`, `ParserModelTests`), judged by the grammar oracle, in every
+  test run. The corpus shows a state in few surroundings; the walks found three wrong outcomes it does not show, one of
+  them a statement PostgreSQL accepts and the parser rejected.
+- **`OracleRunner fuzz parser`** sends walks and token mutants to PostgreSQL. oracle.md §6.7 had planned such campaigns
+  with a screen in front; PostgreSQL answers 20,000 inputs a second, so every input goes there.
+- **`regressions.pgo`** (planned in oracle.md §6.7) exists, with the findings of this day: 181 inputs.
+- **For a record that ends in an action's error, the rules in progress count too**, not only the raising rule. Where
+  several rules begin alike, all of them count, as they already did for the state at the top of the stack.
+- **The tests judge the corpus once, in parallel**, and take bison's steps from the grammar oracle directly, not from its
+  textual trace.
+
 ### Open after the spike
 
-- **The order of the work that follows** is Claude's proposal (P): the trigger test, then the gate-set rule
-  (it needs the oracle builds in WSL), then the tree. The user decided "before the tree" for the test only.
 - **For the tree, to ask the user one by one** (from "Open after M1"): who owns the token array; the text after
   U+0000 as trivia of the end token; values of tokens that are too large.
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
-- **Not done on 2026-12-22**: the oracle tier (drift, verify, grammar validate, the lexer fuzz, report); the
-  throughput of the parser on the whole corpus; the one "not implemented" case (comparing two types written
-  differently, for the bit, character, time and interval types).
+- **Not done**: the throughput of the parser on the whole corpus; the one "not implemented" case (comparing two types
+  written differently, for the bit, character, time and interval types).
 - The milestones M3 to M8 are not done by the spike: their procedures build no tree.
 
 ## Working-style lessons from planning

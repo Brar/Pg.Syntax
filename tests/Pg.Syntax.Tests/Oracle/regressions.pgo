@@ -1,0 +1,916 @@
+#pgo v1 source=regressions
+#pg REL_19_STABLE 5c839a2a08b9b87a349be97371fac6c5a2873b10 (19.0)
+#oracle pg_parse_oracle 1.0 bison 3.8.2 flex 2.6.4
+#profile backslash_quote=safe_encoding client_encoding=UTF8 lc_messages=C
+@7835d01b3fc75d94 sql 24 LIMIT with a comma, then a name before :=
+SELECT 1 LIMIT 2, x := 3
+=err 42601 21 syntax error at or near ":="
+~by pg
+~lex 34069b2fb39c93f0
+~src scanner_yyerror
+@6e492c30f749851b sql 23 LIMIT with a comma, then a name before =>
+SELECT LIMIT ALL , x =>
+=err 42601 22 syntax error at or near "=>"
+~by pg
+~lex 7b8df8d9da01ed9f
+~src scanner_yyerror
+@1d0d85739917f9f4 sql 75 constant with a type keyword as the first part of its type's name
+WITH x AS (SELECT 1) CYCLE a SET b TO json.c 's' DEFAULT 1 USING d SELECT 1
+=ok
+~by pg
+~stmts SELECT|0|75
+~lex 4c0ef86919be6a40
+@e3e0d508c628d784 sql 80 constant with a type keyword as the first part of its type's name
+WITH x AS (SELECT 1) CYCLE a SET b TO 1 DEFAULT char.c.d(3) 's' USING e SELECT 1
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex e89ab9d730729d49
+@dd258900438ca047 sql 90 constant with a type keyword as the first part of its type's name
+WITH x AS (SELECT 1) CYCLE a SET b TO interval.c 's' DEFAULT double.d 's' USING e SELECT 1
+=ok
+~by pg
+~stmts SELECT|0|90
+~lex ab425b0115ae495f
+@7475f3a8af1164b9 sql 44 type keyword before a bracket where only a constant can stand
+WITH x AS (SELECT 1) CYCLE a SET b TO JSON [
+=err 42601 45 syntax error at end of input
+~by pg
+~lex 486b872fe46dcd87
+~src scanner_yyerror
+@a840863a4ab81bd0 sql 80 type keyword before a string is the type
+WITH x AS (SELECT 1) CYCLE a SET b TO json '1' DEFAULT real '2' USING e SELECT 1
+=ok
+~by pg
+~stmts SELECT|0|80
+~lex 44ae011668ecc1a2
+@31d19eb094e4b443 sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*foo) # stack limit: opt_with_clause
+=err 42601 35569 memory exhausted at or near "foo"
+~by pg
+~lex c53c83fc03965c69
+~src scanner_yyerror
+@c356eb9e339a923a sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*foo foo) # stack limit: opt_with_clause
+=err 42601 35569 memory exhausted at or near "foo"
+~by pg
+~lex efb68b7fa274dba0
+~src scanner_yyerror
+@b26f3d48e25b3c08 sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*foo 's') # stack limit: opt_with_clause
+=err 42601 35569 memory exhausted at or near "foo"
+~by pg
+~lex 72e1341227507d67
+~src scanner_yyerror
+@5a35e5effe43b535 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN foo) # stack limit: opt_with_clause
+=err 42601 35593 memory exhausted at or near "foo"
+~by pg
+~lex 3ae1b721ce91855c
+~src scanner_yyerror
+@82d76d954e2487a7 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN foo foo) # stack limit: opt_with_clause
+=err 42601 35593 memory exhausted at or near "foo"
+~by pg
+~lex 0a56b4dc13abe75f
+~src scanner_yyerror
+@c931675aa6d470b2 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN foo 's') # stack limit: opt_with_clause
+=err 42601 35593 memory exhausted at or near "foo"
+~by pg
+~lex 583921747206f047
+~src scanner_yyerror
+@dcf83cdc3cf995b8 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN ANALYZE foo) # stack limit: opt_verbose
+=err 42601 35573 memory exhausted at or near "foo"
+~by pg
+~lex d60d4ae53cf0bf53
+~src scanner_yyerror
+@f21dae509794c08a sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN ANALYZE foo foo) # stack limit: opt_verbose
+=err 42601 35573 memory exhausted at or near "foo"
+~by pg
+~lex d6a9d4a06092f1df
+~src scanner_yyerror
+@9c6bfd954fc91cb1 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN ANALYZE foo 's') # stack limit: opt_verbose
+=err 42601 35573 memory exhausted at or near "foo"
+~by pg
+~lex ac15aaf2e1092ba3
+~src scanner_yyerror
+@0b0a8b432744f3a9 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*PREPARE x AS foo) # stack limit: opt_with_clause
+=err 42601 35558 memory exhausted at or near "foo"
+~by pg
+~lex c2fc26c4b47e33c0
+~src scanner_yyerror
+@f0501a52632d6c0d sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*PREPARE x AS foo foo) # stack limit: opt_with_clause
+=err 42601 35558 memory exhausted at or near "foo"
+~by pg
+~lex acbecc77fcc0f077
+~src scanner_yyerror
+@a7ede0bf06bbdb62 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*PREPARE x AS foo 's') # stack limit: opt_with_clause
+=err 42601 35558 memory exhausted at or near "foo"
+~by pg
+~lex 323d2386dff4d412
+~src scanner_yyerror
+@fb091d69fc96b0a7 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COPY ( foo) # stack limit: opt_with_clause
+=err 42601 35564 memory exhausted at or near "foo"
+~by pg
+~lex 52979adbf64bd1c1
+~src scanner_yyerror
+@fb47db04742055af sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COPY ( foo foo) # stack limit: opt_with_clause
+=err 42601 35564 memory exhausted at or near "foo"
+~by pg
+~lex a96366fd82b810b1
+~src scanner_yyerror
+@f47e8d8608968d8a sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COPY ( foo 's') # stack limit: opt_with_clause
+=err 42601 35564 memory exhausted at or near "foo"
+~by pg
+~lex a286f687c5c78cf0
+~src scanner_yyerror
+@abd4dae272440cad sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*WITH x AS ( foo) # stack limit: opt_with_clause
+=err 42601 35545 memory exhausted at or near "foo"
+~by pg
+~lex b5747627288bea28
+~src scanner_yyerror
+@22bb39196bd70c56 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*WITH x AS ( foo foo) # stack limit: opt_with_clause
+=err 42601 35545 memory exhausted at or near "foo"
+~by pg
+~lex 70ab4887998674e1
+~src scanner_yyerror
+@ceb9c727283f762b sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*WITH x AS ( foo 's') # stack limit: opt_with_clause
+=err 42601 35545 memory exhausted at or near "foo"
+~by pg
+~lex c88205282d5eaf11
+~src scanner_yyerror
+@0fc09da7f36946a4 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO foo) # stack limit: opt_instead
+=err 42601 35560 memory exhausted at or near "foo"
+~by pg
+~lex f42ef723828dfab1
+~src scanner_yyerror
+@7fc2ee9d78e04356 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO foo foo) # stack limit: opt_instead
+=err 42601 35560 memory exhausted at or near "foo"
+~by pg
+~lex dece3dbcb34b3b91
+~src scanner_yyerror
+@4385d5c470b4d01d sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1106*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO foo 's') # stack limit: opt_instead
+=err 42601 35560 memory exhausted at or near "foo"
+~by pg
+~lex bd3808333e085c16
+~src scanner_yyerror
+@208d351d6d7e61ed sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO ( foo) # stack limit: opt_with_clause
+=err 42601 35550 memory exhausted at or near "foo"
+~by pg
+~lex 7c90e349a0913748
+~src scanner_yyerror
+@ae2da964d80ee01e sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO ( foo foo) # stack limit: opt_with_clause
+=err 42601 35550 memory exhausted at or near "foo"
+~by pg
+~lex b981a503aec2f989
+~src scanner_yyerror
+@d706a451f5095998 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO ( foo 's') # stack limit: opt_with_clause
+=err 42601 35550 memory exhausted at or near "foo"
+~by pg
+~lex 7451fb33c8a9ddb5
+~src scanner_yyerror
+@54e8c3d959ac08e1 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC BEGIN) # stack limit: routine_body_stmt_list
+=err 42601 35549 memory exhausted at or near "ATOMIC"
+~by pg
+~lex 8494f8600d4d7729
+~src scanner_yyerror
+@aad5103c7af59dc9 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC BEGIN foo) # stack limit: routine_body_stmt_list
+=err 42601 35549 memory exhausted at or near "ATOMIC"
+~by pg
+~lex 20a04936767745bb
+~src scanner_yyerror
+@0e0092eccacf35e5 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC BEGIN 's') # stack limit: routine_body_stmt_list
+=err 42601 35549 memory exhausted at or near "ATOMIC"
+~by pg
+~lex 8014c9b87fe61d86
+~src scanner_yyerror
+@2545dc1756b28b2b sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*DROP foo) # stack limit: opt_procedural
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex eb1035e45655a9c4
+~src scanner_yyerror
+@513cc5112b93480c sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*DROP foo foo) # stack limit: opt_procedural
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 38c0a0127e3cecb8
+~src scanner_yyerror
+@2fa1a77dc9cf473d sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*DROP foo 's') # stack limit: opt_procedural
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 1d42eff667cf81d9
+~src scanner_yyerror
+@4289aa4bb4d11fdb sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER foo) # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex 6aafca73e9405443
+~src scanner_yyerror
+@484f9d63976ed969 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER foo foo) # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex 7ac9df9af53ef4b8
+~src scanner_yyerror
+@b1728e5f8197b378 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER foo 's') # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex b9ef1db59a19462b
+~src scanner_yyerror
+@0f3dc66837426b7b sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COMMENT ON foo) # stack limit: opt_procedural
+=err 42601 35568 memory exhausted at or near "foo"
+~by pg
+~lex 3ca3bf0c0c9fb527
+~src scanner_yyerror
+@e1bb385c402f6965 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COMMENT ON foo foo) # stack limit: opt_procedural
+=err 42601 35568 memory exhausted at or near "foo"
+~by pg
+~lex bcf14a86f4fea099
+~src scanner_yyerror
+@59e3af3102689546 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*COMMENT ON foo 's') # stack limit: opt_procedural
+=err 42601 35568 memory exhausted at or near "foo"
+~by pg
+~lex d553de0a73eaf5de
+~src scanner_yyerror
+@89107ee381a0b894 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SECURITY LABEL ON foo) # stack limit: opt_procedural
+=err 42601 35563 memory exhausted at or near "foo"
+~by pg
+~lex 9730662f44055a71
+~src scanner_yyerror
+@1d1a282cb9cd62ec sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SECURITY LABEL ON foo foo) # stack limit: opt_procedural
+=err 42601 35563 memory exhausted at or near "foo"
+~by pg
+~lex 46334d0791d6c478
+~src scanner_yyerror
+@7fcb240069342b55 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SECURITY LABEL ON foo 's') # stack limit: opt_procedural
+=err 42601 35563 memory exhausted at or near "foo"
+~by pg
+~lex dae05f3ea4b9dd04
+~src scanner_yyerror
+@850d75eb1d8d6d09 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER EXTENSION x ADD foo) # stack limit: opt_procedural
+=err 42601 35567 memory exhausted at or near "foo"
+~by pg
+~lex 779923fc72540bc1
+~src scanner_yyerror
+@81fbb582068da2f0 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER EXTENSION x ADD foo foo) # stack limit: opt_procedural
+=err 42601 35567 memory exhausted at or near "foo"
+~by pg
+~lex 113bbb4fe3ac98cf
+~src scanner_yyerror
+@4c0df7dc1e3e36c5 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER EXTENSION x ADD foo 's') # stack limit: opt_procedural
+=err 42601 35567 memory exhausted at or near "foo"
+~by pg
+~lex 6ab02ead0cb7b900
+~src scanner_yyerror
+@b6340014f422b5f9 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE foo) # stack limit: opt_or_replace
+=err 42601 35592 memory exhausted at or near "foo"
+~by pg
+~lex b6dfe163f6935b75
+~src scanner_yyerror
+@ef879a2406b3633c sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE foo foo) # stack limit: opt_or_replace
+=err 42601 35592 memory exhausted at or near "foo"
+~by pg
+~lex fac8089045bc9220
+~src scanner_yyerror
+@bb672348a8f24a71 sql - gen:concat(8*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE foo 's') # stack limit: opt_or_replace
+=err 42601 35592 memory exhausted at or near "foo"
+~by pg
+~lex 785d57faa9ac0321
+~src scanner_yyerror
+@1356e58cf9c134f7 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE OR REPLACE foo) # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex bed408b136532853
+~src scanner_yyerror
+@d3e1380ba59e0e85 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE OR REPLACE foo foo) # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex c3d1ba852ee3d652
+~src scanner_yyerror
+@33c8f9b772a58fbc sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE OR REPLACE foo 's') # stack limit: opt_procedural
+=err 42601 35591 memory exhausted at or near "foo"
+~by pg
+~lex 22b16b8c4449bef5
+~src scanner_yyerror
+@d214ea4133774e3d sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN CREATE foo) # stack limit: OptTemp
+=err 42601 35572 memory exhausted at or near "foo"
+~by pg
+~lex c7a12153bc9da5d9
+~src scanner_yyerror
+@7adeb6bc1dbf4ab5 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN CREATE foo foo) # stack limit: OptTemp
+=err 42601 35572 memory exhausted at or near "foo"
+~by pg
+~lex 545196ae3c5ea77e
+~src scanner_yyerror
+@46494da73373f72b sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN CREATE foo 's') # stack limit: OptTemp
+=err 42601 35572 memory exhausted at or near "foo"
+~by pg
+~lex ef49d1a33765852e
+~src scanner_yyerror
+@0a82ccc19de565f9 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA x CREATE foo) # stack limit: OptTemp
+=err 42601 35584 memory exhausted at or near "foo"
+~by pg
+~lex ec29cf3b0ce89bf2
+~src scanner_yyerror
+@ff5b92ece3bf76ee sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA x CREATE foo foo) # stack limit: OptTemp
+=err 42601 35584 memory exhausted at or near "foo"
+~by pg
+~lex d8e4fb233432abd7
+~src scanner_yyerror
+@b771b4033ba6a301 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA x CREATE foo 's') # stack limit: OptTemp
+=err 42601 35584 memory exhausted at or near "foo"
+~by pg
+~lex f3b6955aa020a1b9
+~src scanner_yyerror
+@1e762a36b057efda sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA \\x2C) # stack limit: opt_single_name
+=err 42601 35571 memory exhausted at or near ","
+~by pg
+~lex 24da22a6ae045da6
+~src scanner_yyerror
+@e31f8a0b7609c7b5 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA \\x2C foo) # stack limit: opt_single_name
+=err 42601 35571 memory exhausted at or near ","
+~by pg
+~lex 3c8295b7de6952b7
+~src scanner_yyerror
+@1b3c4200f3a5f1c3 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA \\x2C 's') # stack limit: opt_single_name
+=err 42601 35571 memory exhausted at or near ","
+~by pg
+~lex 9a9501813d55706f
+~src scanner_yyerror
+@a4b3f8294448c4e4 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA IF NOT EXISTS \\x2C) # stack limit: opt_single_name
+=err 42601 35589 memory exhausted at or near ","
+~by pg
+~lex 984d190b6d263bdf
+~src scanner_yyerror
+@4ca696216ac556e2 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA IF NOT EXISTS \\x2C foo) # stack limit: opt_single_name
+=err 42601 35589 memory exhausted at or near ","
+~by pg
+~lex 774636908302244b
+~src scanner_yyerror
+@23c83646f55c89a4 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA IF NOT EXISTS \\x2C 's') # stack limit: opt_single_name
+=err 42601 35589 memory exhausted at or near ","
+~by pg
+~lex b692bf973a1f1a43
+~src scanner_yyerror
+@7eb4261619c12abd sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( 1) # stack limit: OptTableElementList
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex 20aef16256a4b3d3
+~src scanner_yyerror
+@b7540a995fb418ca sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( 1 foo) # stack limit: OptTableElementList
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex 70871fdd1f8f41c7
+~src scanner_yyerror
+@61b96d5d7b3a9e9b sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( 1 's') # stack limit: OptTableElementList
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex 98584f10191d159f
+~src scanner_yyerror
+@ad78205c0d610ddf sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TYPE x AS ( 1) # stack limit: OptTableFuncElementList
+=err 42601 35580 memory exhausted at or near "1"
+~by pg
+~lex d522bb83d95095b2
+~src scanner_yyerror
+@0b8c5dd11bdf7053 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TYPE x AS ( 1 foo) # stack limit: OptTableFuncElementList
+=err 42601 35580 memory exhausted at or near "1"
+~by pg
+~lex 2abbe93cab654d9e
+~src scanner_yyerror
+@f62dccc7b4d3ac73 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TYPE x AS ( 1 's') # stack limit: OptTableFuncElementList
+=err 42601 35580 memory exhausted at or near "1"
+~by pg
+~lex 424bcb5ab9188335
+~src scanner_yyerror
+@34534b69035f56e6 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT INTO TEMP 1) # stack limit: opt_table
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex 6a73b5924ae9e7c6
+~src scanner_yyerror
+@020bb86afe56b91a sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT INTO TEMP 1 foo) # stack limit: opt_table
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex cc6b39e855b09e5f
+~src scanner_yyerror
+@84d999debe73ff75 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT INTO TEMP 1 's') # stack limit: opt_table
+=err 42601 35578 memory exhausted at or near "1"
+~by pg
+~lex 52c11e34abe9c45b
+~src scanner_yyerror
+@d7b9ea6c2db33483 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER INDEX x foo) # stack limit: opt_no
+=err 42601 35587 memory exhausted at or near "foo"
+~by pg
+~lex 6c6921318d552d6a
+~src scanner_yyerror
+@67401ba9423d270e sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER INDEX x foo foo) # stack limit: opt_no
+=err 42601 35587 memory exhausted at or near "foo"
+~by pg
+~lex 92c277a47a138b17
+~src scanner_yyerror
+@26988fcf073ef91e sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER INDEX x foo 's') # stack limit: opt_no
+=err 42601 35587 memory exhausted at or near "foo"
+~by pg
+~lex d9f6cdd29208826d
+~src scanner_yyerror
+@96d176bed06bbc8a sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER MATERIALIZED VIEW x foo) # stack limit: opt_no
+=err 42601 35571 memory exhausted at or near "foo"
+~by pg
+~lex 3b914ba9f3bd6df1
+~src scanner_yyerror
+@064e30f9e38ef0fd sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER MATERIALIZED VIEW x foo foo) # stack limit: opt_no
+=err 42601 35571 memory exhausted at or near "foo"
+~by pg
+~lex 43c07b87840dccab
+~src scanner_yyerror
+@58a5cb888ea92f5d sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER MATERIALIZED VIEW x foo 's') # stack limit: opt_no
+=err 42601 35571 memory exhausted at or near "foo"
+~by pg
+~lex 34989f5dc634c27d
+~src scanner_yyerror
+@19f9dd57e425d883 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER VIEW x RENAME 1) # stack limit: opt_column
+=err 42601 35565 memory exhausted at or near "1"
+~by pg
+~lex 53b9d3e9acb8e33e
+~src scanner_yyerror
+@8e27130afaa9eba0 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER VIEW x RENAME 1 foo) # stack limit: opt_column
+=err 42601 35565 memory exhausted at or near "1"
+~by pg
+~lex 11c4160c51cebfe8
+~src scanner_yyerror
+@72026ecbaae9cc07 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER VIEW x RENAME 1 's') # stack limit: opt_column
+=err 42601 35565 memory exhausted at or near "1"
+~by pg
+~lex 9c94291e7e23d858
+~src scanner_yyerror
+@832ab2d1cd1a604a sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x RENAME 1) # stack limit: opt_column
+=err 42601 35566 memory exhausted at or near "1"
+~by pg
+~lex 0990b349d54aa9d5
+~src scanner_yyerror
+@cde399856f165519 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x RENAME 1 foo) # stack limit: opt_column
+=err 42601 35566 memory exhausted at or near "1"
+~by pg
+~lex 596217d47351b2ca
+~src scanner_yyerror
+@a88c83dc11226804 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x RENAME 1 's') # stack limit: opt_column
+=err 42601 35566 memory exhausted at or near "1"
+~by pg
+~lex 509907d7442d2513
+~src scanner_yyerror
+@c1c5905dd390a2e8 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FUNCTION x foo) # stack limit: opt_no
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 842d0e41da8e1caf
+~src scanner_yyerror
+@13bb7d211f43cbd0 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FUNCTION x foo foo) # stack limit: opt_no
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 5515d2f1c45f2def
+~src scanner_yyerror
+@162fb5e6fc5178ac sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FUNCTION x foo 's') # stack limit: opt_no
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 04db2e69ea2ac9f1
+~src scanner_yyerror
+@5dfc08bf7a4fc802 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FOREIGN DATA WRAPPER x foo) # stack limit: opt_fdw_options
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 6a3adf5db5f0c964
+~src scanner_yyerror
+@3c005e8cdb97aede sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FOREIGN DATA WRAPPER x foo foo) # stack limit: opt_fdw_options
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex ec92acd0d8823863
+~src scanner_yyerror
+@1e40d2046a19a47a sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER FOREIGN DATA WRAPPER x foo 's') # stack limit: opt_fdw_options
+=err 42601 35590 memory exhausted at or near "foo"
+~by pg
+~lex 5cd43d300e37b124
+~src scanner_yyerror
+@56153ae4cbab8575 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x ALTER y foo) # stack limit: opt_set_data
+=err 42601 35555 memory exhausted at or near "foo"
+~by pg
+~lex 24721a8ef5e7090e
+~src scanner_yyerror
+@0a36b37f48c9d798 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x ALTER y foo foo) # stack limit: opt_set_data
+=err 42601 35555 memory exhausted at or near "foo"
+~by pg
+~lex 483a14d7c976f60b
+~src scanner_yyerror
+@d2fb01bbe684d75e sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER TABLE x ALTER y foo 's') # stack limit: opt_set_data
+=err 42601 35555 memory exhausted at or near "foo"
+~by pg
+~lex 185d49cb613a3039
+~src scanner_yyerror
+@7a93aab83f90c1fd sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_OBJECT ( WITH) # stack limit: json_returning_clause_opt
+=err 42601 35566 memory exhausted at or near "WITH"
+~by pg
+~lex f5297d3eacf8dfe6
+~src scanner_yyerror
+@485371b1257b73fe sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_OBJECT ( WITH foo) # stack limit: json_returning_clause_opt
+=err 42601 35566 memory exhausted at or near "WITH"
+~by pg
+~lex 14972265e724c875
+~src scanner_yyerror
+@fd67dbae246407b8 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_OBJECT ( WITH 's') # stack limit: json_returning_clause_opt
+=err 42601 35566 memory exhausted at or near "WITH"
+~by pg
+~lex 8a53ee323264ebaf
+~src scanner_yyerror
+@4a047e83b8bd4065 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_ARRAY ( FROM) # stack limit: json_returning_clause_opt
+=err 42601 35565 memory exhausted at or near "FROM"
+~by pg
+~lex b38f96cb74d7d2a8
+~src scanner_yyerror
+@ee13cf217e6b91b1 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_ARRAY ( FROM foo) # stack limit: json_returning_clause_opt
+=err 42601 35565 memory exhausted at or near "FROM"
+~by pg
+~lex 3c1f44998a78b516
+~src scanner_yyerror
+@f4d18ba1817a669a sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT JSON_ARRAY ( FROM 's') # stack limit: json_returning_clause_opt
+=err 42601 35565 memory exhausted at or near "FROM"
+~by pg
+~lex dd43fef5c38c7f5d
+~src scanner_yyerror
+@c2d65783355a2a58 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT OVERLAY ( WITH) # stack limit: func_arg_list_opt
+=err 42601 35562 memory exhausted at or near "WITH"
+~by pg
+~lex 158878665ecdfc56
+~src scanner_yyerror
+@2319659c455f0808 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT OVERLAY ( WITH foo) # stack limit: func_arg_list_opt
+=err 42601 35562 memory exhausted at or near "WITH"
+~by pg
+~lex 0e852d19a24068b2
+~src scanner_yyerror
+@13ea764326631352 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT OVERLAY ( WITH 's') # stack limit: func_arg_list_opt
+=err 42601 35562 memory exhausted at or near "WITH"
+~by pg
+~lex 51def9eba3cd538b
+~src scanner_yyerror
+@46f07b8bfc1ef0aa sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT SUBSTRING ( WITH) # stack limit: func_arg_list_opt
+=err 42601 35564 memory exhausted at or near "WITH"
+~by pg
+~lex fa6665358d5c2cc1
+~src scanner_yyerror
+@5a0f3f1c74dfc4cc sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT SUBSTRING ( WITH foo) # stack limit: func_arg_list_opt
+=err 42601 35564 memory exhausted at or near "WITH"
+~by pg
+~lex aa80d4092caddd07
+~src scanner_yyerror
+@1ac21d4d65b4c6e2 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT SUBSTRING ( WITH 's') # stack limit: func_arg_list_opt
+=err 42601 35564 memory exhausted at or near "WITH"
+~by pg
+~lex ccc7b4f12b5f9f02
+~src scanner_yyerror
+@26bbfa58b81bf60b sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT CASE WITH) # stack limit: case_arg
+=err 42601 35585 memory exhausted at or near "WITH"
+~by pg
+~lex 70b1c9e7a56bfcd3
+~src scanner_yyerror
+@539654bb784a2777 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT CASE WITH foo) # stack limit: case_arg
+=err 42601 35585 memory exhausted at or near "WITH"
+~by pg
+~lex 1144f5d5af7d41de
+~src scanner_yyerror
+@bcd41c464f1f8980 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT CASE WITH 's') # stack limit: case_arg
+=err 42601 35585 memory exhausted at or near "WITH"
+~by pg
+~lex db36f82ad5b21db7
+~src scanner_yyerror
+@d6a8289b6869870f sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ WITH) # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "WITH"
+~by pg
+~lex f0d5a9606cec0407
+~src scanner_yyerror
+@cf91604ada83e92c sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ WITH foo) # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "WITH"
+~by pg
+~lex 835975e8a2b3a5c6
+~src scanner_yyerror
+@1d45208d1802a1f6 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ WITH 's') # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "WITH"
+~by pg
+~lex 3100681c2925c289
+~src scanner_yyerror
+@b828797350a1df3d sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ : WITH) # stack limit: opt_slice_bound
+=err 42601 35546 memory exhausted at or near "WITH"
+~by pg
+~lex 4afa87e0a01e03e1
+~src scanner_yyerror
+@a9ea371139055a58 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ : WITH foo) # stack limit: opt_slice_bound
+=err 42601 35546 memory exhausted at or near "WITH"
+~by pg
+~lex b05833044bc761d3
+~src scanner_yyerror
+@fae7ccb7862eff44 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ : WITH 's') # stack limit: opt_slice_bound
+=err 42601 35546 memory exhausted at or near "WITH"
+~by pg
+~lex 6de854f49704dd1d
+~src scanner_yyerror
+@e1777d636d1276b9 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ ]) # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "]"
+~by pg
+~lex 5caa6ebdec54d983
+~src scanner_yyerror
+@3df548da073c047d sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ ] foo) # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "]"
+~by pg
+~lex a2dec1c2901c0591
+~src scanner_yyerror
+@ef86b9b27a3c3f5b sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x [ ] 's') # stack limit: opt_slice_bound
+=err 42601 35556 memory exhausted at or near "]"
+~by pg
+~lex 8a66b3378a02f7c3
+~src scanner_yyerror
+@5e0dd465117ff9ba sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: into_clause
+=err 42601 35589 memory exhausted at or near "WITH"
+~by pg
+~lex 9c24e7a4d803a994
+~src scanner_yyerror
+@6b4d5bf0e05f5826 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH foo) # stack limit: into_clause
+=err 42601 35589 memory exhausted at or near "WITH"
+~by pg
+~lex 45f014548c1f79c4
+~src scanner_yyerror
+@e8727a7a0c134873 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH 's') # stack limit: into_clause
+=err 42601 35589 memory exhausted at or near "WITH"
+~by pg
+~lex 1341b785d4b89cb9
+~src scanner_yyerror
+@6fe5fad6a128787a sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x BETWEEN ALL) # stack limit: opt_asymmetric
+=err 42601 35562 memory exhausted at or near "ALL"
+~by pg
+~lex ab838efdc3caf221
+~src scanner_yyerror
+@82371b30fc3e87da sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x BETWEEN ALL foo) # stack limit: opt_asymmetric
+=err 42601 35562 memory exhausted at or near "ALL"
+~by pg
+~lex 7f27a8d819adf635
+~src scanner_yyerror
+@2e7445cf1b011a10 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT x BETWEEN ALL 's') # stack limit: opt_asymmetric
+=err 42601 35562 memory exhausted at or near "ALL"
+~by pg
+~lex 71dbdb8a698cde92
+~src scanner_yyerror
+@7279889e23d06592 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT * FROM REAL ( 1) # stack limit: opt_alias_clause
+=err 42601 35552 memory exhausted at or near "("
+~by pg
+~lex d6cf00483940df45
+~src scanner_yyerror
+@2cd61f60c66e3226 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT * FROM REAL ( 1 foo) # stack limit: opt_alias_clause
+=err 42601 35552 memory exhausted at or near "("
+~by pg
+~lex c2b583daf194ff4c
+~src scanner_yyerror
+@8755167f7434c287 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT * FROM REAL ( 1 's') # stack limit: opt_alias_clause
+=err 42601 35552 memory exhausted at or near "("
+~by pg
+~lex 9d3b7f685359a20b
+~src scanner_yyerror
+@95e7d777c4a74eec sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER EXTENSION x UPDATE foo) # stack limit: alter_extension_opt_list
+=err 42601 35563 memory exhausted at or near "UPDATE"
+~by pg
+~lex 443b19ce84abf015
+~src scanner_yyerror
+@11e9d39fbbb19527 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER EXTENSION x UPDATE 's') # stack limit: alter_extension_opt_list
+=err 42601 35563 memory exhausted at or near "UPDATE"
+~by pg
+~lex 96b6698c24e0a48f
+~src scanner_yyerror
+@7e43096f64599656 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE EXTENSION x WITH foo) # stack limit: create_extension_opt_list
+=err 42601 35564 memory exhausted at or near "WITH"
+~by pg
+~lex 2251d2c38ac82f8b
+~src scanner_yyerror
+@f221c675813078af sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE EXTENSION x WITH 's') # stack limit: create_extension_opt_list
+=err 42601 35564 memory exhausted at or near "WITH"
+~by pg
+~lex 88bbb799365628b4
+~src scanner_yyerror
+@87452dd10b23728c sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE ROLE x WITH foo) # stack limit: OptRoleList
+=err 42601 35559 memory exhausted at or near "WITH"
+~by pg
+~lex f54d294726be46d6
+~src scanner_yyerror
+@d07590216284a2ee sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE ROLE x WITH 's') # stack limit: OptRoleList
+=err 42601 35559 memory exhausted at or near "WITH"
+~by pg
+~lex a0395abd944e0b86
+~src scanner_yyerror
+@0805bdbbb2a7f1ea sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER ROLE x WITH foo) # stack limit: AlterOptRoleList
+=err 42601 35558 memory exhausted at or near "WITH"
+~by pg
+~lex 7528351d11d0cef9
+~src scanner_yyerror
+@297e098d0ae3aa14 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER ROLE x WITH 's') # stack limit: AlterOptRoleList
+=err 42601 35558 memory exhausted at or near "WITH"
+~by pg
+~lex f1a3815c8b46f5f9
+~src scanner_yyerror
+@b06e72f622c6429c sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE USER x WITH foo) # stack limit: OptRoleList
+=err 42601 35559 memory exhausted at or near "WITH"
+~by pg
+~lex 25e8c0176b26d4e1
+~src scanner_yyerror
+@422c66637a89c42a sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE USER x WITH 's') # stack limit: OptRoleList
+=err 42601 35559 memory exhausted at or near "WITH"
+~by pg
+~lex cf57f0dc5d28f488
+~src scanner_yyerror
+@ec55a68cccc11924 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE GROUP x WITH foo) # stack limit: OptRoleList
+=err 42601 35560 memory exhausted at or near "WITH"
+~by pg
+~lex 980c4fc3917cd566
+~src scanner_yyerror
+@e1d31398c637493e sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE GROUP x WITH 's') # stack limit: OptRoleList
+=err 42601 35560 memory exhausted at or near "WITH"
+~by pg
+~lex 3d793bb262223859
+~src scanner_yyerror
+@b4ff5c5c9adae18b sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE DOMAIN x int ARRAY [ 1 ]) # stack limit: opt_as
+=err 42601 35589 memory exhausted at or near "int"
+~by pg
+~lex 31a2e267ae69900c
+~src scanner_yyerror
+@ad03cb04b13c0845 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE DOMAIN x int ARRAY [ 1 ] foo) # stack limit: opt_as
+=err 42601 35589 memory exhausted at or near "int"
+~by pg
+~lex d9533998a8886f28
+~src scanner_yyerror
+@e6e3ed305b5e78ed sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE DOMAIN x int ARRAY [ 1 ] 's') # stack limit: opt_as
+=err 42601 35589 memory exhausted at or near "int"
+~by pg
+~lex 769e22e3eaf89bc4
+~src scanner_yyerror
+@b0c7704937714c14 sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1105*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( CHECK ( 1 ) foo) # stack limit: ConstraintAttributeSpec
+=err 42601 35564 memory exhausted at or near ")"
+~by pg
+~lex dbd40ac9b379acc1
+~src scanner_yyerror
+@d429913ceffc4b58 sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1105*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( CHECK ( 1 ) 's') # stack limit: ConstraintAttributeSpec
+=err 42601 35564 memory exhausted at or near ")"
+~by pg
+~lex 09240f3a0bbc3f96
+~src scanner_yyerror
+@edda8c4680c9052d sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( NOT NULL y foo) # stack limit: ConstraintAttributeSpec
+=err 42601 35547 memory exhausted at or near "y"
+~by pg
+~lex 07810884c5c07f0b
+~src scanner_yyerror
+@b80598bc236e6866 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE TABLE x ( NOT NULL y 's') # stack limit: ConstraintAttributeSpec
+=err 42601 35547 memory exhausted at or near "y"
+~by pg
+~lex bdeb15ef90df8e27
+~src scanner_yyerror
+@6acd1d343a400626 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DOMAIN x ADD NOT NULL foo) # stack limit: ConstraintAttributeSpec
+=err 42601 35556 memory exhausted at or near "NULL"
+~by pg
+~lex 0e51bb2e8757c1ba
+~src scanner_yyerror
+@39ec60990e81d70c sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DOMAIN x ADD NOT NULL 's') # stack limit: ConstraintAttributeSpec
+=err 42601 35556 memory exhausted at or near "NULL"
+~by pg
+~lex 91fbfa0cc58a937d
+~src scanner_yyerror
+@1d9fd8855ae88092 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DOMAIN x ADD CHECK ( 1 ) foo) # stack limit: ConstraintAttributeSpec
+=err 42601 35550 memory exhausted at or near ")"
+~by pg
+~lex 9b1b20676e510f69
+~src scanner_yyerror
+@3487642a11ec5e32 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DOMAIN x ADD CHECK ( 1 ) 's') # stack limit: ConstraintAttributeSpec
+=err 42601 35550 memory exhausted at or near ")"
+~by pg
+~lex 14dfa250cc3ed2dd
+~src scanner_yyerror
+@c6b0dfdb74bc583f sql - gen:concat(5*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1104*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE ASSERTION x CHECK ( 1 ) foo) # stack limit: ConstraintAttributeSpec
+=err 42601 35578 memory exhausted at or near ")"
+~by pg
+~lex 3c337782f0c0a108
+~src scanner_yyerror
+@75d17c00cafd380f sql - gen:concat(5*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1104*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE ASSERTION x CHECK ( 1 ) 's') # stack limit: ConstraintAttributeSpec
+=err 42601 35578 memory exhausted at or near ")"
+~by pg
+~lex b931c537369394cb
+~src scanner_yyerror
+@85a0c811cb8d722d sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*INSERT INTO x ( VALUES foo) # stack limit: opt_indirection
+=err 42601 35556 memory exhausted at or near "foo"
+~by pg
+~lex 7fbabe6e73eed4a4
+~src scanner_yyerror
+@b9f96ea9be7a004e sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*INSERT INTO x ( VALUES 's') # stack limit: opt_indirection
+=err 42601 35556 memory exhausted at or near "'s'"
+~by pg
+~lex 0d150a4e8f781b3d
+~src scanner_yyerror
+@6c90bbef55c28a53 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*INSERT INTO x ( y foo) # stack limit: opt_indirection
+=err 42601 35549 memory exhausted at or near "y"
+~by pg
+~lex 32ea1941f5c655e3
+~src scanner_yyerror
+@8372a8fa1377cebe sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*INSERT INTO x ( y 's') # stack limit: opt_indirection
+=err 42601 35549 memory exhausted at or near "y"
+~by pg
+~lex 209691cdbfacb72f
+~src scanner_yyerror
+@970fd9afd77d5462 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*UPDATE x SET y foo) # stack limit: opt_indirection
+=err 42601 35574 memory exhausted at or near "y"
+~by pg
+~lex b1b5840a3aaa8794
+~src scanner_yyerror
+@6c2847e0933670c1 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*UPDATE x SET y 's') # stack limit: opt_indirection
+=err 42601 35574 memory exhausted at or near "y"
+~by pg
+~lex 2bb3da8047a0b8b2
+~src scanner_yyerror
+@dc39564264e65dd4 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*DECLARE x foo) # stack limit: cursor_options
+=err 42601 35565 memory exhausted at or near "x"
+~by pg
+~lex c285522edcca6a90
+~src scanner_yyerror
+@52ff056c66f614b2 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*DECLARE x 's') # stack limit: cursor_options
+=err 42601 35565 memory exhausted at or near "x"
+~by pg
+~lex 1bc461be97401ffd
+~src scanner_yyerror
+@b07b7ca9e4166be1 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DEFAULT PRIVILEGES foo) # stack limit: DefACLOptionList
+=err 42601 35587 memory exhausted at or near "PRIVILEGES"
+~by pg
+~lex 72fcfa9f92f30781
+~src scanner_yyerror
+@12fc37abca4ec328 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*ALTER DEFAULT PRIVILEGES 's') # stack limit: DefACLOptionList
+=err 42601 35587 memory exhausted at or near "PRIVILEGES"
+~by pg
+~lex f4b56a5f32c85ab2
+~src scanner_yyerror
+@9c7d90db9945f6f3 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA AUTHORIZATION x foo) # stack limit: OptSchemaEltList
+=err 42601 35589 memory exhausted at or near "x"
+~by pg
+~lex 821fe819755041c3
+~src scanner_yyerror
+@771df47f5ac20cba sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE SCHEMA AUTHORIZATION x 's') # stack limit: OptSchemaEltList
+=err 42601 35589 memory exhausted at or near "x"
+~by pg
+~lex 58663c80bdf4ffb7
+~src scanner_yyerror
+@be86e8e4ac63de06 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC foo) # stack limit: routine_body_stmt_list
+=err 42601 35549 memory exhausted at or near "ATOMIC"
+~by pg
+~lex 90a31f5a831f786a
+~src scanner_yyerror
+@5b8e7fa50c0b0624 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC 's') # stack limit: routine_body_stmt_list
+=err 42601 35549 memory exhausted at or near "ATOMIC"
+~by pg
+~lex 820c367e28836421
+~src scanner_yyerror
+@5745e3b048b72f18 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*EXPLAIN ANALYZE foo) # stack limit: opt_with_clause
+=err 42601 35589 memory exhausted at or near "foo"
+~by pg
+~lex a31d2a06275ea2bf
+~src scanner_yyerror
+@e59f5a9353012a8d sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1101*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE RULE x AS ON SELECT TO y DO foo) # stack limit: opt_with_clause
+=err 42601 35576 memory exhausted at or near "foo"
+~by pg
+~lex 3b46a64e2c4b854c
+~src scanner_yyerror
+@bc69290f40e7d205 sql - gen:concat(4*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1105*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE FUNCTION x ( ) BEGIN ATOMIC BEGIN) # stack limit: opt_with_clause
+=err 42601 35572 memory exhausted at or near "BEGIN"
+~by pg
+~lex db51799cef6c1206
+~src scanner_yyerror
+@f773c597cfdad360 sql - gen:concat(3*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1107*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE foo) # stack limit: opt_trusted
+=err 42601 35564 memory exhausted at or near "foo"
+~by pg
+~lex ee636ef3869cf265
+~src scanner_yyerror
+@2c9b5ef114fe9f32 sql - gen:concat(7*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1102*CREATE FUNCTION f()BEGIN ATOMIC ,1*CREATE foo) # stack limit: opt_procedural
+=err 42601 35580 memory exhausted at or near "foo"
+~by pg
+~lex c43474242dff1eb3
+~src scanner_yyerror
+@79f1dd791afa7a20 sql - gen:concat(2*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1108*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: from_clause
+=err 42601 35561 memory exhausted at or near "WITH"
+~by pg
+~lex ab9fe69daf7c0c1a
+~src scanner_yyerror
+@2f6dd800836d60d2 sql - gen:concat(6*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1103*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: where_clause
+=err 42601 35577 memory exhausted at or near "WITH"
+~by pg
+~lex e923a38ef7ce9ef0
+~src scanner_yyerror
+@d0c0520878649fe8 sql - gen:concat(1*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1109*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: group_clause
+=err 42601 35549 memory exhausted at or near "WITH"
+~by pg
+~lex 44e66e42347e21ba
+~src scanner_yyerror
+@ebd54477f37d53c2 sql - gen:concat(5*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1104*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: having_clause
+=err 42601 35565 memory exhausted at or near "WITH"
+~by pg
+~lex 586cb4db681fce38
+~src scanner_yyerror
+@f9be97145e1881b6 sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT GROUPING WITH) # stack limit: window_clause
+=err 42601 35537 memory exhausted at or near "WITH"
+~by pg
+~lex 45d57837c20c4123
+~src scanner_yyerror
+@aa8f9870d570f159 sql - gen:concat(5*CREATE FUNCTION f()RETURNS int BEGIN ATOMIC ,1104*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT * FROM REAL ( 1) # stack limit: having_clause
+=err 42601 35568 memory exhausted at or near "("
+~by pg
+~lex 119390cb8bf31fa8
+~src scanner_yyerror
+@20f538ab0e8d038e sql - gen:concat(1110*CREATE FUNCTION f()BEGIN ATOMIC ,1*SELECT * FROM REAL ( 1) # stack limit: window_clause
+=err 42601 35540 memory exhausted at or near "("
+~by pg
+~lex cc520eb704ee1185
+~src scanner_yyerror

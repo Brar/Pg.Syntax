@@ -60,6 +60,15 @@ public sealed class LalrSimulator(Grammar grammar)
     /// <summary>Called for every reduction with the rule's table index, before the rule's symbols are popped.</summary>
     public Action<int>? OnReduce { get; set; }
 
+    /// <summary>
+    /// Called after every shift with the token's index and the number of states on the stack: the S line of the
+    /// canonical trace.
+    /// </summary>
+    public Action<int, int>? OnShift { get; set; }
+
+    /// <summary>While <see cref="OnReduce"/> runs: whether bison holds a token that it has read and not shifted.</summary>
+    public bool HasLookahead { get; private set; }
+
     /// <summary>Called when a state is entered that reads a lookahead, with the state and the lookahead's symbol number.</summary>
     public Action<int, int>? OnLookahead { get; set; }
 
@@ -97,6 +106,7 @@ public sealed class LalrSimulator(Grammar grammar)
             if (shiftPending)
             {
                 trace?.Append(CultureInfo.InvariantCulture, $"S {lastShifted} {count} {peak}\n");
+                OnShift?.Invoke(lastShifted, count);
                 shiftPending = false;
                 peak = 0;
             }
@@ -166,6 +176,7 @@ public sealed class LalrSimulator(Grammar grammar)
 
             // yyreduce
             _count = count;
+            HasLookahead = lookahead >= 0;
             OnReduce?.Invoke(rule);
             if (firstRaising == 0 && grammar.Rules[rule].CanRaise)
             {

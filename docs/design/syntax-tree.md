@@ -1908,11 +1908,12 @@ JSON_TABLE and the other statements. What it found:
     reach their state through a statement the spike does not have (`artifacts/parser-spike/_states.txt`).
   - Of the 61,166 records of the M2 gate set (`Oracle/gates.tsv`), 59,959 are in this set. The other 1,207 are
     statements of later milestones that fail inside an expression; see the last point.
-- **§3.7, the heights that are compared.** The comparison with bison's trace uses the height after each shift and
-  the highest push of an *empty* rule since the shift before, not the highest push of any kind. A reduction of a
-  rule with symbols never raises the stack above the shift before it, so it cannot be the push that exhausts it;
-  comparing those pushes too would mean closing every one-symbol rule of gram.y (`Iconst: ICONST`) in the parser.
-  §3.7's "the maximum Bison stack height between consecutive shifts" is to be read this way.
+- **§3.7, the steps that are compared.** Bison's stack can only run out at a shift or at the push of an *empty*
+  rule. A reduction of a rule with symbols never raises the stack above the shift before it; comparing those too would
+  mean closing every one-symbol rule of gram.y (`Iconst: ICONST`) in the parser. So §3.7's "the maximum Bison stack
+  height between consecutive shifts" became: every shift and every push of an empty rule, in order, with the height
+  after it and with whether bison had read the next token by then (`BisonModel.Agrees`; since 2026-12-23, before
+  that only the heights at the shifts).
 - **§3.7, the single pass over parentheses needs no lookahead beyond one token**, in expressions and in FROM alike:
   a group is decided at the first token that is not `(` and after each inner `)`. The two passes are separate
   procedures (`ParseParen`, `ParseFromParen`), because what a group can be differs; both hand a select's state on
@@ -1933,18 +1934,28 @@ JSON_TABLE and the other statements. What it found:
   overflowed the stack until that procedure got a guard of its own. `ParserRecursionTests` now reads the parser's
   source and fails if a cycle of calls has no `EnterRecursion` on it. It matches calls by name and does not check
   that the guard comes before the recursive call.
-- **Not covered: empty rules reduced by default before a syntax error.** Where bison meets a token it cannot use,
-  it may first reduce empty rules by default, each of which pushes. At the stack limit such a push reports
-  "memory exhausted" instead of the syntax error. The parser makes these pushes only where its procedures happen to
-  make them; the depth suite has no sentence for the case.
-- **The trigger of an empty rule is unverified outside the expression grammar.** "memory exhausted" names the token
-  bison read last, so each push of an empty rule needs to know whether bison had read on (§3.7). The depth suite
-  nests SQL function bodies, and it caught one such push with the wrong trigger (the empty statement list after
-  `BEGIN ATOMIC`). Statements nest through these bodies, so every statement can stand at the stack limit, and the
-  same question arises for each of the several hundred empty rules of the DDL grammar. The spike gave them the
-  usual trigger (the next token was read) without checking. Claude's proposal (P): a test that takes, for each
-  empty rule the parser pushes, the answer from the LALR tables (is the state before the push consistent?), so
-  that the triggers are checked and not guessed.
+- **Bison reduces by default before it finds a syntax error** (2026-12-23). In a state whose default action reduces an
+  empty rule, a token that does not fit first pushes that rule. `foo` where a statement begins pushes
+  `opt_with_clause`, `CREATE foo` pushes three times, and after a complete `SELECT x` every clause that is missing is
+  pushed. At the stack limit such a push gives "memory exhausted" instead of the syntax error, at the same token. In
+  most places the parser's procedures make these pushes anyway, because they take a missing part as empty and leave the
+  error to the caller. About 45 sites report the error themselves and push first (`SyntaxErrorAfterEmptyRule`).
+- **Exactly 34 states push an empty rule without reading on** (§3.7), and for them the trigger follows from what
+  stands before (`gram.output`; 2026-12-23): after a name, a keyword or a closing parenthesis bison has not read on;
+  after an optional part it has, unless that part was written. `CREATE ROLE x WITH` pushes the empty option list at
+  WITH, `CREATE ROLE x` only once the next token is read. One name is an exception: VALUES as the first column of an
+  INSERT list, which could also begin a query. Every other empty rule is pushed with the next token read.
+- **A name can be a function's or a column's in one and the same state.** Before `(`, a string, `:=` and `=>` bison
+  takes it for a function's everywhere, also where that cannot go on. The error is then found at once, before any
+  rule around the name is completed: `LIMIT 2, x := 3` is a syntax error at `:=`, not the error about `LIMIT #,#`.
+  Likewise BETWEEN after a target expression is its label only before a token that can follow a target, and the
+  operator before every other one.
+- **Random walks over the automaton find what the corpus lacks** (`RandomWalks`, `ParserModelTests`; 2026-12-23). They
+  start in every state and go on at random, and the grammar oracle says what bison does. Their first run found a wrong
+  rejection: a constant whose type name begins with a type keyword, where only a constant can stand
+  (`CYCLE a SET b TO json.c 's'`). Every test run does 200,000 walks, and 5,000 more nested so deep that the stack
+  runs out inside the walk. Against PostgreSQL itself: 10,000,000 inputs, half of them walks, half token mutants, with
+  no difference in the notices or the first error (`OracleRunner fuzz parser`, seed 20261223).
 - **Statements that share a beginning are parsed once.** After `CREATE [TEMP] TABLE name`, two tokens behind a
   parenthesis tell a list of column names (CREATE TABLE AS) from table elements. After ALTER, the kind of object,
   IF EXISTS and the name, the next one or two tokens choose between ALTER TABLE's commands, sequence options, the
@@ -1960,13 +1971,12 @@ JSON_TABLE and the other statements. What it found:
   token) and lexing with parsing 48 ms (99 MB/s, 23.5 bytes per token). So deciding what PostgreSQL decides costs
   about two thirds of the lexer's time, and the 4.6 bytes per token are the parser object itself, one per
   statement, which §3.1 rents from a cache. This is the baseline for the cost of building nodes.
-- **The gate-set rule misses rules that have begun.** A record belongs to "the earliest milestone whose
+- **The gate-set rule missed rules that have begun.** A record belonged to "the earliest milestone whose
   nonterminals cover both its oracle trace up to the first error and the items of its error state" (plan). The
   items of the error state are those of the top of bison's stack only. `CREATE TABLE t (i int DEFAULT (100, ))`
-  reduces only expression rules and stops in an expression state, so it counts for M2, though no parser reaches
-  that state without CREATE TABLE. The spike's gate asks more: the rules bison had begun anywhere on its stack must
-  be implemented (`SpikeGate.RulesInProgressAreListed`). Claude's proposal (P): compute `gates.tsv` that way too.
-  It moves 1,207 records from M2 to later milestones.
+  reduces only expression rules and stops in an expression state, so it counted for M2, though no parser reaches
+  that state without CREATE TABLE. The user decided on 2026-12-22 that every rule bison had begun anywhere on its
+  stack counts; `gates.tsv` is computed that way since 2026-12-23 (`RulesInProgress`; oracle.md §7.2).
 
 ---
 

@@ -103,7 +103,8 @@ public static class RecordCommands
         return differences == 0 ? 0 : 1;
     }
 
-    private static CorpusInput Input(PgoRecord record, GeneratorSpecs specs) => record.Text is not null
+    /// <summary>The input of a committed record.</summary>
+    internal static CorpusInput Input(PgoRecord record, GeneratorSpecs specs) => record.Text is not null
         ? new CorpusInput(record.Text, record.Origin, record.Mode, record.BackslashQuote)
         : new CorpusInput(specs.Resolve(record.Origin).Text, record.Origin, record.Mode, record.BackslashQuote, isSpec: true);
 

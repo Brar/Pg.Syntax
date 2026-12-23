@@ -1,5 +1,6 @@
 using System.Globalization;
 using Pg.Syntax.GrammarTools;
+using Pg.Syntax.GrammarTools.Analysis;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Parsing;
@@ -56,7 +57,7 @@ internal sealed class SpikeGate
     private readonly bool[] _nonterminals;      // by symbol number: has a listed rule
     private readonly bool[] _known;             // by symbol number: has a listed rule, or the parser knows where it begins
     private readonly List<LrStep> _steps = [];
-    private readonly Dictionary<int, HashSet<int>> _leftCorners = [];
+    private readonly RulesInProgress _rulesInProgress = new(GrammarData.Grammar, GrammarData.Automaton);
 
     /// <summary>For the last record judged outside the gate: the rule that put it there.</summary>
     public string Why { get; private set; } = "";
@@ -142,104 +143,44 @@ internal sealed class SpikeGate
             byText.TryGetValue(ruleText, out GrammarRule? rule) ? rule : throw new InvalidDataException($"spike-rules.txt: gram.y has no rule '{ruleText}'.");
     }
 
-    /// <summary>
-    /// Whether the rules bison had begun when it stopped are the spike's. They are found from its stack: the
-    /// kernel items of the top state, and below them, in the state where each such rule began, the kernel items
-    /// that wait for a nonterminal which can begin with that rule.
-    /// </summary>
+    /// <summary>Whether the rules bison had begun when it stopped (<see cref="RulesInProgress"/>) are the spike's.</summary>
     /// <param name="atError">
     /// Whether bison stopped at a token it cannot use. Then the top state's rules must also wait for something the
     /// spike knows: a terminal or a listed nonterminal.
     /// </param>
     private bool RulesInProgressAreListed(ReadOnlySpan<int> stack, bool atError)
     {
-        int top = stack.Length - 1;
-        var seen = new HashSet<(int Rule, int Dot, int Position)>();
-        var work = new Stack<(int Rule, int Dot, int Position)>();
-        foreach (LrItem item in _automaton.States[stack[top]].Kernel)
+        foreach (BegunRule begun in _rulesInProgress.Of(stack))
         {
-            if (item.Rule < 2)
+            GrammarRule rule = _grammar.Rules[begun.Rule];
+            if (begun.Position < stack.Length - 1)
             {
+                if (!_rules[begun.Rule])
+                {
+                    Why = $"has begun {rule} (state {stack[begun.Position]})";
+                    return false;
+                }
+
                 continue;
             }
 
             // A rule that is not listed may be among them, as one more way to go on that the parser knows it lacks
             // (a_expr: a_expr . TYPECAST Typename; select_no_parens: select_clause . sort_clause), as long as none
             // of its tokens has been shifted: then the parser would be inside what it lacks.
-            GrammarRule rule = _grammar.Rules[item.Rule];
-            if (!_nonterminals[rule.Lhs.Number] || (!_rules[item.Rule] && rule.Rhs.Take(item.Dot).Any(static symbol => symbol.IsTerminal)))
+            if (!_nonterminals[rule.Lhs.Number] || (!_rules[begun.Rule] && rule.Rhs.Take(begun.Dot).Any(static symbol => symbol.IsTerminal)))
             {
-                Why = $"stops in {rule} (state {stack[top]})";
+                Why = $"stops in {rule} (state {stack[^1]})";
                 return false;
             }
 
-            if (atError && item.Dot < rule.Rhs.Count && !rule.Rhs[item.Dot].IsTerminal && !_known[rule.Rhs[item.Dot].Number])
+            if (atError && begun.Dot < rule.Rhs.Count && !rule.Rhs[begun.Dot].IsTerminal && !_known[rule.Rhs[begun.Dot].Number])
             {
-                Why = $"stops before {rule.Rhs[item.Dot].Name} in {rule} (state {stack[top]})";
+                Why = $"stops before {rule.Rhs[begun.Dot].Name} in {rule} (state {stack[^1]})";
                 return false;
-            }
-
-            work.Push((item.Rule, item.Dot, top));
-        }
-
-        while (work.TryPop(out (int Rule, int Dot, int Position) current))
-        {
-            int start = current.Position - current.Dot;
-            GrammarSymbol lhs = _grammar.Rules[current.Rule].Lhs;
-            foreach (LrItem item in _automaton.States[stack[start]].Kernel)
-            {
-                GrammarRule rule = _grammar.Rules[item.Rule];
-                if (item.Rule < 2 || item.Dot >= rule.Rhs.Count)
-                {
-                    continue;
-                }
-
-                GrammarSymbol next = rule.Rhs[item.Dot];
-                if (next.IsTerminal || !(next.Number == lhs.Number || LeftCorners(next).Contains(lhs.Number)))
-                {
-                    continue;
-                }
-
-                if (!_rules[item.Rule])
-                {
-                    Why = $"has begun {rule} (state {stack[start]})";
-                    return false;
-                }
-
-                if (seen.Add((item.Rule, item.Dot, start)))
-                {
-                    work.Push((item.Rule, item.Dot, start));
-                }
             }
         }
 
         return true;
-    }
-
-    /// <summary>The nonterminals a nonterminal can begin with, through any number of rules.</summary>
-    private HashSet<int> LeftCorners(GrammarSymbol nonterminal)
-    {
-        if (_leftCorners.TryGetValue(nonterminal.Number, out HashSet<int>? corners))
-        {
-            return corners;
-        }
-
-        corners = [];
-        var queue = new Queue<GrammarSymbol>();
-        queue.Enqueue(nonterminal);
-        while (queue.TryDequeue(out GrammarSymbol? current))
-        {
-            foreach (GrammarRule rule in _grammar.RulesOf(current))
-            {
-                if (rule.Rhs.Count > 0 && !rule.Rhs[0].IsTerminal && corners.Add(rule.Rhs[0].Number))
-                {
-                    queue.Enqueue(rule.Rhs[0]);
-                }
-            }
-        }
-
-        _leftCorners.Add(nonterminal.Number, corners);
-        return corners;
     }
 
     /// <summary>Judges one record. <paramref name="detail"/> says what differs.</summary>

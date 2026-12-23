@@ -26,6 +26,7 @@ try
         "drift" => DriftCommand.Run(context),
         "generate" => await GenerateCommands.RunAsync(context),
         "fuzz" => await FuzzCommand.RunAsync(context),
+        "adopt" => await AdoptCommand.RunAsync(context),
         "bench" => await BenchCommand.RunAsync(context),
         "extract" => await ExtractCommand.RunAsync(context),
         "vectors" => await VectorsCommand.RunAsync(context),
@@ -72,6 +73,8 @@ static int Usage()
           generate [coverage|lrstates|keywords|depth|actions|mutants]   record the generated suites as golden files (generated/, fuzz/)
           fuzz lexer [--seed s] [--count n] [--record n]                compare the lexer with PostgreSQL on random inputs (fuzz/lexer.pgo)
           fuzz lexer --keywords plpgsql [--seed s] [--count n]          the same over PL/pgSQL's reserved keywords, as pl_scanner.c lexes
+          fuzz parser [--seed s] [--count n]                            compare the parser with PostgreSQL on random walks and token mutants
+          adopt <file>                                                  record inputs on which the parser once differed (regressions.pgo)
           bench [--passes n]                                            throughput on the natural corpus: PostgreSQL's raw_parser, the lexer (-c Release)
           vectors                                                       record the documents' test vectors and compare them with the oracle
           trace                                                         from the trace build: structural trace data, gate sets, rule coverage

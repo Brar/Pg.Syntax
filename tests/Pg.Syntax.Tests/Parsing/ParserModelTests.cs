@@ -41,7 +41,7 @@ public class ParserModelTests
                 for (int i = range.Item1; i < range.Item2 && Volatile.Read(ref found) < MaxProblems; i++)
                 {
                     Sentence sentence = walks.Generate(s_seed, i);
-                    string text = walks.Realize(sentence);
+                    string text = walks.Realize(sentence, s_seed, i);
                     if (Difference(local.Model, local.Steps, text, (ParseMode)sentence.Mode, out bool isAccepted, out bool isRaised) is string difference)
                     {
                         Interlocked.Increment(ref found);
@@ -75,6 +75,51 @@ public class ParserModelTests
         Assert.InRange(accepted, s_count / 50, s_count);
     }
 
+    /// <summary>
+    /// The same where bison's stack runs out: a walk of the default mode inside SQL function bodies, nested so deep
+    /// that the 10,000th entry falls into the walk. Which push it is, and whether bison had read the next token
+    /// then, decides the error.
+    /// </summary>
+    [Fact]
+    public void Where_bisons_stack_runs_out_the_parser_says_so_at_the_same_token()
+    {
+        int count = s_count / 40;       // each text is long
+        var walks = new RandomWalks(GrammarData.Grammar, GrammarData.Automaton);
+        var problems = new ConcurrentBag<string>();
+        int exhausted = 0;
+        Parallel.For(
+            0,
+            count,
+            static () => (Model: new BisonModel(), Steps: new List<LrStep>()),
+            (i, loop, local) =>
+            {
+                Sentence sentence = walks.Generate(s_seed, i);
+                if (sentence.Mode == 0 && problems.Count < 100)
+                {
+                    string walk = walks.Realize(sentence, s_seed, i);
+                    int peak = local.Model.Run(LexedText.Lex(walk), ParseMode.Default, static _ => false).PeakHeight;
+                    string text = string.Concat(RandomWalks.NestStatement(LalrLimit - (i % peak)).Select(static part => new StringBuilder().Insert(0, part.Text, part.Count))) + walk;
+                    if (Difference(local.Model, local.Steps, text, ParseMode.Default, out _, out _) is string difference)
+                    {
+                        problems.Add($"{LalrLimit - (i % peak)}: {walk}\n    {difference}");
+                    }
+
+                    if (local.Steps.Count > 0 && local.Steps[^1].Height == LalrLimit)
+                    {
+                        Interlocked.Increment(ref exhausted);
+                    }
+                }
+
+                return local;
+            },
+            static _ => { });
+        Assert.True(problems.IsEmpty, $"Seed {s_seed}: the parser and bison differ at the stack limit.\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(8)));
+        Assert.InRange(exhausted, count / 3, count);
+    }
+
+    /// <summary>YYMAXDEPTH.</summary>
+    private const int LalrLimit = 10_000;
+
     private static string? Difference(BisonModel model, List<LrStep> steps, string text, ParseMode mode, out bool isAccepted, out bool isRaised)
     {
         LexedText lexed = LexedText.Lex(text);
@@ -90,13 +135,13 @@ public class ParserModelTests
 
         if (!isRaised)
         {
-            // A walk's text is ASCII and has no lexer error, so a cursor position is an index plus 1.
-            string theirs = result.Outcome == LalrOutcome.Accepted
-                ? "accepted"
+            // A walk's text is ASCII, so a cursor position is an index plus 1.
+            string theirs = result.Outcome == LalrOutcome.Accepted ? "accepted"
+                : result.Outcome == LalrOutcome.Incomplete ? LexerError(LexMessages.Render(lexed, lexed.FirstError!.Value))
                 : string.Create(CultureInfo.InvariantCulture, $"{(result.Outcome == LalrOutcome.Exhausted ? "memory exhausted" : "syntax error")} at {lexed.Tokens[model.TokenOfResult].Start + 1}");
-            string ours = outcome.FirstError is RenderedDiagnostic error
-                ? string.Create(CultureInfo.InvariantCulture, $"{(error.Message.StartsWith("syntax error", StringComparison.Ordinal) ? "syntax error" : error.Message.StartsWith("memory exhausted", StringComparison.Ordinal) ? "memory exhausted" : error.Message)} at {error.CursorPosition}")
-                : "accepted";
+            string ours = outcome.FirstError is not RenderedDiagnostic error ? "accepted"
+                : result.Outcome == LalrOutcome.Incomplete ? LexerError(error)
+                : string.Create(CultureInfo.InvariantCulture, $"{(error.Message.StartsWith("syntax error", StringComparison.Ordinal) ? "syntax error" : error.Message.StartsWith("memory exhausted", StringComparison.Ordinal) ? "memory exhausted" : error.Message)} at {error.CursorPosition}");
             if (theirs != ours)
             {
                 return $"PostgreSQL: {theirs}; the parser: {ours}";
@@ -104,5 +149,7 @@ public class ParserModelTests
         }
 
         return model.Agrees(steps, out string detail) ? null : detail;
+
+        static string LexerError(RenderedDiagnostic error) => string.Create(CultureInfo.InvariantCulture, $"{error.SqlState} at {error.CursorPosition}: {error.Message}");
     }
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Parsing;
@@ -18,7 +17,6 @@ internal sealed class BisonModel
     private readonly LalrSimulator _simulator;
     private readonly int[] _symbolByKind = new int[3000];
     private readonly int[] _modeTokens;         // by RawParseMode: the symbol raw_parser injects, or -1
-    private readonly StringBuilder _trace = new();
     private readonly List<int> _symbols = [];
     private readonly List<int> _tokens = [];
     private readonly List<LrStep> _steps = [];
@@ -123,13 +121,31 @@ internal sealed class BisonModel
         }
 
         _tokens.Add(limit);
-        LexedToEnd = limit == end;
-        _trace.Clear();
-        _simulator.OnReduce = onReduce;
+        LexedToEnd = lexed.FirstError is null;
+        _steps.Clear();
+        _rules.Clear();
+        _simulator.OnShift = (token, height) => _steps.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, token < 0 ? -1 : _tokens[token], height));
+        _simulator.OnReduce = rule =>
+        {
+            _rules.Add(rule);
+            Trigger trigger = _simulator.HasLookahead ? Trigger.Lookahead : Trigger.LastShifted;
+            int height = _simulator.Stack.Length;
+            if (raises(rule))
+            {
+                _steps.Add(new LrStep(LrStepKind.Raise, trigger, rule, height));
+            }
+
+            if (_grammar.Tables.R2[rule] == 0)
+            {
+                _steps.Add(new LrStep(LrStepKind.EmptyRule, trigger, rule, height + 1));
+            }
+
+            onReduce?.Invoke(rule);
+        };
         _result = _simulator.Parse(
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_symbols), _modeTokens[(int)mode], _trace, incomplete: !LexedToEnd);
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_symbols), _modeTokens[(int)mode], incomplete: !LexedToEnd);
+        _simulator.OnShift = null;
         _simulator.OnReduce = null;
-        ReadSteps(raises);
         return _result;
     }
 
@@ -144,52 +160,6 @@ internal sealed class BisonModel
             _ => "FORMAT_LA",
         }).Number;
 
-    /// <summary>Takes the steps from bison's canonical trace (oracle.md 1.6).</summary>
-    private void ReadSteps(Func<int, bool> raises)
-    {
-        _steps.Clear();
-        _rules.Clear();
-        bool read = false;      // whether bison holds a token it has read and not shifted
-        foreach (ReadOnlySpan<char> line in _trace.ToString().AsSpan().EnumerateLines())
-        {
-            if (line.IsEmpty)
-            {
-                continue;
-            }
-
-            if (line[0] == 'F')
-            {
-                read = true;
-            }
-            else if (line[0] == 'S')
-            {
-                int a = line[2..].IndexOf(' ') + 2;
-                int b = line[(a + 1)..].IndexOf(' ') + a + 1;
-                int token = int.Parse(line[2..a], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-                int height = int.Parse(line[(a + 1)..b], NumberStyles.None, CultureInfo.InvariantCulture);
-                _steps.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, token < 0 ? -1 : _tokens[token], height));
-                read = false;
-            }
-            else if (line[0] == 'R')
-            {
-                int a = line[2..].IndexOf(' ') + 2;
-                int rule = int.Parse(line[2..a], NumberStyles.None, CultureInfo.InvariantCulture);
-                _rules.Add(rule);
-                Trigger trigger = read ? Trigger.Lookahead : Trigger.LastShifted;
-                int height = int.Parse(line[(line.LastIndexOf(' ') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture);
-                if (raises(rule))
-                {
-                    _steps.Add(new LrStep(LrStepKind.Raise, trigger, rule, height));
-                }
-
-                if (_grammar.Tables.R2[rule] == 0)
-                {
-                    _steps.Add(new LrStep(LrStepKind.EmptyRule, trigger, rule, height + 1));
-                }
-            }
-        }
-    }
-
     /// <summary>
     /// Compares the steps the parser accounted for with bison's on the text of the last run: every shift and every
     /// push of an empty rule, in order, with the height after it and with whether bison had read the next token.
@@ -198,14 +168,21 @@ internal sealed class BisonModel
     public bool Agrees(List<LrStep> ours, out string detail)
     {
         // Where the lexer raised, bison stopped when it read that token. What the parser did after reading it says
-        // nothing.
+        // nothing: it takes the token for the end of the input.
         int count = ours.Count;
         if (_result.Outcome == LalrOutcome.Incomplete)
         {
-            count = ours.FindLastIndex(static step => step.Kind == LrStepKind.Shift) + 1;
-            while (count < ours.Count && ours[count].Trigger == Trigger.LastShifted)
+            int unread = _tokens[^1];
+            int end = ours.FindIndex(step => step.Kind == LrStepKind.Shift && step.Token == unread);
+            count = end < 0 ? count : end;
+            if (ours.Take(count).Count(static step => step.Kind == LrStepKind.Shift) == _steps.Count(static step => step.Kind == LrStepKind.Shift))
             {
-                count++;
+                int last = count;
+                count = ours.FindLastIndex(count - 1, static step => step.Kind == LrStepKind.Shift) + 1;
+                while (count < last && ours[count].Trigger == Trigger.LastShifted)
+                {
+                    count++;
+                }
             }
         }
 
