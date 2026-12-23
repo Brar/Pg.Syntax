@@ -1,0 +1,1380 @@
+# The trees of some texts. TreeExamplesTests.cs says how to read and to update this file.
+# Targets, names and values
+
+### SELECT 1, 'a' AS b, t.*, "C".d e
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: LiteralExpression
+        Literal: '1' IntegerLiteralToken
+    Targets[1]: ExpressionTarget
+      Expression: LiteralExpression
+        Literal: ''a'' StringLiteralToken
+      AsKeyword: 'AS'
+      Label: 'b' IdentifierToken
+    Targets[2]: ExpressionTarget
+      Expression: ColumnReference
+        Identifier: 't' IdentifierToken
+        Indirection[0]: StarSelection
+          DotToken: '.'
+          AsteriskToken: '*'
+    Targets[3]: ExpressionTarget
+      Expression: ColumnReference
+        Identifier: '"C"' IdentifierToken
+        Indirection[0]: FieldSelection
+          DotToken: '.'
+          Name: 'd' IdentifierToken
+      Label: 'e' IdentifierToken
+
+### SELECT DISTINCT ON (a) b[1], c[2:], (d).e, (f).*, $1[2].g FROM h
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Distinct: DistinctClause
+      DistinctKeyword: 'DISTINCT'
+      OnKeyword: 'ON'
+      OpenParenToken: '('
+      Expressions[0]: ColumnReference
+        Identifier: 'a' IdentifierToken
+      CloseParenToken: ')'
+    Targets[0]: ExpressionTarget
+      Expression: ColumnReference
+        Identifier: 'b' IdentifierToken
+        Indirection[0]: Subscript
+          OpenBracketToken: '['
+          Index: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+          CloseBracketToken: ']'
+    Targets[1]: ExpressionTarget
+      Expression: ColumnReference
+        Identifier: 'c' IdentifierToken
+        Indirection[0]: Slice
+          OpenBracketToken: '['
+          LowerBound: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+          ColonToken: ':'
+          CloseBracketToken: ']'
+    Targets[2]: ExpressionTarget
+      Expression: IndirectionExpression
+        Expression: ParenthesizedExpression
+          OpenParenToken: '('
+          Expression: ColumnReference
+            Identifier: 'd' IdentifierToken
+          CloseParenToken: ')'
+        Indirection[0]: FieldSelection
+          DotToken: '.'
+          Name: 'e' IdentifierToken
+    Targets[3]: ExpressionTarget
+      Expression: IndirectionExpression
+        Expression: ParenthesizedExpression
+          OpenParenToken: '('
+          Expression: ColumnReference
+            Identifier: 'f' IdentifierToken
+          CloseParenToken: ')'
+        Indirection[0]: StarSelection
+          DotToken: '.'
+          AsteriskToken: '*'
+    Targets[4]: ExpressionTarget
+      Expression: IndirectionExpression
+        Expression: ParameterExpression
+          ParameterToken: '$1'
+        Indirection[0]: Subscript
+          OpenBracketToken: '['
+          Index: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+          CloseBracketToken: ']'
+        Indirection[1]: FieldSelection
+          DotToken: '.'
+          Name: 'g' IdentifierToken
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: RelationTableReference
+        Relation: RelationExpression
+          Name: QualifiedName
+            Identifier: 'h' IdentifierToken
+
+### SELECT ALL * INTO TEMP TABLE t FROM ONLY (a.b) AS x (y, z) TABLESAMPLE system (10) REPEATABLE (1)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    AllKeyword: 'ALL'
+    Targets[0]: StarTarget
+      AsteriskToken: '*'
+    Into: IntoClause
+      IntoKeyword: 'INTO'
+      PersistenceKeyword: 'TEMP' TempKeyword
+      TableKeyword: 'TABLE'
+      Table: QualifiedName
+        Identifier: 't' IdentifierToken
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: RelationTableReference
+        Relation: RelationExpression
+          OnlyKeyword: 'ONLY'
+          OpenParenToken: '('
+          Name: QualifiedName
+            Identifier: 'a' IdentifierToken
+            Indirection[0]: FieldSelection
+              DotToken: '.'
+              Name: 'b' IdentifierToken
+          CloseParenToken: ')'
+        Alias: AliasClause
+          AsKeyword: 'AS'
+          Name: 'x' IdentifierToken
+          Columns: ColumnNameList
+            OpenParenToken: '('
+            Names[0]: Name
+              Identifier: 'y' IdentifierToken
+            Names[1]: Name
+              Identifier: 'z' IdentifierToken
+            CloseParenToken: ')'
+        Sample: TableSampleClause
+          TablesampleKeyword: 'TABLESAMPLE'
+          Method: QualifiedName
+            Identifier: 'system' IdentifierToken
+          OpenParenToken: '('
+          Arguments[0]: LiteralExpression
+            Literal: '10' IntegerLiteralToken
+          CloseParenToken: ')'
+          Repeatable: RepeatableClause
+            RepeatableKeyword: 'REPEATABLE'
+            OpenParenToken: '('
+            Seed: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+            CloseParenToken: ')'
+
+# Operators and precedence
+
+### SELECT NOT a = b + 2 * -c OR d IS NOT NULL AND e
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: BinaryExpression
+        Left: PrefixUnaryExpression
+          OperatorToken: 'NOT' NotKeyword
+          Operand: BinaryExpression
+            Left: ColumnReference
+              Identifier: 'a' IdentifierToken
+            OperatorToken: '=' EqualsToken
+            Right: BinaryExpression
+              Left: ColumnReference
+                Identifier: 'b' IdentifierToken
+              OperatorToken: '+' PlusToken
+              Right: BinaryExpression
+                Left: LiteralExpression
+                  Literal: '2' IntegerLiteralToken
+                OperatorToken: '*' AsteriskToken
+                Right: PrefixUnaryExpression
+                  OperatorToken: '-' MinusToken
+                  Operand: ColumnReference
+                    Identifier: 'c' IdentifierToken
+        OperatorToken: 'OR' OrKeyword
+        Right: BinaryExpression
+          Left: IsExpression
+            Expression: ColumnReference
+              Identifier: 'd' IdentifierToken
+            IsKeyword: 'IS'
+            NotKeyword: 'NOT'
+            TestKeyword: 'NULL' NullKeyword
+          OperatorToken: 'AND' AndKeyword
+          Right: ColumnReference
+            Identifier: 'e' IdentifierToken
+
+### SELECT a OPERATOR(pg_catalog.+) b, @ c, a COLLATE "C" || d::text[] AT TIME ZONE 'UTC'
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: BinaryExpression
+        Left: ColumnReference
+          Identifier: 'a' IdentifierToken
+        QualifiedOperator: QualifiedOperator
+          OperatorKeyword: 'OPERATOR'
+          OpenParenToken: '('
+          Qualifiers[0]: OperatorQualifier
+            Identifier: 'pg_catalog' IdentifierToken
+            DotToken: '.'
+          OperatorToken: '+' PlusToken
+          CloseParenToken: ')'
+        Right: ColumnReference
+          Identifier: 'b' IdentifierToken
+    Targets[1]: ExpressionTarget
+      Expression: PrefixUnaryExpression
+        OperatorToken: '@'
+        Operand: ColumnReference
+          Identifier: 'c' IdentifierToken
+    Targets[2]: ExpressionTarget
+      Expression: BinaryExpression
+        Left: CollateExpression
+          Expression: ColumnReference
+            Identifier: 'a' IdentifierToken
+          CollateKeyword: 'COLLATE'
+          Collation: QualifiedName
+            Identifier: '"C"' IdentifierToken
+        OperatorToken: '||'
+        Right: AtTimeZoneExpression
+          Expression: TypeCastExpression
+            Expression: ColumnReference
+              Identifier: 'd' IdentifierToken
+            ColonColonToken: '::'
+            Type: TypeName
+              Type: GenericTypeName
+                Identifier: 'text' IdentifierToken
+              ArrayBounds[0]: ArrayBound
+                OpenBracketToken: '['
+                CloseBracketToken: ']'
+          AtKeyword: 'AT'
+          TimeKeyword: 'TIME'
+          ZoneKeyword: 'ZONE'
+          TimeZone: LiteralExpression
+            Literal: ''UTC'' StringLiteralToken
+
+### SELECT a BETWEEN SYMMETRIC 1 AND 2, b NOT IN (1, 2), c IN (SELECT 1), d NOT ILIKE 'x' ESCAPE '!', e LIKE ALL (f)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: BetweenExpression
+        Expression: ColumnReference
+          Identifier: 'a' IdentifierToken
+        BetweenKeyword: 'BETWEEN'
+        SymmetryKeyword: 'SYMMETRIC' SymmetricKeyword
+        LowerBound: LiteralExpression
+          Literal: '1' IntegerLiteralToken
+        AndKeyword: 'AND'
+        UpperBound: LiteralExpression
+          Literal: '2' IntegerLiteralToken
+    Targets[1]: ExpressionTarget
+      Expression: InListExpression
+        Expression: ColumnReference
+          Identifier: 'b' IdentifierToken
+        NotKeyword: 'NOT'
+        InKeyword: 'IN'
+        OpenParenToken: '('
+        Values[0]: LiteralExpression
+          Literal: '1' IntegerLiteralToken
+        Values[1]: LiteralExpression
+          Literal: '2' IntegerLiteralToken
+        CloseParenToken: ')'
+    Targets[2]: ExpressionTarget
+      Expression: InSubqueryExpression
+        Expression: ColumnReference
+          Identifier: 'c' IdentifierToken
+        InKeyword: 'IN'
+        Subquery: ParenthesizedQuery
+          OpenParenToken: '('
+          Query: SelectQuery
+            SelectKeyword: 'SELECT'
+            Targets[0]: ExpressionTarget
+              Expression: LiteralExpression
+                Literal: '1' IntegerLiteralToken
+          CloseParenToken: ')'
+    Targets[3]: ExpressionTarget
+      Expression: LikeExpression
+        Expression: ColumnReference
+          Identifier: 'd' IdentifierToken
+        NotKeyword: 'NOT'
+        OperatorKeyword: 'ILIKE' IlikeKeyword
+        Pattern: LiteralExpression
+          Literal: ''x'' StringLiteralToken
+        EscapeKeyword: 'ESCAPE'
+        Escape: LiteralExpression
+          Literal: ''!'' StringLiteralToken
+    Targets[4]: ExpressionTarget
+      Expression: QuantifiedComparisonExpression
+        Left: ColumnReference
+          Identifier: 'e' IdentifierToken
+        OperatorToken: 'LIKE' LikeKeyword
+        QuantifierKeyword: 'ALL' AllKeyword
+        Right: ParenthesizedExpression
+          OpenParenToken: '('
+          Expression: ColumnReference
+            Identifier: 'f' IdentifierToken
+          CloseParenToken: ')'
+
+### SELECT a IS DISTINCT FROM b, c IS NFC NORMALIZED, d IS JSON OBJECT WITH UNIQUE KEYS, e ISNULL, (1, 2) OVERLAPS ROW(3, 4)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: IsDistinctFromExpression
+        Left: ColumnReference
+          Identifier: 'a' IdentifierToken
+        IsKeyword: 'IS'
+        DistinctKeyword: 'DISTINCT'
+        FromKeyword: 'FROM'
+        Right: ColumnReference
+          Identifier: 'b' IdentifierToken
+    Targets[1]: ExpressionTarget
+      Expression: IsNormalizedExpression
+        Expression: ColumnReference
+          Identifier: 'c' IdentifierToken
+        IsKeyword: 'IS'
+        FormKeyword: 'NFC' NfcKeyword
+        NormalizedKeyword: 'NORMALIZED'
+    Targets[2]: ExpressionTarget
+      Expression: IsJsonExpression
+        Expression: ColumnReference
+          Identifier: 'd' IdentifierToken
+        IsKeyword: 'IS'
+        JsonKeyword: 'JSON'
+        TypeKeyword: 'OBJECT' ObjectKeyword
+        KeyUniqueness: JsonKeyUniquenessClause
+          WithOrWithoutKeyword: 'WITH' WithKeyword
+          UniqueKeyword: 'UNIQUE'
+          KeysKeyword: 'KEYS'
+    Targets[3]: ExpressionTarget
+      Expression: NullTestExpression
+        Expression: ColumnReference
+          Identifier: 'e' IdentifierToken
+        TestKeyword: 'ISNULL' IsnullKeyword
+    Targets[4]: ExpressionTarget
+      Expression: OverlapsExpression
+        Left: RowExpression
+          OpenParenToken: '('
+          Values[0]: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+          Values[1]: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+          CloseParenToken: ')'
+        OverlapsKeyword: 'OVERLAPS'
+        Right: RowExpression
+          RowKeyword: 'ROW'
+          OpenParenToken: '('
+          Values[0]: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+          Values[1]: LiteralExpression
+            Literal: '4' IntegerLiteralToken
+          CloseParenToken: ')'
+
+# Function calls and the functions with a syntax of their own
+
+### SELECT count(*), f(a, b => 1, VARIADIC c), g(DISTINCT x ORDER BY y DESC NULLS LAST) FILTER (WHERE z) OVER (w PARTITION BY p ROWS BETWEEN 1 PRECEDING AND CURRENT ROW EXCLUDE TIES)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: FunctionCallExpression
+        Function: QualifiedName
+          Identifier: 'count' IdentifierToken
+        ArgumentList: FunctionArgumentList
+          OpenParenToken: '('
+          AsteriskToken: '*'
+          CloseParenToken: ')'
+    Targets[1]: ExpressionTarget
+      Expression: FunctionCallExpression
+        Function: QualifiedName
+          Identifier: 'f' IdentifierToken
+        ArgumentList: FunctionArgumentList
+          OpenParenToken: '('
+          Arguments[0]: FunctionArgument
+            Expression: ColumnReference
+              Identifier: 'a' IdentifierToken
+          Arguments[1]: FunctionArgument
+            Name: 'b' IdentifierToken
+            ArrowToken: '=>' EqualsGreaterToken
+            Expression: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+          Arguments[2]: FunctionArgument
+            VariadicKeyword: 'VARIADIC'
+            Expression: ColumnReference
+              Identifier: 'c' IdentifierToken
+          CloseParenToken: ')'
+    Targets[2]: ExpressionTarget
+      Expression: FunctionCallExpression
+        Function: QualifiedName
+          Identifier: 'g' IdentifierToken
+        ArgumentList: FunctionArgumentList
+          OpenParenToken: '('
+          QuantifierKeyword: 'DISTINCT' DistinctKeyword
+          Arguments[0]: FunctionArgument
+            Expression: ColumnReference
+              Identifier: 'x' IdentifierToken
+          OrderBy: OrderByClause
+            OrderKeyword: 'ORDER'
+            ByKeyword: 'BY'
+            Items[0]: SortItem
+              Expression: ColumnReference
+                Identifier: 'y' IdentifierToken
+              DirectionKeyword: 'DESC' DescKeyword
+              NullsOrdering: NullsOrdering
+                NullsKeyword: 'NULLS'
+                PositionKeyword: 'LAST' LastKeyword
+          CloseParenToken: ')'
+        Filter: FilterClause
+          FilterKeyword: 'FILTER'
+          OpenParenToken: '('
+          WhereKeyword: 'WHERE'
+          Condition: ColumnReference
+            Identifier: 'z' IdentifierToken
+          CloseParenToken: ')'
+        Over: OverClause
+          OverKeyword: 'OVER'
+          Window: WindowSpecification
+            OpenParenToken: '('
+            ExistingWindow: 'w' IdentifierToken
+            PartitionBy: WindowPartitionClause
+              PartitionKeyword: 'PARTITION'
+              ByKeyword: 'BY'
+              Expressions[0]: ColumnReference
+                Identifier: 'p' IdentifierToken
+            Frame: WindowFrameClause
+              UnitKeyword: 'ROWS' RowsKeyword
+              BetweenKeyword: 'BETWEEN'
+              Start: OffsetFrameBound
+                Offset: LiteralExpression
+                  Literal: '1' IntegerLiteralToken
+                DirectionKeyword: 'PRECEDING' PrecedingKeyword
+              AndKeyword: 'AND'
+              End: CurrentRowFrameBound
+                CurrentKeyword: 'CURRENT'
+                RowKeyword: 'ROW'
+              Exclusion: FrameExclusionClause
+                ExcludeKeyword: 'EXCLUDE'
+                WhatKeyword: 'TIES' TiesKeyword
+            CloseParenToken: ')'
+
+### SELECT CASE a WHEN 1 THEN 2 ELSE 3 END, CAST(b AS int), COALESCE(c, d), CURRENT_TIMESTAMP(3), EXTRACT(year FROM e), ARRAY[[1], [2]], EXISTS (SELECT)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: CaseExpression
+        CaseKeyword: 'CASE'
+        Value: ColumnReference
+          Identifier: 'a' IdentifierToken
+        WhenClauses[0]: CaseWhenClause
+          WhenKeyword: 'WHEN'
+          Condition: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+          ThenKeyword: 'THEN'
+          Result: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+        ElseClause: CaseElseClause
+          ElseKeyword: 'ELSE'
+          Result: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+        EndKeyword: 'END'
+    Targets[1]: ExpressionTarget
+      Expression: CastExpression
+        CastKeyword: 'CAST'
+        OpenParenToken: '('
+        Expression: ColumnReference
+          Identifier: 'b' IdentifierToken
+        AsKeyword: 'AS'
+        Type: TypeName
+          Type: NumericTypeName
+            TypeKeyword: 'int' IntKeyword
+        CloseParenToken: ')'
+    Targets[2]: ExpressionTarget
+      Expression: KeywordFunctionExpression
+        FunctionKeyword: 'COALESCE' CoalesceKeyword
+        OpenParenToken: '('
+        Arguments[0]: ColumnReference
+          Identifier: 'c' IdentifierToken
+        Arguments[1]: ColumnReference
+          Identifier: 'd' IdentifierToken
+        CloseParenToken: ')'
+    Targets[3]: ExpressionTarget
+      Expression: SqlValueFunctionExpression
+        FunctionKeyword: 'CURRENT_TIMESTAMP' CurrentTimestampKeyword
+        Precision: TypeModifiers
+          OpenParenToken: '('
+          Modifiers[0]: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+          CloseParenToken: ')'
+    Targets[4]: ExpressionTarget
+      Expression: ExtractExpression
+        ExtractKeyword: 'EXTRACT'
+        OpenParenToken: '('
+        Field: 'year' YearKeyword
+        FromKeyword: 'FROM'
+        Expression: ColumnReference
+          Identifier: 'e' IdentifierToken
+        CloseParenToken: ')'
+    Targets[5]: ExpressionTarget
+      Expression: ArrayExpression
+        ArrayKeyword: 'ARRAY'
+        OpenBracketToken: '['
+        Elements[0]: ArrayExpression
+          OpenBracketToken: '['
+          Elements[0]: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+          CloseBracketToken: ']'
+        Elements[1]: ArrayExpression
+          OpenBracketToken: '['
+          Elements[0]: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+          CloseBracketToken: ']'
+        CloseBracketToken: ']'
+    Targets[6]: ExpressionTarget
+      Expression: ExistsExpression
+        ExistsKeyword: 'EXISTS'
+        Subquery: ParenthesizedQuery
+          OpenParenToken: '('
+          Query: SelectQuery
+            SelectKeyword: 'SELECT'
+          CloseParenToken: ')'
+
+### SELECT TRIM(LEADING 'x' FROM a), SUBSTRING(b FROM 1 FOR 2), OVERLAY(c PLACING d FROM 1), POSITION('a' IN 'b'), substring(e, 1)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: TrimExpression
+        TrimKeyword: 'TRIM'
+        OpenParenToken: '('
+        SideKeyword: 'LEADING' LeadingKeyword
+        Characters: LiteralExpression
+          Literal: ''x'' StringLiteralToken
+        FromKeyword: 'FROM'
+        Arguments[0]: ColumnReference
+          Identifier: 'a' IdentifierToken
+        CloseParenToken: ')'
+    Targets[1]: ExpressionTarget
+      Expression: SubstringExpression
+        SubstringKeyword: 'SUBSTRING'
+        OpenParenToken: '('
+        Expression: ColumnReference
+          Identifier: 'b' IdentifierToken
+        Parts[0]: SubstringPart
+          PartKeyword: 'FROM' FromKeyword
+          Expression: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+        Parts[1]: SubstringPart
+          PartKeyword: 'FOR' ForKeyword
+          Expression: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+        CloseParenToken: ')'
+    Targets[2]: ExpressionTarget
+      Expression: OverlayExpression
+        OverlayKeyword: 'OVERLAY'
+        OpenParenToken: '('
+        Expression: ColumnReference
+          Identifier: 'c' IdentifierToken
+        PlacingKeyword: 'PLACING'
+        Replacement: ColumnReference
+          Identifier: 'd' IdentifierToken
+        FromKeyword: 'FROM'
+        Start: LiteralExpression
+          Literal: '1' IntegerLiteralToken
+        CloseParenToken: ')'
+    Targets[3]: ExpressionTarget
+      Expression: PositionExpression
+        PositionKeyword: 'POSITION'
+        OpenParenToken: '('
+        Substring: LiteralExpression
+          Literal: ''a'' StringLiteralToken
+        InKeyword: 'IN'
+        Expression: LiteralExpression
+          Literal: ''b'' StringLiteralToken
+        CloseParenToken: ')'
+    Targets[4]: ExpressionTarget
+      Expression: FunctionCallExpression
+        Function: QualifiedName
+          Identifier: 'substring' IdentifierToken
+        ArgumentList: FunctionArgumentList
+          OpenParenToken: '('
+          Arguments[0]: FunctionArgument
+            Expression: ColumnReference
+              Identifier: 'e' IdentifierToken
+          Arguments[1]: FunctionArgument
+            Expression: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+          CloseParenToken: ')'
+
+### SELECT JSON_OBJECT('a' : 1, b VALUE 2 ABSENT ON NULL RETURNING jsonb), JSON_ARRAY(1, 2), JSON_VALUE(a, '$.b' PASSING 1 AS x DEFAULT 0 ON EMPTY ERROR ON ERROR)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: JsonObjectExpression
+        JsonObjectKeyword: 'JSON_OBJECT'
+        OpenParenToken: '('
+        Members[0]: JsonKeyValue
+          Key: LiteralExpression
+            Literal: ''a'' StringLiteralToken
+          SeparatorToken: ':' ColonToken
+          Value: JsonValueExpression
+            Expression: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+        Members[1]: JsonKeyValue
+          Key: ColumnReference
+            Identifier: 'b' IdentifierToken
+          SeparatorToken: 'VALUE' ValueKeyword
+          Value: JsonValueExpression
+            Expression: LiteralExpression
+              Literal: '2' IntegerLiteralToken
+        NullClause: JsonNullClause
+          BehaviorKeyword: 'ABSENT' AbsentKeyword
+          OnKeyword: 'ON'
+          NullKeyword: 'NULL'
+        Returning: JsonReturningClause
+          ReturningKeyword: 'RETURNING'
+          Type: TypeName
+            Type: GenericTypeName
+              Identifier: 'jsonb' IdentifierToken
+        CloseParenToken: ')'
+    Targets[1]: ExpressionTarget
+      Expression: JsonArrayExpression
+        JsonArrayKeyword: 'JSON_ARRAY'
+        OpenParenToken: '('
+        Elements[0]: JsonValueExpression
+          Expression: LiteralExpression
+            Literal: '1' IntegerLiteralToken
+        Elements[1]: JsonValueExpression
+          Expression: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+        CloseParenToken: ')'
+    Targets[2]: ExpressionTarget
+      Expression: JsonQueryExpression
+        FunctionKeyword: 'JSON_VALUE' JsonValueKeyword
+        OpenParenToken: '('
+        Document: JsonValueExpression
+          Expression: ColumnReference
+            Identifier: 'a' IdentifierToken
+        CommaToken: ','
+        Path: LiteralExpression
+          Literal: ''$.b'' StringLiteralToken
+        Passing: JsonPassingClause
+          PassingKeyword: 'PASSING'
+          Arguments[0]: JsonArgument
+            Value: JsonValueExpression
+              Expression: LiteralExpression
+                Literal: '1' IntegerLiteralToken
+            AsKeyword: 'AS'
+            Name: 'x' IdentifierToken
+        OnEmpty: JsonBehaviorClause
+          BehaviorKeyword: 'DEFAULT' DefaultKeyword
+          Default: LiteralExpression
+            Literal: '0' IntegerLiteralToken
+          OnKeyword: 'ON'
+          EventKeyword: 'EMPTY' EmptyKeyword
+        OnError: JsonBehaviorClause
+          BehaviorKeyword: 'ERROR' ErrorKeyword
+          OnKeyword: 'ON'
+          EventKeyword: 'ERROR' ErrorKeyword
+        CloseParenToken: ')'
+
+### SELECT XMLELEMENT(NAME a, XMLATTRIBUTES(b AS c), d), XMLEXISTS('//a' PASSING BY REF b)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: XmlElementExpression
+        XmlelementKeyword: 'XMLELEMENT'
+        OpenParenToken: '('
+        NameKeyword: 'NAME'
+        Name: 'a' IdentifierToken
+        AttributesCommaToken: ',' CommaToken
+        Attributes: XmlAttributes
+          XmlattributesKeyword: 'XMLATTRIBUTES'
+          OpenParenToken: '('
+          Attributes[0]: LabeledExpression
+            Expression: ColumnReference
+              Identifier: 'b' IdentifierToken
+            AsKeyword: 'AS'
+            Label: 'c' IdentifierToken
+          CloseParenToken: ')'
+        ContentCommaToken: ',' CommaToken
+        Content[0]: ColumnReference
+          Identifier: 'd' IdentifierToken
+        CloseParenToken: ')'
+    Targets[1]: ExpressionTarget
+      Expression: XmlExistsExpression
+        XmlexistsKeyword: 'XMLEXISTS'
+        OpenParenToken: '('
+        Path: LiteralExpression
+          Literal: ''//a'' StringLiteralToken
+        Passing: XmlPassingClause
+          PassingKeyword: 'PASSING'
+          MechanismBefore: XmlPassingMechanism
+            ByKeyword: 'BY'
+            MechanismKeyword: 'REF' RefKeyword
+          Document: ColumnReference
+            Identifier: 'b' IdentifierToken
+        CloseParenToken: ')'
+
+# Types
+
+### [TypeName] SETOF pg_catalog.numeric(10, 2)[][3]
+TypeNameRoot
+  TypeName: TypeName
+    SetofKeyword: 'SETOF'
+    Type: GenericTypeName
+      Identifier: 'pg_catalog' IdentifierToken
+      Indirection[0]: FieldSelection
+        DotToken: '.'
+        Name: 'numeric' IdentifierToken
+      Modifiers: TypeModifiers
+        OpenParenToken: '('
+        Modifiers[0]: LiteralExpression
+          Literal: '10' IntegerLiteralToken
+        Modifiers[1]: LiteralExpression
+          Literal: '2' IntegerLiteralToken
+        CloseParenToken: ')'
+    ArrayBounds[0]: ArrayBound
+      OpenBracketToken: '['
+      CloseBracketToken: ']'
+    ArrayBounds[1]: ArrayBound
+      OpenBracketToken: '['
+      Size: '3' IntegerLiteralToken
+      CloseBracketToken: ']'
+  EndOfFileToken: ''
+
+### [TypeName] interval day to second(3) ARRAY[4]
+TypeNameRoot
+  TypeName: TypeName
+    Type: IntervalTypeName
+      IntervalKeyword: 'interval'
+      Qualifier: IntervalQualifier
+        FirstField: 'day' DayKeyword
+        ToKeyword: 'to'
+        LastField: 'second' SecondKeyword
+        Precision: TypeModifiers
+          OpenParenToken: '('
+          Modifiers[0]: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+          CloseParenToken: ')'
+    ArrayKeyword: 'ARRAY'
+    ArrayBounds[0]: ArrayBound
+      OpenBracketToken: '['
+      Size: '4' IntegerLiteralToken
+      CloseBracketToken: ']'
+  EndOfFileToken: ''
+
+### SELECT date '2026-01-01', interval '1' year, char(3) 'abc', f(1) 'x', NULL::timestamp(3) with time zone
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: TypedLiteralExpression
+        Type: GenericTypeName
+          Identifier: 'date' IdentifierToken
+        StringLiteralToken: ''2026-01-01''
+    Targets[1]: ExpressionTarget
+      Expression: TypedLiteralExpression
+        Type: IntervalTypeName
+          IntervalKeyword: 'interval'
+        StringLiteralToken: ''1''
+        IntervalQualifier: IntervalQualifier
+          FirstField: 'year' YearKeyword
+    Targets[2]: ExpressionTarget
+      Expression: TypedLiteralExpression
+        Type: CharacterTypeName
+          TypeKeyword: 'char' CharKeyword
+          Modifiers: TypeModifiers
+            OpenParenToken: '('
+            Modifiers[0]: LiteralExpression
+              Literal: '3' IntegerLiteralToken
+            CloseParenToken: ')'
+        StringLiteralToken: ''abc''
+    Targets[3]: ExpressionTarget
+      Expression: TypedLiteralExpression
+        Type: GenericTypeName
+          Identifier: 'f' IdentifierToken
+          Modifiers: TypeModifiers
+            OpenParenToken: '('
+            Modifiers[0]: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+            CloseParenToken: ')'
+        StringLiteralToken: ''x''
+    Targets[4]: ExpressionTarget
+      Expression: TypeCastExpression
+        Expression: LiteralExpression
+          Literal: 'NULL' NullKeyword
+        ColonColonToken: '::'
+        Type: TypeName
+          Type: DateTimeTypeName
+            TypeKeyword: 'timestamp' TimestampKeyword
+            Modifiers: TypeModifiers
+              OpenParenToken: '('
+              Modifiers[0]: LiteralExpression
+                Literal: '3' IntegerLiteralToken
+              CloseParenToken: ')'
+            WithOrWithoutKeyword: 'with' WithKeyword
+            TimeKeyword: 'time'
+            ZoneKeyword: 'zone'
+
+# Queries
+
+### (SELECT 1 UNION ALL SELECT 2) INTERSECT VALUES (3), (4) ORDER BY 1 USING < LIMIT 5 OFFSET 6 ROWS
+SelectStatement
+  Query: QueryWithClauses
+    Query: SetOperationQuery
+      Left: ParenthesizedQuery
+        OpenParenToken: '('
+        Query: SetOperationQuery
+          Left: SelectQuery
+            SelectKeyword: 'SELECT'
+            Targets[0]: ExpressionTarget
+              Expression: LiteralExpression
+                Literal: '1' IntegerLiteralToken
+          OperatorKeyword: 'UNION' UnionKeyword
+          QuantifierKeyword: 'ALL' AllKeyword
+          Right: SelectQuery
+            SelectKeyword: 'SELECT'
+            Targets[0]: ExpressionTarget
+              Expression: LiteralExpression
+                Literal: '2' IntegerLiteralToken
+        CloseParenToken: ')'
+      OperatorKeyword: 'INTERSECT' IntersectKeyword
+      Right: ValuesQuery
+        ValuesKeyword: 'VALUES'
+        Rows[0]: ValuesRow
+          OpenParenToken: '('
+          Values[0]: LiteralExpression
+            Literal: '3' IntegerLiteralToken
+          CloseParenToken: ')'
+        Rows[1]: ValuesRow
+          OpenParenToken: '('
+          Values[0]: LiteralExpression
+            Literal: '4' IntegerLiteralToken
+          CloseParenToken: ')'
+    OrderBy: OrderByClause
+      OrderKeyword: 'ORDER'
+      ByKeyword: 'BY'
+      Items[0]: SortItem
+        Expression: LiteralExpression
+          Literal: '1' IntegerLiteralToken
+        UsingKeyword: 'USING'
+        OperatorToken: '<' LessThanToken
+    TailClauses[0]: LimitClause
+      LimitKeyword: 'LIMIT'
+      Count: LiteralExpression
+        Literal: '5' IntegerLiteralToken
+    TailClauses[1]: OffsetClause
+      OffsetKeyword: 'OFFSET'
+      Offset: LiteralExpression
+        Literal: '6' IntegerLiteralToken
+      RowKeyword: 'ROWS' RowsKeyword
+
+### WITH RECURSIVE a (b) AS NOT MATERIALIZED (SELECT 1) SEARCH DEPTH FIRST BY b SET c, d AS (DELETE FROM e) TABLE a FETCH FIRST 2 ROWS WITH TIES FOR NO KEY UPDATE OF a SKIP LOCKED
+! ERROR: WITH TIES cannot be specified without ORDER BY clause
+SelectStatement
+  Query: QueryWithClauses
+    With: WithClause
+      WithKeyword: 'WITH'
+      RecursiveKeyword: 'RECURSIVE'
+      Expressions[0]: CommonTableExpression
+        Name: 'a' IdentifierToken
+        Columns: ColumnNameList
+          OpenParenToken: '('
+          Names[0]: Name
+            Identifier: 'b' IdentifierToken
+          CloseParenToken: ')'
+        AsKeyword: 'AS'
+        NotKeyword: 'NOT'
+        MaterializedKeyword: 'MATERIALIZED'
+        OpenParenToken: '('
+        Statement: SelectStatement
+          Query: SelectQuery
+            SelectKeyword: 'SELECT'
+            Targets[0]: ExpressionTarget
+              Expression: LiteralExpression
+                Literal: '1' IntegerLiteralToken
+        CloseParenToken: ')'
+        Search: CteSearchClause
+          SearchKeyword: 'SEARCH'
+          OrderKeyword: 'DEPTH' DepthKeyword
+          FirstKeyword: 'FIRST'
+          ByKeyword: 'BY'
+          Columns[0]: Name
+            Identifier: 'b' IdentifierToken
+          SetKeyword: 'SET'
+          SequenceColumn: 'c' IdentifierToken
+      Expressions[1]: CommonTableExpression
+        Name: 'd' IdentifierToken
+        AsKeyword: 'AS'
+        OpenParenToken: '('
+        Statement: UnmodeledStatement
+          Tokens[0]: 'DELETE'
+          Tokens[1]: 'FROM'
+          Tokens[2]: 'e'
+        CloseParenToken: ')'
+    Query: TableQuery
+      TableKeyword: 'TABLE'
+      Relation: RelationExpression
+        Name: QualifiedName
+          Identifier: 'a' IdentifierToken
+    TailClauses[0]: FetchClause
+      FetchKeyword: 'FETCH'
+      FirstKeyword: 'FIRST'
+      Count: LiteralExpression
+        Literal: '2' IntegerLiteralToken
+      RowKeyword: 'ROWS' RowsKeyword
+      WithKeyword: 'WITH'
+      TiesKeyword: 'TIES'
+    TailClauses[1]: LockingClause
+      ForKeyword: 'FOR'
+      NoKeyword: 'NO'
+      KeyKeyword: 'KEY'
+      StrengthKeyword: 'UPDATE' UpdateKeyword
+      OfKeyword: 'OF'
+      Relations[0]: QualifiedName
+        Identifier: 'a' IdentifierToken
+      SkipKeyword: 'SKIP'
+      LockedKeyword: 'LOCKED'
+
+### SELECT a FROM b WHERE c GROUP BY DISTINCT (), ROLLUP (d, (e, f)), GROUPING SETS (g, CUBE (h)) HAVING i WINDOW w AS (ORDER BY j RANGE UNBOUNDED PRECEDING)
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: ColumnReference
+        Identifier: 'a' IdentifierToken
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: RelationTableReference
+        Relation: RelationExpression
+          Name: QualifiedName
+            Identifier: 'b' IdentifierToken
+    Where: WhereClause
+      WhereKeyword: 'WHERE'
+      Condition: ColumnReference
+        Identifier: 'c' IdentifierToken
+    GroupBy: GroupByClause
+      GroupKeyword: 'GROUP'
+      ByKeyword: 'BY'
+      QuantifierKeyword: 'DISTINCT' DistinctKeyword
+      Elements[0]: EmptyGroupingSet
+        OpenParenToken: '('
+        CloseParenToken: ')'
+      Elements[1]: RollupGroupingElement
+        RollupKeyword: 'ROLLUP'
+        OpenParenToken: '('
+        Expressions[0]: ColumnReference
+          Identifier: 'd' IdentifierToken
+        Expressions[1]: RowExpression
+          OpenParenToken: '('
+          Values[0]: ColumnReference
+            Identifier: 'e' IdentifierToken
+          Values[1]: ColumnReference
+            Identifier: 'f' IdentifierToken
+          CloseParenToken: ')'
+        CloseParenToken: ')'
+      Elements[2]: GroupingSetsElement
+        GroupingKeyword: 'GROUPING'
+        SetsKeyword: 'SETS'
+        OpenParenToken: '('
+        Elements[0]: ExpressionGroupingElement
+          Expression: ColumnReference
+            Identifier: 'g' IdentifierToken
+        Elements[1]: CubeGroupingElement
+          CubeKeyword: 'CUBE'
+          OpenParenToken: '('
+          Expressions[0]: ColumnReference
+            Identifier: 'h' IdentifierToken
+          CloseParenToken: ')'
+        CloseParenToken: ')'
+    Having: HavingClause
+      HavingKeyword: 'HAVING'
+      Condition: ColumnReference
+        Identifier: 'i' IdentifierToken
+    Window: WindowClause
+      WindowKeyword: 'WINDOW'
+      Definitions[0]: WindowDefinition
+        Name: 'w' IdentifierToken
+        AsKeyword: 'AS'
+        Specification: WindowSpecification
+          OpenParenToken: '('
+          OrderBy: OrderByClause
+            OrderKeyword: 'ORDER'
+            ByKeyword: 'BY'
+            Items[0]: SortItem
+              Expression: ColumnReference
+                Identifier: 'j' IdentifierToken
+          Frame: WindowFrameClause
+            UnitKeyword: 'RANGE' RangeKeyword
+            Start: UnboundedFrameBound
+              UnboundedKeyword: 'UNBOUNDED'
+              DirectionKeyword: 'PRECEDING' PrecedingKeyword
+          CloseParenToken: ')'
+
+# FROM
+
+### SELECT FROM a NATURAL LEFT OUTER JOIN b, c JOIN (d CROSS JOIN e) AS f ON g JOIN h USING (i, j) AS k
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: JoinedTable
+        Left: RelationTableReference
+          Relation: RelationExpression
+            Name: QualifiedName
+              Identifier: 'a' IdentifierToken
+        NaturalKeyword: 'NATURAL'
+        TypeKeyword: 'LEFT' LeftKeyword
+        OuterKeyword: 'OUTER'
+        JoinKeyword: 'JOIN'
+        Right: RelationTableReference
+          Relation: RelationExpression
+            Name: QualifiedName
+              Identifier: 'b' IdentifierToken
+      Tables[1]: JoinedTable
+        Left: JoinedTable
+          Left: RelationTableReference
+            Relation: RelationExpression
+              Name: QualifiedName
+                Identifier: 'c' IdentifierToken
+          JoinKeyword: 'JOIN'
+          Right: ParenthesizedJoin
+            OpenParenToken: '('
+            Join: JoinedTable
+              Left: RelationTableReference
+                Relation: RelationExpression
+                  Name: QualifiedName
+                    Identifier: 'd' IdentifierToken
+              TypeKeyword: 'CROSS' CrossKeyword
+              JoinKeyword: 'JOIN'
+              Right: RelationTableReference
+                Relation: RelationExpression
+                  Name: QualifiedName
+                    Identifier: 'e' IdentifierToken
+            CloseParenToken: ')'
+            Alias: AliasClause
+              AsKeyword: 'AS'
+              Name: 'f' IdentifierToken
+          Qualification: JoinOnClause
+            OnKeyword: 'ON'
+            Condition: ColumnReference
+              Identifier: 'g' IdentifierToken
+        JoinKeyword: 'JOIN'
+        Right: RelationTableReference
+          Relation: RelationExpression
+            Name: QualifiedName
+              Identifier: 'h' IdentifierToken
+        Qualification: JoinUsingClause
+          UsingKeyword: 'USING'
+          Columns: ColumnNameList
+            OpenParenToken: '('
+            Names[0]: Name
+              Identifier: 'i' IdentifierToken
+            Names[1]: Name
+              Identifier: 'j' IdentifierToken
+            CloseParenToken: ')'
+          AsKeyword: 'AS'
+          Alias: 'k' IdentifierToken
+
+### SELECT FROM LATERAL (SELECT 1) AS a (b), f(1) WITH ORDINALITY AS g (x int, y text COLLATE "C"), ROWS FROM (h() AS (z int), i()) j
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: SubqueryTableReference
+        LateralKeyword: 'LATERAL'
+        Subquery: ParenthesizedQuery
+          OpenParenToken: '('
+          Query: SelectQuery
+            SelectKeyword: 'SELECT'
+            Targets[0]: ExpressionTarget
+              Expression: LiteralExpression
+                Literal: '1' IntegerLiteralToken
+          CloseParenToken: ')'
+        Alias: AliasClause
+          AsKeyword: 'AS'
+          Name: 'a' IdentifierToken
+          Columns: ColumnNameList
+            OpenParenToken: '('
+            Names[0]: Name
+              Identifier: 'b' IdentifierToken
+            CloseParenToken: ')'
+      Tables[1]: FunctionTableReference
+        Function: FunctionCallTable
+          Function: FunctionCallExpression
+            Function: QualifiedName
+              Identifier: 'f' IdentifierToken
+            ArgumentList: FunctionArgumentList
+              OpenParenToken: '('
+              Arguments[0]: FunctionArgument
+                Expression: LiteralExpression
+                  Literal: '1' IntegerLiteralToken
+              CloseParenToken: ')'
+        WithKeyword: 'WITH'
+        OrdinalityKeyword: 'ORDINALITY'
+        Alias: ColumnDefinitionAlias
+          AsKeyword: 'AS'
+          Name: 'g' IdentifierToken
+          OpenParenToken: '('
+          Columns[0]: TableFunctionElement
+            Name: 'x' IdentifierToken
+            Type: TypeName
+              Type: NumericTypeName
+                TypeKeyword: 'int' IntKeyword
+          Columns[1]: TableFunctionElement
+            Name: 'y' IdentifierToken
+            Type: TypeName
+              Type: GenericTypeName
+                Identifier: 'text' IdentifierToken
+            Collate: CollateClause
+              CollateKeyword: 'COLLATE'
+              Collation: QualifiedName
+                Identifier: '"C"' IdentifierToken
+          CloseParenToken: ')'
+      Tables[2]: FunctionTableReference
+        Function: RowsFromTable
+          RowsKeyword: 'ROWS'
+          FromKeyword: 'FROM'
+          OpenParenToken: '('
+          Items[0]: RowsFromItem
+            Function: FunctionCallExpression
+              Function: QualifiedName
+                Identifier: 'h' IdentifierToken
+              ArgumentList: FunctionArgumentList
+                OpenParenToken: '('
+                CloseParenToken: ')'
+            ColumnDefinitions: ColumnDefinitionList
+              AsKeyword: 'AS'
+              OpenParenToken: '('
+              Columns[0]: TableFunctionElement
+                Name: 'z' IdentifierToken
+                Type: TypeName
+                  Type: NumericTypeName
+                    TypeKeyword: 'int' IntKeyword
+              CloseParenToken: ')'
+          Items[1]: RowsFromItem
+            Function: FunctionCallExpression
+              Function: QualifiedName
+                Identifier: 'i' IdentifierToken
+              ArgumentList: FunctionArgumentList
+                OpenParenToken: '('
+                CloseParenToken: ')'
+          CloseParenToken: ')'
+        Alias: AliasClause
+          Name: 'j' IdentifierToken
+
+### SELECT FROM XMLTABLE(XMLNAMESPACES('u' AS p), '/r' PASSING d COLUMNS a int PATH '@a' NOT NULL, n FOR ORDINALITY) AS x
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: XmlTableReference
+        XmltableKeyword: 'XMLTABLE'
+        OpenParenToken: '('
+        Namespaces: XmlNamespacesClause
+          XmlnamespacesKeyword: 'XMLNAMESPACES'
+          OpenParenToken: '('
+          Namespaces[0]: XmlNamespace
+            Uri: LiteralExpression
+              Literal: ''u'' StringLiteralToken
+            AsKeyword: 'AS'
+            Name: 'p' IdentifierToken
+          CloseParenToken: ')'
+        CommaToken: ','
+        Row: LiteralExpression
+          Literal: ''/r'' StringLiteralToken
+        Passing: XmlPassingClause
+          PassingKeyword: 'PASSING'
+          Document: ColumnReference
+            Identifier: 'd' IdentifierToken
+        ColumnsKeyword: 'COLUMNS'
+        Columns[0]: XmlTableValueColumn
+          Name: 'a' IdentifierToken
+          Type: TypeName
+            Type: NumericTypeName
+              TypeKeyword: 'int' IntKeyword
+          Options[0]: XmlTableColumnOption
+            OptionKeyword: 'PATH' PathKeyword
+            Value: LiteralExpression
+              Literal: ''@a'' StringLiteralToken
+          Options[1]: XmlTableColumnOption
+            NotKeyword: 'NOT'
+            OptionKeyword: 'NULL' NullKeyword
+        Columns[1]: XmlTableOrdinalityColumn
+          Name: 'n' IdentifierToken
+          ForKeyword: 'FOR'
+          OrdinalityKeyword: 'ORDINALITY'
+        CloseParenToken: ')'
+        Alias: AliasClause
+          AsKeyword: 'AS'
+          Name: 'x' IdentifierToken
+
+### SELECT FROM JSON_TABLE(j, '$' AS p COLUMNS (a int PATH '$.a' NULL ON EMPTY, NESTED PATH '$.b' COLUMNS (c text EXISTS)))
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: JsonTableReference
+        JsonTableKeyword: 'JSON_TABLE'
+        OpenParenToken: '('
+        Document: JsonValueExpression
+          Expression: ColumnReference
+            Identifier: 'j' IdentifierToken
+        CommaToken: ','
+        Path: LiteralExpression
+          Literal: ''$'' StringLiteralToken
+        PathName: JsonTablePathName
+          AsKeyword: 'AS'
+          Name: 'p' IdentifierToken
+        Columns: JsonTableColumnsClause
+          ColumnsKeyword: 'COLUMNS'
+          OpenParenToken: '('
+          Columns[0]: JsonTableRegularColumn
+            Name: 'a' IdentifierToken
+            Type: TypeName
+              Type: NumericTypeName
+                TypeKeyword: 'int' IntKeyword
+            Path: JsonTablePathClause
+              PathKeyword: 'PATH'
+              StringLiteralToken: ''$.a''
+            OnEmpty: JsonBehaviorClause
+              BehaviorKeyword: 'NULL' NullKeyword
+              OnKeyword: 'ON'
+              EventKeyword: 'EMPTY' EmptyKeyword
+          Columns[1]: JsonTableNestedColumn
+            NestedKeyword: 'NESTED'
+            PathKeyword: 'PATH'
+            StringLiteralToken: ''$.b''
+            Columns: JsonTableColumnsClause
+              ColumnsKeyword: 'COLUMNS'
+              OpenParenToken: '('
+              Columns[0]: JsonTableExistsColumn
+                Name: 'c' IdentifierToken
+                Type: TypeName
+                  Type: GenericTypeName
+                    Identifier: 'text' IdentifierToken
+                ExistsKeyword: 'EXISTS'
+              CloseParenToken: ')'
+          CloseParenToken: ')'
+        CloseParenToken: ')'
+
+# What PL/pgSQL hands over
+
+### [PlpgsqlExpression] a > 0 FROM b
+PlpgsqlExpressionRoot
+  Expression: PlpgsqlExpression
+    Targets[0]: ExpressionTarget
+      Expression: BinaryExpression
+        Left: ColumnReference
+          Identifier: 'a' IdentifierToken
+        OperatorToken: '>' GreaterThanToken
+        Right: LiteralExpression
+          Literal: '0' IntegerLiteralToken
+    From: FromClause
+      FromKeyword: 'FROM'
+      Tables[0]: RelationTableReference
+        Relation: RelationExpression
+          Name: QualifiedName
+            Identifier: 'b' IdentifierToken
+  EndOfFileToken: ''
+
+### [PlpgsqlAssignment2] r.f[1] := 2 * x
+PlpgsqlAssignmentRoot
+  Assignment: PlpgsqlAssignment
+    Target: 'r' IdentifierToken
+    Indirection[0]: FieldSelection
+      DotToken: '.'
+      Name: 'f' IdentifierToken
+    Indirection[1]: Subscript
+      OpenBracketToken: '['
+      Index: LiteralExpression
+        Literal: '1' IntegerLiteralToken
+      CloseBracketToken: ']'
+    AssignmentToken: ':=' ColonEqualsToken
+    Expression: PlpgsqlExpression
+      Targets[0]: ExpressionTarget
+        Expression: BinaryExpression
+          Left: LiteralExpression
+            Literal: '2' IntegerLiteralToken
+          OperatorToken: '*' AsteriskToken
+          Right: ColumnReference
+            Identifier: 'x' IdentifierToken
+  EndOfFileToken: ''
+
+# Statements without nodes of their own, and empty ones
+
+### ;INSERT INTO t VALUES (1);
+StatementList
+  Statements[0]: RawStatement
+    SemicolonToken: ';'
+  Statements[1]: RawStatement
+    Statement: UnmodeledStatement
+      Tokens[0]: 'INSERT'
+      Tokens[1]: 'INTO'
+      Tokens[2]: 't'
+      Tokens[3]: 'VALUES'
+      Tokens[4]: '('
+      Tokens[5]: '1'
+      Tokens[6]: ')'
+    SemicolonToken: ';'
+  EndOfFileToken: ''
+
+# Errors: the parser stops at PostgreSQL's first error. What is missing has a place in the tree, the rest is skipped.
+
+### SELECT a + FROM b
+! ERROR: syntax error at or near "FROM"
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: BinaryExpression
+        Left: ColumnReference
+          Identifier: 'a' IdentifierToken
+        OperatorToken: '+' PlusToken
+        Right: MissingExpression
+          Placeholder: missing IdentifierToken
+skipped 'FROM'
+skipped 'b'
+
+### SELECT (1, 2 FROM a; SELECT 3
+! ERROR: syntax error at or near "FROM"
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: RowExpression
+        OpenParenToken: '('
+        Values[0]: LiteralExpression
+          Literal: '1' IntegerLiteralToken
+        Values[1]: LiteralExpression
+          Literal: '2' IntegerLiteralToken
+        CloseParenToken: missing CloseParenToken
+skipped 'FROM'
+skipped 'a'
+skipped ';'
+skipped 'SELECT'
+skipped '3'
+
+### SELECT f(a => 1) 'x'
+! ERROR: type modifier cannot have parameter name
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: FunctionCallExpression
+        Function: QualifiedName
+          Identifier: 'f' IdentifierToken
+        ArgumentList: FunctionArgumentList
+          OpenParenToken: '('
+          Arguments[0]: FunctionArgument
+            Name: 'a' IdentifierToken
+            ArrowToken: '=>' EqualsGreaterToken
+            Expression: LiteralExpression
+              Literal: '1' IntegerLiteralToken
+          CloseParenToken: ')'
+skipped ''x''
+
+### nonsense
+! ERROR: syntax error at or near "nonsense"
+StatementList
+  EndOfFileToken: ''
+skipped 'nonsense'
+
+### SELECT 1 WHERE
+! ERROR: syntax error at end of input
+SelectStatement
+  Query: SelectQuery
+    SelectKeyword: 'SELECT'
+    Targets[0]: ExpressionTarget
+      Expression: LiteralExpression
+        Literal: '1' IntegerLiteralToken
+    Where: WhereClause
+      WhereKeyword: 'WHERE'
+      Condition: MissingExpression
+        Placeholder: missing IdentifierToken

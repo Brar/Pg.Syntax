@@ -15,127 +15,117 @@ internal sealed partial class Parser
     /// gram.y: with_clause, cte_list. RECURSIVE is the keyword only before a name; otherwise it is the name of the
     /// first table expression (DP-11-02).
     /// </summary>
-    private void ParseWithClause()
+    private WithClauseSyntax ParseWithClause()
     {
         int m = LrMark();
         bool plainWith = _cur == SyntaxKind.WithKeyword;
-        EatToken();
-        if (plainWith && _cur == SyntaxKind.RecursiveKeyword && ParserKinds.IsColId(Peek()))
-        {
-            EatToken();
-        }
-
+        int with = Eat();
+        int recursive = plainWith && _cur == SyntaxKind.RecursiveKeyword && ParserKinds.IsColId(Peek()) ? Eat() : TokenHandle.None;
         int list = LrMark();
-        ParseCommonTableExpr();
+        NodeListMark nodes = BeginNodes();
+        Add(ParseCommonTableExpr());
         LrReduce(list);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseCommonTableExpr();
+            AddSeparator(Eat());
+            Add(ParseCommonTableExpr());
             LrReduce(list);
         }
 
         LrReduce(m);
+        Separated<CommonTableExpressionSyntax> expressions = TakeSeparated<CommonTableExpressionSyntax>(nodes);
+        return new WithClauseSyntax(_tree, with, recursive, expressions.Nodes, expressions.Separators);
     }
 
     /// <summary>
     /// gram.y: common_table_expr, opt_name_list, opt_materialized, opt_search_clause, opt_cycle_clause, columnList,
     /// columnElem, PreparableStmt (DP-11-21).
     /// </summary>
-    private void ParseCommonTableExpr()
+    private CommonTableExpressionSyntax ParseCommonTableExpr()
     {
         if (!EnterRecursion())
         {
-            return;
+            return new CommonTableExpressionSyntax(
+                _tree, MissingPlaceholder(), null, Missing(SyntaxKind.AsKeyword), TokenHandle.None, TokenHandle.None, Missing(SyntaxKind.OpenParenToken),
+                new MissingStatementSyntax(_tree, MissingPlaceholder()), Missing(SyntaxKind.CloseParenToken), null, null);
         }
 
         int m = LrMark();
-        ExpectColId();
+        int name = ExpectColId();
         int q = LrMark();
-        if (_cur == SyntaxKind.OpenParenToken)
-        {
-            EatToken();
-            ParseNameList();
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
+        ColumnNameListSyntax? columns = _cur == SyntaxKind.OpenParenToken ? ParseColumnNameList() : null;
         LrReduce(q);            // opt_name_list, also when empty
-        Expect(SyntaxKind.AsKeyword);
+        int asKeyword = Expect(SyntaxKind.AsKeyword);
         q = LrMark();
-        if (_cur == SyntaxKind.MaterializedKeyword)
-        {
-            EatToken();
-        }
-        else if (_cur == SyntaxKind.NotKeyword)
-        {
-            EatToken();
-            Expect(SyntaxKind.MaterializedKeyword);
-        }
-
+        int not = EatOptional(SyntaxKind.NotKeyword);
+        int materialized = not != TokenHandle.None ? Expect(SyntaxKind.MaterializedKeyword) : EatOptional(SyntaxKind.MaterializedKeyword);
         LrReduce(q);            // opt_materialized
-        Expect(SyntaxKind.OpenParenToken);
+        int open = Expect(SyntaxKind.OpenParenToken);
+        StatementSyntax statement;
         if (IsDataModification(_cur))
         {
-            int statement = LrMark();
-            LrReduce(statement);    // opt_with_clause: EMPTY
-            ParseDataModification(statement);
+            int first = _pos;
+            int missing = _tree.MissingCount;
+            int mark = LrMark();
+            LrReduce(mark);     // opt_with_clause: EMPTY
+            ParseDataModification(mark);
+            statement = UnmodeledOrMissing(first, missing);
         }
         else
         {
-            ParseSelectStmt(dataModificationAllowed: true);
+            statement = ParseSelectStatement();
         }
 
-        Expect(SyntaxKind.CloseParenToken);
+        int close = Expect(SyntaxKind.CloseParenToken);
         q = LrMark();
+        CteSearchClauseSyntax? search = null;
         if (_cur == SyntaxKind.SearchKeyword)
         {
-            EatToken();
-            if (_cur is SyntaxKind.DepthKeyword or SyntaxKind.BreadthKeyword)
-            {
-                EatToken();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
-            Expect(SyntaxKind.FirstKeyword);
-            Expect(SyntaxKind.ByKeyword);
-            ParseNameList();        // columnList has the shape of name_list
-            Expect(SyntaxKind.SetKeyword);
-            ExpectColId();
+            int keyword = Eat();
+            int order = ExpectOneOf(SyntaxKind.DepthKeyword, SyntaxKind.BreadthKeyword);
+            int firstKeyword = Expect(SyntaxKind.FirstKeyword);
+            int by = Expect(SyntaxKind.ByKeyword);
+            Separated<NameSyntax> names = ParseNameList();        // columnList has the shape of name_list
+            search = new CteSearchClauseSyntax(
+                _tree, keyword, order, firstKeyword, by, names.Nodes, names.Separators, Expect(SyntaxKind.SetKeyword), ExpectColId());
         }
 
         LrReduce(q);            // opt_search_clause
         q = LrMark();
+        CteCycleClauseSyntax? cycle = null;
         if (_cur == SyntaxKind.CycleKeyword)
         {
-            EatToken();
-            ParseNameList();
-            Expect(SyntaxKind.SetKeyword);
-            ExpectColId();
-            if (_cur == SyntaxKind.ToKeyword)
+            int keyword = Eat();
+            Separated<NameSyntax> names = ParseNameList();
+            int set = Expect(SyntaxKind.SetKeyword);
+            int mark = ExpectColId();
+            int to = EatOptional(SyntaxKind.ToKeyword);
+            ExpressionSyntax? value = null;
+            int defaultKeyword = TokenHandle.None;
+            ExpressionSyntax? defaultValue = null;
+            if (to != TokenHandle.None)
             {
-                EatToken();
-                ParseAexprConst();
-                Expect(SyntaxKind.DefaultKeyword);
-                ParseAexprConst();
+                value = ParseAexprConst();
+                defaultKeyword = Expect(SyntaxKind.DefaultKeyword);
+                defaultValue = ParseAexprConst();
             }
 
-            Expect(SyntaxKind.UsingKeyword);
-            ExpectColId();
+            cycle = new CteCycleClauseSyntax(
+                _tree, keyword, names.Nodes, names.Separators, set, mark, to, value, defaultKeyword, defaultValue,
+                Expect(SyntaxKind.UsingKeyword), ExpectColId());
         }
 
         LrReduce(q);            // opt_cycle_clause
         LrReduce(m);
         LeaveRecursion();
+        return new CommonTableExpressionSyntax(_tree, name, columns, asKeyword, not, materialized, open, statement, close, search, cycle);
     }
 
     /// <summary>
     /// gram.y: AexprConst, where nothing but a constant can stand: a literal, TRUE, FALSE, NULL, or a string with a
     /// type before it. No sign and no expression.
     /// </summary>
-    private void ParseAexprConst()
+    private ExpressionSyntax ParseAexprConst()
     {
         int m = LrMark();
         switch (_cur)
@@ -148,58 +138,64 @@ internal sealed partial class Parser
             case SyntaxKind.TrueKeyword:
             case SyntaxKind.FalseKeyword:
             case SyntaxKind.NullKeyword:
-                EatToken();
-                return;
-
+                return new LiteralExpressionSyntax(_tree, Eat());
         }
 
         if (BeginsTypedLiteral(_cur, Peek()))
         {
             // ConstTypename Sconst. Before any other token the keyword is the first part of a function's name.
-            ParseTypedLiteral(m);
-            return;
+            return ParseTypedLiteral(m);
         }
 
         // func_name Sconst | func_name '(' func_arg_list opt_sort_clause ')' Sconst
+        int name;
+        IndirectionSyntax[] indirection = [];
         if (ParserKinds.IsColId(_cur))
         {
             bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
-            DottedName name = ParseDottedName();
-            if (!name.OnlyNames)
+            DottedName dotted = ParseDottedName();
+            name = dotted.Name;
+            indirection = dotted.Indirection;
+            if (!dotted.OnlyNames)
             {
                 CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                return;
+                return new ColumnReferenceSyntax(_tree, name, indirection);
             }
 
-            if (columnNameKeyword && !name.HasIndirection)
+            if (columnNameKeyword && indirection.Length == 0)
             {
                 SyntaxError();
-                return;
+                return new ColumnReferenceSyntax(_tree, name, indirection);
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
         {
-            EatToken();
+            name = EatName();
         }
         else
         {
             SyntaxError();
-            return;
+            return MissingExpression();
         }
 
         LrReduce(m);            // func_name
-        int firstNamed = -1;
-        int orderBy = -1;
-        if (_cur == SyntaxKind.OpenParenToken)
+        ExpressionSyntax literal;
+        if (_cur != SyntaxKind.OpenParenToken)
         {
-            EatToken();
+            literal = new TypedLiteralExpressionSyntax(
+                _tree, new GenericTypeNameSyntax(_tree, name, indirection, null), Expect(SyntaxKind.StringLiteralToken), null);
+        }
+        else
+        {
+            int open = Eat();
             int list = LrMark();
-            firstNamed = ParseFuncArgExpr();
+            NodeListMark nodes = BeginNodes();
+            Add(ParseFuncArgExpr(TokenHandle.None, out int firstNamed));
             LrReduce(list);
             while (_cur == SyntaxKind.CommaToken)
             {
-                EatToken();
-                int named = ParseFuncArgExpr();
+                AddSeparator(Eat());
+                Add(ParseFuncArgExpr(TokenHandle.None, out int named));
                 if (firstNamed < 0)
                 {
                     firstNamed = named;
@@ -208,46 +204,42 @@ internal sealed partial class Parser
                 LrReduce(list);
             }
 
+            Separated<FunctionArgumentSyntax> arguments = TakeSeparated<FunctionArgumentSyntax>(nodes);
             int sort = LrMark();
-            if (_cur == SyntaxKind.OrderKeyword)
-            {
-                orderBy = _pos;
-                ParseSortClause();
-            }
-
+            int orderBy = _cur == SyntaxKind.OrderKeyword ? _pos : -1;
+            OrderByClauseSyntax? order = orderBy >= 0 ? ParseSortClause(out _) : null;
             LrReduce(sort);
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
-        Expect(SyntaxKind.StringLiteralToken);
-        if (firstNamed >= 0)
-        {
-            Check(ParseErrorCode.TypeModifierParameterName, Trigger.LastShifted, firstNamed);
-        }
-        else if (orderBy >= 0)
-        {
-            Check(ParseErrorCode.TypeModifierOrderBy, Trigger.LastShifted, orderBy);
+            literal = FinishTypedLiteral(
+                name, indirection,
+                new FunctionArgumentListSyntax(
+                    _tree, open, TokenHandle.None, TokenHandle.None, arguments.Nodes, arguments.Separators, order, Expect(SyntaxKind.CloseParenToken)),
+                new ArgumentFacts(true, false, false, firstNamed, orderBy));
         }
 
         LrReduce(m);
+        return literal;
     }
 
     /// <summary>
     /// gram.y: into_clause (after INTO), OptTempTableName, opt_table. TEMP, TEMPORARY, UNLOGGED, LOCAL and GLOBAL
     /// are the keywords only before what can follow them as such; otherwise they begin the table's name (DP-11-07).
     /// </summary>
-    private void ParseIntoTarget()
+    /// <param name="into">The handle of the INTO.</param>
+    private IntoClauseSyntax ParseIntoTarget(int into)
     {
         int m = LrMark();
         SyntaxKind next = Peek();
         int global = -1;
+        int scope = TokenHandle.None;
+        int persistence = TokenHandle.None;
+        int table = TokenHandle.None;
         switch (_cur)
         {
             case SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword or SyntaxKind.UnloggedKeyword
                 when !(next is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken
                     || (FollowsTargetExpression(next) && next is not (SyntaxKind.IntoKeyword or SyntaxKind.CommaToken))):
-                EatToken();
-                ParseOptTable();
+                persistence = Eat();
+                table = ParseOptTable();
                 break;
 
             case SyntaxKind.LocalKeyword or SyntaxKind.GlobalKeyword when next is SyntaxKind.TempKeyword or SyntaxKind.TemporaryKeyword:
@@ -256,17 +248,17 @@ internal sealed partial class Parser
                     global = _pos;
                 }
 
-                EatToken();
-                EatToken();
-                ParseOptTable();
+                scope = Eat();
+                persistence = ExpectOneOf(SyntaxKind.TempKeyword, SyntaxKind.TemporaryKeyword);
+                table = ParseOptTable();
                 break;
 
             case SyntaxKind.TableKeyword:
-                EatToken();
+                table = Eat();
                 break;
         }
 
-        ParseQualifiedName();
+        var clause = new IntoClauseSyntax(_tree, into, scope, persistence, table, ParseQualifiedName());
         if (global >= 0)
         {
             // NW-11-01, NW-11-02: when the rule is reduced, which is after the token behind the name is read.
@@ -274,12 +266,15 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return clause;
     }
 
-    private void ParseOptTable()
+    /// <summary>gram.y: opt_table.</summary>
+    private int ParseOptTable()
     {
         int m = LrMark();
-        TryEat(SyntaxKind.TableKeyword);
+        int table = EatOptional(SyntaxKind.TableKeyword);
         LrReduce(m);
+        return table;
     }
 }

@@ -10,467 +10,441 @@ internal sealed partial class Parser
 {
     /// <summary>
     /// gram.y: func_expr_common_subexpr (the forms <c>KEYWORD ( … )</c>), and the small lists inside them:
-    /// position_list, trim_list, overlay_list, substr_list, extract_list, extract_arg, func_arg_list_opt,
-    /// xml_attributes, xml_root_version, opt_xml_root_standalone, document_or_content, xml_whitespace_option,
-    /// xmlexists_argument, xml_passing_mech. The current token is the keyword and <c>(</c> follows it. Returns
-    /// false, with nothing shifted, for a form the spike does not implement.
+    /// position_list, trim_list, extract_list, extract_arg, func_arg_list_opt, xml_attributes, xml_root_version,
+    /// opt_xml_root_standalone, document_or_content, xml_whitespace_option, xmlexists_argument, xml_passing_mech. The
+    /// current token is the keyword and <c>(</c> follows it. The form is closed at <paramref name="m"/> + 1.
     /// </summary>
-    private bool TryParseFunctionForm(int m, SyntaxKind kind)
+    private ExpressionSyntax ParseFunctionForm(int m, SyntaxKind kind, bool windowless)
     {
+        ExpressionSyntax node;
         switch (kind)
         {
             case SyntaxKind.CoalesceKeyword:
             case SyntaxKind.GreatestKeyword:
             case SyntaxKind.LeastKeyword:
             case SyntaxKind.XmlconcatKeyword:
-                EatToken();
-                EatToken();
-                ParseExprList();
-                break;
+                {
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    ExprList arguments = ParseExprList();
+                    node = new KeywordFunctionExpressionSyntax(
+                        _tree, keyword, open, arguments.Nodes, arguments.Separators, Expect(SyntaxKind.CloseParenToken));
+                    break;
+                }
 
             case SyntaxKind.NullifKeyword:
-                EatToken();
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.CommaToken);
-                ParseExpr(0, ExprFlags.None);
+                {
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    ExpressionSyntax first = ParseAExpr();
+                    int comma = Expect(SyntaxKind.CommaToken);
+                    node = new KeywordFunctionExpressionSyntax(_tree, keyword, open, [first, ParseAExpr()], [comma], Expect(SyntaxKind.CloseParenToken));
+                    break;
+                }
+
+            case SyntaxKind.MergeActionKeyword:
+                node = new KeywordFunctionExpressionSyntax(_tree, Eat(), Expect(SyntaxKind.OpenParenToken), [], [], Expect(SyntaxKind.CloseParenToken));
                 break;
 
             case SyntaxKind.NormalizeKeyword:
-                EatToken();
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                if (TryEat(SyntaxKind.CommaToken))
                 {
-                    if (_cur is SyntaxKind.NfcKeyword or SyntaxKind.NfdKeyword or SyntaxKind.NfkcKeyword or SyntaxKind.NfkdKeyword)
-                    {
-                        EatToken();
-                    }
-                    else
-                    {
-                        SyntaxError();
-                    }
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    ExpressionSyntax value = ParseAExpr();
+                    int comma = EatOptional(SyntaxKind.CommaToken);
+                    int form = comma == TokenHandle.None ? TokenHandle.None
+                        : ExpectOneOf(SyntaxKind.NfcKeyword, SyntaxKind.NfdKeyword, SyntaxKind.NfkcKeyword, SyntaxKind.NfkdKeyword);
+                    node = new NormalizeExpressionSyntax(_tree, keyword, open, value, comma, form, Expect(SyntaxKind.CloseParenToken));
+                    break;
                 }
-
-                break;
 
             case SyntaxKind.PositionKeyword:
                 {
                     // position_list: b_expr IN_P b_expr
-                    EatToken();
-                    EatToken();
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
                     int list = LrMark();
-                    ParseExpr(0, ExprFlags.Restricted);
-                    Expect(SyntaxKind.InKeyword);
-                    ParseExpr(0, ExprFlags.Restricted);
+                    ExpressionSyntax part = ParseBExpr();
+                    int inKeyword = Expect(SyntaxKind.InKeyword);
+                    ExpressionSyntax text = ParseBExpr();
                     LrReduce(list);
+                    node = new PositionExpressionSyntax(_tree, keyword, open, part, inKeyword, text, Expect(SyntaxKind.CloseParenToken));
                     break;
                 }
 
             case SyntaxKind.JsonScalarKeyword:
-                EatToken();
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
+                node = new JsonScalarExpressionSyntax(_tree, Eat(), Expect(SyntaxKind.OpenParenToken), ParseAExpr(), Expect(SyntaxKind.CloseParenToken));
                 break;
 
             case SyntaxKind.TreatKeyword:
-                // TREAT '(' a_expr AS Typename ')'
-                EatToken();
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.AsKeyword);
-                ParseTypename();
+                node = ParseCast();
                 break;
 
             case SyntaxKind.XmlserializeKeyword:
                 {
                     // XMLSERIALIZE '(' document_or_content a_expr AS SimpleTypename xml_indent_option ')'
-                    EatToken();
-                    EatToken();
-                    if (_cur is SyntaxKind.DocumentKeyword or SyntaxKind.ContentKeyword)
-                    {
-                        EatToken();
-                    }
-                    else
-                    {
-                        SyntaxError();
-                    }
-
-                    ParseExpr(0, ExprFlags.None);
-                    Expect(SyntaxKind.AsKeyword);
-                    ParseSimpleTypename();
-                    int indent = LrMark();
-                    if (_cur == SyntaxKind.IndentKeyword)
-                    {
-                        EatToken();
-                    }
-                    else if (_cur == SyntaxKind.NoKeyword)
-                    {
-                        EatToken();
-                        Expect(SyntaxKind.IndentKeyword);
-                    }
-
-                    LrReduce(indent);
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    int what = ExpectOneOf(SyntaxKind.DocumentKeyword, SyntaxKind.ContentKeyword);
+                    ExpressionSyntax value = ParseAExpr();
+                    int asKeyword = Expect(SyntaxKind.AsKeyword);
+                    SimpleTypeNameSyntax type = ParseSimpleTypename(out _);
+                    int option = LrMark();
+                    int no = EatOptional(SyntaxKind.NoKeyword);
+                    int indent = no != TokenHandle.None ? Expect(SyntaxKind.IndentKeyword) : EatOptional(SyntaxKind.IndentKeyword);
+                    LrReduce(option);
+                    node = new XmlSerializeExpressionSyntax(_tree, keyword, open, what, value, asKeyword, type, no, indent, Expect(SyntaxKind.CloseParenToken));
                     break;
                 }
-
-            case SyntaxKind.MergeActionKeyword:
-                EatToken();
-                EatToken();
-                break;
 
             case SyntaxKind.TrimKeyword:
-                {
-                    // TRIM '(' [BOTH | LEADING | TRAILING] trim_list ')' (DP-13-22)
-                    EatToken();
-                    EatToken();
-                    if (_cur is SyntaxKind.BothKeyword or SyntaxKind.LeadingKeyword or SyntaxKind.TrailingKeyword)
-                    {
-                        EatToken();
-                    }
-
-                    int list = LrMark();
-                    if (_cur == SyntaxKind.FromKeyword)
-                    {
-                        EatToken();
-                        ParseExprList();
-                    }
-                    else
-                    {
-                        ParseExpr(0, ExprFlags.None);
-                        if (_cur == SyntaxKind.FromKeyword)
-                        {
-                            EatToken();
-                            ParseExprList();
-                        }
-                        else
-                        {
-                            while (_cur == SyntaxKind.CommaToken)
-                            {
-                                EatToken();
-                                ParseExpr(0, ExprFlags.None);
-                                LrReduce(list);
-                            }
-                        }
-                    }
-
-                    LrReduce(list);
-                    break;
-                }
+                node = ParseTrim();
+                break;
 
             case SyntaxKind.OverlayKeyword:
             case SyntaxKind.SubstringKeyword:
-                ParseOverlayOrSubstring(kind == SyntaxKind.SubstringKeyword);
+                node = ParseOverlayOrSubstring(kind == SyntaxKind.SubstringKeyword);
                 break;
 
             case SyntaxKind.ExtractKeyword:
                 {
                     // extract_list: extract_arg FROM a_expr (DP-13-23)
-                    EatToken();
-                    EatToken();
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
                     int list = LrMark();
-                    if (_cur is SyntaxKind.IdentifierToken or SyntaxKind.YearKeyword or SyntaxKind.MonthKeyword or SyntaxKind.DayKeyword
-                        or SyntaxKind.HourKeyword or SyntaxKind.MinuteKeyword or SyntaxKind.SecondKeyword or SyntaxKind.StringLiteralToken)
-                    {
-                        EatToken();
-                    }
-                    else
-                    {
-                        SyntaxError();
-                    }
-
-                    Expect(SyntaxKind.FromKeyword);
-                    ParseExpr(0, ExprFlags.None);
+                    int field = ExpectOneOf(
+                        SyntaxKind.IdentifierToken, SyntaxKind.YearKeyword, SyntaxKind.MonthKeyword, SyntaxKind.DayKeyword, SyntaxKind.HourKeyword,
+                        SyntaxKind.MinuteKeyword, SyntaxKind.SecondKeyword, SyntaxKind.StringLiteralToken);
+                    int from = Expect(SyntaxKind.FromKeyword);
+                    ExpressionSyntax value = ParseAExpr();
                     LrReduce(list);
+                    node = new ExtractExpressionSyntax(_tree, keyword, open, field, from, value, Expect(SyntaxKind.CloseParenToken));
                     break;
                 }
 
             case SyntaxKind.XmlelementKeyword:
-                // XMLELEMENT '(' NAME_P ColLabel [',' xml_attributes] [',' expr_list] ')' (DP-13-24)
-                EatToken();
-                EatToken();
-                Expect(SyntaxKind.NameKeyword);
-                ExpectColLabel();
-                if (TryEat(SyntaxKind.CommaToken))
-                {
-                    if (_cur == SyntaxKind.XmlattributesKeyword && Peek() == SyntaxKind.OpenParenToken)
-                    {
-                        int attributes = LrMark();
-                        EatToken();
-                        EatToken();
-                        ParseLabeledExprList();
-                        Expect(SyntaxKind.CloseParenToken);
-                        LrReduce(attributes);
-                        if (TryEat(SyntaxKind.CommaToken))
-                        {
-                            ParseExprList();
-                        }
-                    }
-                    else
-                    {
-                        ParseExprList();
-                    }
-                }
-
+                node = ParseXmlElement();
                 break;
 
             case SyntaxKind.XmlexistsKeyword:
-                {
-                    // XMLEXISTS '(' c_expr xmlexists_argument ')': BY is the passing mechanism only before REF or VALUE.
-                    EatToken();
-                    EatToken();
-                    ParsePrimaryOnly();
-                    ParseXmlExistsArgument();
-                    break;
-                }
+                // XMLEXISTS '(' c_expr xmlexists_argument ')': BY is the passing mechanism only before REF or VALUE.
+                node = new XmlExistsExpressionSyntax(
+                    _tree, Eat(), Expect(SyntaxKind.OpenParenToken), ParsePrimaryOnly(), ParseXmlExistsArgument(), Expect(SyntaxKind.CloseParenToken));
+                break;
 
             case SyntaxKind.XmlforestKeyword:
-                EatToken();
-                EatToken();
-                ParseLabeledExprList();
-                break;
+                {
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    Separated<LabeledExpressionSyntax> elements = ParseLabeledExprList();
+                    node = new XmlForestExpressionSyntax(_tree, keyword, open, elements.Nodes, elements.Separators, Expect(SyntaxKind.CloseParenToken));
+                    break;
+                }
 
             case SyntaxKind.XmlparseKeyword:
                 {
                     // XMLPARSE '(' document_or_content a_expr xml_whitespace_option ')'
-                    EatToken();
-                    EatToken();
-                    if (_cur is SyntaxKind.DocumentKeyword or SyntaxKind.ContentKeyword)
-                    {
-                        EatToken();
-                    }
-                    else
-                    {
-                        SyntaxError();
-                    }
-
-                    ParseExpr(0, ExprFlags.None);
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    int what = ExpectOneOf(SyntaxKind.DocumentKeyword, SyntaxKind.ContentKeyword);
+                    ExpressionSyntax value = ParseAExpr();
                     int option = LrMark();
-                    if (_cur is SyntaxKind.PreserveKeyword or SyntaxKind.StripKeyword)
-                    {
-                        EatToken();
-                        Expect(SyntaxKind.WhitespaceKeyword);
-                    }
-
+                    int keep = _cur is SyntaxKind.PreserveKeyword or SyntaxKind.StripKeyword ? Eat() : TokenHandle.None;
+                    int whitespace = keep != TokenHandle.None ? Expect(SyntaxKind.WhitespaceKeyword) : TokenHandle.None;
                     LrReduce(option);
+                    node = new XmlParseExpressionSyntax(_tree, keyword, open, what, value, keep, whitespace, Expect(SyntaxKind.CloseParenToken));
                     break;
                 }
 
             case SyntaxKind.XmlpiKeyword:
-                EatToken();
-                EatToken();
-                Expect(SyntaxKind.NameKeyword);
-                ExpectColLabel();
-                if (TryEat(SyntaxKind.CommaToken))
                 {
-                    ParseExpr(0, ExprFlags.None);
-                }
-
-                break;
-
-            case SyntaxKind.XmlrootKeyword:
-                {
-                    // XMLROOT '(' a_expr ',' xml_root_version opt_xml_root_standalone ')': NO is "no value" only before VALUE.
-                    EatToken();
-                    EatToken();
-                    ParseExpr(0, ExprFlags.None);
-                    Expect(SyntaxKind.CommaToken);
-                    int version = LrMark();
-                    Expect(SyntaxKind.VersionKeyword);
-                    if (_cur == SyntaxKind.NoKeyword && Peek() == SyntaxKind.ValueKeyword)
-                    {
-                        EatToken();
-                        EatToken();
-                    }
-                    else
-                    {
-                        ParseExpr(0, ExprFlags.None);
-                    }
-
-                    LrReduce(version);
-                    int standalone = LrMark();
-                    if (_cur == SyntaxKind.CommaToken)
-                    {
-                        EatToken();
-                        Expect(SyntaxKind.StandaloneKeyword);
-                        if (_cur == SyntaxKind.YesKeyword)
-                        {
-                            EatToken();
-                        }
-                        else if (_cur == SyntaxKind.NoKeyword)
-                        {
-                            EatToken();
-                            TryEat(SyntaxKind.ValueKeyword);
-                        }
-                        else
-                        {
-                            SyntaxError();
-                        }
-                    }
-
-                    LrReduce(standalone);
+                    int keyword = Eat();
+                    int open = Expect(SyntaxKind.OpenParenToken);
+                    int nameKeyword = Expect(SyntaxKind.NameKeyword);
+                    int name = ExpectColLabel();
+                    int comma = EatOptional(SyntaxKind.CommaToken);
+                    ExpressionSyntax? content = comma != TokenHandle.None ? ParseAExpr() : null;
+                    node = new XmlPiExpressionSyntax(_tree, keyword, open, nameKeyword, name, comma, content, Expect(SyntaxKind.CloseParenToken));
                     break;
                 }
 
-            case SyntaxKind.JsonKeyword:
-            case SyntaxKind.JsonSerializeKeyword:
-            case SyntaxKind.JsonObjectKeyword:
-            case SyntaxKind.JsonArrayKeyword:
-            case SyntaxKind.JsonObjectaggKeyword:
-            case SyntaxKind.JsonArrayaggKeyword:
-            case SyntaxKind.JsonQueryKeyword:
-            case SyntaxKind.JsonExistsKeyword:
-            case SyntaxKind.JsonValueKeyword:
-                ParseJsonForm(kind);
+            case SyntaxKind.XmlrootKeyword:
+                node = ParseXmlRoot();
                 break;
 
             default:
-                return false;
+                return ParseJsonForm(m, kind, windowless);
         }
 
-        Expect(SyntaxKind.CloseParenToken);
         LrReduce(m);
-        return true;
+        return node;
+    }
+
+    /// <summary>gram.y: func_expr_common_subexpr. <c>CAST '(' a_expr AS Typename ')'</c>, and TREAT, which looks the same.</summary>
+    private CastExpressionSyntax ParseCast() => new(
+        _tree, Eat(), Expect(SyntaxKind.OpenParenToken), ParseAExpr(), Expect(SyntaxKind.AsKeyword), ParseTypename(out _), Expect(SyntaxKind.CloseParenToken));
+
+    /// <summary>
+    /// gram.y: func_expr_common_subexpr (TRIM), trim_list. <c>TRIM '(' [BOTH | LEADING | TRAILING] trim_list ')'</c>
+    /// (DP-13-22).
+    /// </summary>
+    private TrimExpressionSyntax ParseTrim()
+    {
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        int side = _cur is SyntaxKind.BothKeyword or SyntaxKind.LeadingKeyword or SyntaxKind.TrailingKeyword ? Eat() : TokenHandle.None;
+        int list = LrMark();
+        ExpressionSyntax? characters = null;
+        int from = EatOptional(SyntaxKind.FromKeyword);
+        Separated<ExpressionSyntax> arguments;
+        if (from == TokenHandle.None)
+        {
+            ExpressionSyntax first = ParseAExpr();
+            from = EatOptional(SyntaxKind.FromKeyword);
+            if (from == TokenHandle.None)
+            {
+                // expr_list
+                NodeListMark nodes = BeginNodes();
+                Add(first);
+                while (_cur == SyntaxKind.CommaToken)
+                {
+                    AddSeparator(Eat());
+                    Add(ParseAExpr());
+                    LrReduce(list);
+                }
+
+                arguments = TakeSeparated<ExpressionSyntax>(nodes);
+                LrReduce(list);
+                return new TrimExpressionSyntax(
+                    _tree, keyword, open, side, null, from, arguments.Nodes, arguments.Separators, Expect(SyntaxKind.CloseParenToken));
+            }
+
+            characters = first;
+        }
+
+        ExprList texts = ParseExprList();
+        LrReduce(list);
+        return new TrimExpressionSyntax(_tree, keyword, open, side, characters, from, texts.Nodes, texts.Separators, Expect(SyntaxKind.CloseParenToken));
+    }
+
+    /// <summary>
+    /// gram.y: func_expr_common_subexpr (XMLELEMENT), xml_attributes.
+    /// <c>XMLELEMENT '(' NAME_P ColLabel [',' xml_attributes] [',' expr_list] ')'</c> (DP-13-24).
+    /// </summary>
+    private XmlElementExpressionSyntax ParseXmlElement()
+    {
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        int nameKeyword = Expect(SyntaxKind.NameKeyword);
+        int name = ExpectColLabel();
+        int attributesComma = TokenHandle.None;
+        XmlAttributesSyntax? attributes = null;
+        int contentComma = EatOptional(SyntaxKind.CommaToken);
+        if (contentComma != TokenHandle.None && _cur == SyntaxKind.XmlattributesKeyword && Peek() == SyntaxKind.OpenParenToken)
+        {
+            attributesComma = contentComma;
+            int mark = LrMark();
+            int xmlAttributes = Eat();
+            int attributesOpen = Expect(SyntaxKind.OpenParenToken);
+            Separated<LabeledExpressionSyntax> list = ParseLabeledExprList();
+            attributes = new XmlAttributesSyntax(_tree, xmlAttributes, attributesOpen, list.Nodes, list.Separators, Expect(SyntaxKind.CloseParenToken));
+            LrReduce(mark);
+            contentComma = EatOptional(SyntaxKind.CommaToken);
+        }
+
+        ExprList content = contentComma != TokenHandle.None ? ParseExprList() : new ExprList([], [], -1);
+        return new XmlElementExpressionSyntax(
+            _tree, keyword, open, nameKeyword, name, attributesComma, attributes, contentComma, content.Nodes, content.Separators,
+            Expect(SyntaxKind.CloseParenToken));
+    }
+
+    /// <summary>
+    /// gram.y: func_expr_common_subexpr (XMLROOT), xml_root_version, opt_xml_root_standalone.
+    /// <c>XMLROOT '(' a_expr ',' xml_root_version opt_xml_root_standalone ')'</c>: NO is "no value" only before VALUE.
+    /// </summary>
+    private XmlRootExpressionSyntax ParseXmlRoot()
+    {
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        ExpressionSyntax value = ParseAExpr();
+        int comma = Expect(SyntaxKind.CommaToken);
+        int versionMark = LrMark();
+        int versionKeyword = Expect(SyntaxKind.VersionKeyword);
+        ExpressionSyntax? version = null;
+        int no = TokenHandle.None;
+        int noValue = TokenHandle.None;
+        if (_cur == SyntaxKind.NoKeyword && Peek() == SyntaxKind.ValueKeyword)
+        {
+            no = Eat();
+            noValue = Expect(SyntaxKind.ValueKeyword);
+        }
+        else
+        {
+            version = ParseAExpr();
+        }
+
+        LrReduce(versionMark);
+        int standaloneMark = LrMark();
+        XmlRootStandaloneSyntax? standalone = null;
+        if (_cur == SyntaxKind.CommaToken)
+        {
+            int standaloneComma = Eat();
+            int standaloneKeyword = Expect(SyntaxKind.StandaloneKeyword);
+            bool isNo = _cur == SyntaxKind.NoKeyword;
+            int answer = ExpectOneOf(SyntaxKind.YesKeyword, SyntaxKind.NoKeyword);
+            standalone = new XmlRootStandaloneSyntax(
+                _tree, standaloneComma, standaloneKeyword, answer, isNo ? EatOptional(SyntaxKind.ValueKeyword) : TokenHandle.None);
+        }
+
+        LrReduce(standaloneMark);
+        return new XmlRootExpressionSyntax(
+            _tree, keyword, open, value, comma, versionKeyword, version, no, noValue, standalone, Expect(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
     /// gram.y: func_expr_common_subexpr (OVERLAY, SUBSTRING), overlay_list, substr_list, func_arg_list_opt. The
     /// keyword form or an ordinary argument list, decided after the first argument (DP-13-21, DP-13-12).
     /// </summary>
-    private void ParseOverlayOrSubstring(bool substring)
+    private ExpressionSyntax ParseOverlayOrSubstring(bool substring)
     {
-        EatToken();
-        EatToken();
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
         int list = LrMark();
         if (_cur == SyntaxKind.CloseParenToken)
         {
             LrReduce(list);     // func_arg_list_opt: EMPTY
-            return;
+            return KeywordCall(keyword, open, new Separated<FunctionArgumentSyntax>([], []));
         }
 
         if (!IsAExprStart(_cur))
         {
             SyntaxErrorAfterEmptyRule();
-            return;
+            return KeywordCall(keyword, open, new Separated<FunctionArgumentSyntax>([], []));
         }
 
-        bool keywordForm = false;
+        FunctionArgumentSyntax argument;
         if (ParserKinds.IsTypeFunctionName(_cur) && Peek() is SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken)
         {
-            ParseFuncArgExpr();
+            argument = ParseFuncArgExpr(TokenHandle.None, out _);
         }
         else
         {
-            ParseExpr(0, substring ? ExprFlags.StopAtSimilar : ExprFlags.None);
-            if (substring)
+            ExpressionSyntax first = ParseExpr(0, substring ? ExprFlags.StopAtSimilar : ExprFlags.None).Node;
+            if (substring && _cur is SyntaxKind.FromKeyword or SyntaxKind.ForKeyword or SyntaxKind.SimilarKeyword)
             {
-                switch (_cur)
+                // substr_list: FROM and FOR in either order and FOR or FROM alone, or SIMILAR and ESCAPE.
+                NodeListMark parts = BeginNodes();
+                SyntaxKind second = _cur switch
                 {
-                    case SyntaxKind.FromKeyword:
-                        EatToken();
-                        ParseExpr(0, ExprFlags.None);
-                        if (TryEat(SyntaxKind.ForKeyword))
-                        {
-                            ParseExpr(0, ExprFlags.None);
-                        }
-
-                        keywordForm = true;
-                        break;
-                    case SyntaxKind.ForKeyword:
-                        EatToken();
-                        ParseExpr(0, ExprFlags.None);
-                        if (TryEat(SyntaxKind.FromKeyword))
-                        {
-                            ParseExpr(0, ExprFlags.None);
-                        }
-
-                        keywordForm = true;
-                        break;
-                    case SyntaxKind.SimilarKeyword:
-                        EatToken();
-                        ParseExpr(0, ExprFlags.None);
-                        Expect(SyntaxKind.EscapeKeyword);
-                        ParseExpr(0, ExprFlags.None);
-                        keywordForm = true;
-                        break;
-                }
-            }
-            else if (_cur == SyntaxKind.PlacingKeyword)
-            {
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.FromKeyword);
-                ParseExpr(0, ExprFlags.None);
-                if (TryEat(SyntaxKind.ForKeyword))
+                    SyntaxKind.FromKeyword => SyntaxKind.ForKeyword,
+                    SyntaxKind.ForKeyword => SyntaxKind.FromKeyword,
+                    _ => SyntaxKind.EscapeKeyword,
+                };
+                Add(new SubstringPartSyntax(_tree, Eat(), ParseAExpr()));
+                if (_cur == second || second == SyntaxKind.EscapeKeyword)
                 {
-                    ParseExpr(0, ExprFlags.None);
+                    Add(new SubstringPartSyntax(_tree, Expect(second), ParseAExpr()));
                 }
 
-                keywordForm = true;
+                LrReduce(list);
+                return new SubstringExpressionSyntax(_tree, keyword, open, first, TakeNodes<SubstringPartSyntax>(parts), Expect(SyntaxKind.CloseParenToken));
             }
+
+            if (!substring && _cur == SyntaxKind.PlacingKeyword)
+            {
+                int placing = Eat();
+                ExpressionSyntax replacement = ParseAExpr();
+                int from = Expect(SyntaxKind.FromKeyword);
+                ExpressionSyntax start = ParseAExpr();
+                int forKeyword = EatOptional(SyntaxKind.ForKeyword);
+                ExpressionSyntax? length = forKeyword != TokenHandle.None ? ParseAExpr() : null;
+                LrReduce(list);
+                return new OverlayExpressionSyntax(
+                    _tree, keyword, open, first, placing, replacement, from, start, forKeyword, length, Expect(SyntaxKind.CloseParenToken));
+            }
+
+            argument = new FunctionArgumentSyntax(_tree, TokenHandle.None, TokenHandle.None, TokenHandle.None, first);
         }
 
-        if (!keywordForm)
+        return KeywordCall(keyword, open, ParseFuncArgListRest(list, argument));
+    }
+
+    /// <summary>gram.y: func_arg_list, whose first argument is already parsed.</summary>
+    private Separated<FunctionArgumentSyntax> ParseFuncArgListRest(int list, FunctionArgumentSyntax first)
+    {
+        NodeListMark arguments = BeginNodes();
+        Add(first);
+        while (_cur == SyntaxKind.CommaToken)
         {
-            // func_arg_list: the first argument is its first element.
-            while (_cur == SyntaxKind.CommaToken)
-            {
-                EatToken();
-                ParseFuncArgExpr();
-                LrReduce(list);
-            }
+            AddSeparator(Eat());
+            Add(ParseFuncArgExpr(TokenHandle.None, out _));
+            LrReduce(list);
         }
 
         LrReduce(list);
+        return TakeSeparated<FunctionArgumentSyntax>(arguments);
+    }
+
+    /// <summary>
+    /// An ordinary call of a function whose name is a keyword with a syntax of its own, which was not used here. The
+    /// keyword is then the function's name.
+    /// </summary>
+    private FunctionCallExpressionSyntax KeywordCall(int keyword, int open, Separated<FunctionArgumentSyntax> arguments)
+    {
+        _tokens[TokenHandle.RawIndex(keyword)].Flags |= Lexing.TokenFlags.AsName;
+        return new FunctionCallExpressionSyntax(
+            _tree,
+            new QualifiedNameSyntax(_tree, keyword, []),
+            new FunctionArgumentListSyntax(
+                _tree, open, TokenHandle.None, TokenHandle.None, arguments.Nodes, arguments.Separators, null, Expect(SyntaxKind.CloseParenToken)),
+            null, null, null, null);
     }
 
     /// <summary>gram.y: labeled_expr_list, labeled_expr.</summary>
-    private void ParseLabeledExprList()
+    private Separated<LabeledExpressionSyntax> ParseLabeledExprList()
     {
         int m = LrMark();
+        NodeListMark list = BeginNodes();
         while (true)
         {
             int element = LrMark();
-            ParseExpr(0, ExprFlags.None);
-            if (TryEat(SyntaxKind.AsKeyword))
-            {
-                ExpectColLabel();
-            }
-
+            ExpressionSyntax value = ParseAExpr();
+            int asKeyword = EatOptional(SyntaxKind.AsKeyword);
+            Add(new LabeledExpressionSyntax(_tree, value, asKeyword, asKeyword != TokenHandle.None ? ExpectColLabel() : TokenHandle.None));
             LrReduce(element);
             LrReduce(m);
             if (_cur != SyntaxKind.CommaToken)
             {
-                return;
+                return TakeSeparated<LabeledExpressionSyntax>(list);
             }
 
-            EatToken();
+            AddSeparator(Eat());
         }
     }
 
-    /// <summary>gram.y: ColLabel, where one is required.</summary>
-    private void ExpectColLabel()
+    /// <summary>gram.y: ColLabel, where one is required. Returns its handle.</summary>
+    private int ExpectColLabel()
     {
         if (ParserKinds.IsColLabel(_cur))
         {
-            EatToken();
+            return EatName();
         }
-        else
-        {
-            SyntaxError();
-        }
+
+        SyntaxError();
+        return Missing(SyntaxKind.IdentifierToken);
     }
 
     /// <summary>gram.y: c_expr, where no operator may follow (XMLEXISTS).</summary>
-    private void ParsePrimaryOnly()
+    private ExpressionSyntax ParsePrimaryOnly()
     {
         if (!EnterRecursion())
         {
-            return;
+            return MissingExpression();
         }
 
-        ParseCExpr(LrMark());
+        ExpressionSyntax node = ParseCExpr(LrMark()).Node;
         LeaveRecursion();
+        return node;
     }
 
     /// <summary>
@@ -482,18 +456,23 @@ internal sealed partial class Parser
         EatToken();
         int application = LrMark();
         bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
+        int name;
+        IndirectionSyntax[] indirection = [];
         if (ParserKinds.IsColId(_cur))
         {
-            EatToken();
-            bool hasIndirection = false;
+            name = EatName();
+            NodeListMark steps = BeginNodes();
             bool onlyNames = true;
             int list = LrMark();
             while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
             {
-                hasIndirection = true;
-                onlyNames &= ParseIndirectionEl() == IndirectionKind.Name;
+                IndirectionSyntax step = ParseIndirectionEl();
+                Add(step);
+                onlyNames &= step is FieldSelectionSyntax;
                 LrReduce(list);
             }
+
+            indirection = TakeNodes<IndirectionSyntax>(steps);
 
             // func_name: ColId indirection is reduced on any token, and check_func_name with it.
             if (!onlyNames)
@@ -502,7 +481,7 @@ internal sealed partial class Parser
                 return;
             }
 
-            if ((columnNameKeyword && !hasIndirection) || _cur != SyntaxKind.OpenParenToken)
+            if ((columnNameKeyword && indirection.Length == 0) || _cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
                 return;
@@ -510,7 +489,7 @@ internal sealed partial class Parser
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
         {
-            EatToken();
+            name = EatName();
             if (_cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
@@ -524,7 +503,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(application);  // func_name
-        ParseFunctionArguments(application, decorations: false);
+        ParseFunctionArguments(application, name, indirection, decorations: false);
         LrReduce(m);
     }
 }

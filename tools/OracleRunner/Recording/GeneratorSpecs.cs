@@ -17,11 +17,11 @@ namespace Pg.Syntax.Oracle.Recording;
 /// </remarks>
 public sealed class GeneratorSpecs
 {
-    private readonly Lazy<(DepthSuite Suite, Dictionary<(int Rule, int Slot), DepthCycle> Cycles)> _depth = new(static () =>
-    {
-        var suite = new DepthSuite(GrammarData.Grammar);
-        return (suite, suite.Cycles().ToDictionary(static cycle => (cycle.Rule.Index, cycle.Slot)));
-    });
+    // Finding the cycles takes a while, and they are the same for everyone. The suite itself has buffers.
+    private static readonly Lazy<Dictionary<(int Rule, int Slot), DepthCycle>> s_cycles = new(static () =>
+        new DepthSuite(GrammarData.Grammar).Cycles().ToDictionary(static cycle => (cycle.Rule.Index, cycle.Slot)));
+
+    private readonly Lazy<DepthSuite> _suite = new(static () => new DepthSuite(GrammarData.Grammar));
 
     public static string Depth(DepthCycle cycle, int depth) =>
         string.Create(CultureInfo.InvariantCulture, $"gen:depth({cycle.Rule.Index},{cycle.Slot},{depth})");
@@ -51,14 +51,13 @@ public sealed class GeneratorSpecs
         switch (spec[4..open])
         {
             case "depth" when arguments.Length == 3:
-                (DepthSuite suite, Dictionary<(int, int), DepthCycle> cycles) = _depth.Value;
-                if (!cycles.TryGetValue((Number(arguments[0]), Number(arguments[1])), out DepthCycle? cycle)
-                    || suite.Build(cycle, Number(arguments[2])) is not GeneratedInput input)
+                if (!s_cycles.Value.TryGetValue((Number(arguments[0]), Number(arguments[1])), out DepthCycle? cycle)
+                    || _suite.Value.BuildText(cycle, Number(arguments[2])) is not (string built, int mode))
                 {
                     throw new InvalidDataException($"'{spec}' names no cycle of the grammar.");
                 }
 
-                return (input.Text, (RawParseMode)input.Sentence.Mode);
+                return (built, (RawParseMode)mode);
             case "concat":
                 var text = new System.Text.StringBuilder();
                 foreach (string argument in arguments)

@@ -6,9 +6,9 @@ using Pg.Syntax.Testing;
 namespace Pg.Syntax.Benchmarks;
 
 /// <summary>
-/// The parser of the M2 spike on the statements of the natural corpus that it implements (plan: Verification 6).
-/// It builds no tree yet, so this is the cost of deciding what PostgreSQL decides: the baseline that the tree's
-/// cost will be measured against. MB/s is by UTF-8 bytes; B/token is allocated bytes per token.
+/// The parser on the statements of the natural corpus (plan: Verification 6), tree included. Statements without
+/// nodes of their own still build those of their expressions, and drop them. MB/s is by UTF-8 bytes; B/token is
+/// allocated bytes per token. Without a tree it was 146 MB/s (2026-12-23).
 /// </summary>
 /// <remarks>
 /// <c>dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Parser*'</c>.
@@ -35,7 +35,7 @@ public class ParserBenchmarks
         return tokens;
     }
 
-    /// <summary>Lexing and parsing.</summary>
+    /// <summary>Lexing and parsing into a tree.</summary>
     [Benchmark]
     public int LexAndParse()
     {
@@ -65,7 +65,7 @@ internal static class ParserBenchmarkInput
     private static readonly Lazy<IReadOnlyList<string>> s_statements = new(static () =>
         [.. CorpusTexts.Natural(CorpusTexts.FindRepositoryRoot()).Where(static text => ParserProbe.Parse(text) != ParserProbeOutcome.NotImplemented)]);
 
-    /// <summary>The statements of the natural corpus that the parser implements.</summary>
+    /// <summary>The statements of the natural corpus.</summary>
     public static IReadOnlyList<string> Statements => s_statements.Value;
 
     public static long Bytes { get; } = s_statements.Value.Sum(static statement => (long)Encoding.UTF8.GetByteCount(statement));

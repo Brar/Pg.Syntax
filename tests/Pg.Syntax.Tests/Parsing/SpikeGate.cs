@@ -4,6 +4,8 @@ using Pg.Syntax.GrammarTools.Analysis;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Parsing;
+using Pg.Syntax.Syntax;
+using Pg.Syntax.Tests.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 
@@ -60,10 +62,17 @@ internal sealed class SpikeGate
     private readonly bool[] _nonterminals;      // by symbol number: has a listed rule
     private readonly bool[] _known;             // by symbol number: has a listed rule, or the parser knows where it begins
     private readonly List<LrStep> _steps = [];
+    private readonly TreeShape _shape = new();
     private readonly RulesInProgress _rulesInProgress = new(GrammarData.Grammar, GrammarData.Automaton);
 
     /// <summary>For the last record judged outside the gate: the rule that put it there.</summary>
     public string Why { get; private set; } = "";
+
+    /// <summary>After <see cref="Check"/>: what is wrong with the tree of the text, or null.</summary>
+    public string? TreeProblem { get; private set; }
+
+    /// <summary>The kinds of the nodes in the accepted texts so far.</summary>
+    public IReadOnlySet<SyntaxKind> KindsOfAcceptedTexts => _shape.KindsOfAcceptedTexts;
 
     public SpikeGate()
     {
@@ -240,7 +249,8 @@ internal sealed class SpikeGate
         }
 
         _steps.Clear();
-        ParseOutcome outcome = Parser.Parse(lexed, (SqlParseMode)(int)record.Mode, _steps);
+        ParseOutcome outcome = Parser.Parse(lexed, (SqlParseMode)(int)record.Mode, _steps, out SyntaxTree tree);
+        TreeProblem = TreeValidator.Check(tree, text) ?? (raisedByAction ? null : _shape.Check(tree, _bison.Reductions, outcome.IsAccepted));
         if (outcome.Unsupported is not null)
         {
             detail = "the parser does not implement " + outcome.Unsupported;

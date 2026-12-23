@@ -58,7 +58,7 @@ internal sealed partial class Parser
                 case SyntaxKind.TypeKeyword:
                 case SyntaxKind.DomainKeyword:
                     EatToken();
-                    ParseTypename();
+                    ParseTypename(out _);
                     break;
 
                 case SyntaxKind.AggregateKeyword:
@@ -117,7 +117,7 @@ internal sealed partial class Parser
                 case SyntaxKind.TransformKeyword when comment:
                     EatToken();
                     Expect(SyntaxKind.ForKeyword);
-                    ParseTypename();
+                    ParseTypename(out _);
                     Expect(SyntaxKind.LanguageKeyword);
                     ExpectColId();
                     break;
@@ -125,9 +125,9 @@ internal sealed partial class Parser
                 case SyntaxKind.CastKeyword when comment:
                     EatToken();
                     Expect(SyntaxKind.OpenParenToken);
-                    ParseTypename();
+                    ParseTypename(out _);
                     Expect(SyntaxKind.AsKeyword);
-                    ParseTypename();
+                    ParseTypename(out _);
                     Expect(SyntaxKind.CloseParenToken);
                     break;
 

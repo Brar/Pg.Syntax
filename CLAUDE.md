@@ -47,13 +47,25 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - **Throughput: 257 MB/s on the natural corpus, 19.6 allocated bytes per token. The plan's estimate of 300 MB/s
     is not met.** Claude stopped after a first tuning pass, because the rest depends on M2 (who owns the token
     array). The user accepted this for now (2026-12-04).
-- **M2: the spike has passed (user, 2026-12-22), and its two follow-ups are done (2026-12-23); the tree is next, and
-  nothing of it has begun.** The spike was started on 2026-12-22 after the user said "Let's use up the remaining token
+- **M2: the spike has passed (user, 2026-12-22), its two follow-ups are done, and the tree is in progress** (since
+  2026-12-23, after the user's "Continue"). The spike was started on 2026-12-22 after the user said "Let's use up the remaining token
   budget here … foreground work only"; that this was the go-ahead for M2 was Claude's reading at the time
   (`docs/planning/decisions.md`, "M2 spike"). On 2026-12-23 the user said "Resume. Multi-agent background work is
   possible again.": background commands and agents are allowed again.
-  - `src/Pg.Syntax/Parsing`: the spike parser. It builds **no tree**: it decides accept or reject, PostgreSQL's
-    first error, and bison's stack height. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
+  - **The tree so far** (`docs/design/syntax-tree.md`, "M2 tree findings"; choices: `docs/planning/decisions.md`, "the
+    tree, first part"). `SyntaxTree.Parse` builds nodes for all expressions, types and queries (the grammar of M2 and M3)
+    and for the PL/pgSQL modes. `tests/Pg.Syntax.Tests/Syntax/tree-examples.txt` shows what the trees look like.
+    - A statement of a later milestone is an `UnmodeledStatementSyntax` with its tokens. After the first error the rest
+      of the text is skipped; there is no recovery yet.
+    - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
+      `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
+      node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
+    - Cost: 83 MB/s with the tree (146 without), 110 allocated bytes per token. Nothing is tuned.
+    - **Missing for M2**: recovery (syntax-tree.md §4), the rest of the API (token values, diagnostics by node,
+      `IsEquivalentTo`, `FindNode`, structured trivia, line map, cancellation), the whole value of literals beyond 2 GB
+      (`Utf8Sink`), `CompareTypes` over nodes, and the API review with the user.
+  - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
+    height, and builds the tree. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
     area: expressions with the single pass over parentheses, types, SELECT with FROM and its tail, the JSON and
     XML forms, DML, the utility statements, and the DDL statements (`Parser.CreateTable.cs`,
@@ -93,11 +105,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     outcome, the first error (message, SQLSTATE, position, detail, hint), the notices before it, and bison's steps.
     Among them are all 60,985 LR-state probes, all records that end in an action's error, the depth-limit sentences and
     the 20,000 token mutants (`artifacts/parser-spike/` has the reports of the last run).
-  - Not in the spike: recovery after the first error, and the tree. No milestone is done by it: M2 to M8 each
-    need their nodes and their API.
-  - **Decided by the user on 2026-12-22** (`docs/planning/decisions.md`, "after the spike"): the tree is the next part
-    of M2: the node model from the generator and token storage, then node building in the existing procedures for
-    expressions and SELECT.
+  - No milestone is done by the spike: M2 to M8 each need their nodes and their API.
   - **Decided by the user on 2026-12-23** (the three design points of the tree; `docs/planning/decisions.md`, "before the
     tree"): the tree owns the exact token array the lexer hands out (one copy, as today); the text behind a U+0000 is
     trivia of the end token, with a warning; a literal too large for PostgreSQL has its whole value, so the silent cut
@@ -111,8 +119,6 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     146 MB/s, lexing alone at 190 MB/s in the same run (its spread was 13 %; the lexer benchmark had 257 MB/s on
     2026-12-04). So the parser adds about 8 ns per token to the lexer's 27. This is the baseline for building nodes.
   - **What to know when work resumes** (the state on 2026-12-23):
-    - No milestone is done by the spike: M2 to M8 each need their nodes and their API. The parser builds no
-      tree and stops at the first error.
     - One "not implemented" case is left (`CompareTypes`, above); no corpus record reaches it. Two fallbacks in the code
       can say it too, but nothing reaches them.
     - `RenderedDiagnostic` (`Lexing/LexedText.cs`) has a `Detail` for PostgreSQL's DETAIL line. Only the errors
@@ -121,6 +127,13 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       validate, 2 million lexer inputs, 10 million parser inputs, trace, report). It is due again before M2 is
       reported done, because the parser changes with the tree.
   - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
+    - **A procedure returns its node**, never null unless the part is optional. After an error it goes on and gets
+      missing tokens and nodes. `Eat()`, `Expect(kind)`, `EatOptional(kind)` and `ExpectOneOf(kinds)` return handles
+      (0: no token); `EatName()`, `ExpectColId()` and `ExpectColLabel()` mark the word as a name. Lists: `BeginNodes()`,
+      `Add`, `AddSeparator`, `TakeNodes`/`TakeSeparated` in the same procedure. The arguments of a node's constructor are
+      evaluated in the order of the text, so the calls that parse can stand in it.
+    - A new node: declare it in `src/Pg.Syntax/Syntax/Nodes`, append its kind to `SyntaxKinds.manifest`, and say in
+      `tree-shape.txt` what it is to gram.y. A statement that gets its nodes no longer goes through `Unmodeled`.
     - `_cur` is the current token's kind after the lookahead filter: NOT_LA and its like are kinds of their own
       (`ParserKinds.NotLa`, …) and never names. `Peek()` and `PeekSecond()` look one and two tokens further, and
       nothing looks further. `EatToken()` shifts and returns the token's index; `Expect(kind)`, `ExpectColId()`
@@ -163,11 +176,14 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     the lexer in `Lexing/` (all internal): `Lexer<TKeywords>` (scan.l by hand, generic over the keyword list),
     `TokenFilter` (parser.c's `base_yylex` as flags on the core tokens), `LiteralDecoder`/`TokenValues` (values,
     generic over a struct sink), `LexedText` (the entry point: text, tokens, diagnostics in PostgreSQL's order,
-    cursor positions) and `LexMessages`. `Parsing/` (internal) is the spike parser: `Parser` in one partial file
-    per area, `ParseOutcome`, and `ParseDiagnostic.cs` with the error codes and their messages. `SyntaxNode`,
-    `SyntaxTree` and `SyntaxToken` are M2.
+    cursor positions) and `LexMessages`. `Parsing/` (internal) is the parser: `Parser` in one partial file
+    per area (`Parser.Tree.cs`: what the nodes are built with), `ParseOutcome`, and `ParseDiagnostic.cs` with the error
+    codes and their messages. `Syntax/`: `SyntaxTree` (owns the token table; positions, parents and values are computed when
+    asked for), `SyntaxNode`, `SyntaxToken`, trivia and lists by hand; the node declarations in `Nodes/`, from which the
+    generator writes the classes and visitors.
   - `tests/Pg.Syntax.Tests/Parsing`: the spike's gate (`spike-rules.txt`, `SpikeGate`, `ParserSpikeTests`),
-    `BisonModel` and `ParserModelTests` (the walks), `ParserFirstSetTests` and `ParserRecursionTests`. `ParserProbe` (in `src/Pg.Syntax.Testing/CorpusTexts.cs`)
+    `BisonModel`, `TreeShape` and `ParserModelTests` (the walks), `ParserFirstSetTests` and `ParserRecursionTests`.
+    `CorpusInputs` (in `Oracle/`) hands out the whole corpus in parallel. Tests of the tree: `tests/Pg.Syntax.Tests/Syntax`. `ParserProbe` (in `src/Pg.Syntax.Testing/CorpusTexts.cs`)
     runs the parser for tests and for `ParserBenchmarks`. For the gate, `LalrSimulator` can stop where the lexer
     failed (`LalrOutcome.Incomplete`) and shows its stack.
   - `src/Pg.Syntax.Testing` (not packed): the shared test utilities. `CanonicalLexerDump` writes the lexer's token
@@ -224,9 +240,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - It was resumed on 2026-12-23 for the two follow-ups.
   - **To pick up**: read "2026-12-23: the two follow-ups" and "Open after the spike" in
     `docs/planning/decisions.md`, "M2 spike findings" in `docs/design/syntax-tree.md`, and `bugs/README.md` (not
-    in git; it also has open points about the public repository that are written nowhere else). The work that
-    follows is the tree; its three design questions are answered. The answers were decisions, not the go-ahead: wait
-    for the user's "Continue".
+    in git; it also has open points about the public repository that are written nowhere else). The tree is in
+    progress; "Missing for M2" above says what follows.
   - The session of M0 step 6 and M1 is `2ac28513-b604-4092-a4a9-e512b7b5077e`. It also set up `bugs/`, rewrote
     the history and dropped the self-hosted runner.
   - Local copies of the transcripts (gitignored): `artifacts/session-archive-2026-11-12/` (`5b1c8078-…` up to
@@ -235,16 +250,17 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
   - `artifacts/session-tools/` (gitignored, on this machine only) keeps the helper scripts of the spike work.
     They assume Git Bash and this folder's path, and are easy to write again:
+    - `alltests.sh`: builds and runs all tests in four processes at once (55 s). `t.sh <class>...`: builds, then runs these
+      test classes at the same time.
     - `both.sh [walks] [seed]`: builds the tests and runs the walks and the gate at the same time. `walks.sh` runs the
       walks alone. `steps.py [text]` groups what differs by bison's step and the parser's.
     - `lr.py "<tokens>" [-q]`: runs a token sentence over `gram.output` and prints bison's steps and the state it ends
       in. `epsilon.py`: the 34 states that push an empty rule without reading on.
     - `spike.sh`: builds the tests, runs `ParserSpikeTests` and prints how many records are in the gate and what
       differs, from `artifacts/parser-spike/`.
-    - `commit.sh <message file>`: build without warnings, all tests, the whitespace format of the parser's files
-      with the CR stripped, the format check, then add, commit and push. It adds only `src/Pg.Syntax/Parsing`,
-      `tests/Pg.Syntax.Tests/Parsing`, `tests/Pg.Syntax.GrammarTools`, `CLAUDE.md` and `docs`: stage any other
-      changed file by hand before it.
+    - `commit.sh <message file>`: the whitespace format of the changed C# files with the CR stripped, all tests, the format
+      check, then commit and push. It adds everything under `src`, `tests`, `tools`, `benchmarks` and `docs`, and
+      `CLAUDE.md`.
     - `rules.py <nonterminals>`: their rules from `gram.output.gz`, with bison's table index.
     - `todo.py [milestones]`: the nonterminals of the milestone map that `spike-rules.txt` does not list.
     - `tags.py`: the statement tags of the corpus's accepted records, by count.
@@ -266,7 +282,8 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
 | The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |
-| The parser benchmark (no tree yet) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*ParserBenchmarks*'` (60 s) |
+| Write `tree-examples.txt` again | `PGSYNTAX_UPDATE_EXAMPLES=1 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*TreeExamplesTests"`, then review the difference |
+| The parser benchmark | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*ParserBenchmarks*'` (60 s) |
 | Formatting | `dotnet format --verify-no-changes` |
 | Fix the whitespace of the parser's files | `dotnet format whitespace --include src/Pg.Syntax/Parsing/ tests/Pg.Syntax.Tests/Parsing/`, then strip the CR it writes from those files (`sed -i 's/\r$//'`; `bugs/0009`) |
 | Packages | `dotnet pack -c Release -o artifacts/packages` |

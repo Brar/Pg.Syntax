@@ -578,9 +578,6 @@ public sealed partial class JsonTableExistsColumnSyntax : JsonTableColumnSyntax
     /// <summary>The path, if there is one.</summary>
     public partial JsonTablePathClauseSyntax? Path { get; }
 
-    /// <summary>The on empty, if there is one.</summary>
-    public partial JsonBehaviorClauseSyntax? OnEmpty { get; }
-
     /// <summary>The on error, if there is one.</summary>
     public partial JsonBehaviorClauseSyntax? OnError { get; }
 }

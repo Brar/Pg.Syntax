@@ -66,10 +66,7 @@ internal sealed partial class Parser
         SignedNumber,
     }
 
-    /// <summary>
-    /// What a procedure knows about the operand it parsed, as far as later decisions and checks need it. While the
-    /// spike builds no tree, this stands for the node.
-    /// </summary>
+    /// <summary>An operand: its node, and what later decisions and checks need to know about it.</summary>
     /// <param name="Count">For a row or a list: the number of expressions.</param>
     /// <param name="FirstToken">The first token: gram.y's <c>@1</c> of the expression.</param>
     /// <param name="Location">
@@ -77,16 +74,19 @@ internal sealed partial class Parser
     /// It is often not the first token: parentheses do not count, and a subscripted value has no location.
     /// </param>
     /// <param name="Elements">For a row: the location of its first expression that has one, or -1.</param>
-    private readonly record struct Operand(OperandKind Kind, int Count, int FirstToken, int Location, int Elements = -1);
+    private readonly record struct Operand(ExpressionSyntax Node, OperandKind Kind, int Count, int FirstToken, int Location, int Elements = -1);
 
     /// <summary>A c_expr whose location is its first token.</summary>
-    private Operand Primary(int first) => new(OperandKind.Primary, 0, first, _tokens[first].Start);
+    private Operand Primary(ExpressionSyntax node, int first) => new(node, OperandKind.Primary, 0, first, _tokens[first].Start);
 
     /// <summary>A c_expr for which PostgreSQL knows no location (A_Indirection and some JSON nodes).</summary>
-    private static Operand Unlocated(int first) => new(OperandKind.Primary, 0, first, -1);
+    private static Operand Unlocated(ExpressionSyntax node, int first) => new(node, OperandKind.Primary, 0, first, -1);
 
     /// <summary>An expression whose location is its first token: one that begins with its operator.</summary>
-    private Operand Prefixed(int first) => new(OperandKind.Other, 0, first, _tokens[first].Start);
+    private Operand Prefixed(ExpressionSyntax node, int first) => new(node, OperandKind.Other, 0, first, _tokens[first].Start);
+
+    /// <summary>What stands for an operand where none can be parsed. An error has been reported.</summary>
+    private Operand MissingOperand() => new(MissingExpression(), OperandKind.Other, 0, _pos, -1);
 
     private static readonly KindSet s_primaryStartOthers = new(
         SyntaxKind.IntegerLiteralToken, SyntaxKind.NumericLiteralToken, SyntaxKind.StringLiteralToken, SyntaxKind.BitStringLiteralToken,
@@ -115,7 +115,7 @@ internal sealed partial class Parser
     {
         if (!EnterRecursion())
         {
-            return default;
+            return MissingOperand();
         }
 
         int m = LrMark();
@@ -125,6 +125,12 @@ internal sealed partial class Parser
         return operand;
     }
 
+    /// <summary>gram.y: a_expr. An expression of any kind.</summary>
+    private ExpressionSyntax ParseAExpr() => ParseExpr(0, ExprFlags.None).Node;
+
+    /// <summary>gram.y: b_expr. An expression where the boolean operators and tests would be ambiguous.</summary>
+    private ExpressionSyntax ParseBExpr() => ParseExpr(0, ExprFlags.Restricted).Node;
+
     /// <summary>
     /// gram.y: a_expr, b_expr (the prefix operators and the primary), row. The level of a prefix operator's operand
     /// does not depend on the caller (DP-13-02).
@@ -133,50 +139,47 @@ internal sealed partial class Parser
     {
         bool restricted = (flags & ExprFlags.Restricted) != 0;
         int first = _pos;
+        ExpressionSyntax node;
         switch (_cur)
         {
             case SyntaxKind.PlusToken:
             case SyntaxKind.MinusToken:
                 // %prec UMINUS: only a type cast binds into the operand.
-                EatToken();
+                int sign = Eat();
                 Operand signed = ParseExpr(LevelUnaryOperand, flags);
                 LrReduce(m);
+                node = new PrefixUnaryExpressionSyntax(_tree, sign, null, signed.Node);
 
                 // OFFSET and FETCH take a sign before one number where they take no other expression (DP-11-11).
                 return signed.Kind == OperandKind.Primary && signed.FirstToken == _last
                     && _tokens[_last].Kind is SyntaxKind.IntegerLiteralToken or SyntaxKind.NumericLiteralToken
-                    ? new Operand(OperandKind.SignedNumber, 0, first, _tokens[first].Start)
-                    : Prefixed(first);
+                    ? new Operand(node, OperandKind.SignedNumber, 0, first, _tokens[first].Start)
+                    : Prefixed(node, first);
 
             case SyntaxKind.OperatorToken:
                 // qual_Op a_expr %prec Op
-                EatToken();
-                ParseExpr(LevelOp + 1, flags);
+                node = new PrefixUnaryExpressionSyntax(_tree, Eat(), null, ParseExpr(LevelOp + 1, flags).Node);
                 LrReduce(m);
-                return Prefixed(first);
+                return Prefixed(node, first);
 
             case SyntaxKind.OperatorKeyword when Peek() == SyntaxKind.OpenParenToken:
                 // At the start of an operand, OPERATOR ( is always the operator syntax (PREC-13-23).
-                ParseOperatorSyntax();
-                ParseExpr(LevelOp + 1, flags);
+                node = new PrefixUnaryExpressionSyntax(_tree, TokenHandle.None, ParseOperatorSyntax(), ParseExpr(LevelOp + 1, flags).Node);
                 LrReduce(m);
-                return Prefixed(first);
+                return Prefixed(node, first);
 
             case SyntaxKind.NotKeyword when !restricted:
             case ParserKinds.NotLa when !restricted:
                 // NOT a_expr, and NOT_LA a_expr %prec NOT: the operand takes everything but AND and OR.
-                EatToken();
-                ParseExpr(LevelIs, ExprFlags.None);
+                node = new PrefixUnaryExpressionSyntax(_tree, Eat(), null, ParseExpr(LevelIs, ExprFlags.None).Node);
                 LrReduce(m);
-                return Prefixed(first);
+                return Prefixed(node, first);
 
             case SyntaxKind.UniqueKeyword when !restricted:
-                ParseUniquePredicate(m);
-                return Prefixed(first);
+                return Prefixed(ParseUniquePredicate(m), first);
 
             case SyntaxKind.DefaultKeyword when !restricted:
-                EatToken();
-                return Prefixed(first);
+                return Prefixed(new DefaultExpressionSyntax(_tree, Eat()), first);
         }
 
         Operand primary = ParseCExpr(m);
@@ -221,12 +224,13 @@ internal sealed partial class Parser
             const int LeftmostOfOperandAndOperator = -2;
             int operatorStart = _tokens[_pos].Start;
             int location = LeftmostOfOperandAndOperator;
+            ExpressionSyntax left = operand.Node;
+            ExpressionSyntax node;
             pending = 0;
             switch (kind)
             {
                 case SyntaxKind.ColonColonToken:
-                    EatToken();
-                    ParseTypename();
+                    node = new TypeCastExpressionSyntax(_tree, left, Eat(), ParseTypename(out _));
                     LrReduce(m);
                     break;
 
@@ -236,47 +240,42 @@ internal sealed partial class Parser
                         return operand;
                     }
 
-                    EatToken();
-                    ParseAnyName();
+                    node = new CollateExpressionSyntax(_tree, left, Eat(), ParseAnyName().Node);
                     LrReduce(m);
                     location = operand.Location;    // CollateClause: its argument's, and nothing else
                     break;
 
                 case SyntaxKind.AtKeyword:
-                    switch (Peek())
                     {
-                        case SyntaxKind.TimeKeyword:
-                            EatToken();
-                            EatToken();
-                            Expect(SyntaxKind.ZoneKeyword);
-                            Operand zone = ParseExpr(LevelAt + 1, ExprFlags.None);
-                            LrReduce(m);
-
-                            // timezone(zone, value) at AT: the zone is the first argument, and it stands right of AT.
-                            if (zone.Location >= 0)
-                            {
-                                location = operatorStart;
-                            }
-
-                            break;
-                        case SyntaxKind.LocalKeyword:
-                            EatToken();
-                            EatToken();
+                        SyntaxKind next = Peek();
+                        if (next == SyntaxKind.LocalKeyword)
+                        {
+                            node = new AtLocalExpressionSyntax(_tree, left, Eat(), Expect(SyntaxKind.LocalKeyword));
                             LrReduce(m);
                             location = operand.Location;    // timezone(value), without a location of its own
                             break;
-                        default:
-                            if (target)
-                            {
-                                return operand;
-                            }
+                        }
 
-                            EatToken();
-                            SyntaxError();
-                            break;
+                        if (target && next != SyntaxKind.TimeKeyword)
+                        {
+                            return operand;
+                        }
+
+                        int at = Eat();
+                        int time = Expect(SyntaxKind.TimeKeyword);
+                        int zoneKeyword = Expect(SyntaxKind.ZoneKeyword);
+                        Operand zone = ParseExpr(LevelAt + 1, ExprFlags.None);
+                        node = new AtTimeZoneExpressionSyntax(_tree, left, at, time, zoneKeyword, zone.Node);
+                        LrReduce(m);
+
+                        // timezone(zone, value) at AT: the zone is the first argument, and it stands right of AT.
+                        if (zone.Location >= 0)
+                        {
+                            location = operatorStart;
+                        }
+
+                        break;
                     }
-
-                    break;
 
                 case SyntaxKind.CaretToken:
                 case SyntaxKind.AsteriskToken:
@@ -291,48 +290,45 @@ internal sealed partial class Parser
                 case SyntaxKind.GreaterEqualsToken:
                 case SyntaxKind.NotEqualsToken:
                 case SyntaxKind.OperatorToken:
-                    EatToken();
-                    if (!restricted && IsSubType(_cur))
                     {
-                        ParseQuantified(m);
-                    }
-                    else
-                    {
-                        ParseExpr(level + 1, inner);
-                        LrReduce(m);
-                        if (level == LevelComparison)
+                        int token = Eat();
+                        if (!restricted && IsSubType(_cur))
                         {
-                            pending = LevelComparison;
+                            node = ParseQuantified(m, left, TokenHandle.None, token, null);
                         }
-                    }
+                        else
+                        {
+                            node = new BinaryExpressionSyntax(_tree, left, token, null, ParseExpr(level + 1, inner).Node);
+                            LrReduce(m);
+                            if (level == LevelComparison)
+                            {
+                                pending = LevelComparison;
+                            }
+                        }
 
-                    break;
+                        break;
+                    }
 
                 case SyntaxKind.OperatorKeyword:
-                    if (Peek() != SyntaxKind.OpenParenToken)
                     {
-                        if (target)
+                        if (target && Peek() != SyntaxKind.OpenParenToken)
                         {
                             return operand;
                         }
 
-                        EatToken();
-                        SyntaxError();
+                        QualifiedOperatorSyntax qualified = ParseOperatorSyntax();
+                        if (!restricted && IsSubType(_cur))
+                        {
+                            node = ParseQuantified(m, left, TokenHandle.None, TokenHandle.None, qualified);
+                        }
+                        else
+                        {
+                            node = new BinaryExpressionSyntax(_tree, left, TokenHandle.None, qualified, ParseExpr(LevelOp + 1, inner).Node);
+                            LrReduce(m);
+                        }
+
                         break;
                     }
-
-                    ParseOperatorSyntax();
-                    if (!restricted && IsSubType(_cur))
-                    {
-                        ParseQuantified(m);
-                    }
-                    else
-                    {
-                        ParseExpr(LevelOp + 1, inner);
-                        LrReduce(m);
-                    }
-
-                    break;
 
                 case SyntaxKind.LikeKeyword:
                 case SyntaxKind.IlikeKeyword:
@@ -343,14 +339,14 @@ internal sealed partial class Parser
                             return operand;
                         }
 
-                        EatToken();
+                        int like = Eat();
                         if (IsSubType(_cur))
                         {
-                            ParseQuantified(m);
+                            node = ParseQuantified(m, left, TokenHandle.None, like, null);
                         }
                         else
                         {
-                            ParsePatternAndEscape();
+                            node = ParsePatternAndEscape(left, TokenHandle.None, like, TokenHandle.None);
                             LrReduce(m);
                             pending = LevelLike;
                         }
@@ -359,85 +355,66 @@ internal sealed partial class Parser
                     }
 
                 case ParserKinds.NotLa:
-                    // NOT_LA is NOT before BETWEEN, IN, LIKE, ILIKE or SIMILAR.
-                    EatToken();
-                    switch (_cur)
                     {
-                        case SyntaxKind.LikeKeyword:
-                        case SyntaxKind.IlikeKeyword:
-                            EatToken();
-                            if (IsSubType(_cur))
-                            {
-                                LrReduce(m + 1);    // subquery_Op: NOT_LA LIKE
-                                ParseQuantified(m);
-                            }
-                            else
-                            {
-                                ParsePatternAndEscape();
+                        // NOT_LA is NOT before BETWEEN, IN, LIKE, ILIKE or SIMILAR.
+                        int not = Eat();
+                        switch (_cur)
+                        {
+                            case SyntaxKind.SimilarKeyword:
+                                node = ParsePatternAndEscape(left, not, Eat(), Expect(SyntaxKind.ToKeyword));
                                 LrReduce(m);
                                 pending = LevelLike;
-                            }
+                                break;
+                            case SyntaxKind.BetweenKeyword:
+                                node = ParseBetween(left, not);
+                                LrReduce(m);
+                                pending = LevelLike;
+                                break;
+                            case SyntaxKind.InKeyword:
+                                node = ParseIn(left, not);
+                                LrReduce(m);
+                                break;
+                            default:
+                                int like = ExpectOneOf(SyntaxKind.LikeKeyword, SyntaxKind.IlikeKeyword);
+                                if (IsSubType(_cur))
+                                {
+                                    LrReduce(m + 1);    // subquery_Op: NOT_LA LIKE
+                                    node = ParseQuantified(m, left, not, like, null);
+                                }
+                                else
+                                {
+                                    node = ParsePatternAndEscape(left, not, like, TokenHandle.None);
+                                    LrReduce(m);
+                                    pending = LevelLike;
+                                }
 
-                            break;
-                        case SyntaxKind.SimilarKeyword:
-                            EatToken();
-                            Expect(SyntaxKind.ToKeyword);
-                            ParsePatternAndEscape();
-                            LrReduce(m);
-                            pending = LevelLike;
-                            break;
-                        case SyntaxKind.BetweenKeyword:
-                            EatToken();
-                            ParseBetweenBounds();
-                            LrReduce(m);
-                            pending = LevelLike;
-                            break;
-                        case SyntaxKind.InKeyword:
-                            EatToken();
-                            ParseInOperand();
-                            LrReduce(m);
-                            break;
-                        default:
-                            SyntaxError();
-                            break;
-                    }
-
-                    break;
-
-                case SyntaxKind.SimilarKeyword:
-                    if (Peek() != SyntaxKind.ToKeyword)
-                    {
-                        if (target || (flags & ExprFlags.StopAtSimilar) != 0)
-                        {
-                            return operand;
+                                break;
                         }
 
-                        EatToken();
-                        SyntaxError();
                         break;
                     }
 
-                    EatToken();
-                    EatToken();
-                    ParsePatternAndEscape();
+                case SyntaxKind.SimilarKeyword:
+                    if (Peek() != SyntaxKind.ToKeyword && (target || (flags & ExprFlags.StopAtSimilar) != 0))
+                    {
+                        return operand;
+                    }
+
+                    node = ParsePatternAndEscape(left, TokenHandle.None, Eat(), Expect(SyntaxKind.ToKeyword));
                     LrReduce(m);
                     pending = LevelLike;
                     break;
 
                 case SyntaxKind.BetweenKeyword:
+                    if (target && FollowsTargetExpression(Peek()))
                     {
-                        SyntaxKind next = Peek();
-                        if (target && FollowsTargetExpression(next))
-                        {
-                            return operand;
-                        }
-
-                        EatToken();
-                        ParseBetweenBounds();
-                        LrReduce(m);
-                        pending = LevelLike;
-                        break;
+                        return operand;
                     }
+
+                    node = ParseBetween(left, TokenHandle.None);
+                    LrReduce(m);
+                    pending = LevelLike;
+                    break;
 
                 case SyntaxKind.InKeyword:
                     if (target && Peek() != SyntaxKind.OpenParenToken)
@@ -445,8 +422,7 @@ internal sealed partial class Parser
                         return operand;
                     }
 
-                    EatToken();
-                    ParseInOperand();
+                    node = ParseIn(left, TokenHandle.None);
                     LrReduce(m);
                     break;
 
@@ -456,12 +432,13 @@ internal sealed partial class Parser
                         return operand;
                     }
 
-                    switch (ParseIs(restricted, inner))
+                    node = ParseIs(left, restricted, inner);
+                    switch (node)
                     {
-                        case IsForm.DistinctFrom:
+                        case IsDistinctFromExpressionSyntax:
                             pending = LevelIs;
                             break;
-                        case IsForm.Json:
+                        case IsJsonExpressionSyntax:
                             // JsonIsPredicate is made with @1, the first token of the whole operand.
                             location = _tokens[operand.FirstToken].Start;
                             break;
@@ -472,19 +449,18 @@ internal sealed partial class Parser
 
                 case SyntaxKind.IsnullKeyword:
                 case SyntaxKind.NotnullKeyword:
-                    EatToken();
+                    node = new NullTestExpressionSyntax(_tree, left, Eat());
                     LrReduce(m);
                     break;
 
-                case SyntaxKind.AndKeyword:
-                case SyntaxKind.OrKeyword:
+                default:
+                    // AND and OR
                     if (target && !IsAExprStart(Peek()))
                     {
                         return operand;
                     }
 
-                    EatToken();
-                    ParseExpr(level + 1, ExprFlags.None);
+                    node = new BinaryExpressionSyntax(_tree, left, Eat(), null, ParseExpr(level + 1, ExprFlags.None).Node);
                     LrReduce(m);
                     break;
             }
@@ -494,7 +470,7 @@ internal sealed partial class Parser
                 location = operand.Location >= 0 ? operand.Location : operatorStart;
             }
 
-            operand = new Operand(OperandKind.Other, 0, operand.FirstToken, location);
+            operand = new Operand(node, OperandKind.Other, 0, operand.FirstToken, location);
         }
 
         return operand;
@@ -539,153 +515,146 @@ internal sealed partial class Parser
         or SyntaxKind.NormalizedKeyword or SyntaxKind.NfcKeyword or SyntaxKind.NfdKeyword or SyntaxKind.NfkcKeyword or SyntaxKind.NfkdKeyword
         or SyntaxKind.JsonKeyword;
 
-    private enum IsForm : byte
-    {
-        /// <summary>A test that ends in a keyword.</summary>
-        Postfix,
-
-        /// <summary>IS [NOT] DISTINCT FROM, the one form with a right operand.</summary>
-        DistinctFrom,
-
-        /// <summary>IS [NOT] JSON.</summary>
-        Json,
-    }
-
     /// <summary>
     /// gram.y: a_expr, b_expr (the IS forms), unicode_normal_form, json_predicate_type_constraint,
     /// json_key_uniqueness_constraint_opt (DP-13-06).
     /// </summary>
-    private IsForm ParseIs(bool restricted, ExprFlags inner)
+    private ExpressionSyntax ParseIs(ExpressionSyntax operand, bool restricted, ExprFlags inner)
     {
-        EatToken();
-        TryEat(SyntaxKind.NotKeyword);
+        int isKeyword = Eat();
+        int not = EatOptional(SyntaxKind.NotKeyword);
         switch (_cur)
         {
             case SyntaxKind.DistinctKeyword:
-                EatToken();
-                Expect(SyntaxKind.FromKeyword);
-                ParseExpr(LevelIs + 1, inner);
-                return IsForm.DistinctFrom;
+                return new IsDistinctFromExpressionSyntax(
+                    _tree, operand, isKeyword, not, Eat(), Expect(SyntaxKind.FromKeyword), ParseExpr(LevelIs + 1, inner).Node);
 
             case SyntaxKind.DocumentKeyword:
-                EatToken();
-                return IsForm.Postfix;
-
             case SyntaxKind.NullKeyword when !restricted:
             case SyntaxKind.TrueKeyword when !restricted:
             case SyntaxKind.FalseKeyword when !restricted:
             case SyntaxKind.UnknownKeyword when !restricted:
+                return new IsExpressionSyntax(_tree, operand, isKeyword, not, Eat());
+
             case SyntaxKind.NormalizedKeyword when !restricted:
-                EatToken();
-                return IsForm.Postfix;
+                return new IsNormalizedExpressionSyntax(_tree, operand, isKeyword, not, TokenHandle.None, Eat());
 
             case SyntaxKind.NfcKeyword when !restricted:
             case SyntaxKind.NfdKeyword when !restricted:
             case SyntaxKind.NfkcKeyword when !restricted:
             case SyntaxKind.NfkdKeyword when !restricted:
-                EatToken();
-                Expect(SyntaxKind.NormalizedKeyword);
-                return IsForm.Postfix;
+                return new IsNormalizedExpressionSyntax(_tree, operand, isKeyword, not, Eat(), Expect(SyntaxKind.NormalizedKeyword));
 
             case SyntaxKind.JsonKeyword when !restricted:
                 {
                     // json_predicate_type_constraint: the type word is always taken (PREC-13-24).
                     int q = LrMark();
-                    EatToken();
-                    if (_cur is SyntaxKind.ValueKeyword or SyntaxKind.ArrayKeyword or SyntaxKind.ObjectKeyword or SyntaxKind.ScalarKeyword)
-                    {
-                        EatToken();
-                    }
-
+                    int json = Eat();
+                    int type = _cur is SyntaxKind.ValueKeyword or SyntaxKind.ArrayKeyword or SyntaxKind.ObjectKeyword or SyntaxKind.ScalarKeyword
+                        ? Eat() : TokenHandle.None;
                     LrReduce(q);
-
-                    ParseJsonKeyUniqueness();
-                    return IsForm.Json;
+                    return new IsJsonExpressionSyntax(_tree, operand, isKeyword, not, json, type, ParseJsonKeyUniqueness());
                 }
 
             default:
                 SyntaxError();
-                return IsForm.Postfix;
+                return new IsExpressionSyntax(_tree, operand, isKeyword, not, Missing(SyntaxKind.NullKeyword));
         }
     }
 
     /// <summary>The pattern of LIKE, ILIKE or SIMILAR TO and its optional ESCAPE, which is always taken (DP-13-04).</summary>
-    private void ParsePatternAndEscape()
+    private LikeExpressionSyntax ParsePatternAndEscape(ExpressionSyntax operand, int not, int like, int to)
     {
-        ParseExpr(LevelLike + 1, ExprFlags.None);
-        if (_cur == SyntaxKind.EscapeKeyword)
-        {
-            EatToken();
-            ParseExpr(LevelLike + 1, ExprFlags.None);
-        }
+        ExpressionSyntax pattern = ParseExpr(LevelLike + 1, ExprFlags.None).Node;
+        return _cur == SyntaxKind.EscapeKeyword
+            ? new LikeExpressionSyntax(_tree, operand, not, like, to, pattern, Eat(), ParseExpr(LevelLike + 1, ExprFlags.None).Node)
+            : new LikeExpressionSyntax(_tree, operand, not, like, to, pattern, TokenHandle.None, null);
     }
 
     /// <summary>gram.y: a_expr (BETWEEN), opt_asymmetric. The lower bound is a b_expr (DP-13-05).</summary>
-    private void ParseBetweenBounds()
+    private BetweenExpressionSyntax ParseBetween(ExpressionSyntax operand, int not)
     {
+        int between = Eat();
         int q = LrMark();
+        int symmetry = TokenHandle.None;
         if (_cur is SyntaxKind.SymmetricKeyword or SyntaxKind.AsymmetricKeyword)
         {
-            EatToken();
+            symmetry = Eat();
         }
         else
         {
             LrReduce(q);        // opt_asymmetric: EMPTY
         }
 
-        ParseExpr(0, ExprFlags.Restricted);
-        Expect(SyntaxKind.AndKeyword);
-        ParseExpr(LevelLike + 1, ExprFlags.None);
+        return new BetweenExpressionSyntax(
+            _tree, operand, not, between, symmetry, ParseBExpr(), Expect(SyntaxKind.AndKeyword), ParseExpr(LevelLike + 1, ExprFlags.None).Node);
     }
 
     /// <summary>gram.y: a_expr (IN), in_expr. A select in parentheses or a list of expressions (DP-13-08).</summary>
-    private void ParseInOperand()
+    private ExpressionSyntax ParseIn(ExpressionSyntax operand, int not)
     {
+        int inKeyword = Eat();
         if (_cur != SyntaxKind.OpenParenToken)
         {
             SyntaxError();
-            return;
+        }
+        else
+        {
+            switch (ParseParen(ParenMode.InList, out _))
+            {
+                case ParenKind.Subquery:
+                    return new InSubqueryExpressionSyntax(_tree, operand, not, inKeyword, (ParenthesizedQuerySyntax)_parenSelect.Query);
+                case ParenKind.List:
+                    return new InListExpressionSyntax(_tree, operand, not, inKeyword, _parenList.Open, _parenList.Values.Nodes, _parenList.Values.Separators, _parenList.Close);
+            }
         }
 
-        ParseParen(ParenMode.InList, out _);
+        return new InListExpressionSyntax(
+            _tree, operand, not, inKeyword, Missing(SyntaxKind.OpenParenToken), [], [], Missing(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
     /// gram.y: a_expr (a_expr subquery_Op sub_type …), sub_type. The operator is shifted and closed as subquery_Op
     /// at <paramref name="m"/> + 2 (DP-13-03).
     /// </summary>
-    private void ParseQuantified(int m)
+    private QuantifiedComparisonExpressionSyntax ParseQuantified(int m, ExpressionSyntax left, int not, int token, QualifiedOperatorSyntax? qualified)
     {
-        EatToken();         // ANY, SOME or ALL
+        int quantifier = Eat();         // ANY, SOME or ALL
+        ExpressionSyntax right;
         if (_cur != SyntaxKind.OpenParenToken)
         {
             SyntaxError();
-            return;
+            right = MissingExpression();
+        }
+        else
+        {
+            right = ParseParen(ParenMode.QuantArg, out Operand content) == ParenKind.Subquery
+                ? new ScalarSubqueryExpressionSyntax(_tree, (ParenthesizedQuerySyntax)_parenSelect.Query)
+                : content.Node;
+            LrReduce(m);
         }
 
-        ParseParen(ParenMode.QuantArg, out _);
-        LrReduce(m);
+        return new QuantifiedComparisonExpressionSyntax(_tree, left, not, token, qualified, quantifier, right);
     }
 
     /// <summary>gram.y: a_expr (row OVERLAPS row), row. The left row is closed at <paramref name="m"/> + 1 (DP-13-09).</summary>
     private Operand ParseOverlaps(int m, Operand left)
     {
-        int overlaps = EatToken();
+        int overlaps = Eat();
         int r = LrMark();
         int rightFirst = _pos;
-        int rightCount;
+        RowExpressionSyntax right;
         if (_cur == SyntaxKind.RowKeyword)
         {
-            EatToken();
-            rightCount = ParseExplicitRowTail().Count;
+            right = ParseExplicitRow(out _);
         }
         else if (_cur == SyntaxKind.OpenParenToken)
         {
             // implicit_row: '(' expr_list ',' a_expr ')', so at least two expressions.
-            EatToken();
+            int open = Eat();
             int list = LrMark();
-            ParseExpr(0, ExprFlags.None);
-            rightCount = 1;
+            NodeListMark values = BeginNodes();
+            Add(ParseAExpr());
             if (_cur != SyntaxKind.CommaToken)
             {
                 SyntaxError();
@@ -693,21 +662,21 @@ internal sealed partial class Parser
 
             while (_cur == SyntaxKind.CommaToken)
             {
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                rightCount++;
+                AddSeparator(Eat());
+                Add(ParseAExpr());
                 if (_cur == SyntaxKind.CommaToken)
                 {
                     LrReduce(list);
                 }
             }
 
-            Expect(SyntaxKind.CloseParenToken);
+            Separated<ExpressionSyntax> nodes = TakeSeparated<ExpressionSyntax>(values);
+            right = new RowExpressionSyntax(_tree, TokenHandle.None, open, nodes.Nodes, nodes.Separators, Expect(SyntaxKind.CloseParenToken));
         }
         else
         {
             SyntaxError();
-            return default;
+            right = MissingRow();
         }
 
         LrReduce(r);
@@ -717,7 +686,7 @@ internal sealed partial class Parser
         {
             Check(ParseErrorCode.OverlapsLeftParameters, Trigger.LastShifted, left.FirstToken);
         }
-        else if (rightCount != 2)
+        else if (right.Values.Count != 2)
         {
             Check(ParseErrorCode.OverlapsRightParameters, Trigger.LastShifted, rightFirst);
         }
@@ -726,77 +695,93 @@ internal sealed partial class Parser
 
         // overlaps(...) at OVERLAPS, with the expressions of both rows as arguments: the first of them that has a
         // location decides, and those of the left row stand left of OVERLAPS.
-        return new Operand(OperandKind.Other, 0, left.FirstToken, left.Elements >= 0 ? left.Elements : _tokens[overlaps].Start);
+        return new Operand(
+            new OverlapsExpressionSyntax(_tree, (RowExpressionSyntax)left.Node, overlaps, right),
+            OperandKind.Other, 0, left.FirstToken, left.Elements >= 0 ? left.Elements : _tokens[TokenHandle.RawIndex(overlaps)].Start);
     }
 
     /// <summary>gram.y: a_expr (UNIQUE …), opt_unique_null_treatment (DP-13-10, CHK-13-03).</summary>
-    private void ParseUniquePredicate(int m)
+    private UniquePredicateExpressionSyntax ParseUniquePredicate(int m)
     {
-        int unique = EatToken();
+        int unique = Eat();
         int q = LrMark();
+        NullsDistinctClauseSyntax? nulls = null;
         if (_cur == SyntaxKind.NullsKeyword)
         {
-            EatToken();
-            TryEat(SyntaxKind.NotKeyword);
-            Expect(SyntaxKind.DistinctKeyword);
+            nulls = new NullsDistinctClauseSyntax(_tree, Eat(), EatOptional(SyntaxKind.NotKeyword), Expect(SyntaxKind.DistinctKeyword));
         }
 
         LrReduce(q);
         if (_cur != SyntaxKind.OpenParenToken)
         {
             SyntaxError();
-            return;
+            return new UniquePredicateExpressionSyntax(_tree, unique, nulls, MissingSubquery());
         }
 
-        ParseSelectOperand();
-        Check(ParseErrorCode.UniquePredicateNotImplemented, Trigger.LastShifted, unique);
+        var predicate = new UniquePredicateExpressionSyntax(_tree, unique, nulls, ParseSelectWithParens());
+        Check(ParseErrorCode.UniquePredicateNotImplemented, Trigger.LastShifted, TokenHandle.RawIndex(unique));
         LrReduce(m);
+        return predicate;
     }
 
     /// <summary>gram.y: qual_Op (OPERATOR '(' any_operator ')').</summary>
-    private void ParseOperatorSyntax()
+    private QualifiedOperatorSyntax ParseOperatorSyntax()
     {
         int m = LrMark();
-        EatToken();
-        Expect(SyntaxKind.OpenParenToken);
-        ParseAnyOperator();
-        Expect(SyntaxKind.CloseParenToken);
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        AnyOperator name = ParseAnyOperator();
+        var node = new QualifiedOperatorSyntax(_tree, keyword, open, name.Qualifiers, name.Operator, Expect(SyntaxKind.CloseParenToken));
         LrReduce(m);
+        return node;
     }
 
     /// <summary>gram.y: any_operator, all_Op, MathOp. An operator, possibly qualified by schema names.</summary>
-    private void ParseAnyOperator()
+    private AnyOperator ParseAnyOperator()
+    {
+        NodeListMark qualifiers = BeginNodes();
+        int token = ParseAnyOperatorPart();
+        return new AnyOperator(TakeNodes<OperatorQualifierSyntax>(qualifiers), token);
+    }
+
+    /// <summary>
+    /// The operator itself, or a schema and the rest: the rule is recursive on the right. Adds the schemas to the list
+    /// begun last and returns the handle of the operator.
+    /// </summary>
+    private int ParseAnyOperatorPart()
     {
         if (!EnterRecursion())
         {
-            return;
+            return Missing(SyntaxKind.OperatorToken);
         }
 
         int m = LrMark();
+        int token;
         if (ParserKinds.IsColId(_cur))
         {
-            EatToken();
-            Expect(SyntaxKind.DotToken);
-            ParseAnyOperator();
+            Add(new OperatorQualifierSyntax(_tree, EatName(), Expect(SyntaxKind.DotToken)));
+            token = ParseAnyOperatorPart();
             LrReduce(m);
         }
-        else if (_cur is SyntaxKind.OperatorToken or SyntaxKind.PlusToken or SyntaxKind.MinusToken or SyntaxKind.AsteriskToken
-            or SyntaxKind.SlashToken or SyntaxKind.PercentToken or SyntaxKind.CaretToken or SyntaxKind.LessThanToken
-            or SyntaxKind.GreaterThanToken or SyntaxKind.EqualsToken or SyntaxKind.LessEqualsToken or SyntaxKind.GreaterEqualsToken
-            or SyntaxKind.NotEqualsToken)
+        else if (IsOperator(_cur))
         {
-            EatToken();
+            token = Eat();
         }
         else
         {
             SyntaxError();
+            token = Missing(SyntaxKind.OperatorToken);
         }
 
         LeaveRecursion();
+        return token;
     }
 
-    /// <summary>An any_name: its first and last token and the number of its parts.</summary>
-    private readonly record struct AnyName(int First, int Last, int Names);
+    /// <summary>An any_name: its first and last token, the number of its parts, and its node.</summary>
+    private readonly record struct AnyName(int First, int Last, int Names, QualifiedNameSyntax Node);
+
+    /// <summary>An any_operator: the schemas, and the handle of the operator.</summary>
+    private readonly record struct AnyOperator(OperatorQualifierSyntax[] Qualifiers, int Operator);
 
     /// <summary>gram.y: any_name, attrs, attr_name.</summary>
     private AnyName ParseAnyName()
@@ -806,28 +791,19 @@ internal sealed partial class Parser
         if (!ParserKinds.IsColId(_cur))
         {
             SyntaxError();
-            return new AnyName(first, first, 0);
+            return new AnyName(first, first, 0, new QualifiedNameSyntax(_tree, MissingPlaceholder(), []));
         }
 
-        EatToken();
-        int names = 1;
+        int name = EatName();
+        NodeListMark parts = BeginNodes();
         while (_cur == SyntaxKind.DotToken)
         {
-            EatToken();
-            if (ParserKinds.IsColLabel(_cur))
-            {
-                EatToken();
-                names++;
-            }
-            else
-            {
-                SyntaxError();
-            }
-
+            Add(new FieldSelectionSyntax(_tree, Eat(), ExpectColLabel()));
             LrReduce(m + 1);    // attrs
         }
 
         LrReduce(m);
-        return new AnyName(first, _last, names);
+        IndirectionSyntax[] indirection = TakeNodes<IndirectionSyntax>(parts);
+        return new AnyName(first, _last, indirection.Length + 1, new QualifiedNameSyntax(_tree, name, indirection));
     }
 }

@@ -785,7 +785,7 @@ internal sealed partial class Parser
     /// <summary>The rest of ALTER COLUMN ... TYPE after TYPE: the type, a collation and a USING expression.</summary>
     private void ParseAlterColumnType()
     {
-        ParseTypename();
+        ParseTypename(out _);
         int q = LrMark();
         if (_cur == SyntaxKind.CollateKeyword)
         {

@@ -6,6 +6,9 @@ using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 
+/// <summary>A reduction of bison's: the rule's table index and the first and last token its symbols cover.</summary>
+internal readonly record struct BisonReduction(int Rule, int First, int Last);
+
 /// <summary>
 /// What bison does with a text, from the grammar oracle (<see cref="LalrSimulator"/>), in the terms in which the
 /// parser accounts for it (<see cref="LrStep"/>). The grammar oracle equals bison's own trace on every record
@@ -22,6 +25,7 @@ internal sealed class BisonModel
     private readonly List<int> _tokens = [];
     private readonly List<LrStep> _steps = [];
     private readonly List<int> _rules = [];
+    private readonly List<BisonReduction> _reductions = [];
     private LalrResult _result;
 
     public BisonModel()
@@ -45,6 +49,12 @@ internal sealed class BisonModel
 
     /// <summary>The rules bison reduced, in order.</summary>
     public IReadOnlyList<int> Rules => _rules;
+
+    /// <summary>The reductions of rules that cover at least one token, in order.</summary>
+    public List<BisonReduction> Reductions => _reductions;
+
+    /// <summary>How the last run ended.</summary>
+    public LalrOutcome Outcome => _result.Outcome;
 
     /// <summary>Whether the grammar gets every token of the text: the lexer raises no error.</summary>
     public bool LexedToEnd { get; private set; }
@@ -125,10 +135,17 @@ internal sealed class BisonModel
         LexedToEnd = lexed.FirstError is null;
         _steps.Clear();
         _rules.Clear();
+        _reductions.Clear();
         _simulator.OnShift = (token, height) => _steps.Add(new LrStep(LrStepKind.Shift, Trigger.LastShifted, token < 0 ? -1 : _tokens[token], height));
         _simulator.OnReduce = rule =>
         {
             _rules.Add(rule);
+            if (_simulator.ReducesTokens)
+            {
+                (int first, int last) = _simulator.ReducedSpan;
+                _reductions.Add(new BisonReduction(rule, _tokens[first], _tokens[last]));
+            }
+
             Trigger trigger = _simulator.HasLookahead ? Trigger.Lookahead : Trigger.LastShifted;
             int height = _simulator.Stack.Length;
             if (raises(rule))

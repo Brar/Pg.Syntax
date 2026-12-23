@@ -129,6 +129,15 @@ internal sealed partial class Parser
     public static ParseOutcome Parse(LexedText lexed, SqlParseMode mode = SqlParseMode.Default, List<LrStep>? trace = null) =>
         Run(lexed, mode, ParseOptions.Default, trace, out _).Outcome();
 
+    /// <summary>The same, with the tree.</summary>
+    public static ParseOutcome Parse(LexedText lexed, SqlParseMode mode, List<LrStep>? trace, out SyntaxTree tree)
+    {
+        Parser parser = Run(lexed, mode, ParseOptions.Default, trace, out RootSyntax root);
+        parser._tree.Publish(root, parser.CreateDiagnostics());
+        tree = parser._tree;
+        return parser.Outcome();
+    }
+
     private ParseOutcome Outcome()
     {
         LexDiagnostic? lexError = _lexed.FirstError;
@@ -301,17 +310,19 @@ internal sealed partial class Parser
         return true;
     }
 
-    /// <summary>Shifts the current token if it is of the kind; otherwise reports a syntax error at it.</summary>
-    private void Expect(SyntaxKind kind)
+    /// <summary>
+    /// Shifts the current token if it is of the kind; otherwise reports a syntax error at it. Returns the handle of the
+    /// token, or of a missing one.
+    /// </summary>
+    private int Expect(SyntaxKind kind)
     {
         if (_cur == kind)
         {
-            EatToken();
+            return Eat();
         }
-        else
-        {
-            SyntaxError();
-        }
+
+        SyntaxError();
+        return Missing(kind);
     }
 
     // ---- Bison's stack height (syntax-tree.md §3.7) ----
@@ -433,7 +444,7 @@ internal sealed partial class Parser
         Report(code, token, position, near ? token : -1, argument);
     }
 
-    /// <summary>Grammar this spike does not implement yet. The outcome then says so instead of guessing.</summary>
+    /// <summary>Something the parser cannot decide yet. The outcome then says so instead of guessing.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Unsupported(string what, Trigger trigger = Trigger.Lookahead)
     {

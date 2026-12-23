@@ -22,35 +22,50 @@ internal sealed partial class Parser
     }
 
     /// <summary>A name with indirection, before it is known whether it names a relation or a function.</summary>
-    private readonly record struct DottedName(int First, bool HasIndirection, bool OnlyNames, int Names);
+    /// <param name="First">Its first token.</param>
+    /// <param name="Name">The handle of that token.</param>
+    /// <param name="Indirection">What follows the first name.</param>
+    /// <param name="OnlyNames">Whether that is nothing but names.</param>
+    private readonly record struct DottedName(int First, int Name, IndirectionSyntax[] Indirection, bool OnlyNames)
+    {
+        public bool HasIndirection => Indirection.Length > 0;
+    }
+
+    /// <summary>A join in parentheses, before it is known whether an alias follows it.</summary>
+    private readonly record struct ParenJoin(int Open, TableReferenceSyntax Table, int Close);
 
     /// <summary>gram.y: from_clause (after FROM), from_list.</summary>
-    private void ParseFromList()
+    private Separated<TableReferenceSyntax> ParseFromList()
     {
         int m = LrMark();
-        ParseTableRef();
+        NodeListMark nodes = BeginNodes();
+        Add(ParseTableRef());
         LrReduce(m);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseTableRef();
+            AddSeparator(Eat());
+            Add(ParseTableRef());
             LrReduce(m);
         }
+
+        return TakeSeparated<TableReferenceSyntax>(nodes);
     }
 
     /// <summary>gram.y: table_ref, joined_table. A table reference and every join that follows it.</summary>
-    private void ParseTableRef()
+    private TableReferenceSyntax ParseTableRef()
     {
         if (!EnterRecursion())
         {
-            return;
+            return MissingTableReference();
         }
 
         int m = LrMark();
-        ParseTableRefPrimary();
-        ParseJoins(m, required: false);
+        TableReferenceSyntax table = ParseJoins(m, ParseTableRefPrimary(), required: false);
         LeaveRecursion();
+        return table;
     }
+
+    private MissingTableReferenceSyntax MissingTableReference() => new(_tree, MissingPlaceholder());
 
     /// <summary>
     /// gram.y: joined_table, join_type, opt_outer, join_qual, opt_alias_clause_for_join_using. The joins after a
@@ -58,24 +73,26 @@ internal sealed partial class Parser
     /// reference on the right and are left-associative; a join with a condition takes everything up to its ON or
     /// USING, further joins included (DP-12-02).
     /// </summary>
+    /// <param name="left">The table reference.</param>
     /// <param name="required">Inside parentheses a single table reference is no join: at least one join must follow.</param>
-    private void ParseJoins(int m, bool required)
+    private TableReferenceSyntax ParseJoins(int m, TableReferenceSyntax left, bool required)
     {
         while (true)
         {
+            int natural = TokenHandle.None;
+            int type;
+            int outer = TokenHandle.None;
             switch (_cur)
             {
                 case SyntaxKind.CrossKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.JoinKeyword);
-                    ParseTableRefPrimary();
+                    type = Eat();
+                    left = new JoinedTableSyntax(_tree, left, natural, type, outer, Expect(SyntaxKind.JoinKeyword), ParseTableRefPrimary(), null);
                     break;
 
                 case SyntaxKind.NaturalKeyword:
-                    EatToken();
-                    ParseOptJoinType();
-                    Expect(SyntaxKind.JoinKeyword);
-                    ParseTableRefPrimary();
+                    natural = Eat();
+                    type = ParseOptJoinType(out outer);
+                    left = new JoinedTableSyntax(_tree, left, natural, type, outer, Expect(SyntaxKind.JoinKeyword), ParseTableRefPrimary(), null);
                     break;
 
                 case SyntaxKind.JoinKeyword:
@@ -83,41 +100,10 @@ internal sealed partial class Parser
                 case SyntaxKind.LeftKeyword:
                 case SyntaxKind.RightKeyword:
                 case SyntaxKind.InnerKeyword:
-                    {
-                        ParseOptJoinType();
-                        Expect(SyntaxKind.JoinKeyword);
-                        ParseTableRef();
-                        int qual = LrMark();
-                        if (_cur == SyntaxKind.OnKeyword)
-                        {
-                            EatToken();
-                            ParseExpr(0, ExprFlags.None);
-                        }
-                        else if (_cur == SyntaxKind.UsingKeyword)
-                        {
-                            EatToken();
-                            Expect(SyntaxKind.OpenParenToken);
-                            ParseNameList();
-                            Expect(SyntaxKind.CloseParenToken);
-
-                            // Only AS name may name the join; a bare name is not taken (DP-12-04).
-                            int alias = LrMark();
-                            if (_cur == SyntaxKind.AsKeyword)
-                            {
-                                EatToken();
-                                ExpectColId();
-                            }
-
-                            LrReduce(alias);
-                        }
-                        else
-                        {
-                            SyntaxError();
-                        }
-
-                        LrReduce(qual);
-                        break;
-                    }
+                    type = ParseOptJoinType(out outer);
+                    left = new JoinedTableSyntax(
+                        _tree, left, natural, type, outer, Expect(SyntaxKind.JoinKeyword), ParseTableRef(), ParseJoinQualification());
+                    break;
 
                 default:
                     if (required)
@@ -125,7 +111,7 @@ internal sealed partial class Parser
                         SyntaxError();
                     }
 
-                    return;
+                    return left;
             }
 
             LrReduce(m);
@@ -133,114 +119,133 @@ internal sealed partial class Parser
         }
     }
 
-    /// <summary>gram.y: join_type, opt_outer, where JOIN may also follow at once.</summary>
-    private void ParseOptJoinType()
+    /// <summary>gram.y: join_qual, opt_alias_clause_for_join_using.</summary>
+    private JoinQualificationSyntax ParseJoinQualification()
     {
+        int m = LrMark();
+        JoinQualificationSyntax qualification;
+        if (_cur == SyntaxKind.OnKeyword)
+        {
+            qualification = new JoinOnClauseSyntax(_tree, Eat(), ParseAExpr());
+        }
+        else if (_cur == SyntaxKind.UsingKeyword)
+        {
+            int keyword = Eat();
+            ColumnNameListSyntax columns = ParseColumnNameList();
+
+            // Only AS name may name the join; a bare name is not taken (DP-12-04).
+            int q = LrMark();
+            int asKeyword = EatOptional(SyntaxKind.AsKeyword);
+            int alias = asKeyword != TokenHandle.None ? ExpectColId() : TokenHandle.None;
+            LrReduce(q);
+            qualification = new JoinUsingClauseSyntax(_tree, keyword, columns, asKeyword, alias);
+        }
+        else
+        {
+            SyntaxError();
+            qualification = new MissingJoinQualificationSyntax(_tree, MissingPlaceholder());
+        }
+
+        LrReduce(m);
+        return qualification;
+    }
+
+    /// <summary>
+    /// gram.y: join_type, opt_outer, where JOIN may also follow at once. Returns the handle of the type, or that of no
+    /// token.
+    /// </summary>
+    private int ParseOptJoinType(out int outer)
+    {
+        outer = TokenHandle.None;
         int m = LrMark();
         if (_cur is SyntaxKind.FullKeyword or SyntaxKind.LeftKeyword or SyntaxKind.RightKeyword)
         {
-            EatToken();
-            int outer = LrMark();
-            TryEat(SyntaxKind.OuterKeyword);
-            LrReduce(outer);
+            int type = Eat();
+            int q = LrMark();
+            outer = EatOptional(SyntaxKind.OuterKeyword);
+            LrReduce(q);
             LrReduce(m);
+            return type;
         }
-        else if (_cur == SyntaxKind.InnerKeyword)
-        {
-            EatToken();
-        }
+
+        return EatOptional(SyntaxKind.InnerKeyword);
     }
 
     /// <summary>
     /// gram.y: table_ref (every form but the joins), relation_expr, extended_relation_expr, func_table. One table
     /// reference with its alias (DP-11-15, DP-11-16).
     /// </summary>
-    private void ParseTableRefPrimary()
+    private TableReferenceSyntax ParseTableRefPrimary()
     {
         int m = LrMark();
         SyntaxKind kind = _cur;
         SyntaxKind next = Peek();
+        TableReferenceSyntax table;
         switch (kind)
         {
             case SyntaxKind.OpenParenToken:
-                if (ParseFromParen() == FromParen.Select)
+                if (ParseFromParen(out ParenJoin join) == FromParen.Select)
                 {
-                    ParseOptAliasClause();
-                }
-                else if (_cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur))
-                {
-                    ParseAliasClause();     // table_ref: '(' joined_table ')' alias_clause
-                }
-
-                LrReduce(m);
-                return;
-
-            case SyntaxKind.LateralKeyword:
-                EatToken();
-                if (_cur == SyntaxKind.OpenParenToken)
-                {
-                    // After LATERAL the parentheses hold a select and nothing else (DP-12-27).
-                    ParseSelectOperand();
-                    ParseOptAliasClause();
-                }
-                else if (_cur == SyntaxKind.XmltableKeyword && Peek() == SyntaxKind.OpenParenToken)
-                {
-                    ParseXmlTable();
-                    ParseOptAliasClause();
-                }
-                else if (_cur == SyntaxKind.JsonTableKeyword && Peek() == SyntaxKind.OpenParenToken)
-                {
-                    ParseJsonTable();
-                    ParseOptAliasClause();
+                    table = new SubqueryTableReferenceSyntax(
+                        _tree, TokenHandle.None, (ParenthesizedQuerySyntax)_parenSelect.Query, ParseOptAliasClause());
                 }
                 else
                 {
-                    ParseFuncTable();
-                    ParseFuncAliasClause();
+                    // table_ref: '(' joined_table ')' alias_clause
+                    table = CloseJoin(join, _cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur) ? ParseAliasClause() : null);
                 }
 
                 LrReduce(m);
-                return;
+                return table;
+
+            case SyntaxKind.LateralKeyword:
+                int lateral = Eat();
+                if (_cur == SyntaxKind.OpenParenToken)
+                {
+                    // After LATERAL the parentheses hold a select and nothing else (DP-12-27).
+                    table = new SubqueryTableReferenceSyntax(_tree, lateral, ParseSelectWithParens(), ParseOptAliasClause());
+                }
+                else if (_cur == SyntaxKind.XmltableKeyword && Peek() == SyntaxKind.OpenParenToken)
+                {
+                    table = ParseXmlTable(lateral);
+                }
+                else if (_cur == SyntaxKind.JsonTableKeyword && Peek() == SyntaxKind.OpenParenToken)
+                {
+                    table = ParseJsonTable(lateral);
+                }
+                else
+                {
+                    table = ParseFuncTableReference(lateral);
+                }
+
+                LrReduce(m);
+                return table;
 
             case SyntaxKind.OnlyKeyword:
-                ParseRelationExpr();
-                ParseOptAliasClause();
-                ParseOptTablesample();
+                table = new RelationTableReferenceSyntax(_tree, ParseRelationExpr(), ParseOptAliasClause(), ParseOptTablesample());
                 LrReduce(m);
-                return;
+                return table;
 
             case SyntaxKind.RowsKeyword when next == SyntaxKind.FromKeyword:
-                ParseFuncTable();
-                ParseFuncAliasClause();
+                table = ParseFuncTableReference(TokenHandle.None);
                 LrReduce(m);
-                return;
+                return table;
 
             case SyntaxKind.XmltableKeyword when next == SyntaxKind.OpenParenToken:
-                ParseXmlTable();
-                ParseOptAliasClause();
+                table = ParseXmlTable(TokenHandle.None);
                 LrReduce(m);
-                return;
+                return table;
 
             case SyntaxKind.JsonTableKeyword when next == SyntaxKind.OpenParenToken:
-                ParseJsonTable();
-                ParseOptAliasClause();
+                table = ParseJsonTable(TokenHandle.None);
                 LrReduce(m);
-                return;
+                return table;
         }
 
-        switch (TryParseKeywordFunction(m, windowless: true))
+        if (TryParseKeywordFunction(m, out ExpressionSyntax? function, windowless: true) != KeywordFunction.None)
         {
-            case KeywordFunction.Unsupported:
-                return;
-            case KeywordFunction.None:
-                break;
-            default:
-                // func_expr_windowless: func_expr_common_subexpr
-                ParseOptOrdinality();
-                LrReduce(m);
-                ParseFuncAliasClause();
-                LrReduce(m);
-                return;
+            // func_expr_windowless: func_expr_common_subexpr
+            return FinishFunction(function!);
         }
 
         if (ParserKinds.IsColId(kind))
@@ -253,443 +258,430 @@ internal sealed partial class Parser
                 if (!name.OnlyNames)
                 {
                     CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                    return;
+                    return Relation(name, TokenHandle.None, null, null);
                 }
 
                 LrReduce(m);    // func_name
-                ParseFunctionArguments(m, decorations: false);
-                ParseOptOrdinality();
-                LrReduce(m);    // func_table
-                ParseFuncAliasClause();
-            }
-            else if (!columnNameKeyword && !name.HasIndirection && NeedsFunctionName(_cur))
-            {
-                SyntaxError();
-                return;
-            }
-            else
-            {
-                CheckQualifiedName(name);
-                LrReduce(m);
-                TryEat(SyntaxKind.AsteriskToken);
-                LrReduce(m);    // relation_expr
-                ParseOptAliasClause();
-                ParseOptTablesample();
+                return FinishFunction(ParseFunctionArguments(m, name.Name, name.Indirection, decorations: false));
             }
 
+            if (!columnNameKeyword && !name.HasIndirection && NeedsFunctionName(_cur))
+            {
+                SyntaxError();
+                return Relation(name, TokenHandle.None, null, null);
+            }
+
+            CheckQualifiedName(name);
             LrReduce(m);
-            return;
+            int asterisk = EatOptional(SyntaxKind.AsteriskToken);
+            LrReduce(m);        // relation_expr
+            AliasClauseSyntax? alias = ParseOptAliasClause();
+            table = Relation(name, asterisk, alias, ParseOptTablesample());
+            LrReduce(m);
+            return table;
         }
 
         if (ParserKinds.IsTypeFunctionName(kind))
         {
             // A type-or-function-name keyword can only be a function here.
-            EatToken();
+            DottedName name = new(_pos, EatName(), [], true);
             if (_cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
-                return;
+                return Relation(name, TokenHandle.None, null, null);
             }
 
             LrReduce(m);
-            ParseFunctionArguments(m, decorations: false);
-            ParseOptOrdinality();
-            LrReduce(m);
-            ParseFuncAliasClause();
-            LrReduce(m);
-            return;
+            return FinishFunction(ParseFunctionArguments(m, name.Name, [], decorations: false));
         }
 
         SyntaxError();
+        return MissingTableReference();
+
+        // table_ref: func_table func_alias_clause, from the opt_ordinality of the func_table.
+        FunctionTableReferenceSyntax FinishFunction(ExpressionSyntax call)
+        {
+            int with = ParseOptOrdinality(out int ordinality);
+            LrReduce(m);        // func_table
+            var reference = new FunctionTableReferenceSyntax(
+                _tree, TokenHandle.None, new FunctionCallTableSyntax(_tree, call), with, ordinality, ParseFuncAliasClause());
+            LrReduce(m);
+            return reference;
+        }
+
+        RelationTableReferenceSyntax Relation(DottedName name, int asterisk, AliasClauseSyntax? alias, TableSampleClauseSyntax? sample) =>
+            new(_tree,
+                new RelationExpressionSyntax(
+                    _tree, TokenHandle.None, TokenHandle.None, new QualifiedNameSyntax(_tree, name.Name, name.Indirection), TokenHandle.None, asterisk),
+                alias, sample);
     }
 
     /// <summary>
     /// The one pass over parentheses at a table reference (DP-12-01): a select, as many parentheses as it can
     /// take, or a join. The decision is made at the first token that is not <c>(</c> and after each inner <c>)</c>.
     /// </summary>
-    private FromParen ParseFromParen()
+    /// <param name="join">For a join: its parentheses and what is in them.</param>
+    private FromParen ParseFromParen(out ParenJoin join)
     {
+        join = default;
         if (!EnterRecursion())
         {
+            _parenSelect = new SelectInfo { Query = MissingSubquery() };
             return FromParen.Select;
         }
 
         int m = LrMark();
-        EatToken();
+        int open = Eat();
         int im = LrMark();
+        TableReferenceSyntax table;
         if (_cur == SyntaxKind.OpenParenToken)
         {
-            if (ParseFromParen() == FromParen.Select)
+            if (ParseFromParen(out ParenJoin inner) == FromParen.Select)
             {
                 if (_cur == SyntaxKind.CloseParenToken)
                 {
                     // select_with_parens: '(' select_with_parens ')'
-                    EatToken();
-                    LrReduce(m);
-                    LeaveRecursion();
+                    CloseSubquery(m, open, _parenSelect);
                     return FromParen.Select;
                 }
 
                 if (ContinuesSelect(_cur))
                 {
-                    SelectInfo select = ContinueSelect(im, im, _parenSelect, -1);
-                    Expect(SyntaxKind.CloseParenToken);
-                    LrReduce(m);
-                    _parenSelect = select;
-                    LeaveRecursion();
+                    CloseSubquery(m, open, ContinueSelect(im, im, _parenSelect, null, -1));
                     return FromParen.Select;
                 }
 
                 // The inner select is a table reference, the left side of a join.
-                ParseOptAliasClause();
+                table = new SubqueryTableReferenceSyntax(_tree, TokenHandle.None, (ParenthesizedQuerySyntax)_parenSelect.Query, ParseOptAliasClause());
                 LrReduce(im);
-                ParseJoins(im, required: true);
+                table = ParseJoins(im, table, required: true);
             }
             else if (_cur == SyntaxKind.CloseParenToken)
             {
+                table = CloseJoin(inner, null);
                 LrReduce(im);       // joined_table: '(' joined_table ')'
             }
             else
             {
-                if (_cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur))
-                {
-                    ParseAliasClause();
-                }
-
+                table = CloseJoin(inner, _cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur) ? ParseAliasClause() : null);
                 LrReduce(im);
-                ParseJoins(im, required: true);
+                table = ParseJoins(im, table, required: true);
             }
         }
         else if (_cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword or ParserKinds.WithLa
             || (_cur == SyntaxKind.ValuesKeyword && Peek() == SyntaxKind.OpenParenToken))
         {
-            SelectInfo select = ParseSelectStmt();
-            Expect(SyntaxKind.CloseParenToken);
-            LrReduce(m);
-            _parenSelect = select;
-            LeaveRecursion();
+            CloseSubquery(m, open, ParseSelectStmt());
             return FromParen.Select;
         }
         else
         {
-            ParseTableRefPrimary();
-            ParseJoins(im, required: true);
+            table = ParseJoins(im, ParseTableRefPrimary(), required: true);
         }
 
-        Expect(SyntaxKind.CloseParenToken);
+        join = new ParenJoin(open, table, Expect(SyntaxKind.CloseParenToken));
         LeaveRecursion();
         return FromParen.Join;
     }
 
+    private ParenthesizedJoinSyntax CloseJoin(ParenJoin join, AliasClauseSyntax? alias) => new(_tree, join.Open, join.Table, join.Close, alias);
+
     /// <summary>gram.y: relation_expr, extended_relation_expr. A relation name, where no function can stand.</summary>
-    private void ParseRelationExpr()
+    private RelationExpressionSyntax ParseRelationExpr()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.OnlyKeyword)
-        {
-            EatToken();
-            if (_cur == SyntaxKind.OpenParenToken)
-            {
-                EatToken();
-                ParseQualifiedName();
-                Expect(SyntaxKind.CloseParenToken);
-            }
-            else
-            {
-                ParseQualifiedName();
-            }
-        }
-        else
-        {
-            ParseQualifiedName();
-            TryEat(SyntaxKind.AsteriskToken);
-        }
-
+        int only = EatOptional(SyntaxKind.OnlyKeyword);
+        int open = only != TokenHandle.None ? EatOptional(SyntaxKind.OpenParenToken) : TokenHandle.None;
+        QualifiedNameSyntax name = ParseQualifiedName();
+        int close = open != TokenHandle.None ? Expect(SyntaxKind.CloseParenToken) : TokenHandle.None;
+        int asterisk = only == TokenHandle.None ? EatOptional(SyntaxKind.AsteriskToken) : TokenHandle.None;
         LrReduce(m);
+        return new RelationExpressionSyntax(_tree, only, open, name, close, asterisk);
     }
 
     /// <summary>gram.y: opt_alias_clause. An alias is there if AS or a ColId comes (DP-12-05).</summary>
-    private void ParseOptAliasClause()
+    private AliasClauseSyntax? ParseOptAliasClause()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur))
-        {
-            ParseAliasClause();
-        }
-
+        AliasClauseSyntax? alias = _cur == SyntaxKind.AsKeyword || ParserKinds.IsColId(_cur) ? ParseAliasClause() : null;
         LrReduce(m);
+        return alias;
     }
 
     /// <summary>gram.y: alias_clause. <c>[AS] name [(names)]</c>; the current token is AS or the name.</summary>
-    private void ParseAliasClause()
+    private AliasClauseSyntax ParseAliasClause()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.AsKeyword)
-        {
-            EatToken();
-            ExpectColId();
-        }
-        else
-        {
-            EatToken();
-        }
-
-        if (_cur == SyntaxKind.OpenParenToken)
-        {
-            EatToken();
-            ParseNameList();
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
+        var alias = new AliasClauseSyntax(
+            _tree, EatOptional(SyntaxKind.AsKeyword), ExpectColId(), _cur == SyntaxKind.OpenParenToken ? ParseColumnNameList() : null);
         LrReduce(m);
+        return alias;
+    }
+
+    /// <summary>gram.y: '(' name_list ')'. Names in parentheses.</summary>
+    private ColumnNameListSyntax ParseColumnNameList()
+    {
+        int open = Expect(SyntaxKind.OpenParenToken);
+        Separated<NameSyntax> names = ParseNameList();
+        return new ColumnNameListSyntax(_tree, open, names.Nodes, names.Separators, Expect(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
     /// gram.y: func_alias_clause. An alias with names, or with column definitions; which of the two is decided at
     /// the token after the first name in the parentheses, and only there (DP-12-06).
     /// </summary>
-    private void ParseFuncAliasClause()
+    private TableAliasSyntax? ParseFuncAliasClause()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.AsKeyword)
+        int asKeyword = EatOptional(SyntaxKind.AsKeyword);
+        int name = TokenHandle.None;
+        if (asKeyword == TokenHandle.None || _cur != SyntaxKind.OpenParenToken)
         {
-            EatToken();
-            if (_cur == SyntaxKind.OpenParenToken)
+            if (asKeyword == TokenHandle.None && !ParserKinds.IsColId(_cur))
             {
-                EatToken();
-                ParseTableFuncElementList();
-                Expect(SyntaxKind.CloseParenToken);
-                LrReduce(m);
-                return;
+                LrReduce(m);        // EMPTY
+                return null;
             }
 
-            ExpectColId();
+            name = ExpectColId();
         }
-        else if (ParserKinds.IsColId(_cur))
+
+        TableAliasSyntax alias;
+        if (_cur != SyntaxKind.OpenParenToken)
         {
-            EatToken();
+            alias = new AliasClauseSyntax(_tree, asKeyword, name, null);
         }
         else
         {
-            LrReduce(m);        // EMPTY
-            return;
-        }
-
-        if (_cur == SyntaxKind.OpenParenToken)
-        {
-            EatToken();
-            if (ParserKinds.IsColId(_cur) && Peek() is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken)
+            int open = Eat();
+            if (name != TokenHandle.None && ParserKinds.IsColId(_cur) && Peek() is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken)
             {
-                ParseNameList();
+                Separated<NameSyntax> names = ParseNameList();
+                alias = new AliasClauseSyntax(
+                    _tree, asKeyword, name, new ColumnNameListSyntax(_tree, open, names.Nodes, names.Separators, Expect(SyntaxKind.CloseParenToken)));
             }
             else
             {
-                ParseTableFuncElementList();
+                Separated<TableFunctionElementSyntax> columns = ParseTableFuncElementList();
+                alias = new ColumnDefinitionAliasSyntax(
+                    _tree, asKeyword, name, open, columns.Nodes, columns.Separators, Expect(SyntaxKind.CloseParenToken));
             }
-
-            Expect(SyntaxKind.CloseParenToken);
         }
 
         LrReduce(m);
+        return alias;
     }
 
     /// <summary>gram.y: TableFuncElementList.</summary>
-    private void ParseTableFuncElementList()
+    private Separated<TableFunctionElementSyntax> ParseTableFuncElementList()
     {
         int m = LrMark();
+        NodeListMark nodes = BeginNodes();
         while (true)
         {
-            ParseTableFuncElement();
+            Add(ParseTableFuncElement());
             LrReduce(m);
             if (_cur != SyntaxKind.CommaToken)
             {
-                return;
+                return TakeSeparated<TableFunctionElementSyntax>(nodes);
             }
 
-            EatToken();
+            AddSeparator(Eat());
         }
     }
 
     /// <summary>gram.y: TableFuncElement, opt_collate_clause. A column's name, type and collation.</summary>
-    private void ParseTableFuncElement()
+    private TableFunctionElementSyntax ParseTableFuncElement()
     {
         int element = LrMark();
-        ExpectColId();
-        ParseTypename();
-        int collate = LrMark();
-        if (_cur == SyntaxKind.CollateKeyword)
-        {
-            EatToken();
-            ParseAnyName();
-        }
-
-        LrReduce(collate);
+        int name = ExpectColId();
+        TypeNameSyntax type = ParseTypename(out _);
+        int q = LrMark();
+        CollateClauseSyntax? collate = _cur == SyntaxKind.CollateKeyword ? new CollateClauseSyntax(_tree, Eat(), ParseAnyName().Node) : null;
+        LrReduce(q);
         LrReduce(element);
+        return new TableFunctionElementSyntax(_tree, name, type, collate);
     }
 
     /// <summary>gram.y: name_list, name.</summary>
-    private void ParseNameList()
+    private Separated<NameSyntax> ParseNameList()
     {
         int m = LrMark();
-        ExpectColId();
+        NodeListMark nodes = BeginNodes();
+        Add(new NameSyntax(_tree, ExpectColId()));
         LrReduce(m);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ExpectColId();
+            AddSeparator(Eat());
+            Add(new NameSyntax(_tree, ExpectColId()));
             LrReduce(m);
         }
+
+        return TakeSeparated<NameSyntax>(nodes);
     }
 
-    /// <summary>gram.y: ColId, where one is required.</summary>
-    private void ExpectColId()
+    /// <summary>gram.y: ColId, where one is required. Returns its handle.</summary>
+    private int ExpectColId()
     {
         if (ParserKinds.IsColId(_cur))
         {
-            EatToken();
+            return EatName();
         }
-        else
-        {
-            SyntaxError();
-        }
+
+        SyntaxError();
+        return Missing(SyntaxKind.IdentifierToken);
     }
 
     /// <summary>
     /// gram.y: tablesample_clause, opt_repeatable_clause, func_name (the sampling method). TABLESAMPLE is never an
     /// alias, so it is there if the keyword comes (DP-12-13, DP-12-28).
     /// </summary>
-    private void ParseOptTablesample()
+    private TableSampleClauseSyntax? ParseOptTablesample()
     {
         if (_cur != SyntaxKind.TablesampleKeyword)
         {
-            return;
+            return null;
         }
 
         int m = LrMark();
-        EatToken();
-        ParseFuncName();
-        Expect(SyntaxKind.OpenParenToken);
-        ParseExprList();
-        Expect(SyntaxKind.CloseParenToken);
-        int repeatable = LrMark();
-        if (_cur == SyntaxKind.RepeatableKeyword)
-        {
-            EatToken();
-            Expect(SyntaxKind.OpenParenToken);
-            ParseExpr(0, ExprFlags.None);
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
-        LrReduce(repeatable);
+        int keyword = Eat();
+        QualifiedNameSyntax method = ParseFuncName();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        ExprList arguments = ParseExprList();
+        int close = Expect(SyntaxKind.CloseParenToken);
+        int q = LrMark();
+        RepeatableClauseSyntax? repeatable = _cur == SyntaxKind.RepeatableKeyword
+            ? new RepeatableClauseSyntax(_tree, Eat(), Expect(SyntaxKind.OpenParenToken), ParseAExpr(), Expect(SyntaxKind.CloseParenToken))
+            : null;
+        LrReduce(q);
         LrReduce(m);
+        return new TableSampleClauseSyntax(_tree, keyword, method, open, arguments.Nodes, arguments.Separators, close, repeatable);
     }
 
     /// <summary>
-    /// gram.y: func_table, rowsfrom_list, rowsfrom_item, opt_col_def_list. A function in FROM where no relation can
-    /// stand: after LATERAL, and ROWS FROM (DP-12-09, DP-12-11).
+    /// gram.y: table_ref ([LATERAL] func_table func_alias_clause), func_table, rowsfrom_list, rowsfrom_item,
+    /// opt_col_def_list. A function in FROM where no relation can stand: after LATERAL, and ROWS FROM (DP-12-09,
+    /// DP-12-11).
     /// </summary>
-    private void ParseFuncTable()
+    /// <param name="lateral">The handle of the LATERAL before it, or of no token.</param>
+    private FunctionTableReferenceSyntax ParseFuncTableReference(int lateral)
     {
         int m = LrMark();
+        FunctionTableSyntax function;
         if (_cur == SyntaxKind.RowsKeyword && Peek() == SyntaxKind.FromKeyword)
         {
-            EatToken();
-            EatToken();
-            Expect(SyntaxKind.OpenParenToken);
+            int rows = Eat();
+            int from = Expect(SyntaxKind.FromKeyword);
+            int open = Expect(SyntaxKind.OpenParenToken);
             int list = LrMark();
+            NodeListMark nodes = BeginNodes();
             while (true)
             {
                 int item = LrMark();
-                ParseFuncExprWindowless();
-                int definitions = LrMark();
+                ExpressionSyntax call = ParseFuncExprWindowless();
+                int q = LrMark();
+                ColumnDefinitionListSyntax? definitions = null;
                 if (_cur == SyntaxKind.AsKeyword)
                 {
-                    EatToken();
-                    Expect(SyntaxKind.OpenParenToken);
-                    ParseTableFuncElementList();
-                    Expect(SyntaxKind.CloseParenToken);
+                    int asKeyword = Eat();
+                    int definitionsOpen = Expect(SyntaxKind.OpenParenToken);
+                    Separated<TableFunctionElementSyntax> columns = ParseTableFuncElementList();
+                    definitions = new ColumnDefinitionListSyntax(
+                        _tree, asKeyword, definitionsOpen, columns.Nodes, columns.Separators, Expect(SyntaxKind.CloseParenToken));
                 }
 
-                LrReduce(definitions);
+                LrReduce(q);
                 LrReduce(item);
                 LrReduce(list);
+                Add(new RowsFromItemSyntax(_tree, call, definitions));
                 if (_cur != SyntaxKind.CommaToken)
                 {
                     break;
                 }
 
-                EatToken();
+                AddSeparator(Eat());
             }
 
-            Expect(SyntaxKind.CloseParenToken);
+            Separated<RowsFromItemSyntax> items = TakeSeparated<RowsFromItemSyntax>(nodes);
+            function = new RowsFromTableSyntax(_tree, rows, from, open, items.Nodes, items.Separators, Expect(SyntaxKind.CloseParenToken));
         }
         else
         {
-            ParseFuncExprWindowless();
+            function = new FunctionCallTableSyntax(_tree, ParseFuncExprWindowless());
         }
 
-        ParseOptOrdinality();
+        int with = ParseOptOrdinality(out int ordinality);
         LrReduce(m);
+        return new FunctionTableReferenceSyntax(_tree, lateral, function, with, ordinality, ParseFuncAliasClause());
     }
 
-    /// <summary>gram.y: opt_ordinality. WITH is this clause only before ORDINALITY, as the filter tells (DP-12-10).</summary>
-    private void ParseOptOrdinality()
+    /// <summary>
+    /// gram.y: opt_ordinality. WITH is this clause only before ORDINALITY, as the filter tells (DP-12-10). Returns the
+    /// handle of the WITH, or that of no token.
+    /// </summary>
+    private int ParseOptOrdinality(out int ordinality)
     {
         int m = LrMark();
+        int with = TokenHandle.None;
+        ordinality = TokenHandle.None;
         if (_cur == ParserKinds.WithLa)
         {
-            EatToken();
-            Expect(SyntaxKind.OrdinalityKeyword);
+            with = Eat();
+            ordinality = Expect(SyntaxKind.OrdinalityKeyword);
         }
 
         LrReduce(m);
+        return with;
     }
 
     /// <summary>
     /// gram.y: func_expr_windowless. A function call or a special function form, with nothing of what may follow
     /// a call in an expression.
     /// </summary>
-    private void ParseFuncExprWindowless()
+    private ExpressionSyntax ParseFuncExprWindowless()
     {
         int m = LrMark();
-        if (TryParseKeywordFunction(m, windowless: true) != KeywordFunction.None)
+        if (TryParseKeywordFunction(m, out ExpressionSyntax? function, windowless: true) != KeywordFunction.None)
         {
-            return;
+            return function!;
         }
 
+        DottedName name;
         if (ParserKinds.IsColId(_cur))
         {
             bool columnNameKeyword = ParserKinds.IsColumnNameKeyword(_cur);
-            DottedName name = ParseDottedName();
+            name = ParseDottedName();
             if (!name.OnlyNames)
             {
                 CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                return;
+                return Column();
             }
 
             if ((columnNameKeyword && !name.HasIndirection) || _cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
-                return;
+                return Column();
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
         {
-            EatToken();
+            name = new DottedName(_pos, EatName(), [], true);
             if (_cur != SyntaxKind.OpenParenToken)
             {
                 SyntaxError();
-                return;
+                return Column();
             }
         }
         else
         {
             SyntaxError();
-            return;
+            return MissingExpression();
         }
 
         LrReduce(m);            // func_name
-        ParseFunctionArguments(m, decorations: false);
+        return ParseFunctionArguments(m, name.Name, name.Indirection, decorations: false);
+
+        ColumnReferenceSyntax Column() => new(_tree, name.Name, name.Indirection);
     }
 
     /// <summary>
@@ -697,31 +689,26 @@ internal sealed partial class Parser
     /// </summary>
     private DottedName ParseDottedName()
     {
-        int first = EatToken();
+        int first = _pos;
+        int name = EatName();
         if (_cur is not (SyntaxKind.DotToken or SyntaxKind.OpenBracketToken))
         {
-            return new DottedName(first, false, true, 1);
+            return new DottedName(first, name, [], true);
         }
 
         int list = LrMark();
+        NodeListMark steps = BeginNodes();
         bool onlyNames = true;
-        int names = 1;
         do
         {
-            if (ParseIndirectionEl() == IndirectionKind.Name)
-            {
-                names++;
-            }
-            else
-            {
-                onlyNames = false;
-            }
-
+            IndirectionSyntax step = ParseIndirectionEl();
+            Add(step);
+            onlyNames &= step is FieldSelectionSyntax;
             LrReduce(list);
         }
         while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
 
-        return new DottedName(first, true, onlyNames, names);
+        return new DottedName(first, name, TakeNodes<IndirectionSyntax>(steps), onlyNames);
     }
 
     /// <summary>
@@ -741,7 +728,7 @@ internal sealed partial class Parser
             // check_qualified_name: parser_yyerror("syntax error"), which reads like bison's own.
             CheckNear(ParseErrorCode.SyntaxError, trigger);
         }
-        else if (name.Names > 3 && !_stopped)
+        else if (name.Indirection.Length > 2 && !_stopped)
         {
             // The names, joined as NameListToString joins them. They are the tokens between the dots.
             string text = "";

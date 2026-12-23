@@ -296,6 +296,9 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
         return child;
     }
 
+    /// <summary>Takes the node out of a node that will not be part of the tree. Only the parser may do that.</summary>
+    internal void Detach() => _parent = null;
+
     private protected T[] AdoptList<T>(T[] children)
         where T : SyntaxNode
     {

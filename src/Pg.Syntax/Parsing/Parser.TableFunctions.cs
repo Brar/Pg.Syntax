@@ -6,35 +6,33 @@ namespace Pg.Syntax.Parsing;
 internal sealed partial class Parser
 {
     /// <summary>
-    /// gram.y: xmltable, xml_namespace_list, xml_namespace_el, xmltable_column_list. XMLNAMESPACES begins the
-    /// namespace list only before <c>(</c>; otherwise it is a column of the row expression (DP-12-14).
+    /// gram.y: table_ref ([LATERAL] xmltable opt_alias_clause), xmltable, xml_namespace_list, xml_namespace_el,
+    /// xmltable_column_list. XMLNAMESPACES begins the namespace list only before <c>(</c>; otherwise it is a column of
+    /// the row expression (DP-12-14).
     /// </summary>
-    private void ParseXmlTable()
+    /// <param name="lateral">The handle of the LATERAL before it, or of no token.</param>
+    private XmlTableReferenceSyntax ParseXmlTable(int lateral)
     {
         int m = LrMark();
-        EatToken();
-        EatToken();
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        XmlNamespacesClauseSyntax? namespaces = null;
+        int comma = TokenHandle.None;
         if (_cur == SyntaxKind.XmlnamespacesKeyword && Peek() == SyntaxKind.OpenParenToken)
         {
-            EatToken();
-            EatToken();
+            int namespacesKeyword = Eat();
+            int namespacesOpen = Expect(SyntaxKind.OpenParenToken);
             int list = LrMark();
+            NodeListMark elements = BeginNodes();
             while (true)
             {
                 // xml_namespace_el: b_expr AS ColLabel | DEFAULT b_expr
                 int element = LrMark();
-                if (_cur == SyntaxKind.DefaultKeyword)
-                {
-                    EatToken();
-                    ParseExpr(0, ExprFlags.Restricted);
-                }
-                else
-                {
-                    ParseExpr(0, ExprFlags.Restricted);
-                    Expect(SyntaxKind.AsKeyword);
-                    ExpectColLabel();
-                }
-
+                int defaultKeyword = EatOptional(SyntaxKind.DefaultKeyword);
+                ExpressionSyntax uri = ParseBExpr();
+                Add(defaultKeyword != TokenHandle.None
+                    ? new XmlNamespaceSyntax(_tree, defaultKeyword, uri, TokenHandle.None, TokenHandle.None)
+                    : new XmlNamespaceSyntax(_tree, TokenHandle.None, uri, Expect(SyntaxKind.AsKeyword), ExpectColLabel()));
                 LrReduce(element);
                 LrReduce(list);
                 if (_cur != SyntaxKind.CommaToken)
@@ -42,64 +40,59 @@ internal sealed partial class Parser
                     break;
                 }
 
-                EatToken();
+                AddSeparator(Eat());
             }
 
-            Expect(SyntaxKind.CloseParenToken);
-            Expect(SyntaxKind.CommaToken);
+            Separated<XmlNamespaceSyntax> nodes = TakeSeparated<XmlNamespaceSyntax>(elements);
+            namespaces = new XmlNamespacesClauseSyntax(
+                _tree, namespacesKeyword, namespacesOpen, nodes.Nodes, nodes.Separators, Expect(SyntaxKind.CloseParenToken));
+            comma = Expect(SyntaxKind.CommaToken);
         }
 
-        ParsePrimaryOnly();
-        ParseXmlExistsArgument();
-        Expect(SyntaxKind.ColumnsKeyword);
-        int columns = LrMark();
-        ParseXmlTableColumn();
-        LrReduce(columns);
+        ExpressionSyntax row = ParsePrimaryOnly();
+        XmlPassingClauseSyntax passing = ParseXmlExistsArgument();
+        int columnsKeyword = Expect(SyntaxKind.ColumnsKeyword);
+        int columnsMark = LrMark();
+        NodeListMark columnNodes = BeginNodes();
+        Add(ParseXmlTableColumn());
+        LrReduce(columnsMark);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseXmlTableColumn();
-            LrReduce(columns);
+            AddSeparator(Eat());
+            Add(ParseXmlTableColumn());
+            LrReduce(columnsMark);
         }
 
-        Expect(SyntaxKind.CloseParenToken);
+        Separated<XmlTableColumnSyntax> columns = TakeSeparated<XmlTableColumnSyntax>(columnNodes);
+        int close = Expect(SyntaxKind.CloseParenToken);
         LrReduce(m);
+        return new XmlTableReferenceSyntax(
+            _tree, lateral, keyword, open, namespaces, comma, row, passing, columnsKeyword, columns.Nodes, columns.Separators, close, ParseOptAliasClause());
     }
 
     /// <summary>
     /// gram.y: xmlexists_argument, xml_passing_mech. <c>PASSING [BY REF | BY VALUE] c_expr [BY REF | BY VALUE]</c>:
     /// BY is the passing mechanism only before REF or VALUE.
     /// </summary>
-    private void ParseXmlExistsArgument()
+    private XmlPassingClauseSyntax ParseXmlExistsArgument()
     {
         int m = LrMark();
-        Expect(SyntaxKind.PassingKeyword);
-        if (_cur == SyntaxKind.ByKeyword && Peek() is SyntaxKind.RefKeyword or SyntaxKind.ValueKeyword)
-        {
-            int mechanism = LrMark();
-            EatToken();
-            EatToken();
-            LrReduce(mechanism);
-        }
-
-        ParsePrimaryOnly();
-        if (_cur == SyntaxKind.ByKeyword)
-        {
-            int mechanism = LrMark();
-            EatToken();
-            if (_cur is SyntaxKind.RefKeyword or SyntaxKind.ValueKeyword)
-            {
-                EatToken();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
-            LrReduce(mechanism);
-        }
-
+        int passing = Expect(SyntaxKind.PassingKeyword);
+        XmlPassingMechanismSyntax? before = _cur == SyntaxKind.ByKeyword && Peek() is SyntaxKind.RefKeyword or SyntaxKind.ValueKeyword
+            ? ParseXmlPassingMechanism() : null;
+        ExpressionSyntax document = ParsePrimaryOnly();
+        XmlPassingMechanismSyntax? after = _cur == SyntaxKind.ByKeyword ? ParseXmlPassingMechanism() : null;
         LrReduce(m);
+        return new XmlPassingClauseSyntax(_tree, passing, before, document, after);
+    }
+
+    /// <summary>gram.y: xml_passing_mech.</summary>
+    private XmlPassingMechanismSyntax ParseXmlPassingMechanism()
+    {
+        int m = LrMark();
+        var mechanism = new XmlPassingMechanismSyntax(_tree, Eat(), ExpectOneOf(SyntaxKind.RefKeyword, SyntaxKind.ValueKeyword));
+        LrReduce(m);
+        return mechanism;
     }
 
     /// <summary>
@@ -107,20 +100,19 @@ internal sealed partial class Parser
     /// when the column is complete, which is after the token behind them is read (DP-12-15, CHK-12-01 to
     /// CHK-12-05).
     /// </summary>
-    private void ParseXmlTableColumn()
+    private XmlTableColumnSyntax ParseXmlTableColumn()
     {
         int m = LrMark();
         int column = _pos;
-        ExpectColId();
+        int columnName = ExpectColId();
         if (_cur == SyntaxKind.ForKeyword)
         {
-            EatToken();
-            Expect(SyntaxKind.OrdinalityKeyword);
+            var ordinality = new XmlTableOrdinalityColumnSyntax(_tree, columnName, Eat(), Expect(SyntaxKind.OrdinalityKeyword));
             LrReduce(m);
-            return;
+            return ordinality;
         }
 
-        ParseTypename();
+        TypeNameSyntax type = ParseTypename(out _);
 
         // What the action finds when it walks the options in their order: the first failure wins.
         ParseErrorCode failure = ParseErrorCode.None;
@@ -129,51 +121,44 @@ internal sealed partial class Parser
         bool hasPath = false;
         bool hasNullability = false;
         int list = LrMark();
+        NodeListMark options = BeginNodes();
         while (_cur is SyntaxKind.IdentifierToken or SyntaxKind.DefaultKeyword or SyntaxKind.NotKeyword or SyntaxKind.NullKeyword or SyntaxKind.PathKeyword)
         {
             int option = LrMark();
             int token = _pos;
-            ParseErrorCode found = ParseErrorCode.None;
-            switch (_cur)
+            SyntaxKind kind = _cur;
+            ParseErrorCode found;
+            if (kind is SyntaxKind.NotKeyword or SyntaxKind.NullKeyword)
             {
-                case SyntaxKind.NotKeyword:
-                    EatToken();
-                    Expect(SyntaxKind.NullKeyword);
-                    found = Seen(ref hasNullability, ParseErrorCode.XmlTableConflictingNull);
-                    break;
-                case SyntaxKind.NullKeyword:
-                    EatToken();
-                    found = Seen(ref hasNullability, ParseErrorCode.XmlTableConflictingNull);
-                    break;
-                case SyntaxKind.DefaultKeyword:
-                    EatToken();
-                    ParseExpr(0, ExprFlags.Restricted);
-                    found = Seen(ref hasDefault, ParseErrorCode.XmlTableOnlyOneDefault);
-                    break;
-                case SyntaxKind.PathKeyword:
-                    EatToken();
-                    ParseExpr(0, ExprFlags.Restricted);
-                    found = Seen(ref hasPath, ParseErrorCode.XmlTableOnlyOnePath);
-                    break;
-                default:
+                Add(new XmlTableColumnOptionSyntax(_tree, EatOptional(SyntaxKind.NotKeyword), Expect(SyntaxKind.NullKeyword), null));
+                found = Seen(ref hasNullability, ParseErrorCode.XmlTableConflictingNull);
+            }
+            else
+            {
+                Add(new XmlTableColumnOptionSyntax(_tree, TokenHandle.None, Eat(), ParseBExpr()));
+                if (kind == SyntaxKind.IdentifierToken)
+                {
+                    // IDENT b_expr: the name decides what the option is.
+                    string name = _stopped ? "" : NameOf(token);
+                    if (name == "__pg__is_not_null")
                     {
-                        // IDENT b_expr: the name decides what the option is.
-                        EatToken();
-                        ParseExpr(0, ExprFlags.Restricted);
-                        string name = _stopped ? "" : NameOf(token);
-                        if (name == "__pg__is_not_null")
-                        {
-                            Check(ParseErrorCode.XmlTableOptionNameNotAllowed, Trigger.Lookahead, token, name);
-                        }
-
-                        found = name switch
-                        {
-                            "default" => Seen(ref hasDefault, ParseErrorCode.XmlTableOnlyOneDefault),
-                            "path" => Seen(ref hasPath, ParseErrorCode.XmlTableOnlyOnePath),
-                            _ => ParseErrorCode.XmlTableUnrecognizedOption,
-                        };
-                        break;
+                        Check(ParseErrorCode.XmlTableOptionNameNotAllowed, Trigger.Lookahead, token, name);
                     }
+
+                    kind = name switch
+                    {
+                        "default" => SyntaxKind.DefaultKeyword,
+                        "path" => SyntaxKind.PathKeyword,
+                        _ => kind,
+                    };
+                }
+
+                found = kind switch
+                {
+                    SyntaxKind.DefaultKeyword => Seen(ref hasDefault, ParseErrorCode.XmlTableOnlyOneDefault),
+                    SyntaxKind.PathKeyword => Seen(ref hasPath, ParseErrorCode.XmlTableOnlyOnePath),
+                    _ => ParseErrorCode.XmlTableUnrecognizedOption,
+                };
             }
 
             if (found != ParseErrorCode.None && failure == ParseErrorCode.None)
@@ -198,6 +183,7 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return new XmlTableValueColumnSyntax(_tree, columnName, type, TakeNodes<XmlTableColumnOptionSyntax>(options));
 
         static ParseErrorCode Seen(ref bool seen, ParseErrorCode second)
         {
@@ -212,129 +198,120 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: json_table, json_table_path_name_opt. The path must be a plain string constant, which is checked
-    /// right after the closing parenthesis (DP-12-19, CHK-12-06).
+    /// gram.y: table_ref ([LATERAL] json_table opt_alias_clause), json_table. The path must be a plain string constant,
+    /// which is checked right after the closing parenthesis (DP-12-19, CHK-12-06).
     /// </summary>
-    private void ParseJsonTable()
+    /// <param name="lateral">The handle of the LATERAL before it, or of no token.</param>
+    private JsonTableReferenceSyntax ParseJsonTable(int lateral)
     {
         int m = LrMark();
-        EatToken();
-        EatToken();
-        ParseJsonValueExpr();
-        Expect(SyntaxKind.CommaToken);
+        int keyword = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        JsonValueExpressionSyntax document = ParseJsonValueExpr();
+        int comma = Expect(SyntaxKind.CommaToken);
         Operand path = ParseExpr(0, ExprFlags.None);
         int q = LrMark();
-        if (_cur == SyntaxKind.AsKeyword)
-        {
-            EatToken();
-            ExpectColId();
-        }
-
+        JsonTablePathNameSyntax? pathName = ParseJsonTablePathName();
         LrReduce(q);            // json_table_path_name_opt
-        ParseJsonPassing();
-        Expect(SyntaxKind.ColumnsKeyword);
-        Expect(SyntaxKind.OpenParenToken);
-        ParseJsonTableColumns();
-        Expect(SyntaxKind.CloseParenToken);
-        ParseJsonBehaviorClause(onErrorOnly: true);
-        Expect(SyntaxKind.CloseParenToken);
+        JsonPassingClauseSyntax? passing = ParseJsonPassing();
+        JsonTableColumnsClauseSyntax columns = ParseJsonTableColumns();
+        JsonBehaviorClauseSyntax? onError = ParseJsonBehaviorClause(onErrorOnly: true).OnError;
+        int close = Expect(SyntaxKind.CloseParenToken);
         if (path.Kind != OperandKind.StringConstant)
         {
             Check(ParseErrorCode.JsonTablePathNotString, Trigger.LastShifted, path.FirstToken);
         }
 
         LrReduce(m);
+        return new JsonTableReferenceSyntax(
+            _tree, lateral, keyword, open, document, comma, path.Node, pathName, passing, columns, onError, close, ParseOptAliasClause());
     }
 
-    /// <summary>gram.y: json_table_column_definition_list.</summary>
-    private void ParseJsonTableColumns()
+    /// <summary>gram.y: json_table_path_name_opt. <c>AS name</c>, or nothing.</summary>
+    private JsonTablePathNameSyntax? ParseJsonTablePathName() =>
+        _cur == SyntaxKind.AsKeyword ? new JsonTablePathNameSyntax(_tree, Eat(), ExpectColId()) : null;
+
+    /// <summary>gram.y: json_table_column_definition_list, with the COLUMNS and the parentheses around it.</summary>
+    private JsonTableColumnsClauseSyntax ParseJsonTableColumns()
     {
+        int keyword = Expect(SyntaxKind.ColumnsKeyword);
+        int open = Expect(SyntaxKind.OpenParenToken);
         if (!EnterRecursion())
         {
-            return;
+            return new JsonTableColumnsClauseSyntax(_tree, keyword, open, [], [], Missing(SyntaxKind.CloseParenToken));
         }
 
         int m = LrMark();
-        ParseJsonTableColumn();
+        NodeListMark nodes = BeginNodes();
+        Add(ParseJsonTableColumn());
         LrReduce(m);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseJsonTableColumn();
+            AddSeparator(Eat());
+            Add(ParseJsonTableColumn());
             LrReduce(m);
         }
 
         LeaveRecursion();
+        Separated<JsonTableColumnSyntax> columns = TakeSeparated<JsonTableColumnSyntax>(nodes);
+        return new JsonTableColumnsClauseSyntax(_tree, keyword, open, columns.Nodes, columns.Separators, Expect(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
     /// gram.y: json_table_column_definition, path_opt, json_table_column_path_clause_opt. NESTED begins nested
     /// columns only before PATH or a string; otherwise it is a column's name (DP-12-17, DP-12-18).
     /// </summary>
-    private void ParseJsonTableColumn()
+    private JsonTableColumnSyntax ParseJsonTableColumn()
     {
         int m = LrMark();
+        JsonTableColumnSyntax column;
         if (_cur == SyntaxKind.NestedKeyword && Peek() is SyntaxKind.PathKeyword or SyntaxKind.StringLiteralToken)
         {
-            EatToken();
-            int path = LrMark();
-            TryEat(SyntaxKind.PathKeyword);
-            LrReduce(path);     // path_opt, also when empty
-            Expect(SyntaxKind.StringLiteralToken);
-            if (_cur == SyntaxKind.AsKeyword)
-            {
-                EatToken();
-                ExpectColId();
-            }
-
-            Expect(SyntaxKind.ColumnsKeyword);
-            Expect(SyntaxKind.OpenParenToken);
-            ParseJsonTableColumns();
-            Expect(SyntaxKind.CloseParenToken);
+            int nested = Eat();
+            int q = LrMark();
+            int pathKeyword = EatOptional(SyntaxKind.PathKeyword);
+            LrReduce(q);        // path_opt, also when empty
+            column = new JsonTableNestedColumnSyntax(
+                _tree, nested, pathKeyword, Expect(SyntaxKind.StringLiteralToken), ParseJsonTablePathName(), ParseJsonTableColumns());
             LrReduce(m);
-            return;
+            return column;
         }
 
-        ExpectColId();
+        int name = ExpectColId();
         if (_cur == SyntaxKind.ForKeyword)
         {
-            EatToken();
-            Expect(SyntaxKind.OrdinalityKeyword);
+            column = new JsonTableOrdinalityColumnSyntax(_tree, name, Eat(), Expect(SyntaxKind.OrdinalityKeyword));
             LrReduce(m);
-            return;
+            return column;
         }
 
-        ParseTypename();
+        TypeNameSyntax type = ParseTypename(out _);
         if (_cur == SyntaxKind.ExistsKeyword)
         {
-            EatToken();
-            ParseJsonColumnPath();
-            ParseJsonBehaviorClause(onErrorOnly: true);
+            int exists = Eat();
+            JsonTablePathClauseSyntax? existsPath = ParseJsonColumnPath();
+            column = new JsonTableExistsColumnSyntax(_tree, name, type, exists, existsPath, ParseJsonBehaviorClause(onErrorOnly: true).OnError);
             LrReduce(m);
-            return;
+            return column;
         }
 
-        if (_cur == ParserKinds.FormatLa)
-        {
-            ParseJsonFormat();
-        }
-
-        ParseJsonColumnPath();
-        ParseJsonWrapper();
-        ParseJsonQuotes();
-        ParseJsonBehaviorClause(onErrorOnly: false);
+        JsonFormatClauseSyntax? format = _cur == ParserKinds.FormatLa ? ParseJsonFormat() : null;
+        JsonTablePathClauseSyntax? path = ParseJsonColumnPath();
+        JsonWrapperClauseSyntax? wrapper = ParseJsonWrapper();
+        JsonQuotesClauseSyntax? quotes = ParseJsonQuotes();
+        (JsonBehaviorClauseSyntax? onEmpty, JsonBehaviorClauseSyntax? onError) = ParseJsonBehaviorClause(onErrorOnly: false);
         LrReduce(m);
+        return new JsonTableRegularColumnSyntax(_tree, name, type, format, path, wrapper, quotes, onEmpty, onError);
     }
 
-    private void ParseJsonColumnPath()
+    /// <summary>gram.y: json_table_column_path_clause_opt.</summary>
+    private JsonTablePathClauseSyntax? ParseJsonColumnPath()
     {
         int m = LrMark();
-        if (_cur == SyntaxKind.PathKeyword)
-        {
-            EatToken();
-            Expect(SyntaxKind.StringLiteralToken);
-        }
-
+        JsonTablePathClauseSyntax? path = _cur == SyntaxKind.PathKeyword
+            ? new JsonTablePathClauseSyntax(_tree, Eat(), Expect(SyntaxKind.StringLiteralToken))
+            : null;
         LrReduce(m);
+        return path;
     }
 }

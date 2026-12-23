@@ -36,12 +36,10 @@ internal sealed partial class Parser
         List,
     }
 
-    private enum IndirectionKind : byte
-    {
-        Name,
-        Star,
-        Subscript,
-    }
+    /// <summary>The list that <see cref="ParseParen"/> has just found after IN: its parentheses and its expressions.</summary>
+    private readonly record struct ParenList(int Open, Separated<ExpressionSyntax> Values, int Close);
+
+    private ParenList _parenList;
 
     /// <summary>The keywords that begin a special function form when <c>(</c> follows them (DP-13-15).</summary>
     private static readonly KindSet s_functionForms = new(
@@ -78,11 +76,11 @@ internal sealed partial class Parser
     {
         int first = _pos;
         SyntaxKind kind = _cur;
+        ExpressionSyntax node;
         switch (kind)
         {
             case SyntaxKind.StringLiteralToken:
-                EatToken();
-                return new Operand(OperandKind.StringConstant, 0, first, _tokens[first].Start);
+                return new Operand(new LiteralExpressionSyntax(_tree, Eat()), OperandKind.StringConstant, 0, first, _tokens[first].Start);
 
             case SyntaxKind.IntegerLiteralToken:
             case SyntaxKind.NumericLiteralToken:
@@ -91,52 +89,42 @@ internal sealed partial class Parser
             case SyntaxKind.TrueKeyword:
             case SyntaxKind.FalseKeyword:
             case SyntaxKind.NullKeyword:
-                EatToken();
-                return Primary(first);
+                return Primary(new LiteralExpressionSyntax(_tree, Eat()), first);
 
             case SyntaxKind.ParameterToken:
                 // PARAM opt_indirection: the empty list is pushed before the next token is read.
-                EatToken();
-                bool subscripted = ParseOptIndirection(LrMark(), Trigger.LastShifted);
+                node = new ParameterExpressionSyntax(_tree, Eat());
+                IndirectionSyntax[] steps = ParseOptIndirection(LrMark(), Trigger.LastShifted);
                 LrReduce(m);
-                return subscripted ? Unlocated(first) : Primary(first);
+                return steps.Length > 0 ? Unlocated(new IndirectionExpressionSyntax(_tree, node, steps), first) : Primary(node, first);
 
             case SyntaxKind.OpenParenToken:
-                return ParseParen(ParenMode.Primary, out Operand content) == ParenKind.Subquery
-                    ? FinishSubqueryPrimary(m) ? Unlocated(first) : Primary(first)
-                    : content;
+                return ParseParen(ParenMode.Primary, out Operand content) == ParenKind.Subquery ? FinishSubqueryPrimary(m, first) : content;
 
             case SyntaxKind.CaseKeyword:
-                ParseCase(m);
-                return Primary(first);
+                return Primary(ParseCase(m), first);
 
             case SyntaxKind.ArrayKeyword:
-                EatToken();
+                int array = Eat();
                 if (_cur == SyntaxKind.OpenParenToken)
                 {
-                    ParseSelectOperand();
-                }
-                else if (_cur == SyntaxKind.OpenBracketToken)
-                {
-                    ParseArrayExpr();
+                    node = new ArraySubqueryExpressionSyntax(_tree, array, ParseSelectWithParens());
                 }
                 else
                 {
-                    SyntaxError();
+                    node = ParseArrayExpr(array);
                 }
 
                 LrReduce(m);
-                return Primary(first);
+                return Primary(node, first);
         }
 
-        switch (TryParseKeywordFunction(m))
+        switch (TryParseKeywordFunction(m, out ExpressionSyntax? function))
         {
             case KeywordFunction.Parsed:
-                return Primary(first);
+                return Primary(function!, first);
             case KeywordFunction.ParsedUnlocated:
-                return Unlocated(first);
-            case KeywordFunction.Unsupported:
-                return default;
+                return Unlocated(function!, first);
         }
 
         if (ParserKinds.IsColId(kind))
@@ -151,45 +139,45 @@ internal sealed partial class Parser
                     {
                         case SyntaxKind.RowKeyword:
                             {
-                                EatToken();
-                                (int rowCount, int rowLocation) = ParseExplicitRowTail();
+                                RowExpressionSyntax row = ParseExplicitRow(out int location);
                                 LrReduce(m);
-                                return new Operand(OperandKind.Row, rowCount, first, _tokens[first].Start, rowLocation);
+                                return new Operand(row, OperandKind.Row, row.Values.Count, first, _tokens[first].Start, location);
                             }
 
                         case SyntaxKind.ExistsKeyword:
-                            EatToken();
-                            ParseSelectOperand();
+                            node = new ExistsExpressionSyntax(_tree, Eat(), ParseSelectWithParens());
                             LrReduce(m);
-                            return Primary(first);
+                            return Primary(node, first);
 
                         case SyntaxKind.GroupingKeyword:
-                            EatToken();
-                            EatToken();
-                            ParseExprList();
-                            Expect(SyntaxKind.CloseParenToken);
-                            LrReduce(m);
-                            return Primary(first);
+                            {
+                                int grouping = Eat();
+                                int open = Expect(SyntaxKind.OpenParenToken);
+                                ExprList arguments = ParseExprList();
+                                node = new GroupingExpressionSyntax(
+                                    _tree, grouping, open, arguments.Nodes, arguments.Separators, Expect(SyntaxKind.CloseParenToken));
+                                LrReduce(m);
+                                return Primary(node, first);
+                            }
                     }
                 }
 
                 if (BeginsTypedLiteral(kind, next))
                 {
-                    ParseTypedLiteral(m);
-                    return Primary(first);
+                    return Primary(ParseTypedLiteral(m), first);
                 }
             }
 
-            return ParseNamePrimary(m, isColId: true, columnNameKeyword) ? Primary(first) : Unlocated(first);
+            return ParseNamePrimary(m, isColId: true, columnNameKeyword);
         }
 
         if (ParserKinds.IsTypeFunctionName(kind))
         {
-            return ParseNamePrimary(m, isColId: false, columnNameKeyword: false) ? Primary(first) : Unlocated(first);
+            return ParseNamePrimary(m, isColId: false, columnNameKeyword: false);
         }
 
         SyntaxError();
-        return default;
+        return MissingOperand();
     }
 
     private enum KeywordFunction : byte
@@ -202,9 +190,6 @@ internal sealed partial class Parser
 
         /// <summary>A form was parsed whose node has no location in PostgreSQL (JsonScalarExpr).</summary>
         ParsedUnlocated,
-
-        /// <summary>A form the spike does not implement; the parse has stopped.</summary>
-        Unsupported,
     }
 
     /// <summary>
@@ -215,7 +200,7 @@ internal sealed partial class Parser
     /// <param name="windowless">
     /// Whether this is a func_expr_windowless: then FILTER and OVER do not follow a JSON aggregate.
     /// </param>
-    private KeywordFunction TryParseKeywordFunction(int m, bool windowless = false)
+    private KeywordFunction TryParseKeywordFunction(int m, out ExpressionSyntax? node, bool windowless = false)
     {
         SyntaxKind kind = _cur;
         switch (kind)
@@ -228,7 +213,7 @@ internal sealed partial class Parser
             case SyntaxKind.SystemUserKeyword:
             case SyntaxKind.UserKeyword:
                 // The SQL value functions that take nothing.
-                EatToken();
+                node = new SqlValueFunctionExpressionSyntax(_tree, Eat(), null);
                 return KeywordFunction.Parsed;
 
             case SyntaxKind.CurrentTimeKeyword:
@@ -236,35 +221,25 @@ internal sealed partial class Parser
             case SyntaxKind.LocaltimeKeyword:
             case SyntaxKind.LocaltimestampKeyword:
                 // ... and those with an optional precision: '(' is always taken.
-                EatToken();
-                if (_cur == SyntaxKind.OpenParenToken)
+                int function = Eat();
+                TypeModifiersSyntax? precision = ParseOptLength();
+                if (precision is not null)
                 {
-                    EatToken();
-                    Expect(SyntaxKind.IntegerLiteralToken);
-                    Expect(SyntaxKind.CloseParenToken);
                     LrReduce(m);
                 }
 
+                node = new SqlValueFunctionExpressionSyntax(_tree, function, precision);
                 return KeywordFunction.Parsed;
 
             case SyntaxKind.CastKeyword:
-                // CAST '(' a_expr AS Typename ')'
-                EatToken();
-                Expect(SyntaxKind.OpenParenToken);
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.AsKeyword);
-                ParseTypename();
-                Expect(SyntaxKind.CloseParenToken);
+                node = ParseCast();
                 LrReduce(m);
                 return KeywordFunction.Parsed;
 
             case SyntaxKind.CollationKeyword when Peek() == SyntaxKind.ForKeyword:
                 // COLLATION FOR '(' a_expr ')'
-                EatToken();
-                EatToken();
-                Expect(SyntaxKind.OpenParenToken);
-                ParseExpr(0, ExprFlags.None);
-                Expect(SyntaxKind.CloseParenToken);
+                node = new CollationForExpressionSyntax(
+                    _tree, Eat(), Expect(SyntaxKind.ForKeyword), Expect(SyntaxKind.OpenParenToken), ParseAExpr(), Expect(SyntaxKind.CloseParenToken));
                 LrReduce(m);
                 return KeywordFunction.Parsed;
 
@@ -272,28 +247,17 @@ internal sealed partial class Parser
             // value function.
             case SyntaxKind.CurrentSchemaKeyword
                 when Peek() is not (SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken or SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken):
-                EatToken();
+                node = new SqlValueFunctionExpressionSyntax(_tree, Eat(), null);
                 return KeywordFunction.Parsed;
         }
 
         if (!s_functionForms.Contains(kind) || Peek() != SyntaxKind.OpenParenToken)
         {
+            node = null;
             return KeywordFunction.None;
         }
 
-        if (!TryParseFunctionForm(m, kind))
-        {
-            Unsupported("a special function form");
-            return KeywordFunction.Unsupported;
-        }
-
-        if (kind is SyntaxKind.JsonObjectaggKeyword or SyntaxKind.JsonArrayaggKeyword && !windowless)
-        {
-            // func_expr: json_aggregate_func filter_clause over_clause
-            ParseOptFilterClause();
-            ParseOptOverClause();
-            LrReduce(m);
-        }
+        node = ParseFunctionForm(m, kind, windowless);
 
         // PostgreSQL's exprLocation knows the JSON constructors and aggregates, but not these nodes.
         return kind is SyntaxKind.JsonKeyword or SyntaxKind.JsonScalarKeyword or SyntaxKind.JsonSerializeKeyword or SyntaxKind.JsonQueryKeyword
@@ -312,80 +276,68 @@ internal sealed partial class Parser
     /// <summary>
     /// gram.y: columnref, func_name, func_application, func_expr, AexprConst (func_name Sconst). A name, its
     /// indirection, and then what the next token makes of it: a call, a typed literal or a column (DP-13-16).
-    /// Returns whether PostgreSQL knows a location for it.
     /// </summary>
-    private bool ParseNamePrimary(int m, bool isColId, bool columnNameKeyword)
+    private Operand ParseNamePrimary(int m, bool isColId, bool columnNameKeyword)
     {
-        EatToken();
-        bool hasIndirection = false;
+        int first = _pos;
+        int name = EatName();
+        IndirectionSyntax[] indirection = [];
         bool improperStar = false;
         bool onlyNames = true;
         bool subscripted = false;
         if (isColId && _cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
         {
             // indirection: indirection_el | indirection indirection_el
-            hasIndirection = true;
             int list = LrMark();
+            NodeListMark steps = BeginNodes();
             bool afterStar = false;
             do
             {
-                IndirectionKind element = ParseIndirectionEl();
+                IndirectionSyntax step = ParseIndirectionEl();
                 LrReduce(list);
+                Add(step);
                 improperStar |= afterStar;
-                afterStar |= element == IndirectionKind.Star;
-                onlyNames &= element == IndirectionKind.Name;
-                subscripted |= element == IndirectionKind.Subscript;
+                afterStar |= step is StarSelectionSyntax;
+                onlyNames &= step is FieldSelectionSyntax;
+                subscripted |= step is SubscriptSyntax or SliceSyntax;
             }
             while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
+            indirection = TakeNodes<IndirectionSyntax>(steps);
         }
 
-        if (_cur == SyntaxKind.OpenParenToken)
+        if (_cur is SyntaxKind.OpenParenToken or SyntaxKind.StringLiteralToken)
         {
             if (!onlyNames)
             {
                 CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                return true;
+                return Column();
             }
 
-            if (columnNameKeyword && !hasIndirection)
+            if (columnNameKeyword && indirection.Length == 0)
             {
-                // No function name: bison takes it for a column, which '(' cannot follow.
+                // No function name: bison takes it for a column, which neither of the two can follow.
                 LrReduce(m);
-                return true;
+                return Column();
             }
 
             LrReduce(m);        // func_name
-            ParseFunctionArguments(m);
-            return true;
-        }
-
-        if (_cur == SyntaxKind.StringLiteralToken)
-        {
-            if (!onlyNames)
+            if (_cur == SyntaxKind.OpenParenToken)
             {
-                CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);       // check_func_name
-                return true;
-            }
-
-            if (columnNameKeyword && !hasIndirection)
-            {
-                LrReduce(m);
-                return true;
+                return Primary(ParseFunctionArguments(m, name, indirection, decorations: true), first);
             }
 
             // AexprConst: func_name Sconst
+            var literal = new TypedLiteralExpressionSyntax(_tree, new GenericTypeNameSyntax(_tree, name, indirection, null), Eat(), null);
             LrReduce(m);
-            EatToken();
-            LrReduce(m);
-            return true;
+            return Primary(literal, first);
         }
 
-        if (!isColId || (!columnNameKeyword && !hasIndirection && NeedsFunctionName(_cur)))
+        if (!isColId || (!columnNameKeyword && indirection.Length == 0 && NeedsFunctionName(_cur)))
         {
             // A type-or-function-name keyword is a function or type name only. Before := and => any name is one
             // to bison, though only an argument's name can be followed by them.
             SyntaxError();
-            return true;
+            return Column();
         }
 
         // columnref (makeColumnRef): "*" must be the last element.
@@ -397,112 +349,36 @@ internal sealed partial class Parser
         LrReduce(m);
 
         // makeColumnRef: with a subscript the column is inside an A_Indirection, which has no location.
-        return !subscripted;
+        return subscripted ? Unlocated(new ColumnReferenceSyntax(_tree, name, indirection), first) : Column();
+
+        Operand Column() => Primary(new ColumnReferenceSyntax(_tree, name, indirection), first);
     }
 
     /// <summary>
-    /// gram.y: func_application (from its <c>(</c>), func_arg_list, func_expr, within_group_clause, filter_clause,
-    /// null_treatment, over_clause, AexprConst (func_name '(' func_arg_list opt_sort_clause ')' Sconst). The name is
-    /// closed at <paramref name="m"/> + 1 (DP-13-18, DP-13-19).
+    /// gram.y: func_application (from its <c>(</c>), func_expr, within_group_clause, null_treatment, AexprConst
+    /// (func_name '(' func_arg_list opt_sort_clause ')' Sconst). The name is closed at <paramref name="m"/> + 1
+    /// (DP-13-18, DP-13-19).
     /// </summary>
+    /// <param name="name">The first part of the function's name, and the other parts.</param>
     /// <param name="decorations">
     /// Whether what follows the arguments in an expression may follow here: the string of a typed literal, or
     /// WITHIN GROUP, FILTER, the null treatment and OVER. Not after CALL.
     /// </param>
-    private void ParseFunctionArguments(int m, bool decorations = true)
+    private ExpressionSyntax ParseFunctionArguments(int m, int name, IndirectionSyntax[] indirection, bool decorations)
     {
-        EatToken();
-        bool plainList = false;     // func_name '(' func_arg_list opt_sort_clause ')': what a type with modifiers looks like too
-        bool distinct = false;
-        bool variadic = false;
-        int firstNamed = -1;
-        int orderBy = -1;
-        if (_cur == SyntaxKind.CloseParenToken)
-        {
-            EatToken();
-        }
-        else if (_cur == SyntaxKind.AsteriskToken)
-        {
-            EatToken();
-            Expect(SyntaxKind.CloseParenToken);
-        }
-        else
-        {
-            if (_cur == SyntaxKind.VariadicKeyword)
-            {
-                EatToken();
-                ParseFuncArgExpr();
-                variadic = true;
-            }
-            else
-            {
-                bool quantified = _cur is SyntaxKind.AllKeyword or SyntaxKind.DistinctKeyword;
-                distinct = _cur == SyntaxKind.DistinctKeyword;
-                if (quantified)
-                {
-                    EatToken();
-                }
-
-                plainList = !quantified;
-                int list = LrMark();
-                firstNamed = ParseFuncArgExpr();
-                LrReduce(list);
-                while (_cur == SyntaxKind.CommaToken)
-                {
-                    EatToken();
-                    if (_cur == SyntaxKind.VariadicKeyword && !quantified)
-                    {
-                        // func_arg_list ',' VARIADIC func_arg_expr: the last argument.
-                        EatToken();
-                        ParseFuncArgExpr();
-                        plainList = false;
-                        variadic = true;
-                        break;
-                    }
-
-                    int named = ParseFuncArgExpr();
-                    if (firstNamed < 0)
-                    {
-                        firstNamed = named;
-                    }
-
-                    LrReduce(list);
-                }
-            }
-
-            int sort = LrMark();
-            if (_cur == SyntaxKind.OrderKeyword)
-            {
-                orderBy = _pos;
-                ParseSortClause();
-            }
-
-            LrReduce(sort);     // opt_sort_clause, also when empty
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
+        FunctionArgumentListSyntax arguments = ParseArgumentList(out ArgumentFacts facts);
         if (!decorations)
         {
             LrReduce(m);        // func_application
-            return;
+            return Call(arguments);
         }
 
-        if (plainList && _cur == SyntaxKind.StringLiteralToken)
+        if (facts.IsPlainList && _cur == SyntaxKind.StringLiteralToken)
         {
-            // AexprConst: func_name '(' func_arg_list opt_sort_clause ')' Sconst. The arguments are type modifiers
-            // (CHK-14-08, CHK-14-09). Bison reduces without reading on.
-            EatToken();
-            if (firstNamed >= 0)
-            {
-                Check(ParseErrorCode.TypeModifierParameterName, Trigger.LastShifted, firstNamed);
-            }
-            else if (orderBy >= 0)
-            {
-                Check(ParseErrorCode.TypeModifierOrderBy, Trigger.LastShifted, orderBy);
-            }
-
+            // AexprConst: func_name '(' func_arg_list opt_sort_clause ')' Sconst. Bison reduces without reading on.
+            ExpressionSyntax literal = FinishTypedLiteral(name, indirection, arguments, facts);
             LrReduce(m);
-            return;
+            return literal;
         }
 
         LrReduce(m);            // func_application
@@ -510,97 +386,200 @@ internal sealed partial class Parser
         // func_expr: within_group_clause filter_clause null_treatment over_clause, in this order, each possibly
         // empty (DP-13-19).
         int within = -1;
+        WithinGroupClauseSyntax? withinGroup = null;
         int q = LrMark();
         if (_cur == SyntaxKind.WithinKeyword)
         {
-            within = EatToken();
-            Expect(SyntaxKind.GroupKeyword);
-            Expect(SyntaxKind.OpenParenToken);
-            if (_cur == SyntaxKind.OrderKeyword)
-            {
-                ParseSortClause();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
-            Expect(SyntaxKind.CloseParenToken);
+            within = _pos;
+            withinGroup = new WithinGroupClauseSyntax(
+                _tree, Eat(), Expect(SyntaxKind.GroupKeyword), Expect(SyntaxKind.OpenParenToken), ExpectSortClause(), Expect(SyntaxKind.CloseParenToken));
         }
 
         LrReduce(q);
-        ParseOptFilterClause();
+        FilterClauseSyntax? filter = ParseOptFilterClause();
+        NullTreatmentClauseSyntax? nulls = null;
         q = LrMark();
         if (_cur is SyntaxKind.IgnoreKeyword or SyntaxKind.RespectKeyword)
         {
-            EatToken();
-            Expect(SyntaxKind.NullsKeyword);
+            nulls = new NullTreatmentClauseSyntax(_tree, Eat(), Expect(SyntaxKind.NullsKeyword));
         }
 
         LrReduce(q);
-        bool over = ParseOptOverClause();
+        OverClauseSyntax? over = ParseOptOverClause();
 
         // CHK-13-07 to CHK-13-09, at WITHIN. After OVER bison reduces without reading on; without it, it has read
         // the next token to see that no OVER comes.
         if (within >= 0)
         {
-            Trigger trigger = over ? Trigger.LastShifted : Trigger.Lookahead;
-            if (orderBy >= 0)
+            Trigger trigger = over is not null ? Trigger.LastShifted : Trigger.Lookahead;
+            if (facts.OrderBy >= 0)
             {
                 Check(ParseErrorCode.WithinGroupMultipleOrderBy, trigger, within);
             }
-            else if (distinct)
+            else if (facts.IsDistinct)
             {
                 Check(ParseErrorCode.WithinGroupDistinct, trigger, within);
             }
-            else if (variadic)
+            else if (facts.IsVariadic)
             {
                 Check(ParseErrorCode.WithinGroupVariadic, trigger, within);
             }
         }
 
         LrReduce(m);
+        return new FunctionCallExpressionSyntax(_tree, new QualifiedNameSyntax(_tree, name, indirection), arguments, withinGroup, filter, nulls, over);
+
+        FunctionCallExpressionSyntax Call(FunctionArgumentListSyntax list) =>
+            new(_tree, new QualifiedNameSyntax(_tree, name, indirection), list, null, null, null, null);
     }
 
-    /// <summary>gram.y: filter_clause. <c>FILTER (WHERE condition)</c>, or nothing.</summary>
-    private void ParseOptFilterClause()
+    /// <summary>What the checks need to know about the arguments of a call.</summary>
+    /// <param name="IsPlainList">func_arg_list opt_sort_clause: what the modifiers of a type look like too.</param>
+    /// <param name="FirstNamed">The token of the first argument name, or -1.</param>
+    /// <param name="OrderBy">The token ORDER, or -1.</param>
+    private readonly record struct ArgumentFacts(bool IsPlainList, bool IsDistinct, bool IsVariadic, int FirstNamed, int OrderBy);
+
+    /// <summary>gram.y: func_application (its parentheses and what is in them), func_arg_list, opt_sort_clause.</summary>
+    private FunctionArgumentListSyntax ParseArgumentList(out ArgumentFacts facts)
     {
-        int m = LrMark();
-        if (_cur == SyntaxKind.FilterKeyword)
+        int open = Eat();
+        facts = new ArgumentFacts(false, false, false, -1, -1);
+        if (_cur is SyntaxKind.CloseParenToken or SyntaxKind.AsteriskToken)
         {
-            EatToken();
-            Expect(SyntaxKind.OpenParenToken);
-            Expect(SyntaxKind.WhereKeyword);
-            ParseExpr(0, ExprFlags.None);
-            Expect(SyntaxKind.CloseParenToken);
+            return new FunctionArgumentListSyntax(
+                _tree, open, TokenHandle.None, EatOptional(SyntaxKind.AsteriskToken), [], [], null, Expect(SyntaxKind.CloseParenToken));
         }
 
-        LrReduce(m);
+        bool plainList = false;
+        bool distinct = false;
+        bool variadic = false;
+        int firstNamed = -1;
+        int quantifier = TokenHandle.None;
+        NodeListMark arguments = BeginNodes();
+        if (_cur == SyntaxKind.VariadicKeyword)
+        {
+            Add(ParseFuncArgExpr(Eat(), out _));
+            variadic = true;
+        }
+        else
+        {
+            if (_cur is SyntaxKind.AllKeyword or SyntaxKind.DistinctKeyword)
+            {
+                distinct = _cur == SyntaxKind.DistinctKeyword;
+                quantifier = Eat();
+            }
+
+            plainList = quantifier == TokenHandle.None;
+            int list = LrMark();
+            Add(ParseFuncArgExpr(TokenHandle.None, out firstNamed));
+            LrReduce(list);
+            while (_cur == SyntaxKind.CommaToken)
+            {
+                AddSeparator(Eat());
+                if (_cur == SyntaxKind.VariadicKeyword && quantifier == TokenHandle.None)
+                {
+                    // func_arg_list ',' VARIADIC func_arg_expr: the last argument.
+                    Add(ParseFuncArgExpr(Eat(), out _));
+                    plainList = false;
+                    variadic = true;
+                    break;
+                }
+
+                Add(ParseFuncArgExpr(TokenHandle.None, out int named));
+                if (firstNamed < 0)
+                {
+                    firstNamed = named;
+                }
+
+                LrReduce(list);
+            }
+        }
+
+        Separated<FunctionArgumentSyntax> nodes = TakeSeparated<FunctionArgumentSyntax>(arguments);
+        int sort = LrMark();
+        int orderBy = _cur == SyntaxKind.OrderKeyword ? _pos : -1;
+        OrderByClauseSyntax? order = orderBy >= 0 ? ParseSortClause(out _) : null;
+        LrReduce(sort);     // opt_sort_clause, also when empty
+        facts = new ArgumentFacts(plainList, distinct, variadic, firstNamed, orderBy);
+        return new FunctionArgumentListSyntax(
+            _tree, open, quantifier, TokenHandle.None, nodes.Nodes, nodes.Separators, order, Expect(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
-    /// gram.y: over_clause. <c>OVER name</c>, <c>OVER (specification)</c>, or nothing (DP-14-06). Returns whether
-    /// it is there: then bison completes the call without reading on.
+    /// gram.y: AexprConst (func_name '(' func_arg_list opt_sort_clause ')' Sconst), from its string. What was parsed as
+    /// the arguments of a call are the modifiers of a type (CHK-14-08, CHK-14-09).
     /// </summary>
-    private bool ParseOptOverClause()
+    private ExpressionSyntax FinishTypedLiteral(int name, IndirectionSyntax[] indirection, FunctionArgumentListSyntax arguments, ArgumentFacts facts)
     {
-        int m = LrMark();
-        bool over = _cur == SyntaxKind.OverKeyword;
-        if (over)
+        int text = Expect(SyntaxKind.StringLiteralToken);
+        if (facts.FirstNamed < 0 && facts.OrderBy < 0)
         {
-            EatToken();
-            if (ParserKinds.IsColId(_cur))
+            var modifiers = new ExpressionSyntax[arguments.Arguments.Count];
+            int[] commas = new int[arguments.Arguments.SeparatorCount];
+            for (int i = 0; i < modifiers.Length; i++)
             {
-                EatToken();
+                modifiers[i] = arguments.Arguments[i].Expression;
+                modifiers[i].Detach();
             }
-            else if (_cur == SyntaxKind.OpenParenToken)
+
+            for (int i = 0; i < commas.Length; i++)
             {
-                ParseWindowSpecification();
+                commas[i] = arguments.Arguments.GetSeparator(i).Handle;
+            }
+
+            var type = new GenericTypeNameSyntax(
+                _tree, name, indirection,
+                new TypeModifiersSyntax(_tree, arguments.OpenParenToken.Handle, modifiers, commas, arguments.CloseParenToken.Handle));
+            return new TypedLiteralExpressionSyntax(_tree, type, text, null);
+        }
+
+        if (!_stopped)
+        {
+            if (facts.FirstNamed >= 0)
+            {
+                Check(ParseErrorCode.TypeModifierParameterName, Trigger.LastShifted, facts.FirstNamed);
             }
             else
             {
-                SyntaxError();
+                Check(ParseErrorCode.TypeModifierOrderBy, Trigger.LastShifted, facts.OrderBy);
             }
+
+            // It is a call after all, and nothing can have the string.
+            GiveBack(TokenHandle.RawIndex(text));
+        }
+
+        return new FunctionCallExpressionSyntax(_tree, new QualifiedNameSyntax(_tree, name, indirection), arguments, null, null, null, null);
+    }
+
+    /// <summary>gram.y: filter_clause. <c>FILTER (WHERE condition)</c>, or nothing.</summary>
+    private FilterClauseSyntax? ParseOptFilterClause()
+    {
+        int m = LrMark();
+        FilterClauseSyntax? filter = null;
+        if (_cur == SyntaxKind.FilterKeyword)
+        {
+            filter = new FilterClauseSyntax(
+                _tree, Eat(), Expect(SyntaxKind.OpenParenToken), Expect(SyntaxKind.WhereKeyword), ParseAExpr(), Expect(SyntaxKind.CloseParenToken));
+        }
+
+        LrReduce(m);
+        return filter;
+    }
+
+    /// <summary>
+    /// gram.y: over_clause. <c>OVER name</c>, <c>OVER (specification)</c>, or nothing (DP-14-06). If it is there, bison
+    /// completes the call without reading on.
+    /// </summary>
+    private OverClauseSyntax? ParseOptOverClause()
+    {
+        int m = LrMark();
+        OverClauseSyntax? over = null;
+        if (_cur == SyntaxKind.OverKeyword)
+        {
+            int keyword = Eat();
+            over = _cur == SyntaxKind.OpenParenToken
+                ? new OverClauseSyntax(_tree, keyword, TokenHandle.None, ParseWindowSpecification())
+                : new OverClauseSyntax(_tree, keyword, ExpectColId(), null);
         }
 
         LrReduce(m);
@@ -608,23 +587,24 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: func_arg_expr, param_name. An argument, named if <c>:=</c> or <c>=></c> follows a name. Returns the
-    /// token of the name, or -1.
+    /// gram.y: func_arg_expr, param_name. An argument, named if <c>:=</c> or <c>=></c> follows a name.
     /// </summary>
-    private int ParseFuncArgExpr()
+    /// <param name="variadic">The handle of the VARIADIC before it, or of no token.</param>
+    /// <param name="named">The token of the name, or -1.</param>
+    private FunctionArgumentSyntax ParseFuncArgExpr(int variadic, out int named)
     {
         int m = LrMark();
         if (ParserKinds.IsTypeFunctionName(_cur) && Peek() is SyntaxKind.ColonEqualsToken or SyntaxKind.EqualsGreaterToken)
         {
-            int name = EatToken();
-            EatToken();
-            ParseExpr(0, ExprFlags.None);
+            named = _pos;
+            var argument = new FunctionArgumentSyntax(
+                _tree, variadic, EatName(), ExpectOneOf(SyntaxKind.EqualsGreaterToken, SyntaxKind.ColonEqualsToken), ParseAExpr());
             LrReduce(m);
-            return name;
+            return argument;
         }
 
-        ParseExpr(0, ExprFlags.None);
-        return -1;
+        named = -1;
+        return new FunctionArgumentSyntax(_tree, variadic, TokenHandle.None, TokenHandle.None, ParseAExpr());
     }
 
     /// <summary>
@@ -633,30 +613,28 @@ internal sealed partial class Parser
     /// each inner <c>)</c>.
     /// </summary>
     /// <param name="content">
-    /// For an expression at a primary and for a row: the c_expr it is. For a list: the number of its expressions.
-    /// For a select, <see cref="_parenSelect"/> says what it has.
+    /// For an expression and for a row: what it is, with its parentheses. For a list, <see cref="_parenList"/> has it,
+    /// and for a select <see cref="_parenSelect"/>.
     /// </param>
     private ParenKind ParseParen(ParenMode mode, out Operand content)
     {
         content = default;
         if (!EnterRecursion())
         {
+            content = MissingOperand();
             return ParenKind.Expression;
         }
 
         int m = LrMark();
-        int open = EatToken();
+        int openToken = _pos;
+        int open = Eat();
         int im = LrMark();
         ParenKind result;
         Operand first;
         if (_cur is SyntaxKind.SelectKeyword or SyntaxKind.TableKeyword or SyntaxKind.WithKeyword or ParserKinds.WithLa
             || (_cur == SyntaxKind.ValuesKeyword && Peek() == SyntaxKind.OpenParenToken))
         {
-            SelectInfo select = ParseSelectStmt();
-            Expect(SyntaxKind.CloseParenToken);
-            LrReduce(m);
-            _parenSelect = select;
-            LeaveRecursion();
+            CloseSubquery(m, open, ParseSelectStmt());
             return ParenKind.Subquery;
         }
 
@@ -669,24 +647,18 @@ internal sealed partial class Parser
                 if (_cur == SyntaxKind.CloseParenToken)
                 {
                     // select_with_parens: '(' select_with_parens ')'
-                    EatToken();
-                    LrReduce(m);
-                    LeaveRecursion();
+                    CloseSubquery(m, open, _parenSelect);
                     return ParenKind.Subquery;
                 }
 
                 if (ContinuesSelect(_cur))
                 {
                     // The inner select is the first select_clause of a larger select.
-                    SelectInfo select = ContinueSelect(im, im, _parenSelect, -1);
-                    Expect(SyntaxKind.CloseParenToken);
-                    LrReduce(m);
-                    _parenSelect = select;
-                    LeaveRecursion();
+                    CloseSubquery(m, open, ContinueSelect(im, im, _parenSelect, null, -1));
                     return ParenKind.Subquery;
                 }
 
-                seed = FinishSubqueryPrimary(im) ? Unlocated(innerFirst) : Primary(innerFirst);
+                seed = FinishSubqueryPrimary(im, innerFirst);
             }
 
             // The inner group is the first primary of an expression.
@@ -702,91 +674,130 @@ internal sealed partial class Parser
             first = ParseExpr(0, ExprFlags.None);
         }
 
-        int count = 1;
-        int elements = first.Location;
         switch (mode)
         {
             case ParenMode.Primary when _cur == SyntaxKind.CommaToken:
-                // implicit_row: '(' expr_list ',' a_expr ')'. The last expression stays out of the list.
-                while (_cur == SyntaxKind.CommaToken)
                 {
-                    EatToken();
-                    Operand next = ParseExpr(0, ExprFlags.None);
-                    count++;
-                    if (elements < 0)
+                    // implicit_row: '(' expr_list ',' a_expr ')'. The last expression stays out of the list.
+                    int elements = first.Location;
+                    NodeListMark list = BeginNodes();
+                    Add(first.Node);
+                    while (_cur == SyntaxKind.CommaToken)
                     {
-                        elements = next.Location;
+                        AddSeparator(Eat());
+                        Operand next = ParseExpr(0, ExprFlags.None);
+                        Add(next.Node);
+                        if (elements < 0)
+                        {
+                            elements = next.Location;
+                        }
+
+                        if (_cur == SyntaxKind.CommaToken)
+                        {
+                            LrReduce(im);
+                        }
                     }
 
-                    if (_cur == SyntaxKind.CommaToken)
-                    {
-                        LrReduce(im);
-                    }
+                    Separated<ExpressionSyntax> values = TakeSeparated<ExpressionSyntax>(list);
+                    var row = new RowExpressionSyntax(_tree, TokenHandle.None, open, values.Nodes, values.Separators, Expect(SyntaxKind.CloseParenToken));
+                    LrReduce(m);
+                    content = new Operand(row, OperandKind.Row, values.Nodes.Length, openToken, _tokens[openToken].Start, elements);
+                    result = ParenKind.Row;
+                    break;
                 }
-
-                Expect(SyntaxKind.CloseParenToken);
-                LrReduce(m);
-                content = new Operand(OperandKind.Row, count, open, _tokens[open].Start, elements);
-                result = ParenKind.Row;
-                break;
-
-            case ParenMode.Primary:
-                // c_expr: '(' a_expr ')' opt_indirection. The empty list is pushed before the next token is read.
-                Expect(SyntaxKind.CloseParenToken);
-                bool subscripted = ParseOptIndirection(LrMark(), Trigger.LastShifted);
-                LrReduce(m);
-
-                // The parentheses leave no node: the location is the expression's, unless indirection wraps it.
-                content = new Operand(
-                    first.Kind == OperandKind.StringConstant && !subscripted ? OperandKind.StringConstant : OperandKind.Primary,
-                    0, open, subscripted ? -1 : first.Location);
-                result = ParenKind.Expression;
-                break;
 
             case ParenMode.InList:
-                while (_cur == SyntaxKind.CommaToken)
                 {
-                    EatToken();
-                    ParseExpr(0, ExprFlags.None);
-                    LrReduce(im);
-                    count++;
+                    NodeListMark list = BeginNodes();
+                    Add(first.Node);
+                    while (_cur == SyntaxKind.CommaToken)
+                    {
+                        AddSeparator(Eat());
+                        Add(ParseAExpr());
+                        LrReduce(im);
+                    }
+
+                    _parenList = new ParenList(open, TakeSeparated<ExpressionSyntax>(list), Expect(SyntaxKind.CloseParenToken));
+                    result = ParenKind.List;
+                    break;
                 }
 
-                Expect(SyntaxKind.CloseParenToken);
-                content = new Operand(OperandKind.Other, count, open, -1);
-                result = ParenKind.List;
-                break;
-
             default:
-                Expect(SyntaxKind.CloseParenToken);
-                result = ParenKind.Expression;
-                break;
+                {
+                    var group = new ParenthesizedExpressionSyntax(_tree, open, first.Node, Expect(SyntaxKind.CloseParenToken));
+                    result = ParenKind.Expression;
+                    if (mode == ParenMode.QuantArg)
+                    {
+                        content = new Operand(group, OperandKind.Other, 0, openToken, -1);
+                        break;
+                    }
+
+                    // c_expr: '(' a_expr ')' opt_indirection. The empty list is pushed before the next token is read.
+                    IndirectionSyntax[] steps = ParseOptIndirection(LrMark(), Trigger.LastShifted);
+                    LrReduce(m);
+
+                    // The parentheses leave no node: the location is the expression's, unless indirection wraps it.
+                    content = steps.Length > 0
+                        ? Unlocated(new IndirectionExpressionSyntax(_tree, group, steps), openToken)
+                        : new Operand(
+                            group, first.Kind == OperandKind.StringConstant ? OperandKind.StringConstant : OperandKind.Primary, 0, openToken, first.Location);
+                    break;
+                }
         }
 
         LeaveRecursion();
         return result;
     }
 
-    /// <summary>
-    /// gram.y: c_expr (select_with_parens, select_with_parens indirection). The select is closed at
-    /// <paramref name="m"/> + 1 (DP-13-17, CHK-13-06). Returns whether it has indirection.
-    /// </summary>
-    private bool FinishSubqueryPrimary(int m)
+    /// <summary>Ends a group that is a select: its <c>)</c>, and then <see cref="_parenSelect"/> has it.</summary>
+    private void CloseSubquery(int m, int open, SelectInfo select)
     {
+        select.Query = new ParenthesizedQuerySyntax(_tree, open, select.Query, Expect(SyntaxKind.CloseParenToken));
+        LrReduce(m);
+        _parenSelect = select;
+        LeaveRecursion();
+    }
+
+    /// <summary>
+    /// gram.y: c_expr (select_with_parens, select_with_parens indirection). <see cref="_parenSelect"/> has the select,
+    /// which is closed at <paramref name="m"/> + 1 (DP-13-17, CHK-13-06).
+    /// </summary>
+    private Operand FinishSubqueryPrimary(int m, int first)
+    {
+        var subquery = new ScalarSubqueryExpressionSyntax(_tree, (ParenthesizedQuerySyntax)_parenSelect.Query);
         if (_cur is not (SyntaxKind.DotToken or SyntaxKind.OpenBracketToken))
         {
-            return false;
+            return Primary(subquery, first);
         }
 
-        int list = LrMark();
+        IndirectionSyntax[] steps = ParseIndirection(LrMark());
+        LrReduce(m);
+        return Unlocated(new IndirectionExpressionSyntax(_tree, subquery, steps), first);
+    }
+
+    /// <summary>
+    /// gram.y: opt_indirection. The list begins empty at <paramref name="listMark"/> + 1; then check_indirection:
+    /// <c>.*</c> must be the last element (CHK-13-04, CHK-13-05).
+    /// </summary>
+    private IndirectionSyntax[] ParseOptIndirection(int listMark, Trigger emptyTrigger)
+    {
+        LrReduce(listMark, emptyTrigger);
+        return _cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken ? ParseIndirection(listMark) : [];
+    }
+
+    /// <summary>gram.y: indirection, with check_indirection. At least one step.</summary>
+    private IndirectionSyntax[] ParseIndirection(int listMark)
+    {
+        NodeListMark steps = BeginNodes();
         bool afterStar = false;
         bool improperStar = false;
         do
         {
-            IndirectionKind element = ParseIndirectionEl();
-            LrReduce(list);
+            IndirectionSyntax step = ParseIndirectionEl();
+            LrReduce(listMark);
+            Add(step);
             improperStar |= afterStar;
-            afterStar |= element == IndirectionKind.Star;
+            afterStar |= step is StarSelectionSyntax;
         }
         while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken);
 
@@ -795,209 +806,142 @@ internal sealed partial class Parser
             CheckNear(ParseErrorCode.ImproperUseOfStar, Trigger.Lookahead);
         }
 
-        LrReduce(m);
-        return true;
-    }
-
-    /// <summary>
-    /// gram.y: opt_indirection. The list begins empty at <paramref name="listMark"/> + 1; then check_indirection:
-    /// <c>.*</c> must be the last element (CHK-13-04, CHK-13-05). Returns whether the list has an element.
-    /// </summary>
-    private bool ParseOptIndirection(int listMark, Trigger emptyTrigger)
-    {
-        LrReduce(listMark, emptyTrigger);
-        bool any = false;
-        bool afterStar = false;
-        bool improperStar = false;
-        while (_cur is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
-        {
-            IndirectionKind element = ParseIndirectionEl();
-            LrReduce(listMark);
-            any = true;
-            improperStar |= afterStar;
-            afterStar |= element == IndirectionKind.Star;
-        }
-
-        if (improperStar)
-        {
-            CheckNear(ParseErrorCode.ImproperUseOfStar, Trigger.Lookahead);
-        }
-
-        return any;
+        return TakeNodes<IndirectionSyntax>(steps);
     }
 
     /// <summary>gram.y: indirection_el, opt_slice_bound, attr_name.</summary>
-    private IndirectionKind ParseIndirectionEl()
+    private IndirectionSyntax ParseIndirectionEl()
     {
         if (_cur == SyntaxKind.DotToken)
         {
-            EatToken();
-            if (_cur == SyntaxKind.AsteriskToken)
-            {
-                EatToken();
-                return IndirectionKind.Star;
-            }
-
-            if (ParserKinds.IsColLabel(_cur))
-            {
-                EatToken();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
-            return IndirectionKind.Name;
+            int dot = Eat();
+            return _cur == SyntaxKind.AsteriskToken ? new StarSelectionSyntax(_tree, dot, Eat()) : new FieldSelectionSyntax(_tree, dot, ExpectColLabel());
         }
 
-        EatToken();             // '['
+        int open = Eat();       // '['
         if (_cur == SyntaxKind.CloseBracketToken)
         {
             LrReduce(LrMark());     // opt_slice_bound: EMPTY, although a colon must follow
             SyntaxError();
         }
 
-        ParseOptSliceBound();
-        if (_cur == SyntaxKind.ColonToken)
-        {
-            EatToken();
-            ParseOptSliceBound();
-        }
-
-        Expect(SyntaxKind.CloseBracketToken);
-        return IndirectionKind.Subscript;
+        ExpressionSyntax? lower = ParseOptSliceBound();
+        return _cur == SyntaxKind.ColonToken
+            ? new SliceSyntax(_tree, open, lower, Eat(), ParseOptSliceBound(), Expect(SyntaxKind.CloseBracketToken))
+            : new SubscriptSyntax(_tree, open, lower ?? MissingExpression(), Expect(SyntaxKind.CloseBracketToken));
     }
 
-    private void ParseOptSliceBound()
+    private ExpressionSyntax? ParseOptSliceBound()
     {
         int m = LrMark();
-        if (IsAExprStart(_cur))
-        {
-            ParseExpr(0, ExprFlags.None);
-        }
-
+        ExpressionSyntax? bound = IsAExprStart(_cur) ? ParseAExpr() : null;
         LrReduce(m);
+        return bound;
     }
 
-    /// <summary>gram.y: explicit_row, after ROW. Returns what <see cref="ParseExprList"/> returns.</summary>
-    private (int Count, int Location) ParseExplicitRowTail()
+    /// <summary>gram.y: explicit_row, from ROW.</summary>
+    /// <param name="location">The location of its first expression that has one, or -1.</param>
+    private RowExpressionSyntax ParseExplicitRow(out int location)
     {
-        Expect(SyntaxKind.OpenParenToken);
-        (int Count, int Location) list = (0, -1);
-        if (_cur != SyntaxKind.CloseParenToken)
-        {
-            list = ParseExprList();
-        }
-
-        Expect(SyntaxKind.CloseParenToken);
-        return list;
+        int row = Eat();
+        int open = Expect(SyntaxKind.OpenParenToken);
+        ExprList values = _cur == SyntaxKind.CloseParenToken ? new ExprList([], [], -1) : ParseExprList();
+        location = values.Location;
+        return new RowExpressionSyntax(_tree, row, open, values.Nodes, values.Separators, Expect(SyntaxKind.CloseParenToken));
     }
 
-    /// <summary>
-    /// gram.y: expr_list. Returns the number of expressions, and the location of the first of them that has one
-    /// (PostgreSQL's exprLocation of a list).
-    /// </summary>
-    private (int Count, int Location) ParseExprList()
+    /// <summary>The nodes of an expr_list, and the location of the first of them that has one (exprLocation of a list).</summary>
+    private readonly record struct ExprList(ExpressionSyntax[] Nodes, int[] Separators, int Location);
+
+    /// <summary>gram.y: expr_list.</summary>
+    private ExprList ParseExprList()
     {
         int m = LrMark();
-        int location = ParseExpr(0, ExprFlags.None).Location;
+        NodeListMark list = BeginNodes();
+        Operand first = ParseExpr(0, ExprFlags.None);
+        Add(first.Node);
+        int location = first.Location;
         LrReduce(m);
-        int count = 1;
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
+            AddSeparator(Eat());
             Operand next = ParseExpr(0, ExprFlags.None);
+            Add(next.Node);
             if (location < 0)
             {
                 location = next.Location;
             }
 
             LrReduce(m);
-            count++;
         }
 
-        return (count, location);
+        Separated<ExpressionSyntax> nodes = TakeSeparated<ExpressionSyntax>(list);
+        return new ExprList(nodes.Nodes, nodes.Separators, location);
     }
 
     /// <summary>gram.y: array_expr, array_expr_list. From its <c>[</c>.</summary>
-    private void ParseArrayExpr()
+    /// <param name="keyword">The handle of the ARRAY before it; that of no token for an array inside another one.</param>
+    private ArrayExpressionSyntax ParseArrayExpr(int keyword)
     {
         if (!EnterRecursion())
         {
-            return;
+            return new ArrayExpressionSyntax(_tree, keyword, Missing(SyntaxKind.OpenBracketToken), [], [], Missing(SyntaxKind.CloseBracketToken));
         }
 
         int m = LrMark();
-        EatToken();
+        int open = Expect(SyntaxKind.OpenBracketToken);
+        Separated<ExpressionSyntax> elements = new([], []);
         if (_cur == SyntaxKind.OpenBracketToken)
         {
             int list = LrMark();
-            ParseArrayExpr();
+            NodeListMark arrays = BeginNodes();
+            Add(ParseArrayExpr(TokenHandle.None));
             LrReduce(list);
             while (_cur == SyntaxKind.CommaToken)
             {
-                EatToken();
-                if (_cur == SyntaxKind.OpenBracketToken)
-                {
-                    ParseArrayExpr();
-                }
-                else
-                {
-                    SyntaxError();
-                }
-
+                AddSeparator(Eat());
+                Add(ParseArrayExpr(TokenHandle.None));
                 LrReduce(list);
             }
+
+            elements = TakeSeparated<ExpressionSyntax>(arrays);
         }
-        else if (_cur != SyntaxKind.CloseBracketToken)
+        else if (_cur != SyntaxKind.CloseBracketToken && !_stopped)
         {
-            ParseExprList();
+            ExprList values = ParseExprList();
+            elements = new Separated<ExpressionSyntax>(values.Nodes, values.Separators);
         }
 
-        Expect(SyntaxKind.CloseBracketToken);
+        var array = new ArrayExpressionSyntax(_tree, keyword, open, elements.Nodes, elements.Separators, Expect(SyntaxKind.CloseBracketToken));
         LrReduce(m);
         LeaveRecursion();
+        return array;
     }
 
     /// <summary>gram.y: case_expr, case_arg, when_clause_list, when_clause, case_default (DP-14-22).</summary>
-    private void ParseCase(int m)
+    private CaseExpressionSyntax ParseCase(int m)
     {
-        EatToken();
+        int keyword = Eat();
         int q = LrMark();
-        if (IsAExprStart(_cur))
-        {
-            ParseExpr(0, ExprFlags.None);
-        }
-
+        ExpressionSyntax? value = IsAExprStart(_cur) ? ParseAExpr() : null;
         LrReduce(q);            // case_arg, also when empty
         int list = LrMark();
-        if (_cur != SyntaxKind.WhenKeyword)
-        {
-            SyntaxError();
-            return;
-        }
-
+        NodeListMark clauses = BeginNodes();
         do
         {
             int when = LrMark();
-            EatToken();
-            ParseExpr(0, ExprFlags.None);
-            Expect(SyntaxKind.ThenKeyword);
-            ParseExpr(0, ExprFlags.None);
+            Add(new CaseWhenClauseSyntax(_tree, Expect(SyntaxKind.WhenKeyword), ParseAExpr(), Expect(SyntaxKind.ThenKeyword), ParseAExpr()));
             LrReduce(when);
             LrReduce(list);
         }
         while (_cur == SyntaxKind.WhenKeyword);
 
+        CaseWhenClauseSyntax[] nodes = TakeNodes<CaseWhenClauseSyntax>(clauses);
         q = LrMark();
-        if (_cur == SyntaxKind.ElseKeyword)
-        {
-            EatToken();
-            ParseExpr(0, ExprFlags.None);
-        }
-
+        CaseElseClauseSyntax? otherwise = _cur == SyntaxKind.ElseKeyword ? new CaseElseClauseSyntax(_tree, Eat(), ParseAExpr()) : null;
         LrReduce(q);            // case_default, also when empty
-        Expect(SyntaxKind.EndKeyword);
+        var node = new CaseExpressionSyntax(_tree, keyword, value, nodes, otherwise, Expect(SyntaxKind.EndKeyword));
         LrReduce(m);
+        return node;
     }
 }

@@ -7,135 +7,133 @@ internal sealed partial class Parser
 {
     /// <summary>
     /// gram.y: Typename, opt_array_bounds. <c>[</c> after a type always belongs to it; after ARRAY at most one pair
-    /// of brackets follows, and it needs its number (DP-12-20). Returns whether the type ends in
-    /// <c>ARRAY [ number ]</c>: then bison completes it without reading on.
+    /// of brackets follows, and it needs its number (DP-12-20).
     /// </summary>
-    private bool ParseTypename()
+    /// <param name="closed">Whether the type ends in <c>ARRAY [ number ]</c>: then bison completes it without reading on.</param>
+    private TypeNameSyntax ParseTypename(out bool closed)
     {
         int m = LrMark();
-        TryEat(SyntaxKind.SetofKeyword);
-        ParseSimpleTypename();
-        bool closed = ParseArraySuffix();
+        int setof = EatOptional(SyntaxKind.SetofKeyword);
+        SimpleTypeNameSyntax type = ParseSimpleTypename(out _);
+        ArraySuffix array = ParseArraySuffix();
+        closed = array.Closed;
         LrReduce(m);
-        return closed;
+        return new TypeNameSyntax(_tree, setof, type, array.Keyword, array.Bounds);
     }
 
+    /// <summary>The array part of a Typename.</summary>
+    /// <param name="Closed">Whether it is <c>ARRAY [ number ]</c>, after which nothing of the type can follow.</param>
+    private readonly record struct ArraySuffix(int Keyword, ArrayBoundSyntax[] Bounds, bool Closed);
+
     /// <summary>The array part of a Typename, after its SimpleTypename.</summary>
-    private bool ParseArraySuffix()
+    private ArraySuffix ParseArraySuffix()
     {
         if (_cur == SyntaxKind.ArrayKeyword)
         {
-            EatToken();
-            if (_cur == SyntaxKind.OpenBracketToken)
-            {
-                EatToken();
-                Expect(SyntaxKind.IntegerLiteralToken);
-                Expect(SyntaxKind.CloseBracketToken);
-                return true;
-            }
-
-            return false;
+            int keyword = Eat();
+            return _cur == SyntaxKind.OpenBracketToken
+                ? new ArraySuffix(
+                    keyword, [new ArrayBoundSyntax(_tree, Eat(), Expect(SyntaxKind.IntegerLiteralToken), Expect(SyntaxKind.CloseBracketToken))], true)
+                : new ArraySuffix(keyword, [], false);
         }
 
-        int bounds = LrMark();
-        LrReduce(bounds);       // opt_array_bounds: EMPTY
-        while (_cur == SyntaxKind.OpenBracketToken)
+        int mark = LrMark();
+        LrReduce(mark);         // opt_array_bounds: EMPTY
+        if (_cur != SyntaxKind.OpenBracketToken)
         {
-            EatToken();
-            TryEat(SyntaxKind.IntegerLiteralToken);
-            Expect(SyntaxKind.CloseBracketToken);
-            LrReduce(bounds);
+            return new ArraySuffix(TokenHandle.None, [], false);
         }
 
-        return false;
+        NodeListMark bounds = BeginNodes();
+        do
+        {
+            Add(new ArrayBoundSyntax(_tree, Eat(), EatOptional(SyntaxKind.IntegerLiteralToken), Expect(SyntaxKind.CloseBracketToken)));
+            LrReduce(mark);
+        }
+        while (_cur == SyntaxKind.OpenBracketToken);
+        return new ArraySuffix(TokenHandle.None, TakeNodes<ArrayBoundSyntax>(bounds), false);
     }
 
     /// <summary>
     /// gram.y: SimpleTypename, GenericType, ConstInterval, opt_type_modifiers. A type keyword with its own form, or
-    /// any other type name with attributes and modifiers (DP-12-22). Returns whether bison completes the type
-    /// without reading on: it ends in a word or a parenthesis after which nothing of the type can follow.
+    /// any other type name with attributes and modifiers (DP-12-22).
     /// </summary>
-    private bool ParseSimpleTypename()
+    /// <param name="closed">
+    /// Whether bison completes the type without reading on: it ends in a word or a parenthesis after which nothing of
+    /// the type can follow.
+    /// </param>
+    private SimpleTypeNameSyntax ParseSimpleTypename(out bool closed)
     {
         int m = LrMark();
-        bool closed;
         if (_cur == SyntaxKind.IntervalKeyword)
         {
             // ConstInterval opt_interval | ConstInterval '(' Iconst ')': after a precision no fields follow (DP-12-23).
-            EatToken();
-            if (_cur == SyntaxKind.OpenParenToken)
-            {
-                EatToken();
-                Expect(SyntaxKind.IntegerLiteralToken);
-                Expect(SyntaxKind.CloseParenToken);
-                closed = true;
-            }
-            else
-            {
-                ParseOptInterval(out closed);
-            }
-
+            int interval = Eat();
+            TypeModifiersSyntax? precision = ParseOptLength();
+            closed = precision is not null;
+            IntervalQualifierSyntax? qualifier = precision is null ? ParseOptInterval(out _, out closed) : null;
             LrReduce(m);
-            return closed;
+            return new IntervalTypeNameSyntax(_tree, interval, precision, qualifier);
         }
 
-        if (ParseKeywordTypename(m, out closed))
+        if (ParseKeywordTypename(m, out closed) is { } keywordType)
         {
-            return closed;
+            return keywordType;
         }
 
         if (!ParserKinds.IsTypeFunctionName(_cur))
         {
             SyntaxError();
-            return false;
+            return new MissingSimpleTypeNameSyntax(_tree, MissingPlaceholder());
         }
 
         // GenericType: type_function_name [attrs] opt_type_modifiers
-        EatToken();
+        int name = EatName();
+        IndirectionSyntax[] indirection = [];
         if (_cur == SyntaxKind.DotToken)
         {
             int attrs = LrMark();
+            NodeListMark parts = BeginNodes();
             do
             {
-                EatToken();
-                ExpectColLabel();
+                Add(new FieldSelectionSyntax(_tree, Eat(), ExpectColLabel()));
                 LrReduce(attrs);
             }
             while (_cur == SyntaxKind.DotToken);
+            indirection = TakeNodes<IndirectionSyntax>(parts);
         }
 
-        closed = ParseOptTypeModifiers();
+        TypeModifiersSyntax? modifiers = ParseOptTypeModifiers();
+        closed = modifiers is not null;
         LrReduce(m);
-        return closed;
+        return new GenericTypeNameSyntax(_tree, name, indirection, modifiers);
     }
 
-    /// <summary>
-    /// gram.y: opt_type_modifiers. <c>(</c> after a type name is always its modifiers. Returns whether they are
-    /// there.
-    /// </summary>
-    private bool ParseOptTypeModifiers()
+    /// <summary>gram.y: opt_type_modifiers. <c>(</c> after a type name is always its modifiers.</summary>
+    private TypeModifiersSyntax? ParseOptTypeModifiers()
     {
         int q = LrMark();
-        bool written = _cur == SyntaxKind.OpenParenToken;
-        if (written)
-        {
-            EatToken();
-            ParseExprList();
-            Expect(SyntaxKind.CloseParenToken);
-        }
-
+        TypeModifiersSyntax? modifiers = _cur == SyntaxKind.OpenParenToken ? ParseTypeModifiers() : null;
         LrReduce(q);
-        return written;
+        return modifiers;
+    }
+
+    /// <summary>The parentheses of a type and the expressions in them.</summary>
+    private TypeModifiersSyntax ParseTypeModifiers()
+    {
+        int open = Eat();
+        ExprList list = ParseExprList();
+        return new TypeModifiersSyntax(_tree, open, list.Nodes, list.Separators, Expect(SyntaxKind.CloseParenToken));
     }
 
     /// <summary>
     /// gram.y: Numeric, opt_float, Bit, ConstBit, BitWithLength, BitWithoutLength, Character, ConstCharacter,
     /// CharacterWithLength, CharacterWithoutLength, character, opt_varying, ConstDatetime, opt_timezone, JsonType,
     /// ConstTypename. The types that begin with their own keyword, closed at <paramref name="m"/> + 1. Returns
-    /// false, with nothing shifted, if the current token begins none of them.
+    /// null, with nothing shifted, if the current token begins none of them.
     /// </summary>
     /// <param name="closed">Whether bison completes the type without reading on.</param>
-    private bool ParseKeywordTypename(int m, out bool closed)
+    private SimpleTypeNameSyntax? ParseKeywordTypename(int m, out bool closed)
     {
         closed = false;
         switch (_cur)
@@ -146,147 +144,127 @@ internal sealed partial class Parser
             case SyntaxKind.BigintKeyword:
             case SyntaxKind.RealKeyword:
             case SyntaxKind.BooleanKeyword:
-            case SyntaxKind.JsonKeyword:
-                EatToken();
                 closed = true;
-                return true;
+                return new NumericTypeNameSyntax(_tree, Eat(), TokenHandle.None, null);
+
+            case SyntaxKind.JsonKeyword:
+                closed = true;
+                return new JsonTypeNameSyntax(_tree, Eat());
 
             case SyntaxKind.FloatKeyword:
                 {
-                    EatToken();
+                    int keyword = Eat();
                     int q = LrMark();
-                    if (_cur == SyntaxKind.OpenParenToken)
-                    {
-                        closed = true;
-                        EatToken();
-                        int precision = _pos;
-                        Expect(SyntaxKind.IntegerLiteralToken);
-                        Expect(SyntaxKind.CloseParenToken);
+                    int number = Peek() == SyntaxKind.IntegerLiteralToken && _cur == SyntaxKind.OpenParenToken ? _pos + 1 : -1;
+                    TypeModifiersSyntax? precision = ParseOptLength();
+                    closed = precision is not null;
 
-                        // CHK-12-07, CHK-12-08: bison reduces opt_float without reading on.
-                        if (_tokens[precision].Aux < 1)
-                        {
-                            Check(ParseErrorCode.FloatPrecisionTooSmall, Trigger.LastShifted, precision);
-                        }
-                        else if (_tokens[precision].Aux > 53)
-                        {
-                            Check(ParseErrorCode.FloatPrecisionTooLarge, Trigger.LastShifted, precision);
-                        }
+                    // CHK-12-07, CHK-12-08: bison reduces opt_float without reading on.
+                    if (number >= 0 && _tokens[number].Aux < 1)
+                    {
+                        Check(ParseErrorCode.FloatPrecisionTooSmall, Trigger.LastShifted, number);
+                    }
+                    else if (number >= 0 && _tokens[number].Aux > 53)
+                    {
+                        Check(ParseErrorCode.FloatPrecisionTooLarge, Trigger.LastShifted, number);
                     }
 
                     LrReduce(q);
                     LrReduce(m);
-                    return true;
+                    return new NumericTypeNameSyntax(_tree, keyword, TokenHandle.None, precision);
                 }
 
             case SyntaxKind.DoubleKeyword when Peek() == SyntaxKind.PrecisionKeyword:
-                EatToken();
-                EatToken();
-                LrReduce(m);
-                closed = true;
-                return true;
+                {
+                    var type = new NumericTypeNameSyntax(_tree, Eat(), Expect(SyntaxKind.PrecisionKeyword), null);
+                    LrReduce(m);
+                    closed = true;
+                    return type;
+                }
 
             case SyntaxKind.DecimalKeyword:
             case SyntaxKind.DecKeyword:
             case SyntaxKind.NumericKeyword:
-                EatToken();
-                closed = ParseOptTypeModifiers();
-                LrReduce(m);
-                return true;
-
-            case SyntaxKind.BitKeyword:
-                EatToken();
-                ParseOptVarying();
-                if (_cur == SyntaxKind.OpenParenToken)
                 {
-                    closed = true;
-                    EatToken();
-                    ParseExprList();
-                    Expect(SyntaxKind.CloseParenToken);
+                    var type = new NumericTypeNameSyntax(_tree, Eat(), TokenHandle.None, ParseOptTypeModifiers());
+                    closed = type.Modifiers is not null;
+                    LrReduce(m);
+                    return type;
                 }
 
-                LrReduce(m);
-                return true;
+            case SyntaxKind.BitKeyword:
+                {
+                    var type = new BitTypeNameSyntax(_tree, Eat(), ParseOptVarying(), _cur == SyntaxKind.OpenParenToken ? ParseTypeModifiers() : null);
+                    closed = type.Modifiers is not null;
+                    LrReduce(m);
+                    return type;
+                }
 
             case SyntaxKind.CharacterKeyword:
             case SyntaxKind.CharKeyword:
             case SyntaxKind.NcharKeyword:
-                EatToken();
-                ParseOptVarying();
-                LrReduce(m);        // character
-                closed = ParseOptLength();
-                LrReduce(m);
-                return true;
+            case SyntaxKind.NationalKeyword:
+                {
+                    int national = EatOptional(SyntaxKind.NationalKeyword);
+                    int keyword = national == TokenHandle.None ? Eat() : ExpectOneOf(SyntaxKind.CharacterKeyword, SyntaxKind.CharKeyword);
+                    int varying = ParseOptVarying();
+                    LrReduce(m);        // character
+                    TypeModifiersSyntax? length = ParseOptLength();
+                    closed = length is not null;
+                    LrReduce(m);
+                    return new CharacterTypeNameSyntax(_tree, national, keyword, varying, length);
+                }
 
             case SyntaxKind.VarcharKeyword:
-                EatToken();
-                closed = ParseOptLength();
-                LrReduce(m);
-                return true;
-
-            case SyntaxKind.NationalKeyword:
-                EatToken();
-                if (_cur is SyntaxKind.CharacterKeyword or SyntaxKind.CharKeyword)
                 {
-                    EatToken();
+                    var type = new CharacterTypeNameSyntax(_tree, TokenHandle.None, Eat(), TokenHandle.None, ParseOptLength());
+                    closed = type.Modifiers is not null;
+                    LrReduce(m);
+                    return type;
                 }
-                else
-                {
-                    SyntaxError();
-                }
-
-                ParseOptVarying();
-                LrReduce(m);        // character
-                closed = ParseOptLength();
-                LrReduce(m);
-                return true;
 
             case SyntaxKind.TimeKeyword:
             case SyntaxKind.TimestampKeyword:
                 {
                     // ConstDatetime: only WITH and WITHOUT before TIME belong to the type (DP-12-24).
-                    EatToken();
-                    ParseOptLength();
-                    int zone = LrMark();
+                    int keyword = Eat();
+                    TypeModifiersSyntax? precision = ParseOptLength();
+                    int zoneMark = LrMark();
+                    int with = TokenHandle.None;
+                    int time = TokenHandle.None;
+                    int zone = TokenHandle.None;
                     if (_cur is ParserKinds.WithLa or ParserKinds.WithoutLa)
                     {
                         closed = true;
-                        EatToken();
-                        Expect(SyntaxKind.TimeKeyword);
-                        Expect(SyntaxKind.ZoneKeyword);
+                        with = Eat();
+                        time = Expect(SyntaxKind.TimeKeyword);
+                        zone = Expect(SyntaxKind.ZoneKeyword);
                     }
 
-                    LrReduce(zone);
+                    LrReduce(zoneMark);
                     LrReduce(m);
-                    return true;
+                    return new DateTimeTypeNameSyntax(_tree, keyword, precision, with, time, zone);
                 }
 
             default:
-                return false;
+                return null;
         }
     }
 
     /// <summary>gram.y: opt_varying. VARYING after a character or bit type is always taken (DP-12-25).</summary>
-    private void ParseOptVarying()
+    private int ParseOptVarying()
     {
         int q = LrMark();
-        TryEat(SyntaxKind.VaryingKeyword);
+        int varying = EatOptional(SyntaxKind.VaryingKeyword);
         LrReduce(q);
+        return varying;
     }
 
-    /// <summary>The optional <c>'(' Iconst ')'</c> of the character and time types. Returns whether it is there.</summary>
-    private bool ParseOptLength()
-    {
-        if (_cur != SyntaxKind.OpenParenToken)
-        {
-            return false;
-        }
-
-        EatToken();
-        Expect(SyntaxKind.IntegerLiteralToken);
-        Expect(SyntaxKind.CloseParenToken);
-        return true;
-    }
+    /// <summary>The optional <c>'(' Iconst ')'</c> of the types and functions with a length or a precision.</summary>
+    private TypeModifiersSyntax? ParseOptLength() => _cur != SyntaxKind.OpenParenToken
+        ? null
+        : new TypeModifiersSyntax(
+            _tree, Eat(), [new LiteralExpressionSyntax(_tree, Expect(SyntaxKind.IntegerLiteralToken))], [], Expect(SyntaxKind.CloseParenToken));
 
     /// <summary>The fields of an interval qualifier, as far as a check asks about them.</summary>
     private enum IntervalFields : byte
@@ -306,97 +284,68 @@ internal sealed partial class Parser
     /// Whether bison completes the qualifier without reading on: it ends in a word after which nothing of the
     /// qualifier can follow (MONTH, the second field of a range but SECOND, or a precision).
     /// </param>
-    private IntervalFields ParseOptInterval(out bool closed)
+    private IntervalQualifierSyntax? ParseOptInterval(out IntervalFields fields, out bool closed)
     {
         int q = LrMark();
-        IntervalFields fields = IntervalFields.Other;
+        fields = IntervalFields.None;
         closed = false;
-        switch (_cur)
+        IntervalQualifierSyntax? qualifier = null;
+        SyntaxKind firstKind = _cur;
+        if (firstKind is SyntaxKind.YearKeyword or SyntaxKind.MonthKeyword or SyntaxKind.DayKeyword or SyntaxKind.HourKeyword
+            or SyntaxKind.MinuteKeyword or SyntaxKind.SecondKeyword)
         {
-            case SyntaxKind.YearKeyword:
-                EatToken();
-                if (TryEat(SyntaxKind.ToKeyword))
+            TypeModifiersSyntax? precision = null;
+            int to = TokenHandle.None;
+            int last = TokenHandle.None;
+            int first;
+            fields = firstKind is SyntaxKind.HourKeyword or SyntaxKind.MinuteKeyword ? IntervalFields.HourOrMinute : IntervalFields.Other;
+            if (firstKind == SyntaxKind.SecondKeyword)
+            {
+                first = ParseIntervalSecond(out precision);
+                closed = precision is not null;
+            }
+            else
+            {
+                first = Eat();
+                closed = firstKind == SyntaxKind.MonthKeyword;
+                if (!closed && _cur == SyntaxKind.ToKeyword)
                 {
-                    Expect(SyntaxKind.MonthKeyword);
-                    closed = true;
-                }
-
-                break;
-            case SyntaxKind.MonthKeyword:
-                EatToken();
-                closed = true;
-                break;
-            case SyntaxKind.DayKeyword:
-                EatToken();
-                if (TryEat(SyntaxKind.ToKeyword))
-                {
-                    if (_cur is SyntaxKind.HourKeyword or SyntaxKind.MinuteKeyword)
+                    to = Eat();
+                    if (firstKind == SyntaxKind.YearKeyword)
                     {
-                        EatToken();
+                        last = Expect(SyntaxKind.MonthKeyword);
                         closed = true;
                     }
-                    else
+                    else if ((_cur == SyntaxKind.HourKeyword && firstKind == SyntaxKind.DayKeyword)
+                        || (_cur == SyntaxKind.MinuteKeyword && firstKind != SyntaxKind.MinuteKeyword))
                     {
-                        closed = ParseIntervalSecond();
-                    }
-                }
-
-                break;
-            case SyntaxKind.HourKeyword:
-                EatToken();
-                fields = IntervalFields.HourOrMinute;
-                if (TryEat(SyntaxKind.ToKeyword))
-                {
-                    if (_cur == SyntaxKind.MinuteKeyword)
-                    {
-                        EatToken();
+                        last = Eat();
                         closed = true;
                     }
                     else
                     {
                         fields = IntervalFields.Other;
-                        closed = ParseIntervalSecond();
+                        last = ParseIntervalSecond(out precision);
+                        closed = precision is not null;
                     }
                 }
+            }
 
-                break;
-            case SyntaxKind.MinuteKeyword:
-                EatToken();
-                fields = IntervalFields.HourOrMinute;
-                if (TryEat(SyntaxKind.ToKeyword))
-                {
-                    fields = IntervalFields.Other;
-                    closed = ParseIntervalSecond();
-                }
-
-                break;
-            case SyntaxKind.SecondKeyword:
-                closed = ParseIntervalSecond();
-                break;
-            default:
-                fields = IntervalFields.None;
-                break;
+            qualifier = new IntervalQualifierSyntax(_tree, first, to, last, precision);
         }
 
         LrReduce(q);
-        return fields;
+        return qualifier;
     }
 
-    /// <summary>gram.y: interval_second. Returns whether it has a precision.</summary>
-    private bool ParseIntervalSecond()
+    /// <summary>gram.y: interval_second. SECOND with an optional precision. Returns the handle of SECOND.</summary>
+    private int ParseIntervalSecond(out TypeModifiersSyntax? precision)
     {
         int m = LrMark();
-        if (_cur != SyntaxKind.SecondKeyword)
-        {
-            SyntaxError();
-            return false;
-        }
-
-        EatToken();
-        bool precision = _cur == SyntaxKind.OpenParenToken;
-        ParseOptLength();
+        int second = Expect(SyntaxKind.SecondKeyword);
+        precision = ParseOptLength();
         LrReduce(m);
-        return precision;
+        return second;
     }
 
     /// <summary>
@@ -404,30 +353,27 @@ internal sealed partial class Parser
     /// Sconst). A literal that begins with a type keyword; the caller has seen that the keyword and the token
     /// after it commit to one (DP-13-31).
     /// </summary>
-    private void ParseTypedLiteral(int m)
+    private TypedLiteralExpressionSyntax ParseTypedLiteral(int m)
     {
+        SimpleTypeNameSyntax type;
+        IntervalQualifierSyntax? qualifier = null;
+        int text;
         if (_cur == SyntaxKind.IntervalKeyword)
         {
-            EatToken();
-            if (_cur == SyntaxKind.OpenParenToken)
+            type = new IntervalTypeNameSyntax(_tree, Eat(), ParseOptLength(), null);
+            text = Expect(SyntaxKind.StringLiteralToken);
+            if (((IntervalTypeNameSyntax)type).Modifiers is null)
             {
-                EatToken();
-                Expect(SyntaxKind.IntegerLiteralToken);
-                Expect(SyntaxKind.CloseParenToken);
-                Expect(SyntaxKind.StringLiteralToken);
-            }
-            else
-            {
-                Expect(SyntaxKind.StringLiteralToken);
-                ParseOptInterval(out _);
+                qualifier = ParseOptInterval(out _, out _);
             }
         }
         else
         {
-            ParseKeywordTypename(m, out _);
-            Expect(SyntaxKind.StringLiteralToken);
+            type = ParseKeywordTypename(m, out _) ?? new MissingSimpleTypeNameSyntax(_tree, MissingPlaceholder());
+            text = Expect(SyntaxKind.StringLiteralToken);
         }
 
         LrReduce(m);
+        return new TypedLiteralExpressionSyntax(_tree, type, text, qualifier);
     }
 }

@@ -98,7 +98,7 @@ internal sealed partial class Parser
     {
         EatToken();
         Expect(SyntaxKind.ForKeyword);
-        ParseTypename();
+        ParseTypename(out _);
         Expect(SyntaxKind.LanguageKeyword);
         ExpectColId();
         Expect(SyntaxKind.OpenParenToken);
@@ -172,9 +172,9 @@ internal sealed partial class Parser
                 {
                     EatToken();
                     Expect(SyntaxKind.OpenParenToken);
-                    ParseTypename();
+                    ParseTypename(out _);
                     Expect(SyntaxKind.AsKeyword);
-                    ParseTypename();
+                    ParseTypename(out _);
                     Expect(SyntaxKind.CloseParenToken);
                     if (_cur == SyntaxKind.WithKeyword)
                     {

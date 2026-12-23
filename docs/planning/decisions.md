@@ -527,12 +527,35 @@ The user chose the recommended option each time. These three are user decisions 
 | What happens to the text behind a U+0000? | **"Trivia of the end token."** It hangs on the end-of-file token as `NulTailTrivia`, with the library's warning; it is no error. The tree still gives back the whole input. |
 | What value does a literal have that is too large for PostgreSQL (A-01)? | **"Always the whole value."** The best value there is, with the error on the token, like every other faulty token. To do: remove the silent cut of `Utf8Sink` beyond about 2 GB of UTF-8. |
 
+### 2026-12-23: the tree, first part
+
+The user said "Continue" after the three answers above. Choices made since then, all of them Claude's (P) and open at the
+M2 API review:
+
+- **The node catalogue** (`src/Pg.Syntax/Syntax/Nodes`, 203 kinds): one set of nodes for the grammar of M2 and M3, made
+  from the node mappings of the spec. M3's queries came along, because M2's procedures already parse them; so did the
+  PL/pgSQL modes of M8. M3 and M8 are not done by that.
+  - `TypeNameSyntax` is a node with a `SimpleTypeNameSyntax` in it, not a category (syntax-tree.md §1.9 had it as one).
+  - Every pair of parentheses is a node, around expressions, queries and joins.
+  - ORDER BY, LIMIT and the like make a `QueryWithClausesSyntax` around the query. LIMIT, OFFSET, FETCH and the locking
+    clauses are one list in the order of the text, because PostgreSQL takes them in several orders.
+  - An operator is one of two slots: a token, or `OPERATOR(...)`.
+  - `overlay(a, b)`, `json_object(a, b)` and the like without their special syntax are ordinary calls.
+- **`UnmodeledStatementSyntax`**: until a statement has nodes of its own, the tree has its tokens.
+- **`SqlParseMode`** is the name of the modes, as pl-plugins.md has it; the parser's internal enum is gone.
+- **Where the parser cannot decide** (two type modifiers that are expressions and written differently), the tree says so
+  with a warning of this library, and the text is only parsed up to there.
+- **The shape of every tree is compared with bison's parse** (`TreeShape`), in the gate and on the random walks. The plan
+  names structural traces; this uses the reductions of the grammar oracle, which equal PostgreSQL's trace.
+- **The tests**: the server GC was never on, because its property was misspelled; it is now, and the deep texts get only
+  half of the processors.
+
 ### Open after the spike
 
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
 - **Not done**: the one "not implemented" case (comparing two type modifiers that are expressions and written
   differently).
-- The milestones M3 to M8 are not done by the spike: their procedures build no tree.
+- The milestones M3 to M8 are not done by the spike.
 
 ## Working-style lessons from planning
 - Every design item carries its source (U/R/P). Never present a review's or Claude's proposal as the user's

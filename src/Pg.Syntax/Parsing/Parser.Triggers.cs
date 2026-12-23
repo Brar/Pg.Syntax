@@ -403,7 +403,7 @@ internal sealed partial class Parser
             EatToken();
             LrReduce(m);            // select_with_parens
             select.Parenthesized = true;
-            ContinueSelect(m, m, select, -1);
+            ContinueSelect(m, m, select, null, -1);
             LeaveRecursion();
             return;
         }
@@ -459,8 +459,8 @@ internal sealed partial class Parser
             case SyntaxKind.WithKeyword:
             case ParserKinds.WithLa:
                 {
-                    int with = _pos;
-                    ParseWithClause();
+                    int withToken = _pos;
+                    WithClauseSyntax with = ParseWithClause();
                     if (_cur is SyntaxKind.InsertKeyword or SyntaxKind.UpdateKeyword or SyntaxKind.DeleteKeyword)
                     {
                         ParseDataModification(m);
@@ -476,7 +476,7 @@ internal sealed partial class Parser
                     isSelect = true;
                     int clause = LrMark();
                     SelectInfo operand = ParseSelectOperand();
-                    return ContinueSelect(m, clause, operand, with);
+                    return ContinueSelect(m, clause, operand, with, withToken);
                 }
 
             case SyntaxKind.SelectKeyword:

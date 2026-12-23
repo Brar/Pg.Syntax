@@ -84,6 +84,22 @@ public sealed class DepthSuite(Grammar grammar)
     /// <summary>The input that nests the cycle <paramref name="depth"/> times, or null if it has no text.</summary>
     public GeneratedInput? Build(DepthCycle cycle, int depth)
     {
+        if (Compose(cycle, depth) is not Sentence sentence)
+        {
+            return null;
+        }
+
+        LalrResult prediction = _simulator.Parse([.. sentence.Tokens], _realizer.ModeToken(sentence.Mode));
+        string origin = string.Create(CultureInfo.InvariantCulture, $"depth {depth} of rule {cycle.Rule.Index} slot {cycle.Slot}: {cycle.PrefixText} … {cycle.SuffixText}");
+        return new GeneratedInput(origin, sentence, _realizer.Realize(sentence.Tokens), prediction);
+    }
+
+    /// <summary>The text of that input and its parse mode, without the grammar oracle's prediction for it.</summary>
+    public (string Text, int Mode)? BuildText(DepthCycle cycle, int depth) =>
+        Compose(cycle, depth) is Sentence sentence ? (_realizer.Realize(sentence.Tokens), sentence.Mode) : null;
+
+    private Sentence? Compose(DepthCycle cycle, int depth)
+    {
         (List<GrammarSymbol> contextPrefix, List<GrammarSymbol> contextSuffix) = _yields.Contexts(cycle.Rule.Lhs, levels: 0).First();
         var form = new List<GrammarSymbol>(contextPrefix);
         for (int i = 0; i < depth; i++)
@@ -104,15 +120,7 @@ public sealed class DepthSuite(Grammar grammar)
         }
 
         Sentence written = _realizer.ToSentence(terminals);
-        if (!_realizer.CanRealize(written.Tokens))
-        {
-            return null;
-        }
-
-        var sentence = new Sentence(written.Mode, _filter.Refilter(written.Tokens));
-        LalrResult prediction = _simulator.Parse([.. sentence.Tokens], _realizer.ModeToken(sentence.Mode));
-        string origin = string.Create(CultureInfo.InvariantCulture, $"depth {depth} of rule {cycle.Rule.Index} slot {cycle.Slot}: {cycle.PrefixText} … {cycle.SuffixText}");
-        return new GeneratedInput(origin, sentence, _realizer.Realize(sentence.Tokens), prediction);
+        return _realizer.CanRealize(written.Tokens) ? new Sentence(written.Mode, _filter.Refilter(written.Tokens)) : null;
     }
 
     /// <summary>Finds the deepest accepted nesting of a cycle, or null if the cycle cannot be nested at all.</summary>

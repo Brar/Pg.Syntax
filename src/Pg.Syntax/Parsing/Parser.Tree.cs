@@ -57,6 +57,44 @@ internal sealed partial class Parser
         return TokenHandle.FromRaw(EatToken());
     }
 
+    /// <summary>Shifts the current token as a name: also a keyword is an identifier there. Returns its handle.</summary>
+    private int EatName()
+    {
+        _tokens[_pos].Flags |= TokenFlags.AsName;
+        return Eat();
+    }
+
+    /// <summary>Shifts the current token if it is of the kind. Returns its handle, or that of no token.</summary>
+    private int EatOptional(SyntaxKind kind) => _cur == kind ? Eat() : TokenHandle.None;
+
+    /// <summary>Shifts the current token if it is of one of the kinds; otherwise reports a syntax error at it.</summary>
+    private int ExpectOneOf(params ReadOnlySpan<SyntaxKind> kinds)
+    {
+        if (kinds.Contains(_cur))
+        {
+            return Eat();
+        }
+
+        SyntaxError();
+        return Missing(kinds[0]);
+    }
+
+    /// <summary>
+    /// After an error that an action raised: takes back the tokens from the given one on, which no node can have. They
+    /// become trivia like the rest of the text.
+    /// </summary>
+    private void GiveBack(int first)
+    {
+        Debug.Assert(_stopped, "Only a parse that has stopped can give tokens back.");
+        _pos = first;
+        _limit = first;
+        _last = first - 1;
+        while ((_tokens[_last].Flags & TokenFlags.UescapeClause) != 0)
+        {
+            _last--;
+        }
+    }
+
     /// <summary>The handle of a token that the grammar requires here and that is not there.</summary>
     private int Missing(SyntaxKind kind) => _tree.AddMissing(kind, _pos);
 
@@ -72,7 +110,28 @@ internal sealed partial class Parser
         }
     }
 
+    // ---- Missing nodes ----
+
+    private int MissingPlaceholder() => Missing(SyntaxKind.IdentifierToken);
+
+    private MissingExpressionSyntax MissingExpression() => new(_tree, MissingPlaceholder());
+
+    private MissingQuerySyntax MissingQuery() => new(_tree, MissingPlaceholder());
+
+    private ParenthesizedQuerySyntax MissingSubquery()
+    {
+        int open = Missing(SyntaxKind.OpenParenToken);
+        return new ParenthesizedQuerySyntax(_tree, open, MissingQuery(), Missing(SyntaxKind.CloseParenToken));
+    }
+
+    private RowExpressionSyntax MissingRow() =>
+        new(_tree, TokenHandle.None, Missing(SyntaxKind.OpenParenToken), [], [], Missing(SyntaxKind.CloseParenToken));
+
     // ---- Lists ----
+
+    /// <summary>The nodes of a list and the tokens between them.</summary>
+    private readonly record struct Separated<T>(T[] Nodes, int[] Separators)
+        where T : SyntaxNode;
 
     /// <summary>Where a list begins among the elements and separators collected so far.</summary>
     private readonly record struct NodeListMark(int Nodes, int Separators);
@@ -123,12 +182,14 @@ internal sealed partial class Parser
     }
 
     /// <summary>Ends the list: returns its elements and its separators.</summary>
-    private T[] TakeNodes<T>(NodeListMark list, out int[] separators)
+    private Separated<T> TakeSeparated<T>(NodeListMark list)
         where T : SyntaxNode
     {
-        separators = _separatorCount == list.Separators ? [] : _separators[list.Separators.._separatorCount];
+        int[] separators = _separatorCount == list.Separators ? [] : _separators[list.Separators.._separatorCount];
         _separatorCount = list.Separators;
-        return TakeNodes<T>(list);
+        T[] nodes = TakeNodes<T>(list);
+        Debug.Assert(separators.Length == Math.Max(0, nodes.Length - 1), "SQL has no trailing separators.");
+        return new Separated<T>(nodes, separators);
     }
 
     // ---- Statements without nodes of their own ----
@@ -154,6 +215,10 @@ internal sealed partial class Parser
         return new UnmodeledStatementSyntax(_tree, new TokenRange(TokenHandle.FromRaw(first), TokenHandle.FromRaw(_last)));
     }
 
+    /// <summary>The same where a statement is required: an error can come before its first token.</summary>
+    private StatementSyntax UnmodeledOrMissing(int first, int missing) =>
+        _pos > first ? Unmodeled(first, missing) : new MissingStatementSyntax(_tree, MissingPlaceholder());
+
     /// <summary>After the parse: the words in the unmodeled statements are what the lexer calls them.</summary>
     private void ForgetNames()
     {
@@ -175,12 +240,7 @@ internal sealed partial class Parser
     private ImmutableArray<Diagnostic> CreateDiagnostics()
     {
         ParseOutcome outcome = Outcome();
-        if (outcome.Unsupported is not null)
-        {
-            throw new InvalidOperationException("The parser does not implement " + outcome.Unsupported + ".");
-        }
-
-        if (outcome.FirstError is null && outcome.Notices is null or [] && _lexed.Diagnostics.Length == 0)
+        if (outcome.FirstError is null && outcome.Unsupported is null && outcome.Notices is null or [] && _lexed.Diagnostics.Length == 0)
         {
             return [];
         }
@@ -194,6 +254,21 @@ internal sealed partial class Parser
         if (outcome.FirstError is RenderedDiagnostic error)
         {
             diagnostics.Add(CreateDiagnostic(error, isPostgres: true));
+        }
+
+        if (outcome.Unsupported is not null)
+        {
+            // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
+            diagnostics.Add(new Diagnostic
+            {
+                Id = "NotImplemented",
+                Severity = DiagnosticSeverity.Warning,
+                Layer = DiagnosticLayer.RawParser,
+                Component = "raw_parser",
+                Message = "the text is only parsed up to here: this library does not implement " + outcome.Unsupported,
+                Location = new SourceLocation(_tree, SpanAt(_tokens[_limit].Start)),
+                IsPostgresCompatible = false,
+            });
         }
 
         foreach (LexDiagnostic diagnostic in _lexed.Diagnostics)

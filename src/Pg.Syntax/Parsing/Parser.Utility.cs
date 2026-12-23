@@ -306,7 +306,8 @@ internal sealed partial class Parser
                 {
                     Expect(SyntaxKind.StringLiteralToken);
                     int fields = _pos;
-                    if (ParseOptInterval(out bool closed) == IntervalFields.Other)
+                    ParseOptInterval(out IntervalFields zone, out bool closed);
+                    if (zone == IntervalFields.Other)
                     {
                         Check(ParseErrorCode.TimeZoneInterval, closed ? Trigger.LastShifted : Trigger.Lookahead, fields);
                     }
@@ -509,12 +510,12 @@ internal sealed partial class Parser
         {
             EatToken();
             int list = LrMark();
-            ParseTypename();
+            ParseTypename(out _);
             LrReduce(list);
             while (_cur == SyntaxKind.CommaToken)
             {
                 EatToken();
-                ParseTypename();
+                ParseTypename(out _);
                 LrReduce(list);
             }
 

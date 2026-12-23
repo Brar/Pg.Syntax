@@ -331,7 +331,7 @@ public readonly struct SeparatedSyntaxList<T> : IReadOnlyList<T> where T : Synta
     public ReadOnlySpan<T> AsSpan(); public SyntaxNodeOrTokenList GetWithSeparators(); }
 
 public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
-{   private readonly SyntaxNode? _parent; private readonly int[] _handles; }
+{   private readonly SyntaxNode? _parent; private readonly TokenRange _tokens; }   // the first and the last handle
 ```
 
 - SQL never allows a trailing separator. Recovery inserts a missing element instead, so `separators == n − 1` always holds.
@@ -1992,6 +1992,40 @@ JSON_TABLE and the other statements. What it found:
   reduces only expression rules and stops in an expression state, so it counted for M2, though no parser reaches
   that state without CREATE TABLE. The user decided on 2026-12-22 that every rule bison had begun anywhere on its
   stack counts; `gates.tsv` is computed that way since 2026-12-23 (`RulesInProgress`; oracle.md §7.2).
+
+### M2 tree findings (from 2026-12-23)
+
+The parser builds the tree: `SyntaxTree.Parse` gives nodes for every expression, type and query, that is for the
+grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is written out in
+`tests/Pg.Syntax.Tests/Syntax/tree-examples.txt`.
+
+- **What is there, and what is not yet.** A statement of a later milestone is an `UnmodeledStatementSyntax`, which has
+  only its tokens; that node goes away with M8. After the first error the parser sees the end of the input: what the
+  grammar requires is missing (missing tokens, `Missing…` nodes), and the rest of the text is `SkippedTokensTrivia` of
+  the end token. Recovery (§4.3) is not implemented. Of the API of §1.4 to §1.6 these are missing: `TokenValue`,
+  diagnostics by node, `IsEquivalentTo`, `FindNode`, `Traverse` and structured trivia.
+- **The procedures did not change their decisions.** They return their nodes now, and the calls that count bison's stack
+  stand where they stood, so the gate and the walks prove the same as before.
+  - Lists grow on one stack of nodes and one of separators in the parser, and are copied to an exact array when they
+    end. Nested lists use the same stacks.
+  - `EatName` marks a word as a name when it is shifted (`AsName`). Where a keyword turns out to be a function's name only
+    later (`overlay(a, b)`), it is marked then.
+  - `f(1) 'x'` is parsed as a call until the string shows that `f(1)` is a type. The arguments then move into the type's
+    modifiers (`Detach`), the only place where a node changes its parent.
+  - An action's error can leave a shifted token that no node can have (`f(a => 1) 'x'`). It is given back and skipped.
+- **The shape is compared with bison's parse** (`TreeShape`, `tree-shape.txt`). Every reduction of a nonterminal that has
+  a node covers the same tokens as that node, and every node covers what bison reduced to a nonterminal it stands for. So
+  precedence, associativity and what belongs to what are bison's. It holds on all 180,544 records of the corpus and on
+  every random walk; for a rejected text, for what bison had reduced before the error. The first complete run
+  found nothing wrong in an accepted text.
+- **The node catalogue departs from §1.9 in one place.** `TypeNameSyntax` is a node (SETOF, the type, the array
+  bounds), and the closed category is `SimpleTypeNameSyntax` below it, as in gram.y (Typename, SimpleTypename).
+- **A list of tokens is a range** (§1.7): the handles of its first and last token. The tokens of an unmodeled statement cost
+  nothing then. The first version copied them, which was quadratic for statements nested in each other.
+- **Cost** (`ParserBenchmarks`, the natural corpus, this machine): lexing with parsing runs at 83 MB/s with the tree,
+  146 without; 110 allocated bytes per token, 20 of them the lexer's. The estimates were at least 60 MB/s and about 90
+  bytes (§6.1, §6.3). Nothing is tuned yet. The statements are short (17 tokens on average), so what a parse
+  allocates once counts for much.
 
 ---
 

@@ -352,7 +352,7 @@ internal sealed partial class Parser
         }
         else
         {
-            ParseTypename();
+            ParseTypename(out _);
             int q = LrMark();
             if (_cur == SyntaxKind.StorageKeyword)
             {
@@ -1471,7 +1471,7 @@ internal sealed partial class Parser
         {
             case SyntaxKind.AsKeyword:
                 EatToken();
-                closed = ParseSimpleTypename();
+                ParseSimpleTypename(out closed);
                 break;
 
             case SyntaxKind.CacheKeyword:

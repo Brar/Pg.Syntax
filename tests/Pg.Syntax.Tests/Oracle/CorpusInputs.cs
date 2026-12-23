@@ -8,7 +8,7 @@ namespace Pg.Syntax.Tests.Oracle;
 internal sealed record CorpusInputFile(PgoFile File, string[] Texts);
 
 /// <summary>Some neighbouring records of a file: a turn of work for one thread.</summary>
-internal readonly record struct CorpusBatch(string Path, CorpusInputFile Input, int Start, int End, long Characters);
+internal readonly record struct CorpusBatch(string Path, CorpusInputFile Input, int Start, int End, int Longest);
 
 /// <summary>The whole corpus with its texts, also those that are only named by a generator. Loaded once.</summary>
 internal static class CorpusInputs
@@ -23,9 +23,38 @@ internal static class CorpusInputs
 
     public static IReadOnlyDictionary<string, CorpusInputFile> Files => s_files.Value;
 
-    /// <summary>All records in batches, the long ones first, so that none is left for the end of a parallel run.</summary>
-    public static CorpusBatch[] Batches() =>
-        [.. Files.SelectMany(static file => Split(file.Key, file.Value)).OrderByDescending(static batch => batch.Characters)];
+    /// <summary>The length from which on a text may be nested so deep that its parse needs a large stack.</summary>
+    private const int DeepLength = 10_000;
+
+    /// <summary>Does something for each record of the corpus, on all processors.</summary>
+    /// <param name="rent">What a thread needs for itself.</param>
+    /// <param name="body">Is called with the file's path, the file, the index of the record and what the thread has.</param>
+    /// <param name="giveBack">Is called when a thread has no more use for it.</param>
+    public static void ForEach<TLocal>(Func<TLocal> rent, Action<string, CorpusInputFile, int, TLocal> body, Action<TLocal> giveBack)
+    {
+        // The long batches first, so that none is left for the end.
+        CorpusBatch[] batches = [.. Files.SelectMany(static file => Split(file.Key, file.Value)).OrderByDescending(static batch => batch.Longest)];
+        int deep = batches.TakeWhile(static batch => batch.Longest >= DeepLength).Count();
+
+        // Every garbage collection reads the stacks of all threads, so the deep texts get only half of the processors.
+        int half = Math.Max(1, Environment.ProcessorCount / 2);
+        Parallel.Invoke(() => Run(batches.Take(deep), half), () => Run(batches.Skip(deep), half));
+
+        void Run(IEnumerable<CorpusBatch> work, int threads) => Parallel.ForEach(
+            Partitioner.Create(work, EnumerablePartitionerOptions.NoBuffering),
+            new ParallelOptions { MaxDegreeOfParallelism = threads },
+            rent,
+            (batch, _, local) =>
+            {
+                for (int i = batch.Start; i < batch.End; i++)
+                {
+                    body(batch.Path, batch.Input, i, local);
+                }
+
+                return local;
+            },
+            giveBack);
+    }
 
     private static ConcurrentDictionary<string, CorpusInputFile> Load()
     {
@@ -52,14 +81,21 @@ internal static class CorpusInputs
     private static IEnumerable<CorpusBatch> Split(string path, CorpusInputFile file)
     {
         int start = 0;
+        int longest = 0;
         long characters = 0;
         for (int i = 0; i < file.Texts.Length; i++)
         {
-            characters += file.Texts[i].Length;
-            if (i + 1 - start == BatchSize || characters >= BatchCharacters || i + 1 == file.Texts.Length)
+            int length = file.Texts[i].Length;
+            longest = Math.Max(longest, length);
+            characters += length;
+            bool isLast = i + 1 == file.Texts.Length;
+
+            // A deep text is a batch of its own.
+            if (isLast || i + 1 - start == BatchSize || characters >= BatchCharacters || length >= DeepLength || file.Texts[i + 1].Length >= DeepLength)
             {
-                yield return new CorpusBatch(path, file, start, i + 1, characters);
+                yield return new CorpusBatch(path, file, start, i + 1, longest);
                 start = i + 1;
+                longest = 0;
                 characters = 0;
             }
         }

@@ -233,7 +233,7 @@ internal sealed partial class Parser
                     {
                         Expect(SyntaxKind.ForKeyword);
                         Expect(SyntaxKind.TypeKeyword);
-                        ParseTypename();
+                        ParseTypename(out _);
                         LrReduce(list);
                         if (_cur != SyntaxKind.CommaToken)
                         {

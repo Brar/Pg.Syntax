@@ -128,12 +128,12 @@ internal sealed partial class Parser
                     EatToken();
                     ParseOptIfExists();
                     int list = LrMark();
-                    ParseTypename();
+                    ParseTypename(out _);
                     LrReduce(list);
                     while (_cur == SyntaxKind.CommaToken)
                     {
                         EatToken();
-                        ParseTypename();
+                        ParseTypename(out _);
                         LrReduce(list);
                     }
 

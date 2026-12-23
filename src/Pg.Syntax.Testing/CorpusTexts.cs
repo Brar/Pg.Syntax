@@ -97,7 +97,7 @@ public static class LexerProbe
         LexedText.Lex(text, default(SqlKeywords), BackslashQuoteMode.SafeEncoding, filter: false).Tokens.Length;
 }
 
-/// <summary>What the parser of the M2 spike says about a text.</summary>
+/// <summary>What the parser says about a text.</summary>
 public enum ParserProbeOutcome
 {
     /// <summary>PostgreSQL accepts the text.</summary>

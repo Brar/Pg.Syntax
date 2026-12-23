@@ -95,7 +95,8 @@ internal sealed partial class Parser
         SyntaxKind after = setof ? PeekSecond() : Peek();
         if (!ParserKinds.IsTypeFunctionName(name) || after != SyntaxKind.DotToken)
         {
-            return ParseTypename();
+            ParseTypename(out bool isClosed);
+            return isClosed;
         }
 
         if (setof)
@@ -125,7 +126,7 @@ internal sealed partial class Parser
         // A qualified type name after all: GenericType, then the rest of a Typename.
         ParseOptTypeModifiers();
         LrReduce(simple);
-        bool closed = ParseArraySuffix();
+        bool closed = ParseArraySuffix().Closed;
         LrReduce(m);
         return closed;
     }
@@ -156,32 +157,34 @@ internal sealed partial class Parser
     /// gram.y: func_name, where a function must be named: one name that may be a function's, or a qualified name.
     /// A column-name keyword alone is neither.
     /// </summary>
-    private void ParseFuncName()
+    private QualifiedNameSyntax ParseFuncName()
     {
         int m = LrMark();
+        int name;
+        IndirectionSyntax[] indirection = [];
         if (ParserKinds.IsColId(_cur) && Peek() is SyntaxKind.DotToken or SyntaxKind.OpenBracketToken)
         {
-            if (!ParseDottedName().OnlyNames)
+            DottedName dotted = ParseDottedName();
+            name = dotted.Name;
+            indirection = dotted.Indirection;
+            if (!dotted.OnlyNames)
             {
                 CheckNear(ParseErrorCode.SyntaxError, Trigger.Lookahead);      // check_func_name
             }
         }
         else if (ParserKinds.IsTypeFunctionName(_cur))
         {
-            EatToken();
-        }
-        else if (ParserKinds.IsColId(_cur))
-        {
-            // A column-name keyword alone is no function name: what follows it cannot be right.
-            EatToken();
-            SyntaxError();
+            name = EatName();
         }
         else
         {
+            // A column-name keyword alone is no function name: what follows it cannot be right.
+            name = ParserKinds.IsColId(_cur) ? EatName() : MissingPlaceholder();
             SyntaxError();
         }
 
         LrReduce(m);
+        return new QualifiedNameSyntax(_tree, name, indirection);
     }
 
     /// <summary>
@@ -360,12 +363,12 @@ internal sealed partial class Parser
         {
             EatToken();
             Expect(SyntaxKind.CommaToken);
-            ParseTypename();
+            ParseTypename(out _);
             Expect(SyntaxKind.CloseParenToken);
         }
         else
         {
-            ParseTypename();
+            ParseTypename(out _);
             if (_cur == SyntaxKind.CloseParenToken)
             {
                 Check(ParseErrorCode.OperatorMissingArgument, Trigger.LastShifted, EatToken());
@@ -379,7 +382,7 @@ internal sealed partial class Parser
                 }
                 else
                 {
-                    ParseTypename();
+                    ParseTypename(out _);
                 }
 
                 Expect(SyntaxKind.CloseParenToken);
@@ -424,15 +427,15 @@ internal sealed partial class Parser
                     if (kind == SyntaxKind.CastKeyword)
                     {
                         Expect(SyntaxKind.OpenParenToken);
-                        ParseTypename();
+                        ParseTypename(out _);
                         Expect(SyntaxKind.AsKeyword);
-                        ParseTypename();
+                        ParseTypename(out _);
                         Expect(SyntaxKind.CloseParenToken);
                     }
                     else
                     {
                         Expect(SyntaxKind.ForKeyword);
-                        ParseTypename();
+                        ParseTypename(out _);
                         Expect(SyntaxKind.LanguageKeyword);
                         ExpectColId();
                     }

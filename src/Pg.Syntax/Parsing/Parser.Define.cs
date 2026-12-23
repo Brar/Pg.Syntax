@@ -171,7 +171,8 @@ internal sealed partial class Parser
                     // CreateDomainStmt: CREATE DOMAIN any_name opt_as Typename ColQualList
                     ParseAnyName();
                     ParseOptKeyword(SyntaxKind.AsKeyword);
-                    int secondCollate = ParseColQualList(ParseTypename() ? Trigger.LastShifted : Trigger.Lookahead);
+                    ParseTypename(out bool typeClosed);
+                    int secondCollate = ParseColQualList(typeClosed ? Trigger.LastShifted : Trigger.Lookahead);
                     if (secondCollate >= 0)
                     {
                         Check(ParseErrorCode.MultipleCollate, Trigger.Lookahead, secondCollate);
@@ -362,7 +363,7 @@ internal sealed partial class Parser
 
                     LrReduce(data);         // opt_set_data, also when empty
                     Expect(SyntaxKind.TypeKeyword);
-                    ParseTypename();
+                    ParseTypename(out _);
                     int collate = LrMark();
                     if (_cur == SyntaxKind.CollateKeyword)
                     {
@@ -565,7 +566,7 @@ internal sealed partial class Parser
         ParseOptKeyword(SyntaxKind.DefaultKeyword);
         Expect(SyntaxKind.ForKeyword);
         Expect(SyntaxKind.TypeKeyword);
-        ParseTypename();
+        ParseTypename(out _);
         Expect(SyntaxKind.UsingKeyword);
         ExpectColId();
         int opfamily = LrMark();
@@ -634,7 +635,7 @@ internal sealed partial class Parser
 
                 case SyntaxKind.StorageKeyword:
                     EatToken();
-                    ParseTypename();
+                    ParseTypename(out _);
                     break;
 
                 default:
@@ -657,12 +658,12 @@ internal sealed partial class Parser
     private void ParseTypeList()
     {
         int list = LrMark();
-        ParseTypename();
+        ParseTypename(out _);
         LrReduce(list);
         while (_cur == SyntaxKind.CommaToken)
         {
             EatToken();
-            ParseTypename();
+            ParseTypename(out _);
             LrReduce(list);
         }
     }

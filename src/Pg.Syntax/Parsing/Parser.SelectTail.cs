@@ -29,17 +29,18 @@ internal sealed partial class Parser
         public static LimitInfo None => new() { OffsetToken = -1, CountToken = -1, WithTiesToken = -1 };
     }
 
-    /// <summary>
-    /// gram.y: sort_clause, sortby_list, sortby, opt_asc_desc, opt_nulls_order, qual_all_Op. Returns the location of
-    /// the list as PostgreSQL's exprLocation gives it: that of the first key that has one (DP-11-08).
-    /// </summary>
-    private int ParseSortClause()
+    /// <summary>gram.y: sort_clause, sortby_list, sortby, opt_asc_desc, opt_nulls_order, qual_all_Op.</summary>
+    /// <param name="location">
+    /// The location of the list as PostgreSQL's exprLocation gives it: that of the first key that has one (DP-11-08).
+    /// </param>
+    private OrderByClauseSyntax ParseSortClause(out int location)
     {
         int m = LrMark();
-        EatToken();
-        Expect(SyntaxKind.ByKeyword);
+        int order = Eat();
+        int by = Expect(SyntaxKind.ByKeyword);
         int list = LrMark();
-        int location = -1;
+        NodeListMark nodes = BeginNodes();
+        location = -1;
         while (true)
         {
             int item = LrMark();
@@ -49,62 +50,66 @@ internal sealed partial class Parser
                 location = key.Location;
             }
 
-            if (_cur == SyntaxKind.UsingKeyword)
+            int direction = TokenHandle.None;
+            int usingKeyword = EatOptional(SyntaxKind.UsingKeyword);
+            int token = TokenHandle.None;
+            QualifiedOperatorSyntax? qualified = null;
+            if (usingKeyword != TokenHandle.None)
             {
                 // USING qual_all_Op: an operator, or OPERATOR '(' any_operator ')'.
-                EatToken();
                 if (_cur == SyntaxKind.OperatorKeyword)
                 {
-                    ParseOperatorSyntax();
+                    qualified = ParseOperatorSyntax();
                 }
                 else if (IsOperator(_cur))
                 {
-                    EatToken();
+                    token = Eat();
                 }
                 else
                 {
                     SyntaxError();
+                    token = Missing(SyntaxKind.OperatorToken);
                 }
             }
             else
             {
-                int direction = LrMark();
-                if (_cur is SyntaxKind.AscKeyword or SyntaxKind.DescKeyword)
-                {
-                    EatToken();
-                }
-
-                LrReduce(direction);    // opt_asc_desc, also when empty
+                int q = LrMark();
+                direction = _cur is SyntaxKind.AscKeyword or SyntaxKind.DescKeyword ? Eat() : TokenHandle.None;
+                LrReduce(q);        // opt_asc_desc, also when empty
             }
 
             // Only NULLS before FIRST or LAST is the nulls order.
-            int nulls = LrMark();
-            if (_cur == ParserKinds.NullsLa)
-            {
-                EatToken();
-                if (_cur is SyntaxKind.FirstKeyword or SyntaxKind.LastKeyword)
-                {
-                    EatToken();
-                }
-                else
-                {
-                    SyntaxError();
-                }
-            }
-
-            LrReduce(nulls);
+            int nullsMark = LrMark();
+            NullsOrderingSyntax? nulls = _cur == ParserKinds.NullsLa
+                ? new NullsOrderingSyntax(_tree, Eat(), ExpectOneOf(SyntaxKind.FirstKeyword, SyntaxKind.LastKeyword))
+                : null;
+            LrReduce(nullsMark);
             LrReduce(item);
             LrReduce(list);
+            Add(new SortItemSyntax(_tree, key.Node, direction, usingKeyword, token, qualified, nulls));
             if (_cur != SyntaxKind.CommaToken)
             {
                 break;
             }
 
-            EatToken();
+            AddSeparator(Eat());
         }
 
         LrReduce(m);
-        return location;
+        Separated<SortItemSyntax> items = TakeSeparated<SortItemSyntax>(nodes);
+        return new OrderByClauseSyntax(_tree, order, by, items.Nodes, items.Separators);
+    }
+
+    /// <summary>gram.y: sort_clause, where one is required.</summary>
+    private OrderByClauseSyntax ExpectSortClause()
+    {
+        if (_cur == SyntaxKind.OrderKeyword)
+        {
+            return ParseSortClause(out _);
+        }
+
+        SyntaxError();
+        return new OrderByClauseSyntax(_tree, Missing(SyntaxKind.OrderKeyword), Missing(SyntaxKind.ByKeyword), [], []);
     }
 
     /// <summary>gram.y: all_Op, MathOp. A token that is an operator by itself.</summary>
@@ -113,25 +118,34 @@ internal sealed partial class Parser
         or SyntaxKind.GreaterThanToken or SyntaxKind.EqualsToken or SyntaxKind.LessEqualsToken or SyntaxKind.GreaterEqualsToken
         or SyntaxKind.NotEqualsToken;
 
-    /// <summary>gram.y: select_limit. A limit and an offset, in either order, each at most once.</summary>
+    /// <summary>
+    /// gram.y: select_limit. A limit and an offset, in either order, each at most once. Adds their nodes to the list
+    /// begun last.
+    /// </summary>
     private LimitInfo ParseSelectLimit()
     {
         int m = LrMark();
         LimitInfo limit = LimitInfo.None;
         if (_cur == SyntaxKind.OffsetKeyword)
         {
-            limit.OffsetToken = ParseOffsetClause(out _);
+            limit.OffsetToken = _pos;
+            Add(ParseOffsetClause());
             if (_cur is SyntaxKind.LimitKeyword or SyntaxKind.FetchKeyword)
             {
-                limit.Closed = ParseLimitClause(ref limit);
+                QueryTailClauseSyntax count = ParseLimitClause(ref limit);
+                Add(count);
+                limit.Closed = count is FetchClauseSyntax;
             }
         }
         else
         {
-            ParseLimitClause(ref limit);
+            Add(ParseLimitClause(ref limit));
             if (_cur == SyntaxKind.OffsetKeyword)
             {
-                limit.OffsetToken = ParseOffsetClause(out limit.Closed);
+                limit.OffsetToken = _pos;
+                OffsetClauseSyntax offset = ParseOffsetClause();
+                Add(offset);
+                limit.Closed = offset.RowKeyword is not null;
             }
         }
 
@@ -141,131 +155,95 @@ internal sealed partial class Parser
 
     /// <summary>
     /// gram.y: limit_clause, select_limit_value, select_offset_value, select_fetch_first_value, I_or_F_const,
-    /// first_or_next, row_or_rows (DP-11-09, DP-11-10, CHK-11-08). Returns whether the clause ends in a keyword, so
-    /// that bison completes it without reading on: the FETCH form.
+    /// first_or_next, row_or_rows (DP-11-09, DP-11-10, CHK-11-08). The FETCH form ends in a keyword, so that bison
+    /// completes it without reading on.
     /// </summary>
-    private bool ParseLimitClause(ref LimitInfo limit)
+    private QueryTailClauseSyntax ParseLimitClause(ref LimitInfo limit)
     {
         int m = LrMark();
         limit.CountToken = _pos;
         if (_cur == SyntaxKind.LimitKeyword)
         {
-            int keyword = EatToken();
-            if (_cur == SyntaxKind.AllKeyword)
-            {
-                EatToken();
-            }
-            else
-            {
-                ParseExpr(0, ExprFlags.None);
-            }
-
-            if (_cur == SyntaxKind.CommaToken)
+            int keyword = Eat();
+            int all = EatOptional(SyntaxKind.AllKeyword);
+            ExpressionSyntax? value = all == TokenHandle.None ? ParseAExpr() : null;
+            int comma = EatOptional(SyntaxKind.CommaToken);
+            ExpressionSyntax? second = null;
+            if (comma != TokenHandle.None)
             {
                 // LIMIT #,# is parsed and then refused, once the second value is complete.
-                EatToken();
-                ParseExpr(0, ExprFlags.None);
-                Check(ParseErrorCode.LimitCommaSyntax, Trigger.Lookahead, keyword);
+                second = ParseAExpr();
+                Check(ParseErrorCode.LimitCommaSyntax, Trigger.Lookahead, TokenHandle.RawIndex(keyword));
             }
 
             LrReduce(m);
-            return false;
+            return new LimitClauseSyntax(_tree, keyword, all, value, comma, second);
         }
 
         // FETCH first_or_next [select_fetch_first_value] row_or_rows ONLY | WITH TIES
-        EatToken();
-        if (_cur is SyntaxKind.FirstKeyword or SyntaxKind.NextKeyword)
-        {
-            EatToken();
-        }
-        else
-        {
-            SyntaxError();
-        }
+        int fetch = Eat();
+        int first = ExpectOneOf(SyntaxKind.FirstKeyword, SyntaxKind.NextKeyword);
+        ExpressionSyntax? count = null;
 
         // ROW and ROWS are the noise word only before ONLY or WITH; otherwise they begin the count, as columns.
         if (!(_cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword && Peek() is SyntaxKind.OnlyKeyword or SyntaxKind.WithKeyword))
         {
             if (_cur is SyntaxKind.PlusToken or SyntaxKind.MinusToken)
             {
-                int value = LrMark();
-                EatToken();
-                if (_cur is SyntaxKind.IntegerLiteralToken or SyntaxKind.NumericLiteralToken)
-                {
-                    EatToken();
-                }
-                else
-                {
-                    SyntaxError();
-                }
-
-                LrReduce(value);
+                int mark = LrMark();
+                count = new PrefixUnaryExpressionSyntax(
+                    _tree, Eat(), null, new LiteralExpressionSyntax(_tree, ExpectOneOf(SyntaxKind.IntegerLiteralToken, SyntaxKind.NumericLiteralToken)));
+                LrReduce(mark);
             }
             else
             {
-                ParsePrimaryOnly();
+                count = ParsePrimaryOnly();
             }
         }
 
-        if (_cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword)
+        int row = ExpectOneOf(SyntaxKind.RowKeyword, SyntaxKind.RowsKeyword);
+        int only = TokenHandle.None;
+        int with = TokenHandle.None;
+        int ties = TokenHandle.None;
+        if (_cur == SyntaxKind.WithKeyword)
         {
-            EatToken();
+            limit.WithTiesToken = _pos;
+            with = Eat();
+            ties = Expect(SyntaxKind.TiesKeyword);
         }
         else
         {
-            SyntaxError();
-        }
-
-        if (_cur == SyntaxKind.OnlyKeyword)
-        {
-            EatToken();
-        }
-        else if (_cur == SyntaxKind.WithKeyword)
-        {
-            limit.WithTiesToken = EatToken();
-            Expect(SyntaxKind.TiesKeyword);
-        }
-        else
-        {
-            SyntaxError();
+            only = Expect(SyntaxKind.OnlyKeyword);
         }
 
         LrReduce(m);
-        return true;
+        return new FetchClauseSyntax(_tree, fetch, first, count, row, only, with, ties);
     }
 
     /// <summary>
     /// gram.y: offset_clause. <c>OFFSET a_expr</c>, or <c>OFFSET value ROW|ROWS</c> where the value is a c_expr or
-    /// a signed number and nothing more (DP-11-11). Returns the OFFSET token.
+    /// a signed number and nothing more (DP-11-11). With ROW or ROWS bison completes it without reading on.
     /// </summary>
-    /// <param name="closed">Whether the clause ends in ROW or ROWS, so that bison completes it without reading on.</param>
-    private int ParseOffsetClause(out bool closed)
+    private OffsetClauseSyntax ParseOffsetClause()
     {
         int m = LrMark();
-        int keyword = EatToken();
+        int keyword = Eat();
         Operand value = ParseExpr(0, ExprFlags.None);
-        closed = _cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword && value.Kind != OperandKind.Other;
-        if (closed)
-        {
-            EatToken();
-        }
-
+        int row = _cur is SyntaxKind.RowKeyword or SyntaxKind.RowsKeyword && value.Kind != OperandKind.Other ? Eat() : TokenHandle.None;
         LrReduce(m);
-        return keyword;
+        return new OffsetClauseSyntax(_tree, keyword, value.Node, row);
     }
 
     /// <summary>
     /// gram.y: for_locking_clause, for_locking_items, for_locking_item, for_locking_strength, locked_rels_list,
-    /// opt_nowait_or_skip (DP-11-13).
+    /// opt_nowait_or_skip (DP-11-13). Adds the nodes to the list begun last.
     /// </summary>
     private Locking ParseForLockingClause()
     {
         int m = LrMark();
         if (Peek() == SyntaxKind.ReadKeyword)
         {
-            EatToken();
-            EatToken();
-            Expect(SyntaxKind.OnlyKeyword);
+            Add(new ForReadOnlyClauseSyntax(_tree, Eat(), Expect(SyntaxKind.ReadKeyword), Expect(SyntaxKind.OnlyKeyword)));
             LrReduce(m);
             return Locking.ReadOnly;
         }
@@ -274,62 +252,47 @@ internal sealed partial class Parser
         do
         {
             int item = LrMark();
-            ParseForLockingStrength();
+            LockingStrength strength = ParseForLockingStrength();
             int rels = LrMark();
-            if (_cur == SyntaxKind.OfKeyword)
-            {
-                EatToken();
-                ParseQualifiedNameList();
-            }
-
+            int of = EatOptional(SyntaxKind.OfKeyword);
+            Separated<QualifiedNameSyntax> relations = of != TokenHandle.None ? ParseQualifiedNameList() : new([], []);
             LrReduce(rels);     // locked_rels_list, also when empty
             int wait = LrMark();
-            if (_cur == SyntaxKind.NowaitKeyword)
+            int nowait = EatOptional(SyntaxKind.NowaitKeyword);
+            int skip = nowait == TokenHandle.None ? EatOptional(SyntaxKind.SkipKeyword) : TokenHandle.None;
+            int locked = TokenHandle.None;
+            if (skip != TokenHandle.None)
             {
-                EatToken();
-            }
-            else if (_cur == SyntaxKind.SkipKeyword)
-            {
-                EatToken();
-                Expect(SyntaxKind.LockedKeyword);
+                locked = Expect(SyntaxKind.LockedKeyword);
                 skipLocked = true;
             }
 
             LrReduce(wait);     // opt_nowait_or_skip
             LrReduce(item);
             LrReduce(m);
+            Add(new LockingClauseSyntax(
+                _tree, strength.For, strength.No, strength.Key, strength.Strength, of, relations.Nodes, relations.Separators, nowait, skip, locked));
         }
         while (_cur == SyntaxKind.ForKeyword);
 
         return skipLocked ? Locking.SkipLocked : Locking.Items;
     }
 
+    /// <summary>The handles of a for_locking_strength.</summary>
+    private readonly record struct LockingStrength(int For, int No, int Key, int Strength);
+
     /// <summary>gram.y: for_locking_strength. <c>FOR UPDATE | NO KEY UPDATE | SHARE | KEY SHARE</c>.</summary>
-    private void ParseForLockingStrength()
+    private LockingStrength ParseForLockingStrength()
     {
         int m = LrMark();
-        EatToken();
-        switch (_cur)
-        {
-            case SyntaxKind.UpdateKeyword:
-            case SyntaxKind.ShareKeyword:
-                EatToken();
-                break;
-            case SyntaxKind.NoKeyword:
-                EatToken();
-                Expect(SyntaxKind.KeyKeyword);
-                Expect(SyntaxKind.UpdateKeyword);
-                break;
-            case SyntaxKind.KeyKeyword:
-                EatToken();
-                Expect(SyntaxKind.ShareKeyword);
-                break;
-            default:
-                SyntaxError();
-                break;
-        }
-
+        int forKeyword = Eat();
+        int no = EatOptional(SyntaxKind.NoKeyword);
+        int key = no != TokenHandle.None ? Expect(SyntaxKind.KeyKeyword) : EatOptional(SyntaxKind.KeyKeyword);
+        int strength = no != TokenHandle.None ? Expect(SyntaxKind.UpdateKeyword)
+            : key != TokenHandle.None ? Expect(SyntaxKind.ShareKeyword)
+            : ExpectOneOf(SyntaxKind.UpdateKeyword, SyntaxKind.ShareKeyword);
         LrReduce(m);
+        return new LockingStrength(forKeyword, no, key, strength);
     }
 
     /// <summary>What a for_locking_clause was.</summary>
@@ -348,48 +311,56 @@ internal sealed partial class Parser
     }
 
     /// <summary>gram.y: qualified_name_list.</summary>
-    private void ParseQualifiedNameList()
+    private Separated<QualifiedNameSyntax> ParseQualifiedNameList()
     {
         int m = LrMark();
-        ParseQualifiedName();
+        NodeListMark nodes = BeginNodes();
+        Add(ParseQualifiedName());
         LrReduce(m);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseQualifiedName();
+            AddSeparator(Eat());
+            Add(ParseQualifiedName());
             LrReduce(m);
         }
+
+        return TakeSeparated<QualifiedNameSyntax>(nodes);
     }
 
     /// <summary>gram.y: qualified_name. A relation name, with its checks (DP-14-39).</summary>
-    private void ParseQualifiedName()
+    private QualifiedNameSyntax ParseQualifiedName()
     {
         int m = LrMark();
         if (!ParserKinds.IsColId(_cur))
         {
             SyntaxError();
-            return;
+            return new QualifiedNameSyntax(_tree, MissingPlaceholder(), []);
         }
 
-        CheckQualifiedName(ParseDottedName());
+        DottedName name = ParseDottedName();
+        CheckQualifiedName(name);
         LrReduce(m);
+        return new QualifiedNameSyntax(_tree, name.Name, name.Indirection);
     }
 
     /// <summary>The value of a name token: what the lexer made of an identifier, or the keyword in lower case.</summary>
     private string NameOf(int token) => _lexed.FilteredValueOf(token) ?? SyntaxFacts.GetKeywordText(_tokens[token].Kind) ?? "";
 
     /// <summary>gram.y: group_clause (after GROUP BY), group_by_list.</summary>
-    private void ParseGroupByList()
+    private Separated<GroupingElementSyntax> ParseGroupByList()
     {
         int m = LrMark();
-        ParseGroupByItem();
+        NodeListMark nodes = BeginNodes();
+        Add(ParseGroupByItem());
         LrReduce(m);
         while (_cur == SyntaxKind.CommaToken)
         {
-            EatToken();
-            ParseGroupByItem();
+            AddSeparator(Eat());
+            Add(ParseGroupByItem());
             LrReduce(m);
         }
+
+        return TakeSeparated<GroupingElementSyntax>(nodes);
     }
 
     /// <summary>
@@ -397,80 +368,68 @@ internal sealed partial class Parser
     /// an item, <c>()</c>, <c>CUBE (</c>, <c>ROLLUP (</c> and <c>GROUPING SETS</c> are the grouping forms; anything
     /// else is an expression (DP-11-12).
     /// </summary>
-    private void ParseGroupByItem()
+    private GroupingElementSyntax ParseGroupByItem()
     {
         if (!EnterRecursion())
         {
-            return;
+            return new MissingGroupingElementSyntax(_tree, MissingPlaceholder());
         }
 
         int m = LrMark();
         SyntaxKind next = Peek();
+        GroupingElementSyntax element;
         if (_cur == SyntaxKind.OpenParenToken && next == SyntaxKind.CloseParenToken)
         {
-            EatToken();
-            EatToken();
+            element = new EmptyGroupingSetSyntax(_tree, Eat(), Expect(SyntaxKind.CloseParenToken));
             LrReduce(m);
         }
         else if (_cur is SyntaxKind.CubeKeyword or SyntaxKind.RollupKeyword && next == SyntaxKind.OpenParenToken)
         {
-            EatToken();
-            EatToken();
-            ParseExprList();
-            Expect(SyntaxKind.CloseParenToken);
+            bool isCube = _cur == SyntaxKind.CubeKeyword;
+            int keyword = Eat();
+            int open = Expect(SyntaxKind.OpenParenToken);
+            ExprList list = ParseExprList();
+            int close = Expect(SyntaxKind.CloseParenToken);
+            element = isCube
+                ? new CubeGroupingElementSyntax(_tree, keyword, open, list.Nodes, list.Separators, close)
+                : new RollupGroupingElementSyntax(_tree, keyword, open, list.Nodes, list.Separators, close);
             LrReduce(m);
         }
         else if (_cur == SyntaxKind.GroupingKeyword && next == SyntaxKind.SetsKeyword)
         {
-            EatToken();
-            EatToken();
-            Expect(SyntaxKind.OpenParenToken);
-            ParseGroupByList();
-            Expect(SyntaxKind.CloseParenToken);
+            int keyword = Eat();
+            int sets = Expect(SyntaxKind.SetsKeyword);
+            int open = Expect(SyntaxKind.OpenParenToken);
+            Separated<GroupingElementSyntax> list = ParseGroupByList();
+            element = new GroupingSetsElementSyntax(_tree, keyword, sets, open, list.Nodes, list.Separators, Expect(SyntaxKind.CloseParenToken));
             LrReduce(m);
         }
         else
         {
-            ParseExpr(0, ExprFlags.None);
+            element = new ExpressionGroupingElementSyntax(_tree, ParseAExpr());
         }
 
         LeaveRecursion();
+        return element;
     }
 
     /// <summary>gram.y: window_clause (after WINDOW), window_definition_list, window_definition.</summary>
-    private void ParseWindowDefinitionList()
+    private Separated<WindowDefinitionSyntax> ParseWindowDefinitionList()
     {
         int m = LrMark();
+        NodeListMark nodes = BeginNodes();
         while (true)
         {
             int definition = LrMark();
-            if (ParserKinds.IsColId(_cur))
-            {
-                EatToken();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
-            Expect(SyntaxKind.AsKeyword);
-            if (_cur == SyntaxKind.OpenParenToken)
-            {
-                ParseWindowSpecification();
-            }
-            else
-            {
-                SyntaxError();
-            }
-
+            Add(new WindowDefinitionSyntax(_tree, ExpectColId(), Expect(SyntaxKind.AsKeyword), ParseWindowSpecification()));
             LrReduce(definition);
             LrReduce(m);
             if (_cur != SyntaxKind.CommaToken)
             {
-                return;
+                return TakeSeparated<WindowDefinitionSyntax>(nodes);
             }
 
-            EatToken();
+            AddSeparator(Eat());
         }
     }
 
@@ -479,69 +438,55 @@ internal sealed partial class Parser
     /// opt_window_exclusion_clause. From its <c>(</c>. PARTITION, RANGE, ROWS and GROUPS are never the name of an
     /// existing window here (DP-14-07).
     /// </summary>
-    private void ParseWindowSpecification()
+    private WindowSpecificationSyntax ParseWindowSpecification()
     {
         int m = LrMark();
-        EatToken();
+        int open = Expect(SyntaxKind.OpenParenToken);
         int q = LrMark();
-        if (ParserKinds.IsColId(_cur)
-            && _cur is not (SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword))
-        {
-            EatToken();
-        }
-
+        int existing = ParserKinds.IsColId(_cur)
+            && _cur is not (SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword)
+            ? EatName() : TokenHandle.None;
         LrReduce(q);            // opt_existing_window_name, also when empty
         q = LrMark();
+        WindowPartitionClauseSyntax? partition = null;
         if (_cur == SyntaxKind.PartitionKeyword)
         {
-            EatToken();
-            Expect(SyntaxKind.ByKeyword);
-            ParseExprList();
+            int keyword = Eat();
+            int by = Expect(SyntaxKind.ByKeyword);
+            ExprList list = ParseExprList();
+            partition = new WindowPartitionClauseSyntax(_tree, keyword, by, list.Nodes, list.Separators);
         }
 
         LrReduce(q);            // opt_partition_clause
         q = LrMark();
-        if (_cur == SyntaxKind.OrderKeyword)
-        {
-            ParseSortClause();
-        }
-
+        OrderByClauseSyntax? order = _cur == SyntaxKind.OrderKeyword ? ParseSortClause(out _) : null;
         LrReduce(q);            // opt_sort_clause
         q = LrMark();
-        if (_cur is SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword)
-        {
-            EatToken();
-            ParseFrameExtent();
-            int exclusion = LrMark();
-            if (_cur == SyntaxKind.ExcludeKeyword)
-            {
-                EatToken();
-                switch (_cur)
-                {
-                    case SyntaxKind.CurrentKeyword:
-                        EatToken();
-                        Expect(SyntaxKind.RowKeyword);
-                        break;
-                    case SyntaxKind.GroupKeyword:
-                    case SyntaxKind.TiesKeyword:
-                        EatToken();
-                        break;
-                    case SyntaxKind.NoKeyword:
-                        EatToken();
-                        Expect(SyntaxKind.OthersKeyword);
-                        break;
-                    default:
-                        SyntaxError();
-                        break;
-                }
-            }
+        WindowFrameClauseSyntax? frame = _cur is SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword ? ParseFrameExtent() : null;
+        LrReduce(q);            // opt_frame_clause
+        int close = Expect(SyntaxKind.CloseParenToken);
+        LrReduce(m);
+        return new WindowSpecificationSyntax(_tree, open, existing, partition, order, frame, close);
+    }
 
-            LrReduce(exclusion);
+    /// <summary>gram.y: opt_window_exclusion_clause.</summary>
+    private FrameExclusionClauseSyntax? ParseOptFrameExclusion()
+    {
+        int m = LrMark();
+        FrameExclusionClauseSyntax? exclusion = null;
+        if (_cur == SyntaxKind.ExcludeKeyword)
+        {
+            int exclude = Eat();
+            SyntaxKind kind = _cur;
+            int what = ExpectOneOf(SyntaxKind.CurrentKeyword, SyntaxKind.GroupKeyword, SyntaxKind.TiesKeyword, SyntaxKind.NoKeyword);
+            int second = kind == SyntaxKind.CurrentKeyword ? Expect(SyntaxKind.RowKeyword)
+                : kind == SyntaxKind.NoKeyword ? Expect(SyntaxKind.OthersKeyword)
+                : TokenHandle.None;
+            exclusion = new FrameExclusionClauseSyntax(_tree, exclude, what, second);
         }
 
-        LrReduce(q);            // opt_frame_clause
-        Expect(SyntaxKind.CloseParenToken);
         LrReduce(m);
+        return exclusion;
     }
 
     private enum FrameBound : byte
@@ -554,11 +499,12 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// gram.y: frame_extent. One bound, or BETWEEN two bounds; then the checks of the action, which bison runs
-    /// before it reads on (DP-14-08, CHK-14-01 to CHK-14-06).
+    /// gram.y: opt_frame_clause (from its keyword), frame_extent. One bound, or BETWEEN two bounds; then the checks of
+    /// the action, which bison runs before it reads on (DP-14-08, CHK-14-01 to CHK-14-06).
     /// </summary>
-    private void ParseFrameExtent()
+    private WindowFrameClauseSyntax ParseFrameExtent()
     {
+        int unit = Eat();
         int m = LrMark();
         bool between = false;
         if (_cur == SyntaxKind.BetweenKeyword)
@@ -567,9 +513,11 @@ internal sealed partial class Parser
             SyntaxKind next = Peek();
             if (next is SyntaxKind.BetweenKeyword or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.SimilarKeyword or ParserKinds.NotLa)
             {
-                EatToken();
+                int keyword = Eat();
                 SyntaxError();
-                return;
+                return new WindowFrameClauseSyntax(
+                    _tree, unit, keyword, new MissingFrameBoundSyntax(_tree, MissingPlaceholder()), Missing(SyntaxKind.AndKeyword),
+                    new MissingFrameBoundSyntax(_tree, MissingPlaceholder()), null);
             }
 
             between = next is not (SyntaxKind.IsKeyword or SyntaxKind.IsnullKeyword or SyntaxKind.NotnullKeyword or SyntaxKind.ColonColonToken
@@ -582,7 +530,7 @@ internal sealed partial class Parser
         if (!between)
         {
             int only = _pos;
-            FrameBound bound = ParseFrameBound();
+            FrameBoundSyntax boundNode = ParseFrameBound(out FrameBound bound);
             if (bound == FrameBound.UnboundedFollowing)
             {
                 Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, only);
@@ -592,15 +540,15 @@ internal sealed partial class Parser
                 Check(ParseErrorCode.FrameFollowingEndsWithCurrentRow, Trigger.LastShifted, only);
             }
 
-            return;
+            return new WindowFrameClauseSyntax(_tree, unit, TokenHandle.None, boundNode, TokenHandle.None, null, ParseOptFrameExclusion());
         }
 
-        EatToken();
+        int betweenKeyword = Eat();
         int startToken = _pos;
-        FrameBound start = ParseFrameBound();
-        Expect(SyntaxKind.AndKeyword);
+        FrameBoundSyntax startNode = ParseFrameBound(out FrameBound start);
+        int and = Expect(SyntaxKind.AndKeyword);
         int endToken = _pos;
-        FrameBound end = ParseFrameBound();
+        FrameBoundSyntax endNode = ParseFrameBound(out FrameBound end);
         if (start == FrameBound.UnboundedFollowing)
         {
             Check(ParseErrorCode.FrameStartUnboundedFollowing, Trigger.LastShifted, startToken);
@@ -619,44 +567,36 @@ internal sealed partial class Parser
         }
 
         LrReduce(m);
+        return new WindowFrameClauseSyntax(_tree, unit, betweenKeyword, startNode, and, endNode, ParseOptFrameExclusion());
     }
 
     /// <summary>
     /// gram.y: frame_bound. UNBOUNDED and CURRENT are the keywords only before PRECEDING, FOLLOWING and ROW;
     /// otherwise they are columns of an offset expression (DP-14-09).
     /// </summary>
-    private FrameBound ParseFrameBound()
+    private FrameBoundSyntax ParseFrameBound(out FrameBound bound)
     {
         int m = LrMark();
-        FrameBound bound;
+        FrameBoundSyntax node;
         SyntaxKind next = Peek();
         if (_cur == SyntaxKind.UnboundedKeyword && next is SyntaxKind.PrecedingKeyword or SyntaxKind.FollowingKeyword)
         {
-            EatToken();
-            bound = _cur == SyntaxKind.PrecedingKeyword ? FrameBound.UnboundedPreceding : FrameBound.UnboundedFollowing;
-            EatToken();
+            bound = next == SyntaxKind.PrecedingKeyword ? FrameBound.UnboundedPreceding : FrameBound.UnboundedFollowing;
+            node = new UnboundedFrameBoundSyntax(_tree, Eat(), ExpectOneOf(SyntaxKind.PrecedingKeyword, SyntaxKind.FollowingKeyword));
         }
         else if (_cur == SyntaxKind.CurrentKeyword && next == SyntaxKind.RowKeyword)
         {
-            EatToken();
-            EatToken();
             bound = FrameBound.CurrentRow;
+            node = new CurrentRowFrameBoundSyntax(_tree, Eat(), Expect(SyntaxKind.RowKeyword));
         }
         else
         {
-            ParseExpr(0, ExprFlags.None);
-            bound = _cur == SyntaxKind.PrecedingKeyword ? FrameBound.OffsetPreceding : FrameBound.OffsetFollowing;
-            if (_cur is SyntaxKind.PrecedingKeyword or SyntaxKind.FollowingKeyword)
-            {
-                EatToken();
-            }
-            else
-            {
-                SyntaxError();
-            }
+            ExpressionSyntax offset = ParseAExpr();
+            bound = _cur == SyntaxKind.FollowingKeyword ? FrameBound.OffsetFollowing : FrameBound.OffsetPreceding;
+            node = new OffsetFrameBoundSyntax(_tree, offset, ExpectOneOf(SyntaxKind.PrecedingKeyword, SyntaxKind.FollowingKeyword));
         }
 
         LrReduce(m);
-        return bound;
+        return node;
     }
 }

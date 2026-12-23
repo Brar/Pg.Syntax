@@ -5,12 +5,15 @@ using Pg.Syntax.GrammarTools;
 using Pg.Syntax.GrammarTools.Generation;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Parsing;
+using Pg.Syntax.Syntax;
+using Pg.Syntax.Tests.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 
 /// <summary>
 /// The parser against bison's automaton on random sentences (<see cref="RandomWalks"/>): the same outcome, the same
-/// token of a syntax error, and the same steps (<see cref="BisonModel.Agrees"/>). No oracle is needed. The grammar
+/// token of a syntax error, the same steps (<see cref="BisonModel.Agrees"/>), and a tree with the shape of bison's parse
+/// (<see cref="TreeShape"/>). No oracle is needed. The grammar
 /// oracle runs no actions, so where the parser says that an action raised, only the steps before it are compared
 /// and that bison reduces a rule there whose action can raise.
 /// </summary>
@@ -35,14 +38,14 @@ public class ParserModelTests
         int raised = 0;
         Parallel.ForEach(
             Partitioner.Create(0, s_count, 1000),
-            static () => (Model: new BisonModel(), Steps: new List<LrStep>(), Accepted: 0, Raised: 0),
+            static () => (Model: new BisonModel(), Steps: new List<LrStep>(), Shape: new TreeShape(), Accepted: 0, Raised: 0),
             (range, _, local) =>
             {
                 for (int i = range.Item1; i < range.Item2 && Volatile.Read(ref found) < MaxProblems; i++)
                 {
                     Sentence sentence = walks.Generate(s_seed, i);
                     string text = walks.Realize(sentence, s_seed, i);
-                    if (Difference(local.Model, local.Steps, text, (SqlParseMode)sentence.Mode, out bool isAccepted, out bool isRaised) is string difference)
+                    if (Difference(local.Model, local.Steps, local.Shape, text, (SqlParseMode)sentence.Mode, out bool isAccepted, out bool isRaised) is string difference)
                     {
                         Interlocked.Increment(ref found);
                         problems[i] = $"WrongSteps {(SqlParseMode)sentence.Mode}: {text}\n    {difference}";
@@ -90,7 +93,7 @@ public class ParserModelTests
         Parallel.For(
             0,
             count,
-            static () => (Model: new BisonModel(), Steps: new List<LrStep>()),
+            static () => (Model: new BisonModel(), Steps: new List<LrStep>(), Shape: new TreeShape()),
             (i, loop, local) =>
             {
                 Sentence sentence = walks.Generate(s_seed, i);
@@ -99,7 +102,7 @@ public class ParserModelTests
                     string walk = walks.Realize(sentence, s_seed, i);
                     int peak = local.Model.Run(LexedText.Lex(walk), SqlParseMode.Default, static _ => false).PeakHeight;
                     string text = string.Concat(RandomWalks.NestStatement(LalrLimit - (i % peak)).Select(static part => new StringBuilder().Insert(0, part.Text, part.Count))) + walk;
-                    if (Difference(local.Model, local.Steps, text, SqlParseMode.Default, out _, out _) is string difference)
+                    if (Difference(local.Model, local.Steps, local.Shape, text, SqlParseMode.Default, out _, out _) is string difference)
                     {
                         problems.Add($"{LalrLimit - (i % peak)}: {walk}\n    {difference}");
                     }
@@ -120,12 +123,12 @@ public class ParserModelTests
     /// <summary>YYMAXDEPTH.</summary>
     private const int LalrLimit = 10_000;
 
-    private static string? Difference(BisonModel model, List<LrStep> steps, string text, SqlParseMode mode, out bool isAccepted, out bool isRaised)
+    private static string? Difference(BisonModel model, List<LrStep> steps, TreeShape shape, string text, SqlParseMode mode, out bool isAccepted, out bool isRaised)
     {
         LexedText lexed = LexedText.Lex(text);
         LalrResult result = model.Run(lexed, mode, static rule => GrammarData.Grammar.Rules[rule].CanRaise);
         steps.Clear();
-        ParseOutcome outcome = Parser.Parse(lexed, mode, steps);
+        ParseOutcome outcome = Parser.Parse(lexed, mode, steps, out SyntaxTree tree);
         isAccepted = outcome.IsAccepted;
         isRaised = steps.Count > 0 && steps[^1].Kind == LrStepKind.Raise;
         if (outcome.Unsupported is string what)
@@ -148,7 +151,8 @@ public class ParserModelTests
             }
         }
 
-        return model.Agrees(steps, out string detail) ? null : detail;
+        return !model.Agrees(steps, out string detail) ? detail
+            : TreeValidator.Check(tree, text) ?? (isRaised ? null : shape.Check(tree, model.Reductions, isAccepted));
 
         static string LexerError(RenderedDiagnostic error) => string.Create(CultureInfo.InvariantCulture, $"{error.SqlState} at {error.CursorPosition}: {error.Message}");
     }
