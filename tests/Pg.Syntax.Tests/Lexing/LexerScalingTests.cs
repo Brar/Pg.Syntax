@@ -87,7 +87,7 @@ public class LexerScalingTests
             _ = LexMessages.Render(lexed, error);
         }
 
-        _ = lexed.CursorPosition(lexed.VisibleLength);
+        _ = lexed.CursorPosition(lexed.VisibleEnd);
         watch.Stop();
 
         // Four megabytes take some tens of milliseconds. The limit is far above that, for slow and busy machines,

@@ -31,7 +31,7 @@ public class LexerTests
     {
         // PostgreSQL takes its input as a C string (lexer.md §1.3): nothing after the NUL can be an error.
         LexedText lexed = LexedText.Lex("SELECT 1\0 'unterminated /* \0");
-        Assert.Equal(8, lexed.VisibleLength);
+        Assert.Equal(8, lexed.VisibleEnd);
         Assert.Equal([SyntaxKind.SelectKeyword, SyntaxKind.IntegerLiteralToken, SyntaxKind.EndOfFileToken], Kinds(lexed));
         Assert.Equal(8, lexed.Tokens[^1].Start);
         LexDiagnostic warning = Assert.Single(lexed.Diagnostics);
@@ -104,7 +104,8 @@ public class LexerTests
                 Assert.Equal(characters + 1, lexed.CursorPosition(offset));
             }
 
-            if (offset < s.Length && !(char.IsLowSurrogate(s[offset]) && offset > 0 && char.IsHighSurrogate(s[offset - 1])))
+            // A pair counts with its second half: a place inside of it is its start.
+            if (offset < s.Length && !(offset + 1 < s.Length && char.IsSurrogatePair(s[offset], s[offset + 1])))
             {
                 characters++;
             }

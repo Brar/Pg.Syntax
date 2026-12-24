@@ -63,6 +63,9 @@ internal sealed partial class Parser
     /// <summary>Bison's YYMAXDEPTH: the push that makes the stack this high fails with "memory exhausted".</summary>
     public const int MaxLrDepth = 10_000;
 
+    /// <summary>The tokens after which a cancellation is noticed: about two milliseconds.</summary>
+    private const int CheckInterval = 1 << 14;
+
     private LexedText _lexed;
     private readonly SqlParseMode _mode;
     private readonly SyntaxTree _tree;
@@ -76,6 +79,8 @@ internal sealed partial class Parser
     private SyntaxKind _cur;                    // the parser's kind of the current token
     private int _lr = 1;                        // bison's stack height: state 0 is on it
     private int _depth;                         // the nesting of the recursive procedures
+    private readonly CancellationToken _cancellationToken;
+    private int _untilCheck = CheckInterval;    // the tokens to shift until the next look at it
     private bool _stopped;                      // after an error: every token is the end of the input
     private ParseErrorCode _stopReason;         // the error that stopped the parse
     private bool _stackLow;
@@ -84,8 +89,10 @@ internal sealed partial class Parser
     private string? _unsupported;
     private int _unsupportedIndex;
 
-    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, Comparison? comparison = null)
+    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, Comparison? comparison, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        _cancellationToken = cancellationToken;
         _lexed = lexed;
         _mode = mode;
         _full = options.Recovery == ErrorRecovery.Full;
@@ -208,6 +215,7 @@ internal sealed partial class Parser
                 notices.Add(ParseMessages.Render(_lexed, _warnings[nextWarning]));
             }
 
+            _cancellationToken.ThrowIfCancellationRequested();       // there can be as many as names
             notices.Add(LexMessages.Render(_lexed, diagnostic));
         }
 
@@ -297,6 +305,12 @@ internal sealed partial class Parser
         if (index >= _limit && !EndInsertion())
         {
             return index;       // the end of the input is never shifted here, and an inserted token has been
+        }
+
+        if (--_untilCheck == 0)
+        {
+            _untilCheck = CheckInterval;
+            _cancellationToken.ThrowIfCancellationRequested();
         }
 
         int next = FirstFrom(index + 1);

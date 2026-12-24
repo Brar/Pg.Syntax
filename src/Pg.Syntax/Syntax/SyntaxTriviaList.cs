@@ -90,7 +90,7 @@ public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
             int start = _position;
             int end = _list._end;
             SyntaxKind kind;
-            if (start >= tree.VisibleLength)
+            if (start >= tree.VisibleEnd)
             {
                 // What PostgreSQL never sees: from the first U+0000 on.
                 kind = SyntaxKind.NulTailTrivia;

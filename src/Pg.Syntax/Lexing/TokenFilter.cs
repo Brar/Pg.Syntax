@@ -48,19 +48,26 @@ internal static class TokenFilter
     }
 
     /// <summary>Runs the filter. Returns the deepest nesting of brackets.</summary>
-    public static int Run(ReadOnlySpan<char> text, TokenData[] tokens, ref List<LexDiagnostic>? diagnostics)
+    public static int Run(ReadOnlySpan<char> text, TokenData[] tokens, ref List<LexDiagnostic>? diagnostics, CancellationToken cancellationToken)
     {
         Span<int> stack = stackalloc int[64];
         int[]? rented = null;
         int depth = 0;
         int maxDepth = 0;
         byte[] actions = s_actions;
+        int nextCheck = 0;
         for (int k = 0; k < tokens.Length; k++)
         {
             int kind = (int)tokens[k].Kind;
             if ((uint)kind >= (uint)actions.Length || actions[kind] == 0)
             {
-                continue;
+                continue;       // that is nearly every token, and nearly no work
+            }
+
+            if (k >= nextCheck)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                nextCheck = k + (1 << 14);
             }
 
             ref TokenData token = ref tokens[k];

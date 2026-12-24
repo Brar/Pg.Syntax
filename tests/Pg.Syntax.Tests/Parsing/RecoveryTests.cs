@@ -63,7 +63,7 @@ public class RecoveryTests
             }
         }
 
-        return lexed.VisibleLength != text.Length || lexed.Diagnostics.Any(static diagnostic => diagnostic.Code == LexDiagnosticCode.UnterminatedComment);
+        return lexed.VisibleEnd != text.Length || lexed.Diagnostics.Any(static diagnostic => diagnostic.Code == LexDiagnosticCode.UnterminatedComment);
     }
 
     private static string[] Statements(SyntaxTree tree) =>
@@ -298,7 +298,8 @@ public class RecoveryTests
         var watch = Stopwatch.StartNew();
         long before = GC.GetAllocatedBytesForCurrentThread();
         SyntaxTree tree = SyntaxTree.Parse(text);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed.TotalSeconds:F1} s");
+        // Alone it takes a third of a second, but the other tests want the processors too.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed.TotalSeconds:F1} s");
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1, bytes);
         Assert.True(tree.HasErrors);
     }

@@ -21,18 +21,19 @@ internal sealed partial class Parser
     private int _separatorCount;
 
     /// <summary>Parses a text into its tree.</summary>
-    public static SyntaxTree ParseTree(LexedText lexed, SqlParseMode mode, ParseOptions options)
+    public static SyntaxTree ParseTree(LexedText lexed, SqlParseMode mode, ParseOptions options, CancellationToken cancellationToken = default)
     {
-        Parser parser = Run(lexed, mode, options, null, out RootSyntax root);
+        Parser parser = Run(lexed, mode, options, null, out RootSyntax root, cancellationToken: cancellationToken);
         parser._tree.Publish(root, parser.CreateDiagnostics());
         return parser._tree;
     }
 
     /// <param name="comparison">If this only compares two readings of a part of a text (Parser.Quotes.cs).</param>
     private static Parser Run(
-        LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, Comparison? comparison = null)
+        LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, Comparison? comparison = null,
+        CancellationToken cancellationToken = default)
     {
-        var parser = new Parser(lexed, mode, options, trace, comparison);
+        var parser = new Parser(lexed, mode, options, trace, comparison, cancellationToken);
         RootSyntax result = null!;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
@@ -51,7 +52,7 @@ internal sealed partial class Parser
                 Unmark(ref token, TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
 
-            parser = new Parser(lexed, mode, options, trace, comparison);
+            parser = new Parser(lexed, mode, options, trace, comparison, cancellationToken);
             LargeStack.Run(() => result = parser.ParseToplevel());
         }
 
@@ -277,6 +278,7 @@ internal sealed partial class Parser
             diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
             foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
             {
+                _cancellationToken.ThrowIfCancellationRequested();
                 diagnostics.Add(CreateDiagnostic(notice, isPostgres: true));
             }
 

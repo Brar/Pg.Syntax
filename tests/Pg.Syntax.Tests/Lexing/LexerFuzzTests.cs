@@ -129,7 +129,7 @@ public class LexerFuzzTests
             for (int k = 0; k < tokens.Length; k++)
             {
                 TokenData token = tokens[k];
-                if (token.Start < end || token.Length < 0 || token.End > lexed.VisibleLength || (token.Length == 0) != (k == tokens.Length - 1))
+                if (token.Start < end || token.Length < 0 || token.End > lexed.VisibleEnd || (token.Length == 0) != (k == tokens.Length - 1))
                 {
                     Assert.Fail($"input {i}: token {k} ({token.Kind} at {token.Start}+{token.Length}) is out of place in {Show(text)}");
                 }
@@ -138,7 +138,7 @@ public class LexerFuzzTests
             }
 
             Assert.Equal(SyntaxKind.EndOfFileToken, tokens[^1].Kind);
-            Assert.Equal(lexed.VisibleLength, tokens[^1].Start);
+            Assert.Equal(lexed.VisibleEnd, tokens[^1].Start);
 
             // The diagnostics are in the order of their keys, and every position is in the text.
             for (int d = 0; d < lexed.Diagnostics.Length; d++)
@@ -146,7 +146,7 @@ public class LexerFuzzTests
                 LexDiagnostic diagnostic = lexed.Diagnostics[d];
                 Assert.True(d == 0 || LexDiagnostic.CompareKeys(lexed.Diagnostics[d - 1], diagnostic) < 0, $"input {i}: diagnostics out of order in {Show(text)}");
                 Assert.InRange(diagnostic.Position, -1, lexed.Text.Length);
-                Assert.InRange(LexMessages.Render(lexed, diagnostic).CursorPosition, 0, lexed.VisibleLength + 1);
+                Assert.InRange(LexMessages.Render(lexed, diagnostic).CursorPosition, 0, lexed.VisibleEnd + 1);
             }
 
             // Every value can be asked for, and both dumps can be written.

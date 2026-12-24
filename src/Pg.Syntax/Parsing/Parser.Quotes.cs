@@ -100,7 +100,7 @@ internal sealed partial class Parser
     }
 
     private bool WasReadAgainFor(char quote) =>
-        _quoteRepairs is not null && Array.Exists(_quoteRepairs, literal => QuoteAt(_lexed.Text, literal.Start) == quote);
+        _quoteRepairs is not null && Array.Exists(_quoteRepairs, literal => QuoteAt(_lexed, literal.Start) == quote);
 
     /// <summary>
     /// The token at which a statement ends in any case, or the end of the text: the statement has a literal without its closing
@@ -154,13 +154,14 @@ internal sealed partial class Parser
     private static char QuoteOf(LexedText lexed, int token) => lexed.Tokens[token].Kind switch
     {
         SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeStringLiteralToken or SyntaxKind.BitStringLiteralToken or SyntaxKind.HexStringLiteralToken
-            or SyntaxKind.IdentifierToken or SyntaxKind.UnicodeIdentifierToken => QuoteAt(lexed.Text, lexed.Tokens[token].Start),
+            or SyntaxKind.IdentifierToken or SyntaxKind.UnicodeIdentifierToken => QuoteAt(lexed, lexed.Tokens[token].Start),
         _ => '\0',
     };
 
     /// <summary>The quote of what begins at a place in the text: <c>'</c>, also behind E, B, X or U&amp;; <c>"</c>, or U+0000 for neither.</summary>
-    private static char QuoteAt(string text, int start)
+    private static char QuoteAt(LexedText lexed, int start)
     {
+        ReadOnlySpan<char> text = lexed.Text.AsSpan(0, lexed.End);
         int quote = text[start] is '\'' or '"' ? start : start + 2 < text.Length && text[start + 1] == '&' ? start + 2 : start + 1;
         return quote < text.Length && text[quote] is '\'' or '"' ? text[quote] : '\0';
     }
@@ -283,9 +284,9 @@ internal sealed partial class Parser
                 end = Math.Max(end, reading.Place);
             }
 
-            end = Math.Min(end + QuoteWindow, _lexed.VisibleLength);
-            int rest = _lexed.Text.AsSpan(end, _lexed.VisibleLength - end).IndexOfAny('\r', '\n');
-            end = rest < 0 ? _lexed.VisibleLength : end + rest;
+            end = Math.Min(end + QuoteWindow, _lexed.VisibleEnd);
+            int rest = _lexed.Text.AsSpan(end, _lexed.VisibleEnd - end).IndexOfAny('\r', '\n');
+            end = rest < 0 ? _lexed.VisibleEnd : end + rest;
         }
 
         QuoteRepair? best = null;
@@ -445,16 +446,16 @@ internal sealed partial class Parser
     private int FindQuote(TokenData literal, char quote) => literal.Start + _lexed.Text.AsSpan(literal.Start).IndexOf(quote);
 
     /// <summary>Also the prefix of a literal can be the end of a word: <c>b', '</c>.</summary>
-    private bool OpeningTouchesWord(TokenData literal, int opening) => opening > literal.Start || IsBehindWord(_lexed.Text, opening);
+    private bool OpeningTouchesWord(TokenData literal, int opening) => opening > literal.Start || IsBehindWord(_lexed, opening);
 
     /// <summary>Whether the character before a place is neither blank nor one behind which a literal usually begins.</summary>
-    private static bool IsBehindWord(string text, int place) =>
-        place > 0 && !char.IsWhiteSpace(text[place - 1]) && !"(,=<>|+-*/[;:~&{".Contains(text[place - 1], StringComparison.Ordinal);
+    private static bool IsBehindWord(LexedText lexed, int place) =>
+        place > lexed.Start && !char.IsWhiteSpace(lexed.Text[place - 1]) && !"(,=<>|+-*/[;:~&{".Contains(lexed.Text[place - 1], StringComparison.Ordinal);
 
     /// <summary>A line end behind the quote counts as a word: a literal can begin with an empty line, but hardly anything ends so.</summary>
     private bool ClosingTouchesWord(TokenData literal, int opening, char quote)
     {
-        if (literal.End - 1 <= opening || _lexed.Text[literal.End - 1] != quote || literal.End >= _lexed.VisibleLength)
+        if (literal.End - 1 <= opening || _lexed.Text[literal.End - 1] != quote || literal.End >= _lexed.VisibleEnd)
         {
             return false;
         }
@@ -470,12 +471,13 @@ internal sealed partial class Parser
     /// </summary>
     private bool ParsesAsStatement(int place)
     {
-        int end = Math.Min(place + QuoteWindow, _lexed.VisibleLength);
-        if (_triedLines + end - place > (_lexed.Text.Length / 4) + (5 * LongestComparison))
+        int end = Math.Min(place + QuoteWindow, _lexed.VisibleEnd);
+        if (_triedLines + end - place > (TextLength / 4) + (5 * LongestComparison))
         {
             return false;
         }
 
+        _cancellationToken.ThrowIfCancellationRequested();
         _triedLines += end - place;
         LexedText part = LexedText.Lex(_lexed.Text[place..end], _tree.Options.BackslashQuote);
         var options = new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError, BackslashQuote = _tree.Options.BackslashQuote };
@@ -505,14 +507,18 @@ internal sealed partial class Parser
     /// </summary>
     private bool CanCompare(int length)
     {
-        if (_compared + length > (_lexed.Text.Length / 4) + (15 * LongestComparison) || ComparedAttemptsLeft <= 0)
+        if (_compared + length > (TextLength / 4) + (15 * LongestComparison) || ComparedAttemptsLeft <= 0)
         {
             return false;
         }
 
+        _cancellationToken.ThrowIfCancellationRequested();
         _compared += length;
         return true;
     }
+
+    /// <summary>The length of what is parsed, which can be a part of the text.</summary>
+    private int TextLength => _lexed.End - _lexed.Start;
 
     private long ComparedAttemptsLeft => 200_000 + (2L * _end) - _comparedAttempts;
 
@@ -537,7 +543,7 @@ internal sealed partial class Parser
 
         // Where the part ends inside of a literal, the literal goes on in the text.
         int last = part.Tokens.Length - 2;
-        if (end < _lexed.VisibleLength && last >= 0 && (part.Tokens[last].Flags & TokenFlags.Unterminated) != 0 && part.Tokens[last].Start + start != ended?.Start)
+        if (end < _lexed.VisibleEnd && last >= 0 && (part.Tokens[last].Flags & TokenFlags.Unterminated) != 0 && part.Tokens[last].Start + start != ended?.Start)
         {
             problems--;
         }
@@ -559,7 +565,7 @@ internal sealed partial class Parser
             {
                 literals++;
                 int begin = part.Tokens[i].Start;
-                problems += WeighLiteral(part.TextOf(i), canBeBody: begin <= torn || !IsBehindWord(part.Text, begin));
+                problems += WeighLiteral(part.TextOf(i), canBeBody: begin <= torn || !IsBehindWord(part, begin));
             }
         }
 
@@ -634,7 +640,7 @@ internal sealed partial class Parser
 
         TokenData[] before = _tokens;
         _quoteRepairs = [.. _quoteRepairs ?? [], repair];
-        _lexed = LexedText.Lex(_lexed.Text, _tree.Options.BackslashQuote, _quoteRepairs);
+        _lexed = LexedText.Lex(_lexed.Source, TextSpan.FromBounds(_lexed.Start, _lexed.End), _tree.Options.BackslashQuote, _quoteRepairs, _cancellationToken);
         _tree.ReplaceText(_lexed);
         _tokens = _lexed.Tokens;
         _end = _tokens.Length - 1;
@@ -696,7 +702,7 @@ internal sealed partial class Parser
         foreach ((int start, int place, QuoteRepairKind kind) in _quoteRepairs ?? [])
         {
             RenderedDiagnostic error = _postgresDiagnostics![^1].Diagnostic;
-            bool isDouble = QuoteAt(_lexed.Text, start) == '"';
+            bool isDouble = QuoteAt(_lexed, start) == '"';
             if (kind == QuoteRepairKind.PassOver)
             {
                 int token = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);

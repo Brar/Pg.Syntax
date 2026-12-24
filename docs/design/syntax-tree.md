@@ -97,7 +97,7 @@ Everything is owned by one `SyntaxTree` [design]:
 
 | Layer | Content | Lifetime |
 |---|---|---|
-| Text | the text (the kernel's `SourceText Text`) plus the parsed `TextSpan Span` (a segment of a script, or the whole string). A span is not built yet: the tree covers the whole text | immutable |
+| Text | the text (the kernel's `SourceText Text`) plus the parsed `TextSpan Span` (a segment of a script, or the whole text). The tree is that of `Text[Span]` alone: nothing outside of it is read. All offsets are those of `Text` | immutable |
 | Token table | `TokenData[]` (1:1 with `core_yylex` tokens, UESCAPE-clause tokens included; last entry is EOF; the exact array that the lexer hands out, which the tree then owns: U, 2026-12-23), the missing tokens, the lexer's diagnostics. That a token was skipped is a flag on it (§1.3) | written during parse, frozen at publication |
 | Position tables | trailing-trivia end per token of the tree (§1.5), and token→parent (§1.4) | built lazily after publication in O(n), published with `Interlocked` |
 | Nodes | typed sealed classes created bottom-up by the parser, each with a parent pointer and first/last token handles. This is a single "red-only" layer with no green layer. | immutable after publication |
@@ -430,7 +430,8 @@ The **psql-script root** (plan: Roots and Script API; not built yet) is the fift
 - All positions and spans are absolute UTF-16 offsets into `Text`; UTF-16 is the native position encoding (§1.11). A diagnostic's `Location` is the exact span of the token or node it concerns.
 - The PostgreSQL position (`PostgresPosition`, PG's `errposition`) is Kind `Cursor` with position `1 + code points in Text[Span.Start .. offset)`, where `offset` is PostgreSQL's location. It is Kind `None` when PostgreSQL reports no position; no-position is a first-class value, not 0 (R). A lone surrogate counts as one code point.
   - The lexer records whether the text has surrogates. Without surrogates the value is simply `offset − Span.Start + 1`.
-  - Otherwise a per-4K-block count of the surrogate pairs, built on first use, gives each position: O(1) per call after an O(n) build (`LexedText.CursorPosition`). Nothing rescans from `Span.Start` per diagnostic. The public conversions (`ToPostgresPosition`/`FromPostgresPosition`), which are not built yet, use the same counts.
+  - Otherwise a per-4K-block count of the characters, built on first use, gives each position: O(1) per call after an O(n) build. The `SourceText` has it, so all trees of its parts share it. Nothing rescans from `Span.Start` per diagnostic.
+  - `SyntaxTree.ToPostgresPosition` and `FromPostgresPosition` count from `Span.Start`, as PostgreSQL does. If the span begins or ends inside of a surrogate pair, the half in it is a character. A place behind a U+0000 counts as the end. An overload takes a diagnostic's `PostgresPosition` and gives null for "no position". `SourceText` has the same two methods, which count from the beginning of the whole text.
 - EOF is located at the end of the visible text (`Span.End`, or the first U+0000), matching flex's `<<EOF>>` with `SET_YYLLOC`, which runs after trailing whitespace and comments.
 - **Out-of-domain input** that PostgreSQL can never receive is handled as defined behaviour and is not oracle-tested. Its library diagnostics are marked `IsPostgresCompatible = false` (plan: Lexer, Input domain; [lexer.md](lexer.md) §1.3–§1.4):
   - **U+0000**: the PostgreSQL-visible text ends at the first U+0000 (C-string semantics). EOF is placed there, the rest of the input becomes `NulTailTrivia` (EOF's trailing trivia, §1.5), and one library warning is added. Accept/reject equals raw_parser's on the visible prefix.
@@ -470,7 +471,7 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
 
    Two places need quotes for words that their category accepts, because the words begin something else there: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, and `operator` as the name of a function called at the beginning of an expression.
 
-3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns convert to UTF-8 and UTF-32 per line (LSP `positionEncoding`), and a column inside a surrogate pair clamps to the pair's start. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
+3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns count UTF-16 units, UTF-8 bytes or characters (LSP's `positionEncoding`, `PositionEncoding`). A column inside of a character gives its start, and one behind the end of the line the line's end, as LSP says. A column costs at most two blocks of 4,096 units, however long the line is. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
 4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
 5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R; not built yet). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
    - `Exact`: every token and trivia item has the same kind and text.
@@ -1133,7 +1134,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 - The parser never throws on content.
 - `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`. The guard is not built yet: an exception of the parser, which would be a bug, reaches the caller.
-- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K tokens or 1K statements, and while waiting for a large-stack permit (not built yet).
+- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K characters in the lexer, every 16K shifted tokens in the parser (also in the corrections), and before each comparison of readings (§4.9) and each rendered notice. A single literal or comment is not interrupted: that is about 5 ms for each megabyte of it. Measured by cancelling texts of 6 to 14 MB at 39 moments each (2026-12-24, release build): the parse ends after 1 ms in the median and after 170 ms at worst, where two million errors are put in order. The wait for a large-stack permit comes with the stack safety of §5.1.
 - **API misuse and out-of-memory** (decided by the user, U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) throws the standard `ArgumentNullException`/`ArgumentOutOfRangeException` before doing any work. `OutOfMemoryException` inside `Parse` is caught by the top-level guard and becomes the internal-error diagnostic; elsewhere it may escape.
 - **Linear time**:
   - single-pass lexer;
@@ -1232,24 +1233,10 @@ The plan's Verification 6 is binding; this section details it. Built so far: `Le
 - `SyntaxTree`, nodes, tokens, trivia and lists are **deeply immutable after `Parse` returns**. All public members are safe for concurrent reads.
   - `_parent` and the token table are written only before publication.
   - Publication is a release: the tree reference is returned after construction, plus `Thread.Join` on the large-stack path.
-- **Lazy caches are filled with `Interlocked.CompareExchange`, so every reader gets the same instance.** With the `field` keyword, for the line map (not built yet):
-
-```csharp
-public LineMap Lines
-{
-    get
-    {
-        return field ?? Init(ref field, this);
-        static LineMap Init(ref LineMap? slot, SyntaxTree t)          // whole Text (§8); SqlScript passes its shared instance
-        { Interlocked.CompareExchange(ref slot, LineMap.Create(t.Text), null); return slot!; }
-    }
-}
-```
-
-  The same pattern covers:
+- **Lazy caches are filled with `Interlocked.CompareExchange`, so every reader gets the same instance.** That covers:
+  - the lines and the character counts of the `SourceText` (§1.10);
   - the position tables (§1.5) and token→parent (§1.4);
   - the `string?[]` value cache (per-slot `CompareExchange`);
-  - the per-block surrogate counts (§1.10);
   - not built yet: the materialized trivia lists (per-gap `CompareExchange`), the position-sorted diagnostics index and the structured-trivia cache.
 - Parser instances are never shared. `ParseOptions` is an immutable sealed record. Static tables are `readonly` and initialized at type initialization. No locks are taken on hot paths.
 - **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used. A test shall compare the trees from a direct parse and from a large-stack parse (not built yet).
@@ -1284,22 +1271,23 @@ public sealed class SyntaxTree : LanguageSyntaxTree                  // storage-
 {
     public static SyntaxTree Parse(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
     public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default);
-    public static SyntaxTree Parse(string text, TextSpan span, SqlParseMode mode = SqlParseMode.Default,
-                                   ParseOptions? options = null, CancellationToken cancellationToken = default);   // verbatim script segments, no copy
-    public static SyntaxTree ParseTypeName(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
-    public static SyntaxTree ParsePlpgsqlExpression(string text, ParseOptions? options = null, CancellationToken cancellationToken = default);
-    public static SyntaxTree ParsePlpgsqlAssignment(string text, int dottedNameCount /* 1..3 */, ParseOptions? options = null,
-                                                    CancellationToken cancellationToken = default);
+    public static SyntaxTree Parse(SourceText text, ParseOptions? options = null, CancellationToken cancellationToken = default);
+    public static SyntaxTree Parse(SourceText text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default);
+    public static SyntaxTree Parse(SourceText text, TextSpan span, SqlParseMode mode = SqlParseMode.Default,
+                                   ParseOptions? options = null, CancellationToken cancellationToken = default);   // a part in place, no copy
+    // A new setting goes into ParseOptions, never into these signatures.
 
-    public string Text { get; }                 public TextSpan Span { get; }        // the code has the kernel's SourceText Text (see "Open" below)
+    public SourceText Text { get; }             // the kernel's; its Lines are shared by all trees of the same SourceText
+    public override TextSpan Span { get; }      // the part of Text that was parsed
     public SqlParseMode Mode { get; }           public ParseOptions Options { get; }
-    public sealed override RootSyntax Root { get; }             public TRoot GetRoot<TRoot>() where TRoot : RootSyntax;
+    public sealed override RootSyntax Root { get; }
     public sealed override ImmutableArray<Diagnostic> Diagnostics { get; }   // PostgreSQL event order, then the library's warnings (§4.2)
     public Diagnostic? FirstError { get; }                      // == PostgreSQL's error
     public bool HasErrors => FirstError is not null;
-    public SourceText GetText();                                // Text[Span] as a zero-copy window
-    public LineMap Lines { get; }                               // lazy; covers the whole Text (below)
-    public SyntaxToken FindToken(int position);
+    public SyntaxToken FindToken(int position);                 // Span.Start to Span.End
+    public int ToPostgresPosition(int offset);                  // §1.10
+    public int FromPostgresPosition(int position);
+    public int? FromPostgresPosition(PostgresPosition position);
     public TokenEnumerable GetTokens(bool includeMissing = false);   // the tree's tokens in text order, EOF last (struct enumerable)
 }
 
@@ -1330,20 +1318,25 @@ public static class SqlStates                                 // five-character 
 
 - **Diagnostic**: the plan fixes the fields (Id, Severity, SqlState, Message, Detail, Hint, Location, `PostgresPosition`, Layer, Phase, `IsPostgresCompatible`, Expected); pl-plugins.md adds `Component` and `Context`, which the PL host needs. The type lives in `Pg.Syntax.Abstractions`, and [pl-plugins.md](pl-plugins.md) §4 declares it; this document only says how raw parsing fills it. The design's `DiagnosticId Id`, `int? Position`, `int CursorPosition` and `TextSpan Span` became a string `Id`, `Location` and `PostgresPosition`, so "no position" is Kind `None`, not 0. The ordering key `(RaiseIndex, Stage, Sequence)` stays internal (§4.2).
 - **SQLSTATE catalog** (not built yet: the texts and SQLSTATEs are in the two `Render` methods of `LexMessages` and `ParseMessages`, and nothing public lists them): `DiagnosticCatalog` maps each id to severity, SQLSTATE, format and hint. It covers every raw-parsing site, including 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) for `invalid Unicode escape` in `E''` strings (U& strings raise it as 42601), and 22021 with no cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`. A test checks every catalog SQLSTATE against `vendor/postgresql/errcodes.txt`.
-- **`Lines`** maps the whole `Text`, so line numbers of a segment tree are document lines and agree with its absolute positions. It breaks lines at CRLF, CR and LF only (§1.11). Trees created by `SqlScript` share the script's single instance; a standalone `Parse(text, span)` builds its own on first use, in O(|Text|).
+- **Lines**: `tree.Text.Lines`. They are those of the whole `Text`, so line numbers of a segment tree are document lines and agree with its absolute positions. Trees of the same `SourceText` share them; they are found once, when they are asked for first.
 - **`GetTokens()`** enumerates the tree's tokens in text order: every present token, then EOF. With `includeMissing: true`, the zero-width missing tokens are interleaved at their positions. Skipped tokens and UESCAPE-clause tokens are trivia (§1.5) and are reached through `GetStructure()`. For a segment tree it yields only the segment's tokens.
-- **Open, cross-document** (settled at the M2 API review, which freezes the tree API and the Abstractions stable tier together): pl-plugins.md's kernel declares `LanguageSyntaxTree.Text` as a `SourceText` and offers lines through `SourceText.GetLines` (`TextLineCollection`), while this sketch keeps the design's `string Text` plus `TextSpan Span` (absolute offsets for segments parsed in place) and `LineMap Lines`. The code has the kernel's `SourceText Text` so far, and neither a span nor lines. One text API has to serve both; the semantics above (absolute offsets, whole-text lines, CRLF/CR/LF only) are what it must keep.
+- **One text API** (P, 2026-12-24; the M2 API review confirms it): `SourceText` in `Pg.Syntax.Abstractions`, with `Lines` (`TextLineCollection`, `TextLine`, `LinePosition`, `LinePositionSpan`, `PositionEncoding`) and PostgreSQL's positions. This sketch had a `string Text` and a `LineMap Lines` on the tree, and pl-plugins.md `SourceText.GetLines(LineBreaks)`; one had to give way.
+- **Left out** (P, 2026-12-24; the M2 API review decides; all of them can be added later without breaking anyone):
+  - `SyntaxTree.GetText()`: beside `Text` it would be the same for a whole text and another one for a part, where `GetText().AsSpan(node.Span)` is wrong. `tree.Text.Window(tree.Span)` says what it is.
+  - `GetRoot<TRoot>()`: a cast of `Root` is shorter.
+  - `ParseTypeName`, `ParsePlpgsqlExpression`, `ParsePlpgsqlAssignment`: `Parse` with a `SqlParseMode` does the same.
+  - The extension members for `SyntaxKind` and `string` below. An extension indexer with a `TextSpan` does not work on `string` (CS1503, tried with the compiler of SDK 11.0.101), and `kind.KeywordCategory` would give another answer than `token.KeywordCategory` for a name that is a keyword.
 
 Supporting namespaces (the design's `PostgreSQL.Parser.*` renamed to the plan's root, as in [pl-plugins.md](pl-plugins.md)):
 - `Pg.Syntax.Syntax`: the nodes, `SyntaxToken`, `SyntaxTrivia`, lists, `SyntaxNodeOrToken`, `SyntaxKind`, `SyntaxFacts`, the visitors and `SqlSyntaxWalker`; the kernel types of `Pg.Syntax.Abstractions` share the namespace.
-- `Pg.Syntax.Text` (`Pg.Syntax.Abstractions`): `TextSpan`, `SourceText`, `LinePosition`, `LineMap`.
+- `Pg.Syntax.Text` (`Pg.Syntax.Abstractions`): `TextSpan`, `SourceText`, `TextLineCollection`, `TextLine`, `LinePosition`, `LinePositionSpan`, `PositionEncoding`.
 - `Pg.Syntax.Diagnostics` (`Pg.Syntax.Abstractions`): `Diagnostic`, `Location`, `PostgresPosition`.
 - `Pg.Syntax.Scripting`: `SqlScript.Split/Parse`, the exact psql-19 emulator (plan: Script API). **A segment is the sent buffer plus an offset map back to the script**, because psql does not always send a substring of the script: `\;` sends `;`, `:var`, `:'var'` and `:"var"` are interpolated, and meta-commands are removed from the buffer.
   - Verbatim segments (the sent buffer is a substring of the script) are parsed in place with `Parse(text, span)`.
   - A transformed segment is parsed from its sent buffer, and spans are mapped back to the script through the offset map. `PostgresPosition` stays relative to the sent buffer, which is what PostgreSQL reports (TV-065).
   - Segments start where psql would start sending, i.e. after leading whitespace and `--` comments.
 
-C# 14/15 conveniences (not built yet):
+C# 14/15 conveniences of the first design (left out, above):
 
 ```csharp
 public static class SyntaxKindExtensions
@@ -2280,7 +2273,7 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 #### API not built yet
 
 What §1.4 to §1.8, §2.3 and §8 declare and the code does not have, compared member by member on 2026-12-23. The M2 API
-review starts from this list.
+review starts from this list, and from what was left out on purpose (§8).
 
 - **`SyntaxToken`** (§1.4): `IsBareLabel` (there is `SyntaxFacts.IsBareLabelKeyword`), `Value` with the `TokenValue` union,
   `ValueTextEquals`, `HasLeadingTrivia`, `HasTrailingTrivia`, `ContainsDiagnostics`, `GetDiagnostics` and `IsEquivalentTo`.
@@ -2294,11 +2287,8 @@ review starts from this list.
 - **`SyntaxNodeOrToken`** (§1.8): nothing is missing.
 - **`SyntaxFacts`** (§2.3): the text of a token whose kind has only one, `GetNodeType`, and a public way to the
   `NameCategory` of a slot.
-- **`SyntaxTree`** (§8): `Parse` with a `TextSpan`, and `Span`; the `CancellationToken` of every `Parse`; `ParseTypeName`,
-  `ParsePlpgsqlExpression` and `ParsePlpgsqlAssignment` (`Parse` with a `SqlParseMode` does the same); `GetRoot<TRoot>`;
-  `GetText`; `Lines` with `LineMap` and `LinePosition`; `includeMissing` of `GetTokens`.
-- **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics; the conversions between
-  offsets and PostgreSQL's positions (§1.10); the extension members. `Diagnostic.Expected` exists and is always empty.
+- **`SyntaxTree`** (§8): `includeMissing` of `GetTokens`.
+- **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics. `Diagnostic.Expected` exists and is always empty.
 
 The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,
 `SeparatorCount` on separated lists, and `FullSpan` and `Any` on trivia lists.

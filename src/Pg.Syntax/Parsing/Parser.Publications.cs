@@ -160,6 +160,7 @@ internal sealed partial class Parser
     {
         int m = LrMark();
         int position = _tokens[_pos].Start;
+        int nowhere = _lexed.Start;     // gram.y sets no location for some objects, so PostgreSQL reports the beginning of the text
         bool columns;
         bool where;
         switch (_cur)
@@ -170,7 +171,7 @@ internal sealed partial class Parser
                 columns = ParsePubColumns();
                 where = ParseOptWhereClauseInParens();
                 LrReduce(m);
-                return new PubObject(PubKind.Table, false, true, where, columns, 0);
+                return new PubObject(PubKind.Table, false, true, where, columns, nowhere);
 
             case SyntaxKind.TablesKeyword when Peek() == SyntaxKind.InKeyword:
                 EatToken();
@@ -210,7 +211,7 @@ internal sealed partial class Parser
                 columns = ParsePubColumns();
                 where = ParseOptWhereClauseInParens();
                 LrReduce(m);
-                return new PubObject(PubKind.Continuation, false, true, where, columns, 0);
+                return new PubObject(PubKind.Continuation, false, true, where, columns, nowhere);
         }
 
         if (!ParserKinds.IsColId(_cur))
@@ -231,7 +232,7 @@ internal sealed partial class Parser
             columns = ParsePubColumns();
             where = ParseOptWhereClauseInParens();
             LrReduce(m);
-            return new PubObject(PubKind.Continuation, false, true, where, columns, 0);
+            return new PubObject(PubKind.Continuation, false, true, where, columns, nowhere);
         }
 
         columns = ParsePubColumns();

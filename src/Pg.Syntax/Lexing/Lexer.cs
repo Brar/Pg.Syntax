@@ -27,10 +27,13 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     internal const int LiteralByteLimit = 1 << 29;
 
-    private ReadOnlySpan<char> _s;              // the text PostgreSQL sees: up to the first U+0000
+    private const int CheckInterval = 1 << 16;  // the characters after which a cancellation is noticed
+
+    private ReadOnlySpan<char> _s;              // the text up to the end of what PostgreSQL sees: the first U+0000 at most
     private readonly BackslashQuoteMode _backslashQuote;
     private readonly TKeywords _keywords;
     private readonly int _literalLimit;
+    private readonly CancellationToken _cancellationToken;
     private readonly QuoteRepair[]? _repairs;   // for recovery: what is done about quotes whose partner is missing
     private int _literalErrorOffset;            // where the first escape error of the string being read starts
     private int _p;
@@ -38,26 +41,32 @@ internal ref partial struct Lexer<TKeywords>
     private int _count;
     private List<LexDiagnostic>? _diagnostics;
 
+    /// <param name="start">Where the lexer begins. It does not look at what comes before that.</param>
     /// <param name="repairs">
     /// What recovery does about quotes whose partner is missing (Parser.Quotes.cs): literals and quoted identifiers that end at
     /// a line or at a place if they have not ended before, and quotes that are passed over. PostgreSQL knows no such thing; null
     /// for its tokens.
     /// </param>
     public Lexer(
-        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, QuoteRepair[]? repairs = null)
+        ReadOnlySpan<char> visibleText, int start, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit, QuoteRepair[]? repairs,
+        CancellationToken cancellationToken)
     {
+        _cancellationToken = cancellationToken;
         _repairs = repairs;
         _s = visibleText;
+        _p = start;
         _keywords = keywords;
         _backslashQuote = backslashQuote;
         _literalLimit = literalLimit;
-        _tokens = ArrayPool<TokenData>.Shared.Rent((visibleText.Length / 5) + 16);
+        _tokens = ArrayPool<TokenData>.Shared.Rent(((visibleText.Length - start) / 5) + 16);
     }
 
     /// <summary>Lexes the text and hands out the tokens (the last one is the end of the file) and the diagnostics.</summary>
     public (TokenData[] Tokens, List<LexDiagnostic>? Diagnostics) Run()
     {
         ReadOnlySpan<char> s = _s;
+        _cancellationToken.ThrowIfCancellationRequested();
+        int nextCheck = _p + CheckInterval;
         while (true)
         {
             // Trivia can only start with whitespace, - or /. Most tokens follow the token before them directly, or
@@ -75,6 +84,12 @@ internal ref partial struct Lexer<TKeywords>
                 }
 
                 c = s[start];
+            }
+
+            if (start >= nextCheck)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                nextCheck = start + CheckInterval;
             }
 
             switch (CharClasses.Of(c))
@@ -389,6 +404,10 @@ internal ref partial struct Lexer<TKeywords>
 
             AddOperator(i, n);
             i += n;
+            if ((i - start) % CheckInterval == 0)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();      // the run can be the whole text, and each sign a token
+            }
         }
 
         _p = cut;

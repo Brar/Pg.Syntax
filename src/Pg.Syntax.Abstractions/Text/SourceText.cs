@@ -2,13 +2,16 @@ namespace Pg.Syntax.Text;
 
 /// <summary>An immutable text, or a window into one. Windows share the buffer of the text they were cut from.</summary>
 /// <remarks>
-/// M0 skeleton (pl-plugins.md §4). Lines, PostgreSQL cursor positions and UTF-8 offsets arrive with the lexer (M1).
+/// M2 draft (pl-plugins.md §4). The API is not frozen before the M2 review. UTF-8 offsets come with PL/pgSQL (M10b).
 /// </remarks>
 public sealed class SourceText
 {
     private readonly string _buffer;
     private readonly int _start;
     private string? _text;
+    private TextLineCollection? _lines;
+    private UnitCounts? _characters;        // of code points
+    private UnitCounts? _bytes;             // of UTF-8
 
     private SourceText(string buffer, int start, int length)
     {
@@ -19,6 +22,20 @@ public sealed class SourceText
 
     /// <summary>The number of characters (UTF-16 code units).</summary>
     public int Length { get; }
+
+    /// <summary>The lines of the text. They are found once, when they are asked for first.</summary>
+    public TextLineCollection Lines
+    {
+        get
+        {
+            if (_lines is null)
+            {
+                Interlocked.CompareExchange(ref _lines, new TextLineCollection(this), null);
+            }
+
+            return _lines;
+        }
+    }
 
     /// <summary>The character at <paramref name="index"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the text.</exception>
@@ -58,10 +75,44 @@ public sealed class SourceText
         return _buffer.AsSpan(_start + span.Start, span.Length);
     }
 
+    /// <summary>
+    /// A place in the text as PostgreSQL's error messages give it: 1 for the first character, and a surrogate pair is one
+    /// character. So is a surrogate without its partner. A place inside of a pair counts as its start.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> is outside the text.</exception>
+    public int ToPostgresPosition(int offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, Length);
+        return (int)GetCounts(PositionEncoding.Utf32).Before(offset) + 1;
+    }
+
+    /// <summary>The place in the text of a position in PostgreSQL's error messages: the reverse of <see cref="ToPostgresPosition"/>.</summary>
+    /// <param name="position">1 for the first character; one more than the number of characters for the end of the text.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The text has no such position.</exception>
+    public int FromPostgresPosition(int position)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(position, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, ToPostgresPosition(Length));
+        return GetCounts(PositionEncoding.Utf32).Find(position - 1);
+    }
+
     /// <summary>The text as a string. The string is cached; a text made from a whole string returns that string.</summary>
     public override string ToString() => _text ??= _buffer.Substring(_start, Length);
 
-    private void CheckSpan(TextSpan span)
+    /// <summary>The counts of characters or of UTF-8 bytes, made once when they are needed first.</summary>
+    internal UnitCounts GetCounts(PositionEncoding encoding)
+    {
+        ref UnitCounts? counts = ref encoding == PositionEncoding.Utf8 ? ref _bytes : ref _characters;
+        if (counts is null)
+        {
+            Interlocked.CompareExchange(ref counts, new UnitCounts(this, encoding), null);
+        }
+
+        return counts;
+    }
+
+    internal void CheckSpan(TextSpan span)
     {
         // Not by the end: that of a span that is too long overflows.
         if (span.Start < 0 || span.Length < 0 || span.Start > Length || span.Length > Length - span.Start)

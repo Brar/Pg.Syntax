@@ -28,8 +28,11 @@ public abstract class LanguageSyntaxTree
     /// <summary>The facts of the tree's language.</summary>
     public LanguageSyntaxFacts Facts { get; }
 
-    /// <summary>The text the tree was parsed from.</summary>
+    /// <summary>The text the tree was parsed from. All spans and positions are those of this text.</summary>
     public SourceText Text { get; }
+
+    /// <summary>The part of the text that the tree covers: the full span of its root. Mostly that is the whole text.</summary>
+    public virtual TextSpan Span => new(0, Text.Length);
 
     /// <summary>The root node. Languages override it with their own node type.</summary>
     public abstract LanguageSyntaxNode Root { get; }
@@ -39,21 +42,22 @@ public abstract class LanguageSyntaxTree
 
     /// <summary>
     /// The token whose full span contains <paramref name="position"/>; where no full span does, because the language keeps
-    /// no trivia, the nearest token after it; the last token at the end of the text.
+    /// no trivia, the nearest token after it; the last token at the end of <see cref="Span"/>.
     /// </summary>
     /// <remarks>
     /// A token is a struct, so a language cannot override this with its own token type. It declares a typed
     /// <c>new FindToken</c> instead and implements <see cref="FindTokenCore"/>.
     /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside the text.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside of <see cref="Span"/>.</exception>
     public LanguageSyntaxToken FindToken(int position)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(position);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, Text.Length);
+        TextSpan span = Span;
+        ArgumentOutOfRangeException.ThrowIfLessThan(position, span.Start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, span.End);
         return FindTokenCore(position);
     }
 
-    /// <summary>Implements <see cref="FindToken"/>. The position is inside the text.</summary>
+    /// <summary>Implements <see cref="FindToken"/>. The position is inside of <see cref="Span"/> or at its end.</summary>
     protected abstract LanguageSyntaxToken FindTokenCore(int position);
 
     // Implementer tier. A token is (parent, handle). The handle is opaque to everyone but the tree that made it, and

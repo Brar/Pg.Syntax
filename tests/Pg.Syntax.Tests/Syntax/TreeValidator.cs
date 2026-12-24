@@ -1,6 +1,5 @@
 using System.Globalization;
 using Pg.Syntax.Syntax;
-using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Tests.Syntax;
 
@@ -28,14 +27,15 @@ internal static class TreeValidator
             return "The root has a parent, or there is none.";
         }
 
-        if (tree.Root.FullSpan != new TextSpan(0, text.Length))
+        if (tree.Root.FullSpan != tree.Span)
         {
-            return Say($"The root covers {tree.Root.FullSpan} of a text of {text.Length}.");
+            return Say($"The root covers {tree.Root.FullSpan}, not {tree.Span}.");
         }
 
         using IEnumerator<SyntaxToken> tokens = tree.GetTokens().GetEnumerator();
         bool hasErrors = tree.HasErrors;
-        int position = 0;
+        int position = tree.Span.Start;
+        int missing = 0;
         var open = new Stack<OpenNode>();
         open.Push(new OpenNode { Node = tree.Root, Children = tree.Root.ChildNodesAndTokens().GetEnumerator() });
         while (open.TryPop(out OpenNode current))
@@ -61,6 +61,12 @@ internal static class TreeValidator
                     if (!hasErrors)
                     {
                         return Say($"{current.Node.Kind} misses a {token.Kind}, but PostgreSQL accepts the text.");
+                    }
+
+                    // The tree has a table of them, in their order, and nothing in it that no node has.
+                    if (token.Handle != TokenHandle.FromMissing(missing++))
+                    {
+                        return Say($"The missing {token.Kind} of {current.Node.Kind} at {token.Span} is not the next one.");
                     }
 
                     if (token.FullSpan.Length != 0 || token.Span.Start != position)
@@ -120,7 +126,8 @@ internal static class TreeValidator
         }
 
         return tokens.MoveNext() ? Say($"No node has the {tokens.Current.LexicalKind} at {tokens.Current.Span}.")
-            : position != text.Length ? Say($"The tokens end at {position} of {text.Length}.")
+            : position != tree.Span.End ? Say($"The tokens end at {position}, not at {tree.Span.End}.")
+            : missing != tree.MissingCount ? Say($"There are {tree.MissingCount} missing tokens, and the nodes have {missing}.")
             : null;
     }
 
@@ -175,6 +182,7 @@ internal static class TreeValidator
 
     private static string? CheckTrivia(SyntaxTrivia trivia, string text, bool hasErrors, ref int position)
     {
+        int end = trivia.Token.SyntaxTree!.Span.End;
         if (trivia.Span.Start != position || trivia.Span.Length == 0)
         {
             return Say($"The {trivia.Kind} at {trivia.Span} should begin at {position}.");
@@ -190,7 +198,7 @@ internal static class TreeValidator
             SyntaxKind.MultiLineCommentTrivia => piece.StartsWith("/*") && (hasErrors || piece.EndsWith("*/")),
             SyntaxKind.UescapeClauseTrivia => piece.StartsWith("uescape", StringComparison.OrdinalIgnoreCase),
             SyntaxKind.SkippedTokensTrivia => hasErrors,
-            SyntaxKind.NulTailTrivia => piece[0] == '\0' && position == text.Length,
+            SyntaxKind.NulTailTrivia => piece[0] == '\0' && position == end,
             _ => false,
         };
         return fits ? null : Say($"The text at {trivia.Span} is no {trivia.Kind}.");

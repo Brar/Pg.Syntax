@@ -320,13 +320,15 @@ public sealed class SourceText
     public ReadOnlySpan<char> AsSpan();
     public ReadOnlySpan<char> AsSpan(TextSpan span);
     public override string ToString();                         // cached; no copy for whole-string windows
-    public TextLineCollection GetLines(LineBreaks breaks = LineBreaks.Standard);
+    public TextLineCollection Lines { get; }                   // CRLF, CR or LF (the plan's text layer); built once, on first use (syntax-tree.md §8)
     public int ToPostgresPosition(int offset);                 // 1-based code points (cursorpos semantics)
     public int FromPostgresPosition(int position);
+    // With PL/pgSQL (M10b), not built yet:
     public int GetUtf8Offset(int offset);                      // UTF-8 bytes before offset; a lone surrogate counts as U+FFFD (3 bytes)
     public int GetUtf8Length(TextSpan span);                   // same rule; PL/pgSQL locations, INTO blanking and line lookup count bytes
 }
-public enum LineBreaks : byte { Standard, LfOnly }            // Standard = CRLF, CR or LF (the plan's text layer); LfOnly = plpgsql_location_to_lineno
+// PL/pgSQL counts lines by LF alone (plpgsql_location_to_lineno). That is one function of the PL/pgSQL package, not a second
+// kind of line here (P, 2026-12-24; the first design had GetLines(LineBreaks)).
 
 public enum MapSegmentKind : byte
 {
@@ -432,7 +434,7 @@ public sealed class EmbeddedLocation : Location   // Kind = Embedded
     public TextSpan Span { get; }                                  // in Source.Text
     public MapPrecision Precision { get; }
     public Location Parent { get; }                                // host literal, or the enclosing embedded location
-    public LinePositionSpan GetLineSpan(LineBreaks breaks);
+    public LinePositionSpan GetLineSpan();
 }
 
 public sealed record PostgresErrorFields(string Severity, string? SqlState, string Message, string? Detail, string? Hint,
@@ -491,6 +493,7 @@ public abstract class LanguageSyntaxTree : IEmbeddedSyntax
     protected LanguageSyntaxTree(LanguageSyntaxFacts facts, SourceText text, EmbeddedSource embedding); // embedded: the source, not the context
     public LanguageSyntaxFacts Facts { get; }
     public SourceText Text { get; }
+    public virtual TextSpan Span { get; }                               // the part of Text that the tree covers; mostly all of it
     [Experimental("PGPL001")] public EmbeddedSource? Embedding { get; }   // null: root document or standalone body
     public abstract LanguageSyntaxNode Root { get; }
     public abstract ImmutableArray<Diagnostic> Diagnostics { get; }      // RawParser layer: this tree's own text (§11)
@@ -1188,7 +1191,7 @@ EmbeddedCode Run(Slot slot, EmbeddedParseContext context)
   - EXCEPTION WHEN condition names and RAISE SQLSTATEs are checked at compile time, as the server does (§1.3), against a condition table generated from the vendored `errcodes.txt` the way `generate-plerrcodes.pl` builds `plerrcodes.h`, with a byte-identity test.
   - Compile options: `#variable_conflict`, `#print_strict_params`, `#option dump`.
   - Extra checks run only in Validation.
-  - "near line N" emulates `plpgsql_latest_lineno` in Bison's action order, with `LineBreaks.LfOnly`.
+  - "near line N" emulates `plpgsql_latest_lineno` in Bison's action order, counting LF alone.
 - **Regions.** Every fragment becomes an `EmbeddedRegion`, already parsed when it was checked and lazy otherwise. Regions drive classification and nested sites, such as a CREATE FUNCTION that the body executes. Speculative regions for `EXECUTE '…'` and `format('…')` are optional and off by default.
 - **Tree.**
   - The tree is generated on the kernel, with `closed` category bases (`PlPgSqlStatementSyntax`, …).

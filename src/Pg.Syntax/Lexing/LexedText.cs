@@ -1,24 +1,28 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using Pg.Syntax.Syntax;
+using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Lexing;
 
 /// <summary>
-/// A text with its tokens and the diagnostics of the lexer and the filter (lexer.md §9.1). The tokens are those of
-/// PostgreSQL's core lexer, one to one; what the filter found is noted on them as flags.
+/// A text, or a part of one, with its tokens and the diagnostics of the lexer and the filter (lexer.md §9.1). The tokens are
+/// those of PostgreSQL's core lexer, one to one; what the filter found is noted on them as flags. All offsets are those of the
+/// whole text, and nothing outside of the part is read.
 /// </summary>
 internal sealed class LexedText
 {
-    private const int BlockShift = 12;
-
     private readonly bool _hasSurrogates;
-    private int[]? _pairsBeforeBlock;
 
-    private LexedText(string text, int visibleLength, TokenData[] tokens, LexDiagnostic[] diagnostics, int maxBracketDepth, bool hasSurrogates, bool hasLoneSurrogate)
+    private LexedText(
+        SourceText source, TextSpan span, int visibleEnd, TokenData[] tokens, LexDiagnostic[] diagnostics, int maxBracketDepth, bool hasSurrogates, bool hasLoneSurrogate)
     {
-        Text = text;
-        VisibleLength = visibleLength;
+        Source = source;
+        Text = source.ToString();
+        Start = span.Start;
+        End = span.End;
+        VisibleEnd = visibleEnd;
         Tokens = tokens;
         Diagnostics = diagnostics;
         MaxBracketDepth = maxBracketDepth;
@@ -26,15 +30,24 @@ internal sealed class LexedText
         HasLoneSurrogate = hasLoneSurrogate;
     }
 
+    public SourceText Source { get; }
+
+    /// <summary>The whole text, also if only a part of it was lexed.</summary>
     public string Text { get; }
 
-    /// <summary>
-    /// The length of the text PostgreSQL sees: up to the first U+0000, because PostgreSQL takes its input as a C
-    /// string (lexer.md §1.3).
-    /// </summary>
-    public int VisibleLength { get; }
+    /// <summary>Where the part begins that was lexed.</summary>
+    public int Start { get; }
 
-    /// <summary>The tokens; the last one is the end of the file, at <see cref="VisibleLength"/>.</summary>
+    /// <summary>Where that part ends.</summary>
+    public int End { get; }
+
+    /// <summary>
+    /// Where the text ends that PostgreSQL sees: at the first U+0000, because PostgreSQL takes its input as a C string
+    /// (lexer.md §1.3).
+    /// </summary>
+    public int VisibleEnd { get; }
+
+    /// <summary>The tokens; the last one is the end of the file, at <see cref="VisibleEnd"/>.</summary>
     public TokenData[] Tokens { get; }
 
     /// <summary>The diagnostics in PostgreSQL's order: by the ordering key of lexer.md §8.3.</summary>
@@ -71,6 +84,11 @@ internal sealed class LexedText
     public static LexedText Lex(string text, BackslashQuoteMode backslashQuote = BackslashQuoteMode.SafeEncoding, QuoteRepair[]? repairs = null) =>
         Lex(text, default(SqlKeywords), backslashQuote, filter: true, repairs: repairs);
 
+    /// <summary>Lexes a part of a text as SQL.</summary>
+    public static LexedText Lex(
+        SourceText text, TextSpan span, BackslashQuoteMode backslashQuote, QuoteRepair[]? repairs = null, CancellationToken cancellationToken = default) =>
+        Lex(text, span, default(SqlKeywords), backslashQuote, true, Lexer<SqlKeywords>.LiteralByteLimit, repairs, cancellationToken);
+
     /// <summary>
     /// Lexes a text over any keyword list. The filter belongs to SQL; another language reads the core tokens.
     /// </summary>
@@ -78,42 +96,65 @@ internal sealed class LexedText
     public static LexedText Lex<TKeywords>(
         string text, TKeywords keywords, BackslashQuoteMode backslashQuote, bool filter, int literalLimit = Lexer<SqlKeywords>.LiteralByteLimit,
         QuoteRepair[]? repairs = null)
+        where TKeywords : struct, IKeywordLookup =>
+        Lex(SourceText.From(text), new TextSpan(0, text.Length), keywords, backslashQuote, filter, literalLimit, repairs, default);
+
+    private static LexedText Lex<TKeywords>(
+        SourceText source, TextSpan span, TKeywords keywords, BackslashQuoteMode backslashQuote, bool filter, int literalLimit, QuoteRepair[]? repairs,
+        CancellationToken cancellationToken)
         where TKeywords : struct, IKeywordLookup
     {
-        ArgumentNullException.ThrowIfNull(text);
-        int nul = text.IndexOf('\0', StringComparison.Ordinal);
-        int visibleLength = nul < 0 ? text.Length : nul;
-        ReadOnlySpan<char> visible = text.AsSpan(0, visibleLength);
-        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) = new Lexer<TKeywords>(visible, keywords, backslashQuote, literalLimit, repairs).Run();
-        int maxDepth = filter ? TokenFilter.Run(visible, tokens, ref diagnostics) : 0;
+        ReadOnlySpan<char> part = source.AsSpan(span);
+        int nul = part.IndexOf('\0');
+        part = nul < 0 ? part : part[..nul];
+        int visibleEnd = span.Start + part.Length;
+        ReadOnlySpan<char> visible = source.AsSpan(new TextSpan(0, visibleEnd));
+        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) =
+            new Lexer<TKeywords>(visible, span.Start, keywords, backslashQuote, literalLimit, repairs, cancellationToken).Run();
+        int fromLexer = diagnostics?.Count ?? 0;
+        int maxDepth = filter ? TokenFilter.Run(visible, tokens, ref diagnostics, cancellationToken) : 0;
 
-        // Warnings of this library, which PostgreSQL does not have. They sort after everything PostgreSQL says.
+        // The filter's diagnostics were added after the lexer's. Each of the two is in the order of the key, and by the key each
+        // stands where PostgreSQL raises it: with the token it was reading at that moment.
+        LexDiagnostic[] sorted = diagnostics is null ? []
+            : Merge(CollectionsMarshal.AsSpan(diagnostics)[..fromLexer], CollectionsMarshal.AsSpan(diagnostics)[fromLexer..]);
+
+        // Warnings of this library, which PostgreSQL does not have. They come behind everything PostgreSQL says.
         if (nul >= 0)
         {
-            (diagnostics ??= []).Add(new LexDiagnostic(LexDiagnosticCode.TextAfterNul, tokens.Length, LexStage.Lexer, diagnostics.Count, nul, NearKind.None, 0, 0, tokens.Length - 1));
+            AddWarning(LexDiagnosticCode.TextAfterNul, visibleEnd);
         }
 
-        bool hasSurrogates = visible.IndexOfAnyInRange('\uD800', '\uDFFF') >= 0;
-        int surrogate = hasSurrogates ? FirstLoneSurrogate(visible) : -1;
-        bool hasLoneSurrogate = surrogate >= 0;
-        if (hasLoneSurrogate)
+        bool hasSurrogates = part.ContainsAnyInRange('\uD800', '\uDFFF');
+        int loneSurrogate = hasSurrogates ? FirstLoneSurrogate(part) : -1;
+        if (loneSurrogate >= 0)
         {
-            (diagnostics ??= []).Add(new LexDiagnostic(LexDiagnosticCode.LoneSurrogate, tokens.Length, LexStage.Lexer, diagnostics.Count, surrogate, NearKind.None, 0, 0, tokens.Length - 1));
+            AddWarning(LexDiagnosticCode.LoneSurrogate, span.Start + loneSurrogate);
         }
 
-        LexDiagnostic[] sorted = [];
-        if (diagnostics is not null)
+        return new LexedText(source, span, visibleEnd, tokens, sorted, maxDepth, hasSurrogates, loneSurrogate >= 0);
+
+        void AddWarning(LexDiagnosticCode code, int position) =>
+            sorted = [.. sorted, new LexDiagnostic(code, tokens.Length, LexStage.Lexer, sorted.Length, position, NearKind.None, 0, 0, tokens.Length - 1)];
+    }
+
+    private static LexDiagnostic[] Merge(ReadOnlySpan<LexDiagnostic> lexer, ReadOnlySpan<LexDiagnostic> filter)
+    {
+        var merged = new LexDiagnostic[lexer.Length + filter.Length];
+        int next = 0;
+        int count = 0;
+        foreach (LexDiagnostic diagnostic in lexer)
         {
-            sorted = [.. diagnostics];
-            if (filter && sorted.Length > 1)
+            while (next < filter.Length && LexDiagnostic.CompareKeys(filter[next], diagnostic) < 0)
             {
-                // The filter's diagnostics were added after the lexer's. Sorting by the key puts each where
-                // PostgreSQL raises it: with the token it was reading at that moment.
-                Array.Sort(sorted, LexDiagnostic.CompareKeys);
+                merged[count++] = filter[next++];
             }
+
+            merged[count++] = diagnostic;
         }
 
-        return new LexedText(text, visibleLength, tokens, sorted, maxDepth, hasSurrogates, hasLoneSurrogate);
+        filter[next..].CopyTo(merged.AsSpan(count));
+        return merged;
     }
 
     /// <summary>A text with every lone surrogate replaced by U+FFFD.</summary>
@@ -169,12 +210,8 @@ internal sealed class LexedText
     /// <summary>
     /// PostgreSQL's cursor position for a UTF-16 offset: the number of characters before it, plus one. A surrogate
     /// pair is one character, and so is a lone surrogate (lexer.md §1.2). Returns 0 for a negative offset, which
-    /// stands for "no position".
+    /// stands for "no position". PostgreSQL gets the part of the text that was lexed, and counts from its beginning.
     /// </summary>
-    /// <remarks>
-    /// A text without surrogates needs no work. Otherwise the pairs before each block of 4,096 characters are
-    /// counted once, so a position costs at most one block (lexer.md §9.10).
-    /// </remarks>
     public int CursorPosition(int offset)
     {
         if (offset < 0)
@@ -182,46 +219,15 @@ internal sealed class LexedText
             return 0;
         }
 
-        offset = Math.Min(offset, VisibleLength);
+        offset = Math.Min(offset, VisibleEnd);
         if (!_hasSurrogates)
         {
-            return offset + 1;
+            return offset - Start + 1;
         }
 
-        int[] pairsBeforeBlock = _pairsBeforeBlock ?? BuildPairCounts();
-        int block = offset >> BlockShift;
-        return offset - pairsBeforeBlock[block] - CountPairEnds(block << BlockShift, offset) + 1;
-    }
-
-    /// <summary>
-    /// Counts the low surrogates in a range that follow a high surrogate. Such a low surrogate always completes a
-    /// pair, because a high surrogate is never the second half of one.
-    /// </summary>
-    private int CountPairEnds(int from, int to)
-    {
-        ReadOnlySpan<char> text = Text;
-        int pairs = 0;
-        for (int i = Math.Max(from, 1); i < to; i++)
-        {
-            if (char.IsLowSurrogate(text[i]) && char.IsHighSurrogate(text[i - 1]))
-            {
-                pairs++;
-            }
-        }
-
-        return pairs;
-    }
-
-    private int[] BuildPairCounts()
-    {
-        int[] counts = new int[(VisibleLength >> BlockShift) + 1];
-        for (int block = 1; block < counts.Length; block++)
-        {
-            counts[block] = counts[block - 1] + CountPairEnds((block - 1) << BlockShift, block << BlockShift);
-        }
-
-        // Two threads may both build it; the results are equal.
-        return Interlocked.CompareExchange(ref _pairsBeforeBlock, counts, null) ?? counts;
+        // To the text a place inside of a pair is its start. For the part, half of a pair at its end is a character.
+        bool endsInsidePair = offset == End && offset > Start && offset < Text.Length && char.IsSurrogatePair(Text[offset - 1], Text[offset]);
+        return Source.ToPostgresPosition(offset) - Source.ToPostgresPosition(Start) + (endsInsidePair ? 2 : 1);
     }
 }
 

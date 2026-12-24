@@ -128,7 +128,8 @@ public class SyntaxTreeTests
     [Fact]
     public void Arguments_are_checked()
     {
-        Assert.Throws<ArgumentNullException>(static () => SyntaxTree.Parse(null!));
+        Assert.Throws<ArgumentNullException>("text", static () => SyntaxTree.Parse((string)null!));
+        Assert.Throws<ArgumentNullException>("text", static () => SyntaxTree.Parse((SourceText)null!));
         Assert.Throws<ArgumentOutOfRangeException>(static () => SyntaxTree.Parse("", (SqlParseMode)6));
         SyntaxTree tree = SyntaxTree.Parse("CHECKPOINT");
         Assert.Throws<ArgumentOutOfRangeException>(() => tree.FindToken(-1));

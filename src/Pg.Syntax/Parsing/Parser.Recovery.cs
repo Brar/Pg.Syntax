@@ -428,7 +428,7 @@ internal sealed partial class Parser
         if (statement is null)
         {
             // Nothing that begins like a statement: all of it is junk.
-            Rewind(mark with { Missing = _tree.MissingCount });
+            Rewind(mark);
             int last = LastBefore(end);
             MoveTo(end);
             _last = last;

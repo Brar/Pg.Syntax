@@ -546,6 +546,10 @@ internal sealed partial class Parser
             // It is a call after all, and nothing can have the string.
             SkipToken(text);
         }
+        else if (text < 0)
+        {
+            _tree.TruncateMissing(TokenHandle.MissingIndex(text));      // nor the one that is not there
+        }
 
         return new FunctionCallExpressionSyntax(_tree, new FunctionNameSyntax(_tree, name, indirection), arguments, null, null, null, null);
     }

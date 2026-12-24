@@ -28,7 +28,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     private string?[]? _values;
 
     internal SyntaxTree(LexedText lexed, SqlParseMode mode, ParseOptions options)
-        : base(SyntaxLanguageFacts.Instance, SourceText.From(lexed.Text))
+        : base(SyntaxLanguageFacts.Instance, lexed.Source)
     {
         _lexed = lexed;
         Mode = mode;
@@ -37,6 +37,12 @@ public sealed class SyntaxTree : LanguageSyntaxTree
 
     /// <summary>The root node.</summary>
     public override RootSyntax Root => _root!;
+
+    /// <summary>
+    /// The part of <see cref="LanguageSyntaxTree.Text"/> that was parsed. The tree is that of this part alone: nothing outside
+    /// of it was read. But all spans and positions are those of the whole text.
+    /// </summary>
+    public override TextSpan Span => TextSpan.FromBounds(_lexed.Start, _lexed.End);
 
     /// <summary>What the text was parsed as.</summary>
     public SqlParseMode Mode { get; }
@@ -74,27 +80,103 @@ public sealed class SyntaxTree : LanguageSyntaxTree
 
     /// <summary>Parses SQL statements.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-    public static SyntaxTree Parse(string text, ParseOptions? options = null) => Parse(text, SqlParseMode.Default, options);
+    /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    public static SyntaxTree Parse(string text, ParseOptions? options = null, CancellationToken cancellationToken = default) =>
+        Parse(text, SqlParseMode.Default, options, cancellationToken);
 
     /// <summary>Parses a text as PostgreSQL's <c>raw_parser</c> does in the given mode.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
-    public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null)
+    /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Parse(SourceText.From(text), mode, options, cancellationToken);
+    }
+
+    /// <summary>Parses SQL statements. Trees of the same <see cref="SourceText"/> share its lines.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    public static SyntaxTree Parse(SourceText text, ParseOptions? options = null, CancellationToken cancellationToken = default) =>
+        Parse(text, SqlParseMode.Default, options, cancellationToken);
+
+    /// <summary>Parses a text as PostgreSQL's <c>raw_parser</c> does in the given mode.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
+    /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    public static SyntaxTree Parse(SourceText text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Parse(text, new TextSpan(0, text.Length), mode, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Parses a part of a text, for example one statement of a script, as if PostgreSQL got this part alone. The spans in the
+    /// tree are those of the whole text. PostgreSQL's positions count from the beginning of the part.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="span"/> is not inside of the text, or <paramref name="mode"/> is no mode.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    public static SyntaxTree Parse(
+        SourceText text, TextSpan span, SqlParseMode mode = SqlParseMode.Default, ParseOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((byte)mode, (byte)SqlParseMode.PlpgsqlAssignment3, nameof(mode));
         options ??= ParseOptions.Default;
-        return Parser.ParseTree(LexedText.Lex(text, options.BackslashQuote), mode, options);
+        return Parser.ParseTree(LexedText.Lex(text, span, options.BackslashQuote, cancellationToken: cancellationToken), mode, options, cancellationToken);
     }
 
-    /// <summary>The token whose full span contains the position; the end-of-file token at the end of the text.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside the text.</exception>
+    /// <summary>
+    /// The token whose full span contains the position; the end-of-file token at the end of <see cref="Span"/>. A position in
+    /// text that recovery skipped gives the token behind it: the skipped text is a part of its leading trivia.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside of <see cref="Span"/>.</exception>
     public new SyntaxToken FindToken(int position)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(position);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, Text.Length);
+        ArgumentOutOfRangeException.ThrowIfLessThan(position, _lexed.Start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, _lexed.End);
         return GetToken(TokenHandle.FromRaw(Positions.FindRaw(position)));
     }
+
+    /// <summary>
+    /// A place in the text as PostgreSQL reports it for this tree: 1 for the first character of <see cref="Span"/>, and a
+    /// surrogate pair is one character. PostgreSQL does not see what comes behind a U+0000, so a place there counts as the end.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SourceText.ToPostgresPosition"/> counts from the beginning of the whole text, which is not the same for a tree
+    /// of a part of it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> is outside of <see cref="Span"/>.</exception>
+    public int ToPostgresPosition(int offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(offset, _lexed.Start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, _lexed.End);
+        return _lexed.CursorPosition(offset);
+    }
+
+    /// <summary>The place in the text of a position that PostgreSQL reports for it: the reverse of <see cref="ToPostgresPosition"/>.</summary>
+    /// <param name="position">
+    /// 1 for the first character. In PostgreSQL's protocol 0 stands for "no position", and that is refused here.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such position.</exception>
+    public int FromPostgresPosition(int position)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(position, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, _lexed.CursorPosition(_lexed.End));
+
+        // If the tree begins or ends between the halves of a pair, the half in it is a character here, and to the text it is not.
+        return Math.Clamp(Text.FromPostgresPosition(Text.ToPostgresPosition(_lexed.Start) + position - 1), _lexed.Start, _lexed.VisibleEnd);
+    }
+
+    /// <summary>
+    /// The place in the text of a diagnostic's <see cref="Diagnostic.PostgresPosition"/>; null if PostgreSQL reports none, or
+    /// one that does not count in the statement.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such position.</exception>
+    public int? FromPostgresPosition(PostgresPosition position) =>
+        position is { Kind: not PostgresPositionKind.None, Base: PostgresPositionBase.Statement } ? FromPostgresPosition(position.Position) : null;
 
     /// <summary>All tokens that are in the text, in its order. The end-of-file token is the last.</summary>
     public IEnumerable<SyntaxToken> GetTokens()
@@ -112,7 +194,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
 
     internal ReadOnlySpan<TokenData> RawTokens => _lexed.Tokens;
 
-    internal int VisibleLength => _lexed.VisibleLength;
+    internal int VisibleEnd => _lexed.VisibleEnd;
 
     internal int MissingCount => _missing?.Count ?? 0;
 
@@ -331,6 +413,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// </summary>
     private sealed class PositionTables
     {
+        private readonly int _start;            // where the first token's leading trivia begins
         private readonly int[] _ends;
         private readonly int[]? _raws;          // by ordinal: the index in the token table; null if they are the same
         private readonly TokenData[] _tokens;
@@ -339,6 +422,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         public PositionTables(LexedText lexed)
         {
             TokenData[] tokens = lexed.Tokens;
+            _start = lexed.Start;
             _tokens = tokens;
             const TokenFlags Trivia = TokenFlags.UescapeClause | TokenFlags.Skipped;
             int count = 0;
@@ -373,7 +457,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
                     position = tokens[next++].End;
                 }
 
-                _ends[ordinal++] = next == tokens.Length ? text.Length : TrailingEnd(text, position, tokens[next].Start);
+                _ends[ordinal++] = next == tokens.Length ? lexed.End : TrailingEnd(text, position, tokens[next].Start);
             }
         }
 
@@ -385,7 +469,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         /// <summary>The ordinal of a token of the tree; for any other token that of the next one.</summary>
         public int Ordinal(int raw) => _ordinals is null ? raw : _ordinals[raw];
 
-        public int FullStart(int ordinal) => ordinal == 0 ? 0 : _ends[ordinal - 1];
+        public int FullStart(int ordinal) => ordinal == 0 ? _start : _ends[ordinal - 1];
 
         public int FullEnd(int ordinal) => _ends[ordinal];
 

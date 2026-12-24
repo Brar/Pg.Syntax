@@ -626,6 +626,19 @@ findings". Choices made on that, all of them Claude's (P):
     what separates two strings, the order in which the repairs are tried, and that the warning stands at the quote that is
     passed over. Nothing more is built for missing quotes after this; what a review found was mended.
 
+### 2026-12-24: the missing members of the tree's API
+
+The user said "Continue" to the missing API parts of M2. Everything here is Claude's proposal (P) for the M2 API review; the
+user has decided none of it. Four reviewers looked at a written proposal before anything was built (48 points). What was
+taken from them:
+
+- **One text API** (syntax-tree.md §8): `SourceText.Lines` and the conversions on the line collection. `LineMap`,
+  `SyntaxTree.Lines` and `GetLines(LineBreaks)` are gone. Columns follow LSP: one behind the end of the line is its end.
+- **`Parse` takes a `SourceText`, also with a span**, and a `CancellationToken`. The kernel's tree has a `Span` too, because its
+  `FindToken` checks against it and is not virtual.
+- **Left out**, with the reasons in syntax-tree.md §8: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the two like
+  it, and the extension members. The design had them, so the review has to say whether that is right.
+
 ### Open after the spike
 
 - **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
