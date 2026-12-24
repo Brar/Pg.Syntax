@@ -378,7 +378,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     recovery cannot touch the first error. Small corrections at the error (insertion, deletion, a reserved word as a name,
     a misspelled keyword, a missing `;`) are tried with the strict parser itself, and the one that gets furthest is used.
     Where none helps, matched parentheses and the clause keywords take the place of the terminator-set stack and its
-    counters (`docs/design/syntax-tree.md` §4.3 to §4.8). A BEGIN ATOMIC body does not resync at its own `;` yet: that
+    counters (`docs/design/syntax-tree.md` §4.3 to §4.9). A BEGIN ATOMIC body does not resync at its own `;` yet: that
     comes with the nodes of CREATE FUNCTION.
 - **Citations**: each parse method's doc comment starts with `gram.y: <nonterminal>`, listing several names when
   nonterminals are inlined. A source-scanning test fails unless each of the 743 nonterminals is cited or marked

@@ -28,9 +28,14 @@ internal sealed partial class Parser
         return parser._tree;
     }
 
-    private static Parser Run(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root)
+    /// <param name="compared">
+    /// If two readings of a part of a text are compared (Parser.Quotes.cs): where the literals begin that end at their line in
+    /// this one. The text is not read again then.
+    /// </param>
+    private static Parser Run(
+        LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, int[]? compared = null)
     {
-        var parser = new Parser(lexed, mode, options, trace);
+        var parser = new Parser(lexed, mode, options, trace) { _isComparing = compared is not null, _endedLiterals = compared is [_, ..] ? [.. compared] : null };
         RootSyntax result = null!;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
@@ -49,7 +54,7 @@ internal sealed partial class Parser
                 token.Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
 
-            parser = new Parser(lexed, mode, options, trace);
+            parser = new Parser(lexed, mode, options, trace) { _isComparing = compared is not null, _endedLiterals = compared is [_, ..] ? [.. compared] : null };
             LargeStack.Run(() => result = parser.ParseToplevel());
         }
 
@@ -256,34 +261,46 @@ internal sealed partial class Parser
     /// </summary>
     private ImmutableArray<Diagnostic> CreateDiagnostics()
     {
-        ParseOutcome outcome = Outcome();
-        if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && outcome.Notices is null or []
-            && _lexed.Diagnostics.Length == 0)
+        ImmutableArray<Diagnostic>.Builder diagnostics;
+        if (_postgresDiagnostics is not null)
         {
-            return [];
+            diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
+            AddPostgresDiagnostics(diagnostics);
+            AddLaterErrors(diagnostics);
         }
-
-        ImmutableArray<Diagnostic>.Builder diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
-        foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
+        else
         {
-            diagnostics.Add(CreateDiagnostic(notice, isPostgres: true));
-        }
-
-        if (outcome.FirstError is RenderedDiagnostic error)
-        {
-            diagnostics.Add(CreateDiagnostic(error, isPostgres: true));
-            if (_full)
+            ParseOutcome outcome = Outcome();
+            if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && outcome.Notices is null or []
+                && _lexed.Diagnostics.Length == 0)
             {
-                AddLaterErrors(diagnostics);
+                return [];
+            }
+
+            diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
+            foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
+            {
+                diagnostics.Add(CreateDiagnostic(notice, isPostgres: true));
+            }
+
+            if (outcome.FirstError is RenderedDiagnostic error)
+            {
+                diagnostics.Add(CreateDiagnostic(error, isPostgres: true));
+                if (_full)
+                {
+                    AddLaterErrors(diagnostics);
+                }
+            }
+
+            if (outcome.Unsupported is not null)
+            {
+                // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
+                diagnostics.Add(CreateWarning(
+                    "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_visibleEnd].Start));
             }
         }
 
-        if (outcome.Unsupported is not null)
-        {
-            // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
-            diagnostics.Add(CreateWarning(
-                "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_visibleEnd].Start));
-        }
+        AddMissingQuotes(diagnostics);
 
         foreach ((string what, int position) in _undecided ?? [])
         {
@@ -311,7 +328,7 @@ internal sealed partial class Parser
         LexDiagnostic[] lexical = _lexed.Diagnostics;
         int nextParser = 0;
         int parser = _errors?.Count ?? 0;
-        bool isFirst = true;        // the first error is there already
+        bool isFirst = _postgresDiagnostics is null;        // the first error is there already
         for (int i = 0; ; i++)
         {
             while (i < lexical.Length && !lexical[i].IsError)
@@ -352,13 +369,19 @@ internal sealed partial class Parser
                 return true;
             }
 
+            RenderedDiagnostic rendered = render(_lexed, diagnostic);
+            if (IsPostgresError(rendered))
+            {
+                return true;
+            }
+
             if (diagnostics.Count >= _maxErrors)
             {
                 AddTooMany();
                 return false;
             }
 
-            diagnostics.Add(CreateDiagnostic(render(_lexed, diagnostic), isPostgres: true));
+            diagnostics.Add(CreateDiagnostic(rendered, isPostgres: true));
             return true;
         }
 
@@ -377,7 +400,14 @@ internal sealed partial class Parser
         IsPostgresCompatible = false,
     };
 
-    private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered, bool isPostgres) => new()
+    private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered, bool isPostgres) => CreateDiagnosticAt(rendered, isPostgres, SpanOf(rendered));
+
+    /// <summary>What a diagnostic is about: the token at its position, or the one it was raised at. An empty span at 0 for neither.</summary>
+    private TextSpan SpanOf(RenderedDiagnostic rendered) => rendered.Position >= 0 ? SpanAt(rendered.Position)
+        : rendered.Token >= 0 ? new TextSpan(_tokens[rendered.Token].Start, _tokens[rendered.Token].Length)
+        : default;
+
+    private Diagnostic CreateDiagnosticAt(RenderedDiagnostic rendered, bool isPostgres, TextSpan span) => new()
     {
         Id = rendered.Id,
         Severity = rendered.Severity switch
@@ -392,9 +422,7 @@ internal sealed partial class Parser
         Message = rendered.Message,
         Detail = rendered.Detail,
         Hint = rendered.Hint,
-        Location = rendered.Position >= 0 ? new SourceLocation(_tree, SpanAt(rendered.Position))
-            : rendered.Token >= 0 ? new SourceLocation(_tree, new TextSpan(_tokens[rendered.Token].Start, _tokens[rendered.Token].Length))
-            : Location.None,
+        Location = rendered.Position >= 0 || rendered.Token >= 0 ? new SourceLocation(_tree, span) : Location.None,
         PostgresPosition = isPostgres && rendered.CursorPosition > 0
             ? new PostgresPosition(PostgresPositionKind.Cursor, rendered.CursorPosition, PostgresPositionBase.Statement)
             : default,

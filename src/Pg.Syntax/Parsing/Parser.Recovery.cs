@@ -91,7 +91,7 @@ internal sealed partial class Parser
     {
         bool isNew = token > _knownError && token != _lastSyntaxError && (_lastError < 0 || token - _lastError >= TokensBetweenErrors);
         _lastError = Math.Max(_lastError, token);
-        if (!isNew || HasLexError(token))
+        if (!isNew || IsHidden(token))
         {
             return false;
         }
@@ -120,7 +120,7 @@ internal sealed partial class Parser
             // next line DELETE t, or behind it.
             bool isKnown = raiseToken <= _lastSyntaxError;
             _lastSyntaxError = Math.Max(_lastSyntaxError, raiseToken);
-            return !isKnown && !(_full && HasLexError(raiseToken));
+            return !isKnown && !(_full && IsHidden(raiseToken));
         }
 
         // The last parse meets the errors of actions again that the strict one has reported, some of them a little later.
@@ -148,12 +148,30 @@ internal sealed partial class Parser
         while (_firstError >= 0 && _foundErrors is not null && _nextFoundError < _foundErrors.Count && Horizon(_foundErrors[_nextFoundError]) <= lastIndex)
         {
             int token = _foundErrors[_nextFoundError++];
-            if (!HasLexError(token))
+            if (!IsHidden(token))
             {
                 _lastSyntaxError = Math.Max(_lastSyntaxError, token);
                 AddError(new ParseDiagnostic(ParseErrorCode.SyntaxError, Horizon(token), _errors?.Count ?? 0, _tokens[token].Start, token));
             }
         }
+    }
+
+    private bool IsBehindBrokenLiteral(int token) => token > 0 && (_tokens[token - 1].Flags & TokenFlags.Unterminated) != 0;
+
+    /// <summary>
+    /// Whether a syntax error is not reported because the lexer has reported something there. When two readings of a text are
+    /// compared it counts all the same (Parser.Quotes.cs), unless a literal can have swallowed what is missing.
+    /// </summary>
+    private bool IsHidden(int token)
+    {
+        if (!HasLexError(token))
+        {
+            return false;
+        }
+
+        bool isSwallowed = token == _end || (IsBehindBrokenLiteral(token) ? BeginsStatement(token) : IsBehindBrokenLiteral(token - 1));
+        _hiddenErrors += isSwallowed ? 0 : 1;
+        return true;
     }
 
     /// <summary>Whether the lexer has already reported something at a token, so that a syntax error there says nothing new.</summary>
@@ -165,8 +183,9 @@ internal sealed partial class Parser
             return true;
         }
 
-        // The end of the text behind a literal or a comment that does not end.
-        if (token == _end && token > 0 && (_tokens[token - 1].Flags & TokenFlags.Unterminated) != 0)
+        // What stands behind a literal without its end: the end of the text, or the next line. There something can be missing
+        // that the literal has swallowed. If that is a semicolon, the first word of the next statement can be taken for a name.
+        if (IsBehindBrokenLiteral(token) || (token > 0 && IsBehindBrokenLiteral(token - 1) && IsFirstOfLine(token - 1) && BeginsStatement(token - 1)))
         {
             return true;
         }
@@ -194,9 +213,9 @@ internal sealed partial class Parser
     // ---- Statements ----
 
     /// <summary>Where a statement begins, and what to go back to before it is parsed again.</summary>
-    private readonly record struct StatementMark(int Token, int Missing, int Height, int Nodes, int Separators, int Last, int Errors);
+    private readonly record struct StatementMark(int Token, int Missing, int Height, int Nodes, int Separators, int Last, int Errors, int LastSyntaxError);
 
-    private StatementMark MarkStatement() => new(_pos, _tree.MissingCount, _lr, _nodeCount, _separatorCount, _last, _errors?.Count ?? 0);
+    private StatementMark MarkStatement() => new(_pos, _tree.MissingCount, _lr, _nodeCount, _separatorCount, _last, _errors?.Count ?? 0, _lastSyntaxError);
 
     /// <summary>Takes back what the first parse of a statement has done to the tokens and the tree.</summary>
     private void Rewind(StatementMark mark)
@@ -573,6 +592,9 @@ internal sealed partial class Parser
         {
             case SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken:
                 return true;
+            case SyntaxKind.OnKeyword when first == SyntaxKind.CommentKeyword:
+                // COMMENT ON TABLE t, and not JOIN comment ON comment.a = 1.
+                return IsWord(KindOf(NextToken(token))) && IsWord(KindOf(NextToken(NextToken(token))));
             case SyntaxKind.AsKeyword or SyntaxKind.AndKeyword or SyntaxKind.OrKeyword or SyntaxKind.IsKeyword or SyntaxKind.InKeyword
                 or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.BetweenKeyword or SyntaxKind.AscKeyword or SyntaxKind.DescKeyword
                 or SyntaxKind.ThenKeyword or SyntaxKind.ElseKeyword or SyntaxKind.WhenKeyword or SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword

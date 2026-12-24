@@ -1611,11 +1611,8 @@ internal sealed partial class Parser
     private bool IsStrongStart(int token)
     {
         SyntaxKind kind = KindOf(token);
-        bool isStrong = kind is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.InsertKeyword or SyntaxKind.UpdateKeyword
-            or SyntaxKind.DeleteKeyword or SyntaxKind.MergeKeyword or SyntaxKind.CreateKeyword or SyntaxKind.AlterKeyword or SyntaxKind.DropKeyword
-            or SyntaxKind.GrantKeyword or SyntaxKind.RevokeKeyword or SyntaxKind.TruncateKeyword or SyntaxKind.ExplainKeyword or SyntaxKind.BeginKeyword
-            or SyntaxKind.CommitKeyword or SyntaxKind.RollbackKeyword or SyntaxKind.DeclareKeyword;
-        if (!isStrong || !IsFirstOfLine(token) || !BeginsStatement(token))
+        // Behind a literal that has swallowed the end of its line, and with it the semicolon, any word that begins statements.
+        if (!(IsStrongWord(kind) || IsBehindBrokenLiteral(token)) || !IsFirstOfLine(token) || !BeginsStatement(token))
         {
             return false;
         }
@@ -1630,6 +1627,12 @@ internal sealed partial class Parser
             _ => true,
         };
     }
+
+    /// <summary>Whether a word begins statements and is hardly used as a name.</summary>
+    private static bool IsStrongWord(SyntaxKind kind) => kind is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.InsertKeyword
+        or SyntaxKind.UpdateKeyword or SyntaxKind.DeleteKeyword or SyntaxKind.MergeKeyword or SyntaxKind.CreateKeyword or SyntaxKind.AlterKeyword
+        or SyntaxKind.DropKeyword or SyntaxKind.GrantKeyword or SyntaxKind.RevokeKeyword or SyntaxKind.TruncateKeyword or SyntaxKind.ExplainKeyword
+        or SyntaxKind.BeginKeyword or SyntaxKind.CommitKeyword or SyntaxKind.RollbackKeyword or SyntaxKind.DeclareKeyword;
 
     /// <summary>
     /// The beginning of the next statement if the semicolon before it is missing: at the error, or a little before it if

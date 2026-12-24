@@ -27,18 +27,25 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     internal const int LiteralByteLimit = 1 << 29;
 
-    private readonly ReadOnlySpan<char> _s;     // the text PostgreSQL sees: up to the first U+0000
+    private ReadOnlySpan<char> _s;              // the text PostgreSQL sees: up to the first U+0000
     private readonly BackslashQuoteMode _backslashQuote;
     private readonly TKeywords _keywords;
     private readonly int _literalLimit;
+    private readonly int[]? _endAtLine;         // for recovery: where the literals begin that end at their line
     private int _literalErrorOffset;            // where the first escape error of the string being read starts
     private int _p;
     private TokenData[] _tokens;
     private int _count;
     private List<LexDiagnostic>? _diagnostics;
 
-    public Lexer(ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit)
+    /// <param name="endAtLine">
+    /// Where literals and quoted identifiers begin that end at the end of their line if they have not ended before: recovery
+    /// thinks that their quote is missing (Parser.Quotes.cs). PostgreSQL knows no such thing; null for its tokens.
+    /// </param>
+    public Lexer(
+        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, int[]? endAtLine = null)
     {
+        _endAtLine = endAtLine;
         _s = visibleText;
         _keywords = keywords;
         _backslashQuote = backslashQuote;
@@ -529,6 +536,17 @@ internal ref partial struct Lexer<TKeywords>
     {
         ReadOnlySpan<char> s = _s;
         int bodyStart = start + (unicode ? 3 : 1);
+        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0)
+        {
+            int end = LineEnd(bodyStart);
+            if (QuoteScanning.IndexOfDoubleQuote(s[bodyStart..end]) < 0)
+            {
+                Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, TokenFlags.DoubledQuote | TokenFlags.Unterminated | TokenFlags.HasLexError);
+                _p = end;
+                return;
+            }
+        }
+
         int i = bodyStart;
         TokenFlags flags = TokenFlags.None;
         while (true)

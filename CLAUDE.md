@@ -56,18 +56,20 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     tree, first part"). `SyntaxTree.Parse` builds nodes for all expressions, types and queries (the grammar of M2 and M3)
     and for the PL/pgSQL modes. `tests/Pg.Syntax.Tests/Syntax/tree-examples.txt` shows what the trees look like.
     - A statement of a later milestone is an `UnmodeledStatementSyntax` with its tokens.
-    - **Recovery** (`Parser.Repair.cs`, `Parser.Recovery.cs`; syntax-tree.md §4.3 to §4.8; `ParseOptions.Recovery`): a
+    - **Recovery** (`Parser.Repair.cs`, `Parser.Recovery.cs`; syntax-tree.md §4.3 to §4.9; `ParseOptions.Recovery`): a
       statement is parsed strictly first, as PostgreSQL does, so nothing in the recovery can change the first error. If it
       has an error and its procedures build nodes, small corrections are tried at the error, each with a strict parse of the
       statement (`_trial`): insert or skip a token, read a reserved word as a name, end the statement. Then it is parsed
       once more with the best ones and `_recovering` set; the rules of `Parser.Recovery.cs` decide only behind an error that
       nothing repairs. `recovery-examples.txt` shows what it makes of faulty texts, and `RecoveryQualityTests` measures it
-      (a ratchet: 95.7 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
+      (a ratchet: 95.6 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
       What recovery notes on tokens (flags, `Aux`) must be gone when the statement ends: `Faulty_statements_do_not_change_each_other`.
+    - **A missing quote** (`Parser.Quotes.cs`; syntax-tree.md §4.9; decided by the user on 2026-12-24): if a quote is left over
+      in the text, recovery looks for the string that should have ended on its line, and reads the text again with that one
+      ended there (`endAtLine` of the lexer). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
+      remembers a token's index must be reset in `ReadAgain`. PostgreSQL's error is rendered before that.
     - **Reviewed on 2026-12-23**, the tree by seven agents and the corrections by four more; what they found and what was done
       is in syntax-tree.md, "M2 tree findings".
-      **Open question for the user**: may an unterminated quote end at its line while recovering (decisions.md, "the review
-      of the tree and of recovery")?
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
       `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).

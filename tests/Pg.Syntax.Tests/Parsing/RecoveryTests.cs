@@ -10,6 +10,7 @@ using Pg.Syntax.Parsing;
 using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Tests.Syntax;
+using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Tests.Parsing;
 
@@ -236,6 +237,15 @@ public class RecoveryTests
     [InlineData("one error far behind", "(1, 2), ", "VALUES ", "(1 2 3")]
     [InlineData("words that begin statements and are names", "SELECT a show b, c d e\n", "", "")]
     [InlineData("table expressions with errors", "a AS (INSERT INTO t VALUES (1 2)), ", "WITH ", "b AS (SELECT 1) SELECT 1")]
+    [InlineData("a quote left over, errors beside strings", "SELECT 1 1 'a\nb';\n", "", "'")]
+    [InlineData("a quote left over, no semicolons", "SELECT 'a\nb' c d\n", "", "'")]
+    [InlineData("a quote left over, one statement", "'a\nb' x y, ", "SELECT ", "'")]
+    [InlineData("a quote missing at the end of a long list", "('a', 1),\n", "INSERT INTO t VALUES ", "('a, 1);\nSELECT 'b';")]
+    [InlineData("a quote missing at the beginning", "SELECT 'a', b FROM t WHERE c = 'd';\n", "SELECT 'a;\n", "")]
+    [InlineData("a quote of each kind missing", "SELECT 'a', \"b\" FROM t WHERE c = 'd';\n", "SELECT 'a;\nSELECT \"b;\n", "")]
+    [InlineData("a quote left over, escape strings", "E'\\'\n", "SELECT ", "")]
+    [InlineData("a quote left over, doubled ones", "''\n", "SELECT 'a", "")]
+    [InlineData("a quote left over, lines without a string", "a b c, d\n", "SELECT 'a", "")]
     public void Going_on_is_linear(string name, string unit, string prefix, string suffix)
     {
         const int Size = 1 << 20;
@@ -361,6 +371,173 @@ public class RecoveryTests
         Assert.Equal("SELECT {NOT} {123abc} {,} {1} {2}", TreeText.Statements(tree));
     }
 
+    /// <summary>
+    /// A literal that is made to end at its line (syntax-tree.md §4.9) leaves the tokens that the text has with a quote put
+    /// there: checked for literals of several lines, taken at random from scripts in which a quote is missing.
+    /// </summary>
+    [Fact]
+    public void A_literal_that_ends_at_its_line_is_read_as_if_the_quote_were_there()
+    {
+        string[] texts = [.. s_accepted.Value.Where(static text => text.Length < 400 && text.AsSpan().ContainsAny('\'', '"'))];
+        var problems = new ConcurrentBag<string>();
+        int compared = 0;
+        Parallel.ForEach(Partitioner.Create(0, s_count / 4, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2 && problems.Count < 1000; i++)
+            {
+                var random = new DeterministicRandom((s_seed * 1_000_000_009UL) + (ulong)i);
+                string text = WithoutAQuote(string.Join(";\n", Enumerable.Range(0, 1 + random.Next(3)).Select(_ => texts[random.Next(texts.Length)])), random);
+                TokenData[] tokens = LexedText.Lex(text).Tokens;
+                int[] candidates = [.. Enumerable.Range(0, tokens.Length).Where(k => tokens[k].Kind is not SyntaxKind.EndOfFileToken && HasQuotes(text, tokens[k]) && LineEnd(text, tokens[k].Start) < tokens[k].End)];
+                if (candidates.Length == 0)
+                {
+                    continue;
+                }
+
+                int start = tokens[candidates[random.Next(candidates.Length)]].Start;
+                TokenData[] actual = LexedText.Lex(text, endAtLine: [start]).Tokens;
+                TokenData ended = actual.Single(token => token.Start == start && token.Length > 0);
+                if ((ended.Flags & TokenFlags.Unterminated) == 0)
+                {
+                    // Every line of it has its quotes: 'a' and on the next line 'b'. Then nothing is changed.
+                    if (!Same(actual, tokens, static position => position))
+                    {
+                        problems.Add($"{text}\n    The literal at {start} is whole, but the tokens have changed.");
+                    }
+
+                    continue;
+                }
+
+                // The quote would mean something else behind a backslash, or if a string follows on the next line.
+                int end = ended.End;
+                char quote = text[start] is '"' || text.AsSpan(start).StartsWith("U&\"", StringComparison.OrdinalIgnoreCase) ? '"' : '\'';
+                TokenData[] expected = LexedText.Lex(text.Insert(end, quote.ToString())).Tokens;
+                TokenData closed = expected.Single(token => token.Start == start && token.Length > 0);
+                if (closed.End != end + 1)
+                {
+                    continue;
+                }
+
+                Interlocked.Increment(ref compared);
+                if (LineEnd(text, end) != end || !Same(actual, expected, position => position > end ? position - 1 : position))
+                {
+                    problems.Add($"{text}\n    The literal at {start} ends at {end}, and the tokens are not those with a quote there.");
+                }
+            }
+        });
+        Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
+        Assert.InRange(compared, s_count / 20, int.MaxValue);
+
+        static bool HasQuotes(string text, TokenData token) => text[token.Start] is '\'' or '"'
+            || (token.Kind is SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeStringLiteralToken or SyntaxKind.BitStringLiteralToken
+                or SyntaxKind.HexStringLiteralToken or SyntaxKind.UnicodeIdentifierToken && text[token.Start] != '$');
+
+        static int LineEnd(string text, int from) => text.AsSpan(from).IndexOfAny('\r', '\n') is >= 0 and int length ? from + length : text.Length;
+
+        // The place and the kind of every token; what is noted on them differs where one is not whole.
+        static bool Same(TokenData[] actual, TokenData[] expected, Func<int, int> place) => actual.Length == expected.Length
+            && actual.Zip(expected).All(pair => pair.First.Kind == pair.Second.Kind && pair.First.Start == place(pair.Second.Start) && pair.First.End == place(pair.Second.End));
+    }
+
+    /// <summary>A text without one of its quotes.</summary>
+    private static string WithoutAQuote(string text, DeterministicRandom random)
+    {
+        int[] quotes = [.. Enumerable.Range(0, text.Length).Where(i => text[i] is '\'' or '"')];
+        return quotes.Length == 0 ? text : text.Remove(quotes[random.Next(quotes.Length)], 1);
+    }
+
+    /// <summary>
+    /// Scripts in which one or two quotes are missing: nothing throws, the tree is whole, the first error is that of the
+    /// parse that stops there, and only a text with a quote left over is read again.
+    /// </summary>
+    [Fact]
+    public void Scripts_with_missing_quotes_have_whole_trees()
+    {
+        string[] texts = [.. s_accepted.Value.Where(static text => text.Length < 400 && text.AsSpan().ContainsAny('\'', '"'))];
+        var problems = new ConcurrentBag<string>();
+        int readAgain = 0;
+        Parallel.ForEach(Partitioner.Create(0, s_count / 4, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2 && problems.Count < 1000; i++)
+            {
+                var random = new DeterministicRandom((s_seed * 1_000_000_021UL) + (ulong)i);
+                string text = string.Join(random.Next(4) == 0 ? "\n" : ";\n", Enumerable.Range(0, 1 + random.Next(3)).Select(_ => texts[random.Next(texts.Length)]));
+                for (int k = random.Next(2); k >= 0; k--)
+                {
+                    text = WithoutAQuote(text, random);
+                }
+
+                LexedText lexed = LexedText.Lex(text);
+                bool isLeftOver = lexed.Tokens.Any(static token => (token.Flags & TokenFlags.Unterminated) != 0);
+                _ = Parser.Parse(lexed, SqlParseMode.Default, null, out SyntaxTree stopped);
+                string? problem = RecoveryChecks.Compare(text, stopped);
+                bool hasWarning = SyntaxTree.Parse(text).Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote");
+                if (hasWarning)
+                {
+                    Interlocked.Increment(ref readAgain);
+                }
+
+                if (problem is not null || (hasWarning && !isLeftOver))
+                {
+                    problems.Add($"{text}\n    {problem ?? "Every quote has its partner, and the text was read again."}");
+                }
+            }
+        });
+        Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
+        Assert.InRange(readAgain, s_count / 20, int.MaxValue);
+    }
+
+    /// <summary>A missing quote costs its line. PostgreSQL's error stays where PostgreSQL finds it, and a warning shows the line.</summary>
+    [Fact]
+    public void A_missing_quote_is_shown_where_it_is_missing()
+    {
+        const string Text = "SELECT a FROM t WHERE b = 'c;\nSELECT 'd', 'e';\nSELECT 1;";
+        SyntaxTree tree = SyntaxTree.Parse(Text);
+        Assert.Equal(2, tree.Diagnostics.Length);
+        Assert.Equal("syntax error at or near \"d\"", tree.Diagnostics[0].Message);
+        Assert.Equal(
+            Assert.Single(SyntaxTree.Parse(Text, new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError }).Diagnostics).PostgresPosition,
+            tree.Diagnostics[0].PostgresPosition);
+        Diagnostic warning = tree.Diagnostics[1];
+        Assert.Equal("MissingQuote", warning.Id);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.False(warning.IsPostgresCompatible);
+        Assert.Equal(new TextSpan(Text.IndexOf("'c;", StringComparison.Ordinal), 3), ((SourceLocation)warning.Location).Span);
+        Assert.Equal(3, ((StatementListSyntax)tree.Root).Statements.Count);
+
+        // PostgreSQL's error says it already.
+        tree = SyntaxTree.Parse("SELECT 'a;\nSELECT 1;");
+        Assert.Equal("unterminated quoted string at or near \"'a;\nSELECT 1;\"", Assert.Single(tree.Diagnostics).Message);
+        Assert.Equal(2, ((StatementListSyntax)tree.Root).Statements.Count);
+
+        // Without a quote left over a string of several lines is one, whatever is wrong around it.
+        tree = SyntaxTree.Parse("SELECT 1 1 'a;\nSELECT ';\nSELECT 'b';");
+        Assert.DoesNotContain(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Assert.Equal(2, ((StatementListSyntax)tree.Root).Statements.Count);
+    }
+
+    /// <summary>The parse with little stack is done again on a larger one, also if the text was read again before.</summary>
+    [Fact]
+    public void A_missing_quote_has_the_same_tree_on_a_small_stack()
+    {
+        foreach (int depth in (int[])[60, 400, 900])
+        {
+            string text = "SELECT 1 'a;\nSELECT 'b' c d;\nSELECT 'e', " + new string('(', depth) + "a" + new string(')', depth) + ";\nSELECT \"x;\nSELECT 1;";
+            SyntaxTree expected = SyntaxTree.Parse(text);
+            Assert.Contains(expected.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+            foreach (int stack in (int[])[256, 384, 768])
+            {
+                SyntaxTree? tree = null;
+                var thread = new Thread(() => tree = SyntaxTree.Parse(text), stack * 1024);
+                thread.Start();
+                thread.Join();
+                Assert.Null(TreeValidator.Check(tree!, text));
+                Assert.Equal(TreeText.Statements(expected), TreeText.Statements(tree!));
+                Assert.Equal(expected.Diagnostics.Select(static diagnostic => diagnostic.ToString()), tree!.Diagnostics.Select(static diagnostic => diagnostic.ToString()));
+            }
+        }
+    }
+
     /// <summary>TV-048 and TV-067: the cap leaves out only what is behind the first error, and says so.</summary>
     [Fact]
     public void There_are_not_more_diagnostics_than_asked_for()
@@ -410,6 +587,9 @@ public class RecoveryTests
     [InlineData(SqlParseMode.PlpgsqlExpression, "= UNION", "syntax error at or near \"=\"", "{=} {UNION}")]
     [InlineData(SqlParseMode.PlpgsqlExpression, ") UNION SELECT 1", "syntax error at or near \")\"", "{)} {UNION} {SELECT} {1}")]
     [InlineData(SqlParseMode.PlpgsqlAssignment1, "x := 1; y", "syntax error at or near \";\"", "PlpgsqlAssignment[ x := 1 ] {;} {y}")]
+    [InlineData(SqlParseMode.PlpgsqlExpression, "a = 'b\nAND c = 1", "unterminated quoted string at or near \"'b\nAND c = 1\"", "BinaryExpression[ BinaryExpression[ a = 'b ] AND BinaryExpression[ c = 1 ] ]")]
+    [InlineData(SqlParseMode.PlpgsqlAssignment1, "x := 'b\n|| c || d", "unterminated quoted string at or near \"'b\n|| c || d\"", "PlpgsqlAssignment[ x := BinaryExpression[ BinaryExpression[ 'b || c ] || d ] ]")]
+    [InlineData(SqlParseMode.TypeName, "\"a\n(1)", "unterminated quoted identifier at or near \"\"a\n(1)\"", "GenericTypeName[ \"a TypeModifiers[ ( 1 ) ] ]")]
     public void The_other_modes_go_on_too(SqlParseMode mode, string text, string error, string expected)
     {
         SyntaxTree tree = SyntaxTree.Parse(text, mode);

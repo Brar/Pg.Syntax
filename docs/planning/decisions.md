@@ -593,9 +593,25 @@ findings". Choices made on that, all of them Claude's (P):
     them working. They would put knowledge of other SQL dialects into this parser; open to change.
 - **The node model**: the changes for the API review are listed in syntax-tree.md, "The node model was reviewed".
 - **A diagnostic without a PostgreSQL position gets the location of the last token that was complete** when it was raised.
-- **Open: a quote that is never closed.** It takes the rest of the script with it (lexer.md §5.3), also while an editor is
+- **Open then: a quote that is never closed.** It takes the rest of the script with it (lexer.md §5.3), also while an editor is
   between the two quotes. The reviewer proposed to end such a literal at the end of its line while recovering; the first
-  error would stay PostgreSQL's. That changes the lexer's design, so it is a question for the user.
+  error would stay PostgreSQL's. That changes the lexer's design, so it was a question for the user (below).
+
+### 2026-12-24: a missing quote
+
+- **Decided by the user (U)**: a string whose quote is missing may end at its line while recovering, and the parser looks for
+  the right string. The user asked about the consequences and about the performance, and then said: "Yes, build the better
+  rule first", which means before the missing parts of the API.
+  - What the user was told before that: it applies only if a quote is left over; valid SQL and PostgreSQL's first error do not
+    change; the text is lexed once more at most once for each kind of quote; a string of several lines that is being typed can
+    have two to four errors instead of one; a warning shows the line where the quote is missing; dollar quotes and comments
+    still run to the end.
+- **How it is done** (syntax-tree.md §4.9) is Claude's choice (P):
+  - Up to three strings are candidates, and the readings of the text are compared by parsing a small part of it. The rule that
+    was described to the user took the string at the error, or the next one behind it. An older typo beside a string of
+    several lines would then have cut the wrong one.
+  - The warning is called `MissingQuote`. It is left out where PostgreSQL's error already names this string.
+  - The other modes (type names, PL/pgSQL) have the rule too.
 
 ### Open after the spike
 

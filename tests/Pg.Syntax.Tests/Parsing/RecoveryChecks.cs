@@ -50,9 +50,11 @@ internal static class RecoveryChecks
             }
         }
 
-        // The syntax errors come in the order of the text, and none of them twice.
+        // The syntax errors come in the order of the text, and none of them twice. If a quote is missing, PostgreSQL's own
+        // error can lie behind others: it reads the text differently.
         int last = -1;
-        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "SyntaxError"))
+        bool isReadAgain = full.Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote");
+        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "SyntaxError").Skip(isReadAgain && full.FirstError!.Id == "SyntaxError" ? 1 : 0))
         {
             int position = ((SourceLocation)diagnostic.Location).Span.Start;
             if (position <= last)

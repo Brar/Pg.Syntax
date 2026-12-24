@@ -63,11 +63,11 @@ internal sealed partial class Parser
     /// <summary>Bison's YYMAXDEPTH: the push that makes the stack this high fails with "memory exhausted".</summary>
     public const int MaxLrDepth = 10_000;
 
-    private readonly LexedText _lexed;
+    private LexedText _lexed;
     private readonly SqlParseMode _mode;
     private readonly SyntaxTree _tree;
-    private readonly TokenData[] _tokens;
-    private readonly int _end;                  // the index of the end-of-file token
+    private TokenData[] _tokens;
+    private int _end;                           // the index of the end-of-file token
     private readonly List<LrStep>? _trace;      // for the tests: what bison would have done
     private int _visibleEnd;                    // the first token the grammar does not get to see
     private int _limit;                         // that, or the token before which a missing one is inserted (Parser.Repair.cs)
@@ -461,7 +461,7 @@ internal sealed partial class Parser
     private void Warn(ParseErrorCode code, Trigger trigger, int positionToken)
     {
         // Behind an error PostgreSQL says nothing more.
-        if (!_stopped && !_recovering && !_trial && _errors is null)
+        if (!_stopped && !_recovering && !_trial && _errors is null && _postgresDiagnostics is null)
         {
             (_warnings ??= []).Add(new ParseDiagnostic(code, Horizon(trigger == Trigger.Lookahead ? _pos : _last), _warnings.Count, _tokens[positionToken].Start, -1));
         }

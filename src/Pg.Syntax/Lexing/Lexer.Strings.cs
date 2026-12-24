@@ -123,6 +123,28 @@ internal static class QuoteScanning
         return k < s.Length && s[k] == '\'' ? k : -1;
     }
 
+    /// <summary>The first double quote that is not doubled, or -1.</summary>
+    public static int IndexOfDoubleQuote(ReadOnlySpan<char> body)
+    {
+        int i = 0;
+        while (true)
+        {
+            int rest = body[i..].IndexOf('"');
+            if (rest < 0)
+            {
+                return -1;
+            }
+
+            i += rest;
+            if (i + 1 >= body.Length || body[i + 1] != '"')
+            {
+                return i;
+            }
+
+            i += 2;
+        }
+    }
+
     /// <summary>The number of hexadecimal digits at an index, up to a maximum.</summary>
     public static int CountHexDigits(ReadOnlySpan<char> s, int start, int max)
     {
@@ -156,6 +178,11 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     private void ScanQuoted(int start, QuoteKind kind)
     {
+        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0 && ScanQuotedToLineEnd(start, kind))
+        {
+            return;
+        }
+
         ReadOnlySpan<char> s = _s;
         TokenFlags flags = TokenFlags.None;
         bool hadError = false;
@@ -220,6 +247,55 @@ internal ref partial struct Lexer<TKeywords>
             _p = close + 1;
             return;
         }
+    }
+
+    /// <summary>
+    /// The same for a literal whose quote is probably missing: the first segment that has no closing quote on its line ends
+    /// there. Reports nothing for that; recovery does. Returns false if every segment has one, and then nothing is done.
+    /// </summary>
+    private bool ScanQuotedToLineEnd(int start, QuoteKind kind)
+    {
+        ReadOnlySpan<char> s = _s;
+        TokenFlags flags = TokenFlags.None;
+        bool hadError = false;
+        int diagnosticsBefore = _diagnostics?.Count ?? 0;
+        _literalErrorOffset = int.MaxValue;
+        int i = start + QuoteScanning.OpenerLength(kind);
+        while (true)
+        {
+            // To the segment the line is all of the text.
+            int end = LineEnd(i);
+            _s = s[..end];
+            int close = kind switch
+            {
+                QuoteKind.Escape => ScanEscapeSegment(start, i, ref flags, ref hadError),
+                QuoteKind.Bit or QuoteKind.Hex => IndexOfQuote(i),
+                _ => ScanPlainSegment(i, ref flags),
+            };
+            _s = s;
+            if (close < 0)
+            {
+                Add(QuoteScanning.TokenKind(kind), start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
+                _p = end;
+                return true;
+            }
+
+            int next = QuoteScanning.MatchContinuation(s, close + 1);
+            if (next < 0)
+            {
+                _diagnostics?.RemoveRange(diagnosticsBefore, _diagnostics.Count - diagnosticsBefore);
+                return false;
+            }
+
+            flags |= TokenFlags.Continued;
+            i = next + 1;
+        }
+    }
+
+    private readonly int LineEnd(int from)
+    {
+        int rest = _s[from..].IndexOfAny('\r', '\n');
+        return rest < 0 ? _s.Length : from + rest;
     }
 
     private readonly int IndexOfQuote(int from)

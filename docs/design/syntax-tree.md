@@ -882,7 +882,7 @@ Every diagnostic carries an internal ordering key `(RaiseIndex, Stage, Sequence)
 
 ### 4.3 A statement with an error is parsed again
 
-*(§4.3 to §4.8 were rewritten on 2026-12-23, when recovery was implemented, and §4.4 was added later that day after a review; Claude's choices, P. The first design let the grammar procedures recover in a single parse.)*
+*(§4.3 to §4.8 were rewritten on 2026-12-23, when recovery was implemented, and §4.4 was added later that day after a review; Claude's choices, P. §4.9 is of 2026-12-24. The first design let the grammar procedures recover in a single parse.)*
 
 With `ErrorRecovery.Full` every statement is parsed **strictly** first, exactly as with `StopAtFirstError`: at the first syntax error every token becomes the end of the input (§5.2), and the procedures unwind. Then:
 - A statement without an error is done. This is the only cost for accepted text: nothing.
@@ -919,7 +919,7 @@ Most mistakes are small: a token too many, one that is missing, a reserved word 
 
 **Bounds.** Every attempt begins at the statement's first token, because the state of a recursive-descent parser is its call stack. What all attempts of a statement may read is bounded by its length (`AttemptBudget`: about a hundred attempts at a short statement, four at a very long one), and what all attempts of a text may read by the length of the text. Nothing is tried any more when `MaxDiagnostics` errors are found. So recovery stays linear; one error at the end of a VALUES list of a megabyte costs half a second.
 
-**How good it is** is measured (`RecoveryQualityTests`): 30 queries, one mistake at a time in each, some 11,000 texts. 95.7 % of the tokens that are left stand where they stand in the tree of the right query, 2.9 % of the texts have a second error, and the next statement is never lost behind a semicolon. With the rules of §4.5 alone it was 86.3 % and 9.0 %. On 1,181 queries of PostgreSQL's regression tests, which played no part in choosing the costs, it is 93.2 % against 82.1 %.
+**How good it is** is measured (`RecoveryQualityTests`): 30 queries, one mistake at a time in each, some 11,000 texts. 95.6 % of the tokens that are left stand where they stand in the tree of the right query, 2.9 % of the texts have a second error, and the next statement is never lost behind a semicolon. With the rules of §4.5 alone it was 86.3 % and 9.0 %. On 1,181 queries of PostgreSQL's regression tests, which played no part in choosing the costs, it is 93.2 % against 82.1 %.
 
 ### 4.5 Where no correction helps: lists, groups and clauses
 
@@ -961,7 +961,7 @@ Both look at each token a bounded number of times: what is searched is then skip
 1. After a syntax error no other one is reported before three tokens have been parsed, as bison does it after an error. What comes sooner is most likely a consequence of the first. A token where the skipping ended, or where something was corrected, counts as the place of an error.
 2. The recovering parse does not repeat what the strict one has reported, and no two syntax errors have the same token: in `SELECT a FROM t⏎DELETE t` both statements fail at the last `t`.
 3. That a parenthesis is not closed is no error if the opening one was missing already.
-4. No syntax error is reported at a token that the lexer has already complained about, nor at the end of the text behind a literal or comment without an end.
+4. No syntax error is reported at a token that the lexer has already complained about, nor directly behind a literal or comment without an end. That is the end of the text, or the next line if the literal ends at its line (§4.9): there the literal can have swallowed what is missing. If the next line begins like a statement, no error is reported at its second word either, because the first can have been taken for a name.
 5. A check is skipped when what it checks has something missing. `WITH TIES` without ORDER BY is not reported while recovering: the ORDER BY may be what was not understood.
 6. Lexer and filter errors are never suppressed.
 
@@ -974,6 +974,42 @@ Both look at each token a bounded number of times: what is searched is then skip
 - Diagnostics keyed after the first Error are dropped, so exactly the first Error remains, after the NOTICEs and WARNINGs PostgreSQL reached (TV-047, TV-066).
 - The remaining raw tokens become skipped trivia of the real EOF.
 - The tree stays complete and round-trips. Lexing stays O(n), because it is eager; parsing costs O(prefix).
+
+### 4.9 A missing quote (`Parser.Quotes.cs`)
+
+*(Decided by the user on 2026-12-24: a string whose quote is missing may end at its line while recovering, by the rule that looks for the right string, and this comes before the missing parts of the API. How it is done is Claude's choice, P.)*
+
+Without its closing quote a literal ends at the opening quote of the next one. From there on **text and literals have changed places**, and the last quote of the text is left over: it takes the rest with it. PostgreSQL's error is where the shifted text makes no sense any more, often one or more lines behind the mistake. To end the literal that is left over at its line helps little, because it is the wrong one.
+
+**When.** Only with `ErrorRecovery.Full`, only if the last token of the text is a literal or a quoted identifier without its end, and only at a statement that has a syntax error or that literal. So a literal of several lines is one as long as every quote has its partner. A dollar quote and a comment without an end still run to the end of the text.
+
+**Which literal** (`FindBrokenLiteral`). Candidates are literals with the same kind of quote that have more than one line: the last one before the error, the first one behind it, and the first one of the statement. Each reading, and the text as it is, is parsed a little way (2,000 characters behind the error), and the one with the fewest problems wins:
+- A problem is an error, also one that would not be reported because of §4.7, no. 4; a line inside of a literal that begins like a statement; and, counting a third of that, every literal of several lines. To end a literal at its line is one error.
+- In doubt the text stays as it is. So a string of several lines that somebody is typing at the end of a script usually stays whole.
+- The comparison ends at the first semicolon behind the error. Where text and literals have changed places, the semicolons are inside of literals. One that is a token says that the statement was read as it was meant.
+- In a statement of more than 20,000 characters before the error nothing is compared; the literal at the error is taken.
+
+**Then the text is read again** (`ReadAgain`), at most once for each kind of quote:
+- The lexer gets the place of the literal (`endAtLine`) and ends it where the first line ends on which its quote is missing. A string continued over lines (`'a'⏎'b`) ends on the line of the part that has no end. The token has the flags `Unterminated` and `HasLexError`. Everything else in the lexer is as PostgreSQL has it. `A_literal_that_ends_at_its_line_is_read_as_if_the_quote_were_there` compares the tokens with those of a text in which the quote stands there.
+- The tree gets the new token array instead of the old one. The statements before keep their nodes, because up to the literal the tokens are the same.
+- The statement is parsed strictly once more. If the line behind the literal begins like a statement, the statement ends there: the semicolon was swallowed. Otherwise `SELECT 'a;⏎DELETE FROM t;` would be a query with a column called DELETE.
+
+**What is reported.**
+- The first error and the notices before it are those that PostgreSQL reports for the text as PostgreSQL reads it. They are rendered before the text is read again. So this error can stand behind later ones in the text.
+- A warning of this library, `MissingQuote` (`IsPostgresCompatible = false`), shows the literal that ends at its line. It is left out if PostgreSQL's error says of this very literal that it does not end.
+
+**What it costs.** Nothing for a text in which every quote has its partner. Otherwise the text is lexed once more for each kind of quote. What is parsed to compare readings is at most a quarter of the text and 100,000 characters.
+
+**How good it is** (`RecoveryQualityTests` for the 30 queries, 304 texts; the regression queries of §4.4 by hand). In each query one quote is missing, opening or closing, and one to three statements follow, some with strings. Before, all statements behind the mistake were lost.
+
+| | 30 queries | 1,803 mistakes in PostgreSQL's regression queries |
+|---|---|---|
+| A statement behind it does not have its nodes | none | 0.0 to 0.8 % |
+| There is a second error | 5.3 % | 15 to 21 % |
+
+What is lost is the rest of the line. If a semicolon is inside of a real string on it, what is left of the line is skipped and stands before the next statement.
+
+**Not found** are two quotes of different kinds that are missing close to each other, and a mistake behind which PostgreSQL finds a valid statement first.
 
 ---
 
@@ -2154,7 +2190,8 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
     many parts, the search for the END of a function's body behind many semicolons, and the walker (above).
   - **Recovery threw away too much**: often a clause, the joins behind an error or the next statement. The reviewer proposed
     fourteen more rules. Instead the parser tries corrections now (§4.4), which covers the mistakes behind all of them. A
-    fifteenth proposal is about the lexer and open: a quote that is never closed takes the rest of the script with it.
+    fifteenth proposal was about the lexer: a quote that is never closed takes the rest of the script with it. The user
+    decided about that on 2026-12-24 (§4.9).
   - A clause `UESCAPE` that is not right belongs to its literal now, as §1.5 says.
   - A caller with little stack left does not lose its process any more (the probe of §5.1).
   - A diagnostic for which PostgreSQL has no position has a location: the last token of what it is about.
@@ -2169,6 +2206,11 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
     WITH clause and for a clause in the wrong place mattered most.
   - **Not taken over**: forms of other database systems (names in brackets or backticks, `TOP 10`, `WITH (NOLOCK)`,
     `INTERVAL 7 DAY`). They get errors like any other text.
+- **A missing quote costs its line, not the rest of the script** (2026-12-24, §4.9).
+  - The simple rule, to end the literal that is left over at its line, was measured first and hardly helped: with strings in
+    the statements behind the mistake, 91 % of those were still lost.
+  - Errors that are not reported have to count when readings are compared, or the wrong literal can win.
+  - `COMMENT ON` behind a missing semicolon was not taken for a statement. It is now, also where no quote is missing.
 
 #### API not built yet
 

@@ -37,8 +37,14 @@ internal sealed partial class Parser
 
         _tolerant = _full;
         StatementMark mark = MarkStatement();
-        SyntaxNode? content = ParseContent();
-        EndToplevel(m - 1);
+        SyntaxNode? content;
+        do
+        {
+            content = ParseContent();
+            EndToplevel(m - 1);
+        }
+        while (EndLiteralAtItsLine(mark));
+
         if (_full && _stopped && !_stackLow)
         {
             int error = _pos;
@@ -108,8 +114,20 @@ internal sealed partial class Parser
         while (true)
         {
             StatementMark mark = MarkStatement();
-            StatementSyntax? statement = ParseToplevelStmt();
-            LrReduce(m);
+            StatementSyntax? statement;
+            do
+            {
+                EndStatementBehindLiteral();
+                statement = ParseToplevelStmt();
+                LrReduce(m);
+            }
+            while (EndLiteralAtItsLine(mark));
+
+            if (_visibleEnd != _end && !_stopped)
+            {
+                Resume();       // the statement is complete behind such a literal
+            }
+
             if (_full && !_stackLow && (_stopped || _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken)))
             {
                 statement = RecoverStatement(mark, statement);

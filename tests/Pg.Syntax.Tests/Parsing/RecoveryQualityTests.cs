@@ -38,8 +38,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
     /// <summary>A token of a faulty text: what is before it, its own text, and which token of the right query it is, or −1.</summary>
     private readonly record struct Piece(string Gap, string Text, int Index);
 
-    [Fact]
-    public void One_mistake_leaves_the_rest_of_the_query_where_it_is()
+    private static string[] ReadQueries()
     {
         string[] queries =
         [
@@ -48,6 +47,64 @@ public class RecoveryQualityTests(ITestOutputHelper output)
                 .Select(static line => line.Replace("\\n", "\n", StringComparison.Ordinal)),
         ];
         Assert.Equal(30, queries.Length);
+        return queries;
+    }
+
+    /// <summary>
+    /// A quote is missing in one of the queries, the opening or the closing one, and other statements follow, also some with
+    /// strings: those have the nodes that they have without the mistake. What is skipped of the faulty line can stand before
+    /// them. Before a literal could end at its line (syntax-tree.md §4.9) all of them were lost.
+    /// </summary>
+    [Fact]
+    public void A_missing_quote_leaves_the_next_statements_where_they_are()
+    {
+        string[] followers =
+        [
+            "SELECT z FROM nt WHERE z = 1;", "SELECT z FROM nt WHERE z = 'b';", "SELECT \"z\" FROM nt;\nSELECT y FROM nt WHERE y = 'e';",
+            "SELECT z FROM nt WHERE z = 'b';\nINSERT INTO t VALUES ('c', 'd');\nSELECT y FROM nt WHERE y = 'e' || 'f';",
+        ];
+        int texts = 0;
+        int lost = 0;
+        int more = 0;
+        foreach (string query in ReadQueries())
+        {
+            foreach (TokenData token in LexedText.Lex(query).Tokens)
+            {
+                if (token.Length < 3 || query[token.Start] is not ('\'' or '"') || query.AsSpan(token.Start, token.Length).Contains('\n'))
+                {
+                    continue;
+                }
+
+                foreach (int quote in (int[])[token.Start, token.End - 1])
+                {
+                    foreach (string next in followers)
+                    {
+                        SyntaxTree tree = SyntaxTree.Parse(query.Remove(quote, 1) + ";\n" + next);
+                        if (!tree.HasErrors)
+                        {
+                            continue;       // that was no mistake
+                        }
+
+                        string[] expected = [.. ((StatementListSyntax)SyntaxTree.Parse(next).Root).Statements.Select(static statement => TreeText.Of(statement))];
+                        string[] actual = [.. ((StatementListSyntax)tree.Root).Statements.Select(static statement => TreeText.Of(statement, withSkipped: false))];
+                        texts++;
+                        lost += actual.Length > expected.Length && actual[^expected.Length..].SequenceEqual(expected) ? 0 : 1;
+                        more += tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) > 1 ? 1 : 0;
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"{texts} texts, {(double)lost / texts:P1} without the next statements, {(double)more / texts:P1} with a second error");
+        Assert.InRange(texts, 300, int.MaxValue);
+        Assert.True((double)lost / texts < 0.005, "More statements behind a missing quote are lost than before.");
+        Assert.True((double)more / texts < 0.06, "More texts with a missing quote have a second error than before.");
+    }
+
+    [Fact]
+    public void One_mistake_leaves_the_rest_of_the_query_where_it_is()
+    {
+        string[] queries = ReadQueries();
         var results = new ConcurrentBag<(string Mistake, double Right, bool HasMoreErrors, bool IsNextLost)>();
         Parallel.ForEach(queries, query => Measure(query, results));
 

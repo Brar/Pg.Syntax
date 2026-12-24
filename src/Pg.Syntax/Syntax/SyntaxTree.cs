@@ -19,7 +19,7 @@ namespace Pg.Syntax.Syntax;
 /// </remarks>
 public sealed class SyntaxTree : LanguageSyntaxTree
 {
-    private readonly LexedText _lexed;
+    private LexedText _lexed;
     private List<MissingToken>? _missing;       // null where nothing is missing
     private RootSyntax? _root;
     private ImmutableArray<Diagnostic> _diagnostics = [];
@@ -141,6 +141,11 @@ public sealed class SyntaxTree : LanguageSyntaxTree
 
     internal void SetMissingParent(int handle, SyntaxNode parent) =>
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_missing!)[TokenHandle.MissingIndex(handle)].Parent = parent;
+
+    /// <summary>
+    /// During the parse: the same text with other tokens from some place on. The nodes built so far stand before it.
+    /// </summary>
+    internal void ReplaceText(LexedText lexed) => _lexed = lexed;
 
     /// <summary>Ends the parse. From here on the tree does not change.</summary>
     internal void Publish(RootSyntax root, ImmutableArray<Diagnostic> diagnostics)

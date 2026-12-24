@@ -23,15 +23,15 @@ internal static class TreeText
         return output.ToString().Trim();
     }
 
-    /// <summary>A node and everything below it.</summary>
-    public static string Of(SyntaxNode node)
+    /// <summary>A node and everything below it, with the tokens that were skipped in there and before it, or without.</summary>
+    public static string Of(SyntaxNode node, bool withSkipped = true)
     {
         var output = new StringBuilder();
-        Append(output, node);
+        Append(output, node, withSkipped);
         return output.ToString().Trim();
     }
 
-    private static void Append(StringBuilder output, SyntaxNode root)
+    private static void Append(StringBuilder output, SyntaxNode root, bool withSkipped = true)
     {
         // Not by recursion: some trees are deep.
         var open = new Stack<(ChildNodeOrTokenList.Enumerator Children, bool HasBracket)>();
@@ -59,7 +59,11 @@ internal static class TreeText
             }
             else
             {
-                AppendSkipped(output, token);
+                if (withSkipped)
+                {
+                    AppendSkipped(output, token);
+                }
+
                 output.Append(' ').Append(token.Text);
             }
         }
