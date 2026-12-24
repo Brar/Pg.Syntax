@@ -246,6 +246,9 @@ public class RecoveryTests
     [InlineData("a quote left over, escape strings", "E'\\'\n", "SELECT ", "")]
     [InlineData("a quote left over, doubled ones", "''\n", "SELECT 'a", "")]
     [InlineData("a quote left over, lines without a string", "a b c, d\n", "SELECT 'a", "")]
+    [InlineData("a quote left over, statements without strings", "DELETE a b,c,d,e,f\n", "", "'")]
+    [InlineData("a quote left over, parentheses inside of strings", "SELECT 'a\n((((((((((((((((((((' 1 1\n", "", "'")]
+    [InlineData("a quote left over, junk", "'1 1\nSELECT VALUES \nSELECT WHERE SELECT WHERE [CASE .\nx y z x y z y z \nx y ", "", "'")]
     public void Going_on_is_linear(string name, string unit, string prefix, string suffix)
     {
         const int Size = 1 << 20;
@@ -254,7 +257,7 @@ public class RecoveryTests
         SyntaxTree tree = SyntaxTree.Parse(text);
         watch.Stop();
 
-        // At most two seconds in a debug build; quadratic work would take minutes.
+        // Some of them take five seconds in a debug build; quadratic work would take minutes.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{name}: {watch.Elapsed.TotalSeconds:F1} s");
         Assert.Null(TreeValidator.Check(tree, text));
         Assert.True(tree.HasErrors);
@@ -369,6 +372,30 @@ public class RecoveryTests
         tree = SyntaxTree.Parse("SELECT NOT 123abc, 1 2", options);
         Assert.Equal("trailing junk after numeric literal at or near \"123abc\"", Assert.Single(tree.Diagnostics).Message);
         Assert.Equal("SELECT {NOT} {123abc} {,} {1} {2}", TreeText.Statements(tree));
+
+        // The same behind a statement that is complete.
+        tree = SyntaxTree.Parse("SELECT 1; SELECT 123abc, 2; SELECT 3 3", options);
+        Assert.Equal("SelectQuery[ SELECT 1 ] ; || SELECT {123abc} {,} {2} {;} {SELECT} {3} {3}", TreeText.Statements(tree));
+    }
+
+    /// <summary>
+    /// What is parsed to compare readings of a text has a budget, also for what the corrections read there: a small text with
+    /// an error in every line and a quote left over took more than a second before that. The memory shows it better than the
+    /// time: up to 34,000 bytes for each character in a debug build, and 290,000 to 620,000 without the budget.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT 'a\nb' x y z\n", 1000)]
+    [InlineData("SELECT 'a\n((((((((((((((((((((' 1 1\n", 2000)]
+    [InlineData(".,:= ;END ('.\"ON ]'\nSELECT ')'\nSELECT ''\nSELECT ''a'.))))'\nSELECT ''a''\n')'a'' AS (x  ORDER BY x y z x y z x y z a ORDER BY x y z x y z x y z", 8000)]
+    public void A_small_text_does_not_cost_much(string unit, int size)
+    {
+        string text = string.Concat(Enumerable.Repeat(unit, size / unit.Length));
+        text += LexedText.Lex(text).Tokens is [.., { Flags: var flags }, _] && (flags & TokenFlags.Unterminated) != 0 ? "" : "'";
+        _ = SyntaxTree.Parse(text);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Assert.InRange((GC.GetAllocatedBytesForCurrentThread() - before) / text.Length, 1, 80_000);
+        Assert.True(tree.HasErrors);
     }
 
     /// <summary>
@@ -387,6 +414,7 @@ public class RecoveryTests
             {
                 var random = new DeterministicRandom((s_seed * 1_000_000_009UL) + (ulong)i);
                 string text = WithoutAQuote(string.Join(";\n", Enumerable.Range(0, 1 + random.Next(3)).Select(_ => texts[random.Next(texts.Length)])), random);
+                text = random.Next(4) switch { 0 => text.ReplaceLineEndings("\r\n"), 1 => text.ReplaceLineEndings("\r"), _ => text };
                 TokenData[] tokens = LexedText.Lex(text).Tokens;
                 int[] candidates = [.. Enumerable.Range(0, tokens.Length).Where(k => tokens[k].Kind is not SyntaxKind.EndOfFileToken && HasQuotes(text, tokens[k]) && LineEnd(text, tokens[k].Start) < tokens[k].End)];
                 if (candidates.Length == 0)
@@ -400,9 +428,12 @@ public class RecoveryTests
                 if ((ended.Flags & TokenFlags.Unterminated) == 0)
                 {
                     // Every line of it has its quotes: 'a' and on the next line 'b'. Then nothing is changed.
-                    if (!Same(actual, tokens, static position => position))
+                    TokenData whole = tokens[candidates.First(k => tokens[k].Start == start)];
+                    bool isClosed = (whole.Flags & TokenFlags.Continued) != 0
+                        && text.Substring(start, whole.Length).Split('\r', '\n').Where(static line => line.Contains('\'', StringComparison.Ordinal)).All(static line => line.Count(static c => c == '\'') % 2 == 0 || line.Contains('\\', StringComparison.Ordinal));
+                    if (!isClosed || !Same(actual, tokens, static position => position))
                     {
-                        problems.Add($"{text}\n    The literal at {start} is whole, but the tokens have changed.");
+                        problems.Add($"{text}\n    The literal at {start} is whole, but the tokens have changed, or it is not whole.");
                     }
 
                     continue;
@@ -485,6 +516,124 @@ public class RecoveryTests
         });
         Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
         Assert.InRange(readAgain, s_count / 20, int.MaxValue);
+    }
+
+    private static readonly string[] s_fragments =
+    [
+        "SELECT", "SELECT 1", "SELECT 1,", "SELECT 1 1,", "SELECT f(),", "SELEC f()", "UPDATE", "UPDATE t SET a =", "DELETE FROM t", "INSERT INTO t VALUES (1)",
+        "TRUNCATE", "ROLLBACK", "COMMENT ON TABLE t IS", "CREATE TABLE t (a text DEFAULT", "CREATE FUNCTION f() RETURNS int AS", "FROM t", "WHERE a =", "a", "b c", "1::float(0)",
+        ",", "(", ")", ";", ";\n", "\n", "\n", "\r\n", "\r", "\n\n", " ", "'", "'", "'", "\"", "\"", "'a'", "\"b\"", "E'", "B'1'", "U&'", "U&\"", "''", "\"\"", "\\", "\\'", "-- c\n", "/* c */",
+        "$$", "x'", "UESCAPE '!'", "123abc", "E'\\xff'", "GLOBAL", "\0",
+    ];
+
+    /// <summary>
+    /// Texts put together from small pieces, many of them quotes and line ends, in every mode: what the other generators
+    /// hardly ever meet, such as statements without semicolons and strings that change places more than once.
+    /// </summary>
+    [Fact]
+    public void Texts_of_quotes_and_pieces_have_whole_trees()
+    {
+        var problems = new ConcurrentBag<string>();
+        int readAgain = 0;
+        Parallel.ForEach(Partitioner.Create(0, s_count, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2 && problems.Count < 1000; i++)
+            {
+                var random = new DeterministicRandom((s_seed * 1_000_000_033UL) + (ulong)i);
+                string text = string.Join(random.Next(3) == 0 ? "" : " ", Enumerable.Range(0, 2 + random.Next(14)).Select(_ => s_fragments[random.Next(s_fragments.Length)]));
+                SqlParseMode mode = random.Next(4) == 0 ? (SqlParseMode)random.Next(6) : SqlParseMode.Default;
+                _ = Parser.Parse(LexedText.Lex(text), mode, null, out SyntaxTree stopped);
+                if ((TreeValidator.Check(stopped, text) ?? RecoveryChecks.Compare(text, stopped)) is { } problem)
+                {
+                    problems.Add($"{mode}: {text}\n    {problem}");
+                }
+                else if (SyntaxTree.Parse(text, mode).Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote"))
+                {
+                    Interlocked.Increment(ref readAgain);
+                }
+            }
+        });
+        Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
+        Assert.InRange(readAgain, s_count / 100, int.MaxValue);
+    }
+
+    /// <summary>
+    /// A string of several lines that is right stays whole when its statement has another mistake and a quote is missing in a
+    /// later one. In the bodies of functions that is hard, because they look like a literal that has swallowed statements.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE FUNCTION f() RETURNS void AS '\nBEGIN\n  DELETE FROM a;\nEND;\n' LANGUAGE plpgsql IMMUTABLE,;")]
+    [InlineData("CREATE FUNCTION f() RETURNS int LANGUAGE sql AS '\nINSERT INTO t VALUES (1);\nUPDATE t SET a = 1;\nSELECT 1;\n' STABEL;")]
+    [InlineData("DO 'BEGIN\nDELETE FROM a;\nDELETE FROM b;\nEND' LANGUAGE plpgsql x;")]
+    [InlineData("SELECT f('\nDELETE FROM a;\nDELETE FROM b;\n') +;")]
+    [InlineData("INSERT INTO t VALUES ('two\nlines' 5);")]
+    [InlineData("SELECT 1 1, 'a text\nwith; a semicolon\nand more';")]
+    [InlineData("INSERT INTO t VALUES ('{\n  \"a\": 1\n}', 2 3);")]
+    public void A_right_string_of_several_lines_stays_whole(string faulty)
+    {
+        string text = faulty + "\nSELECT 'c;\nSELECT 'd';\nSELECT 1;";
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        SyntaxTree alone = SyntaxTree.Parse(faulty);
+        Assert.Equal([.. Statements(alone), "SelectQuery[ SELECT 'c; ]", "SelectQuery[ SELECT 'd' ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree));
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Assert.Equal(text.IndexOf("'c;", StringComparison.Ordinal), ((SourceLocation)warning.Location).Span.Start);
+    }
+
+    /// <summary>What is found in the first reading of a text is taken back with it, or it stays as it is: each once.</summary>
+    [Fact]
+    public void Nothing_of_the_first_reading_is_left()
+    {
+        // A literal that has its quotes on every line is read once more, and its errors are listed once.
+        Assert.Single(LexedText.Lex("SELECT E'\\ud800'", endAtLine: [7]).Diagnostics);
+
+        // PostgreSQL's error is at the literal, and only the literal is shown.
+        SyntaxTree tree = SyntaxTree.Parse("SELECT 'a;\nSELECT 1;");
+        Assert.Equal(new TextSpan(7, 3), ((SourceLocation)tree.FirstError!.Location).Span);
+
+        // The second reading has an error of its own.
+        tree = SyntaxTree.Parse("SELECT 'a;\nSELECT 1 1;");
+        Assert.Equal(["UnterminatedString", "SyntaxError"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
+        tree = SyntaxTree.Parse("MOVE ,;\nSELECT to_timestamp(05 Dec 2000', 'DD Mon YYYY');\nSHOW FOR;");
+        Assert.Contains(tree.Diagnostics, static diagnostic => diagnostic.Message == "syntax error at or near \"Dec\"");
+
+        // The error of an earlier statement stood where the second reading has other tokens.
+        tree = SyntaxTree.Parse("SELECT 1,\nUPDATE \"x\n\", a) \"");
+        Assert.Null(TreeValidator.Check(tree, "SELECT 1,\nUPDATE \"x\n\", a) \""));
+
+        // An error without a position is known by its token, which has another number then.
+        tree = SyntaxTree.Parse("SELECT \"a;\nSELECT b -- \"\n, E'\\xff', \"c");
+        Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "InvalidByteSequence");
+
+        // That there were more errors than are listed was only true for the first reading.
+        tree = SyntaxTree.Parse("SELECT 1 2;\nSELECT 'a;\nSELECT 'd', 'e';\nSELECT 1;", new ParseOptions { MaxDiagnostics = 1 });
+        Assert.Equal(["SyntaxError", "MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
+
+        // What ended an earlier statement does not count for this one.
+        tree = SyntaxTree.Parse("SELECT " + new string('(', 12_000) + "1" + new string(')', 12_000) + ";\nSELECT 'a;\nSELECT 'b' FROM t;\nSELECT 1;");
+        Assert.Equal(4, ((StatementListSyntax)tree.Root).Statements.Count);
+
+        // Any end of a line is one.
+        foreach (string line in (string[])["\n", "\r", "\r\n"])
+        {
+            Assert.Equal(3, ((StatementListSyntax)SyntaxTree.Parse($"SELECT 'a;{line}SELECT 'b';{line}SELECT 1;").Root).Statements.Count);
+        }
+    }
+
+    /// <summary>In a very long statement the readings are not compared. The literal at the error is the one, as a rule.</summary>
+    [Fact]
+    public void The_literal_without_its_quote_is_found_in_a_long_statement()
+    {
+        foreach (int rows in (int[])[10, 1000, 3000, 20_000])
+        {
+            string values = string.Concat(Enumerable.Repeat("('a', 1),\n", rows));
+            SyntaxTree tree = SyntaxTree.Parse("INSERT INTO t VALUES " + values + "('b, 1);\nSELECT 'c' FROM t;\nSELECT 1;");
+            Assert.Equal(["SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).Skip(1));
+
+            // A long string that is right uses up nothing of what later comparisons may read.
+            string lines = string.Concat(Enumerable.Repeat("a line of a long text\n", rows));
+            tree = SyntaxTree.Parse("SELECT 1 1, 'x\n" + lines + "';\nSELECT 'b;\nSELECT 'c' FROM t;\nSELECT 1;");
+            Assert.Equal(["SelectQuery[ SELECT 'b; ]", "SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).Skip(1));
+        }
     }
 
     /// <summary>A missing quote costs its line. PostgreSQL's error stays where PostgreSQL finds it, and a warning shows the line.</summary>

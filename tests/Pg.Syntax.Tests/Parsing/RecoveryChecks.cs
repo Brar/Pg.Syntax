@@ -63,6 +63,14 @@ internal static class RecoveryChecks
             }
 
             last = position;
+
+            // The token that the message names is the one at its place in the tree.
+            string near = diagnostic.Message[(diagnostic.Message.IndexOf('"', StringComparison.Ordinal) + 1)..^1];
+            if (!diagnostic.Message.EndsWith("at end of input", StringComparison.Ordinal)
+                && (((SourceLocation)diagnostic.Location).Span.Length == 0 || !text.AsSpan(position).StartsWith(near, StringComparison.Ordinal)))
+            {
+                return $"The message '{diagnostic.Message}' is not about the token at its place, {position.ToString(CultureInfo.InvariantCulture)}.";
+            }
         }
 
         return null;

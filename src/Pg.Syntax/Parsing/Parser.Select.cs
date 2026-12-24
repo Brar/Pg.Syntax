@@ -43,7 +43,7 @@ internal sealed partial class Parser
             content = ParseContent();
             EndToplevel(m - 1);
         }
-        while (EndLiteralAtItsLine(mark));
+        while (EndLiteralAtItsLine(ref mark));
 
         if (_full && _stopped && !_stackLow)
         {
@@ -117,13 +117,18 @@ internal sealed partial class Parser
             StatementSyntax? statement;
             do
             {
-                EndStatementBehindLiteral();
+                if (_endedLiterals is not null)
+                {
+                    _visibleEnd = FindEndBehindLiteral(_pos);
+                    _limit = Math.Min(_limit, _visibleEnd);
+                }
+
                 statement = ParseToplevelStmt();
                 LrReduce(m);
             }
-            while (EndLiteralAtItsLine(mark));
+            while (EndLiteralAtItsLine(ref mark));
 
-            if (_visibleEnd != _end && !_stopped)
+            if (_full && _visibleEnd != _end && !_stopped)
             {
                 Resume();       // the statement is complete behind such a literal
             }

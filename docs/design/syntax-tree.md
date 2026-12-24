@@ -942,7 +942,7 @@ Both look at each token a bounded number of times: what is searched is then skip
 
 ### 4.6 Statement level
 
-- **Missing `;`**: a word that begins statements, not inside a pair of parentheses, and with something behind it with which a statement can go on (`comment AS c` is no statement).
+- **Missing `;`**: a word that begins statements (also COMMENT ON, though ON behind any other such word says that it is a name), not inside a pair of parentheses, and with something behind it with which a statement can go on (`comment AS c` is no statement).
   - At the start of a line, a word that hardly anybody uses as a name (SELECT, INSERT, UPDATE, CREATE, …) always begins the next statement. It can also have been taken for a name before the error is found: in `SELECT * FROM t⏎UPDATE u SET a = 1`, UPDATE is the alias of `t`, and PostgreSQL reports `u`.
     Behind a WITH clause with a comma too many or without its last parenthesis, the word begins the query of that clause. Where the text is skipped up to the end of a statement, such a word ends the skipping, unless the statement can have another one as its part (CREATE, EXPLAIN, MERGE).
   - Any other such word (`show`, `start`, `lock`), or one in the middle of a line, begins one if what follows can be parsed as a statement (§4.4). `… ON CONFLICT (a) UPDATE SET b = 1` stays one statement.
@@ -983,33 +983,41 @@ Without its closing quote a literal ends at the opening quote of the next one. F
 
 **When.** Only with `ErrorRecovery.Full`, only if the last token of the text is a literal or a quoted identifier without its end, and only at a statement that has a syntax error or that literal. So a literal of several lines is one as long as every quote has its partner. A dollar quote and a comment without an end still run to the end of the text.
 
-**Which literal** (`FindBrokenLiteral`). Candidates are literals with the same kind of quote that have more than one line: the last one before the error, the first one behind it, and the first one of the statement. Each reading, and the text as it is, is parsed a little way (2,000 characters behind the error), and the one with the fewest problems wins:
-- A problem is an error, also one that would not be reported because of §4.7, no. 4; a line inside of a literal that begins like a statement; and, counting a third of that, every literal of several lines. To end a literal at its line is one error.
+**Which literal** (`FindBrokenLiteral`). Candidates are literals with the same kind of quote that have a line without its quote: the last three before the error, the first one behind it, and the first one of the statement. The part of the text up to 2,000 characters behind the error is parsed with each of them ended, and as it is, and the reading with the fewest problems wins:
+- A problem is an error, also one that is not reported because of §4.7, no. 4, unless the literal can have swallowed what is missing there; and a line inside of a literal that begins like a statement. A third of that counts every literal of several lines. To end a literal at its line is one error.
+- A literal with nothing on its first line, or with the beginning of a statement there, is meant to have statements in it, as the body of a function. Its lines do not count.
 - In doubt the text stays as it is. So a string of several lines that somebody is typing at the end of a script usually stays whole.
-- The comparison ends at the first semicolon behind the error. Where text and literals have changed places, the semicolons are inside of literals. One that is a token says that the statement was read as it was meant.
-- In a statement of more than 20,000 characters before the error nothing is compared; the literal at the error is taken.
+- The comparison ends at the first semicolon behind the error that is the last token of its line. Where text and literals have changed places, the semicolons between the statements are inside of literals. One that is a token says that the statement was read as it was meant.
+- In a statement of more than 20,000 characters before the error nothing is compared. The literal directly before the error is taken, or the first one behind it.
 
 **Then the text is read again** (`ReadAgain`), at most once for each kind of quote:
 - The lexer gets the place of the literal (`endAtLine`) and ends it where the first line ends on which its quote is missing. A string continued over lines (`'a'⏎'b`) ends on the line of the part that has no end. The token has the flags `Unterminated` and `HasLexError`. Everything else in the lexer is as PostgreSQL has it. `A_literal_that_ends_at_its_line_is_read_as_if_the_quote_were_there` compares the tokens with those of a text in which the quote stands there.
-- The tree gets the new token array instead of the old one. The statements before keep their nodes, because up to the literal the tokens are the same.
-- The statement is parsed strictly once more. If the line behind the literal begins like a statement, the statement ends there: the semicolon was swallowed. Otherwise `SELECT 'a;⏎DELETE FROM t;` would be a query with a column called DELETE.
+- The tree gets the new token array instead of the old one. The statements before keep their nodes, because up to the literal the tokens are the same. Errors that were found behind the literal are dropped, also those of an earlier statement: they are about tokens that are something else now.
+- The statement is parsed strictly once more. **If the line behind the literal begins like a statement, the statement ends there** (`FindEndBehindLiteral`), also while corrections are tried. Otherwise `SELECT 'a;⏎DELETE FROM t;` would be a query with a column called DELETE. If the literal has swallowed a semicolon, or an empty line follows, any word that begins statements will do. If not, only one that is hardly ever a name (§4.6), and not one that goes on with a CREATE, an EXPLAIN or an INSERT: in `UPDATE "t⏎SET a = 1` the statement goes on.
 
 **What is reported.**
 - The first error and the notices before it are those that PostgreSQL reports for the text as PostgreSQL reads it. They are rendered before the text is read again. So this error can stand behind later ones in the text.
 - A warning of this library, `MissingQuote` (`IsPostgresCompatible = false`), shows the literal that ends at its line. It is left out if PostgreSQL's error says of this very literal that it does not end.
 
-**What it costs.** Nothing for a text in which every quote has its partner. Otherwise the text is lexed once more for each kind of quote. What is parsed to compare readings is at most a quarter of the text and 100,000 characters.
+**What it costs.** Nothing for a text in which every quote has its partner. Otherwise the text is lexed once more for each kind of quote. What is parsed to compare readings is at most a quarter of the text and 100,000 characters, and what the attempts at corrections read there is at most two tokens for each token of the text and 200,000. Nothing is looked for any more behind the last error that is listed (`MaxDiagnostics`).
 
 **How good it is** (`RecoveryQualityTests` for the 30 queries, 304 texts; the regression queries of §4.4 by hand). In each query one quote is missing, opening or closing, and one to three statements follow, some with strings. Before, all statements behind the mistake were lost.
 
 | | 30 queries | 1,803 mistakes in PostgreSQL's regression queries |
 |---|---|---|
 | A statement behind it does not have its nodes | none | 0.0 to 0.8 % |
-| There is a second error | 5.3 % | 15 to 21 % |
+| There is a second error | 5.3 % | 15 to 20 % |
 
 What is lost is the rest of the line. If a semicolon is inside of a real string on it, what is left of the line is skipped and stands before the next statement.
 
-**Not found** are two quotes of different kinds that are missing close to each other, and a mistake behind which PostgreSQL finds a valid statement first.
+A reviewer's program played an editor on 16 scripts (by hand, 2026-12-24): with one quote deleted, 99.4 % of the statements behind it keep their tree, and with another mistake close by 99.5 %; while a string is being typed key by key, 93 % do, and 98 % if the semicolon stands there already. Without the rule it was about 1 %. Strings of several lines that were right were not cut in any of 1,278 texts with a mistake beside them and the missing quote behind them. In 1,152 texts that mix the two in other ways, mostly with the missing quote before the string and a second mistake between them, 9 % were.
+
+**Not found** are:
+- two quotes of different kinds that are missing close to each other;
+- a mistake behind which PostgreSQL finds a valid statement first;
+- a mistake with an apostrophe behind it in a comment or in a `$$` body. In the shifted text it is a quote. Then every quote has a partner, or a dollar quote is left over.
+
+**Could be better, but would go beyond what was decided**: a string of several lines that is being typed always ends at its first line, and the lines behind it are parsed as SQL. It could end before the next statement instead. And in `f('a, 'b')` the missing quote could be put before `, 'b'`, because the next one directly touches a word.
 
 ---
 
@@ -2210,6 +2218,10 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
   - The simple rule, to end the literal that is left over at its line, was measured first and hardly helped: with strings in
     the statements behind the mistake, 91 % of those were still lost.
   - Errors that are not reported have to count when readings are compared, or the wrong literal can win.
+  - **Reviewed the same night** by four reviewers and four verifiers: 31 points, none of them refuted. The first error was
+    always right. An error of an earlier statement that stood behind the literal threw. `StopAtFirstError` went on behind a
+    lexer error after a complete statement. The bodies of functions in single quotes were cut if their statement had another
+    mistake. And the comparisons had no budget for what the corrections read there: 1 KB took 0.2 s, 8 KB 1.4 s.
   - `COMMENT ON` behind a missing semicolon was not taken for a statement. It is now, also where no quote is missing.
 
 #### API not built yet

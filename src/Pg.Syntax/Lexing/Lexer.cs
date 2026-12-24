@@ -536,43 +536,25 @@ internal ref partial struct Lexer<TKeywords>
     {
         ReadOnlySpan<char> s = _s;
         int bodyStart = start + (unicode ? 3 : 1);
-        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0)
+        TokenFlags flags = TokenFlags.None;
+        int i = ScanPlainSegment(bodyStart, '"', ref flags);
+        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0 && LineEnd(bodyStart) is int end && (i < 0 || i > end))
         {
-            int end = LineEnd(bodyStart);
-            if (QuoteScanning.IndexOfDoubleQuote(s[bodyStart..end]) < 0)
-            {
-                Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, TokenFlags.DoubledQuote | TokenFlags.Unterminated | TokenFlags.HasLexError);
-                _p = end;
-                return;
-            }
+            Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
+            _p = end;
+            return;
         }
 
-        int i = bodyStart;
-        TokenFlags flags = TokenFlags.None;
-        while (true)
+        if (i < 0)
         {
-            int rest = s[i..].IndexOf('"');
-            if (rest < 0)
+            if (!ReportLiteralTooLarge(start, s.Length - start, unicode ? LiteralShape.UnicodeIdentifier : LiteralShape.Identifier))
             {
-                if (!ReportLiteralTooLarge(start, s.Length - start, unicode ? LiteralShape.UnicodeIdentifier : LiteralShape.Identifier))
-                {
-                    ReportNear(LexDiagnosticCode.UnterminatedIdentifier, start, s.Length - start);     // L-06
-                }
-
-                Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, s.Length - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
-                _p = s.Length;
-                return;
+                ReportNear(LexDiagnosticCode.UnterminatedIdentifier, start, s.Length - start);     // L-06
             }
 
-            i += rest;
-            if (i + 1 < s.Length && s[i + 1] == '"')
-            {
-                flags |= TokenFlags.DoubledQuote;
-                i += 2;
-                continue;
-            }
-
-            break;
+            Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, s.Length - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
+            _p = s.Length;
+            return;
         }
 
         int length = i + 1 - start;

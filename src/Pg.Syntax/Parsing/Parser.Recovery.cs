@@ -159,6 +159,38 @@ internal sealed partial class Parser
     private bool IsBehindBrokenLiteral(int token) => token > 0 && (_tokens[token - 1].Flags & TokenFlags.Unterminated) != 0;
 
     /// <summary>
+    /// Whether the literal before a token ends at its line (Parser.Quotes.cs) and has swallowed the semicolon there, or an
+    /// empty line follows, so that nothing that stands before it goes on here.
+    /// </summary>
+    private bool HasLostSemicolon(int token)
+    {
+        if (!IsBehindBrokenLiteral(token) || token == _end)
+        {
+            return false;
+        }
+
+        if (_lexed.TextOf(token - 1).TrimEnd() is [.., ';'])
+        {
+            return true;
+        }
+
+        int end = _tokens[token - 1].End;
+        int lines = 0;
+        bool isEmpty = false;
+        foreach (ReadOnlySpan<char> line in _lexed.Text.AsSpan(end, _tokens[token].Start - end).EnumerateLines())
+        {
+            if (isEmpty)
+            {
+                return true;
+            }
+
+            isEmpty = ++lines > 1 && line.IsWhiteSpace();
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether a syntax error is not reported because the lexer has reported something there. When two readings of a text are
     /// compared it counts all the same (Parser.Quotes.cs), unless a literal can have swallowed what is missing.
     /// </summary>
@@ -213,9 +245,9 @@ internal sealed partial class Parser
     // ---- Statements ----
 
     /// <summary>Where a statement begins, and what to go back to before it is parsed again.</summary>
-    private readonly record struct StatementMark(int Token, int Missing, int Height, int Nodes, int Separators, int Last, int Errors, int LastSyntaxError);
+    private readonly record struct StatementMark(int Token, int Missing, int Height, int Nodes, int Separators, int Last, int Errors, int LastSyntaxError, bool HasMoreErrors);
 
-    private StatementMark MarkStatement() => new(_pos, _tree.MissingCount, _lr, _nodeCount, _separatorCount, _last, _errors?.Count ?? 0, _lastSyntaxError);
+    private StatementMark MarkStatement() => new(_pos, _tree.MissingCount, _lr, _nodeCount, _separatorCount, _last, _errors?.Count ?? 0, _lastSyntaxError, _hasMoreErrors);
 
     /// <summary>Takes back what the first parse of a statement has done to the tokens and the tree.</summary>
     private void Rewind(StatementMark mark)
@@ -264,6 +296,7 @@ internal sealed partial class Parser
         where T : SyntaxNode?
     {
         endsHere = false;
+        _statementEnd = FindEndBehindLiteral(mark.Token);
         int unrepaired = FindRepairs(mark, error);
         if (_stackLow)
         {
@@ -271,7 +304,7 @@ internal sealed partial class Parser
         }
 
         TakeBackEdits(mark);
-        int end = _edits is [.., { Kind: EditKind.End } last] ? last.At : _end;
+        int end = _edits is [.., { Kind: EditKind.End } last] ? last.At : _statementEnd;
         ApplyEdits(mark.Token, end);
         if (_edits.Count > 0 && unrepaired < end)
         {
@@ -308,7 +341,8 @@ internal sealed partial class Parser
         }
 
         Debug.Assert(_stopReason == ParseErrorCode.MemoryExhausted || _groups.Count == 0, "A parenthesis was opened and never closed.");
-        endsHere = _edits is [.., { Kind: EditKind.End }];
+        endsHere = _edits is [.., { Kind: EditKind.End }] || (_pos == _statementEnd && _pos < _end);
+        _statementEnd = _end;
         ForgetEdits();
         _lastError = _stopped ? _pos : _lastError;
         Resume();
@@ -512,6 +546,11 @@ internal sealed partial class Parser
                 return i;
             }
 
+            if (i > _pos && HasLostSemicolon(i) && IsStrongStart(i))
+            {
+                return i;
+            }
+
             if (strongStarts && i > _pos && IsStrongStart(i) && !(canHoldQuery && KindOf(i) is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword))
             {
                 return i;
@@ -593,8 +632,11 @@ internal sealed partial class Parser
             case SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken:
                 return true;
             case SyntaxKind.OnKeyword when first == SyntaxKind.CommentKeyword:
-                // COMMENT ON TABLE t, and not JOIN comment ON comment.a = 1.
-                return IsWord(KindOf(NextToken(token))) && IsWord(KindOf(NextToken(NextToken(token))));
+                // COMMENT ON TABLE t, ON CAST (a AS b) and ON OPERATOR + (a, b), and not JOIN comment ON comment.a = 1.
+                int type = NextToken(token);
+                int name = NextToken(type);
+                return IsWord(KindOf(type)) && (IsWord(KindOf(name)) || KindOf(type) == SyntaxKind.CastKeyword
+                    || (KindOf(type) == SyntaxKind.OperatorKeyword && KindOf(NextToken(name)) == SyntaxKind.OpenParenToken));
             case SyntaxKind.AsKeyword or SyntaxKind.AndKeyword or SyntaxKind.OrKeyword or SyntaxKind.IsKeyword or SyntaxKind.InKeyword
                 or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.BetweenKeyword or SyntaxKind.AscKeyword or SyntaxKind.DescKeyword
                 or SyntaxKind.ThenKeyword or SyntaxKind.ElseKeyword or SyntaxKind.WhenKeyword or SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword

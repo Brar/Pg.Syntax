@@ -28,14 +28,11 @@ internal sealed partial class Parser
         return parser._tree;
     }
 
-    /// <param name="compared">
-    /// If two readings of a part of a text are compared (Parser.Quotes.cs): where the literals begin that end at their line in
-    /// this one. The text is not read again then.
-    /// </param>
+    /// <param name="comparison">If this only compares two readings of a part of a text (Parser.Quotes.cs).</param>
     private static Parser Run(
-        LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, int[]? compared = null)
+        LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, Comparison? comparison = null)
     {
-        var parser = new Parser(lexed, mode, options, trace) { _isComparing = compared is not null, _endedLiterals = compared is [_, ..] ? [.. compared] : null };
+        var parser = new Parser(lexed, mode, options, trace, comparison);
         RootSyntax result = null!;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
@@ -54,7 +51,7 @@ internal sealed partial class Parser
                 token.Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
 
-            parser = new Parser(lexed, mode, options, trace) { _isComparing = compared is not null, _endedLiterals = compared is [_, ..] ? [.. compared] : null };
+            parser = new Parser(lexed, mode, options, trace, comparison);
             LargeStack.Run(() => result = parser.ParseToplevel());
         }
 

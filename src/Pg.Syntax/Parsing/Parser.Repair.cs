@@ -95,6 +95,8 @@ internal sealed partial class Parser
     private int _failedChecks;                                  // how many errors of actions it has met
     private long _attemptsRead;                                 // the tokens read by the attempts at the current statement
     private long _allAttemptsRead;                              // and at all statements
+    private readonly long _attemptsLimit;                       // what those may read at most
+    private int _statementEnd;                                  // the token at which the statement ends in any case, or the end of the text
     private List<(int Token, int Partner)>? _changedPartners;
 
     // ---- The cursor with corrections ----
@@ -456,7 +458,7 @@ internal sealed partial class Parser
         }
 
         // Where the text is cut off, an open parenthesis or a comma is no error.
-        bool fits = _stopped ? end < _end && _pos >= end && _stopReason == ParseErrorCode.SyntaxError
+        bool fits = _stopped ? end < _end && end != _statementEnd && _pos >= end && _stopReason == ParseErrorCode.SyntaxError
             : _cur == SyntaxKind.EndOfFileToken || (isStatement && _cur == SyntaxKind.SemicolonToken);
         return new Attempt(_pos, fits, _failedChecks);
     }
@@ -472,7 +474,7 @@ internal sealed partial class Parser
     /// texts of many short statements that all have errors.
     /// </summary>
     private bool CanAttempt(StatementMark mark, int error) =>
-        _attemptsRead <= AttemptBudget(error - mark.Token) && _allAttemptsRead <= 2_000_000 + (10L * _end);
+        _attemptsRead <= AttemptBudget(error - mark.Token) && _allAttemptsRead <= _attemptsLimit;
 
     /// <summary>
     /// Finds corrections for a statement: for its first error, then for the next one, and so on. They are in
@@ -553,7 +555,7 @@ internal sealed partial class Parser
             }
 
             // Once more up to the next error. This also notes which words were taken for names there.
-            Attempt next = Try(mark, mark.Token, _end);
+            Attempt next = Try(mark, mark.Token, _statementEnd);
             if (next.Fits || _stackLow)
             {
                 return int.MaxValue;
@@ -640,7 +642,7 @@ internal sealed partial class Parser
             }
 
             _edits.Add(first);
-            Attempt attempt = Try(mark, mark.Token, _end);      // notes the names again
+            Attempt attempt = Try(mark, mark.Token, _statementEnd);      // notes the names again
             if (!_stackLow && !IsEndOfStatement(attempt.Error))
             {
                 Debug.Assert(attempt.Error == reached || reached >= error + AttemptWindow, "The same corrections lead to the same error.");
@@ -711,7 +713,7 @@ internal sealed partial class Parser
         }
 
         _edits.Add(edit);
-        attempt = Try(mark, mark.Token, Math.Min(_end, error + AttemptWindow));
+        attempt = Try(mark, mark.Token, Math.Min(_statementEnd, error + AttemptWindow));
         TakeBackEdits(mark);
         _edits.RemoveAt(_edits.Count - 1);
         int progress = attempt.Error - error - edit.Skip;
@@ -1270,7 +1272,7 @@ internal sealed partial class Parser
         !ParserKinds.IsColId(KindOf(token)) && token > 0 && _tokens[token - 1].End < _tokens[token].Start
         && _tokens[token - 1].Kind is SyntaxKind.DotToken or SyntaxKind.AsKeyword;
 
-    private bool IsEndOfStatement(int token) => KindOf(token) is SyntaxKind.EndOfFileToken or SyntaxKind.SemicolonToken;
+    private bool IsEndOfStatement(int token) => token == _statementEnd || KindOf(token) is SyntaxKind.EndOfFileToken or SyntaxKind.SemicolonToken;
 
     private ReadOnlySpan<char> TextOf(int token) => _lexed.Text.AsSpan(_tokens[token].Start, _tokens[token].Length);
 
@@ -1611,8 +1613,8 @@ internal sealed partial class Parser
     private bool IsStrongStart(int token)
     {
         SyntaxKind kind = KindOf(token);
-        // Behind a literal that has swallowed the end of its line, and with it the semicolon, any word that begins statements.
-        if (!(IsStrongWord(kind) || IsBehindBrokenLiteral(token)) || !IsFirstOfLine(token) || !BeginsStatement(token))
+        // Behind a literal that has swallowed the semicolon it is any word that begins statements.
+        if (!(IsStrongWord(kind) || HasLostSemicolon(token)) || !IsFirstOfLine(token) || !BeginsStatement(token))
         {
             return false;
         }

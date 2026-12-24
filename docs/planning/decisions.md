@@ -607,11 +607,14 @@ findings". Choices made on that, all of them Claude's (P):
     have two to four errors instead of one; a warning shows the line where the quote is missing; dollar quotes and comments
     still run to the end.
 - **How it is done** (syntax-tree.md §4.9) is Claude's choice (P):
-  - Up to three strings are candidates, and the readings of the text are compared by parsing a small part of it. The rule that
+  - Up to five strings are candidates, and the readings of the text are compared by parsing a small part of it. The rule that
     was described to the user took the string at the error, or the next one behind it. An older typo beside a string of
     several lines would then have cut the wrong one.
   - The warning is called `MissingQuote`. It is left out where PostgreSQL's error already names this string.
   - The other modes (type names, PL/pgSQL) have the rule too.
+- **Open, for the user** (a review proposed it; it goes beyond "ends at its line"): may a string of several lines that is being
+  typed end before the next statement instead of at its first line? In a prototype the lines behind the first one were no
+  longer parsed as SQL, and more statements behind it were kept.
 
 ### Open after the spike
 

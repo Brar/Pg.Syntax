@@ -84,7 +84,7 @@ internal sealed partial class Parser
     private string? _unsupported;
     private int _unsupportedIndex;
 
-    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace)
+    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, Comparison? comparison = null)
     {
         _lexed = lexed;
         _mode = mode;
@@ -95,6 +95,14 @@ internal sealed partial class Parser
         _end = _tokens.Length - 1;
         _trace = trace;
         _visibleEnd = _end;
+        _statementEnd = _end;
+        _attemptsLimit = 2_000_000 + (10L * _end);
+        if (comparison is not null)
+        {
+            _isComparing = true;
+            _endedLiterals = comparison.EndedLiterals;
+            _attemptsLimit = Math.Min(_attemptsLimit, comparison.AttemptsLimit);
+        }
 
         // PostgreSQL raises a lexer error while it reads the token, and the filter reads ahead: the grammar never
         // gets the first token whose reading reaches the error (syntax-tree.md §4.8). With recovery the parser goes on
@@ -461,7 +469,7 @@ internal sealed partial class Parser
     private void Warn(ParseErrorCode code, Trigger trigger, int positionToken)
     {
         // Behind an error PostgreSQL says nothing more.
-        if (!_stopped && !_recovering && !_trial && _errors is null && _postgresDiagnostics is null)
+        if (!_stopped && !_recovering && !_trial && _errors is null)
         {
             (_warnings ??= []).Add(new ParseDiagnostic(code, Horizon(trigger == Trigger.Lookahead ? _pos : _last), _warnings.Count, _tokens[positionToken].Start, -1));
         }

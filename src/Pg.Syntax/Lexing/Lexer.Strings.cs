@@ -123,28 +123,6 @@ internal static class QuoteScanning
         return k < s.Length && s[k] == '\'' ? k : -1;
     }
 
-    /// <summary>The first double quote that is not doubled, or -1.</summary>
-    public static int IndexOfDoubleQuote(ReadOnlySpan<char> body)
-    {
-        int i = 0;
-        while (true)
-        {
-            int rest = body[i..].IndexOf('"');
-            if (rest < 0)
-            {
-                return -1;
-            }
-
-            i += rest;
-            if (i + 1 >= body.Length || body[i + 1] != '"')
-            {
-                return i;
-            }
-
-            i += 2;
-        }
-    }
-
     /// <summary>The number of hexadecimal digits at an index, up to a maximum.</summary>
     public static int CountHexDigits(ReadOnlySpan<char> s, int start, int max)
     {
@@ -191,12 +169,7 @@ internal ref partial struct Lexer<TKeywords>
         int i = start + QuoteScanning.OpenerLength(kind);
         while (true)
         {
-            int close = kind switch
-            {
-                QuoteKind.Escape => ScanEscapeSegment(start, i, ref flags, ref hadError),
-                QuoteKind.Bit or QuoteKind.Hex => IndexOfQuote(i),
-                _ => ScanPlainSegment(i, ref flags),
-            };
+            int close = ScanSegment(start, i, kind, ref flags, ref hadError);
             if (close < 0)
             {
                 // L-02, L-03, L-04: from the token's start to the end of the text. In an escape string an error
@@ -259,19 +232,13 @@ internal ref partial struct Lexer<TKeywords>
         TokenFlags flags = TokenFlags.None;
         bool hadError = false;
         int diagnosticsBefore = _diagnostics?.Count ?? 0;
-        _literalErrorOffset = int.MaxValue;
         int i = start + QuoteScanning.OpenerLength(kind);
         while (true)
         {
             // To the segment the line is all of the text.
             int end = LineEnd(i);
             _s = s[..end];
-            int close = kind switch
-            {
-                QuoteKind.Escape => ScanEscapeSegment(start, i, ref flags, ref hadError),
-                QuoteKind.Bit or QuoteKind.Hex => IndexOfQuote(i),
-                _ => ScanPlainSegment(i, ref flags),
-            };
+            int close = ScanSegment(start, i, kind, ref flags, ref hadError);
             _s = s;
             if (close < 0)
             {
@@ -283,6 +250,7 @@ internal ref partial struct Lexer<TKeywords>
             int next = QuoteScanning.MatchContinuation(s, close + 1);
             if (next < 0)
             {
+                // It is read once more, and then its errors are reported.
                 _diagnostics?.RemoveRange(diagnosticsBefore, _diagnostics.Count - diagnosticsBefore);
                 return false;
             }
@@ -291,6 +259,14 @@ internal ref partial struct Lexer<TKeywords>
             i = next + 1;
         }
     }
+
+    /// <summary>One segment of a quoted string. Returns the index of its closing quote, or -1.</summary>
+    private int ScanSegment(int start, int from, QuoteKind kind, ref TokenFlags flags, ref bool hadError) => kind switch
+    {
+        QuoteKind.Escape => ScanEscapeSegment(start, from, ref flags, ref hadError),
+        QuoteKind.Bit or QuoteKind.Hex => IndexOfQuote(from),
+        _ => ScanPlainSegment(from, '\'', ref flags),
+    };
 
     private readonly int LineEnd(int from)
     {
@@ -304,21 +280,24 @@ internal ref partial struct Lexer<TKeywords>
         return rest < 0 ? -1 : from + rest;
     }
 
-    /// <summary>A segment in which <c>''</c> stands for a quote. Returns the index of the closing quote, or -1.</summary>
-    private readonly int ScanPlainSegment(int from, ref TokenFlags flags)
+    /// <summary>
+    /// A segment in which a doubled quote, <c>''</c> or <c>""</c>, stands for one. Returns the index of the closing quote,
+    /// or -1.
+    /// </summary>
+    private readonly int ScanPlainSegment(int from, char quote, ref TokenFlags flags)
     {
         ReadOnlySpan<char> s = _s;
         int i = from;
         while (true)
         {
-            int rest = s[i..].IndexOf('\'');
+            int rest = s[i..].IndexOf(quote);
             if (rest < 0)
             {
                 return -1;
             }
 
             i += rest;
-            if (i + 1 < s.Length && s[i + 1] == '\'')
+            if (i + 1 < s.Length && s[i + 1] == quote)
             {
                 flags |= TokenFlags.DoubledQuote;
                 i += 2;
