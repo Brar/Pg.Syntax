@@ -246,6 +246,8 @@ public class RecoveryTests
     [InlineData("a quote left over, escape strings", "E'\\'\n", "SELECT ", "")]
     [InlineData("a quote left over, doubled ones", "''\n", "SELECT 'a", "")]
     [InlineData("a quote left over, lines without a string", "a b c, d\n", "SELECT 'a", "")]
+    [InlineData("a quote left over, faulty statements before a string continued over many lines", "'a'\n", "SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT 1 1; SELECT ", "; '")]
+    [InlineData("a quote left over, strings with many lines like statements", "SELECT 1 1; SELECT 1 1; SELECT 'DO\nDO\nDO\nDO\nDO\nDO\nDO\nDO\n';\n", "", "'")]
     [InlineData("a quote left over, statements without strings", "DELETE a b,c,d,e,f\n", "", "'")]
     [InlineData("a quote left over, parentheses inside of strings", "SELECT 'a\n((((((((((((((((((((' 1 1\n", "", "'")]
     [InlineData("a quote left over, junk", "'1 1\nSELECT VALUES \nSELECT WHERE SELECT WHERE [CASE .\nx y z x y z y z \nx y ", "", "'")]
@@ -262,6 +264,24 @@ public class RecoveryTests
         Assert.Null(TreeValidator.Check(tree, text));
         Assert.True(tree.HasErrors);
         Assert.InRange(tree.Diagnostics.Length, 1, 1001);
+    }
+
+    /// <summary>
+    /// A thousand faulty statements stand before the same long string, one continued over lines or one with many lines that
+    /// begin like statements, and each of them asks where it could end.
+    /// </summary>
+    [Theory]
+    [InlineData("'a'\n", 1 << 18)]
+    [InlineData("DO\n", 6000)]
+    public void Many_faulty_statements_before_a_long_string_are_linear(string line, int lines)
+    {
+        string text = string.Concat(Enumerable.Repeat("a;", 990)) + "SELECT " + (line[0] == '\'' ? "" : "'") + string.Concat(Enumerable.Repeat(line, lines)) + (line[0] == '\'' ? "; '" : "' '");
+        var watch = Stopwatch.StartNew();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{watch.Elapsed.TotalSeconds:F1} s");
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1, 200_000_000);
+        Assert.True(tree.HasErrors);
     }
 
     /// <summary>
@@ -613,6 +633,15 @@ public class RecoveryTests
         tree = SyntaxTree.Parse("SELECT " + new string('(', 12_000) + "1" + new string(')', 12_000) + ";\nSELECT 'a;\nSELECT 'b' FROM t;\nSELECT 1;");
         Assert.Equal(4, ((StatementListSyntax)tree.Root).Statements.Count);
 
+        // A long string that is being typed ends behind the part that is compared as a rule.
+        string typed = "COMMENT ON TABLE t IS 'One\n" + string.Concat(Enumerable.Repeat("and one more line of this text\n", 100));
+        Assert.Equal(["SelectQuery[ SELECT 'a' ] ;", "SelectQuery[ SELECT 2 ] ;"], Statements(SyntaxTree.Parse(typed + "\nSELECT 'a';\nSELECT 2;")).Skip(1));
+        Assert.Equal(["SelectQuery[ SELECT 1 ] ;", "SelectQuery[ SELECT 2 ] ;"], Statements(SyntaxTree.Parse(typed + "\nSELECT 1;\nSELECT 2;")).Skip(1));
+
+        // The end of a line is not the end of the input.
+        tree = SyntaxTree.Parse("SELECT 1 1;\nSELECT E'a\\ud83d\nSELECT 'b';\nSELECT 2;");
+        Assert.Equal(["SyntaxError", "MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
+
         // Any end of a line is one.
         foreach (string line in (string[])["\n", "\r", "\r\n"])
         {
@@ -624,11 +653,22 @@ public class RecoveryTests
     [Fact]
     public void The_literal_without_its_quote_is_found_in_a_long_statement()
     {
-        foreach (int rows in (int[])[10, 1000, 3000, 20_000])
+        foreach (int rows in (int[])[10, 57, 100, 200, 400, 1000, 3000, 20_000])
         {
             string values = string.Concat(Enumerable.Repeat("('a', 1),\n", rows));
             SyntaxTree tree = SyntaxTree.Parse("INSERT INTO t VALUES " + values + "('b, 1);\nSELECT 'c' FROM t;\nSELECT 1;");
             Assert.Equal(["SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).Skip(1));
+
+            // So is the one among many strings of several lines that are right.
+            values = string.Concat(Enumerable.Repeat("(1, 'some words\nand more words of a text'),", rows));
+            tree = SyntaxTree.Parse("INSERT INTO t VALUES " + values + "(2, 'some words);\nSELECT 'c' FROM t;\nSELECT 1;");
+            Assert.Equal(["SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).Skip(1));
+
+            // Some faulty statements before long bodies leave enough to compare the readings of the last one.
+            string body = "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql AS '\nBEGIN\n" + string.Concat(Enumerable.Repeat("  UPDATE t SET a = 1;\n", Math.Min(rows, 700))) + "END;\n";
+            tree = SyntaxTree.Parse("GO\n" + body + "';\n\nGO\n" + body + "';\n\nGO\n" + body + "';\n\n" + body + "\nSELECT 'c' FROM t;\nSELECT 1;");
+            Assert.Equal(["SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).TakeLast(2));
+            Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
 
             // A long string that is right uses up nothing of what later comparisons may read.
             string lines = string.Concat(Enumerable.Repeat("a line of a long text\n", rows));

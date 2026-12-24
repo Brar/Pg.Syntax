@@ -43,7 +43,7 @@ internal sealed partial class Parser
             content = ParseContent();
             EndToplevel(m - 1);
         }
-        while (EndLiteralAtItsLine(ref mark));
+        while (EndLiteralWithoutQuote(ref mark));
 
         if (_full && _stopped && !_stackLow)
         {
@@ -126,7 +126,7 @@ internal sealed partial class Parser
                 statement = ParseToplevelStmt();
                 LrReduce(m);
             }
-            while (EndLiteralAtItsLine(ref mark));
+            while (EndLiteralWithoutQuote(ref mark));
 
             if (_full && _visibleEnd != _end && !_stopped)
             {

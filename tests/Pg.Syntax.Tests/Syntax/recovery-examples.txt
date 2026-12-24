@@ -1108,8 +1108,8 @@
   UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\n  DELETE FROM a;\n\n  RETURN 1;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
 > CREATE FUNCTION f() RETURNS int AS '\nBEGIN\n  DELETE FROM a;\nEND;\nSELECT g('b');\nSELECT 1;
   ! 76: unterminated bit string literal at or near "b');\nSELECT 1;"
-  ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS ' BEGIN ] || UnmodeledStatement[ DELETE FROM a ] ; || END ; || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\n  DELETE FROM a;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
 > SELECT 'a, b\nFROM t\nWHERE x = 1 1;\n\nSELECT 'c';
   ! 46: unterminated quoted string at or near "';"
   ! 0: a quote is probably missing: the string that begins here is read up to the next statement
@@ -1121,3 +1121,88 @@
 > SELECT 1\nCREATE OR REPLACE VIEW v AS SELECT 2;
   ! 10: syntax error at or near "CREATE"
   SelectQuery[ SELECT 1 ] || UnmodeledStatement[ CREATE OR REPLACE VIEW v AS SELECT 2 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nBEGIN\n  x := 1;\n  DELETE FROM a;\n  y := 2;\nEND;\nSELECT g('b');\nSELECT 1;
+  ! 96: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\n  x := 1;\n  DELETE FROM a;\n  y := 2;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\n\nDECLARE\n  x int;\n\nBEGIN\n  x := 1;\n\n  DELETE FROM a;\nEND;\n\nSELECT g('b');\nSELECT 1;
+  ! 107: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\n\nDECLARE\n  x int;\n\nBEGIN\n  x := 1;\n\n  DELETE FROM a;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nSELECT 1;\n\nSELECT 2;\n\nSELECT 3;\n\nSELECT 4;\n\nSELECT 5;\n\nSELECT 6;\n' LANGUAGE sql LANGUAGE;\nSELECT 'x;\nSELECT 1;
+  ! 126: syntax error at or near ";"
+  ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nSELECT 1;\n\nSELECT 2;\n\nSELECT 3;\n\nSELECT 4;\n\nSELECT 5;\n\nSELECT 6;\n' LANGUAGE sql LANGUAGE ] ; || SelectQuery[ SELECT 'x; ] || SelectQuery[ SELECT 1 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nBEGIN\n  RAISE NOTICE ''x''\n\nSELECT g('b');\nSELECT 1;
+  ! 76: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\n  RAISE NOTICE ''x'' ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> INSERT INTO t VALUES ('id,name\ndelete_flag,b\n\nSELECT g('b');\nSELECT 1;
+  ! 57: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ INSERT INTO t VALUES ( 'id,name\ndelete_flag,b ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> COMMENT ON TABLE t IS 'One row per order\nwith its customer.\n\nSELECT g('b');\nSELECT 1;
+  ! 72: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'One row per order\nwith its customer. ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> comment on column t.a is 'one two;\ncomment on column t.b is 'second';\nselect 1;
+  ! 62: syntax error at or near "second"
+  ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
+  UnmodeledStatement[ comment on column t . a is 'one two; ] || UnmodeledStatement[ comment on column t . b is 'second' ] ; || SelectQuery[ select 1 ] ;
+> COMMENT ON TABLE t IS 'a\r\nb c\r\nset it up\r\n\r\nSELECT 'b';\r\nSELECT 1;
+  ! 53: unterminated bit string literal at or near "b';\r\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'a\r\nb c\r\nset it up ] || SelectQuery[ SELECT 'b' ] ; || SelectQuery[ SELECT 1 ] ;
+> SELECT 'a\nb c\nSHOW x;\nSELECT 'd';\nSELECT 1;
+  ! 32: unterminated quoted string at or near "';\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  SelectQuery[ SELECT 'a\nb c ] || UnmodeledStatement[ SHOW x ] ; || SelectQuery[ SELECT 'd' ] ; || SelectQuery[ SELECT 1 ] ;
+> COMMENT ON TABLE t IS 'a\nb c d\n\nVALUES ('b');\nSELECT 1;
+  ! 42: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'a\nb c d ] || ValuesQuery[ VALUES ValuesRow[ ( 'b' ) ] ] ; || SelectQuery[ SELECT 1 ] ;
+> CREATE VIEW v AS SELECT date_trunc('week, day) AS week\nFROM d\nGROUP BY 1;\n\n-- the end\nSELECT 'done';
+  ! 95: syntax error at or near "done"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE VIEW v AS SELECT date_trunc ( 'week, day) AS week\nFROM d\nGROUP BY 1; ] || SelectQuery[ SELECT 'done' ] ;
+> SELECT a FROM t\nWHERE b = 'x\nGROUP BY a\nHAVING count(*) 1 > 5;\n\nSELECT 'y';
+  ! 73: syntax error at or near "y"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ b = 'x\nGROUP BY a\nHAVING count(*) 1 > 5; ] ] ] || SelectQuery[ SELECT 'y' ] ;
+> SELECT a FROM t WHERE x = 1\nUNLISTEN *;
+  ! 29: syntax error at or near "UNLISTEN"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ] || UnmodeledStatement[ UNLISTEN * ] ;
+> SELECT a FROM t WHERE x = 1\nALTER GROUP g ADD USER u;
+  ! 29: syntax error at or near "ALTER"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ] || UnmodeledStatement[ ALTER GROUP g ADD USER u ] ;
+> SELECT a FROM t WHERE x = 1\nCHECKPOINT (MODE FAST);
+  ! 29: syntax error at or near "CHECKPOINT"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 1 ] ] ] || UnmodeledStatement[ CHECKPOINT ( MODE FAST ) ] ;
+> SELECT a FROM t WHERE x = 1\nCREATE OR b;
+  ! 29: syntax error at or near "CREATE"
+  SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ BinaryExpression[ x = 1 ] {CREATE} OR b ] ] ] ;
+> SELECT ok(true)\nSELECT is(f(1), 10, 'total');\nSELECT 1;
+  ! 24: syntax error at or near "is"
+  SelectQuery[ SELECT FunctionCallExpression[ ok FunctionArgumentList[ ( true ) ] ] ] || SelectQuery[ SELECT FunctionCallExpression[ is FunctionArgumentList[ ( FunctionCallExpression[ f FunctionArgumentList[ ( 1 ) ] ] , 10 , 'total' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> SELECT "a\nFROM t\nWHERE x 1;\n\nSELECT "b";
+  ! 39: unterminated quoted identifier at or near "";"
+  ! 26: syntax error at or near "1"
+  ! 0: a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line
+  SelectQuery[ SELECT "a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x ~AndKeyword 1 ] ] ] ; || SelectQuery[ SELECT "b" ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nBEGIN\nx := 1;\nDELETE FROM a;\ny := 2;\nEND;\nSELECT g('b');\nSELECT 1;
+  ! 90: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\nx := 1;\nDELETE FROM a;\ny := 2;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> SELECT f('\nMERGE I\n\nSELECT '-Infinity'::numeric::int8;\n\nSELECT g('c', 'd');
+  ! 67: syntax error at or near "c"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( '\nMERGE I ~CloseParenToken ] ] ] || SelectQuery[ SELECT TypeCastExpression[ TypeCastExpression[ '-Infinity' :: numeric ] :: int8 ] ] ; || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'c' , 'd' ) ] ] ] ;
+> INSERT INTO t VALUES ('a\nb);\n\nSELECT c FROM t WHERE d LIKE '%e%';\n\nUPDATE  SET f = 'g';\nSELECT 1;
+  ! 85: syntax error at or near "g"
+  ! 82: syntax error at or near "="
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ INSERT INTO t VALUES ( 'a\nb); ] || SelectQuery[ SELECT c FromClause[ FROM t ] WhereClause[ WHERE LikeExpression[ d LIKE '%e%' ] ] ] ; || UnmodeledStatement[ UPDATE SET f ] {=} {'g'} ; || SelectQuery[ SELECT 1 ] ;
+> INSERT INTO t VALUES ('# How to\n\nRun this once a week:\n\nVACUUM\n\nSELECT a FROM t WHERE b LIKE '%R%';\nSELECT 1;
+  ! 98: unterminated quoted string at or near "';\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ INSERT INTO t VALUES ( '# How to\n\nRun this once a week: ] || VACUUM || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE LikeExpression[ b LIKE '%R%' ] ] ] ; || SelectQuery[ SELECT 1 ] ;

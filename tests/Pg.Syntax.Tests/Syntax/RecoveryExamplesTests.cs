@@ -8,7 +8,7 @@ namespace Pg.Syntax.Tests.Syntax;
 /// in one line (<see cref="TreeText"/>).
 /// </summary>
 /// <remarks>
-/// A text begins with <c>&gt; </c>; <c>\n</c> stands for a line break, in it and in the results. To write the results again after a change, set
+/// A text begins with <c>&gt; </c>; <c>\n</c> stands for a line break, and <c>\r</c> for a carriage return, in it and in the results. To write the results again after a change, set
 /// <c>PGSYNTAX_UPDATE_EXAMPLES=1</c>, and review the difference.
 /// </remarks>
 public class RecoveryExamplesTests
@@ -23,7 +23,7 @@ public class RecoveryExamplesTests
         {
             if (line.StartsWith("> ", StringComparison.Ordinal))
             {
-                string text = line[2..].Replace("\\n", "\n", StringComparison.Ordinal);
+                string text = line[2..].Replace("\\r", "\r", StringComparison.Ordinal).Replace("\\n", "\n", StringComparison.Ordinal);
                 SyntaxTree tree = SyntaxTree.Parse(text);
                 Assert.Null(TreeValidator.Check(tree, text));
                 actual.Append(line).Append('\n');
@@ -49,6 +49,6 @@ public class RecoveryExamplesTests
 
         Assert.Equal(expected, actual.ToString());
 
-        static string OnOneLine(string text) => text.Replace("\n", "\\n", StringComparison.Ordinal);
+        static string OnOneLine(string text) => text.Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
     }
 }

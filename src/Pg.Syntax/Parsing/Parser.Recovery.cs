@@ -159,8 +159,8 @@ internal sealed partial class Parser
     private bool IsBehindBrokenLiteral(int token) => token > 0 && (_tokens[token - 1].Flags & TokenFlags.Unterminated) != 0;
 
     /// <summary>
-    /// Whether the literal before a token ends at its line (Parser.Quotes.cs) and has swallowed the semicolon there, or an
-    /// empty line follows, so that nothing that stands before it goes on here.
+    /// Whether the literal before a token ends without its quote (Parser.Quotes.cs), and nothing that stands before it goes on
+    /// here: the literal has swallowed the semicolon, or it was ended before a statement, or an empty line follows.
     /// </summary>
     private bool HasLostSemicolon(int token)
     {
@@ -169,7 +169,8 @@ internal sealed partial class Parser
             return false;
         }
 
-        if (_lexed.TextOf(token - 1).TrimEnd() is [.., ';'])
+        if (_lexed.TextOf(token - 1).TrimEnd() is [.., ';']
+            || (_endedLiterals is not null && EndedLiteral.Find(_endedLiterals, _tokens[token - 1].Start) > _tokens[token - 1].Start))
         {
             return true;
         }
@@ -192,7 +193,8 @@ internal sealed partial class Parser
 
     /// <summary>
     /// Whether a syntax error is not reported because the lexer has reported something there. When two readings of a text are
-    /// compared it counts all the same (Parser.Quotes.cs), unless a literal can have swallowed what is missing.
+    /// compared it counts all the same (Parser.Quotes.cs), unless a literal can have swallowed what is missing: if that is the
+    /// semicolon, the next word is a surprise, or the one behind it if the grammar takes the first one for a name.
     /// </summary>
     private bool IsHidden(int token)
     {
@@ -201,7 +203,7 @@ internal sealed partial class Parser
             return false;
         }
 
-        bool isSwallowed = token == _end || (IsBehindBrokenLiteral(token) ? BeginsStatement(token) : IsBehindBrokenLiteral(token - 1));
+        bool isSwallowed = token == _end || (IsBehindBrokenLiteral(token) ? BeginsStatement(token) : IsBehindBrokenLiteral(token - 1) && !IsStrongStart(token - 1));
         _hiddenErrors += isSwallowed ? 0 : 1;
         return true;
     }
@@ -637,6 +639,8 @@ internal sealed partial class Parser
                 int name = NextToken(type);
                 return IsWord(KindOf(type)) && (IsWord(KindOf(name)) || KindOf(type) == SyntaxKind.CastKeyword
                     || (KindOf(type) == SyntaxKind.OperatorKeyword && KindOf(NextToken(name)) == SyntaxKind.OpenParenToken));
+            case SyntaxKind.IsKeyword or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword when first == SyntaxKind.SelectKeyword:
+                return KindOf(NextToken(token)) == SyntaxKind.OpenParenToken;       // a function of that name
             case SyntaxKind.OrKeyword when first == SyntaxKind.CreateKeyword:
                 return KindOf(NextToken(token)) == SyntaxKind.ReplaceKeyword;
             case SyntaxKind.GroupKeyword when first is SyntaxKind.CreateKeyword or SyntaxKind.AlterKeyword or SyntaxKind.DropKeyword:

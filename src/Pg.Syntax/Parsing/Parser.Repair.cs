@@ -1631,7 +1631,7 @@ internal sealed partial class Parser
     }
 
     /// <summary>Whether a word begins statements and is hardly used as a name.</summary>
-    private static bool IsStrongWord(SyntaxKind kind) => kind is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.InsertKeyword
+    internal static bool IsStrongWord(SyntaxKind kind) => kind is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword or SyntaxKind.InsertKeyword
         or SyntaxKind.UpdateKeyword or SyntaxKind.DeleteKeyword or SyntaxKind.MergeKeyword or SyntaxKind.CreateKeyword or SyntaxKind.AlterKeyword
         or SyntaxKind.DropKeyword or SyntaxKind.GrantKeyword or SyntaxKind.RevokeKeyword or SyntaxKind.TruncateKeyword or SyntaxKind.ExplainKeyword
         or SyntaxKind.BeginKeyword or SyntaxKind.CommitKeyword or SyntaxKind.RollbackKeyword or SyntaxKind.DeclareKeyword;

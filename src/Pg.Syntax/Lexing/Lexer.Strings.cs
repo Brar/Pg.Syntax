@@ -266,6 +266,12 @@ internal ref partial struct Lexer<TKeywords>
             _s = s;
             if (close < 0)
             {
+                // An escape that the end of the text cuts off is an error only if that is the end of the text.
+                if (end < s.Length && _diagnostics is [.., { Near: NearKind.EndOfInput } _] && _diagnostics.Count > diagnosticsBefore)
+                {
+                    _diagnostics.RemoveAt(_diagnostics.Count - 1);
+                }
+
                 Add(QuoteScanning.TokenKind(kind), start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
                 _p = end;
                 return true;

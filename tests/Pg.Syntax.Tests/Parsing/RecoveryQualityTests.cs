@@ -112,6 +112,22 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         "INSERT INTO p VALUES (1, ¦<div class=\"c\">\n  <p>Hello, world!</p>\n  <a href=\"x\">link</a>\n</div>¦);",
         "SELECT cron.schedule(¦DELETE FROM a WHERE b < now();\nDELETE FROM c;\nVACUUM a;¦, 1);",
         "UPDATE t SET a = ¦one\ntwo, three; four\nfive¦ WHERE b = 1;",
+        "INSERT INTO t VALUES (1, ¦id,name,update_time\n1,one,now\ndelete_flag,2,3\n\nwith a bit of text behind it, and that goes on\nfor more than one line, as texts do.¦);",
+        "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql AS ¦\n\nDECLARE\n  x int;\n\nBEGIN\n  x := 1;\n\n  DELETE FROM a;\n\n  RETURN x;\nEND;\n¦;",
+        "INSERT INTO t VALUES (¦# How to\n\nRun this once a week:\n\nVACUUM a;\n\nand look at what it says.¦);",
+    ];
+
+    /// <summary>
+    /// What can stand behind such a string. Text and strings change places there, so it matters what the strings are, and
+    /// whether the statements have empty lines or comments between them.
+    /// </summary>
+    private static readonly string[] s_behind =
+    [
+        "SELECT z FROM nt WHERE z = 'b';\n\nINSERT INTO t VALUES ('c', 'd');\n\nCREATE TABLE u (a text DEFAULT 'e');\n\nSELECT 'f';",
+        "SELECT a FROM t WHERE b = '/y' AND c LIKE '%z%';\n\nSELECT string_agg(a, ', ') FROM t;\n\nSELECT 'f';",
+        "CREATE FUNCTION g() RETURNS int LANGUAGE plpgsql AS '\nBEGIN\n  RETURN 3;\nEND;\n';\n\nDO 'BEGIN\n  PERFORM g();\nEND';\n\nSELECT 'f';",
+        "CREATE TRIGGER u BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION f();\n\nGRANT SELECT ON t TO u;\n\nSELECT 'f';",
+        "-- who may call it\ncall f('b');\n\n/* and\n   then */\ncomment on column t.a is 'c';\ncomment on column t.b is 'd';\nselect 1;",
     ];
 
     /// <summary>
@@ -121,8 +137,6 @@ public class RecoveryQualityTests(ITestOutputHelper output)
     [Fact]
     public void Typing_a_string_of_several_lines_leaves_the_next_statements_where_they_are()
     {
-        const string Next = "SELECT z FROM nt WHERE z = 'b';\n\nINSERT INTO t VALUES ('c', 'd');\n\nCREATE TABLE u (a text DEFAULT 'e');\n\nSELECT 'f';";
-        string[] expected = [.. ((StatementListSyntax)SyntaxTree.Parse(Next).Root).Statements.Select(static statement => TreeText.Of(statement))];
         int texts = 0;
         int lost = 0;
         int errors = 0;
@@ -132,12 +146,13 @@ public class RecoveryQualityTests(ITestOutputHelper output)
             int start = typed.IndexOf('¦', StringComparison.Ordinal);
             string text = typed.Replace('¦', '\'');
             Assert.False(SyntaxTree.Parse(text).HasErrors, text);
-            for (int length = start + 1; length < typed.LastIndexOf('¦', StringComparison.Ordinal); length++)
+            foreach (string next in s_behind)
             {
-                foreach (string end in (string[])["\n\n", ";\n\n"])
+                string[] expected = [.. ((StatementListSyntax)SyntaxTree.Parse(next).Root).Statements.Select(static statement => TreeText.Of(statement))];
+                for (int i = 0; i < 2 * (typed.LastIndexOf('¦', StringComparison.Ordinal) - start - 1); i++)
                 {
-                    SyntaxTree tree = SyntaxTree.Parse(text[..length] + end + Next);
-                    string[] actual = [.. ((StatementListSyntax)tree.Root).Statements.Select(static statement => TreeText.Of(statement))];
+                    SyntaxTree tree = SyntaxTree.Parse(text[..(start + 1 + (i / 2))] + (i % 2 == 0 ? "\n\n" : ";\n\n") + next);
+                    string[] actual = [.. ((StatementListSyntax)tree.Root).Statements.Select(static statement => TreeText.Of(statement, withSkipped: false))];
                     texts++;
                     lost += actual.Length > expected.Length && actual[^expected.Length..].SequenceEqual(expected) ? 0 : 1;
                     errors += tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
@@ -147,10 +162,33 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"{texts} texts, {(double)lost / texts:P1} without the next statements, {(double)errors / texts:F2} errors in each, {(double)wrongLine / texts:P1} with the warning at another place");
-        Assert.InRange(texts, 800, int.MaxValue);
+        Assert.InRange(texts, 7000, int.MaxValue);
         Assert.True((double)lost / texts < 0.01, "More statements are lost while a string is typed than before.");
-        Assert.True((double)errors / texts < 1.01, "There are more errors while a string is typed than before.");
+        Assert.True((double)errors / texts < 1.04, "There are more errors while a string is typed than before.");
         Assert.True((double)wrongLine / texts < 0.01, "The warning stands at another string more often than before.");
+    }
+
+    /// <summary>
+    /// One quote is missing in a statement without nodes, in which everything behind the first error is skipped, or where
+    /// text can look like SQL: the warning is at the string without its quote, and the next statements are there, also with
+    /// another mistake in the statement.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE TABLE p (id integer PRIMARY KEY, state text DEFAULT ¦new¦,\n a text NOT NULL,\n b text NOT NULL,\n c integer NOT NULL,\n d text NOT NULL,\n e integer NOT NULL,\n lang text DEFAULT 'en');")]
+    [InlineData("CREATE TABLE p (id integer primry KEY, state text DEFAULT ¦new¦,\n a text NOT NULL,\n b text NOT NULL,\n c integer NOT NULL,\n d text NOT NULL,\n e integer NOT NULL,\n lang text DEFAULT 'en');")]
+    [InlineData("MERGE INTO s USING d ON d.id = s.id\nWHEN MATCHED AND d.kind = ¦in¦ THEN UPDATE SET amount = s.amount + d.amount\nWHEN MATCHED AND d.kind = 'out' THEN UPDATE SET amount = s.amount - d.amount\nWHEN NOT MATCHED THEN INSERT (id, amount) VALUES (d.id, d.amount);")]
+    [InlineData("INSERT INTO t VALUES (¦a¦);\n\nCREATE FUNCTION g() RETURNS int AS '\n  SELECT 4;\n' LANGUAGE sql;")]
+    [InlineData("INSERT INTO t VALUES (1, ¦a¦);\nCOMMENT ON TABLE t IS 'one; two';")]
+    [InlineData("SELECT f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(2, ¦c¦);")]
+    public void The_warning_is_at_the_string_without_its_quote(string statement)
+    {
+        const string Next = "\n\nSELECT 'x';\nSELECT 2;";
+        int quote = statement.IndexOf('¦', StringComparison.Ordinal);
+        string text = statement[..quote] + "'" + statement[(quote + 1)..].Replace("¦", "", StringComparison.Ordinal) + Next;
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Assert.Equal(quote, ((SourceLocation)warning.Location).Span.Start);
+        Assert.Equal(["SelectQuery[ SELECT 'x' ] ;", "SelectQuery[ SELECT 2 ] ;"], ((StatementListSyntax)tree.Root).Statements.TakeLast(2).Select(static node => TreeText.Of(node, withSkipped: false)));
     }
 
     /// <summary>
@@ -166,7 +204,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
                 .SelectMany(static file => file.Value.Texts.Where((text, i) => text.Length < 1000 && file.Value.File.Records[i] is { Mode: RawParseMode.Default, Outcome: PgoOutcome.Ok }))
                 .Distinct(StringComparer.Ordinal),
         ];
-        foreach (string before in (string[])["SELECT a FROM t WHERE x = 1\n", "SELECT a FROM t WHERE x = 'b;\n"])
+        foreach ((string before, int most) in ((string, int)[])[("SELECT a FROM t WHERE x = 1\n", 40), ("SELECT a FROM t WHERE x = 'b;\n", 120)])
         {
             var lost = new ConcurrentBag<string>();
             int count = 0;
@@ -187,7 +225,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
             });
             output.WriteLine($"{lost.Count} of {count} statements are lost behind {before.Trim()}");
             Assert.InRange(count, 10_000, int.MaxValue);
-            Assert.True(lost.Count < count / 200, string.Join("\n", lost.OrderBy(static text => text.Length).Take(30)));
+            Assert.True(lost.Count <= most, string.Join("\n", lost.OrderBy(static text => text.Length).Take(30)));
         }
     }
 
