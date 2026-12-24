@@ -52,7 +52,7 @@ internal static class RecoveryChecks
         }
 
         // A quote that is passed over is no part of a token.
-        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "MissingQuote" && diagnostic.Message.Contains("before this one", StringComparison.Ordinal)))
+        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "MissingOpeningQuote"))
         {
             TextSpan span = ((SourceLocation)diagnostic.Location).Span;
             if (span.Length != 1 || text[span.Start] is not ('\'' or '"') || full.FindToken(span.Start).Span.Contains(span.Start))
@@ -64,7 +64,7 @@ internal static class RecoveryChecks
         // The syntax errors come in the order of the text, and none of them twice. If a quote is missing, PostgreSQL's own
         // error can lie behind others: it reads the text differently.
         int last = -1;
-        bool isReadAgain = full.Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote");
+        bool isReadAgain = full.Diagnostics.Any(static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
         foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "SyntaxError").Skip(isReadAgain && full.FirstError!.Id == "SyntaxError" ? 1 : 0))
         {
             int position = ((SourceLocation)diagnostic.Location).Span.Start;

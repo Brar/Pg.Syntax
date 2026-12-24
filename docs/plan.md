@@ -772,7 +772,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - **Status of the tree (2026-12-23): in progress.** `SyntaxTree.Parse` builds nodes for all queries, expressions and
       types, that is for the grammar of M2 and M3, and for the PL/pgSQL modes of M8. A statement of any other kind has only
       its tokens. The parse goes on after errors. No milestone is done by this.
-      - Missing for M2: the rest of the API (`docs/design/syntax-tree.md`, "API not built yet"), most of the C# stack safety
+      - The rest of the API came on 2026-12-24, apart from what `docs/design/syntax-tree.md` §8 names as left out.
+      - Missing for M2: most of the C# stack safety
         beyond the second run on a large stack (§5.1 there), the comparison of two types over nodes, the allocation-budget
         tests, and the API review.
       - Findings: `docs/design/syntax-tree.md`, "M2 tree findings". Choices: `docs/planning/decisions.md`, "the tree, first

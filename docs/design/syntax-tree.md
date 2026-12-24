@@ -1039,7 +1039,7 @@ Without its closing quote a literal ends at the opening quote of the next one. F
 
 **What is reported.**
 - The first error and the notices before it are those that PostgreSQL reports for the text as PostgreSQL reads it. They are rendered before the text is read again. So this error can stand behind later ones in the text.
-- A warning of this library, `MissingQuote` (`IsPostgresCompatible = false`), shows the literal that ends without its quote and says where it ends, or the quote that is passed over. It is left out if PostgreSQL's error says of this very literal that it does not end, and if the quote or the literal is a part of another one since the text was read for the other kind of quote.
+- A warning of this library shows the literal that ends without its quote and says where it ends (`MissingClosingQuote`), or the quote that is passed over (`MissingOpeningQuote`). It is left out if PostgreSQL's error says of this very literal that it does not end, and if the quote or the literal is a part of another one since the text was read for the other kind of quote.
 
 **What it costs.** Nothing for a text in which every quote has its partner. Otherwise the text is lexed once more for each kind of quote. What is parsed to compare readings is at most a quarter of the text and 300,000 characters, and what the attempts at corrections read there is at most two tokens for each token of the text and 200,000. Lines that are tried as statements have a budget of their own, a quarter of the text and 100,000 characters: a string can have hundreds of lines that begin with `set`. What was found out about a literal is remembered, because up to a thousand faulty statements can stand before it. Nothing is looked for any more behind the last error that is listed (`MaxDiagnostics`).
 
@@ -1338,7 +1338,13 @@ public static class SqlStates                                 // five-character 
 ```
 
 - **Diagnostic**: the plan fixes the fields (Id, Severity, SqlState, Message, Detail, Hint, Location, `PostgresPosition`, Layer, Phase, `IsPostgresCompatible`, Expected); pl-plugins.md adds `Component` and `Context`, which the PL host needs. The type lives in `Pg.Syntax.Abstractions`, and [pl-plugins.md](pl-plugins.md) §4 declares it; this document only says how raw parsing fills it. The design's `DiagnosticId Id`, `int? Position`, `int CursorPosition` and `TextSpan Span` became a string `Id`, `Location` and `PostgresPosition`, so "no position" is Kind `None`, not 0. The ordering key `(RaiseIndex, Stage, Sequence)` stays internal (§4.2).
-- **SQLSTATE catalog** (not built yet: the texts and SQLSTATEs are in the two `Render` methods of `LexMessages` and `ParseMessages`, and nothing public lists them): `DiagnosticCatalog` maps each id to severity, SQLSTATE, format and hint. It covers every raw-parsing site, including 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) for `invalid Unicode escape` in `E''` strings (U& strings raise it as 42601), and 22021 with no cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`. A test checks every catalog SQLSTATE against `vendor/postgresql/errcodes.txt`.
+- **`DiagnosticCatalog`** (in `Pg.Syntax`, namespace `Pg.Syntax.Diagnostics`) lists every diagnostic a parse can have, as a `DiagnosticDescriptor`: id, severity, SQLSTATE, message format, hint and detail. `Find(id)` gives one.
+  - The parser and the lexer take their messages from it, so there is no second list. The table of each enumeration of codes is a `switch` without an arm for the rest; the compiler then names a code without a text (CS8509).
+  - `{0}` and `{1}` in a format stand for what comes from the text. `NamesPlace` says whether PostgreSQL adds ` at or near "…"` or ` at end of input` (`scanner_yyerror`); that is not in the format.
+  - Every id has one format. So the warning about a missing quote became two, and a check that the library cannot decide (`NotDecided`) is something else than a place up to which it parses (`NotImplemented`).
+  - 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) is for `invalid Unicode escape` in `E''` strings; U& strings raise it as 42601. 22021 comes without a cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`.
+  - Tests compare the constants of `SqlStates` with `vendor/postgresql/errcodes.txt`, by code and by name, and every message of the corpus with its format.
+  - **Open for the M2 API review**: `Diagnostic.Expected` (what could have stood at a syntax error) exists, because the plan names it, and it is always empty. Either it gets filled, or it goes away before the freeze: a member that is always empty misleads.
 - **Lines**: `tree.Text.Lines`. They are those of the whole `Text`, so line numbers of a segment tree are document lines and agree with its absolute positions. Trees of the same `SourceText` share them; they are found once, when they are asked for first.
 - **`GetTokens()`** enumerates the tree's tokens in text order: every present token, then EOF. With `includeMissing: true`, the zero-width missing tokens are interleaved at their positions. Skipped tokens and UESCAPE-clause tokens are trivia (§1.5) and are reached through `GetStructure()`. For a segment tree it yields only the segment's tokens.
 - **One text API** (P, 2026-12-24; the M2 API review confirms it): `SourceText` in `Pg.Syntax.Abstractions`, with `Lines` (`TextLineCollection`, `TextLine`, `LinePosition`, `LinePositionSpan`, `PositionEncoding`) and PostgreSQL's positions. This sketch had a `string Text` and a `LineMap Lines` on the tree, and pl-plugins.md `SourceText.GetLines(LineBreaks)`; one had to give way.
@@ -1401,6 +1407,7 @@ Paths are relative to `src/Pg.Syntax/` unless they name another project (plan: S
 | `Syntax/SyntaxKinds.manifest`, `SyntaxKinds.Shipped.txt` | the append-only kind manifest (§2.3) |
 | `Lexing/TokenData.cs`, `TokenFilter.cs` | token table and filter ([lexer.md](lexer.md)) |
 | `Parsing/Parser.cs` (cursor, stack height, checks, recursion guard), `Parser.Tree.cs` (handles, lists, diagnostics), `Parser.Recovery.cs`, `Parser.<Area>.cs`, `ParserKinds.cs` | parser |
+| `Diagnostics/*.cs` | the public catalog of the diagnostics and the SQLSTATEs |
 | `Parsing/ParseDiagnostic.cs`, `Lexing/LexDiagnostic.cs`, `Lexing/LexedText.cs` | the internal diagnostics and their texts; the public `Diagnostic` type is in `src/Pg.Syntax.Abstractions/Diagnostics/` |
 | `Infrastructure/LargeStack.cs` | the large stack; the shared re-entrant executor is not built yet (§5.1) |
 | `Scripting/` | the psql-19 emulator and `SqlScript` (M9) |
@@ -2293,10 +2300,11 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 
 #### API not built yet
 
-What §1.4 to §1.8, §2.3 and §8 declare and the code does not have, compared member by member on 2026-12-23. The M2 API
-review starts from this list, and from what was left out on purpose (§8).
+What §1.4 to §1.8, §2.3 and §8 declare and the code does not have:
 
-- **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics. `Diagnostic.Expected` exists and is always empty.
+- `ParseOptions.LargeStackSize` (§8): it comes with the stack safety of §5.1.
+
+Everything else was built on 2026-12-24, in four parts. What was left out on purpose is in §8 and §1.4.
 
 The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,
 `SeparatorCount` on separated lists, and `FullSpan` and `Any` on trivia lists.

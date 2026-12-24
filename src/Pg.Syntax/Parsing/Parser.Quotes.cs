@@ -683,7 +683,7 @@ internal sealed partial class Parser
         {
             // A token that begins at the same place now is the better location: the literal that ends without its quote.
             TextSpan now = diagnostic.Position < 0 ? default : SpanAt(diagnostic.Position);
-            diagnostics.Add(CreateDiagnosticAt(diagnostic, isPostgres: true, now.Length > 0 ? now : span));
+            diagnostics.Add(CreateDiagnosticAt(diagnostic, now.Length > 0 ? now : span));
         }
     }
 
@@ -702,27 +702,18 @@ internal sealed partial class Parser
         foreach ((int start, int place, QuoteRepairKind kind) in _quoteRepairs ?? [])
         {
             RenderedDiagnostic error = _postgresDiagnostics![^1].Diagnostic;
-            bool isDouble = QuoteAt(_lexed, start) == '"';
             if (kind == QuoteRepairKind.PassOver)
             {
                 int token = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);
                 if (token >= 0 && IsPassedOverQuote(_tokens[token]))
                 {
-                    diagnostics.Add(CreateWarning(
-                        "MissingQuote",
-                        isDouble ? "a double quote is probably missing before this one: there is no quoted identifier that it ends"
-                            : "a quote is probably missing before this one: there is no string that it ends",
-                        start));
+                    diagnostics.Add(CreateWarning(DiagnosticCatalog.MissingOpeningQuote, start));
                 }
             }
             else if (FindRepairedLiteral(start) >= 0 && (error.Position != start || !error.Id.StartsWith("Unterminated", StringComparison.Ordinal)))
             {
                 string end = kind == QuoteRepairKind.EndAtPlace ? "up to what separates it from the next one" : place > start ? "up to the next statement" : "up to the end of its line";
-                diagnostics.Add(CreateWarning(
-                    "MissingQuote",
-                    isDouble ? "a double quote is probably missing: the quoted identifier that begins here is read " + end
-                        : "a quote is probably missing: the string that begins here is read " + end,
-                    start));
+                diagnostics.Add(CreateWarning(DiagnosticCatalog.MissingClosingQuote, start, end));
             }
         }
     }

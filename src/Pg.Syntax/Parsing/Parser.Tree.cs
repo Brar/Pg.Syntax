@@ -279,12 +279,12 @@ internal sealed partial class Parser
             foreach (RenderedDiagnostic notice in outcome.Notices ?? [])
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                diagnostics.Add(CreateDiagnostic(notice, isPostgres: true));
+                diagnostics.Add(CreateDiagnostic(notice));
             }
 
             if (outcome.FirstError is RenderedDiagnostic error)
             {
-                diagnostics.Add(CreateDiagnostic(error, isPostgres: true));
+                diagnostics.Add(CreateDiagnostic(error));
                 if (_full)
                 {
                     AddLaterErrors(diagnostics);
@@ -294,8 +294,7 @@ internal sealed partial class Parser
             if (outcome.Unsupported is not null)
             {
                 // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
-                diagnostics.Add(CreateWarning(
-                    "NotImplemented", "the text is only parsed up to here: this library does not implement " + outcome.Unsupported, _tokens[_visibleEnd].Start));
+                diagnostics.Add(CreateWarning(DiagnosticCatalog.NotImplemented, _tokens[_visibleEnd].Start, outcome.Unsupported));
             }
         }
 
@@ -303,14 +302,14 @@ internal sealed partial class Parser
 
         foreach ((string what, int position) in _undecided ?? [])
         {
-            diagnostics.Add(CreateWarning("NotImplemented", "PostgreSQL may reject this: this library does not implement " + what, position));
+            diagnostics.Add(CreateWarning(DiagnosticCatalog.NotDecided, position, what));
         }
 
         foreach (LexDiagnostic diagnostic in _lexed.Diagnostics)
         {
             if (diagnostic.IsLibraryWarning)
             {
-                diagnostics.Add(CreateDiagnostic(LexMessages.Render(_lexed, diagnostic), isPostgres: false));
+                diagnostics.Add(CreateDiagnostic(LexMessages.Render(_lexed, diagnostic)));
             }
         }
 
@@ -380,52 +379,45 @@ internal sealed partial class Parser
                 return false;
             }
 
-            diagnostics.Add(CreateDiagnostic(rendered, isPostgres: true));
+            diagnostics.Add(CreateDiagnostic(rendered));
             return true;
         }
 
-        void AddTooMany() => diagnostics.Add(CreateWarning("TooManyErrors", "the text has more errors than are listed here", -1));
+        void AddTooMany() => diagnostics.Add(CreateWarning(DiagnosticCatalog.TooManyErrors, -1));
     }
 
     /// <summary>A warning that only this library has.</summary>
-    private Diagnostic CreateWarning(string id, string message, int position) => new()
-    {
-        Id = id,
-        Severity = DiagnosticSeverity.Warning,
-        Layer = DiagnosticLayer.RawParser,
-        Component = "raw_parser",
-        Message = message,
-        Location = position < 0 ? Location.None : new SourceLocation(_tree, SpanAt(position)),
-        IsPostgresCompatible = false,
-    };
+    private Diagnostic CreateWarning(DiagnosticDescriptor descriptor, int position, string? argument = null) =>
+        Create(descriptor, descriptor.Format(argument), position < 0 ? Location.None : new SourceLocation(_tree, SpanAt(position)), default);
 
-    private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered, bool isPostgres) => CreateDiagnosticAt(rendered, isPostgres, SpanOf(rendered));
+    private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered) => CreateDiagnosticAt(rendered, SpanOf(rendered));
 
     /// <summary>What a diagnostic is about: the token at its position, or the one it was raised at. An empty span at 0 for neither.</summary>
     private TextSpan SpanOf(RenderedDiagnostic rendered) => rendered.Position >= 0 ? SpanAt(rendered.Position)
         : rendered.Token >= 0 ? new TextSpan(_tokens[rendered.Token].Start, _tokens[rendered.Token].Length)
         : default;
 
-    private Diagnostic CreateDiagnosticAt(RenderedDiagnostic rendered, bool isPostgres, TextSpan span) => new()
+    private Diagnostic CreateDiagnosticAt(RenderedDiagnostic rendered, TextSpan span) => Create(
+        rendered.Descriptor,
+        rendered.Message,
+        rendered.Position >= 0 || rendered.Token >= 0 ? new SourceLocation(_tree, span) : Location.None,
+        rendered.Descriptor.IsPostgresCompatible && rendered.CursorPosition > 0
+            ? new PostgresPosition(PostgresPositionKind.Cursor, rendered.CursorPosition, PostgresPositionBase.Statement)
+            : default);
+
+    private static Diagnostic Create(DiagnosticDescriptor descriptor, string message, Location location, PostgresPosition position) => new()
     {
-        Id = rendered.Id,
-        Severity = rendered.Severity switch
-        {
-            "ERROR" => DiagnosticSeverity.Error,
-            "WARNING" => DiagnosticSeverity.Warning,
-            _ => DiagnosticSeverity.Notice,
-        },
+        Id = descriptor.Id,
+        Severity = descriptor.Severity,
         Layer = DiagnosticLayer.RawParser,
         Component = "raw_parser",
-        SqlState = isPostgres ? rendered.SqlState : null,
-        Message = rendered.Message,
-        Detail = rendered.Detail,
-        Hint = rendered.Hint,
-        Location = rendered.Position >= 0 || rendered.Token >= 0 ? new SourceLocation(_tree, span) : Location.None,
-        PostgresPosition = isPostgres && rendered.CursorPosition > 0
-            ? new PostgresPosition(PostgresPositionKind.Cursor, rendered.CursorPosition, PostgresPositionBase.Statement)
-            : default,
-        IsPostgresCompatible = isPostgres,
+        SqlState = descriptor.SqlState,
+        Message = message,
+        Detail = descriptor.Detail,
+        Hint = descriptor.Hint,
+        Location = location,
+        PostgresPosition = position,
+        IsPostgresCompatible = descriptor.IsPostgresCompatible,
     };
 
     /// <summary>The token that starts at a position; an empty span if none does.</summary>

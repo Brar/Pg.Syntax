@@ -422,7 +422,7 @@ internal sealed partial class Parser
     private int Horizon(int token) => token < 0 ? -1
         : Math.Max(token + TokenFilter.ExtraRead(_tokens, token), token == 0 ? 0 : token - 1 + TokenFilter.ExtraRead(_tokens, token - 1));
 
-    private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken, string? argument = null)
+    private void Report(ParseErrorCode code, int raiseToken, int position, int nearToken, string? argument = null, string? second = null)
     {
         if (_stopped)
         {
@@ -436,7 +436,7 @@ internal sealed partial class Parser
         }
         else if (IsNewError(code, raiseToken))
         {
-            AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument, Math.Max(_last, 0)));
+            AddError(new ParseDiagnostic(code, Horizon(raiseToken), _errors?.Count ?? 0, position, nearToken, argument, Math.Max(_last, 0), second));
         }
 
         // An action's error does not disturb the grammar: where the procedures are written for it, they go on.
@@ -475,8 +475,8 @@ internal sealed partial class Parser
 
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with the position of a token.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void Check(ParseErrorCode code, Trigger trigger, int positionToken, string? argument = null) =>
-        Raise(code, trigger, positionToken < 0 ? -1 : _tokens[positionToken].Start, near: false, argument);
+    private void Check(ParseErrorCode code, Trigger trigger, int positionToken, string? argument = null, string? second = null) =>
+        Raise(code, trigger, positionToken < 0 ? -1 : _tokens[positionToken].Start, near: false, argument, second);
 
     /// <summary>An <c>ereport(ERROR)</c> of a gram.y action, with a position in the text, or -1 for none.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -498,7 +498,7 @@ internal sealed partial class Parser
     private void CheckNear(ParseErrorCode code, Trigger trigger) =>
         Raise(code, trigger, _tokens[trigger == Trigger.Lookahead ? _pos : _last].Start, near: true);
 
-    private void Raise(ParseErrorCode code, Trigger trigger, int position, bool near, string? argument = null)
+    private void Raise(ParseErrorCode code, Trigger trigger, int position, bool near, string? argument = null, string? second = null)
     {
         if (_stopped)
         {
@@ -513,7 +513,7 @@ internal sealed partial class Parser
 
         int token = trigger == Trigger.Lookahead ? _pos : _last;
         _trace?.Add(new LrStep(LrStepKind.Raise, trigger, token, _lr));
-        Report(code, token, position, near ? token : -1, argument);
+        Report(code, token, position, near ? token : -1, argument, second);
     }
 
     /// <summary>Something the parser cannot decide yet. The outcome then says so instead of guessing.</summary>

@@ -318,7 +318,7 @@ public class RecoveryTests
         {
             string text = start + string.Concat(Enumerable.Repeat(lines, count)) + end + "\nselect 'x';\nselect 2;\n";
             SyntaxTree tree = SyntaxTree.Parse(text);
-            Assert.Contains(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+            Assert.Contains(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
             Assert.Equal(["SelectQuery[ select 'x' ] ;", "SelectQuery[ select 2 ] ;"], Statements(tree)[^2..]);
         }
     }
@@ -623,7 +623,7 @@ public class RecoveryTests
                 bool isLeftOver = lexed.Tokens.Any(static token => (token.Flags & TokenFlags.Unterminated) != 0);
                 _ = Parser.Parse(lexed, SqlParseMode.Default, null, out SyntaxTree stopped);
                 string? problem = RecoveryChecks.Compare(text, stopped);
-                bool hasWarning = SyntaxTree.Parse(text).Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote");
+                bool hasWarning = SyntaxTree.Parse(text).Diagnostics.Any(static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
                 if (hasWarning)
                 {
                     Interlocked.Increment(ref readAgain);
@@ -668,7 +668,7 @@ public class RecoveryTests
                 {
                     problems.Add($"{mode}: {text}\n    {problem}");
                 }
-                else if (SyntaxTree.Parse(text, mode).Diagnostics.Any(static diagnostic => diagnostic.Id == "MissingQuote"))
+                else if (SyntaxTree.Parse(text, mode).Diagnostics.Any(static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote"))
                 {
                     Interlocked.Increment(ref readAgain);
                 }
@@ -696,7 +696,7 @@ public class RecoveryTests
         SyntaxTree tree = SyntaxTree.Parse(text);
         SyntaxTree alone = SyntaxTree.Parse(faulty);
         Assert.Equal([.. Statements(alone), "SelectQuery[ SELECT 'c; ]", "SelectQuery[ SELECT 'd' ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree));
-        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
         Assert.Equal(text.IndexOf("'c;", StringComparison.Ordinal), ((SourceLocation)warning.Location).Span.Start);
     }
 
@@ -727,7 +727,7 @@ public class RecoveryTests
 
         // A quote that was passed over is a part of a quoted identifier when the text is read for the other kind of quote.
         tree = SyntaxTree.Parse("ELECT a\"\n\"y'AND'd';\nSELECT\"");
-        Assert.Equal(new TextSpan(7, 1), ((SourceLocation)Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote").Location).Span);
+        Assert.Equal(new TextSpan(7, 1), ((SourceLocation)Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote").Location).Span);
 
         // The quote stands between the tokens of a type that is compared with another one.
         foreach (string type in (string[])["numeric(1')", "numeric(1', 2)", "numeric(a' + 1)", "int[3'][4]", "s.t'[]", "interval day' to second", "double' precision"])
@@ -736,7 +736,7 @@ public class RecoveryTests
             foreach ((string direct, string ordered) in ((string, string)[])[(type, right), (right, type)])
             {
                 tree = SyntaxTree.Parse($"CREATE AGGREGATE a(VARIADIC x {direct} ORDER BY VARIADIC x {ordered}) (sfunc = 'f');\nSELECT 1;");
-                Assert.Equal(["MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id).Skip(1));
+                Assert.Equal(["MissingOpeningQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id).Skip(1));
             }
         }
 
@@ -746,7 +746,7 @@ public class RecoveryTests
 
         // That there were more errors than are listed was only true for the first reading.
         tree = SyntaxTree.Parse("SELECT 1 2;\nSELECT 'a;\nSELECT 'd', 'e';\nSELECT 1;", new ParseOptions { MaxDiagnostics = 1 });
-        Assert.Equal(["SyntaxError", "MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
+        Assert.Equal(["SyntaxError", "MissingClosingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
 
         // What ended an earlier statement does not count for this one.
         tree = SyntaxTree.Parse("SELECT " + new string('(', 12_000) + "1" + new string(')', 12_000) + ";\nSELECT 'a;\nSELECT 'b' FROM t;\nSELECT 1;");
@@ -759,7 +759,7 @@ public class RecoveryTests
 
         // The end of a line is not the end of the input.
         tree = SyntaxTree.Parse("SELECT 1 1;\nSELECT E'a\\ud83d\nSELECT 'b';\nSELECT 2;");
-        Assert.Equal(["SyntaxError", "MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
+        Assert.Equal(["SyntaxError", "MissingClosingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id));
 
         // Any end of a line is one.
         foreach (string line in (string[])["\n", "\r", "\r\n"])
@@ -787,7 +787,7 @@ public class RecoveryTests
             string body = "CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql AS '\nBEGIN\n" + string.Concat(Enumerable.Repeat("  UPDATE t SET a = 1;\n", Math.Min(rows, 700))) + "END;\n";
             tree = SyntaxTree.Parse("GO\n" + body + "';\n\nGO\n" + body + "';\n\nGO\n" + body + "';\n\n" + body + "\nSELECT 'c' FROM t;\nSELECT 1;");
             Assert.Equal(["SelectQuery[ SELECT 'c' FromClause[ FROM t ] ] ;", "SelectQuery[ SELECT 1 ] ;"], Statements(tree).TakeLast(2));
-            Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+            Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
 
             // A long string that is right uses up nothing of what later comparisons may read.
             string lines = string.Concat(Enumerable.Repeat("a line of a long text\n", rows));
@@ -808,7 +808,7 @@ public class RecoveryTests
             Assert.Single(SyntaxTree.Parse(Text, new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError }).Diagnostics).PostgresPosition,
             tree.Diagnostics[0].PostgresPosition);
         Diagnostic warning = tree.Diagnostics[1];
-        Assert.Equal("MissingQuote", warning.Id);
+        Assert.Equal("MissingClosingQuote", warning.Id);
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
         Assert.False(warning.IsPostgresCompatible);
         Assert.Equal(new TextSpan(Text.IndexOf("'c;", StringComparison.Ordinal), 3), ((SourceLocation)warning.Location).Span);
@@ -821,7 +821,7 @@ public class RecoveryTests
 
         // Without a quote left over a string of several lines is one, whatever is wrong around it.
         tree = SyntaxTree.Parse("SELECT 1 1 'a;\nSELECT ';\nSELECT 'b';");
-        Assert.DoesNotContain(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Assert.DoesNotContain(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
         Assert.Equal(2, ((StatementListSyntax)tree.Root).Statements.Count);
     }
 
@@ -833,7 +833,7 @@ public class RecoveryTests
         {
             string text = "SELECT 1 'a;\nSELECT 'b' c d;\nSELECT 'e', " + new string('(', depth) + "a" + new string(')', depth) + ";\nSELECT \"x;\nSELECT 1;";
             SyntaxTree expected = SyntaxTree.Parse(text);
-            Assert.Contains(expected.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+            Assert.Contains(expected.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
             foreach (int stack in (int[])[256, 384, 768])
             {
                 SyntaxTree? tree = null;

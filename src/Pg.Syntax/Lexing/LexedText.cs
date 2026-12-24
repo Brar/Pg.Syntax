@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
@@ -238,51 +239,49 @@ internal sealed class LexedText
 }
 
 /// <summary>A diagnostic as PostgreSQL reports it to a client.</summary>
-/// <param name="Severity"><c>ERROR</c>, <c>NOTICE</c> or, for a warning of this library, <c>WARNING</c>.</param>
+/// <param name="Descriptor">What it has in common with others of its kind.</param>
 /// <param name="CursorPosition">One-based, in characters; 0 if there is none.</param>
-/// <param name="Detail">PostgreSQL's DETAIL line, which only a few errors of the parser have.</param>
-/// <param name="Id">The name of the message template.</param>
 /// <param name="Position">The UTF-16 offset it points at; -1 if there is none.</param>
-internal readonly record struct RenderedDiagnostic(
-    string Severity, string SqlState, string Message, string? Hint, int CursorPosition, string? Detail, string Id, int Position, int Token = -1);
+internal readonly record struct RenderedDiagnostic(DiagnosticDescriptor Descriptor, string Message, int CursorPosition, int Position, int Token = -1)
+{
+    public string Id => Descriptor.Id;
+
+    /// <summary><c>ERROR</c>, <c>WARNING</c> or <c>NOTICE</c>, as PostgreSQL writes it.</summary>
+    public string Severity => Descriptor.Severity switch
+    {
+        DiagnosticSeverity.Error => "ERROR",
+        DiagnosticSeverity.Warning => "WARNING",
+        _ => "NOTICE",
+    };
+
+    public string SqlState => Descriptor.SqlState ?? "";
+
+    public string? Hint => Descriptor.Hint;
+
+    /// <summary>PostgreSQL's DETAIL line, which only a few errors of the parser have.</summary>
+    public string? Detail => Descriptor.Detail;
+}
 
 /// <summary>The texts of the lexer's and the filter's diagnostics (lexer.md §5).</summary>
 internal static class LexMessages
 {
+    private static readonly DiagnosticDescriptor[] s_descriptors = DiagnosticDescriptor.ForCodes<LexDiagnosticCode>(Describe);
+
+    /// <summary>All of them, without the one for no error.</summary>
+    public static ReadOnlySpan<DiagnosticDescriptor> Descriptors => s_descriptors.AsSpan(1);
+
     public static RenderedDiagnostic Render(LexedText lexed, LexDiagnostic diagnostic)
     {
-        (string message, string sqlState, string? hint) = diagnostic.Code switch
+        DiagnosticDescriptor descriptor = s_descriptors[(int)diagnostic.Code];
+        (string? first, string? second) = diagnostic.Code switch
         {
-            LexDiagnosticCode.UnterminatedComment => ("unterminated /* comment", "42601", null),
-            LexDiagnosticCode.UnterminatedBitString => ("unterminated bit string literal", "42601", null),
-            LexDiagnosticCode.UnterminatedHexString => ("unterminated hexadecimal string literal", "42601", null),
-            LexDiagnosticCode.UnterminatedString => ("unterminated quoted string", "42601", null),
-            LexDiagnosticCode.UnterminatedDollarString => ("unterminated dollar-quoted string", "42601", null),
-            LexDiagnosticCode.UnterminatedIdentifier => ("unterminated quoted identifier", "42601", null),
-            LexDiagnosticCode.ZeroLengthIdentifier => ("zero-length delimited identifier", "42601", null),
-            LexDiagnosticCode.InvalidSurrogatePair or LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral => ("invalid Unicode surrogate pair", "42601", null),
-            LexDiagnosticCode.InvalidUnicodeEscape => ("invalid Unicode escape", "22025", "Unicode escapes must be \\uXXXX or \\UXXXXXXXX."),
-            LexDiagnosticCode.InvalidUnicodeEscapeValue or LexDiagnosticCode.InvalidUnicodeEscapeValueInUnicodeLiteral => ("invalid Unicode escape value", "42601", null),
-            LexDiagnosticCode.UnsafeBackslashQuote => ("unsafe use of \\' in a string literal", "22P06", "Use '' to write quotes in strings. \\' is insecure in client-only encodings."),
-            LexDiagnosticCode.InvalidByteSequence => (InvalidByteSequence(diagnostic.Bytes), "22021", null),
-            LexDiagnosticCode.OperatorTooLong => ("operator too long", "42601", null),
-            LexDiagnosticCode.ParameterTooLarge => ("parameter number too large", "42601", null),
-            LexDiagnosticCode.TrailingJunkAfterParameter => ("trailing junk after parameter", "42601", null),
-            LexDiagnosticCode.InvalidHexInteger => ("invalid hexadecimal integer", "42601", null),
-            LexDiagnosticCode.InvalidOctalInteger => ("invalid octal integer", "42601", null),
-            LexDiagnosticCode.InvalidBinaryInteger => ("invalid binary integer", "42601", null),
-            LexDiagnosticCode.TrailingJunkAfterNumber => ("trailing junk after numeric literal", "42601", null),
-            LexDiagnosticCode.IdentifierTruncated => (IdentifierTruncated(lexed, diagnostic.Token), "42622", null),
-            LexDiagnosticCode.UescapeNotString => ("UESCAPE must be followed by a simple string literal", "42601", null),
-            LexDiagnosticCode.InvalidUescapeCharacter => ("invalid Unicode escape character", "42601", null),
-            LexDiagnosticCode.InvalidUnicodeEscapeInUnicodeLiteral => ("invalid Unicode escape", "42601", "Unicode escapes must be \\XXXX or \\+XXXXXX."),
-            LexDiagnosticCode.LiteralTooLarge => ("invalid memory alloc request size 1073741824", "XX000", null),
-            LexDiagnosticCode.TextAfterNul => ("the text from the first U+0000 on is ignored: PostgreSQL cannot receive it", "", null),
-            LexDiagnosticCode.LoneSurrogate => ("the text contains a lone surrogate, which is treated as U+FFFD", "", null),
-            _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
+            LexDiagnosticCode.IdentifierTruncated => Truncation(lexed, diagnostic.Token),
+            LexDiagnosticCode.InvalidByteSequence => (InvalidByteSequence(diagnostic.Bytes), null),
+            _ => (null, null),
         };
 
         // scanner_yyerror: "<message> at or near "<text>"", with the text printed as it is, or "at end of input".
+        string message = descriptor.Format(first, second);
         message = diagnostic.Near switch
         {
             NearKind.Text => string.Concat(message, " at or near \"", lexed.Text.AsSpan(diagnostic.NearStart, diagnostic.NearLength), "\""),
@@ -296,25 +295,69 @@ internal static class LexMessages
             message = LexedText.ReplaceLoneSurrogates(message);
         }
 
-        string severity = diagnostic.IsNotice ? "NOTICE" : diagnostic.IsLibraryWarning ? "WARNING" : "ERROR";
-        return new RenderedDiagnostic(
-            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), null, diagnostic.Code.ToString(), diagnostic.Position, diagnostic.Token);
+        return new RenderedDiagnostic(descriptor, message, lexed.CursorPosition(diagnostic.Position), diagnostic.Position, diagnostic.Token);
     }
+
+    // No arm for all other codes: the compiler then names a code without a text (CS8509). It would also like one for numbers that
+    // are no code at all (CS8524).
+#pragma warning disable CS8524
+    private static DiagnosticDescriptor Describe(LexDiagnosticCode code, string id)
+    {
+        const string BackslashQuoteHint = "Use '' to write quotes in strings. \\' is insecure in client-only encodings.";
+        return code switch
+        {
+            LexDiagnosticCode.None => Error("", ""),
+            LexDiagnosticCode.UnterminatedComment => Syntax("unterminated /* comment"),
+            LexDiagnosticCode.UnterminatedBitString => Syntax("unterminated bit string literal"),
+            LexDiagnosticCode.UnterminatedHexString => Syntax("unterminated hexadecimal string literal"),
+            LexDiagnosticCode.UnterminatedString => Syntax("unterminated quoted string"),
+            LexDiagnosticCode.UnterminatedDollarString => Syntax("unterminated dollar-quoted string"),
+            LexDiagnosticCode.UnterminatedIdentifier => Syntax("unterminated quoted identifier"),
+            LexDiagnosticCode.ZeroLengthIdentifier => Syntax("zero-length delimited identifier"),
+            LexDiagnosticCode.InvalidSurrogatePair => Syntax("invalid Unicode surrogate pair"),
+            LexDiagnosticCode.InvalidUnicodeEscape => Error(SqlStates.InvalidEscapeSequence, "invalid Unicode escape", "Unicode escapes must be \\uXXXX or \\UXXXXXXXX."),
+            LexDiagnosticCode.InvalidUnicodeEscapeValue => Syntax("invalid Unicode escape value"),
+            LexDiagnosticCode.UnsafeBackslashQuote => Error(SqlStates.NonstandardUseOfEscapeCharacter, "unsafe use of \\' in a string literal", BackslashQuoteHint),
+            LexDiagnosticCode.InvalidByteSequence => Error(SqlStates.CharacterNotInRepertoire, "invalid byte sequence for encoding \"UTF8\": {0}"),
+            LexDiagnosticCode.OperatorTooLong => Syntax("operator too long"),
+            LexDiagnosticCode.ParameterTooLarge => Syntax("parameter number too large"),
+            LexDiagnosticCode.TrailingJunkAfterParameter => Syntax("trailing junk after parameter"),
+            LexDiagnosticCode.InvalidHexInteger => Syntax("invalid hexadecimal integer"),
+            LexDiagnosticCode.InvalidOctalInteger => Syntax("invalid octal integer"),
+            LexDiagnosticCode.InvalidBinaryInteger => Syntax("invalid binary integer"),
+            LexDiagnosticCode.TrailingJunkAfterNumber => Syntax("trailing junk after numeric literal"),
+            LexDiagnosticCode.IdentifierTruncated => new(id, DiagnosticSeverity.Notice, SqlStates.NameTooLong, "identifier \"{0}\" will be truncated to \"{1}\""),
+            LexDiagnosticCode.UescapeNotString => Syntax("UESCAPE must be followed by a simple string literal"),
+            LexDiagnosticCode.InvalidUescapeCharacter => Syntax("invalid Unicode escape character"),
+            LexDiagnosticCode.InvalidUnicodeEscapeInUnicodeLiteral => Error(SqlStates.SyntaxError, "invalid Unicode escape", "Unicode escapes must be \\XXXX or \\+XXXXXX."),
+            LexDiagnosticCode.InvalidUnicodeEscapeValueInUnicodeLiteral => Error(SqlStates.SyntaxError, "invalid Unicode escape value"),
+            LexDiagnosticCode.InvalidSurrogatePairInUnicodeLiteral => Error(SqlStates.SyntaxError, "invalid Unicode surrogate pair"),
+            LexDiagnosticCode.LiteralTooLarge => Error(SqlStates.InternalError, "invalid memory alloc request size 1073741824"),
+            LexDiagnosticCode.TextAfterNul => DiagnosticDescriptor.OfLibrary(id, "the text from the first U+0000 on is ignored: PostgreSQL cannot receive it"),
+            LexDiagnosticCode.LoneSurrogate => DiagnosticDescriptor.OfLibrary(id, "the text contains a lone surrogate, which is treated as U+FFFD"),
+        };
+
+        // What scan.l raises with yyerror: a syntax error that names the place.
+        DiagnosticDescriptor Syntax(string message) => new(id, DiagnosticSeverity.Error, SqlStates.SyntaxError, message, namesPlace: true);
+
+        DiagnosticDescriptor Error(string sqlState, string messageFormat, string? hint = null) => new(id, DiagnosticSeverity.Error, sqlState, messageFormat, hint: hint);
+    }
+#pragma warning restore CS8524
 
     private static string InvalidByteSequence(long packed)
     {
-        var message = new StringBuilder("invalid byte sequence for encoding \"UTF8\":");
+        var bytes = new StringBuilder();
         int count = (int)(packed >> 32);
         for (int i = 0; i < count; i++)
         {
-            message.Append(" 0x").Append(((byte)(packed >> (8 * i))).ToString("x2", CultureInfo.InvariantCulture));
+            bytes.Append(i == 0 ? "0x" : " 0x").Append(((byte)(packed >> (8 * i))).ToString("x2", CultureInfo.InvariantCulture));
         }
 
-        return message.ToString();
+        return bytes.ToString();
     }
 
     /// <summary>scansup.c's NOTICE: the whole identifier, and the prefix that is kept.</summary>
-    private static string IdentifierTruncated(LexedText lexed, int tokenIndex)
+    private static (string Full, string Kept) Truncation(LexedText lexed, int tokenIndex)
     {
         TokenData token = lexed.Tokens[tokenIndex];
         string full;
@@ -329,6 +372,6 @@ internal static class LexMessages
             kept = TokenValues.GetIdentifierValue(lexed.TextOf(tokenIndex), token.Flags, out full);
         }
 
-        return $"identifier \"{full}\" will be truncated to \"{kept}\"";
+        return (full, kept);
     }
 }

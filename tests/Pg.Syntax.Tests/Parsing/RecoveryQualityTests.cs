@@ -157,7 +157,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
                     texts++;
                     lost += actual.Length > expected.Length && actual[^expected.Length..].SequenceEqual(expected) ? 0 : 1;
                     errors += tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-                    wrongLine += tree.Diagnostics.Any(diagnostic => diagnostic.Id == "MissingQuote" && ((SourceLocation)diagnostic.Location).Span.Start == start) ? 0 : 1;
+                    wrongLine += tree.Diagnostics.Any(diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote" && ((SourceLocation)diagnostic.Location).Span.Start == start) ? 0 : 1;
                 }
             }
         }
@@ -194,7 +194,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         int quote = statement.IndexOf('¦', StringComparison.Ordinal);
         string text = statement[..quote] + "'" + statement[(quote + 1)..].Replace("¦", "", StringComparison.Ordinal) + Next;
         SyntaxTree tree = SyntaxTree.Parse(text);
-        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
         Assert.Equal(quote, ((SourceLocation)warning.Location).Span.Start);
         Assert.Equal(["SelectQuery[ SELECT 'x' ] ;", "SelectQuery[ SELECT 2 ] ;"], ((StatementListSyntax)tree.Root).Statements.TakeLast(2).Select(static node => TreeText.Of(node, withSkipped: false)));
     }
@@ -215,7 +215,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         string text = statement[..quote] + "'" + statement[(quote + 1)..].Replace("e¦", "'e'", StringComparison.Ordinal) + "\nSELECT 'x';\nSELECT 2;";
         SyntaxTree tree = SyntaxTree.Parse(text);
         Assert.Null(TreeValidator.Check(tree, text));
-        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id is "MissingClosingQuote" or "MissingOpeningQuote");
         Assert.Equal(quote, ((SourceLocation)warning.Location).Span.Start);
         Assert.Contains("before this one", warning.Message, StringComparison.Ordinal);
         Assert.Equal([expected.Replace("e¦", "'e'", StringComparison.Ordinal), "SelectQuery[ SELECT 'x' ] ;", "SelectQuery[ SELECT 2 ] ;"], ((StatementListSyntax)tree.Root).Statements.Select(static node => TreeText.Of(node, withSkipped: false)));

@@ -1219,7 +1219,7 @@ internal sealed partial class Parser
 
         if (refused is not null)
         {
-            Check(ParseErrorCode.ConstraintCannotBeMarked, Trigger.Lookahead, first, kind + " constraints cannot be marked " + refused);
+            Check(ParseErrorCode.ConstraintCannotBeMarked, Trigger.Lookahead, first, kind, refused);
         }
     }
 

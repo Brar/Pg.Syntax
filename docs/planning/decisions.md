@@ -610,7 +610,8 @@ findings". Choices made on that, all of them Claude's (P):
   - Up to five strings are candidates, and the readings of the text are compared by parsing a small part of it. The rule that
     was described to the user took the string at the error, or the next one behind it. An older typo beside a string of
     several lines would then have cut the wrong one.
-  - The warning is called `MissingQuote`. It is left out where PostgreSQL's error already names this string.
+  - The warnings are called `MissingClosingQuote` and `MissingOpeningQuote` (one `MissingQuote` at first). They are left out where
+    PostgreSQL's error already names this string.
   - The other modes (type names, PL/pgSQL) have the rule too.
 - **Decided by the user (U), later that day**: a string of several lines without its closing quote may end before the next
   statement instead of at its first line. A review had proposed it, and it goes beyond "ends at its line", so the user was
@@ -645,6 +646,8 @@ taken from them:
 - **`IsEquivalentTo` with `Semantic` promises something about PostgreSQL**, and PostgreSQL is asked whether that is true
   (`OracleRunner fuzz equivalence`). As the proposal had it, `json_object(a)` and `"json_object"(a)` would have been the same.
 - **`Traverse` takes the same function as the other walks** in place of a `SkipChildren` on its enumerator, which `foreach` hides.
+- **`DiagnosticCatalog`** is the one source of all messages, and every id has one format. For the review: whether
+  `Diagnostic.Expected`, which the plan names, is filled or removed. It is always empty.
 - **Left out**, with the reasons in syntax-tree.md §8 and §1.4: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the
   two like it, the extension members, and `SyntaxToken.IsBareLabel`. The design had them, so the review has to say whether that is right.
 

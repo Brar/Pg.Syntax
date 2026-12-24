@@ -1,3 +1,4 @@
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Syntax;
 
@@ -265,103 +266,26 @@ internal enum ParseErrorCode : byte
 /// <param name="Position">The UTF-16 offset of the cursor position, or -1 for none.</param>
 /// <param name="NearToken">For the messages that end in "at or near": the token they name.</param>
 /// <param name="Argument">For a message with a part taken from the text: that part.</param>
+/// <param name="SecondArgument">The second one, which only one message has.</param>
 /// <param name="Token">
 /// The last token of what was complete when this was raised. It is the location where PostgreSQL gives no position.
 /// </param>
 internal readonly record struct ParseDiagnostic(
-    ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken, string? Argument = null, int Token = -1);
+    ParseErrorCode Code, int RaiseIndex, int Sequence, int Position, int NearToken, string? Argument = null, int Token = -1, string? SecondArgument = null);
 
 /// <summary>The texts of the parser's diagnostics.</summary>
 internal static class ParseMessages
 {
+    private static readonly DiagnosticDescriptor[] s_descriptors = DiagnosticDescriptor.ForCodes<ParseErrorCode>(Describe);
+
+    /// <summary>All of them, without the one for no error.</summary>
+    public static ReadOnlySpan<DiagnosticDescriptor> Descriptors => s_descriptors.AsSpan(1);
+
     public static RenderedDiagnostic Render(LexedText lexed, ParseDiagnostic diagnostic)
     {
-        (string message, string sqlState, bool near) = diagnostic.Code switch
-        {
-            ParseErrorCode.SyntaxError => ("syntax error", "42601", true),
-            ParseErrorCode.MemoryExhausted => ("memory exhausted", "42601", true),
-            ParseErrorCode.ImproperUseOfStar => ("improper use of \"*\"", "42601", true),
-            ParseErrorCode.OverlapsLeftParameters => ("wrong number of parameters on left side of OVERLAPS expression", "42601", false),
-            ParseErrorCode.OverlapsRightParameters => ("wrong number of parameters on right side of OVERLAPS expression", "42601", false),
-            ParseErrorCode.UniquePredicateNotImplemented => ("UNIQUE predicate is not yet implemented", "0A000", false),
-            ParseErrorCode.TypeModifierParameterName => ("type modifier cannot have parameter name", "42601", false),
-            ParseErrorCode.TypeModifierOrderBy => ("type modifier cannot have ORDER BY", "42601", false),
-            ParseErrorCode.FloatPrecisionTooSmall => ("precision for type float must be at least 1 bit", "22023", false),
-            ParseErrorCode.FloatPrecisionTooLarge => ("precision for type float must be less than 54 bits", "22023", false),
-            ParseErrorCode.MultipleOrderBy => ("multiple ORDER BY clauses not allowed", "42601", false),
-            ParseErrorCode.MultipleOffset => ("multiple OFFSET clauses not allowed", "42601", false),
-            ParseErrorCode.MultipleLimit => ("multiple LIMIT clauses not allowed", "42601", false),
-            ParseErrorCode.WithTiesWithoutOrderBy => ("WITH TIES cannot be specified without ORDER BY clause", "42601", false),
-            ParseErrorCode.SkipLockedWithTies => ("SKIP LOCKED and WITH TIES options cannot be used together", "42601", false),
-            ParseErrorCode.MultipleWith => ("multiple WITH clauses not allowed", "42601", false),
-            ParseErrorCode.LimitCommaSyntax => ("LIMIT #,# syntax is not supported", "42601", false),
-            ParseErrorCode.ImproperQualifiedName => ("improper qualified name (too many dotted names): " + diagnostic.Argument, "42601", false),
-            ParseErrorCode.WithinGroupMultipleOrderBy => ("cannot use multiple ORDER BY clauses with WITHIN GROUP", "42601", false),
-            ParseErrorCode.WithinGroupDistinct => ("cannot use DISTINCT with WITHIN GROUP", "42601", false),
-            ParseErrorCode.WithinGroupVariadic => ("cannot use VARIADIC with WITHIN GROUP", "42601", false),
-            ParseErrorCode.FrameStartUnboundedFollowing => ("frame start cannot be UNBOUNDED FOLLOWING", "42P20", false),
-            ParseErrorCode.FrameFollowingEndsWithCurrentRow => ("frame starting from following row cannot end with current row", "42P20", false),
-            ParseErrorCode.FrameEndUnboundedPreceding => ("frame end cannot be UNBOUNDED PRECEDING", "42P20", false),
-            ParseErrorCode.FrameCurrentRowWithPreceding => ("frame starting from current row cannot have preceding rows", "42P20", false),
-            ParseErrorCode.FrameFollowingWithPreceding => ("frame starting from following row cannot have preceding rows", "42P20", false),
-            ParseErrorCode.UnrecognizedJsonEncoding => ("unrecognized JSON encoding: " + diagnostic.Argument, "22023", false),
-            ParseErrorCode.GlobalIsDeprecated => ("GLOBAL is deprecated in temporary table creation", "01000", false),
-            ParseErrorCode.XmlTableOnlyOneDefault => ("only one DEFAULT value is allowed", "42601", false),
-            ParseErrorCode.XmlTableOnlyOnePath => ("only one PATH value per column is allowed", "42601", false),
-            ParseErrorCode.XmlTableConflictingNull => ($"conflicting or redundant NULL / NOT NULL declarations for column \"{diagnostic.Argument}\"", "42601", false),
-            ParseErrorCode.XmlTableUnrecognizedOption => ($"unrecognized column option \"{diagnostic.Argument}\"", "42601", false),
-            ParseErrorCode.XmlTableOptionNameNotAllowed => ($"option name \"{diagnostic.Argument}\" cannot be used in XMLTABLE", "42601", false),
-            ParseErrorCode.JsonTablePathNotString => ("only string constants are supported in JSON_TABLE path specification", "0A000", false),
-            ParseErrorCode.CatalogCannotBeChanged => ("current database cannot be changed", "0A000", false),
-            ParseErrorCode.TimeZoneInterval => ("time zone interval must be HOUR or HOUR TO MINUTE", "42601", false),
-            ParseErrorCode.AggregateOutputArgument => ("aggregates cannot have output arguments", "0A000", false),
-            ParseErrorCode.OrderedSetVariadic =>
-                ("an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type", "0A000", false),
-            ParseErrorCode.OperatorMissingArgument => ("missing argument", "42601", false),
-            ParseErrorCode.RoleNameReserved => ($"role name \"{diagnostic.Argument}\" is reserved", "42939", false),
-            ParseErrorCode.CopyProgramStdio => ("STDIN/STDOUT not allowed with PROGRAM", "42601", false),
-            ParseErrorCode.CopyWhereWithTo => ("WHERE clause not allowed with COPY TO", "42601", false),
-            ParseErrorCode.MultipleCollate => ("multiple COLLATE clauses not allowed", "42601", false),
-            ParseErrorCode.GeneratedAlwaysRequired => ("for a generated column, GENERATED ALWAYS must be specified", "42601", false),
-            ParseErrorCode.InitiallyDeferredNotDeferrable => ("constraint declared INITIALLY DEFERRED must be DEFERRABLE", "42601", false),
-            ParseErrorCode.ConflictingConstraintProperties => ("conflicting constraint properties", "42601", false),
-            ParseErrorCode.ConstraintCannotBeMarked => (diagnostic.Argument ?? "", "0A000", false),
-            ParseErrorCode.MatchPartialNotImplemented => ("MATCH PARTIAL not yet implemented", "0A000", false),
-            ParseErrorCode.KeyActionColumnList =>
-                ($"a column list with {diagnostic.Argument} is only supported for ON DELETE actions", "0A000", false),
-            ParseErrorCode.UnrecognizedPartitionStrategy => ($"unrecognized partitioning strategy \"{diagnostic.Argument}\"", "22023", false),
-            ParseErrorCode.HashBoundModulusTwice => ("modulus for hash partition provided more than once", "42710", false),
-            ParseErrorCode.HashBoundRemainderTwice => ("remainder for hash partition provided more than once", "42710", false),
-            ParseErrorCode.HashBoundUnrecognized =>
-                ($"unrecognized hash partition bound specification \"{diagnostic.Argument}\"", "42601", false),
-            ParseErrorCode.HashBoundModulusMissing => ("modulus for hash partition must be specified", "42601", false),
-            ParseErrorCode.HashBoundRemainderMissing => ("remainder for hash partition must be specified", "42601", false),
-            ParseErrorCode.RecursiveViewCheckOption => ("WITH CHECK OPTION not supported on recursive views", "0A000", false),
-            ParseErrorCode.ColumnNumberOutOfRange => ("column number must be in range from 1 to 32767", "22023", false),
-            ParseErrorCode.ConstraintNotValidAlter => ("constraints cannot be altered to be NOT VALID", "0A000", false),
-            ParseErrorCode.RoleKeywordNotAllowed => ($"{diagnostic.Argument} cannot be used as a role name here", "42939", false),
-            ParseErrorCode.UnencryptedPassword => ("UNENCRYPTED PASSWORD is no longer supported", "0A000", false),
-            ParseErrorCode.UnrecognizedRoleOption => ($"unrecognized role option \"{diagnostic.Argument}\"", "42601", false),
-            ParseErrorCode.ExtensionFromNotSupported => ("CREATE EXTENSION ... FROM is no longer supported", "0A000", false),
-            ParseErrorCode.DuplicateTriggerEvents => ("duplicate trigger events specified", "42601", true),
-            ParseErrorCode.ConstraintTriggerMarked => ($"constraint triggers cannot be marked {diagnostic.Argument}", "0A000", false),
-            ParseErrorCode.OrReplaceConstraintTrigger => ("CREATE OR REPLACE CONSTRAINT TRIGGER is not supported", "0A000", false),
-            ParseErrorCode.AssertionNotImplemented => ("CREATE ASSERTION is not yet implemented", "0A000", false),
-            ParseErrorCode.UnrecognizedRowSecurityOption => ($"unrecognized row security option \"{diagnostic.Argument}\"", "42601", false),
-            ParseErrorCode.PublicationListNoPrefix or ParseErrorCode.PublicationAllTablesTwice or ParseErrorCode.PublicationAllSequencesTwice =>
-                ("invalid publication object list", "42601", false),
-            ParseErrorCode.PublicationInvalidTableName => ("invalid table name", "42601", false),
-            ParseErrorCode.PublicationWhereForSchema => ("WHERE clause not allowed for schema", "42601", false),
-            ParseErrorCode.PublicationColumnsForSchema => ("column specification not allowed for schema", "42601", false),
-            ParseErrorCode.PublicationInvalidSchemaName => ("invalid schema name", "42601", false),
-            ParseErrorCode.SchemaIfNotExistsElements => ("CREATE SCHEMA IF NOT EXISTS cannot include schema elements", "0A000", false),
-            ParseErrorCode.EnumDropValue => ("dropping an enum value is not implemented", "0A000", false),
-            ParseErrorCode.TableFunctionOutArguments => ("OUT and INOUT arguments aren't allowed in TABLE functions", "42601", false),
-            ParseErrorCode.SequenceOptionNotSupported => ($"sequence option \"{diagnostic.Argument}\" not supported here", "42601", false),
-            _ => throw new ArgumentOutOfRangeException(nameof(diagnostic)),
-        };
-
-        if (near)
+        DiagnosticDescriptor descriptor = s_descriptors[(int)diagnostic.Code];
+        string message = descriptor.Format(diagnostic.Argument, diagnostic.SecondArgument);
+        if (descriptor.NamesPlace)
         {
             // scanner_yyerror: the text of the token PostgreSQL read last, or "at end of input".
             TokenData[] tokens = lexed.Tokens;
@@ -388,25 +312,108 @@ internal static class ParseMessages
             }
         }
 
-        string? hint = diagnostic.Code switch
-        {
-            ParseErrorCode.LimitCommaSyntax => "Use separate LIMIT and OFFSET clauses.",
-            ParseErrorCode.OperatorMissingArgument => "Use NONE to denote the missing argument of a unary operator.",
-            ParseErrorCode.CopyWhereWithTo => "Try the COPY (SELECT ... WHERE ...) TO variant.",
-            ParseErrorCode.UnencryptedPassword => "Remove UNENCRYPTED to store the password in encrypted form instead.",
-            ParseErrorCode.UnrecognizedRowSecurityOption => "Only PERMISSIVE or RESTRICTIVE policies are supported currently.",
-            _ => null,
-        };
-        string? detail = diagnostic.Code switch
-        {
-            ParseErrorCode.PublicationListNoPrefix =>
-                "One of TABLE or TABLES IN SCHEMA must be specified before a standalone table or schema name.",
-            ParseErrorCode.PublicationAllTablesTwice => "ALL TABLES can be specified only once.",
-            ParseErrorCode.PublicationAllSequencesTwice => "ALL SEQUENCES can be specified only once.",
-            _ => null,
-        };
-        string severity = diagnostic.Code == ParseErrorCode.GlobalIsDeprecated ? "WARNING" : "ERROR";
         return new RenderedDiagnostic(
-            severity, sqlState, message, hint, lexed.CursorPosition(diagnostic.Position), detail, diagnostic.Code.ToString(), diagnostic.Position, diagnostic.Token);
+            descriptor, message, lexed.CursorPosition(diagnostic.Position), diagnostic.Position, diagnostic.Token);
     }
+
+    // No arm for all other codes: the compiler then names a code without a text (CS8509). It would also like one for numbers that
+    // are no code at all (CS8524).
+#pragma warning disable CS8524
+    private static DiagnosticDescriptor Describe(ParseErrorCode code, string id)
+    {
+        return code switch
+        {
+            ParseErrorCode.None => Error("", ""),
+            ParseErrorCode.SyntaxError => Error(SqlStates.SyntaxError, "syntax error", namesPlace: true),
+            ParseErrorCode.MemoryExhausted => Error(SqlStates.SyntaxError, "memory exhausted", namesPlace: true),
+            ParseErrorCode.ImproperUseOfStar => Error(SqlStates.SyntaxError, "improper use of \"*\"", namesPlace: true),
+            ParseErrorCode.OverlapsLeftParameters => Error(SqlStates.SyntaxError, "wrong number of parameters on left side of OVERLAPS expression"),
+            ParseErrorCode.OverlapsRightParameters => Error(SqlStates.SyntaxError, "wrong number of parameters on right side of OVERLAPS expression"),
+            ParseErrorCode.UniquePredicateNotImplemented => Error(SqlStates.FeatureNotSupported, "UNIQUE predicate is not yet implemented"),
+            ParseErrorCode.TypeModifierParameterName => Error(SqlStates.SyntaxError, "type modifier cannot have parameter name"),
+            ParseErrorCode.TypeModifierOrderBy => Error(SqlStates.SyntaxError, "type modifier cannot have ORDER BY"),
+            ParseErrorCode.FloatPrecisionTooSmall => Error(SqlStates.InvalidParameterValue, "precision for type float must be at least 1 bit"),
+            ParseErrorCode.FloatPrecisionTooLarge => Error(SqlStates.InvalidParameterValue, "precision for type float must be less than 54 bits"),
+            ParseErrorCode.MultipleOrderBy => Error(SqlStates.SyntaxError, "multiple ORDER BY clauses not allowed"),
+            ParseErrorCode.MultipleOffset => Error(SqlStates.SyntaxError, "multiple OFFSET clauses not allowed"),
+            ParseErrorCode.MultipleLimit => Error(SqlStates.SyntaxError, "multiple LIMIT clauses not allowed"),
+            ParseErrorCode.WithTiesWithoutOrderBy => Error(SqlStates.SyntaxError, "WITH TIES cannot be specified without ORDER BY clause"),
+            ParseErrorCode.SkipLockedWithTies => Error(SqlStates.SyntaxError, "SKIP LOCKED and WITH TIES options cannot be used together"),
+            ParseErrorCode.MultipleWith => Error(SqlStates.SyntaxError, "multiple WITH clauses not allowed"),
+            ParseErrorCode.LimitCommaSyntax => Error(SqlStates.SyntaxError, "LIMIT #,# syntax is not supported", hint: "Use separate LIMIT and OFFSET clauses."),
+            ParseErrorCode.ImproperQualifiedName => Error(SqlStates.SyntaxError, "improper qualified name (too many dotted names): {0}"),
+            ParseErrorCode.WithinGroupMultipleOrderBy => Error(SqlStates.SyntaxError, "cannot use multiple ORDER BY clauses with WITHIN GROUP"),
+            ParseErrorCode.WithinGroupDistinct => Error(SqlStates.SyntaxError, "cannot use DISTINCT with WITHIN GROUP"),
+            ParseErrorCode.WithinGroupVariadic => Error(SqlStates.SyntaxError, "cannot use VARIADIC with WITHIN GROUP"),
+            ParseErrorCode.FrameStartUnboundedFollowing => Error(SqlStates.WindowingError, "frame start cannot be UNBOUNDED FOLLOWING"),
+            ParseErrorCode.FrameFollowingEndsWithCurrentRow => Error(SqlStates.WindowingError, "frame starting from following row cannot end with current row"),
+            ParseErrorCode.FrameEndUnboundedPreceding => Error(SqlStates.WindowingError, "frame end cannot be UNBOUNDED PRECEDING"),
+            ParseErrorCode.FrameCurrentRowWithPreceding => Error(SqlStates.WindowingError, "frame starting from current row cannot have preceding rows"),
+            ParseErrorCode.FrameFollowingWithPreceding => Error(SqlStates.WindowingError, "frame starting from following row cannot have preceding rows"),
+            ParseErrorCode.UnrecognizedJsonEncoding => Error(SqlStates.InvalidParameterValue, "unrecognized JSON encoding: {0}"),
+            ParseErrorCode.GlobalIsDeprecated => new(id, DiagnosticSeverity.Warning, SqlStates.Warning, "GLOBAL is deprecated in temporary table creation"),
+            ParseErrorCode.XmlTableOnlyOneDefault => Error(SqlStates.SyntaxError, "only one DEFAULT value is allowed"),
+            ParseErrorCode.XmlTableOnlyOnePath => Error(SqlStates.SyntaxError, "only one PATH value per column is allowed"),
+            ParseErrorCode.XmlTableConflictingNull => Error(SqlStates.SyntaxError, "conflicting or redundant NULL / NOT NULL declarations for column \"{0}\""),
+            ParseErrorCode.XmlTableUnrecognizedOption => Error(SqlStates.SyntaxError, "unrecognized column option \"{0}\""),
+            ParseErrorCode.XmlTableOptionNameNotAllowed => Error(SqlStates.SyntaxError, "option name \"{0}\" cannot be used in XMLTABLE"),
+            ParseErrorCode.JsonTablePathNotString => Error(SqlStates.FeatureNotSupported, "only string constants are supported in JSON_TABLE path specification"),
+            ParseErrorCode.CatalogCannotBeChanged => Error(SqlStates.FeatureNotSupported, "current database cannot be changed"),
+            ParseErrorCode.TimeZoneInterval => Error(SqlStates.SyntaxError, "time zone interval must be HOUR or HOUR TO MINUTE"),
+            ParseErrorCode.AggregateOutputArgument => Error(SqlStates.FeatureNotSupported, "aggregates cannot have output arguments"),
+            ParseErrorCode.OrderedSetVariadic => Error(
+                SqlStates.FeatureNotSupported, "an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type"),
+            ParseErrorCode.OperatorMissingArgument => Error(
+                SqlStates.SyntaxError, "missing argument", hint: "Use NONE to denote the missing argument of a unary operator."),
+            ParseErrorCode.RoleNameReserved => Error(SqlStates.ReservedName, "role name \"{0}\" is reserved"),
+            ParseErrorCode.CopyProgramStdio => Error(SqlStates.SyntaxError, "STDIN/STDOUT not allowed with PROGRAM"),
+            ParseErrorCode.CopyWhereWithTo => Error(
+                SqlStates.SyntaxError, "WHERE clause not allowed with COPY TO", hint: "Try the COPY (SELECT ... WHERE ...) TO variant."),
+            ParseErrorCode.MultipleCollate => Error(SqlStates.SyntaxError, "multiple COLLATE clauses not allowed"),
+            ParseErrorCode.GeneratedAlwaysRequired => Error(SqlStates.SyntaxError, "for a generated column, GENERATED ALWAYS must be specified"),
+            ParseErrorCode.InitiallyDeferredNotDeferrable => Error(SqlStates.SyntaxError, "constraint declared INITIALLY DEFERRED must be DEFERRABLE"),
+            ParseErrorCode.ConflictingConstraintProperties => Error(SqlStates.SyntaxError, "conflicting constraint properties"),
+            ParseErrorCode.ConstraintCannotBeMarked => Error(SqlStates.FeatureNotSupported, "{0} constraints cannot be marked {1}"),
+            ParseErrorCode.MatchPartialNotImplemented => Error(SqlStates.FeatureNotSupported, "MATCH PARTIAL not yet implemented"),
+            ParseErrorCode.KeyActionColumnList => Error(SqlStates.FeatureNotSupported, "a column list with {0} is only supported for ON DELETE actions"),
+            ParseErrorCode.UnrecognizedPartitionStrategy => Error(SqlStates.InvalidParameterValue, "unrecognized partitioning strategy \"{0}\""),
+            ParseErrorCode.HashBoundModulusTwice => Error(SqlStates.DuplicateObject, "modulus for hash partition provided more than once"),
+            ParseErrorCode.HashBoundRemainderTwice => Error(SqlStates.DuplicateObject, "remainder for hash partition provided more than once"),
+            ParseErrorCode.HashBoundUnrecognized => Error(SqlStates.SyntaxError, "unrecognized hash partition bound specification \"{0}\""),
+            ParseErrorCode.HashBoundModulusMissing => Error(SqlStates.SyntaxError, "modulus for hash partition must be specified"),
+            ParseErrorCode.HashBoundRemainderMissing => Error(SqlStates.SyntaxError, "remainder for hash partition must be specified"),
+            ParseErrorCode.RecursiveViewCheckOption => Error(SqlStates.FeatureNotSupported, "WITH CHECK OPTION not supported on recursive views"),
+            ParseErrorCode.ColumnNumberOutOfRange => Error(SqlStates.InvalidParameterValue, "column number must be in range from 1 to 32767"),
+            ParseErrorCode.ConstraintNotValidAlter => Error(SqlStates.FeatureNotSupported, "constraints cannot be altered to be NOT VALID"),
+            ParseErrorCode.SequenceOptionNotSupported => Error(SqlStates.SyntaxError, "sequence option \"{0}\" not supported here"),
+            ParseErrorCode.TableFunctionOutArguments => Error(SqlStates.SyntaxError, "OUT and INOUT arguments aren't allowed in TABLE functions"),
+            ParseErrorCode.EnumDropValue => Error(SqlStates.FeatureNotSupported, "dropping an enum value is not implemented"),
+            ParseErrorCode.RoleKeywordNotAllowed => Error(SqlStates.ReservedName, "{0} cannot be used as a role name here"),
+            ParseErrorCode.UnencryptedPassword => Error(
+                SqlStates.FeatureNotSupported, "UNENCRYPTED PASSWORD is no longer supported", hint: "Remove UNENCRYPTED to store the password in encrypted form instead."),
+            ParseErrorCode.UnrecognizedRoleOption => Error(SqlStates.SyntaxError, "unrecognized role option \"{0}\""),
+            ParseErrorCode.ExtensionFromNotSupported => Error(SqlStates.FeatureNotSupported, "CREATE EXTENSION ... FROM is no longer supported"),
+            ParseErrorCode.DuplicateTriggerEvents => Error(SqlStates.SyntaxError, "duplicate trigger events specified", namesPlace: true),
+            ParseErrorCode.ConstraintTriggerMarked => Error(SqlStates.FeatureNotSupported, "constraint triggers cannot be marked {0}"),
+            ParseErrorCode.OrReplaceConstraintTrigger => Error(SqlStates.FeatureNotSupported, "CREATE OR REPLACE CONSTRAINT TRIGGER is not supported"),
+            ParseErrorCode.AssertionNotImplemented => Error(SqlStates.FeatureNotSupported, "CREATE ASSERTION is not yet implemented"),
+            ParseErrorCode.UnrecognizedRowSecurityOption => Error(
+                SqlStates.SyntaxError, "unrecognized row security option \"{0}\"", hint: "Only PERMISSIVE or RESTRICTIVE policies are supported currently."),
+            ParseErrorCode.PublicationListNoPrefix => Error(
+                SqlStates.SyntaxError, "invalid publication object list", detail: "One of TABLE or TABLES IN SCHEMA must be specified before a standalone table or schema name."),
+            ParseErrorCode.PublicationAllTablesTwice => Error(
+                SqlStates.SyntaxError, "invalid publication object list", detail: "ALL TABLES can be specified only once."),
+            ParseErrorCode.PublicationAllSequencesTwice => Error(
+                SqlStates.SyntaxError, "invalid publication object list", detail: "ALL SEQUENCES can be specified only once."),
+            ParseErrorCode.PublicationInvalidTableName => Error(SqlStates.SyntaxError, "invalid table name"),
+            ParseErrorCode.PublicationWhereForSchema => Error(SqlStates.SyntaxError, "WHERE clause not allowed for schema"),
+            ParseErrorCode.PublicationColumnsForSchema => Error(SqlStates.SyntaxError, "column specification not allowed for schema"),
+            ParseErrorCode.PublicationInvalidSchemaName => Error(SqlStates.SyntaxError, "invalid schema name"),
+            ParseErrorCode.SchemaIfNotExistsElements => Error(SqlStates.FeatureNotSupported, "CREATE SCHEMA IF NOT EXISTS cannot include schema elements"),
+        };
+
+        DiagnosticDescriptor Error(string sqlState, string messageFormat, bool namesPlace = false, string? hint = null, string? detail = null) =>
+            new(id, DiagnosticSeverity.Error, sqlState, messageFormat, namesPlace, hint, detail);
+    }
+#pragma warning restore CS8524
 }
