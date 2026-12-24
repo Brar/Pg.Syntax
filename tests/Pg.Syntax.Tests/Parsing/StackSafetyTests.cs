@@ -35,7 +35,7 @@ public class StackSafetyTests
 #if DEBUG
         int share = IntPtr.Size == 4 ? 2 : 4;
 #else
-        const int share = 4;
+        int share = 4;
 #endif
 
         // One after the other, because all of them together are too much for a process of 32 bits. And on few threads, because each
