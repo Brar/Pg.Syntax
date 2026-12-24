@@ -46,13 +46,35 @@ internal static class NameSlots
     };
 
     /// <summary>
-    /// The keywords that are accepted as names, and that can be read as something else because of what stands beside them:
-    /// before a parenthesis, behind a <c>U&amp;</c> literal, at the beginning of a window specification or behind its ORDER BY,
-    /// and before the words that make the lookahead filter change them.
+    /// The keywords that a place accepts as names, and that can be read as something else there because of what stands beside
+    /// them. A test tries every keyword in many places, and in random queries of the corpus.
     /// </summary>
-    public static bool DependsOnNeighbours(SyntaxKind keyword) => keyword is SyntaxKind.OperatorKeyword or SyntaxKind.UescapeKeyword
-        or SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword or SyntaxKind.UnboundedKeyword
-        or SyntaxKind.NullsKeyword or SyntaxKind.FormatKeyword or SyntaxKind.WithoutKeyword or SyntaxKind.BetweenKeyword;
+    public static bool DependsOnNeighbours(NameCategory place, SyntaxKind keyword) => keyword switch
+    {
+        // Before a parenthesis; behind a U& literal; in a window specification; and before FIRST, JSON, TIME and the like, where
+        // the lookahead filter changes them.
+        SyntaxKind.OperatorKeyword or SyntaxKind.UescapeKeyword
+            or SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword or SyntaxKind.UnboundedKeyword
+            or SyntaxKind.NullsKeyword or SyntaxKind.FormatKeyword or SyntaxKind.WithoutKeyword or SyntaxKind.BetweenKeyword => true,
+
+        // The alias of the target of UPDATE, DELETE and MERGE before SET; a column of JSON_TABLE before a type called path.
+        SyntaxKind.SetKeyword or SyntaxKind.NestedKeyword => place == NameCategory.ColId,
+
+        // GROUP BY cube(a); a type behind a column called nested.
+        SyntaxKind.CubeKeyword or SyntaxKind.RollupKeyword or SyntaxKind.PathKeyword => place == NameCategory.TypeFunctionName,
+
+        // A field before an operator: t.not LIKE 'x'; t.with time.
+        SyntaxKind.NotKeyword or SyntaxKind.WithKeyword => place == NameCategory.ColLabel,
+
+        // Behind BETWEEN in a window frame, ROWS BETWEEN like(1) PRECEDING, and as a label behind an expression.
+        SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.SimilarKeyword or SyntaxKind.IsKeyword => place is NameCategory.TypeFunctionName or NameCategory.BareColLabel,
+        SyntaxKind.IsnullKeyword or SyntaxKind.NotnullKeyword => place == NameCategory.TypeFunctionName,
+
+        // A label behind an expression that could go on: a + b at, a LIKE b escape, a IS JSON value.
+        SyntaxKind.AndKeyword or SyntaxKind.AtKeyword or SyntaxKind.CollateKeyword or SyntaxKind.EscapeKeyword or SyntaxKind.InKeyword
+            or SyntaxKind.ObjectKeyword or SyntaxKind.ScalarKeyword or SyntaxKind.ValueKeyword or SyntaxKind.KeysKeyword => place == NameCategory.BareColLabel,
+        _ => false,
+    };
 
     /// <summary>The category of the place where a token stands; <see cref="NameCategory.None"/> if the token is no name.</summary>
     public static NameCategory GetCategory(SyntaxToken token)

@@ -63,21 +63,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     public override ImmutableArray<Diagnostic> Diagnostics => _diagnostics;
 
     /// <summary>The error PostgreSQL reports; null if it accepts the text.</summary>
-    public Diagnostic? FirstError
-    {
-        get
-        {
-            foreach (Diagnostic diagnostic in _diagnostics)
-            {
-                if (diagnostic.Severity == DiagnosticSeverity.Error)
-                {
-                    return diagnostic;
-                }
-            }
-
-            return null;
-        }
-    }
+    public Diagnostic? FirstError { get; private set; }
 
     /// <summary>Whether PostgreSQL rejects the text.</summary>
     public bool HasErrors => FirstError is not null;
@@ -237,6 +223,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     {
         _root = root;
         _diagnostics = diagnostics;
+        FirstError = diagnostics.FirstOrDefault(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);     // behind any number of notices
     }
 
     internal SyntaxKind GetLexicalKind(int handle) =>
@@ -380,8 +367,9 @@ public sealed class SyntaxTree : LanguageSyntaxTree
 
         int from = positions.Ordinal(first < 0 ? _missing![TokenHandle.MissingIndex(first)].Before : TokenHandle.RawIndex(first));
         int to = last < 0 ? positions.Ordinal(_missing![TokenHandle.MissingIndex(last)].Before) - 1 : positions.Ordinal(TokenHandle.RawIndex(last));
-        int start = from == 0 ? 0 : positions.FirstRawBehind(from - 1);
-        return (start, to < from ? start : to == positions.Count - 1 ? _lexed.Tokens.Length : positions.FirstRawBehind(to));
+        return (Behind(from - 1), Behind(to));      // to is from - 1 if there is nothing in the text
+
+        int Behind(int ordinal) => ordinal < 0 ? 0 : ordinal == positions.Count - 1 ? _lexed.Tokens.Length : positions.FirstRawBehind(ordinal);
     }
 
     internal bool HasSkippedTokens(int first, int last)
@@ -620,7 +608,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         }
 
         return SyntaxFacts.GetKeywordText(token.Kind) is { } keyword ? text.SequenceEqual(keyword)
-            : _values?[raw] is null && token.Kind is not (SyntaxKind.IdentifierToken or SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeIdentifierToken
+            : token.Kind is not (SyntaxKind.IdentifierToken or SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeIdentifierToken
                 or SyntaxKind.UnicodeStringLiteralToken or SyntaxKind.BitStringLiteralToken or SyntaxKind.HexStringLiteralToken) && !_lexed.HasLoneSurrogate
                 ? _lexed.TextOf(raw).SequenceEqual(text)
             : text.SequenceEqual(GetValueText(handle));
@@ -656,27 +644,22 @@ public sealed class SyntaxTree : LanguageSyntaxTree
             if (_parents is null)
             {
                 var parents = new SyntaxNode?[_lexed.Tokens.Length];
-                var pending = new Stack<SyntaxNode>();
-                pending.Push(Root);
-                while (pending.TryPop(out SyntaxNode? node))
+                var cursor = new TreeCursor(Root);
+                do
                 {
-                    for (int i = 0; i < node.DeclaredSlotCount; i++)
+                    while (cursor.MoveNext(out SyntaxNode? child, out int handle))
                     {
-                        Slot slot = node.GetDeclaredSlot(i);
-                        int count = slot.Count;
-                        for (int k = 0; k < count; k++)
+                        if (child is not null)
                         {
-                            if (slot.GetChild(k, out int handle) is { } child)
-                            {
-                                pending.Push(child);
-                            }
-                            else if (handle > 0)
-                            {
-                                parents[TokenHandle.RawIndex(handle)] = node;
-                            }
+                            cursor.Enter(child);
+                        }
+                        else if (handle > 0)
+                        {
+                            parents[TokenHandle.RawIndex(handle)] = cursor.Node;
                         }
                     }
                 }
+                while (cursor.Leave());
 
                 Interlocked.CompareExchange(ref _parents, parents, null);
             }

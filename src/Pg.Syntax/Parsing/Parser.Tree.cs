@@ -367,6 +367,7 @@ internal sealed partial class Parser
                 return true;
             }
 
+            _cancellationToken.ThrowIfCancellationRequested();
             RenderedDiagnostic rendered = render(_lexed, diagnostic);
             if (IsPostgresError(rendered))
             {
@@ -393,7 +394,9 @@ internal sealed partial class Parser
     private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered) => CreateDiagnosticAt(rendered, SpanOf(rendered));
 
     /// <summary>What a diagnostic is about: the token at its position, or the one it was raised at. An empty span at 0 for neither.</summary>
-    private TextSpan SpanOf(RenderedDiagnostic rendered) => rendered.Position >= 0 ? SpanAt(rendered.Position)
+    private TextSpan SpanOf(RenderedDiagnostic rendered) => rendered.Id == nameof(LexDiagnosticCode.UnterminatedComment)
+            ? TextSpan.FromBounds(rendered.Position, _lexed.VisibleEnd)
+        : rendered.Position >= 0 ? SpanAt(rendered.Position)
         : rendered.Token >= 0 ? new TextSpan(_tokens[rendered.Token].Start, _tokens[rendered.Token].Length)
         : default;
 
@@ -420,7 +423,7 @@ internal sealed partial class Parser
         IsPostgresCompatible = descriptor.IsPostgresCompatible,
     };
 
-    /// <summary>The token that starts at a position; an empty span if none does.</summary>
+    /// <summary>The token that starts at a position, or the character there if none does: an escape in a string. Empty at the end.</summary>
     private TextSpan SpanAt(int position)
     {
         int low = 0;
@@ -438,6 +441,8 @@ internal sealed partial class Parser
             }
         }
 
-        return new TextSpan(position, _tokens[low].Start == position ? _tokens[low].Length : 0);
+        return new TextSpan(position, _tokens[low].Start == position ? _tokens[low].Length
+            : position >= _lexed.VisibleEnd ? 0
+            : position + 1 < _lexed.VisibleEnd && char.IsSurrogatePair(_lexed.Text[position], _lexed.Text[position + 1]) ? 2 : 1);
     }
 }

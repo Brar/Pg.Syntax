@@ -17,7 +17,10 @@ public enum EquivalenceMode : byte
     /// If two texts are equivalent, PostgreSQL's raw parser makes the same of them apart from the positions, or it rejects both.
     /// The reverse does not hold: another way to say the same is something else. <c>(a)</c> is not <c>a</c>, <c>a AS b</c> not
     /// <c>a b</c>, <c>CAST(x AS int)</c> not <c>x::int</c>, <c>int</c> not <c>integer</c>, and <c>SELECT 1;</c> not
-    /// <c>SELECT 1</c>: to leave the semicolon out, compare <see cref="RawStatementSyntax.Statement"/>.
+    /// <c>SELECT 1</c>. To leave the semicolon out, compare <see cref="RawStatementSyntax.Statement"/>, and see that
+    /// <see cref="RawStatementSyntax.HasErrors"/> is false for both: what was skipped before the semicolon is no part of the
+    /// statement. In a statement without nodes of its own (<see cref="UnmodeledStatementSyntax"/>) a keyword that is used as a
+    /// name is still a keyword, and there <c>name</c> is not <c>"name"</c>.
     /// </remarks>
     Semantic,
 }
@@ -80,14 +83,20 @@ internal static class SyntaxEquivalence
             return true;
         }
 
+        // The clause of a U& token is a part of its value. Only the range of the clause itself, or of a token of it, begins with one.
+        bool isClause = i < endOfA && (tokensOfA[i].Flags & TokenFlags.UescapeClause) != 0;
+        if (isClause != (j < endOfB && (tokensOfB[j].Flags & TokenFlags.UescapeClause) != 0))
+        {
+            return false;
+        }
+
         while (true)
         {
-            // The clause of a U& token is a part of its value.
-            for (; i < endOfA && (tokensOfA[i].Flags & TokenFlags.UescapeClause) != 0; i++)
+            for (; !isClause && i < endOfA && (tokensOfA[i].Flags & TokenFlags.UescapeClause) != 0; i++)
             {
             }
 
-            for (; j < endOfB && (tokensOfB[j].Flags & TokenFlags.UescapeClause) != 0; j++)
+            for (; !isClause && j < endOfB && (tokensOfB[j].Flags & TokenFlags.UescapeClause) != 0; j++)
             {
             }
 
@@ -196,7 +205,7 @@ internal static class SyntaxEquivalence
                 continue;
             }
 
-            if (x.SlotIndex != y.SlotIndex || x.Count != y.Count || childOfA is null != childOfB is null)
+            if (x.SlotIndex != y.SlotIndex || childOfA is null != childOfB is null)
             {
                 return false;
             }

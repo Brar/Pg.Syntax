@@ -269,7 +269,7 @@ The split follows Roslyn's `LexSyntaxTrivia(isTrailing)`:
 - **Leading trivia of present token T** is everything from the end of the previous present token's trailing trivia up to `T.Start`. That covers the remaining whitespace, comments and newlines, plus every skipped token between them as `SkippedTokensTrivia`.
 - The first present token starts its leading trivia at `Span.Start`. EOF's leading trivia is the rest of the visible segment.
 
-**Position tables** (plan; makes the API never quadratic). A per-tree `int[]` holds, for each token of the tree, the end of its trailing trivia. Its full start is the trailing end of the previous one. If the text has skipped tokens or UESCAPE clauses, two more tables map between the token table and the tokens of the tree. They are built lazily in one O(n) pass and published with `Interlocked` (§7). `FullSpan` and the position of a missing token (`FullStart(Before)`) read them, and so will the `Contains*` ranges (§1.6), so none of them rescans trivia or walks back over skipped runs.
+**Position tables** (plan; makes the API never quadratic). A per-tree `int[]` holds, for each token of the tree, the end of its trailing trivia. Its full start is the trailing end of the previous one. If the text has skipped tokens or UESCAPE clauses, two more tables map between the token table and the tokens of the tree. They are built lazily in one O(n) pass and published with `Interlocked` (§7). `FullSpan` and the position of a missing token (`FullStart(Before)`) read them, and so do the `Contains*` ranges (§1.6), so none of them rescans trivia or walks back over skipped runs.
 
 `SyntaxTrivia` is a 32-byte readonly struct: owner `SyntaxToken`, start, length, kind.
 - `GetStructure()` creates a `SkippedTokensTriviaSyntax` or a `UescapeClauseTriviaSyntax` when it is asked for, under the closed category `StructuredTriviaSyntax`. Their kinds are those of the trivia.
@@ -329,9 +329,9 @@ public closed partial class SyntaxNode : LanguageSyntaxNode   // storage-free ke
 - **`ContainsSkippedText` and `ContainsDiagnostics` are defined over the full span**, as in Roslyn. The searched raw range is `(previousPresent(first), last]`, where a missing first or last token is mapped through its `Before`. This includes skipped tokens in the leading trivia of the node's first token.
   - The position tables have the skipped tokens in a list, and the tree has its diagnostics sorted by their place, both made on first use. So a question costs a binary search, and asking every node of a deep tree is not quadratic.
   - A diagnostic belongs to what has the place where it starts. One at the end of the text belongs to the end-of-file token and the root, and one without a place to the root alone.
-- **Which statement is at fault** is another question, because a syntax error points at the first token that does not fit: often the first one of the next statement, or the end of the text. `SELECT * FROM t WHERE` contains no diagnostic. `RawStatementSyntax.HasErrors` answers it. The parser notes there whether the strict parse of the statement found an error, listed or not, or the lexer one in its tokens (P, 2026-12-24; two reviewers ran into it).
+- **Which statement is at fault** is another question, because a syntax error points at the first token that does not fit: often the first one of the next statement, or the end of the text. `SELECT * FROM t WHERE` contains no diagnostic. `RawStatementSyntax.HasErrors` answers it. The parser notes there whether the strict parse of the statement found an error, listed or not, or the lexer one in its tokens (P, 2026-12-24; two reviewers ran into it). Two errors belong to no statement: a comment behind the last semicolon that does not end, and with `StopAtFirstError` a token that begins no statement, because the tree ends before it.
 - **`FindToken`** gives a token of the node: the one whose full span has the position; at the end of the full span the last one that is in the text (for the root the end-of-file token); for a node of which nothing is in the text its first, missing one.
-- **`FindNode`** begins at the parent of `FindToken(span.Start)` and goes up to the first node whose full span contains the span. Without `getInnermostNodeForTie` it goes on up while the parent has the same full span and is not the root. It never goes above the node it is called on. (Roslyn's does; otherwise the rule is the same.)
+- **`FindNode`** begins at the parent of `FindToken(span.Start)` and goes up to the first node whose full span contains the span. Without `getInnermostNodeForTie` it goes on up while the parent has the same full span and is not the root. It never goes above the node it is called on. (Roslyn's does; otherwise the rule is the same.) So a node of which nothing is in the text is only found from such a node. A call can cost the depth of the tree.
 - **`Traverse`** begins with the `Enter` of the node and ends with its `Leave`. A missing token is a `Token` event like any other. All walks use one cursor (`TreeCursor`), which remembers eight bytes for each level, because a node knows its parent.
 - `ChildNodesAndTokens` is built on `GetDeclaredSlot`. A `Slot` is a small struct: a node, a token handle, a `SyntaxNode[]` (a covariant read of `T[]`) with its separator handles, or a range of tokens. The kernel's `SlotCount` and `GetSlot`, for which every element of a list is a slot of its own, are computed from it.
 - There is no node factory, `With*` or rewriter API, and no incremental reparse: these are v1 non-goals of the user's scope decision (U; see §1). Tokens are source-backed, and editing means editing text and reparsing. The editable tree is documented as a potential v2 ([`v2-editable-tree.md`](v2-editable-tree.md)).
@@ -443,7 +443,7 @@ The **psql-script root** (plan: Roots and Script API; not built yet) is the fift
 
 ### 1.10 Positions
 
-- All positions and spans are absolute UTF-16 offsets into `Text`; UTF-16 is the native position encoding (§1.11). A diagnostic's `Location` is the exact span of the token or node it concerns.
+- All positions and spans are absolute UTF-16 offsets into `Text`; UTF-16 is the native position encoding (§1.11). A diagnostic's `Location` is the exact span of the token or node it concerns: the token that starts at the position, the character there if none does (an escape in a string), and for a comment without its end all of it. It is empty only at the end of the text.
 - The PostgreSQL position (`PostgresPosition`, PG's `errposition`) is Kind `Cursor` with position `1 + code points in Text[Span.Start .. offset)`, where `offset` is PostgreSQL's location. It is Kind `None` when PostgreSQL reports no position; no-position is a first-class value, not 0 (R). A lone surrogate counts as one code point.
   - The lexer records whether the text has surrogates. Without surrogates the value is simply `offset − Span.Start + 1`.
   - Otherwise a per-4K-block count of the characters, built on first use, gives each position: O(1) per call after an O(n) build. The `SourceText` has it, so all trees of its parts share it. Nothing rescans from `Span.Start` per diagnostic.
@@ -485,7 +485,7 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    - so is the first part of the type of a typed literal (`a.b 'x'`), which is a func_name too, while every other `GenericTypeNameSyntax` begins with a TypeFunctionName;
    - the label of a target is a ColLabel behind AS and a BareColLabel without it.
 
-   Some places need quotes for words that their category accepts, because the words mean something else beside certain neighbours: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, `operator` as the name of a function called at the beginning of an expression, `uescape` as a label behind a `U&` literal, and `nulls first`, `format json`, `without time`, `between` and `unbounded`. `SyntaxFacts.NeedsQuotes` says yes for these eleven words everywhere, because quotes that are not needed do no harm. A test tries every keyword in 117 places: where no quotes are asked, the text means the same as with them.
+   Some places need quotes for words that their category accepts, because the words mean something else beside certain neighbours (`NameSlots.DependsOnNeighbours`): `rows` as the window that a window specification starts from, `operator` as the name of a function called at the beginning of an expression, `nulls first`, `GROUP BY cube(a)`, `t.not LIKE 'x'`, `a IS JSON value`. `SyntaxFacts.NeedsQuotes` says yes for eleven of them everywhere, and for about twenty more in one or two kinds of place, because quotes that are not needed do no harm. A test tries every keyword in 183 places, and random keywords in the queries of the corpus: where no quotes are asked, the text means the same as with them. (The first version knew only the eleven; a review found the others. Where a statement has no nodes yet, its names have no category, so more can come with M4 to M8: `GRANT a TO b WITH time TRUE`.)
 
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns count UTF-16 units, UTF-8 bytes or characters (LSP's `positionEncoding`, `PositionEncoding`). A column inside of a character gives its start, and one behind the end of the line the line's end, as LSP says. A column costs at most two blocks of 4,096 units, however long the line is. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
 4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
@@ -493,7 +493,7 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    - `Exact`: every token and trivia item has the same kind and text.
    - `Semantic`: whitespace and comments are ignored. Keywords compare by kind, so keyword case is ignored; identifiers compare by `ValueText` (`"foo"` ≡ `foo`, `"Foo"` ≢ `foo`); ICONST compares by value (`1_000` ≡ `0x3E8`); strings compare by decoded value (`'a'` ≡ `$$a$$` ≡ `E'a'` ≡ `U&'\0061'`); FCONST and operators compare by text, because PostgreSQL keeps FCONST text (`1.50` ≢ `1.5`).
      A bit string compares by PostgreSQL's value, and operators with a kind of their own by it (`!=` is `<>`).
-   - **What `Semantic` promises**: if two texts are equivalent, PostgreSQL's raw parser makes the same tree of both apart from the positions, or it rejects both. `OracleRunner fuzz equivalence` asks PostgreSQL (2026-12-24: 2.1 million pairs, 1.1 million of them equivalent, none wrongly). It does not promise the reverse: `(a)` is not `a`, and `a AS b` is not `a b`.
+   - **What `Semantic` promises**: if two texts are equivalent, PostgreSQL's raw parser makes the same tree of both apart from the positions, or it rejects both. `OracleRunner fuzz equivalence` asks PostgreSQL (2026-12-24: 4.1 million pairs, 2.1 million of them equivalent, none wrongly; of the last million, 97 % are texts that PostgreSQL accepts, so that there were trees to compare). It compares whole texts. For a `Statement` alone it takes a look at `HasErrors` as well, because what was skipped before the semicolon is no part of it. It does not promise the reverse: `(a)` is not `a`, and `a AS b` is not `a b`.
    - So these are different, though their nodes, kinds and values are the same: `json_object(a)` and `"json_object"(a)`, which call different functions; a reserved word that recovery read as a name, and the same word in quotes; a token with an error of the lexer or the filter, or in its UESCAPE clause, and one without; a text that ends in an open comment, and one that does not; an assignment of PL/pgSQL in another mode, because only the mode says how many names belong to the variable.
    - Neither the options nor the diagnostics are compared. A default token is equivalent to a default token alone.
    - The comparison is iterative: the raw tokens of both ranges in step, then both trees in step.
@@ -1106,7 +1106,7 @@ When the stack runs low, nothing is thrown:
 - `LargeStackSize`, the smaller stack of 32-bit processes and the test of the bound. The large stack always has 256 MB.
 - The hard depth cap and the preselection.
 - `StatementTooDeep`. If the large stack is too small as well, the tree ends there with the warning `NotImplemented`. If no thread can be started, the exception escapes.
-- Most of the worker contract. The worker's exceptions are rethrown on the caller, but `Parse` has no top-level guard (§5.3), and there is no semaphore and no cancellation.
+- Most of the worker contract. The worker's exceptions are rethrown on the caller, but `Parse` has no top-level guard (§5.3), and there is no semaphore. (A cancellation comes through.)
 
 The design:
 - **Stack size**:
@@ -1155,7 +1155,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 - The parser never throws on content.
 - `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`. The guard is not built yet: an exception of the parser, which would be a bug, reaches the caller.
-- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K characters in the lexer, every 16K shifted tokens in the parser (also in the corrections), and before each comparison of readings (§4.9) and each rendered notice. A single literal or comment is not interrupted: that is about 5 ms for each megabyte of it. Measured by cancelling texts of 6 to 14 MB at 39 moments each (2026-12-24, release build): the parse ends after 1 ms in the median and after 170 ms at worst, where two million errors are put in order. The wait for a large-stack permit comes with the stack safety of §5.1.
+- **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K characters in the lexer, every 16K tokens that the parser shifts or that recovery looks at, and before each comparison of readings (§4.9) and each rendered message. A single literal or comment is not interrupted: that is about 5 ms for each megabyte of it. Measured by cancelling texts of 6 to 14 MB at 39 moments each (2026-12-24, release build): the parse ends after 1 to 2 ms in the median. The longest delays, up to about 0.2 s, are between the lexer and the parser, where the token array of such a text (over 100 MB) is copied in one piece, and where two million errors are put in order. (Two single delays of 0.5 s, on a machine whose memory was nearly used up, were not seen again.) A review found junk that was passed over without any check. Now `CancellationTests` cancels the lexer and the parser separately. Of the nine checks it notices six when they are taken out; the other three (the names of a FROM item, the notices, the comparison of readings) take too little of the time for it. The wait for a large-stack permit comes with the stack safety of §5.1.
 - **API misuse and out-of-memory** (decided by the user, U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) throws the standard `ArgumentNullException`/`ArgumentOutOfRangeException` before doing any work. `OutOfMemoryException` inside `Parse` is caught by the top-level guard and becomes the internal-error diagnostic; elsewhere it may escape.
 - **Linear time**:
   - single-pass lexer;
@@ -1258,7 +1258,9 @@ The plan's Verification 6 is binding; this section details it. Built so far: `Le
   - the lines and the character counts of the `SourceText` (§1.10);
   - the position tables (§1.5) and token→parent (§1.4);
   - the `string?[]` value cache (per-slot `CompareExchange`);
-  - not built yet: the materialized trivia lists (per-gap `CompareExchange`), the position-sorted diagnostics index and the structured-trivia cache.
+  - the diagnostics sorted by their place (§1.6);
+  - the string of a `SourceText` that is a window.
+  The structured trivia and the items of long trivia lists are in two `ConcurrentDictionary`s of the tree, which are made when they are needed first (`GetOrAdd`). `ConcurrentReaderTests` asks a fresh tree everything lazy from four threads.
 - Parser instances are never shared. `ParseOptions` is an immutable sealed record. Static tables are `readonly` and initialized at type initialization. No locks are taken on hot paths.
 - **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used. A test shall compare the trees from a direct parse and from a large-stack parse (not built yet).
 
@@ -1281,7 +1283,7 @@ public sealed record ParseOptions
     public static ParseOptions Default { get; } = new();
     public BackslashQuoteMode BackslashQuote { get; init; } = BackslashQuoteMode.SafeEncoding;
     public ErrorRecovery Recovery { get; init; } = ErrorRecovery.Full;
-    public int MaxDiagnostics { get; init; } = 1000;                  // bounds recovery output only (§4.2)
+    public int MaxDiagnostics { get; init; } = 1000;                  // bounds recovery output only (§4.2); behind it no corrections are tried (§4.4)
     public int LargeStackSize { get; init; } = Environment.Is64BitProcess ? 256 << 20 : 64 << 20;   // 0 = no fallback
     // NB: no standard_conforming_strings option — forced ON in PostgreSQL 19.
     // NB: no NAMEDATALEN or client-encoding option — the input domain is UTF-8 and NAMEDATALEN 64 (plan: Lexer).
@@ -1433,10 +1435,11 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - The other eleven have no input for `raw_parser`: TV-053, TV-054, TV-055, TV-069 and TV-073 describe API behaviour or whole corpora; TV-065 is a psql script; TV-074 parses a span of a text; TV-052 contains U+0000; TV-040, TV-067 and TV-072 are megabytes of repetition that test this library's limits. They stay tests of the library.
 - Most of what these vectors expect (trivia, tree shape, recovery, later diagnostics) is this library's own behaviour, which no oracle can confirm. PostgreSQL confirms only the first error.
 
-**Not possible yet** (2026-12-23), because the vectors need something that is not built:
+`DocumentVectorTests` has those about the tree and its API: TV-025, TV-035, TV-045, TV-046, TV-049, TV-054, TV-068 and TV-074 (2026-12-24). There `ParseTypeName` and `ParsePlpgsqlAssignment` stand for `Parse` with a `SqlParseMode`, and `tree.Lines` for `tree.Text.Lines`.
+
+**Not possible yet** (2026-12-24), because the vectors need something that is not built:
 - Nodes of a later milestone: TV-041, TV-042 and TV-064 (CREATE FUNCTION and CREATE TABLE are `UnmodeledStatementSyntax` nodes), and the second error of TV-059 and TV-060 (behind the first error of such a statement nothing more is reported).
-- Members of the API ([API not built yet](#api-not-built-yet)): `GetStructure()` in TV-025 and TV-049, `ContainsSkippedText` in TV-049, `Traverse()` in TV-035, `Lines` in TV-054 and TV-074, `FindNode` and the trivia index in TV-068, `Parse` with a span in TV-074. In TV-045 and TV-046, `ParseTypeName` and `ParsePlpgsqlAssignment` stand for `Parse` with a `SqlParseMode`.
-- §5.1 and §5.3: the preselection and the cancellation in TV-070, the operation counters in TV-039 and TV-068. In TV-055, the budgets for lookahead and recursion depth (§1.1).
+- §5.1 and §5.3: the preselection and the semaphore in TV-070 (a parse on the large stack can be cancelled: `CancellationTests`), the operation counters in TV-039 and TV-068. In TV-055, the budgets for lookahead and recursion depth (§1.1).
 - `SqlScript` in TV-065 (M9).
 
 - **TV-001** · input `"\"/* a /* b */ c */SELECT--x\\r\\n  1 ;\\n\" (Default mode)"`  
@@ -2297,6 +2300,11 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
     searched again for every faulty statement before it, which took up to 6 s for a megabyte with the invariant globalization
     of .NET and 0.5 s without. A right string before a missing semicolon was torn. And ten changes of the rules went
     unnoticed by the tests. All of that is mended.
+- **The rest of the API** (2026-12-24, §1.4 to §1.11, §5.3, §7, §8). Four reviewers looked at a written proposal before anything was built (48 points), and four at the code, each with a verifier (34 points, one of them by design).
+  - The proposal would have called `json_object(a)` and `"json_object"(a)` the same, had no way to say which statement is faulty, and had an extension indexer that does not compile. All of that was free to change then.
+  - Against the version before: 6 million comparisons of trees, tokens and diagnostics, one difference. That was an old mistake of the recovery, which both versions had: with a literal that ends without its quote, a parenthesis of the next statement could close a group of this one, and was skipped too. A part of a text against its copy: 3.2 million, no difference. Parsing is 2 to 3 % slower, and a tree takes 72 bytes more.
+  - The mistakes in the new code were in what had been tested with too little imagination: names whose neighbours nobody had thought of, a cancellation that every test met in the lexer, nodes inside of trivia, spans that overflow.
+  - The table of missing tokens had entries that no node had, in two places. `TreeValidator` looks at that now.
 
 #### API not built yet
 

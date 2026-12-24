@@ -7,7 +7,7 @@ public static partial class SyntaxFacts
     /// <summary>
     /// The text of a kind of token that has only one: a keyword in lower case, an operator with a kind of its own, or a
     /// punctuation mark. Null for any other kind, also for <see cref="SyntaxKind.NotEqualsToken"/>, which is written
-    /// <c>&lt;&gt;</c> or <c>!=</c>.
+    /// <c>&lt;&gt;</c> or <c>!=</c>. (NCHAR can also be written as the <c>N</c> of <c>N'x'</c>.)
     /// </summary>
     public static string? GetText(SyntaxKind kind) => kind switch
     {
@@ -43,12 +43,17 @@ public static partial class SyntaxFacts
     /// if it is a keyword that means something else there.
     /// </summary>
     /// <remarks>
-    /// Some words are accepted by the grammar and still mean something else beside certain neighbours: <c>rows</c> begins a
-    /// clause of a window, <c>nulls first</c> is no column with an alias, and <c>operator(</c> is no call. For these the
-    /// answer is always yes: quotes that are not needed do no harm.
+    /// <para>Some words are accepted by the grammar and still mean something else beside certain neighbours: <c>rows</c> begins a
+    /// clause of a window, <c>GROUP BY cube(a)</c> is no call, and <c>a IS JSON value</c> has no label. For these the answer is
+    /// yes in every place of the kind: quotes that are not needed do no harm.</para>
+    /// <para>The answer is about the name alone. Without quotes it must not touch a word, a number or a quote:
+    /// <c>SELECT"A"FROM t</c> cannot become <c>SELECTbFROM t</c>, and <c>u</c> before <c>&amp;"b"</c> begins another name.</para>
     /// </remarks>
     /// <param name="name">The name, without quotes.</param>
-    /// <param name="place">What gram.y takes in that place.</param>
+    /// <param name="place">
+    /// What gram.y takes in that place. A token can be an identifier in no such place: the field of EXTRACT, and all names in a
+    /// statement that has no nodes of its own yet (<see cref="UnmodeledStatementSyntax"/>). Then this cannot be asked.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="place"/> is no place for a name.</exception>
     public static bool NeedsQuotes(ReadOnlySpan<char> name, NameCategory place)
     {
@@ -63,6 +68,6 @@ public static partial class SyntaxFacts
         }
 
         SyntaxKind keyword = default(SqlKeywords).Lookup(name);
-        return keyword != SyntaxKind.None && (!NameSlots.Accepts(place, keyword) || NameSlots.DependsOnNeighbours(keyword));
+        return keyword != SyntaxKind.None && (!NameSlots.Accepts(place, keyword) || NameSlots.DependsOnNeighbours(place, keyword));
     }
 }

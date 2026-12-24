@@ -29,7 +29,9 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
 
     /// <summary>
     /// What the token is to the grammar. A keyword that is used as a name is an
-    /// <see cref="SyntaxKind.IdentifierToken"/>; <see cref="LexicalKind"/> says which keyword it is.
+    /// <see cref="SyntaxKind.IdentifierToken"/>; <see cref="LexicalKind"/> says which keyword it is. In a statement without nodes
+    /// of its own (<see cref="UnmodeledStatementSyntax"/>, <see cref="BadStatementSyntax"/>) nobody knows that, and it stays a
+    /// keyword.
     /// </summary>
     public SyntaxKind Kind => _parent is null ? SyntaxKind.None : _parent.SyntaxTree.GetKind(_handle);
 
@@ -82,7 +84,8 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
     public TokenValue? Value => _parent is null ? null : _parent.SyntaxTree.GetValue(_handle);
 
     /// <summary>
-    /// For a token in the place of a name: what gram.y takes there. <see cref="NameCategory.None"/> for any other token.
+    /// For a token in the place of a name: what gram.y takes there. <see cref="NameCategory.None"/> for any other token, and for
+    /// all tokens of a statement without nodes of its own (<see cref="UnmodeledStatementSyntax"/>).
     /// </summary>
     public NameCategory NameCategory => NameSlots.GetCategory(this);
 

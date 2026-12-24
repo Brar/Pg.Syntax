@@ -98,7 +98,7 @@ public sealed class SourceText
     }
 
     /// <summary>The text as a string. The string is cached; a text made from a whole string returns that string.</summary>
-    public override string ToString() => _text ??= _buffer.Substring(_start, Length);
+    public override string ToString() => _text ?? Interlocked.CompareExchange(ref _text, _buffer.Substring(_start, Length), null) ?? _text;
 
     /// <summary>The counts of characters or of UTF-8 bytes, made once when they are needed first.</summary>
     internal UnitCounts GetCounts(PositionEncoding encoding)

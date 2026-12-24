@@ -304,22 +304,24 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
         ArgumentOutOfRangeException.ThrowIfGreaterThan(position, span.End);
         if (this is StructuredTriviaSyntax)
         {
-            return DescendantTokens().Last(token => token.FullSpan.Start <= position);
+            return FindTokenInStructure(position);
         }
 
-        if (position < span.End || this is RootSyntax)
-        {
-            return _tree.FindToken(position);
-        }
-
-        return IsMissing ? GetFirstToken() : _last > 0 ? GetLastToken() : _tree.GetNeighbour(_last, forward: false, includeMissing: false);
+        return IsMissing ? GetFirstToken() : _tree.FindToken(position == span.End && this is not RootSyntax ? position - 1 : position);
     }
+
+    /// <summary>A method of its own, because what a lambda captures costs an object in every call of the method that has it.</summary>
+    private SyntaxToken FindTokenInStructure(int position) => DescendantTokens().Last(token => token.FullSpan.Start <= position);
 
     /// <summary>
     /// The smallest node that has a span: beginning at the token where the span starts, the first node upwards whose full span
-    /// contains it. This node is the last one that can be found. A node of which nothing is in the text is never found, unless it
-    /// is this one.
+    /// contains it. This node is the last one that can be found. A node of which nothing is in the text is only found from a node
+    /// of which nothing is there either.
     /// </summary>
+    /// <remarks>
+    /// It goes up from the token, so in a chain of operators a call can cost the depth of the tree. To go through all nodes use
+    /// <see cref="DescendantNodes"/>: a node knows its <see cref="Span"/>.
+    /// </remarks>
     /// <param name="span">The span.</param>
     /// <param name="getInnermostNodeForTie">
     /// Of several nodes with the same full span, one in the other: whether to return the innermost one, or the outermost one that

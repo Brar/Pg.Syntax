@@ -640,7 +640,7 @@ taken from them:
 - **`SyntaxToken.Value` is a nullable `TokenValue`**, and `NumericText` and `BitString` are types of their own. The union itself is
   still the unconfirmed proposal of the plan. `GetNextToken` and its like say `includeMissing`, as `GetTokens` does.
 - **`SyntaxFacts.NeedsQuotes`** is new. Without it the `NameCategory` of a token would have been of no use to a tool that writes
-  a name: eleven words are accepted by their category and are read as something else beside certain neighbours.
+  a name: about thirty words are accepted by their category and are read as something else beside certain neighbours.
 - **`RawStatementSyntax.HasErrors`** is new. Two reviewers found that no member said which statement is faulty: an error points at
   the first token that does not fit, and that is often the first one of the next statement.
 - **`IsEquivalentTo` with `Semantic` promises something about PostgreSQL**, and PostgreSQL is asked whether that is true

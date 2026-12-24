@@ -26,6 +26,10 @@ public sealed partial class BadStatementSyntax : StatementSyntax
 /// A statement that has no nodes of its own yet: only its tokens. If the statement has a syntax error, these are the
 /// tokens before it. This node goes away when every statement has its nodes.
 /// </summary>
+/// <remarks>
+/// Its tokens are what the lexer says: a keyword that is used as a name is a keyword (<see cref="SyntaxToken.Kind"/>), and no
+/// token has a <see cref="SyntaxToken.NameCategory"/>.
+/// </remarks>
 [SyntaxNode]
 public sealed partial class UnmodeledStatementSyntax : StatementSyntax
 {

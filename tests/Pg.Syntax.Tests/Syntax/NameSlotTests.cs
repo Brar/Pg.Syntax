@@ -1,5 +1,9 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using Pg.Syntax.Oracle.Recording;
 using Pg.Syntax.Syntax;
+using Pg.Syntax.Tests.Oracle;
 
 namespace Pg.Syntax.Tests.Syntax;
 
@@ -228,6 +232,12 @@ public class NameSlotTests
         "SELECT zz COLLATE b", "SELECT zz AT LOCAL", "SELECT EXTRACT(day FROM zz)", "SELECT sum(zz) FILTER (WHERE zz)", "SELECT sum(a) OVER (ORDER BY zz ROWS 1 PRECEDING)",
         "SELECT sum(a) OVER (PARTITION BY zz ORDER BY b)", "SELECT sum(a) OVER (ORDER BY b ROWS zz PRECEDING)", "SELECT sum(a) OVER (zz RANGE UNBOUNDED PRECEDING)", "SELECT 1 OFFSET zz ROWS",
         "SELECT zz ->> 'a'", "SELECT 1 FROM zz TABLESAMPLE b (1)", "SELECT 1 FROM a, zz", "SELECT 1 FROM ONLY zz", "SELECT 1 FROM a NATURAL JOIN zz", "SELECT 1 FROM f(1) WITH ORDINALITY zz",
+        "SELECT a + b zz", "SELECT a = b zz", "SELECT a < b zz", "SELECT a || b zz", "SELECT a AND b zz", "SELECT a OR b zz", "SELECT NOT a zz", "SELECT a LIKE b zz", "SELECT a IN (b) zz", "SELECT a IS NULL zz",
+        "SELECT a IS JSON zz", "SELECT a IS JSON OBJECT zz", "SELECT a IS JSON WITH UNIQUE zz", "SELECT a IS NOT DISTINCT FROM b zz", "SELECT a::int zz", "SELECT a::time zz", "SELECT a::timestamp(3) zz", "SELECT f(a) zz",
+        "SELECT CASE WHEN a THEN b END zz", "SELECT a COLLATE b zz", "SELECT a AT TIME ZONE b zz", "SELECT a BETWEEN b AND c zz", "SELECT - a zz", "SELECT (a) zz", "SELECT a[1] zz", "SELECT interval '1' zz", "SELECT 'x' zz",
+        "SELECT t.zz LIKE 'x'", "SELECT t.zz IN (1)", "SELECT t.zz BETWEEN 1 AND 2", "SELECT t.zz time", "SELECT t.zz ordinality", "SELECT t.zz first", "SELECT t.zz json", "SELECT t.zz IS NULL", "SELECT t.zz = 1", "SELECT t.zz a",
+        "SELECT 1 GROUP BY zz(a)", "SELECT 1 GROUP BY zz (a), b", "SELECT 1 GROUP BY zz.f(a)", "SELECT 1 ORDER BY zz(a)", "SELECT 1 WHERE zz(a)", "SELECT f(1) OVER (ROWS zz(1) PRECEDING)", "SELECT f(1) OVER (ROWS BETWEEN zz(1) PRECEDING AND CURRENT ROW)",
+        "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (zz path))", "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (nested zz))", "SELECT 1 FROM JSON_TABLE(a, '$' COLUMNS (a zz PATH '$'))", "SELECT 1 FROM XMLTABLE('/a' PASSING b COLUMNS a zz)",
         "SELECT zz operator(+) 1", "SELECT a AS zz, 1", "SELECT a AS zz FROM b", "SELECT a AS zz UNION SELECT 1", "SELECT a zz UNION SELECT 1",
     ];
 
@@ -254,8 +264,9 @@ public class NameSlotTests
                 {
                     wrong.Add($"{line}: {word} needs quotes");
                 }
-                else if (isSame && !plain.StartsWith("ERROR", StringComparison.Ordinal) && SyntaxFacts.NeedsQuotes(word, place) && !NameSlots.DependsOnNeighbours(keyword)
-                    && !s_exceptions.Any(exception => exception.StartsWith(line + ": ", StringComparison.Ordinal) && exception.Contains(word, StringComparison.Ordinal)))
+                else if (isSame && !plain.StartsWith("ERROR", StringComparison.Ordinal) && SyntaxFacts.NeedsQuotes(word, place) && !NameSlots.DependsOnNeighbours(place, keyword)
+                    && !(line.Contains("zz(", StringComparison.Ordinal) || line.Contains("zz (", StringComparison.Ordinal)
+                        ? keyword is SyntaxKind.OverlayKeyword or SyntaxKind.SubstringKeyword : false))
                 {
                     wrong.Add($"{line}: {word} needs none");
                 }
@@ -270,6 +281,54 @@ public class NameSlotTests
         }
 
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>
+    /// The same in the queries of the corpus, whose names have neighbours that nobody thought of: a random name gets a random
+    /// keyword, with quotes and without.
+    /// </summary>
+    [Fact]
+    public void A_keyword_in_a_query_means_the_same_as_with_quotes()
+    {
+        string[] keywords = [.. Enum.GetValues<SyntaxKind>().Select(SyntaxFacts.GetKeywordText).OfType<string>()];
+        string[] texts = [.. CorpusInputs.Files.OrderBy(static file => file.Key, StringComparer.Ordinal).Where(static file => !file.Key.StartsWith("fuzz", StringComparison.Ordinal))
+            .SelectMany(static file => file.Value.Texts).Where(static text => text is { Length: > 6 and < 300 })];
+        ulong seed = ulong.Parse(Environment.GetEnvironmentVariable("PGSYNTAX_FUZZ_SEED") ?? "1", CultureInfo.InvariantCulture);
+        int count = int.Parse(Environment.GetEnvironmentVariable("PGSYNTAX_FUZZ_COUNT") ?? "200000", CultureInfo.InvariantCulture);
+        var wrong = new ConcurrentDictionary<string, string>();
+        int tried = 0;
+        Parallel.ForEach(Partitioner.Create(0, count / 2, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2; i++)
+            {
+                var random = new DeterministicRandom((seed * 1_000_000_241UL) + (ulong)i);
+                string text = texts[random.Next(texts.Length)];
+                SyntaxTree tree = SyntaxTree.Parse(text, s_options);
+                SyntaxToken[] names = tree.HasErrors ? [] : [.. tree.GetTokens().Where(static token => token.NameCategory != NameCategory.None)];
+                if (names.Length == 0)
+                {
+                    continue;
+                }
+
+                SyntaxToken name = names[random.Next(names.Length)];
+                string word = keywords[random.Next(keywords.Length)];
+                if (SyntaxFacts.NeedsQuotes(word, name.NameCategory))
+                {
+                    continue;
+                }
+
+                // Blanks, because a name must not touch its neighbours.
+                Interlocked.Increment(ref tried);
+                SyntaxTree plain = SyntaxTree.Parse(text[..name.SpanStart] + " " + word + " " + text[name.Span.End..], s_options);
+                SyntaxTree quoted = SyntaxTree.Parse(text[..name.SpanStart] + " \"" + word + "\" " + text[name.Span.End..], s_options);
+                if (!plain.Root.IsEquivalentTo(quoted.Root, EquivalenceMode.Semantic))
+                {
+                    wrong.TryAdd($"{word} as {name.NameCategory}", plain.Root.ToFullString().ReplaceLineEndings(" "));
+                }
+            }
+        });
+        Assert.True(wrong.IsEmpty, string.Join('\n', wrong.Take(20).Select(static pair => $"{pair.Key}: {pair.Value}")));
+        Assert.InRange(tried, count / 40, count);
     }
 
     [Theory]
@@ -288,6 +347,8 @@ public class NameSlotTests
     [InlineData("select", true)]
     [InlineData("rows", true)]
     [InlineData("action", false)]
+    [InlineData("nested", true)]
+    [InlineData("value", false)]
     public void Only_an_identifier_goes_without_quotes(string name, bool expected)
     {
         Assert.Equal(expected, SyntaxFacts.NeedsQuotes(name, NameCategory.ColId));

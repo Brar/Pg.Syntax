@@ -75,6 +75,9 @@ public class TokenApiTests
         Assert.Equal(["int 1", "numeric 1", "string 1", "bits b1", "nothing"], all.Select(Say));
         Assert.Equal(["1", "1", "1", "b1", ""], all.Select(static value => value.ToString()));
         Assert.Equal(all.Length, all.Distinct().Count());
+        Assert.NotEqual(new TokenValue("1"), new TokenValue(new NumericText("1")));
+        Assert.NotEqual(new TokenValue("b1"), new TokenValue(new BitString("b1")));
+        Assert.NotEqual(default, new TokenValue(0));
         Assert.Equal([1, new NumericText("1"), "1", new BitString("b1"), null], all.Select(static value => value.Value));
         Assert.False(new TokenValue((string)null!).HasValue);
         Assert.Equal("", default(NumericText).Text);
@@ -128,6 +131,18 @@ public class TokenApiTests
         Assert.Equal(expected, token.ValueTextEquals(value));
         Assert.Equal(expected, token.ValueText == value);
         Assert.True(default(SyntaxToken).ValueTextEquals(""));
+    }
+
+    /// <summary>PostgreSQL would get U+FFFD for half of a surrogate pair. Whoever asks first gets the same answer.</summary>
+    [Fact]
+    public void Half_of_a_pair_is_compared_as_the_replacement_character()
+    {
+        SyntaxToken token = SyntaxTree.Parse("SELECT a\uD83D, 1\uD83D").GetTokens().ElementAt(1);
+        SyntaxToken number = SyntaxTree.Parse("SELECT a\uD83D, 1\uD83D").GetTokens().ElementAt(3);
+
+        Assert.True(token.ValueTextEquals("a\uFFFD"));
+        Assert.False(token.ValueTextEquals("a\uD83D"));
+        Assert.True(number.ValueTextEquals(new string(number.ValueText)));
     }
 
     [Fact]

@@ -342,7 +342,10 @@ internal sealed partial class Parser
     /// </summary>
     /// <param name="first">The first token of the statement.</param>
     /// <param name="error">The error behind which the parentheses count.</param>
-    private void MatchGroupsAgain(int first, int error)
+    /// <param name="statementEnd">
+    /// The first token that the statement cannot have. A parenthesis behind that closes nothing in it.
+    /// </param>
+    private void MatchGroupsAgain(int first, int error, int statementEnd)
     {
         _changedPartners ??= [];
         var open = new Stack<int>();
@@ -350,7 +353,7 @@ internal sealed partial class Parser
 
         // Up to the end of the statement as the text has it, but where it has none, not to the end of a long text. What
         // stands behind that keeps its partners, and so does a parenthesis whose partner is there.
-        int limit = (int)Math.Min(_end, error + (4L * (error - first)) + AttemptWindow);
+        int limit = (int)Math.Min(statementEnd, error + (4L * (error - first)) + AttemptWindow);
         int end = first;
         while (end < limit && !(_tokens[end].Kind == SyntaxKind.SemicolonToken && end >= error))
         {

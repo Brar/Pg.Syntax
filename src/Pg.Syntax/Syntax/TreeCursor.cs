@@ -24,10 +24,7 @@ internal struct TreeCursor
     /// <summary>The declared slot of the last child, and its place in it.</summary>
     public int SlotIndex { get; private set; }
 
-    public int ChildIndex { get; private set; }
-
-    /// <summary>The number of children in the current slot.</summary>
-    public readonly int Count => _count;
+    private int ChildIndex { get; set; }
 
     /// <summary>The next child of the node: a node, or null and the handle of a token.</summary>
     public bool MoveNext(out SyntaxNode? child, out int handle)

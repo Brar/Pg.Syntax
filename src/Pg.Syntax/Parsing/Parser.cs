@@ -310,12 +310,7 @@ internal sealed partial class Parser
             return index;       // the end of the input is never shifted here, and an inserted token has been
         }
 
-        if (--_untilCheck == 0)
-        {
-            _untilCheck = CheckInterval;
-            _cancellationToken.ThrowIfCancellationRequested();
-        }
-
+        CountToken();
         int next = FirstFrom(index + 1);
         if (_recovering && _cur is SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken)
         {
@@ -327,6 +322,17 @@ internal sealed partial class Parser
         _cur = KindAt(next);
         LrShift(index);
         return index;
+    }
+
+    /// <summary>Looks at the cancellation after so many tokens.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CountToken()
+    {
+        if (--_untilCheck == 0)
+        {
+            _untilCheck = CheckInterval;
+            _cancellationToken.ThrowIfCancellationRequested();
+        }
     }
 
     private bool TryEat(SyntaxKind kind)
@@ -429,7 +435,7 @@ internal sealed partial class Parser
             return;
         }
 
-        _hasError |= !_trial;
+        _hasError = true;
         if (_trial)
         {
             _failedChecks += code is ParseErrorCode.SyntaxError or ParseErrorCode.MemoryExhausted ? 0 : 1;

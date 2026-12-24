@@ -87,6 +87,29 @@ public class SegmentTests
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1, 5_000L * 200_000);
     }
 
+    /// <summary>
+    /// A part that uses up what recovery may spend costs the same however much stands around it. (The statement above does not
+    /// come near the limit.)
+    /// </summary>
+    [Fact]
+    public void The_budget_of_recovery_is_that_of_the_part()
+    {
+        var random = new DeterministicRandom(5);        // with an odd number of quotes, or nothing is compared
+        string part = string.Concat(Enumerable.Range(0, 1100).Select(_ => random.Next(2) == 0 ? "select a from b\n" : "select 1, 'a\n"));
+        long alone = Measure(SourceText.From(part));
+        long inside = Measure(SourceText.From(part + new string(' ', 10_000_000)));
+
+        Assert.InRange(alone, 10_000_000, long.MaxValue);
+        Assert.InRange(inside, 1, 2 * alone);
+
+        long Measure(SourceText text)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.True(SyntaxTree.Parse(text, new TextSpan(0, part.Length)).HasErrors);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
     [Fact]
     public void The_places_in_the_tree_are_those_of_the_whole_text()
     {
@@ -110,7 +133,7 @@ public class SegmentTests
             Assert.Throws<ArgumentOutOfRangeException>("position", () => ((LanguageSyntaxTree)tree).FindToken(position));
         }
 
-        foreach (TextSpan span in new TextSpan[] { new(-1, 2), new(0, script.Length + 1), new(script.Length + 1, 0), new(3, -1) })
+        foreach (TextSpan span in new TextSpan[] { new(-1, 2), new(0, script.Length + 1), new(script.Length + 1, 0), new(3, -1), new(1, int.MaxValue) })
         {
             Assert.Throws<ArgumentOutOfRangeException>("span", () => SyntaxTree.Parse(script, span));
         }

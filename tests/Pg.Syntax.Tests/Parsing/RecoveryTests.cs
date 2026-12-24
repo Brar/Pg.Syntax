@@ -700,6 +700,26 @@ public class RecoveryTests
         Assert.Equal(text.IndexOf("'c;", StringComparison.Ordinal), ((SourceLocation)warning.Location).Span.Start);
     }
 
+    /// <summary>
+    /// A literal without its quote ends the statement before the next one. With a correction in it the parentheses were matched
+    /// again, up to the end of the text: one that belongs to the next statement closed a group of this one, and was skipped too.
+    /// </summary>
+    [Theory]
+    [InlineData("selec r(select(t);)\"\ninsert T)")]
+    [InlineData("ELECT JSON_EXISTS(,E 1;)\"\nALTER TABLE)")]
+    [InlineData("y[f((''''order by\nSELECT M t)''x'\nDELETE FROM]")]
+    public void A_group_is_not_closed_behind_its_statement(string text) => Assert.Null(TreeValidator.Check(SyntaxTree.Parse(text), text));
+
+    /// <summary>An error says where it is, also inside of a token or in a comment.</summary>
+    [Theory]
+    [InlineData("SELECT 1 /* open", 9, 7)]
+    [InlineData("SELECT U&'a\\zz'", 11, 1)]
+    [InlineData("SELECT E'\\u00'", 9, 1)]
+    [InlineData("SELECT 'a", 7, 2)]
+    [InlineData("SELECT 1 +", 10, 0)]
+    public void An_error_has_a_place_that_can_be_seen(string text, int start, int length) =>
+        Assert.Equal(new TextSpan(start, length), ((SourceLocation)SyntaxTree.Parse(text).FirstError!.Location).Span);
+
     /// <summary>What is found in the first reading of a text is taken back with it, or it stays as it is: each once.</summary>
     [Fact]
     public void Nothing_of_the_first_reading_is_left()

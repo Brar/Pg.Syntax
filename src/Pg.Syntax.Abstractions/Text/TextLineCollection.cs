@@ -72,7 +72,7 @@ public sealed class TextLineCollection : IReadOnlyList<TextLine>
         }
 
         UnitCounts counts = _text.GetCounts(encoding);
-        return new LinePosition(line.LineNumber, (int)(counts.Before(position) - counts.Before(line.Start)));
+        return new LinePosition(line.LineNumber, (int)Math.Min(int.MaxValue, counts.Before(position) - counts.Before(line.Start)));
     }
 
     /// <summary>The lines and columns of both ends of a span.</summary>

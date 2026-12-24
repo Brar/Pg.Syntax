@@ -317,7 +317,7 @@ internal sealed partial class Parser
         ApplyEdits(mark.Token, end);
         if (_edits.Count > 0 && unrepaired < end)
         {
-            MatchGroupsAgain(mark.Token, unrepaired);
+            MatchGroupsAgain(mark.Token, unrepaired, end);
         }
 
         _firstError = error;
@@ -725,10 +725,13 @@ internal sealed partial class Parser
     private int NextToken(int token) => token >= _end ? _end : FirstFrom(token + 1);
 
     /// <summary>The token behind another one, or behind the whole group that it opens.</summary>
-    private int Behind(int token) =>
-        _tokens[token].Kind is SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken && _tokens[token].Aux >= 0
+    private int Behind(int token)
+    {
+        CountToken();       // the searches of recovery go through long texts without shifting anything
+        return _tokens[token].Kind is SyntaxKind.OpenParenToken or SyntaxKind.OpenBracketToken && _tokens[token].Aux >= 0
             ? _tokens[token].Aux + 1
             : NextToken(token);
+    }
 
     private int LastBefore(int token)
     {

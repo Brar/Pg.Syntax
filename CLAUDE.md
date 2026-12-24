@@ -81,12 +81,14 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
     - Cost: about 80 MB/s with the tree (146 without), 116 allocated bytes per token (110 before recovery came). Nothing is
       tuned.
-    - **The rest of the API was built on 2026-12-24**, in four parts, each reviewed as a proposal before (48 points; choices, all P:
+    - **The rest of the API was built on 2026-12-24**, in four parts, reviewed as a proposal before (48 points) and as code after (34 points; choices, all P:
       `docs/planning/decisions.md`, "the missing members of the tree's API"): parsing a part of a text in place
       (`Parse(SourceText, TextSpan)`: **all offsets are those of the whole text, so nothing may assume that a text begins at 0**;
       `SegmentTests` compares with copies), cancellation, lines and positions; token values, structured trivia, missing tokens in
       navigation, `NeedsQuotes`; equivalence, traversal, `FindNode`, `HasErrors` per statement; the catalog of diagnostics.
-    - **Missing for M2**: most of the stack safety of §5.1 there, with `ParseOptions.LargeStackSize`; `CompareTypes` over nodes; the
+    - **Missing for M2**: most of the stack safety of §5.1 there, with `ParseOptions.LargeStackSize`; `CompareTypes` over nodes (until
+      then a random campaign of a million scripts reports two or three with `VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1)`,
+      because the tests know no text that is neither accepted nor rejected); the
       toy-language check of the kernel (plan, "Pluggable procedural languages") and the API review with the user.
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
     height, and builds the tree. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by

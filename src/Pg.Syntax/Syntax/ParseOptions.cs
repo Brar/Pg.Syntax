@@ -66,5 +66,9 @@ public sealed record ParseOptions
     /// warning says that some are left out. What PostgreSQL reports, up to its first error, is always listed, however much
     /// it is. The warnings of this library come on top. A value below 1 counts as 1.
     /// </summary>
+    /// <remarks>
+    /// Where no more errors are listed, no corrections are tried any more either. So with a small number the tree has less of
+    /// the faulty statements behind that.
+    /// </remarks>
     public int MaxDiagnostics { get; init; } = 1000;
 }

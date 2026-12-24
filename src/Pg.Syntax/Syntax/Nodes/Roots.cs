@@ -24,7 +24,10 @@ public sealed partial class RawStatementSyntax : SyntaxNode
     /// <summary>The statement; null where there is only a semicolon.</summary>
     public partial StatementSyntax? Statement { get; }
 
-    /// <summary>The <c>;</c>, if it is there. If another statement follows, it is missing, and that is an error of this one.</summary>
+    /// <summary>
+    /// The <c>;</c>; null if it is not there, behind the last statement or because it was forgotten before another one. The
+    /// second is an error of this statement.
+    /// </summary>
     public partial SyntaxToken? SemicolonToken { get; }
 
     /// <summary>
@@ -32,6 +35,12 @@ public sealed partial class RawStatementSyntax : SyntaxNode
     /// whole and rejects all of it if one statement has an error. This also holds for errors that are not listed because there
     /// are too many (<see cref="ParseOptions.MaxDiagnostics"/>).
     /// </summary>
+    /// <remarks>
+    /// This is about the <see cref="SyntaxNode.Span"/> of the statement: what was skipped before it can belong to the statement
+    /// before. To know whether PostgreSQL takes the whole text, ask <see cref="SyntaxTree.HasErrors"/>. Two errors belong to no
+    /// statement: a comment behind the last semicolon that does not end, and with
+    /// <see cref="ErrorRecovery.StopAtFirstError"/> a token that begins no statement, because the tree ends before it.
+    /// </remarks>
     public bool HasErrors => HasErrorFlag;
 }
 

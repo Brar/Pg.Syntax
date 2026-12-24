@@ -193,7 +193,7 @@ internal sealed partial class Parser
             }
         }
 
-        return _lexed.HasOpenComment && end >= _end && _tokens[_last].Kind != SyntaxKind.SemicolonToken;
+        return _lexed.HasOpenComment && _tokens[_last].Kind != SyntaxKind.SemicolonToken;
     }
 
     /// <summary>

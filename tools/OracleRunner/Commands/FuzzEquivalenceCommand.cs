@@ -30,7 +30,9 @@ public static class FuzzEquivalenceCommand
         var client = new OracleClient(context.Host, context.RepoRoot);
         var broken = new List<string>();
         var stricter = new SortedDictionary<string, (int Count, string Example)>(StringComparer.Ordinal);
+        var byChange = new SortedDictionary<string, (int Equivalent, int Accepted)>(StringComparer.Ordinal);
         int equivalent = 0;
+        int accepted = 0;
         int crashes = 0;
         for (int from = 0; from < count; from += ChunkSize)
         {
@@ -69,14 +71,25 @@ public static class FuzzEquivalenceCommand
             for (int k = 0; k < size; k++)
             {
                 (ParseRow a, ParseRow b) = (rows[2 * k], rows[(2 * k) + 1]);
-                if (a.Ok is null || b.Ok is null)
+                if (a.Ok is null || b.Ok is null || a.TreeError is not null || b.TreeError is not null || (a.Ok == true && a.Tree is null))
                 {
                     crashes++;
                     continue;
                 }
 
                 bool isSame = a.Ok == b.Ok && (a.Ok == false || a.Tree == b.Tree);
-                equivalent += areEquivalent[k] ? 1 : 0;
+                if (areEquivalent[k])
+                {
+                    // Of two texts that PostgreSQL rejects there are no trees to compare.
+                    equivalent++;
+                    accepted += a.Ok == true ? 1 : 0;
+                    foreach (string change in changes[k].Split(" + "))
+                    {
+                        (int all, int withTree) = byChange.GetValueOrDefault(change);
+                        byChange[change] = (all + 1, withTree + (a.Ok == true ? 1 : 0));
+                    }
+                }
+
                 string pair = $"{CanonicalText.Escape(inputs[2 * k].Text)}\n    {CanonicalText.Escape(inputs[(2 * k) + 1].Text)}\n";
                 if ((areEquivalent[k] && !isSame) || changes[k] == "NOT SYMMETRIC")
                 {
@@ -96,10 +109,12 @@ public static class FuzzEquivalenceCommand
         Directory.CreateDirectory(directory);
         string summary = string.Create(
             CultureInfo.InvariantCulture,
-            $"fuzz equivalence: seed {seed}, {count} pairs: {equivalent} equivalent, {broken.Count} of them are not the same to PostgreSQL, {crashes} without an answer; {stricter.Values.Sum(static entry => entry.Count)} pairs are the same to PostgreSQL alone");
+            $"fuzz equivalence: seed {seed}, {count} pairs: {equivalent} equivalent ({accepted} of them accepted by PostgreSQL), {broken.Count} of them are not the same to PostgreSQL, {crashes} without an answer; {stricter.Values.Sum(static entry => entry.Count)} pairs are the same to PostgreSQL alone");
         File.WriteAllText(
             Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"fuzz-equivalence-{seed}.txt")),
-            summary + "\n\n" + string.Concat(broken.OrderBy(static text => text.Length)) + "\nThe same to PostgreSQL alone, by what was changed:\n"
+            summary + "\n\nThe equivalent pairs by what was changed, and how many of them PostgreSQL accepts:\n"
+                + string.Concat(byChange.OrderByDescending(static entry => entry.Value.Equivalent).Select(static entry => string.Create(CultureInfo.InvariantCulture, $"{entry.Value.Equivalent,8} {entry.Value.Accepted,8}  {entry.Key}\n"))) + "\n"
+                + string.Concat(broken.OrderBy(static text => text.Length)) + "\nThe same to PostgreSQL alone, by what was changed:\n"
                 + string.Concat(stricter.OrderByDescending(static entry => entry.Value.Count).Select(static entry => string.Create(CultureInfo.InvariantCulture, $"{entry.Value.Count,7}  {entry.Key}\n    {entry.Value.Example}"))),
             new UTF8Encoding(false));
         Console.WriteLine(summary);
@@ -108,7 +123,7 @@ public static class FuzzEquivalenceCommand
             Console.Write(pair);
         }
 
-        return broken.Count == 0 && crashes == 0 ? 0 : 1;
+        return broken.Count == 0 && crashes == 0 && accepted > 0 ? 0 : 1;
     }
 
     /// <summary>One change, and its name.</summary>

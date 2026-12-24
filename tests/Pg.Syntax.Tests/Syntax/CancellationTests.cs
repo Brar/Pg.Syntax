@@ -1,4 +1,7 @@
+using Pg.Syntax.Lexing;
+using Pg.Syntax.Parsing;
 using Pg.Syntax.Syntax;
+using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Tests.Syntax;
 
@@ -14,69 +17,110 @@ public class CancellationTests
         {
             Assert.Equal(cancelled, Assert.Throws<OperationCanceledException>(() => SyntaxTree.Parse(text, cancellationToken: cancelled)).CancellationToken);
         }
+
+        LexedText lexed = LexedText.Lex("U&'a'");
+        List<LexDiagnostic>? diagnostics = null;
+        Assert.Throws<OperationCanceledException>(() => TokenFilter.Run(lexed.Text, lexed.Tokens, ref diagnostics, cancelled));
+    }
+
+    /// <summary>The lexer alone, because it would be the first to see a cancellation: long rows of tokens, and one row of signs.</summary>
+    [Theory]
+    [InlineData("SELECT a, 'b' || c FROM t WHERE d = 1;\n", 100_000)]
+    [InlineData("+", 5_000_000)]
+    public void A_long_text_can_be_cancelled_in_the_lexer(string piece, int count)
+    {
+        SourceText text = SourceText.From(string.Concat(Enumerable.Repeat(piece, count)));
+
+        AssertCancelled(token => LexedText.Lex(text, new TextSpan(0, text.Length), BackslashQuoteMode.SafeEncoding, cancellationToken: token));
     }
 
     /// <summary>
-    /// Long texts that keep one part of the library busy: the lexer, the filter, the parser, the corrections, the search for a
-    /// missing quote, and the notices. Each takes much longer than the time until it is cancelled, so a part without a check
-    /// would end without the exception.
+    /// The parser alone, on a text that the lexer has read before. Each text keeps one part of it busy: shifting tokens, passing
+    /// over junk, the corrections, the comparison of readings where a quote is missing, the notices, and the errors.
     /// </summary>
     [Theory]
-    [InlineData("SELECT a, 'b' || c FROM t WHERE d = 1;\n", 600_000, "")]
-    [InlineData("+", 20_000_000, "")]
-    [InlineData("1a ", 4_000_000, "")]
-    [InlineData("(a + 1) * b + ", 1_500_000, "1")]
-    [InlineData("SELECT a b c d FROM t WHERE x y;\n", 300_000, "")]
-    [InlineData("SELECT 'a, b FROM t WHERE c = 'd' e f g;\n", 300_000, "")]
-    [InlineData("SELECT aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;\n", 200_000, "")]
-    [InlineData("U&'\\0061' ", 2_000_000, "")]
-    public void A_long_parse_ends_soon(string piece, int count, string end)
+    [InlineData("SELECT a, 'b' || c FROM t WHERE d = 1;\n", 30_000, "")]
+    [InlineData("+", 5_000_000, "")]
+    [InlineData("a.x b.y ", 400_000, "SELECT ")]
+    [InlineData(") ", 2_000_000, "SELECT ")]
+    [InlineData(".a", 1_000_000, "SELECT * FROM a")]
+    [InlineData("(a + 1) * b + ", 100_000, "SELECT ")]
+    [InlineData("SELECT a b c d FROM t WHERE x y;\n", 20_000, "")]
+    [InlineData("SELECT 'a, b FROM t WHERE c = 'd' e f g;\n", 20_000, "SELECT 'a;\n")]
+    [InlineData("SELECT aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;\n", 40_000, "")]
+    [InlineData("1a ", 300_000, "")]
+    public void A_long_text_can_be_cancelled_in_the_parser(string piece, int count, string start)
     {
-        string text = (piece[0] == '(' ? "SELECT " : "") + string.Concat(Enumerable.Repeat(piece, count)) + end;
-        using var source = new CancellationTokenSource();
-        CancelAfter(source, 150);
+        string text = start + string.Concat(Enumerable.Repeat(piece, count));
+        var options = new ParseOptions { MaxDiagnostics = int.MaxValue };
 
-        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(() => SyntaxTree.Parse(text, cancellationToken: source.Token));
-
-        Assert.Equal(source.Token, exception.CancellationToken);
+        AssertCancelled(() => LexedText.Lex(text), (lexed, token) => Parser.ParseTree(lexed, SqlParseMode.Default, options, token));
     }
 
     [Fact]
     public void A_parse_on_the_large_stack_can_be_cancelled()
     {
-        // Deep enough for the second run on the large stack, and then long.
-        string text = "SELECT " + new string('(', 4000) + "1" + new string(')', 4000) + string.Concat(Enumerable.Repeat(", a + 1", 2_000_000));
-        using var source = new CancellationTokenSource();
-        CancelAfter(source, 400);
-        Exception? caught = null;
-        var small = new Thread(
-            () => caught = Record.Exception(() => { SyntaxTree.Parse(text, cancellationToken: source.Token); }), 512 * 1024);
-        small.Start();
-        small.Join();
+        // Too deep for the small stack, so that the parse begins again on a large one, and then long.
+        string text = "SELECT " + new string('(', 4000) + "1" + new string(')', 4000) + string.Concat(Enumerable.Repeat(", a + 1", 250_000));
 
-        Assert.IsType<OperationCanceledException>(caught);
+        AssertCancelled(() => LexedText.Lex(text), static (lexed, token) =>
+        {
+            Exception? caught = null;
+            var small = new Thread(() => caught = Record.Exception(() => { Parser.ParseTree(lexed, SqlParseMode.Default, ParseOptions.Default, token); }), 512 * 1024);
+            small.Start();
+            small.Join();
+            if (caught is not null)
+            {
+                throw caught;
+            }
+        });
     }
 
-    /// <summary>With a thread of its own: a timer waits for the thread pool, which other tests keep busy for seconds.</summary>
-    private static void CancelAfter(CancellationTokenSource source, int milliseconds)
+    private static void AssertCancelled(Action<CancellationToken> run) => AssertCancelled(static () => LexedText.Lex(""), (_, token) => run(token));
+
+    /// <summary>
+    /// Cancels a run at several moments, from a third of its time on. A part that never looks would go on to its end each time.
+    /// One time out of a few has to do, because a busy machine can let the thread that cancels wait.
+    /// </summary>
+    private static void AssertCancelled(Func<LexedText> prepare, Action<LexedText, CancellationToken> run)
     {
-        var thread = new Thread(() =>
+        LexedText lexed = prepare();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        run(lexed, CancellationToken.None);
+        TimeSpan whole = watch.Elapsed;
+        for (int attempt = 0; attempt < 12; attempt++)
         {
-            Thread.Sleep(milliseconds);
+            using var source = new CancellationTokenSource();
+            using var started = new ManualResetEventSlim();
+            TimeSpan delay = whole * (0.35 + (0.05 * (attempt % 6)));
+            var thread = new Thread(() =>
+            {
+                started.Wait();
+                Thread.Sleep(delay);
+                source.Cancel();
+            })
+            {
+                IsBackground = true,
+                Priority = ThreadPriority.AboveNormal,
+            };
+            lexed = prepare();
+            thread.Start();
+            started.Set();
             try
             {
-                source.Cancel();
+                run(lexed, source.Token);
             }
-            catch (ObjectDisposedException)
+            catch (OperationCanceledException exception)
             {
-                // The test is over, and has failed.
+                Assert.Equal(source.Token, exception.CancellationToken);
+                thread.Join();
+                return;
             }
-        })
-        {
-            IsBackground = true,
-            Priority = ThreadPriority.AboveNormal,
-        };
-        thread.Start();
+
+            thread.Join();
+        }
+
+        Assert.Fail($"It was never cancelled. The whole run takes {whole.TotalMilliseconds:F0} ms.");
     }
 
     /// <summary>The checks do not change a tree, wherever they fall.</summary>

@@ -742,6 +742,7 @@ internal sealed partial class Parser
         var text = new System.Text.StringBuilder();
         for (int token = first; token <= last; token++)
         {
+            CountToken();
             if (_tokens[token].Kind != SyntaxKind.DotToken && (_tokens[token].Flags & PassedOver) == 0)
             {
                 text.Append(text.Length == 0 ? "" : ".").Append(NameOf(token));

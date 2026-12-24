@@ -151,6 +151,30 @@ public class EquivalenceTests
         Assert.False(literals[1].IsEquivalentTo(literals[2], EquivalenceMode.Semantic));
     }
 
+    /// <summary>The clause of a literal is a part of its value. Compared alone it is what it says.</summary>
+    [Fact]
+    public void Clauses_are_compared_when_they_are_asked_for()
+    {
+        UescapeClauseTriviaSyntax[] clauses =
+        [
+            .. ((string[])["UESCAPE '!'", "uescape /* a */ '!'", "UESCAPE '#'", "UESCAPE 'xx'", "UESCAPE"]).Select(static clause =>
+                SyntaxTree.Parse("SELECT U&'a' " + clause).Root.DescendantTrivia().Select(static trivia => trivia.GetStructure()).OfType<UescapeClauseTriviaSyntax>().Single()),
+        ];
+        SyntaxToken literal = SyntaxTree.Parse("SELECT '!'").GetTokens().ElementAt(1);
+
+        Assert.True(clauses[0].IsEquivalentTo(clauses[1], EquivalenceMode.Semantic));
+        Assert.False(clauses[0].IsEquivalentTo(clauses[1], EquivalenceMode.Exact));
+        Assert.True(clauses[0].EscapeString!.Value.IsEquivalentTo(clauses[1].EscapeString!.Value, EquivalenceMode.Semantic));
+        Assert.False(clauses[0].EscapeString!.Value.IsEquivalentTo(literal, EquivalenceMode.Semantic));
+        for (int i = 2; i < clauses.Length; i++)
+        {
+            Assert.False(clauses[0].IsEquivalentTo(clauses[i], EquivalenceMode.Semantic));
+            Assert.False(clauses[i].IsEquivalentTo(clauses[0], EquivalenceMode.Semantic));
+        }
+
+        Assert.False(clauses[0].EscapeString!.Value.IsEquivalentTo(clauses[2].EscapeString!.Value, EquivalenceMode.Semantic));
+    }
+
     /// <summary>PostgreSQL would get U+FFFD for both.</summary>
     [Fact]
     public void Halves_of_surrogate_pairs_mean_the_same()
@@ -178,6 +202,17 @@ public class EquivalenceTests
         Assert.True(default(SyntaxToken).IsEquivalentTo(default, EquivalenceMode.Exact));
         Assert.False(default(SyntaxToken).IsEquivalentTo(tokens[0], EquivalenceMode.Semantic));
         Assert.False(tokens[0].IsEquivalentTo(default, EquivalenceMode.Semantic));
+
+        // What was skipped is not the same as what is in the tree.
+        SyntaxToken skipped = SyntaxTree.Parse("SELECT 1 )").Root.DescendantTrivia().Select(static trivia => trivia.GetStructure()).OfType<SkippedTokensTriviaSyntax>().Single().Tokens[0];
+        SyntaxToken inTree = SyntaxTree.Parse("SELECT (1)").GetTokens().ElementAt(3);
+        Assert.Equal((")", ")"), (skipped.ToFullString(), inTree.ToFullString()));
+        Assert.False(skipped.IsEquivalentTo(inTree, EquivalenceMode.Exact));
+        Assert.False(inTree.IsEquivalentTo(skipped, EquivalenceMode.Semantic));
+        SyntaxToken bracket = SyntaxTree.Parse("SELECT a[1").GetTokens(includeMissing: true).Single(static token => token.IsMissing);
+        SyntaxToken parenthesis = SyntaxTree.Parse("SELECT (1").GetTokens(includeMissing: true).Single(static token => token.IsMissing);
+        Assert.False(bracket.IsEquivalentTo(parenthesis, EquivalenceMode.Semantic));
+        Assert.False(bracket.IsEquivalentTo(parenthesis, EquivalenceMode.Exact));
 
         SyntaxToken missing = SyntaxTree.Parse("SELECT (1").GetTokens(includeMissing: true).Single(static token => token.IsMissing);
         Assert.True(missing.IsEquivalentTo(SyntaxTree.Parse("SELECT (2").GetTokens(includeMissing: true).Single(static token => token.IsMissing), EquivalenceMode.Exact));

@@ -189,12 +189,18 @@ public class NodeNavigationTests
         return !tree.HasErrors && statements.AsSpan().ToArray().Any(static raw => raw.HasErrors) ? "PostgreSQL accepts the text." : null;
     });
 
-    /// <summary>With <see cref="ErrorRecovery.StopAtFirstError"/> the last statement is the one with the error.</summary>
+    /// <summary>
+    /// With <see cref="ErrorRecovery.StopAtFirstError"/> the last statement is the one with the error, unless its first token is
+    /// the error: then the tree ends before it.
+    /// </summary>
     [Theory]
     [InlineData("SELECT 1; SELECT 2 3; SELECT 4", "SELECT 1;|SELECT 2!")]
     [InlineData("SELECT 1; SELECT 'a", "SELECT 1;|SELECT!")]
     [InlineData("SELECT 1; SELECT 2 /* a", "SELECT 1;|SELECT 2!")]
     [InlineData("SELECT 1; /* a", "SELECT 1;")]
+    [InlineData("SELECT 1; foo; SELECT 2", "SELECT 1;")]
+    [InlineData("SELECT 1; )", "SELECT 1;")]
+    [InlineData("foo", "")]
     [InlineData("SELECT 1; SELECT U&'\\zz'; SELECT 2", "SELECT 1;|SELECT!")]
     public void Also_if_the_parse_stops_there(string text, string expected)
     {
@@ -227,7 +233,7 @@ public class NodeNavigationTests
             Assert.Throws<ArgumentOutOfRangeException>("position", () => literal.FindToken(position));
         }
 
-        foreach (TextSpan span in new TextSpan[] { new(6, 1), new(7, 4), new(8, -1), new(11, 0), new(-1, 0) })
+        foreach (TextSpan span in new TextSpan[] { new(6, 1), new(7, 4), new(8, -1), new(11, 0), new(-1, 0), new(7, int.MaxValue), new(8, int.MaxValue), new(20, int.MaxValue), new(int.MaxValue, 1) })
         {
             Assert.Throws<ArgumentOutOfRangeException>("span", () => literal.FindNode(span));
         }
@@ -236,6 +242,49 @@ public class NodeNavigationTests
         Assert.Equal(literal, literal.FindNode(literal.FullSpan));
         Assert.IsType<ExpressionTargetSyntax>(literal.SyntaxTree.Root.FindNode(literal.FullSpan));
         Assert.Equal(literal, literal.SyntaxTree.Root.FindNode(literal.FullSpan, getInnermostNodeForTie: true));
+    }
+
+    /// <summary>A walk that does not go below its first node is over when it leaves that one.</summary>
+    [Fact]
+    public void A_traversal_can_stay_at_the_top()
+    {
+        SyntaxNode root = SyntaxTree.Parse("SELECT 1").Root;
+
+        Assert.Equal([TraversalStep.Enter, TraversalStep.Leave], root.Traverse(static _ => false).Select(static step => step.Step));
+    }
+
+    /// <summary>Asking a node of which nothing is in the text finds the innermost of these; from any other node none is found.</summary>
+    [Fact]
+    public void A_missing_node_is_only_found_from_a_missing_node()
+    {
+        SyntaxTree tree = SyntaxTree.Parse("SELECT ,1");
+        SyntaxNode missing = tree.Root.DescendantNodes().OfType<ExpressionTargetSyntax>().First();
+        Assert.True(missing.IsMissing);
+
+        Assert.Equal(missing, missing.FindNode(missing.FullSpan));
+        Assert.IsType<MissingExpressionSyntax>(missing.FindNode(missing.FullSpan, getInnermostNodeForTie: true));
+        Assert.False(tree.Root.FindNode(missing.FullSpan, getInnermostNodeForTie: true).IsMissing);
+    }
+
+    /// <summary>In other modes a node of which nothing is in the text can be all there is.</summary>
+    [Fact]
+    public void A_tree_without_tokens_can_be_asked_everything()
+    {
+        foreach (SqlParseMode mode in Enum.GetValues<SqlParseMode>())
+        {
+            foreach (string text in new[] { "", ")", ") (", " /* a */ " })
+            {
+                SyntaxTree tree = SyntaxTree.Parse(text, mode);
+                Assert.Null(TokenApiChecks.Check(tree));
+                SyntaxTrivia[] skipped = [.. tree.Root.DescendantTrivia().Where(static trivia => trivia.Kind == SyntaxKind.SkippedTokensTrivia)];
+                foreach (SyntaxNode node in tree.Root.DescendantNodesAndSelf())
+                {
+                    Assert.Equal(skipped.Any(trivia => node.FullSpan.Contains(trivia.Span)), node.ContainsSkippedText);
+                    Assert.True(node.IsEquivalentTo(node, EquivalenceMode.Exact));
+                    Assert.NotEqual(default, node.FindToken(node.FullSpan.End));
+                }
+            }
+        }
     }
 
     [Fact]

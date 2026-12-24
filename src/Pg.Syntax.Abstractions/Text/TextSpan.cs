@@ -24,7 +24,7 @@ public readonly record struct TextSpan(int Start, int Length)
     public bool Contains(int position) => position >= Start && position < End;
 
     /// <summary>Whether <paramref name="span"/> lies completely inside this span.</summary>
-    public bool Contains(TextSpan span) => span.Start >= Start && span.End <= End;
+    public bool Contains(TextSpan span) => span.Start >= Start && (long)span.Start + span.Length <= (long)Start + Length;
 
     /// <inheritdoc/>
     public override string ToString() => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[{Start}..{End})");

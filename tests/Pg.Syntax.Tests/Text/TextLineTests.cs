@@ -184,6 +184,10 @@ public class TextLineTests
         Assert.Equal(["\U0001F600b", "c"], window.Lines.Select(static line => line.ToString()));
         Assert.Equal(3, window.ToPostgresPosition(3));
         Assert.Same(window.Lines, window.Lines);
+        Assert.NotEqual(SourceText.From("abc").Lines[0], SourceText.From("xyz").Lines[0]);
+        Assert.Equal(window.Lines[1], window.Lines.Last());
+        Assert.False(new TextSpan(0, 10).Contains(new TextSpan(1, int.MaxValue)));
+        Assert.True(new TextSpan(0, 10).Contains(new TextSpan(10, 0)));
     }
 
     [Fact]
