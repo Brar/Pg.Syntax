@@ -622,8 +622,15 @@ internal sealed partial class Parser
         content = default;
         if (!EnterRecursion())
         {
-            content = MissingOperand();
-            return ParenKind.Expression;
+            if (mode == ParenMode.Primary)
+            {
+                content = MissingOperand();
+                return ParenKind.Expression;
+            }
+
+            int missing = Missing(SyntaxKind.OpenParenToken);
+            _parenList = new ParenList(missing, new Separated<ExpressionSyntax>([MissingExpression()], []), Missing(SyntaxKind.CloseParenToken));
+            return ParenKind.List;
         }
 
         int m = LrMark();

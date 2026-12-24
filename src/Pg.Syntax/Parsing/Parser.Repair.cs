@@ -91,6 +91,7 @@ internal sealed partial class Parser
     private SyntaxKind[] _insert = [];                          // these
     private int _inserted;                                      // how many of them have been shifted
     private bool _trial;                                        // an attempt is running: it reports nothing
+    private bool _hasDeepAttempt;                               // one ended for want of stack: where, is not the same each time
     private int _failedChecks;                                  // how many errors of actions it has met
     private long _attemptsRead;                                 // the tokens read by the attempts at the current statement
     private long _allAttemptsRead;                              // and at all statements
@@ -647,7 +648,7 @@ internal sealed partial class Parser
             Attempt attempt = Try(mark, mark.Token, _statementEnd);      // notes the names again
             if (!_stackLow && !IsEndOfStatement(attempt.Error))
             {
-                Debug.Assert(attempt.Error == reached || reached >= error + AttemptWindow, "The same corrections lead to the same error.");
+                Debug.Assert(attempt.Error == reached || reached >= error + AttemptWindow || _hasDeepAttempt, "The same corrections lead to the same error.");
                 foreach (Candidate second in CollectCandidates(mark, attempt.Error, FloorBehind(first)))
                 {
                     int both = cost + second.Cost + PairCost;

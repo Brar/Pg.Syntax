@@ -771,8 +771,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
       types, that is for the grammar of M2 and M3, and for the PL/pgSQL modes of M8. A statement of any other kind has only
       its tokens. The parse goes on after errors. No milestone is done by this.
       - The rest of the API came on 2026-12-24, apart from what `docs/design/syntax-tree.md` §8 names as left out.
-      - Missing for M2: most of the C# stack safety
-        beyond the second run on a large stack (§5.1 there), the comparison of two types over nodes, the allocation-budget
+      - The C# stack safety came the same day (§5.1 there).
+      - Missing for M2: the comparison of two types over nodes, the toy-language kernel check, the allocation-budget
         tests, and the API review.
       - Findings: `docs/design/syntax-tree.md`, "M2 tree findings". Choices: `docs/planning/decisions.md`, "the tree, first
         part" and "recovery".

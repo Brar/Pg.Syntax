@@ -71,4 +71,19 @@ public sealed record ParseOptions
     /// the faulty statements behind that.
     /// </remarks>
     public int MaxDiagnostics { get; init; } = 1000;
+
+    /// <summary>
+    /// The size in bytes of the stack on which a text is parsed that is nested too deeply for the caller's stack. The parser
+    /// starts a thread for that and waits for it, and a <see cref="SqlSyntaxWalker"/> does the same with the tree. 0 or less: no
+    /// thread is ever started.
+    /// </summary>
+    /// <remarks>
+    /// The default, 256 MB and 64 MB in a process of 32 bits, holds every statement that PostgreSQL's own limit allows. It is
+    /// address space, not memory. If the stack does not suffice, or if there are no threads, as in a browser, the statement ends
+    /// where it is too deep, with the error <c>StatementTooDeep</c>, and the parse goes on behind it.
+    /// </remarks>
+    public int LargeStackSize { get; init; } = Infrastructure.LargeStack.DefaultBytes;
+
+    /// <summary>For the tests: the nesting of the parser's procedures at which a statement is too deep, whatever stack there is.</summary>
+    internal int MaxDepth { get; init; } = Infrastructure.LargeStack.DefaultMaxDepth;
 }

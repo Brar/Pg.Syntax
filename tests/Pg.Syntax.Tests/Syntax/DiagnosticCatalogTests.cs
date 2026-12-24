@@ -40,7 +40,8 @@ public partial class DiagnosticCatalogTests
             Assert.NotEqual("", descriptor.MessageFormat);
             Assert.DoesNotContain("  ", descriptor.MessageFormat, StringComparison.Ordinal);
             Assert.Equal(descriptor.IsPostgresCompatible, descriptor.SqlState is { Length: 5 });
-            Assert.True(descriptor.IsPostgresCompatible || descriptor is { Severity: DiagnosticSeverity.Warning, Hint: null, Detail: null, NamesPlace: false });
+            Assert.True(descriptor.IsPostgresCompatible || descriptor is { Hint: null, Detail: null, NamesPlace: false });
+            Assert.True(descriptor.IsPostgresCompatible || descriptor.Severity == (descriptor.Id is "StatementTooDeep" or "InternalError" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning));
         });
         Assert.Null(DiagnosticCatalog.Find("syntaxerror"));
         Assert.Null(DiagnosticCatalog.Find(""));
@@ -85,7 +86,7 @@ public partial class DiagnosticCatalogTests
 
         Assert.True(wrong.IsEmpty, string.Join('\n', wrong.Distinct().Take(10)));
         Assert.Equal(
-            ["LiteralTooLarge", "LoneSurrogate", "MemoryExhausted", "NotDecided", "NotImplemented", "TextAfterNul"],
+            ["InternalError", "LiteralTooLarge", "LoneSurrogate", "MemoryExhausted", "NotDecided", "NotImplemented", "StatementTooDeep", "TextAfterNul"],
             DiagnosticCatalog.All.Select(static descriptor => descriptor.Id).Where(id => !seen.ContainsKey(id)).Order(StringComparer.Ordinal));
     }
 

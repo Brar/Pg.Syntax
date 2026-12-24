@@ -29,6 +29,12 @@ public static class DiagnosticCatalog
     internal static readonly DiagnosticDescriptor NotDecided = DiagnosticDescriptor.OfLibrary(
         "NotDecided", "PostgreSQL may reject this: this library does not implement {0}");
 
+    internal static readonly DiagnosticDescriptor StatementTooDeep = DiagnosticDescriptor.OfLibrary(
+        "StatementTooDeep", "the statement is only parsed up to here: its nesting is too deep for the stack that there is", DiagnosticSeverity.Error);
+
+    internal static readonly DiagnosticDescriptor InternalError = DiagnosticDescriptor.OfLibrary(
+        "InternalError", "the text could not be parsed because of an error in this library", DiagnosticSeverity.Error);
+
     static DiagnosticCatalog()
     {
         All =
@@ -40,6 +46,8 @@ public static class DiagnosticCatalog
             TooManyErrors,
             NotImplemented,
             NotDecided,
+            StatementTooDeep,
+            InternalError,
         ];
         s_byId = All.ToFrozenDictionary(static descriptor => descriptor.Id, StringComparer.Ordinal);
     }

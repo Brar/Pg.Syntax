@@ -62,10 +62,15 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// </summary>
     public override ImmutableArray<Diagnostic> Diagnostics => _diagnostics;
 
-    /// <summary>The error PostgreSQL reports; null if it accepts the text.</summary>
+    /// <summary>
+    /// The error PostgreSQL reports; null if it accepts the text. If there is none, but this library could not parse all of the
+    /// text, that is said here: <c>StatementTooDeep</c>, if a statement is nested too deeply for the stack that there is
+    /// (<see cref="ParseOptions.LargeStackSize"/>), and <c>InternalError</c> after a mistake of the library or without memory.
+    /// <see cref="Diagnostic.IsPostgresCompatible"/> is false for these two.
+    /// </summary>
     public Diagnostic? FirstError { get; private set; }
 
-    /// <summary>Whether PostgreSQL rejects the text.</summary>
+    /// <summary>Whether PostgreSQL rejects the text, or this library could not parse all of it (<see cref="FirstError"/>).</summary>
     public bool HasErrors => FirstError is not null;
 
     /// <summary>Parses SQL statements.</summary>
@@ -115,8 +120,21 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((byte)mode, (byte)SqlParseMode.PlpgsqlAssignment3, nameof(mode));
         options ??= ParseOptions.Default;
-        return Parser.ParseTree(LexedText.Lex(text, span, options.BackslashQuote, cancellationToken: cancellationToken), mode, options, cancellationToken);
+        _ = text.AsSpan(span);      // throws if the text does not have it
+        try
+        {
+            return Parser.ParseTree(LexedText.Lex(text, span, options.BackslashQuote, cancellationToken: cancellationToken), mode, options, cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && !ThrowsOnInternalError)
+        {
+            // Whatever the text is, no other exception escapes (syntax-tree.md §5.3): this is a mistake of the library, or there is
+            // no memory left. The caller gets a tree with the whole text and an error that says so.
+            return Parser.MakeUnparsedTree(LexedText.LexOrTakeWhole(text, span, options.BackslashQuote, cancellationToken), mode, options, e);
+        }
     }
+
+    /// <summary>For the tests: there a mistake of the parser is an exception, not a diagnostic.</summary>
+    internal static bool ThrowsOnInternalError { get; set; }
 
     /// <summary>
     /// The token whose full span contains the position; the end-of-file token at the end of <see cref="Span"/>. A position in

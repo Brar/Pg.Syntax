@@ -65,6 +65,23 @@ internal sealed partial class Parser
         }
 
         FinishTokens();
+        return MakeRoot(content);
+    }
+
+    /// <summary>
+    /// A tree without any content, for a text that cannot be parsed at all: without stack, or after a mistake of this library.
+    /// </summary>
+    private RootSyntax SkipEverything()
+    {
+        EndTooDeep();
+        SyntaxNode? content = _mode == SqlParseMode.Default ? null : ParseContent();
+        FinishTokens();
+        return _mode == SqlParseMode.Default ? new StatementListSyntax(_tree, [], TokenHandle.FromRaw(_end)) : MakeRoot(content);
+    }
+
+    /// <summary>The root of a text in another mode than the default one.</summary>
+    private RootSyntax MakeRoot(SyntaxNode? content)
+    {
         int end = TokenHandle.FromRaw(_end);
         return content switch
         {

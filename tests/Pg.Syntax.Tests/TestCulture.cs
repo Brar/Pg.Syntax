@@ -25,3 +25,13 @@ internal static class TestCulture
         }
     }
 }
+
+/// <summary>
+/// In the tests a mistake of the parser is an exception. <see cref="SyntaxTree"/> would otherwise return a tree that says so,
+/// and a test that only looks at something else would pass.
+/// </summary>
+internal static class TestStrictness
+{
+    [ModuleInitializer]
+    internal static void Apply() => SyntaxTree.ThrowsOnInternalError = true;
+}

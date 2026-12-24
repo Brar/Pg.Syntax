@@ -690,8 +690,28 @@ What stays open, for its milestone:
   `NameCategory` (where `public` is an error, as in CREATE ROLE).
 - **M10a**: function bodies in pg_dump output, and whether the layer for extra advice comes with the plugin system.
 - **M10b**: other procedural languages, and the conformance kit.
-- **With the stack safety of M2**: what a walker does where no thread can be started (syntax-tree.md §5.1). It is Claude's choice until
-  the API review.
+- **At the API review**: what a walker does where no thread can be started (`VisitTooDeep`, syntax-tree.md §5.4).
+
+### 2026-12-24: the stack safety
+
+The user said "Continue" to the stack safety of the plan ("C# stack safety") and of syntax-tree.md §5.1. What it does is there. Choices,
+all of them Claude's (P):
+
+- **`StatementTooDeep` and `InternalError` are errors, not warnings**, though PostgreSQL has neither. With a warning `HasErrors` would be
+  false for a tree that is not complete, and a program that asks only that would work with half a statement. `FirstError` is
+  PostgreSQL's if there is one, or else one of these two.
+- **Behind a statement that is too deep the parse goes on.** The design ended the tree there.
+- **`InternalError` has no SQLSTATE.** The design had `XX000`, which is PostgreSQL's code for an error in PostgreSQL. The whole text is
+  skipped then. The design had one `BadStatementSyntax`, which other modes than the default one do not know.
+- **A text starts on the large stack only if it is also long** (16K tokens). The plan says: with more than 200 nested brackets. Measured,
+  a normal stack holds 350 to 3,500 levels, and the thread costs more than parsing a short text twice.
+- **A run of prefix operators does not count for that**, though the plan names it. Such a text is parsed twice if the stack is too small.
+  The filter would have to look at every sign for it.
+- **A walker takes no permit.** The design had one executor for all, whose permits a walker's methods would hold while they run code of the
+  user, which can wait for others that need one.
+- **`LargeStackSize = 0` forbids threads.** The design's sketch had that ("0 = no fallback"). It is also how the tests get at the case.
+- **`VisitTooDeep`**, a method that a walker calls in place of a visit where there is no thread. For the API review.
+- **In a browser the depth is limited to 400**, and no thread is tried. Nobody has run the library there.
 
 ### Open after the spike
 

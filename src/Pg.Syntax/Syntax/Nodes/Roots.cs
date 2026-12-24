@@ -33,7 +33,8 @@ public sealed partial class RawStatementSyntax : SyntaxNode
     /// <summary>
     /// Whether the statement has an error of the lexer or of the parser, wherever that points. PostgreSQL parses a text as a
     /// whole and rejects all of it if one statement has an error. This also holds for errors that are not listed because there
-    /// are too many (<see cref="ParseOptions.MaxDiagnostics"/>).
+    /// are too many (<see cref="ParseOptions.MaxDiagnostics"/>), and for a statement that is nested too deeply for this library
+    /// (<see cref="ParseOptions.LargeStackSize"/>): PostgreSQL may accept that one, but here it is not complete.
     /// </summary>
     /// <remarks>
     /// This is about the <see cref="SyntaxNode.Span"/> of the statement: what was skipped before it can belong to the statement

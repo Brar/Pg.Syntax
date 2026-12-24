@@ -1083,60 +1083,51 @@ What is left is rare, or the text does not say it: in `WHERE b = 'x⏎GROUP BY a
 
 ### 5.1 Recursion guard and large-stack fallback
 
+(As built on 2026-12-24. Choices are P; they and what differs from the first design are in `docs/planning/decisions.md`, "the stack safety".)
+
 ```csharp
-bool EnterRecursion()
+private bool EnterRecursion()
 {
-    if (++_depth <= 4 || RuntimeHelpers.TryEnsureSufficientExecutionStack()) return true;
-    _depth--;
-    if (!_stopped) { _stackLow = true; Stop(); }     // virtual EOF (§5.2)
-    return false;
+    if (++_depth > _uncheckedDepth && (_depth > _maxDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()))
+    {
+        _depth--;
+        if (_isLastRun) EndTooDeep();                               // StatementTooDeep, and the parse goes on behind the statement
+        else if (!_stopped) { _stackLow = true; Stop(); }           // virtual EOF (§5.2); the parse is done again
+        return false;
+    }
+
+    return true;
 }
-void LeaveRecursion() => _depth--;
 ```
 
-`EnterRecursion` is called only at grammar-cycle entry points: a_expr/b_expr/c_expr levels, select_with_parens, stmt in routine bodies, table_ref, json/xml constructs, and so on. **A test computes the call graph of the parser's source and asserts that every recursive SCC calls it** (`ParserRecursionTests`). The cross-check with GrammarTools' list of cycles is not built.
+`EnterRecursion` is called only at grammar-cycle entry points: a_expr/b_expr/c_expr levels, select_with_parens, stmt in routine bodies, table_ref, json/xml constructs, and so on (16 procedures). Two tests hold that every circle of calls passes through one: `ParserRecursionTests` reads the parser's source, and `LibraryRecursionTests` the compiled methods of both assemblies, with overrides, delegates and generated code. The cross-check with GrammarTools' list of cycles is not built.
 
-When the stack runs low, nothing is thrown:
-- `EnterRecursion` returns false, and every token is the end of the input from then on.
-- The caller returns a missing node, so the parse unwinds without exceptions.
-- The driver (`Run`) discards the result and **re-runs the parse once on a dedicated thread** with `new Thread(start, maxStackSize)` (`IsBackground = true`; `LargeStack.Run`) (plan: C# stack safety).
-- **The retry starts from a pristine token table**: the `Skipped` and `AsName` bits are cleared, and a new parser with a new tree has no missing tokens and no diagnostics. The second parse of a statement takes back the same things for that statement (§3.5).
+**When the stack runs low**, nothing is thrown:
+- `EnterRecursion` returns false, and every token is the end of the input from then on. The caller returns a missing node, so the parse unwinds without exceptions.
+- The driver (`Run`) discards the result and **runs the parse once more on a thread with a large stack** (`LargeStack.TryRunParse`). It starts from the tokens as the lexer made them: the marks of the first run are cleared, and a new parser with a new tree has no missing tokens and no diagnostics.
+- That is the last run. Where its stack is not enough either, or where no thread can be started and the parse runs on the caller's stack, **the statement ends there with `StatementTooDeep`**. It is treated like one that exhausts bison's stack: its rest is skipped, and the next statement is parsed.
+- `StatementTooDeep` is an error of this library (`IsPostgresCompatible` is false), so `HasErrors` is true: the tree is not complete, though PostgreSQL may accept the text. If PostgreSQL's own error is in the text, that is the `FirstError`.
+- If the caller has no stack left to begin with, and there is no thread, the whole text is skipped.
 
-**Not built yet**, of what follows down to the platform matrix:
-- `LargeStackSize`, the smaller stack of 32-bit processes and the test of the bound. The large stack always has 256 MB.
-- The hard depth cap and the preselection.
-- `StatementTooDeep`. If the large stack is too small as well, the tree ends there with the warning `NotImplemented`. If no thread can be started, the exception escapes.
-- Most of the worker contract. The worker's exceptions are rethrown on the caller, but `Parse` has no top-level guard (§5.3), and there is no semaphore. (A cancellation comes through.)
+**The size** (`ParseOptions.LargeStackSize`): 256 MB, and 64 MB in a process of 32 bits. 0 or less means that no thread is ever started. It is address space; memory is only used for what the parse needs.
+- **The bound is measured and tested**: `StackSafetyTests` parses the 1,189 sentences of the depth suite, each recursive rule of gram.y nested as deeply as bison's limit allows, and one level deeper, on a quarter of the large stack. The most is needed by `JSON_ARRAY(JSON_ARRAY(…` with 5,000 levels: 19 MB in a release build (also in code that .NET has not optimized yet), 33 MB in a debug build. A guarded level takes up to 5 KB, in a debug build up to 9 KB. (The first design had estimated 1 KB for each of five frames per symbol.)
+- **There are never more than 9,997 guarded levels**, because each has at least one symbol on bison's stack. So the hard cap (`_maxDepth`) is bison's limit plus 64, which no text reaches. It is for a runtime that does not know how much stack is left. In a browser it is 400.
+- The proof covers all recursion because nothing else recurses: `PgLocation` and every walk inside the parser are loops (§3.8), and no decision looks into bracket groups (single-pass `ParseParen`, §3.4).
 
-The design:
-- **Stack size**:
-  - The default is 256 MB on 64-bit and 64 MB on 32-bit (`ParseOptions.LargeStackSize`).
-  - A test checks the bound `YYMAXDEPTH × F_max (RD frames per LR symbol, ≈ 5) × frame size (≤ 1 KB in Debug)` ≈ 50 MB with ≥ 4× margin. Exceeding the LR limit is a PG error that stops descent, so this bound is a proof, not a hope.
-  - The proof covers all recursion because nothing else recurses: `PgLocation` and every CST walk inside the parser are loops (§3.8), and no decision looks into bracket groups (single-pass `ParseParen`, §3.4).
-- **Hard depth cap** (plan): `_maxDepth` is `F_max · YYMAXDEPTH` (+64) where a large stack is available, which correct LR accounting never reaches, and a platform default where none is. Passing it ends in `StatementTooDeep`, so a runtime whose `TryEnsureSufficientExecutionStack` does not report reliably still cannot overflow.
-- **Stack probe at Parse entry** (plan): `Parse` checks `TryEnsureSufficientExecutionStack()` before parsing, and starts on the large-stack thread when it fails. The first four cycle entries are not checked: they fit in what the probe guarantees (`Little_stack_is_enough` parses nested texts on a stack that is nearly used up; the first version had 20, and 19 nested calls overflowed it).
-- **Preselection**: if the bracket depth or the longest run of prefix operators or `NOT` that the filter pass records exceeds 200, the parse starts directly on the large-stack thread.
-- If a thread cannot be created (WASM, sandbox), the parser returns a complete tree with `StatementTooDeep` (library-only) instead of throwing.
+**The stack probe**: `Run` asks `TryEnsureSufficientExecutionStack()` before the first token and goes to the large stack at once if the answer is no. The first four guarded levels are not checked: they fit in what the probe guarantees (`Little_stack_is_enough` parses nested texts on a stack that is nearly used up; the first version had 20, and 19 nested calls overflowed it).
 
-**Worker contract** (R; plan: C# stack safety):
-- The worker catches everything and captures it with `ExceptionDispatchInfo`; the caller joins and rethrows it into `Parse`'s top-level guard (§5.3). `OperationCanceledException` escapes from there, the only exception that may (U); anything else becomes the internal-error diagnostic, or propagates in tests that set `ThrowOnInternalError`.
-- A failed thread start (`OutOfMemoryException`, `ThreadStartException` or `PlatformNotSupportedException` while reserving the stack or creating the thread) means "no large stack": `StatementTooDeep`.
-- A single retry: insufficient stack or the hard cap on the large thread also gives `StatementTooDeep`, never a second retry.
-- The large-stack executor is shared by the parser retry, the walker hop (§5.4) and the PL host, and it is re-entrant (plan: Pluggable procedural languages). A semaphore (`Environment.ProcessorCount` permits) limits concurrent large-stack work. Its wait is cancellable, its permit is released in `finally`, and a thread that already holds a permit (a nested hop, or `Parse` called from a walker hop) runs without waiting, so it never waits for a slot while holding one.
-- A parser instance that saw an exception is never returned to the `[ThreadStatic]` cache, if there is one (§3.1).
+**Preselection**: a text with more than 200 nested brackets and more than 16K tokens starts on the large stack. A thread costs about 0.2 ms. A normal stack (1.5 MB) holds 350 to 3,500 levels, and 200 parentheses parse in 0.06 ms, so for a short text it is cheaper to try. Only for a long one is it a pity to do it twice. (The plan has the first condition alone, and counts prefix operators too. A run of those, like `NOT NOT NOT`, costs a second parse.)
 
-**Platform matrix** (expected behaviour; the plan's CI runs the depth suite on Windows and Linux x64, win-x86 and linux-arm64):
+**The threads** (`LargeStack`):
+- The worker catches everything (`ExceptionDispatchInfo`), and the caller gets it: a cancellation, or what the guard of `Parse` makes a diagnostic of (§5.3).
+- If the thread cannot be started (`OutOfMemoryException`, `ThreadStartException`, `PlatformNotSupportedException`), or in a browser, that means "no large stack". With 32 bits this really happens: a stack of 1 GB cannot be reserved.
+- **A semaphore limits how many parses have a large stack at the same time**: one per processor, at most four with 32 bits. Waiting for a permit can be cancelled. A parse in a parse (the comparison of readings, §4.9) does not wait, because its thread or the one that waits for it holds a permit.
+- **A walker takes no permit** (§5.4). Its methods are code of the user, which can wait for other threads that parse; with permits that could wait forever. So only work that never calls such code holds one, and whoever waits gets a turn.
+- An interrupt of the caller (`Thread.Interrupt`) does not end the waiting, because the worker writes to tokens that belong to the caller. It takes effect at the caller's next wait.
 
-| Platform | `TryEnsureSufficientExecutionStack` | `Thread(maxStackSize)` | Degrade path | CI (plan) |
-|---|---|---|---|---|
-| win-x64, linux-x64 | reliable | 256 MB | — | every push |
-| win-x86 (32-bit) | reliable | 64 MB; the reservation can fail | failed start → `StatementTooDeep` | depth suite, every push |
-| linux-arm64 | reliable | 256 MB | — | depth suite, every push |
-| osx-arm64 | expected reliable | 256 MB | — | not in the plan's CI |
-| NativeAOT (any of the above) | expected reliable | as above | as above | the M0 smoke test and the benchmarks run under NativeAOT |
-| browser-wasm (no threads) | may not report reliably | thread start fails | hard depth cap (platform default) and failed start → `StatementTooDeep` | not in the plan's CI |
+**Tested without a real shortage**: an internal option limits the depth in place of the stack. In every test run the whole corpus is parsed with limits from 0 to 7. All 16 guarded procedures get the answer no somewhere, and the tree is whole each time. (That found one that left a missing token behind: `IN (…)` and `= ANY (…)`. It had not mattered as long as such a tree was always thrown away.)
 
-Walker hops (§5.4) need a thread too. Where none can be started they must still not throw, because tree navigation never throws (U, §5.3); how they degrade is settled at the M2 API review.
+**Platforms**: CI runs the tests on Windows and Linux x64, on Linux arm64, and those of the stack in a process of 32 bits on Windows. On osx-arm64 and in a browser nothing has been tried. NativeAOT is only covered by the M0 smoke test.
 
 How this differs from Roslyn, which throws and degrades the whole file: we must accept everything PG accepts, so we retry rather than degrade. Exceptions are not used for control flow.
 
@@ -1154,12 +1145,12 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 ### 5.3 No exceptions, linear time, bounded memory
 
 - The parser never throws on content.
-- `Parse`'s top-level guard catches every exception except `OperationCanceledException`, including those rethrown from the large-stack worker (§5.1). In Release it converts an unexpected internal exception into a degraded tree (all tokens in one `BadStatementSyntax`) plus `XX000 internal parser error`. Tests run with `ThrowOnInternalError = true`. The guard is not built yet: an exception of the parser, which would be a bug, reaches the caller.
+- `Parse` catches every exception except `OperationCanceledException`, including those from the large-stack worker (§5.1). Any other would be a mistake of the parser, or there is no memory left. The caller gets a tree in which the whole text is skipped, with the error `InternalError` over all of it and the exception's type and message as its detail (`Parser.MakeUnparsedTree`; if the lexer fails once more, the text is one token). It has no SQLSTATE and `IsPostgresCompatible` is false, because PostgreSQL says nothing of the kind. (The design had `XX000` and one `BadStatementSyntax`.) In the tests such an exception is not caught (`SyntaxTree.ThrowsOnInternalError`).
 - **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K characters in the lexer, every 16K tokens that the parser shifts or that recovery looks at, and before each comparison of readings (§4.9) and each rendered message. A single literal or comment is not interrupted: that is about 5 ms for each megabyte of it. Between the two, the token array is copied in pieces of 4 MB, and the filter and the merging of the errors look every 64K and 16K items.
   - Measured on 2026-12-24 (release build), by recording the time of each check. In texts of 6 to 10 MB the checks are less than 1 ms apart nearly everywhere. The longest time without one is **a pause of the garbage collector**: 137 ms in the median for 8 MB of ordinary SQL, 1.5 ms for 0.1 MB, and more on a busy machine (once 1 s). No check can help there, because the whole process stands still; fewer objects would.
   - Artificial texts have a few longer steps of the parser: 84 ms at the end of a name with three million parts, 93 ms in a sum of 1.2 million terms, 50 ms before the first look at ten million signs in a row, and with a million broken `U&` literals 43 ms in the filter and 60 to 90 ms at the beginning of the parser. The other steps between the lexer and the parser took 35 to 100 ms before they had checks, and take 1 to 13 ms now.
   - An earlier version of this paragraph blamed the copying for all long delays. That was a guess from the outside, and wrong for ordinary SQL.
-  - A review found junk that was passed over without any check. Now `CancellationTests` cancels the lexer and the parser separately. When nine of the checks were taken out one by one, it noticed six; the other three (the names of a FROM item, the notices, the comparison of readings) take too little of the time for it. The wait for a large-stack permit comes with the stack safety of §5.1.
+  - A review found junk that was passed over without any check. Now `CancellationTests` cancels the lexer and the parser separately. When nine of the checks were taken out one by one, it noticed six; the other three (the names of a FROM item, the notices, the comparison of readings) take too little of the time for it. Waiting for a large-stack permit can be cancelled too (§5.1).
 - **API misuse and out-of-memory** (decided by the user, U, 2026-11-05): the rule covers all SQL text and all tree navigation. API misuse (a null text, a span outside the text, a dotted-name count outside 1..3) throws the standard `ArgumentNullException`/`ArgumentOutOfRangeException` before doing any work. `OutOfMemoryException` inside `Parse` is caught by the top-level guard and becomes the internal-error diagnostic; elsewhere it may escape.
 - **Linear time**:
   - single-pass lexer;
@@ -1173,10 +1164,10 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 ### 5.4 Deep trees after parsing
 
-- **No library algorithm recurses over the tree** (P/R; plan): `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation (`Ancestors`, `FindToken`, `FindNode`, `GetNextToken`/`GetPreviousToken`), `Descendant*`, `Traverse`, `PgLocation` (§3.8) and the validator use loops or explicit stacks, because left-associative chains can be 1M levels deep. `ToString` is a substring. A test shall enforce this in parser and check code (§1.11).
+- **No library algorithm recurses over the tree** (P/R; plan): `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation (`Ancestors`, `FindToken`, `FindNode`, `GetNextToken`/`GetPreviousToken`), `Descendant*`, `Traverse`, `PgLocation` (§3.8) and the validator use loops or explicit stacks, because left-associative chains can be 1M levels deep. `ToString` is a substring. `LibraryRecursionTests` holds this for all of the library (§5.1).
 - Public recursive walkers guard their depth and continue on a large stack. `SqlSyntaxWalker` (hand-written, recursive by design) asks before every node, as `System.Linq.Expressions` does:
-  - when `TryEnsureSufficientExecutionStack()` fails, it continues the current subtree on a large-stack thread (`LargeStack.Run`; the shared executor of §5.1 is not built yet);
-  - nested hops are bounded and never wait for a permit while holding one (comes with that executor);
+  - when `TryEnsureSufficientExecutionStack()` fails, it continues the current subtree on a large-stack thread, whose size is the tree's `LargeStackSize`. In a very deep tree that thread can start another one. No permit is needed for that (§5.1);
+  - where no thread can be started, or if its stack is too small to begin, it calls `VisitTooDeep(node)` in place of the visit. That does nothing unless it is overridden, so the node and all below it are left out. A tree walk must not throw (U, §5.3), and there is no way to go on without stack (P, until the API review);
   - exceptions thrown by visitor callbacks on the hop thread are captured with `ExceptionDispatchInfo` and rethrown on the walker's caller, so they never terminate the process;
   - visitor callbacks may therefore run on another thread, which is documented; the iterative `Traverse()` is the alternative for thread-affine code.
 
@@ -1443,7 +1434,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 
 **Not possible yet** (2026-12-24), because the vectors need something that is not built:
 - Nodes of a later milestone: TV-041, TV-042 and TV-064 (CREATE FUNCTION and CREATE TABLE are `UnmodeledStatementSyntax` nodes), and the second error of TV-059 and TV-060 (behind the first error of such a statement nothing more is reported).
-- §5.1 and §5.3: the preselection and the semaphore in TV-070 (a parse on the large stack can be cancelled: `CancellationTests`), the operation counters in TV-039 and TV-068. In TV-055, the budgets for lookahead and recursion depth (§1.1).
+- §5.3: the operation counters in TV-039 and TV-068. In TV-055, the budgets for lookahead and recursion depth (§1.1).
 - `SqlScript` in TV-065 (M9).
 
 - **TV-001** · input `"\"/* a /* b */ c */SELECT--x\\r\\n  1 ;\\n\" (Default mode)"`  
@@ -1631,7 +1622,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - **TV-069** · input `"default(SyntaxToken), and new SyntaxNodeOrToken(default(SyntaxToken))"` · *review TR-D21*  
   expected: `No member of default(SyntaxToken) throws: Kind None, IsMissing false, Text "", an empty Span at 0, Parent and SyntaxTree null, empty trivia lists. It is not raw token 0. new SyntaxNodeOrToken(default(SyntaxToken)) equals default(SyntaxNodeOrToken) (HasValue false).`
 - **TV-070** · input `"\"SELECT \" + 300 × '(' + \"1\" + 300 × ')' with a CancellationToken cancelled during the parse"` · *review TR-D3*  
-  expected: `The bracket depth (> 200) preselects the large-stack thread. OperationCanceledException is captured on the worker and rethrown on the caller, and the process keeps running. The semaphore permit is released, the parser instance is not returned to the [ThreadStatic] cache, and the next Parse on the same thread succeeds.`
+  expected: `The parse runs on the large-stack thread. (For a text this short only if the caller's stack is too small: §5.1, Preselection.) OperationCanceledException is captured on the worker and rethrown on the caller, and the process keeps running. The semaphore permit is released, the parser instance is not returned to the [ThreadStatic] cache, and the next Parse on the same thread succeeds.`
 - **TV-071** · input `"\"SELECT ((1))\" parsed from caller code that has nearly exhausted its stack"` · *review TR-D16*  
   expected: `No stack overflow. The stack probe at Parse entry fails, so the parse runs on the large-stack thread, and the tree equals a normal parse. On a platform without threads the result is instead a complete tree with StatementTooDeep.`
 - **TV-072** · input `"\"SELECT \" + 10^7 × '(' + \"1\" + 10^7 × ')'"` · *review TR-D7*  
@@ -2314,7 +2305,6 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 
 What §1.4 to §1.8, §2.3 and §8 declare and the code does not have:
 
-- `ParseOptions.LargeStackSize` (§8): it comes with the stack safety of §5.1.
 
 Everything else was built on 2026-12-24, in four parts. What was left out on purpose is in §8 and §1.4.
 

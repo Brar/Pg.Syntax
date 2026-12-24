@@ -86,7 +86,15 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       (`Parse(SourceText, TextSpan)`: **all offsets are those of the whole text, so nothing may assume that a text begins at 0**;
       `SegmentTests` compares with copies), cancellation, lines and positions; token values, structured trivia, missing tokens in
       navigation, `NeedsQuotes`; equivalence, traversal, `FindNode`, `HasErrors` per statement; the catalog of diagnostics.
-    - **Missing for M2**: most of the stack safety of §5.1 there, with `ParseOptions.LargeStackSize`; `CompareTypes` over nodes (until
+    - **The stack safety was built on 2026-12-24** (syntax-tree.md §5.1; choices, all P: decisions.md, "the stack safety").
+      `Infrastructure/LargeStack.cs` starts the threads. A statement that is too deep for the last stack ends with the error
+      `StatementTooDeep`, and an exception of the parser becomes the error `InternalError` (not in the tests:
+      `SyntaxTree.ThrowsOnInternalError`). **So every exit of a procedure where `EnterRecursion` says no must leave a whole tree
+      behind**: `StackSafetyTests.A_statement_can_be_too_deep_in_every_procedure` forces them all with `ParseOptions.MaxDepth`.
+      `LibraryRecursionTests` reads the compiled assemblies: no circle of calls without a question for stack, and no two types that
+      need each other while they are initialized. For 32 bits: `dotnet publish tests/Pg.Syntax.Tests -c Release -r win-x86
+      --self-contained -o artifacts/x86`, then run the exe with `-class "*StackSafetyTests"`.
+    - **Missing for M2**: `CompareTypes` over nodes (until
       then a random campaign of a million scripts reports two or three with `VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1)`,
       because the tests know no text that is neither accepted nor rejected); the
       toy-language check of the kernel (plan, "Pluggable procedural languages") and the API review with the user.

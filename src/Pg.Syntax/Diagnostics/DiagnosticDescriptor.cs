@@ -19,8 +19,9 @@ public sealed class DiagnosticDescriptor
 
     // Here and not in the catalog, which is made of what these make: each would wait for the other to be initialized.
 
-    /// <summary>A warning that PostgreSQL does not have.</summary>
-    internal static DiagnosticDescriptor OfLibrary(string id, string messageFormat) => new(id, DiagnosticSeverity.Warning, null, messageFormat);
+    /// <summary>A message that PostgreSQL does not have.</summary>
+    internal static DiagnosticDescriptor OfLibrary(string id, string messageFormat, DiagnosticSeverity severity = DiagnosticSeverity.Warning) =>
+        new(id, severity, null, messageFormat);
 
     /// <summary>The descriptors of an enumeration of codes, by their number. Its first code stands for none.</summary>
     internal static DiagnosticDescriptor[] ForCodes<TCode>(Func<TCode, string, DiagnosticDescriptor> describe)
@@ -32,7 +33,7 @@ public sealed class DiagnosticDescriptor
     /// <summary>How severe it is.</summary>
     public DiagnosticSeverity Severity { get; }
 
-    /// <summary>PostgreSQL's error code; null for a warning of this library.</summary>
+    /// <summary>PostgreSQL's error code; null for a message of this library.</summary>
     public string? SqlState { get; }
 
     /// <summary>

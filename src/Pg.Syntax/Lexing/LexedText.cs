@@ -93,6 +93,32 @@ internal sealed class LexedText
         SourceText text, TextSpan span, BackslashQuoteMode backslashQuote, QuoteRepair[]? repairs = null, CancellationToken cancellationToken = default) =>
         Lex(text, span, default(SqlKeywords), backslashQuote, true, Lexer<SqlKeywords>.LiteralByteLimit, repairs, cancellationToken);
 
+    /// <summary>The same after the parser or the lexer has failed. If the lexer fails again, the whole text is one token.</summary>
+    public static LexedText LexOrTakeWhole(SourceText text, TextSpan span, BackslashQuoteMode backslashQuote, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Lex(text, span, backslashQuote, cancellationToken: cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return TakeWhole(text, span);
+        }
+    }
+
+    /// <summary>A text without the lexer: one token that is none of PostgreSQL's.</summary>
+    internal static LexedText TakeWhole(SourceText text, TextSpan span)
+    {
+        int nul = text.AsSpan(span).IndexOf('\0');
+        int end = nul < 0 ? span.End : span.Start + nul;
+        TokenData[] tokens =
+        [
+            .. end == span.Start ? (TokenData[])[] : [new TokenData { Kind = SyntaxKind.OtherCharacterToken, Start = span.Start, Length = end - span.Start }],
+            new TokenData { Kind = SyntaxKind.EndOfFileToken, Start = end },
+        ];
+        return new LexedText(text, span, end, tokens, [], 0, false, false, false);
+    }
+
     /// <summary>
     /// Lexes a text over any keyword list. The filter belongs to SQL; another language reads the core tokens.
     /// </summary>

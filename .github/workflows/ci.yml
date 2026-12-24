@@ -5,7 +5,7 @@
 # machine that has the oracle builds (CLAUDE.md).
 #
 # Added by later milestones:
-#   - M2: the depth suite on win-x86 and linux-arm64 (frame sizes differ), and the allocation-budget tests.
+#   - M2: the allocation-budget tests.
 name: CI
 
 on:
@@ -47,6 +47,11 @@ jobs:
             os: ubuntu-latest
             rid: linux-x64
             culture: tr-TR
+          # Other frames on the stack, and a memory model that shows what x64 hides (the trees are read by many threads).
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            rid: linux-arm64
+            culture: ''
     steps:
       - uses: actions/checkout@v7
 
@@ -69,6 +74,25 @@ jobs:
         run: |
           dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r ${{ matrix.rid }} -o artifacts/smoke-aot
           ./artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot
+
+  # A process of 32 bits has other frames, a smaller large stack and little address space (syntax-tree.md 5.1). The tests of
+  # the corpus do not fit into it.
+  stack-x86:
+    name: Stack safety (windows-x86)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet publish tests/Pg.Syntax.Tests -c Release -r win-x86 --self-contained -o artifacts/x86
+
+      - name: Test
+        shell: bash
+        run: ./artifacts/x86/Pg.Syntax.Tests.exe -class "*StackSafetyTests" -class "*LibraryRecursionTests"
 
   format:
     name: Formatting

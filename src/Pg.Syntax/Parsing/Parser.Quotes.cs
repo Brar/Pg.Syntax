@@ -531,10 +531,10 @@ internal sealed partial class Parser
     {
         QuoteRepair[]? repairs = ended is { } literal ? [new QuoteRepair(literal.Start - start, literal.Place - start, literal.Kind)] : null;
         LexedText part = LexedText.Lex(_lexed.Text[start..end], _tree.Options.BackslashQuote, repairs);
-        var options = new ParseOptions { MaxDiagnostics = Math.Min(limit / PerError, MostErrors) + 1, BackslashQuote = _tree.Options.BackslashQuote };
+        ParseOptions options = _tree.Options with { MaxDiagnostics = Math.Min(limit / PerError, MostErrors) + 1, Recovery = ErrorRecovery.Full };
         Parser parser = Run(part, _mode, options, null, out _, new Comparison(repairs, ComparedAttemptsLeft));
         _comparedAttempts += parser._allAttemptsRead;
-        int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (ended is null ? 0 : 1);
+        int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (parser._tooDeep?.Count ?? 0) + (ended is null ? 0 : 1);
         foreach (LexDiagnostic diagnostic in part.Diagnostics)
         {
             problems += diagnostic.IsError ? 1 : 0;
@@ -657,6 +657,7 @@ internal sealed partial class Parser
         _repairsInLine = null;
         _lastContinued = (-1, false);
         _undecided?.RemoveAll(undecided => undecided.Position >= _tokens[first].Start);
+        _tooDeep?.RemoveAll(position => position >= _tokens[first].Start);
         _stopReason = ParseErrorCode.None;
         _statementEnd = _end;
         Resume();
@@ -706,13 +707,13 @@ internal sealed partial class Parser
                 int token = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);
                 if (token >= 0 && IsPassedOverQuote(_tokens[token]))
                 {
-                    diagnostics.Add(CreateWarning(DiagnosticCatalog.MissingOpeningQuote, start));
+                    diagnostics.Add(CreateOwn(DiagnosticCatalog.MissingOpeningQuote, start));
                 }
             }
             else if (FindRepairedLiteral(start) >= 0 && (error.Position != start || !error.Id.StartsWith("Unterminated", StringComparison.Ordinal)))
             {
                 string end = kind == QuoteRepairKind.EndAtPlace ? "up to what separates it from the next one" : place > start ? "up to the next statement" : "up to the end of its line";
-                diagnostics.Add(CreateWarning(DiagnosticCatalog.MissingClosingQuote, start, end));
+                diagnostics.Add(CreateOwn(DiagnosticCatalog.MissingClosingQuote, start, end));
             }
         }
     }

@@ -27,35 +27,61 @@ internal sealed partial class Parser
         return parser._tree;
     }
 
+    /// <summary>The tree of a text that this library failed to parse, because of a mistake in it or without memory: all of the text is skipped.</summary>
+    public static SyntaxTree MakeUnparsedTree(LexedText lexed, SqlParseMode mode, ParseOptions options, Exception failure)
+    {
+        var parser = new Parser(lexed, mode, options);
+        RootSyntax root = parser.SkipEverything();
+        DiagnosticDescriptor descriptor = DiagnosticCatalog.InternalError;
+        var location = new SourceLocation(parser._tree, parser._tree.Span);
+        parser._tree.Publish(root, [Create(descriptor, descriptor.Format(null), location, default, $"{failure.GetType().FullName}: {failure.Message}")]);
+        return parser._tree;
+    }
+
     /// <param name="comparison">If this only compares two readings of a part of a text (Parser.Quotes.cs).</param>
     private static Parser Run(
         LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, out RootSyntax root, Comparison? comparison = null,
         CancellationToken cancellationToken = default)
     {
-        var parser = new Parser(lexed, mode, options, trace, comparison, cancellationToken);
-        RootSyntax result = null!;
-        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        bool hasStack = RuntimeHelpers.TryEnsureSufficientExecutionStack();
+        bool canStart = options.LargeStackSize > 0;
+        if (hasStack && !(canStart && NeedsLargeStack(lexed)))
         {
-            LargeStack.Run(() => result = parser.ParseToplevel());
-            root = result;
-            return parser;
-        }
+            var parser = new Parser(lexed, mode, options, isLastRun: !canStart, trace, comparison, cancellationToken);
+            root = parser.ParseToplevel();
+            if (!parser._stackLow)
+            {
+                return parser;
+            }
 
-        result = parser.ParseToplevel();
-        if (parser._stackLow)
-        {
-            // The caller's stack is too small for this nesting: once more from the start, on a thread with a large one.
+            // The caller's stack is too small for this nesting: once more from the start, with the tokens as the lexer made them.
             trace?.Clear();
             foreach (ref TokenData token in lexed.Tokens.AsSpan())
             {
                 Unmark(ref token, TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
-
-            parser = new Parser(lexed, mode, options, trace, comparison, cancellationToken);
-            LargeStack.Run(() => result = parser.ParseToplevel());
         }
 
-        root = result;
+        return RunLast(new Parser(lexed, mode, options, isLastRun: true, trace, comparison, cancellationToken), hasStack, out root);
+    }
+
+    /// <summary>
+    /// Whether a text is so long that it would be a pity to parse it twice, and nested so deeply that this could happen. A
+    /// normal stack holds some hundred to some thousand levels, depending on what is nested. For a short text the thread costs
+    /// more than what the caller's stack does for nothing.
+    /// </summary>
+    private static bool NeedsLargeStack(LexedText lexed) => lexed.MaxBracketDepth > 200 && lexed.Tokens.Length > 1 << 14;
+
+    /// <summary>Runs a parser on a large stack, or on the caller's if there is no thread to be had.</summary>
+    /// <param name="hasStack">Whether the caller has enough stack to begin at all.</param>
+    private static Parser RunLast(Parser parser, bool hasStack, out RootSyntax root)
+    {
+        RootSyntax? result = null;
+        bool hasRun = LargeStack.TryRunParse(
+            () => result = RuntimeHelpers.TryEnsureSufficientExecutionStack() ? parser.ParseToplevel() : parser.SkipEverything(),
+            parser._tree.Options.LargeStackSize,
+            parser._cancellationToken);
+        root = hasRun ? result! : hasStack ? parser.ParseToplevel() : parser.SkipEverything();
         return parser;
     }
 
@@ -268,7 +294,7 @@ internal sealed partial class Parser
         else
         {
             ParseOutcome outcome = Outcome();
-            if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && outcome.Notices is null or []
+            if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && _tooDeep is null && outcome.Notices is null or []
                 && _lexed.Diagnostics.Length == 0)
             {
                 return [];
@@ -290,10 +316,10 @@ internal sealed partial class Parser
                 }
             }
 
-            if (outcome.Unsupported is not null)
+            if (outcome.Unsupported is not null && _tooDeep is null)
             {
                 // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
-                diagnostics.Add(CreateWarning(DiagnosticCatalog.NotImplemented, _tokens[_visibleEnd].Start, outcome.Unsupported));
+                diagnostics.Add(CreateOwn(DiagnosticCatalog.NotImplemented, _tokens[_visibleEnd].Start, outcome.Unsupported));
             }
         }
 
@@ -301,7 +327,12 @@ internal sealed partial class Parser
 
         foreach ((string what, int position) in _undecided ?? [])
         {
-            diagnostics.Add(CreateWarning(DiagnosticCatalog.NotDecided, position, what));
+            diagnostics.Add(CreateOwn(DiagnosticCatalog.NotDecided, position, what));
+        }
+
+        foreach (int position in _tooDeep ?? [])
+        {
+            diagnostics.Add(CreateOwn(DiagnosticCatalog.StatementTooDeep, position));
         }
 
         foreach (LexDiagnostic diagnostic in _lexed.Diagnostics)
@@ -383,11 +414,11 @@ internal sealed partial class Parser
             return true;
         }
 
-        void AddTooMany() => diagnostics.Add(CreateWarning(DiagnosticCatalog.TooManyErrors, -1));
+        void AddTooMany() => diagnostics.Add(CreateOwn(DiagnosticCatalog.TooManyErrors, -1));
     }
 
-    /// <summary>A warning that only this library has.</summary>
-    private Diagnostic CreateWarning(DiagnosticDescriptor descriptor, int position, string? argument = null) =>
+    /// <summary>A message that only this library has.</summary>
+    private Diagnostic CreateOwn(DiagnosticDescriptor descriptor, int position, string? argument = null) =>
         Create(descriptor, descriptor.Format(argument), position < 0 ? Location.None : new SourceLocation(_tree, SpanAt(position)), default);
 
     private Diagnostic CreateDiagnostic(RenderedDiagnostic rendered) => CreateDiagnosticAt(rendered, SpanOf(rendered));
@@ -407,7 +438,7 @@ internal sealed partial class Parser
             ? new PostgresPosition(PostgresPositionKind.Cursor, rendered.CursorPosition, PostgresPositionBase.Statement)
             : default);
 
-    private static Diagnostic Create(DiagnosticDescriptor descriptor, string message, Location location, PostgresPosition position) => new()
+    private static Diagnostic Create(DiagnosticDescriptor descriptor, string message, Location location, PostgresPosition position, string? detail = null) => new()
     {
         Id = descriptor.Id,
         Severity = descriptor.Severity,
@@ -415,7 +446,7 @@ internal sealed partial class Parser
         Component = "raw_parser",
         SqlState = descriptor.SqlState,
         Message = message,
-        Detail = descriptor.Detail,
+        Detail = detail ?? descriptor.Detail,
         Hint = descriptor.Hint,
         Location = location,
         PostgresPosition = position,

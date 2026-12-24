@@ -79,18 +79,24 @@ internal sealed partial class Parser
     private SyntaxKind _cur;                    // the parser's kind of the current token
     private int _lr = 1;                        // bison's stack height: state 0 is on it
     private int _depth;                         // the nesting of the recursive procedures
+    private readonly int _maxDepth;
+    private readonly int _uncheckedDepth;       // up to this one nobody asks whether the stack suffices
     private readonly CancellationToken _cancellationToken;
     private int _untilCheck = CheckInterval;    // the tokens to shift until the next look at it
     private bool _stopped;                      // after an error: every token is the end of the input
     private ParseErrorCode _stopReason;         // the error that stopped the parse
     private bool _hasError;                     // an error was found since the statement began, listed or not
-    private bool _stackLow;
+    private readonly bool _isLastRun;           // there is no thread with a larger stack to go to
+    private bool _stackLow;                     // the stack is nearly used up: the whole parse is done again on such a thread
     private List<ParseDiagnostic>? _errors;     // in the order of raising; the first is PostgreSQL's unless the lexer's is earlier
     private List<ParseDiagnostic>? _warnings;
     private string? _unsupported;
     private int _unsupportedIndex;
+    private List<int>? _tooDeep;                // where statements are nested too deeply for the last run
 
-    private Parser(LexedText lexed, SqlParseMode mode, ParseOptions options, List<LrStep>? trace, Comparison? comparison, CancellationToken cancellationToken)
+    private Parser(
+        LexedText lexed, SqlParseMode mode, ParseOptions options, bool isLastRun = true, List<LrStep>? trace = null, Comparison? comparison = null,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _cancellationToken = cancellationToken;
@@ -102,6 +108,9 @@ internal sealed partial class Parser
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
         _hasLexErrors = lexed.FirstError is not null;
+        _isLastRun = isLastRun;
+        _maxDepth = options.MaxDepth;
+        _uncheckedDepth = Math.Min(4, _maxDepth);
         _trace = trace;
         _visibleEnd = _end;
         _statementEnd = _end;
@@ -161,10 +170,6 @@ internal sealed partial class Parser
     private ParseOutcome Outcome()
     {
         LexDiagnostic? lexError = _lexed.FirstError;
-        if (_stackLow)
-        {
-            return new ParseOutcome(null, "nesting deeper than the large stack");
-        }
 
         // The lexer's error wins unless the parser raised first: the stage of the lexer and the filter sorts before
         // the parser's at the same token.
@@ -557,14 +562,18 @@ internal sealed partial class Parser
 
     /// <summary>
     /// Enters a procedure that can nest. Returns false if the stack is nearly used up: the parse then stops and
-    /// runs again on a thread with a large stack. The first levels fit into what <see cref="Run"/> has found to be there.
+    /// runs again on a thread with a large stack. The first four levels fit into what <see cref="Run"/> has found to be there.
     /// </summary>
     private bool EnterRecursion()
     {
-        if (++_depth > 4 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        if (++_depth > _uncheckedDepth && (_depth > _maxDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()))
         {
             _depth--;
-            if (!_stopped)
+            if (_isLastRun)
+            {
+                EndTooDeep();
+            }
+            else if (!_stopped)
             {
                 _stackLow = true;
                 Stop();
@@ -574,6 +583,36 @@ internal sealed partial class Parser
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The statement is nested too deeply for the last run. It ends here as one does that exhausts bison's stack: nothing in it
+    /// can be corrected, and the parse goes on behind it. PostgreSQL may accept it.
+    /// </summary>
+    private void EndTooDeep()
+    {
+        if (_stopped)
+        {
+            return;
+        }
+
+        _hasError = true;
+        if (_trial)
+        {
+            _hasDeepAttempt = true;
+        }
+        else
+        {
+            (_tooDeep ??= []).Add(_tokens[_pos].Start);
+            if (!_full)
+            {
+                _unsupported = "a nesting this deep";
+                _unsupportedIndex = Horizon(_pos);
+            }
+        }
+
+        _stopReason = ParseErrorCode.MemoryExhausted;
+        Stop();
     }
 
     private void LeaveRecursion() => _depth--;
