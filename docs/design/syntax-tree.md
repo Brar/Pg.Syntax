@@ -229,7 +229,7 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
   - `Parent` is O(1) for every token obtained from a node, which is the overwhelmingly common path.
   - The tree is one extra load away (`parent.SyntaxTree`).
   - Purely positional APIs (`FindToken`, `GetNextToken`, `tree.GetTokens()`) use a **lazily built token→parent table**. It costs 8 B/token, is built once in O(n), and is published with `Interlocked`.
-- **`Value`** is computed on demand. The plan types it as a `TokenValue` union (int, numeric text, string, bit string). That is a proposal (P) the user has not confirmed; the M2 API review, which freezes the tree API, settles it.
+- **`Value`** is computed on demand. The plan types it as a `TokenValue` union (int, numeric text, string, bit string). The user confirmed it on 2026-12-24 (U).
   - It is nullable: null for a token that is no literal or parameter, never a union without a value. The compiler then asks for the arm `null` of a switch (CS8655); for a plain union in a property it does not, and the switch would throw (tried, 2026-12-24).
   - A number or a parameter with a lexer's error has none (`$99999999999` is not the parameter 0), and neither has a missing token. A string with an error has what could be decoded, like `ValueText`.
   - `NumericText.Text` is the literal as written, with underscores and prefixes; `BitString.Text` is PostgreSQL's value.
@@ -410,7 +410,7 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
   - It also lets internal helpers switch exhaustively.
   - An example is the port of `exprLocation` (`PgLocation`, an iterative loop, §3.8; not built yet). The compiler then forces every expression type to be handled.
   - Closed-category membership is frozen within a major (versioning policy, §1.11).
-  - **Open** (plan; settled at the M2 API review, not here): the PL design's `ExtensionSyntaxNode` seam versus separate embedded trees. A closed `SyntaxNode` cannot gain the seam within 19.x, so either v1 reserves the member or v2 commits to separate trees.
+  - **Embedded languages have trees of their own** (U, 2026-12-24). v1 reserves no `ExtensionSyntaxNode`, which the v2 design would have hung into this tree; a closed `SyntaxNode` cannot gain it within 19.x.
 - **`Missing{Category}Syntax` is generated for each category** (opt-out per category).
   - It holds one missing `Placeholder` token. Its kind is `IdentifierToken`. (First design: the expected kind if exactly one was expected.)
   - Every exhaustive switch over a category must therefore handle "missing" explicitly.
@@ -872,7 +872,7 @@ For every input s and mode m:
 2. Otherwise `FirstError` equals PG's error in message, SQLSTATE, cursor position (`PostgresPosition`, or none), hint and detail.
 3. The `IsPostgresCompatible` NOTICE and WARNING diagnostics before `FirstError` equal, as an ordered list, those PG emitted before the error, or all of them on success. The diagnostics cap never drops them (§4.2).
 
-Everything after the first error is best-effort, Roslyn-quality recovery that still uses PostgreSQL wording. Library-only extras go in `Diagnostic.Expected`, never in Message, Detail or Hint. Library-only diagnostics (`IsPostgresCompatible = false`, e.g. the U+0000 and lone-surrogate warnings) are outside the contract.
+Everything after the first error is best-effort, Roslyn-quality recovery that still uses PostgreSQL wording. Library-only extras never go in Message, Detail or Hint. Library-only diagnostics (`IsPostgresCompatible = false`, e.g. the U+0000 and lone-surrogate warnings) are outside the contract.
 
 ### 4.2 Diagnostic ordering model (replaces "publish on first touch")
 
@@ -1339,18 +1339,18 @@ public static class SqlStates                                 // five-character 
 //   Expected               library extras for secondary errors; never part of PostgreSQL's fields
 ```
 
-- **Diagnostic**: the plan fixes the fields (Id, Severity, SqlState, Message, Detail, Hint, Location, `PostgresPosition`, Layer, Phase, `IsPostgresCompatible`, Expected); pl-plugins.md adds `Component` and `Context`, which the PL host needs. The type lives in `Pg.Syntax.Abstractions`, and [pl-plugins.md](pl-plugins.md) §4 declares it; this document only says how raw parsing fills it. The design's `DiagnosticId Id`, `int? Position`, `int CursorPosition` and `TextSpan Span` became a string `Id`, `Location` and `PostgresPosition`, so "no position" is Kind `None`, not 0. The ordering key `(RaiseIndex, Stage, Sequence)` stays internal (§4.2).
+- **Diagnostic**: the plan fixes the fields (Id, Severity, SqlState, Message, Detail, Hint, Location, `PostgresPosition`, Layer, Phase, `IsPostgresCompatible`); pl-plugins.md adds `Component` and `Context`, which the PL host needs. The type lives in `Pg.Syntax.Abstractions`, and [pl-plugins.md](pl-plugins.md) §4 declares it; this document only says how raw parsing fills it. The design's `DiagnosticId Id`, `int? Position`, `int CursorPosition` and `TextSpan Span` became a string `Id`, `Location` and `PostgresPosition`, so "no position" is Kind `None`, not 0. The ordering key `(RaiseIndex, Stage, Sequence)` stays internal (§4.2).
 - **`DiagnosticCatalog`** (in `Pg.Syntax`, namespace `Pg.Syntax.Diagnostics`) lists every diagnostic a parse can have, as a `DiagnosticDescriptor`: id, severity, SQLSTATE, message format, hint and detail. `Find(id)` gives one.
   - The parser and the lexer take their messages from it, so there is no second list. The table of each enumeration of codes is a `switch` without an arm for the rest; the compiler then names a code without a text (CS8509).
   - `{0}` and `{1}` in a format stand for what comes from the text. `NamesPlace` says whether PostgreSQL adds ` at or near "…"` or ` at end of input` (`scanner_yyerror`); that is not in the format.
   - Every id has one format. So the warning about a missing quote became two, and a check that the library cannot decide (`NotDecided`) is something else than a place up to which it parses (`NotImplemented`).
   - 22025 (`ERRCODE_INVALID_ESCAPE_SEQUENCE`) is for `invalid Unicode escape` in `E''` strings; U& strings raise it as 42601. 22021 comes without a cursor from `pg_verifymbstr` after `E''` unescaping, e.g. `E'\x00'`.
   - Tests compare the constants of `SqlStates` with `vendor/postgresql/errcodes.txt`, by code and by name, and every message of the corpus with its format.
-  - **Open for the M2 API review**: `Diagnostic.Expected` (what could have stood at a syntax error) exists, because the plan names it, and it is always empty. Either it gets filled, or it goes away before the freeze: a member that is always empty misleads.
+  - `Diagnostic.Expected` (what could have stood at a syntax error) is gone (U, 2026-12-24). The plan named it, it was always empty, and that misleads. It can come back with content.
 - **Lines**: `tree.Text.Lines`. They are those of the whole `Text`, so line numbers of a segment tree are document lines and agree with its absolute positions. Trees of the same `SourceText` share them; they are found once, when they are asked for first.
 - **`GetTokens()`** enumerates the tree's tokens in text order: every present token, then EOF. With `includeMissing: true`, the zero-width missing tokens are interleaved at their positions. Skipped tokens and UESCAPE-clause tokens are trivia (§1.5) and are reached through `GetStructure()`. For a segment tree it yields only the segment's tokens.
 - **One text API** (P, 2026-12-24; the M2 API review confirms it): `SourceText` in `Pg.Syntax.Abstractions`, with `Lines` (`TextLineCollection`, `TextLine`, `LinePosition`, `LinePositionSpan`, `PositionEncoding`) and PostgreSQL's positions. This sketch had a `string Text` and a `LineMap Lines` on the tree, and pl-plugins.md `SourceText.GetLines(LineBreaks)`; one had to give way.
-- **Left out** (P, 2026-12-24; the M2 API review decides; all of them can be added later without breaking anyone):
+- **Left out** (confirmed by the user, U, 2026-12-24; all of them can be added later without breaking anyone):
   - `SyntaxTree.GetText()`: beside `Text` it would be the same for a whole text and another one for a part, where `GetText().AsSpan(node.Span)` is wrong. `tree.Text.Window(tree.Span)` says what it is.
   - `GetRoot<TRoot>()`: a cast of `Root` is shorter.
   - `ParseTypeName`, `ParsePlpgsqlExpression`, `ParsePlpgsqlAssignment`: `Parse` with a `SqlParseMode` does the same.

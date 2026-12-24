@@ -12,14 +12,12 @@
 - **What v1 already does for v2.** v1's tree is source-backed and read-only. Its "v2-readiness constraints" and its "API shape decisions taken now so v2 stays non-breaking" are in [syntax-tree.md](syntax-tree.md) and are not repeated here. Several of those decisions come from this design and its reviews: the contextual-keyword model (`LexicalKind`, `NameCategory` slot metadata), the text layer, no library recursion over the tree, and closed categories frozen per major.
   - Where this design and v1's public API differ, v1's API stands, because the readiness constraints exist so that a v2 can be added without breaking v1 users (P). Known differences:
     - §11.8's `[Flags] SyntaxEquivalence` (default `Structural`) versus v1's `IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`;
-    - §1 #21's `object? Value` versus the plan's `TokenValue` union (P, unconfirmed);
+    - §1 #21's `object? Value` versus v1's `TokenValue` union (confirmed by the user, U, 2026-12-24);
     - §7.7's `Diagnostic` fields versus v1's record in the Abstractions stable tier (`Location`, `PostgresPosition`, `Layer`, `Phase`);
     - `SyntaxList.AsSpan`, which §3 drops, if v1 ships it;
     - the `RoleId` name category (§12.2), which v1's `NameCategory` list lacks.
 - **v1 baseline.** v1's benchmark results (plan: Verification 6) are recorded as the v2 baseline: the same harness, workloads, and allocation and retained-memory columns would later measure what an editable tree costs. M9 updates this document with the measured v1 numbers. Not measured yet.
-- **Open conflict, to settle at the M2 API review** (plan: "The review also settles the `ExtensionSyntaxNode` question"): this design's `ExtensionSyntaxNode` seam (§8.6, §15.4) versus the separate embedded trees of the PL design ([pl-plugins.md](pl-plugins.md)).
-  - A closed `SyntaxNode` cannot gain the seam within 19.x. Either v1 reserves the member, or v2 commits to separate trees.
-  - EF-A19 has the seam ship `[Experimental]` with core v1. It was written when this tree was planned for v1, and it is an input to that review, not a decision.
+- **Embedded languages** (U, 2026-12-24): they have trees of their own, as in the PL design ([pl-plugins.md](pl-plugins.md)). v1 reserves no `ExtensionSyntaxNode`, so the seam of this design (§8.6, §15.4) and EF-A19, which has it ship with core v1, are out of date. A v2 would follow the separate trees.
 - **Milestones.** The milestone labels in this document (M0–M11; the plan is in §21) come from when this tree was planned for v1. v2 is not scheduled, so they only give the order of the work.
 - **Provenance** ([decisions.md](../planning/decisions.md)).
   - User decisions (U): v1 is source-backed and read-only, and the editable tree is documented as a potential v2; clear boundaries and documentation if two tree APIs ever exist (§24); benchmarks that report allocations as well as speed.

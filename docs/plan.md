@@ -231,7 +231,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - Public recursive walkers guard their depth and continue on a large stack.
   - `IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`.
   - The diagnostic ordering representation is internal: the public API exposes only positions, spans and order.
-  - **Versioning policy**:
+  - **Versioning policy** (confirmed by the user, U, 2026-12-24):
     - The package major is tied to the PostgreSQL major (19.x). "v1"/"v2" name tree generations, not package
       versions.
     - Membership of a closed category is frozen within a major; the generator checks it against the shipped kind
@@ -272,10 +272,8 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     - lexer-verified printing (a NeedsSeparator table plus a re-lex);
     - a mandatory Finalize step before text;
     - formatter, linter and IDE foundations.
-- **Open conflict, to settle at the M2 API review** (not in v2): the design's `ExtensionSyntaxNode` seam versus the
-  PL design's separate embedded trees.
-  - A closed `SyntaxNode` cannot gain the seam within 19.x. Either v1 reserves the member, or v2 commits to separate
-    trees.
+- **Settled on 2026-12-24 (U): separate embedded trees.** The conflict was the design's `ExtensionSyntaxNode` seam versus the
+  PL design's separate embedded trees. v1 reserves nothing, and a v2 would use separate trees too.
 
 ### Lexer (`scan.l`-exact, hand-written; spec: `docs/design/lexer.md`)
 - Eager tokenization with span scanning and `SearchValues`, zero allocations per token.
@@ -322,7 +320,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     missing/skipped tokens in that production's RHS.
 - **Diagnostic record** (the Abstractions stable-tier type): Id, Severity (Error/Warning/Notice), SqlState, Message,
   Detail, Hint, Location (span), `PostgresPosition` (Kind None|Cursor|Internal; 1-based code points), Layer, Phase,
-  IsPostgresCompatible, Expected.
+  IsPostgresCompatible. (`Expected` was removed on 2026-12-24, U: it was always empty. It can come back with content.)
   - The severities stay Error/Warning/Notice (U, 2026-11-05): library-only advice is marked by Layer = Advisory and
     `IsPostgresCompatible = false`, not by a severity of its own.
 - **Diagnostic cap**: a bounded heap that never drops anything keyed at or before the FirstError.
@@ -717,7 +715,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
        - The grammar oracle agrees with bison's own trace on all 169,352 stored records.
        - The gate sets are computed from a nonterminal-to-milestone map that Claude drafted at the user's request
          (`milestone-seeds.tsv`). **The user approved the map on 2026-12-04.** The rule that reductions over no
-         tokens do not count is still Claude's proposal.
+         tokens do not count was confirmed on 2026-12-24 (U).
        - One of the 94 check sites (gram.y:19785) is dead code in PostgreSQL: no input can reach it.
        - `report` and the ratchet give denominators only; agreement is measured from M1 on. The comparing tests, the
          screening of fuzz campaigns, triage and `verify --out` need the lexer and the parser.
@@ -785,7 +783,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
     allocation-budget tests, and a v2-readiness review of the public API (no storage exposed).
   - Then the generator, the tree API and the stable tier of Abstractions are frozen at an API review.
     - The freeze comes after the toy-language kernel check.
-    - The review also settles the `ExtensionSyntaxNode` question.
+    - The review begins with a guide of the API in the repository; then the open points come one by one (U, 2026-12-24).
     - Later changes need an API-review entry and stay possible until M9, because only previews ship before then.
 - **M3**: the full SELECT family (WITH incl. SEARCH/CYCLE, GROUP BY sets, WINDOW, locking, INTO, JSON_TABLE, XMLTABLE).
 - **M4**: DML (INSERT/ON CONFLICT, UPDATE, DELETE, MERGE, RETURNING OLD/NEW).
@@ -864,7 +862,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | Re-pin to `REL_19_0` (`5c839a2…`) on 2026-12-03, before the recordings | U |
 | Node classes with closed category bases; partial-property declarations plus a source generator | P (initial design) |
 | `SyntaxNodeOrToken` as a C# 15 custom `[Union]` with non-boxing `TryGetValue` | P (initial design) |
-| `SyntaxToken.Value` as a `TokenValue` union (int / numeric text / string / bit string) | P (new, unconfirmed) |
+| `SyntaxToken.Value` as a `TokenValue` union (int / numeric text / string / bit string) | P, confirmed by the user (U, 2026-12-24) |
 | Append-only SyntaxKind manifest with explicit values | R (tree review) |
 | PostgreSQL-time diagnostic ordering keys; Diagnostic fields; no-position as a first-class value | R (lexer/tree reviews) |
 | Exact YYMAXDEPTH reproduction via stack-depth accounting; iterative exprLocation; %nonassoc errors reported at detection | R (critique, tree review) |
@@ -874,7 +872,10 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | PL host work moved off the core v1 critical path (M10a/M10b) | R (pl-plugin review) |
 | Contextual-keyword model (`Kind == IdentifierToken` in name slots, `LexicalKind`) plus NameCategory slot metadata | P (v2 design, adopted for v1 API stability) |
 | Text layer: CRLF/CR/LF only; UTF-16 positions with UTF-8/UTF-32 conversions | P (v2 design) |
-| No library recursion over trees; `EquivalenceMode`; package major tied to PG major, with closed categories frozen per major | P/R (v2 design + reviews) |
+| No library recursion over trees; `EquivalenceMode` | P/R (v2 design + reviews) |
+| Package major tied to PG major, with closed categories frozen per major; `Pg.Syntax.Abstractions` has its own 1.x | P/R, confirmed by the user (U, 2026-12-24) |
+| The types of the tree are in the namespace `Pg.Syntax` | U (2026-12-24) |
+| No `Diagnostic.Expected` for now; embedded languages have trees of their own; recovery knows no other SQL dialects; the API review begins with a guide | U (2026-12-24) |
 | M2 spike first (expressions, parens, minimal SELECT) with a stop-and-ask exit; capture build as the M0 corpus source | R (final review) |
 | PostgreSQL License; copyright held by the user | U |
 | `git init` in M0 (branch `main`, `refs/` ignored); GitHub + GitHub Actions; no self-hosted runner: the oracle tier and the throughput gate are run by hand (2026-12-04; a runner was planned from 2026-10-02 until then) | U |

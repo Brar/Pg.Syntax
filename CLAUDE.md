@@ -199,8 +199,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       of its checks. In the DDL work of the spike they needed no correction.
 - **Commits**: each verified part is committed on `main` and pushed to `origin` (user, 2026-12-04).
 - **The nonterminal-to-milestone map** (`tests/Pg.Syntax.GrammarTools/Data/REL_19/milestone-seeds.tsv`) was approved
-  by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set is still Claude's
-  proposal: the approval did not name it, so do not present it as decided. After a change of the map:
+  by the user on 2026-12-04. The rule that reductions over no tokens do not count for a gate set was confirmed on
+  2026-12-24. After a change of the map:
   `OracleRunner grammar milestones`, `OracleRunner trace`, `OracleRunner report --update-baseline`.
 - What exists in code:
   - `src/Pg.Syntax.Abstractions`: `TextSpan`, a minimal `SourceText`, and the storage-free kernel
@@ -257,6 +257,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   `OracleRunner fuzz lexer --count 2000000`, `OracleRunner fuzz parser --count 2000000`, `OracleRunner fuzz equivalence --count
   1000000`, `OracleRunner report`, and stop
   the servers afterwards.
+- **All open questions were asked on 2026-12-24** (`docs/planning/decisions.md`, "all open questions, and the user's answers", with
+  what is left for later milestones): the types of the tree go to the namespace `Pg.Syntax`; no `Diagnostic.Expected`; embedded
+  languages have trees of their own; the members left out stay out; recovery knows no other SQL dialects; the API review
+  begins with a guide in the repository.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
   - Two CI runs failed during M1, both in `LexerScalingTests` on the Windows leg: a test that depended on memory

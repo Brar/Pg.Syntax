@@ -35,7 +35,7 @@ matters.
 | Pause for a computer restart after that step (the .NET SDK was installed just before the session) | U | 2026-10-02 |
 | Node classes with closed category bases; partial-property declarations plus a source generator | P (initial design) | 2026-10-01 |
 | `SyntaxNodeOrToken` as a C# 15 custom `[Union]` with non-boxing `TryGetValue` | P (initial design) | 2026-10-01 |
-| `SyntaxToken.Value` as a `TokenValue` union (int / numeric text / string / bit string) | P (unconfirmed) | 2026-10-02 |
+| `SyntaxToken.Value` as a `TokenValue` union (int / numeric text / string / bit string) | P, confirmed by the user (U) | 2026-10-02 / 2026-12-24 |
 | Append-only SyntaxKind manifest with explicit values | R (tree review) | 2026-10-02 |
 | PostgreSQL-time diagnostic ordering keys; Diagnostic fields; no-position as a first-class value | R (lexer/tree reviews) | 2026-10-02 |
 | Exact YYMAXDEPTH reproduction via stack-depth accounting; iterative exprLocation; %nonassoc errors reported at detection | R (plan critique, tree review) | 2026-10-01 / 2026-10-02 |
@@ -45,7 +45,8 @@ matters.
 | PL host work moved off the core v1 critical path (M10a/M10b) | R (pl-plugin review) | 2026-10-02 |
 | Contextual-keyword model (`Kind == IdentifierToken` in name slots, `LexicalKind`) plus NameCategory slot metadata | P (from the v2 design, adopted for v1 API stability) | 2026-10-02 |
 | Text layer: CRLF/CR/LF only; UTF-16 positions with UTF-8/UTF-32 conversions | P (v2 design) | 2026-10-02 |
-| No library recursion over trees; `EquivalenceMode`; package major tied to the PostgreSQL major, with closed categories frozen per major | P/R (v2 design + reviews) | 2026-10-02 |
+| No library recursion over trees; `EquivalenceMode` | P/R (v2 design + reviews) | 2026-10-02 |
+| The version policy: the major of `Pg.Syntax` is PostgreSQL's, no new node classes within a major, `Pg.Syntax.Abstractions` has its own 1.x | P/R, confirmed by the user (U) | 2026-10-02 / 2026-12-24 |
 | M2 begins with a spike (expressions, parens, minimal SELECT) with a stop-and-ask exit; the capture build is the M0 corpus source | R (final review) | 2026-10-02 |
 | Huge inputs: a literal whose buffered bytes reach 512 MiB fails as in PostgreSQL (literal-buffer limit); queries of 1 GiB or more are outside the input domain | U | 2026-11-05 |
 | "No exception escapes" covers all SQL text and all tree navigation; API misuse (null arguments, out-of-range spans, invalid registrations, a core-version mismatch) throws the standard argument exceptions before any work; out-of-memory inside `Parse` becomes a diagnostic through the top-level guard | U | 2026-11-05 |
@@ -55,6 +56,13 @@ matters.
 | The M9 script gate and the `reportErrorPosition` `.out` comparison run in the nightly oracle tier | U | 2026-11-05 |
 | Diagnostic severities stay Error/Warning/Notice; library advice is marked by Layer = Advisory and `IsPostgresCompatible = false` | U | 2026-11-05 |
 | Whether the PL conformance kit (`Pg.Syntax.Testing`) ships for third-party authors: decided at M10b | U (deferral) | 2026-11-05 |
+| The types of the tree are in the namespace `Pg.Syntax`; `Pg.Syntax.Syntax` goes away | U | 2026-12-24 |
+| `Diagnostic.Expected` is removed for now | U | 2026-12-24 |
+| `ParseTypeName` and its like, `GetRoot<TRoot>`, `SyntaxTree.GetText`, `IsBareLabel` and the extension members stay out | U | 2026-12-24 |
+| Embedded languages have trees of their own; v1 reserves no `ExtensionSyntaxNode` | U | 2026-12-24 |
+| Recovery knows no forms of other SQL dialects | U | 2026-12-24 |
+| Reductions over no tokens do not count for a gate set | P, confirmed by the user (U) | 2026-12-03 / 2026-12-24 |
+| The M2 API review: a guide in the repository first, then the open points one by one | U | 2026-12-24 |
 
 ## Superseded decisions (kept for the record)
 
@@ -146,6 +154,10 @@ All eight were answered on 2026-11-05: see the decision log and "2026-11-05: que
 above. Q7 (shipping the PL conformance kit) is deferred to M10b.
 
 ### For the M2 API review (recorded, not decided)
+
+(2026-12-24: the user has decided the first item, the union and the namespaces, and moved the node shapes and `RoleId` to their
+milestones; see "all open questions" below. The text API is built as one, P.)
+
 - The `ExtensionSyntaxNode` seam versus separate embedded trees (already open in the plan).
 - The text API differs between `pl-plugins.md` (`SourceText`, `GetLines`) and `syntax-tree.md` (`string Text`,
   `TextSpan`, `LineMap`); `FindToken` cannot be a covariant override because `SyntaxToken` is a struct.
@@ -651,9 +663,38 @@ taken from them:
 - **Left out**, with the reasons in syntax-tree.md §8 and §1.4: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the
   two like it, the extension members, and `SyntaxToken.IsBareLabel`. The design had them, so the review has to say whether that is right.
 
+### 2026-12-24: all open questions, and the user's answers
+
+The user: "Bring all open questions to me with context and a suggestion via AskUserQuestion." Asked one by one, each with Claude's
+recommendation first. The user chose the recommended option ten times, and another one for the compiler bug. These are user
+decisions (U).
+
+| Question | Answer |
+|---|---|
+| In which namespace should the types of the syntax tree live? | **"All in Pg.Syntax."** One `using` is enough. Text and diagnostics keep theirs. |
+| What type should `SyntaxToken.Value` have? | **"Keep the union."** |
+| `Diagnostic.Expected`: fill or remove? | **"Remove it for now."** The plan names it, so this departs from the plan. It can come back with content. (The question said that nearly 100 tokens can follow `SELECT a`. It is more than 450; the next question corrected that.) |
+| Is it right to leave out the members that the design had and that were not built? | **"Leave all out."** |
+| Do the nodes of another language get their own tree, or can they hang in the SQL tree? | **"Separate trees."** v1 reserves nothing. A v2 would follow this. |
+| Is the policy for the versions of the packages right? | **"Confirm the policy."** |
+| Should recovery understand forms of other SQL dialects? | **"Leave them out."** |
+| Do reductions over no tokens count for a gate set? | **"Confirm the rule."** They do not. |
+| What should happen with the bug in the C# compiler (`bugs/0037`)? | **"Leave it."** It is not looked up and not reported. |
+| Decide now what is not due yet? (The default for function bodies in pg_dump output, the layer for extra advice, other procedural languages, shapes of nodes that do not exist yet.) | **"Each with its milestone."** |
+| How should the API review be done? | **"A document, then questions."** A guide of the API in the repository: programs for typical uses, the public members, and each unconfirmed choice with its reason. Then what is open, one by one. |
+
+What stays open, for its milestone:
+
+- **M5 to M8**: the shapes of nodes that do not exist yet: END and ABORT as forms of the COMMIT and ROLLBACK nodes (R-09-OC-1), three
+  slots for the mode and the name of a function's parameter (R-07-OC-2), option lists as generic nodes, and a `RoleId` in
+  `NameCategory` (where `public` is an error, as in CREATE ROLE).
+- **M10a**: function bodies in pg_dump output, and whether the layer for extra advice comes with the plugin system.
+- **M10b**: other procedural languages, and the conformance kit.
+- **With the stack safety of M2**: what a walker does where no thread can be started (syntax-tree.md §5.1). It is Claude's choice until
+  the API review.
+
 ### Open after the spike
 
-- **Still Claude's proposal**: the rule that reductions over no tokens do not count for a gate set.
 - **Not done**: the one "not implemented" case (comparing two type modifiers that are expressions and written
   differently).
 - The milestones M3 to M8 are not done by the spike.

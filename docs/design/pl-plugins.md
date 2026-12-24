@@ -407,7 +407,6 @@ public sealed class Diagnostic                     // the plan's record, general
     public required Location Location { get; init; }               // exact
     public PostgresPosition PostgresPosition { get; init; }        // what the server computes before presentation
     public bool IsPostgresCompatible { get; init; } = true;
-    public ImmutableArray<string> Expected { get; init; } = [];
 }
 public enum PostgresPositionKind : byte { None, Cursor /* errposition: field P */, Internal /* internalerrposition: field p */ }
 public enum PostgresPositionBase : byte { Statement /* the host statement text */, Body /* prosrc */, Fragment /* a PL SQL fragment */ }
@@ -1121,7 +1120,7 @@ EmbeddedCode Run(Slot slot, EmbeddedParseContext context)
 
 ## 12. Tooling surface
 - **Separate trees.** Embedded code is a separate tree over its own text. The host literal stays one SCONST token.
-  - **Open conflict** (plan, to settle at the M2 API review, not in v2): the v2 design's `ExtensionSyntaxNode` seam versus these separate embedded trees. A closed `SyntaxNode` cannot gain the seam within 19.x, so either v1 reserves the member, or v2 commits to separate trees. This file assumes separate trees and does not decide the question.
+  - **Decided by the user on 2026-12-24 (U)**: separate trees, and no `ExtensionSyntaxNode` seam of the v2 design in v1. A closed `SyntaxNode` cannot gain it within 19.x.
 - **Classification** (`model.Classify`): the deepest syntax wins.
   - Inside a host literal, `Escape` segments are `string.escape`, and quotes and dollar tags are `string.delimiter`.
   - `Gap` segments keep the host classification, such as comments between continuation segments.
@@ -1412,7 +1411,7 @@ public static class PlPgSqlLanguage
   - `N''`/nchar vectors;
   - a keyword-list argument for `pgo_lex`, giving a token-stream oracle for the PL/pgSQL reserved list;
   - literal routines generic over a sink.
-- **M2.** The stable tier is frozen together with the tree API at the API review, after the toy-language kernel check; `SourceMap` freezes after M6, and later changes need an API-review entry until M9 (§17). The review also settles the `ExtensionSyntaxNode` question (§12). The perf baseline includes the kernel, under JIT, R2R and NativeAOT.
+- **M2.** The stable tier is frozen together with the tree API at the API review, after the toy-language kernel check; `SourceMap` freezes after M6, and later changes need an API-review entry until M9 (§17). (The `ExtensionSyntaxNode` question is settled, §12.) The perf baseline includes the kernel, under JIT, R2R and NativeAOT.
 - **M6** (only what the grammar and lexer own, together with CREATE FUNCTION/DO):
   - the function/DO node shapes (§6): ordered options that keep duplicates; LANGUAGE and AS stay SCONST tokens with UESCAPE trivia;
   - `StringConstantDecoder` and `SourceMap`;
@@ -1463,7 +1462,9 @@ public static class PlPgSqlLanguage
 1. **pg_dump output.** By default, with `check_function_bodies = off`, body diagnostics are FirstCall and outside the default scope; this is PostgreSQL-equivalent. Linters opt in with `SettingOverrides` or `DiagnosticScope.Deferred`. Recommended: keep this. The plan adopts it (a P/R item, not a user decision).
 2. **Ownership of other PLs.** Should PL/Python, PL/Perl and PL/Tcl be first-party milestones after M10b, or be left to third parties with the kit? (The plan does not pack the kit; whether it ships for third parties is decided at M10b, U, 2026-11-05.)
 3. **Advisory layer.** Should it ship with the PL host (M10a), or after M10b?
-4. **`ExtensionSyntaxNode` seam** (open conflict in the plan, settled at the M2 API review): does v1 reserve the seam in the closed `SyntaxNode`, or does v2 commit to the separate embedded trees this file uses (§12)?
+4. (Answered on 2026-12-24, U: separate embedded trees, no `ExtensionSyntaxNode` seam, §12.)
+
+The user wants 1 to 3 brought up with their milestones (U, 2026-12-24).
 
 ## Review items
 
