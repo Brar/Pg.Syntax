@@ -75,7 +75,7 @@ public sealed record ParseOptions
     /// <summary>
     /// The size in bytes of the stack on which a text is parsed that is nested too deeply for the caller's stack. The parser
     /// starts a thread for that and waits for it, and a <see cref="SqlSyntaxWalker"/> does the same with the tree. 0 or less: no
-    /// thread is ever started.
+    /// thread is ever started. Less than 1 MB counts as 1 MB.
     /// </summary>
     /// <remarks>
     /// The default, 256 MB and 64 MB in a process of 32 bits, holds every statement that PostgreSQL's own limit allows. It is

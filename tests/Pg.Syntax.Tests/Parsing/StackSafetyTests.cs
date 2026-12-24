@@ -223,7 +223,10 @@ public class StackSafetyTests
         }
     }
 
-    /// <summary>The size of the stack is the caller's choice. A tiny one is like none, and does not lead to a thread that starts a thread.</summary>
+    /// <summary>
+    /// The size of the stack is the caller's choice. A tiny one counts as 1 MB: with what Linux makes of one byte, .NET cannot run a
+    /// single method, and the process would end.
+    /// </summary>
     [Theory]
     [InlineData(1, true)]
     [InlineData(MB, true)]
@@ -235,9 +238,12 @@ public class StackSafetyTests
         string text = "SELECT " + string.Concat(Enumerable.Repeat("JSON_ARRAY(", 4000)) + "1" + new string(')', 4000);
         SyntaxTree tree = OnStack(MB, () => SyntaxTree.Parse(text, new ParseOptions { LargeStackSize = bytes }));
 
-        // In a process of 32 bits there is no room for a gigabyte in one piece: the thread really cannot be started.
-        isTooDeep |= bytes == 1024 * MB && IntPtr.Size == 4;
         Assert.Null(TreeValidator.Check(tree, text));
+        if (bytes == 1024 * MB && IntPtr.Size == 4)
+        {
+            return;         // in a process of 32 bits there is not always room for a gigabyte in one piece: then there is no thread
+        }
+
         Assert.Equal(isTooDeep, tree.Diagnostics.Any(static diagnostic => diagnostic.Id == "StatementTooDeep"));
     }
 
@@ -449,7 +455,7 @@ public class StackSafetyTests
                 return root.SyntaxTree;
             });
 
-            if (bytes < MB)
+            if (bytes == 0)
             {
                 Assert.InRange(walker.TooDeep.Count, 1, 10);        // the long left side, and what stands beside it at that depth
                 Assert.Equal(expected, walker.Nodes + walker.TooDeep.Sum(static node => node.DescendantNodesAndSelf().Count()));
@@ -459,7 +465,7 @@ public class StackSafetyTests
             {
                 Assert.Empty(walker.TooDeep);
                 Assert.Equal(expected, walker.Nodes);
-                Assert.True(walker.Threads.Count > (bytes == 2 * MB ? 3 : 1), $"{walker.Threads.Count} threads");
+                Assert.True(walker.Threads.Count > (bytes <= 2 * MB ? 3 : 1), $"{walker.Threads.Count} threads");
             }
         }
     }

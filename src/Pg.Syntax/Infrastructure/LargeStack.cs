@@ -12,6 +12,12 @@ internal static class LargeStack
     public static int DefaultBytes { get; } = IntPtr.Size == 4 ? 64 << 20 : 256 << 20;
 
     /// <summary>
+    /// What a smaller size counts as. Linux takes one of 16 KB literally, and there .NET cannot even run the method that would
+    /// find out that it is too small.
+    /// </summary>
+    private const int LeastBytes = 1 << 20;
+
+    /// <summary>
     /// The nesting that no text reaches: each level has at least one symbol on bison's stack, whose limit comes first. It is for
     /// a runtime that does not know how much stack is left. In a browser the stack has a few megabytes, and a level can need ten
     /// kilobytes.
@@ -96,7 +102,7 @@ internal static class LargeStack
                         failure = ExceptionDispatchInfo.Capture(e);     // on a thread of its own it would end the process
                     }
                 },
-                bytes)
+                Math.Max(bytes, LeastBytes))
             {
                 IsBackground = true,
                 Name = "Pg.Syntax large stack",
