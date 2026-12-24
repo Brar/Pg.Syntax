@@ -144,7 +144,7 @@ public class NameSlotTests
                 SyntaxToken token = tree.FindToken(position);
                 bool fits = tree.FirstError?.Id != "SyntaxError" && token.Kind == SyntaxKind.IdentifierToken && SlotOf(token) == slot;
                 Assert.True(!fits || (token.LexicalKind == keyword && NameSlots.GetCategory(token) == category), $"'{line}' with {word}");
-                if (fits != Accepts(category, keyword))
+                if (fits != NameSlots.Accepts(category, keyword))
                 {
                     differing.Add(word);
                 }
@@ -216,16 +216,84 @@ public class NameSlotTests
         Assert.Equal(NameCategory.None, NameSlots.GetCategory(default(SyntaxToken)));
     }
 
-    /// <summary>Which keywords the names of gram.y accept (syntax-tree.md §1.11).</summary>
-    private static bool Accepts(NameCategory category, SyntaxKind keyword) => (category, SyntaxFacts.GetKeywordCategory(keyword)) switch
+    /// <summary>More neighbours of a name: what can stand before and behind it.</summary>
+    private static readonly string[] s_neighbours =
+    [
+        "SELECT zz FROM t", "SELECT 1 zz", "SELECT U&'x' zz", "SELECT U&\"x\" zz", "SELECT zz first FROM t", "SELECT zz last FROM t", "SELECT zz json FROM t", "SELECT zz time FROM t",
+        "SELECT 1 FROM a zz", "SELECT 1 FROM zz first", "SELECT 1 FROM zz json", "SELECT 1 FROM zz time", "SELECT 1 FROM zz ordinality", "SELECT (zz).a", "SELECT zz::int", "SELECT - zz + 1",
+        "SELECT 1 FROM a ORDER BY zz", "SELECT 1 FROM a ORDER BY zz DESC", "SELECT 1 FROM a ORDER BY zz NULLS FIRST", "SELECT 1 GROUP BY zz", "SELECT 1 GROUP BY zz, a", "SELECT f(zz)", "SELECT f(zz, 1)",
+        "SELECT CASE zz WHEN 1 THEN 2 END", "SELECT 1 LIMIT zz", "SELECT 1 FROM a WHERE zz", "SELECT 1 FROM a WHERE zz = 1", "SELECT 1 FROM a WHERE NOT zz", "SELECT 1 FROM a WHERE a IS NOT NULL AND zz",
+        "SELECT 1 WHERE a BETWEEN zz AND 1", "SELECT 1 WHERE zz BETWEEN 1 AND 2", "SELECT 1 WHERE zz NOT BETWEEN 1 AND 2", "SELECT a AT TIME ZONE zz", "SELECT ALL zz", "SELECT DISTINCT zz",
+        "SELECT a IS DISTINCT FROM zz", "SELECT a + zz", "SELECT ARRAY[zz]", "SELECT ROW(zz)", "SELECT (zz, 1)", "SELECT zz IN (1)", "SELECT zz NOT IN (1)", "SELECT zz IS NULL", "SELECT zz LIKE 'a'",
+        "SELECT zz COLLATE b", "SELECT zz AT LOCAL", "SELECT EXTRACT(day FROM zz)", "SELECT sum(zz) FILTER (WHERE zz)", "SELECT sum(a) OVER (ORDER BY zz ROWS 1 PRECEDING)",
+        "SELECT sum(a) OVER (PARTITION BY zz ORDER BY b)", "SELECT sum(a) OVER (ORDER BY b ROWS zz PRECEDING)", "SELECT sum(a) OVER (zz RANGE UNBOUNDED PRECEDING)", "SELECT 1 OFFSET zz ROWS",
+        "SELECT zz ->> 'a'", "SELECT 1 FROM zz TABLESAMPLE b (1)", "SELECT 1 FROM a, zz", "SELECT 1 FROM ONLY zz", "SELECT 1 FROM a NATURAL JOIN zz", "SELECT 1 FROM f(1) WITH ORDINALITY zz",
+        "SELECT zz operator(+) 1", "SELECT a AS zz, 1", "SELECT a AS zz FROM b", "SELECT a AS zz UNION SELECT 1", "SELECT a zz UNION SELECT 1",
+    ];
+
+    /// <summary>
+    /// A name for which no quotes are asked is read as with quotes: in every place for a name, and with other neighbours. The
+    /// other way round quotes can be asked where they are not needed, but only for the few words that depend on neighbours.
+    /// </summary>
+    [Fact]
+    public void A_name_without_quotes_means_the_same_as_with_them()
     {
-        (NameCategory.ColLabel, _) => true,
-        (NameCategory.BareColLabel, _) => SyntaxFacts.IsBareLabelKeyword(keyword),
-        (_, KeywordCategory.Unreserved) => true,
-        (NameCategory.ColId, KeywordCategory.ColumnName) => true,
-        (NameCategory.TypeFunctionName, KeywordCategory.TypeFunctionName) => true,
-        _ => false,
-    };
+        var wrong = new List<string>();
+        foreach (string line in s_texts.Concat(s_neighbours))
+        {
+            (string text, SqlParseMode mode) = Read(line);
+            int position = text.IndexOf(Name, StringComparison.Ordinal);
+            NameCategory place = SyntaxTree.Parse(text, mode, s_options).FindToken(position).NameCategory;
+            Assert.NotEqual(NameCategory.None, place);
+            foreach (SyntaxKind keyword in Enum.GetValues<SyntaxKind>().Where(SyntaxFacts.IsKeyword))
+            {
+                string word = SyntaxFacts.GetKeywordText(keyword)!;
+                string plain = Tree(word);
+                bool isSame = plain == Tree($"\"{word}\"");
+                if (!isSame && !SyntaxFacts.NeedsQuotes(word, place))
+                {
+                    wrong.Add($"{line}: {word} needs quotes");
+                }
+                else if (isSame && !plain.StartsWith("ERROR", StringComparison.Ordinal) && SyntaxFacts.NeedsQuotes(word, place) && !NameSlots.DependsOnNeighbours(keyword)
+                    && !s_exceptions.Any(exception => exception.StartsWith(line + ": ", StringComparison.Ordinal) && exception.Contains(word, StringComparison.Ordinal)))
+                {
+                    wrong.Add($"{line}: {word} needs none");
+                }
+            }
+
+            string Tree(string name)
+            {
+                SyntaxTree tree = SyntaxTree.Parse(text.Replace(Name, name, StringComparison.Ordinal), mode, s_options);
+                return tree.HasErrors ? tree.FirstError!.Id == "SyntaxError" ? "ERROR " + name : "ERROR"
+                    : string.Join(' ', tree.Root.DescendantNodesAndTokens().Select(static item => item.AsNode() is { } node ? node.Kind + (node is FunctionCallExpressionSyntax { IsSystemFunction: true } ? "!" : "") : item.Kind + ":" + item.AsToken().ValueText));
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    [Theory]
+    [InlineData("abc", false)]
+    [InlineData("_a1$", false)]
+    [InlineData("gr\u00F6\u00DFe", false)]
+    [InlineData("\u00C4", false)]
+    [InlineData("", true)]
+    [InlineData("Abc", true)]
+    [InlineData("1a", true)]
+    [InlineData("$a", true)]
+    [InlineData("a b", true)]
+    [InlineData("a-b", true)]
+    [InlineData("a\"b", true)]
+    [InlineData("a\0", true)]
+    [InlineData("select", true)]
+    [InlineData("rows", true)]
+    [InlineData("action", false)]
+    public void Only_an_identifier_goes_without_quotes(string name, bool expected)
+    {
+        Assert.Equal(expected, SyntaxFacts.NeedsQuotes(name, NameCategory.ColId));
+        Assert.Throws<ArgumentOutOfRangeException>("place", () => SyntaxFacts.NeedsQuotes(name, NameCategory.None));
+        Assert.Throws<ArgumentOutOfRangeException>("place", () => SyntaxFacts.NeedsQuotes(name, (NameCategory)77));
+    }
 
     private static (Type Node, int Slot) SlotOf(SyntaxToken token)
     {

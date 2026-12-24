@@ -1,6 +1,9 @@
 namespace Pg.Syntax.Syntax;
 
-/// <summary>Which words a place for a name accepts without quotes: the name nonterminals of gram.y.</summary>
+/// <summary>
+/// Which words a place for a name accepts: the name nonterminals of gram.y. Whether a certain name needs quotes there says
+/// <see cref="SyntaxFacts.NeedsQuotes"/>.
+/// </summary>
 public enum NameCategory : byte
 {
     /// <summary>The token is no name.</summary>

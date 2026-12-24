@@ -7,9 +7,11 @@ public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>
 {
     private readonly int _start;
     private readonly int _length;
+    private readonly int _firstInside;      // the first raw token in it, or -1
 
-    internal SyntaxTrivia(SyntaxToken token, SyntaxKind kind, int start, int length)
+    internal SyntaxTrivia(SyntaxToken token, SyntaxKind kind, int start, int length, int firstInside)
     {
+        _firstInside = firstInside;
         Token = token;
         Kind = kind;
         _start = start;
@@ -24,6 +26,12 @@ public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>
 
     /// <summary>Where the trivia is.</summary>
     public TextSpan Span => new(_start, _length);
+
+    /// <summary>Whether there are tokens in it: one that recovery skipped, or a UESCAPE clause.</summary>
+    public bool HasStructure => Kind is SyntaxKind.SkippedTokensTrivia or SyntaxKind.UescapeClauseTrivia;
+
+    /// <summary>The tokens in it, as a node; null if it has none. It is the same node each time.</summary>
+    public StructuredTriviaSyntax? GetStructure() => HasStructure ? Token.SyntaxTree!.GetStructure(this, _firstInside) : null;
 
     /// <summary>Whether two values are the same piece of the same tree.</summary>
     public static bool operator ==(SyntaxTrivia left, SyntaxTrivia right) => left.Equals(right);

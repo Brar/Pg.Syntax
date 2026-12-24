@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Lexing;
@@ -26,6 +27,8 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     private PositionTables? _positions;
     private SyntaxNode?[]? _parents;
     private string?[]? _values;
+    private ConcurrentDictionary<int, StructuredTriviaSyntax>? _structures;     // by the first raw token in it
+    private ConcurrentDictionary<int, SyntaxTrivia[]>? _triviaItems;            // of the longer lists, by their start
 
     internal SyntaxTree(LexedText lexed, SqlParseMode mode, ParseOptions options)
         : base(SyntaxLanguageFacts.Instance, lexed.Source)
@@ -178,15 +181,14 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     public int? FromPostgresPosition(PostgresPosition position) =>
         position is { Kind: not PostgresPositionKind.None, Base: PostgresPositionBase.Statement } ? FromPostgresPosition(position.Position) : null;
 
-    /// <summary>All tokens that are in the text, in its order. The end-of-file token is the last.</summary>
-    public IEnumerable<SyntaxToken> GetTokens()
-    {
-        PositionTables positions = Positions;
-        for (int i = 0; i < positions.Count; i++)
-        {
-            yield return GetToken(TokenHandle.FromRaw(positions.Raw(i)));
-        }
-    }
+    /// <summary>
+    /// All tokens of the tree, in the order of the text. The end-of-file token is the last. What recovery skipped and the tokens
+    /// of a UESCAPE clause are trivia of these.
+    /// </summary>
+    /// <param name="includeMissing">
+    /// Whether to list also the tokens that are missing. They stand where the token before them ends with its trivia.
+    /// </param>
+    public SyntaxTokenEnumerable GetTokens(bool includeMissing = false) => new(this, includeMissing);
 
     // ---- For the parser and the nodes ----
 
@@ -270,7 +272,13 @@ public sealed class SyntaxTree : LanguageSyntaxTree
             return GetSpan(handle);
         }
 
-        int ordinal = Positions.Ordinal(TokenHandle.RawIndex(handle));
+        int raw = TokenHandle.RawIndex(handle);
+        if (Positions.IsInTrivia(raw))
+        {
+            return TextSpan.FromBounds(_lexed.Tokens[raw].Start, EndInTrivia(raw));
+        }
+
+        int ordinal = Positions.Ordinal(raw);
         return TextSpan.FromBounds(Positions.FullStart(ordinal), Positions.FullEnd(ordinal));
     }
 
@@ -280,21 +288,81 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         return parent is null ? default : new SyntaxToken(parent, handle);
     }
 
-    internal SyntaxToken GetNeighbour(int handle, int step)
+    /// <summary>
+    /// Between two tokens of the tree the order is: the trailing trivia of the first with its UESCAPE clause, the missing tokens,
+    /// and the tokens that were skipped, with their clauses.
+    /// </summary>
+    internal SyntaxToken GetNeighbour(int handle, bool forward, bool includeMissing)
     {
-        int ordinal;
-        if (handle < 0)
+        PositionTables positions = Positions;
+        int raw = TokenHandle.RawIndex(handle);
+        bool isMissing = handle < 0;
+        bool isInTrivia = !isMissing && positions.IsInTrivia(raw);
+        bool isClause = isInTrivia && IsClauseOfTree(raw);
+
+        // The gap to look at is the one before the token of the tree with this ordinal.
+        int ordinal = positions.Ordinal(isMissing ? _missing![TokenHandle.MissingIndex(handle)].Before : raw);
+        ordinal += forward && !isMissing && !isInTrivia ? 1 : 0;
+        if (includeMissing)
         {
-            // A missing token lies between the token before the gap and the one it is before.
-            ordinal = Positions.Ordinal(_missing![TokenHandle.MissingIndex(handle)].Before);
-            ordinal = step > 0 ? ordinal : ordinal - 1;
-        }
-        else
-        {
-            ordinal = Positions.Ordinal(TokenHandle.RawIndex(handle)) + step;
+            // Behind skipped tokens no missing one comes any more, and before a clause none has come yet.
+            int missing = isMissing ? TokenHandle.MissingIndex(handle) + (forward ? 1 : -1)
+                : forward ? (isInTrivia && !isClause ? -1 : FindMissing(ordinal))
+                : isClause ? -1 : FindMissing(ordinal + 1) - 1;
+            if ((uint)missing < (uint)MissingCount && positions.Ordinal(_missing![missing].Before) == ordinal)
+            {
+                return GetToken(TokenHandle.FromMissing(missing));
+            }
         }
 
-        return (uint)ordinal < (uint)Positions.Count ? GetToken(TokenHandle.FromRaw(Positions.Raw(ordinal))) : default;
+        ordinal -= forward ? 0 : 1;
+        return (uint)ordinal < (uint)positions.Count ? GetToken(TokenHandle.FromRaw(positions.Raw(ordinal))) : default;
+    }
+
+    /// <summary>For the enumeration of all tokens: the next one, or the default token at the end.</summary>
+    internal SyntaxToken GetNextOf(bool includeMissing, ref int nextPresent, ref int nextMissing)
+    {
+        PositionTables positions = Positions;
+        if (includeMissing && nextMissing < MissingCount && positions.Ordinal(_missing![nextMissing].Before) <= nextPresent)
+        {
+            return GetToken(TokenHandle.FromMissing(nextMissing++));
+        }
+
+        return nextPresent < positions.Count ? GetToken(TokenHandle.FromRaw(positions.Raw(nextPresent++))) : default;
+    }
+
+    /// <summary>The first missing token that stands before the token of the tree with this ordinal, or before a later one.</summary>
+    private int FindMissing(int ordinal)
+    {
+        PositionTables positions = Positions;
+        int low = 0;
+        int high = MissingCount;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (positions.Ordinal(_missing![middle].Before) < ordinal)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
+    }
+
+    /// <summary>Whether a raw token is in the UESCAPE clause of a token of the tree, not of one that was skipped.</summary>
+    private bool IsClauseOfTree(int raw)
+    {
+        bool isClause = (_lexed.Tokens[raw].Flags & TokenFlags.UescapeClause) != 0;
+        while ((_lexed.Tokens[raw].Flags & TokenFlags.UescapeClause) != 0)
+        {
+            raw--;
+        }
+
+        return isClause && !Positions.IsInTrivia(raw);
     }
 
     /// <summary>The number of tokens in a <see cref="TokenRange"/>.</summary>
@@ -302,7 +370,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         first == TokenHandle.None ? 0 : Positions.Ordinal(TokenHandle.RawIndex(last)) - Positions.Ordinal(TokenHandle.RawIndex(first)) + 1;
 
     /// <summary>The handle of a token in a <see cref="TokenRange"/> that begins with the given one.</summary>
-    internal int GetTokenOf(int first, int index) => TokenHandle.FromRaw(Positions.Raw(Positions.Ordinal(TokenHandle.RawIndex(first)) + index));
+    internal int GetTokenOf(int first, int index) => index == 0 ? first : TokenHandle.FromRaw(Positions.Raw(Positions.Ordinal(TokenHandle.RawIndex(first)) + index));
 
     internal SyntaxTriviaList GetTrivia(SyntaxToken token, bool trailing)
     {
@@ -313,10 +381,125 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         }
 
         int raw = TokenHandle.RawIndex(token.Handle);
+        if (Positions.IsInTrivia(raw))
+        {
+            // Only the gap in a UESCAPE clause.
+            int start = trailing ? _lexed.Tokens[raw].End : _lexed.Tokens[raw].Start;
+            return new SyntaxTriviaList(token, start, trailing ? EndInTrivia(raw) : start, raw + 1);
+        }
+
         int ordinal = Positions.Ordinal(raw);
         return trailing
             ? new SyntaxTriviaList(token, _lexed.Tokens[raw].End, Positions.FullEnd(ordinal), raw + 1)
             : new SyntaxTriviaList(token, Positions.FullStart(ordinal), _lexed.Tokens[raw].Start, ordinal == 0 ? 0 : Positions.FirstRawBehind(ordinal - 1));
+    }
+
+    /// <summary>Where a token in trivia ends: a UESCAPE has the gap up to the string of its clause.</summary>
+    private int EndInTrivia(int raw)
+    {
+        ReadOnlySpan<TokenData> tokens = _lexed.Tokens;
+        return (tokens[raw].Flags & tokens[raw + 1].Flags & TokenFlags.UescapeClause) != 0 ? tokens[raw + 1].Start : tokens[raw].End;
+    }
+
+    /// <summary>The node for the tokens in a piece of trivia. Every caller gets the same one, so its tokens are equal too.</summary>
+    internal StructuredTriviaSyntax GetStructure(SyntaxTrivia trivia, int firstInside)
+    {
+        ConcurrentDictionary<int, StructuredTriviaSyntax> structures =
+            _structures ?? Interlocked.CompareExchange(ref _structures, new ConcurrentDictionary<int, StructuredTriviaSyntax>(), null) ?? _structures;
+        return structures.GetOrAdd(firstInside, static (raw, item) => item.Tree.CreateStructure(raw, item.Trivia), (Tree: this, Trivia: trivia));
+    }
+
+    private StructuredTriviaSyntax CreateStructure(int raw, SyntaxTrivia trivia)
+    {
+        int handle = TokenHandle.FromRaw(raw);
+        StructuredTriviaSyntax structure = trivia.Kind == SyntaxKind.SkippedTokensTrivia
+            ? new SkippedTokensTriviaSyntax(this, new TokenRange(handle, handle))
+            : new UescapeClauseTriviaSyntax(this, handle, (_lexed.Tokens[raw + 1].Flags & TokenFlags.UescapeClause) != 0 ? handle + 1 : TokenHandle.None);
+        structure.ParentTrivia = trivia;
+        return structure;
+    }
+
+    /// <summary>The items of a long trivia list, for its count and its index. They are read once.</summary>
+    internal SyntaxTrivia[] GetTriviaItems(SyntaxTriviaList list)
+    {
+        ConcurrentDictionary<int, SyntaxTrivia[]> lists =
+            _triviaItems ?? Interlocked.CompareExchange(ref _triviaItems, new ConcurrentDictionary<int, SyntaxTrivia[]>(), null) ?? _triviaItems;
+        return lists.GetOrAdd(list.FullSpan.Start, static (_, list) => Read(list), list);
+
+        static SyntaxTrivia[] Read(SyntaxTriviaList list)
+        {
+            var items = new List<SyntaxTrivia>();       // not from the list as a whole: that would ask for its count
+            foreach (SyntaxTrivia item in list)
+            {
+                items.Add(item);
+            }
+
+            return [.. items];
+        }
+    }
+
+    internal TokenValue? GetValue(int handle)
+    {
+        if (handle < 0)
+        {
+            return null;
+        }
+
+        ref readonly TokenData token = ref _lexed.Tokens[TokenHandle.RawIndex(handle)];
+        bool hasError = (token.Flags & TokenFlags.HasLexError) != 0;
+        return token.Kind switch
+        {
+            SyntaxKind.IntegerLiteralToken or SyntaxKind.ParameterToken when !hasError => new TokenValue(token.Aux),
+            SyntaxKind.NumericLiteralToken when !hasError => new TokenValue(new NumericText(GetValueText(handle))),
+            SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeStringLiteralToken => new TokenValue(GetValueText(handle)),
+            SyntaxKind.BitStringLiteralToken or SyntaxKind.HexStringLiteralToken => new TokenValue(new BitString(GetValueText(handle))),
+            _ => default(TokenValue?),      // null alone would be a union without a value
+        };
+    }
+
+    internal bool ValueTextEquals(int handle, ReadOnlySpan<char> text)
+    {
+        if (handle < 0)
+        {
+            return text.IsEmpty;
+        }
+
+        int raw = TokenHandle.RawIndex(handle);
+        ref readonly TokenData token = ref _lexed.Tokens[raw];
+        const TokenFlags NotAsWritten = TokenFlags.DoubledQuote | TokenFlags.Continued | TokenFlags.Unterminated | TokenFlags.Truncated;
+        if (token.Kind is SyntaxKind.IdentifierToken or SyntaxKind.StringLiteralToken && (token.Flags & NotAsWritten) == 0 && !_lexed.HasLoneSurrogate)
+        {
+            ReadOnlySpan<char> source = _lexed.TextOf(raw);
+            if (source[0] is '"' or '\'')
+            {
+                return source[1..^1].SequenceEqual(text);
+            }
+
+            if (token.Kind == SyntaxKind.IdentifierToken)
+            {
+                if (source.Length != text.Length)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < source.Length; i++)
+                {
+                    char c = source[i];
+                    if ((c is >= 'A' and <= 'Z' ? (char)(c | 0x20) : c) != text[i])
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        return SyntaxFacts.GetKeywordText(token.Kind) is { } keyword ? text.SequenceEqual(keyword)
+            : _values?[raw] is null && token.Kind is not (SyntaxKind.IdentifierToken or SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeIdentifierToken
+                or SyntaxKind.UnicodeStringLiteralToken or SyntaxKind.BitStringLiteralToken or SyntaxKind.HexStringLiteralToken) && !_lexed.HasLoneSurrogate
+                ? _lexed.TextOf(raw).SequenceEqual(text)
+            : text.SequenceEqual(GetValueText(handle));
     }
 
     internal string GetValueText(int handle)
@@ -460,6 +643,9 @@ public sealed class SyntaxTree : LanguageSyntaxTree
                 _ends[ordinal++] = next == tokens.Length ? lexed.End : TrailingEnd(text, position, tokens[next].Start);
             }
         }
+
+        /// <summary>Whether a raw token is no token of the tree: recovery skipped it, or it is in a UESCAPE clause.</summary>
+        public bool IsInTrivia(int raw) => _ordinals is not null && (_tokens[raw].Flags & (TokenFlags.UescapeClause | TokenFlags.Skipped)) != 0;
 
         /// <summary>The number of tokens of the tree that are in the text.</summary>
         public int Count { get; }

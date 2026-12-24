@@ -48,6 +48,9 @@ public readonly struct SeparatedSyntaxList<T> : IReadOnlyList<T>
     /// <summary>The nodes as a span, for loops and list patterns.</summary>
     public ReadOnlySpan<T> AsSpan() => _nodes;
 
+    /// <summary>The nodes and the separators, in the order of the text.</summary>
+    public SyntaxNodeOrTokenList GetWithSeparators() => new(_parent, _nodes, _separators);
+
     /// <summary>Enumerates the nodes, without the separators.</summary>
     public SyntaxList<T>.Enumerator GetEnumerator() => new(_nodes);
 

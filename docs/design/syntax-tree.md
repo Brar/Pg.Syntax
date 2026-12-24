@@ -200,19 +200,20 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
     public SyntaxNode? Parent { get; }                 public SyntaxTree? SyntaxTree { get; }
     public SyntaxKind Kind { get; }                    public SyntaxKind LexicalKind { get; }   // contextual-keyword model (§1.11)
     public bool IsMissing { get; }                     public bool IsKeyword { get; }           // IsKeyword: of Kind
-    public KeywordCategory KeywordCategory { get; }    public bool IsBareLabel { get; }         // of LexicalKind
+    public KeywordCategory KeywordCategory { get; }    // of LexicalKind
+    public NameCategory NameCategory { get; }          // what gram.y takes in this place for a name (§1.11); None if the token is no name
     public int SpanStart { get; }
     public TextSpan Span { get; }                      public TextSpan FullSpan { get; }   // O(1): per-tree position tables (§1.5)
     public string Text { get; }                        // "" for missing/EOF; a U& token's own text (its UESCAPE clause is trivia)
     public ReadOnlySpan<char> TextAsSpan { get; }
     public string ValueText { get; }                   // exactly PG's yylval string (see below)
-    public TokenValue Value { get; }                   // lazy; TokenValue union: int / numeric text / string / bit string (P, unconfirmed)
-    public bool ValueTextEquals(ReadOnlySpan<char> text);       // allocation-free (ASCII fold rules of PG)
+    public TokenValue? Value { get; }                  // lazy; TokenValue union: int / NumericText / string / BitString (P, unconfirmed); null for any other token
+    public bool ValueTextEquals(ReadOnlySpan<char> text);       // makes no string where the token has its value as written, or in other case
     public bool HasLeadingTrivia { get; }              public bool HasTrailingTrivia { get; }
     public SyntaxTriviaList LeadingTrivia { get; }     public SyntaxTriviaList TrailingTrivia { get; }
     public bool ContainsDiagnostics { get; }           public ImmutableArray<Diagnostic> GetDiagnostics();
-    public SyntaxToken GetNextToken(bool includeZeroWidth = false);
-    public SyntaxToken GetPreviousToken(bool includeZeroWidth = false);
+    public SyntaxToken GetNextToken(bool includeMissing = false);
+    public SyntaxToken GetPreviousToken(bool includeMissing = false);
     public bool IsEquivalentTo(SyntaxToken other, EquivalenceMode mode);   // §1.11
     public override string ToString(); public string ToFullString();
 }
@@ -222,13 +223,17 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
 - **`Kind` and `LexicalKind`** (P; plan: API shape decisions):
   - `LexicalKind` is the `core_yylex` kind (`TokenData.Kind`).
   - `Kind` is the kind the grammar saw: `IdentifierToken` for a token in a name slot, even when its text is a keyword (the parser sets `AsName` when it eats a keyword as a name, §3.2), and `IdentifierToken`/`StringLiteralToken` for the U& forms (lexer.md §2). Otherwise `Kind == LexicalKind`. The internal `_LA` kinds never appear.
-  - `IsKeyword` follows `Kind`, so a column named `action` is not a keyword. `KeywordCategory` and `IsBareLabel` follow `LexicalKind`, which quoting helpers need.
+  - `IsKeyword` follows `Kind`, so a column named `action` is not a keyword. `KeywordCategory` follows `LexicalKind`, which quoting helpers need. (An `IsBareLabel` is left out: it would be false for every ordinary identifier. `SyntaxFacts.NeedsQuotes` answers what one wants to know, and `SyntaxFacts.IsBareLabelKeyword` exists.)
 - **`default(SyntaxToken)`** has handle 0 (`TokenHandle.None`): it is the "no token" value, never raw token 0. Every member is defined on it and none throws: `Kind` is `None`, `Text` is empty, `Span` is empty at 0, `Parent` and `SyntaxTree` are null, and the trivia lists are empty.
 - **Why (parent, handle) instead of the draft's (tree, index)** [design]:
   - `Parent` is O(1) for every token obtained from a node, which is the overwhelmingly common path.
   - The tree is one extra load away (`parent.SyntaxTree`).
   - Purely positional APIs (`FindToken`, `GetNextToken`, `tree.GetTokens()`) use a **lazily built token→parent table**. It costs 8 B/token, is built once in O(n), and is published with `Interlocked`.
 - **`Value`** is computed on demand. The plan types it as a `TokenValue` union (int, numeric text, string, bit string). That is a proposal (P) the user has not confirmed; the M2 API review, which freezes the tree API, settles it.
+  - It is nullable: null for a token that is no literal or parameter, never a union without a value. The compiler then asks for the arm `null` of a switch (CS8655); for a plain union in a property it does not, and the switch would throw (tried, 2026-12-24).
+  - A number or a parameter with a lexer's error has none (`$99999999999` is not the parameter 0), and neither has a missing token. A string with an error has what could be decoded, like `ValueText`.
+  - `NumericText.Text` is the literal as written, with underscores and prefixes; `BitString.Text` is PostgreSQL's value.
+- **Navigation**: the order in a gap is the trailing trivia of the token before with its UESCAPE clause, the missing tokens as the nodes have them, then the skipped tokens. `GetNextToken(true)` from the first token on gives exactly `GetTokens(true)`, which is the order of `Root.DescendantTokens()`; `TokenApiChecks` holds that on the corpus and on random texts. From a token in trivia they lead to the tokens of the tree around it.
 - **`ValueText` is the string PostgreSQL's lexer produces**, so `lex_file` can verify it:
   - keywords: the lowercase keyword name (PG's `yylval->keyword`);
   - identifiers: ASCII-downcased and truncated, or dequoted and truncated;
@@ -255,7 +260,7 @@ The trivia scanner reproduces scan.l exactly:
   - If it is unterminated, the comment runs to the segment end. The lexer has already recorded the error (§4.2).
 - **SkippedTokensTrivia** is one item per skipped raw token. Its bounds come from `TokenData`, never from re-scanning, so `'--'` inside a skipped string stays safe.
 - **UescapeClauseTrivia** (plan; [lexer.md](lexer.md) §7.6): `U&… UESCAPE 'c'` is one logical parser token, but its clause tokens (the UESCAPE keyword and the escape string, flagged `UescapeClause`) stay in the token table. The clause is one structured item in the U& token's trailing trivia; its bounds come from `TokenData`. Diagnostics at the U& token still print "at or near" text through the end of the escape string, as PostgreSQL does (§0.5).
-  - **Failed merges** keep the same shape. If UESCAPE is not followed by a simple string literal (F-01), the clause holds the UESCAPE keyword and a missing string token, and the third token stays an ordinary token for the parser. If the escape character is invalid (F-02), the clause holds both tokens. Either way the U& token is decoded best effort with `\` (lexer.md §7).
+  - **Failed merges** keep the same shape. If UESCAPE is not followed by a simple string literal (F-01), the clause holds the UESCAPE keyword alone, and the third token stays an ordinary token for the parser. If the escape character is invalid (F-02), the clause holds both tokens. Either way the U& token is decoded best effort with `\` (lexer.md §7).
 - **NulTailTrivia** covers the text from the first U+0000 to the end, which PostgreSQL never sees (§1.10). It is EOF's trailing trivia (U, 2026-12-23), and the library's diagnostic about it is a warning, not an error.
 
 The split follows Roslyn's `LexSyntaxTrivia(isTrailing)`:
@@ -267,10 +272,12 @@ The split follows Roslyn's `LexSyntaxTrivia(isTrailing)`:
 **Position tables** (plan; makes the API never quadratic). A per-tree `int[]` holds, for each token of the tree, the end of its trailing trivia. Its full start is the trailing end of the previous one. If the text has skipped tokens or UESCAPE clauses, two more tables map between the token table and the tokens of the tree. They are built lazily in one O(n) pass and published with `Interlocked` (§7). `FullSpan` and the position of a missing token (`FullStart(Before)`) read them, and so will the `Contains*` ranges (§1.6), so none of them rescans trivia or walks back over skipped runs.
 
 `SyntaxTrivia` is a 32-byte readonly struct: owner `SyntaxToken`, start, length, kind.
-- `GetStructure()` lazily creates a `SkippedTokensTriviaSyntax` or a `UescapeClauseTriviaSyntax` (structured trivia). It is not built yet, and neither are the two node types: the trivia items have their kind and span only.
-  - Its `ParentTrivia` is the trivia item and its `Parent` is null. A `SkippedTokensTriviaSyntax`'s `Tokens` holds the one skipped token; a `UescapeClauseTriviaSyntax` holds the UESCAPE keyword and the escape string, with the gap between them as their trivia.
-  - It is cached per tree (rare path).
-- `SyntaxTriviaList` is a struct `(owner, start, end, first raw token inside)` with a struct enumerator that scans the gap without allocating. `Count` and the indexer (not built yet) materialize the gap's items once, on first indexed access, into a per-tree cache published with `Interlocked`, so an indexed loop over a gap of 10⁶ line breaks is linear, not quadratic.
+- `GetStructure()` creates a `SkippedTokensTriviaSyntax` or a `UescapeClauseTriviaSyntax` when it is asked for, under the closed category `StructuredTriviaSyntax`. Their kinds are those of the trivia.
+  - Its `ParentTrivia` is the trivia item and its `Parent` is null. A `SkippedTokensTriviaSyntax`'s `Tokens` holds the one skipped token; a `UescapeClauseTriviaSyntax` holds the UESCAPE keyword and the escape string, with the gap between them as the keyword's trailing trivia. Its full span is the span of the item.
+  - Where no string follows UESCAPE (F-01), `EscapeString` is null. (First design: a missing token. The table of missing tokens cannot change after the parse.)
+  - It is in a dictionary of the tree, so that everyone gets the same node: tokens are equal only if their parents are the same object.
+  - Neither `Descendant*` nor the walker goes into it. The visitors have a method for each of the two, because they are nodes.
+- `SyntaxTriviaList` is a struct `(owner, start, end, first raw token inside)` with a struct enumerator that scans the gap without allocating. `Count` and the indexer read a gap of up to 64 characters again each time. The items of a longer one are kept in the tree when they are first asked for, so an indexed loop over a gap of 10⁶ line breaks is linear, not quadratic.
 
 ### 1.6 `SyntaxNode` base
 
@@ -334,6 +341,8 @@ public readonly struct SeparatedSyntaxList<T> : IReadOnlyList<T> where T : Synta
 {   private readonly SyntaxNode? _parent; private readonly T[] _nodes; private readonly int[] _separators;   // separators.Length == nodes.Length − 1
     public int SeparatorCount; public SyntaxToken GetSeparator(int i);
     public ReadOnlySpan<T> AsSpan(); public SyntaxNodeOrTokenList GetWithSeparators(); }
+
+public readonly struct SyntaxNodeOrTokenList : IReadOnlyList<SyntaxNodeOrToken>;     // of GetWithSeparators: node, separator, node …
 
 public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
 {   private readonly SyntaxNode? _parent; private readonly TokenRange _tokens; }   // the first and the last handle
@@ -469,7 +478,7 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    - so is the first part of the type of a typed literal (`a.b 'x'`), which is a func_name too, while every other `GenericTypeNameSyntax` begins with a TypeFunctionName;
    - the label of a target is a ColLabel behind AS and a BareColLabel without it.
 
-   Two places need quotes for words that their category accepts, because the words begin something else there: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, and `operator` as the name of a function called at the beginning of an expression.
+   Some places need quotes for words that their category accepts, because the words mean something else beside certain neighbours: `partition`, `range`, `rows` and `groups` as the window that a window specification starts from, `operator` as the name of a function called at the beginning of an expression, `uescape` as a label behind a `U&` literal, and `nulls first`, `format json`, `without time`, `between` and `unbounded`. `SyntaxFacts.NeedsQuotes` says yes for these eleven words everywhere, because quotes that are not needed do no harm. A test tries every keyword in 117 places: where no quotes are asked, the text means the same as with them.
 
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns count UTF-16 units, UTF-8 bytes or characters (LSP's `positionEncoding`, `PositionEncoding`). A column inside of a character gives its start, and one behind the end of the line the line's end, as LSP says. A column costs at most two blocks of 4,096 units, however long the line is. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
 4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
@@ -583,8 +592,9 @@ Generated code for lists:
 2. `SyntaxFacts`:
    - `GetKindName(kind)`, `GetKeywordText(kind)` and `IsKeyword(kind)`;
    - `GetKeywordCategory(kind)` and `IsBareLabelKeyword(kind)` from kwlist;
-   - not built yet: the text of a token whose kind has only one, and `GetNodeType(kind)`;
-   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4) and is internal so far; `NameSlots` adjusts it where it depends on the parts next to the name.
+   - `GetNodeType(kind)`, the class of a node's kind (generated), and `GetText(kind)`, the text of a kind that has only one (by hand; `<>` has none, because it is also written `!=`);
+   - `NeedsQuotes(name, place)`: whether a name has to be written in quotes in a place of a `NameCategory` (by hand, §1.11);
+   - the slot metadata: the `NameCategory` of every name slot, for classification, quoting helpers and docs (§1.11). It is emitted per node (§2.4); `NameSlots` adjusts it where it depends on the parts next to the name. `SyntaxToken.NameCategory` makes it public.
 
    Two tables are written by hand over these facts: the allocation-free keyword lookup (`Lexing/KeywordTable.cs`; [lexer.md](lexer.md) §9.8: lengths 2..17, any char ≥ U+0080 rejected before ASCII-only folding, as in `ScanKeywordLookup`) and the table of the parser's name predicates (`ParserKinds`, §3.3).
 3. Visitors and walker:
@@ -1288,7 +1298,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree                  // storage-
     public int ToPostgresPosition(int offset);                  // §1.10
     public int FromPostgresPosition(int position);
     public int? FromPostgresPosition(PostgresPosition position);
-    public TokenEnumerable GetTokens(bool includeMissing = false);   // the tree's tokens in text order, EOF last (struct enumerable)
+    public SyntaxTokenEnumerable GetTokens(bool includeMissing = false);   // the tree's tokens in text order, EOF last (struct enumerable)
 }
 
 public static class SqlStates                                 // five-character codes of vendor/postgresql/errcodes.txt
@@ -2275,19 +2285,9 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 What §1.4 to §1.8, §2.3 and §8 declare and the code does not have, compared member by member on 2026-12-23. The M2 API
 review starts from this list, and from what was left out on purpose (§8).
 
-- **`SyntaxToken`** (§1.4): `IsBareLabel` (there is `SyntaxFacts.IsBareLabelKeyword`), `Value` with the `TokenValue` union,
-  `ValueTextEquals`, `HasLeadingTrivia`, `HasTrailingTrivia`, `ContainsDiagnostics`, `GetDiagnostics` and `IsEquivalentTo`.
-  `GetNextToken` and `GetPreviousToken` have no parameter `includeZeroWidth`: they leave missing tokens out.
-- **Trivia** (§1.5): `SyntaxTrivia.GetStructure` and with it `SkippedTokensTriviaSyntax`, `UescapeClauseTriviaSyntax` and
-  their `ParentTrivia`. So nothing leads from a skipped item or a UESCAPE clause to its tokens yet, nor to the missing
-  string of a broken clause (F-01). `SyntaxTriviaList` has no `Count` and no indexer.
+- **`SyntaxToken`** (§1.4): `ContainsDiagnostics`, `GetDiagnostics` and `IsEquivalentTo`.
 - **`SyntaxNode`** (§1.6): `ContainsSkippedText`, `ContainsDiagnostics`, `GetDiagnostics`, `DescendantTrivia`, `Traverse`,
   `FindToken` (the tree has one), `FindNode`, `IsEquivalentTo` with `EquivalenceMode`, and `GetText`.
-- **Lists** (§1.7): `SeparatedSyntaxList.GetWithSeparators` and its `SyntaxNodeOrTokenList`.
-- **`SyntaxNodeOrToken`** (§1.8): nothing is missing.
-- **`SyntaxFacts`** (§2.3): the text of a token whose kind has only one, `GetNodeType`, and a public way to the
-  `NameCategory` of a slot.
-- **`SyntaxTree`** (§8): `includeMissing` of `GetTokens`.
 - **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics. `Diagnostic.Expected` exists and is always empty.
 
 The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,

@@ -106,10 +106,10 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
     public abstract TResult? Accept<TResult>(SqlSyntaxVisitor<TResult> visitor);
 
     /// <summary>The first token of the node. It can be missing.</summary>
-    public SyntaxToken GetFirstToken() => _tree.GetToken(_first);
+    public SyntaxToken GetFirstToken() => this is StructuredTriviaSyntax ? Token(_first) : _tree.GetToken(_first);
 
     /// <summary>The last token of the node. It can be missing.</summary>
-    public SyntaxToken GetLastToken() => _tree.GetToken(_last);
+    public SyntaxToken GetLastToken() => this is StructuredTriviaSyntax ? Token(_last) : _tree.GetToken(_last);
 
     /// <summary>The trivia before the node's first token.</summary>
     public SyntaxTriviaList GetLeadingTrivia() => GetFirstToken().LeadingTrivia;

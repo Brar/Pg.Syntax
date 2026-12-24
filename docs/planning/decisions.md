@@ -636,8 +636,12 @@ taken from them:
   `SyntaxTree.Lines` and `GetLines(LineBreaks)` are gone. Columns follow LSP: one behind the end of the line is its end.
 - **`Parse` takes a `SourceText`, also with a span**, and a `CancellationToken`. The kernel's tree has a `Span` too, because its
   `FindToken` checks against it and is not virtual.
-- **Left out**, with the reasons in syntax-tree.md §8: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the two like
-  it, and the extension members. The design had them, so the review has to say whether that is right.
+- **`SyntaxToken.Value` is a nullable `TokenValue`**, and `NumericText` and `BitString` are types of their own. The union itself is
+  still the unconfirmed proposal of the plan. `GetNextToken` and its like say `includeMissing`, as `GetTokens` does.
+- **`SyntaxFacts.NeedsQuotes`** is new. Without it the `NameCategory` of a token would have been of no use to a tool that writes
+  a name: eleven words are accepted by their category and are read as something else beside certain neighbours.
+- **Left out**, with the reasons in syntax-tree.md §8 and §1.4: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the
+  two like it, the extension members, and `SyntaxToken.IsBareLabel`. The design had them, so the review has to say whether that is right.
 
 ### Open after the spike
 

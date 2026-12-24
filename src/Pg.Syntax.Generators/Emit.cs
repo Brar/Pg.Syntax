@@ -487,9 +487,11 @@ internal static class Emit
         string visitor = language.VisitorName;
         var visits = new StringBuilder();
         var results = new StringBuilder();
+        var classes = new StringBuilder();
         foreach (KeyValuePair<string, string> type in nodeTypes)
         {
             string name = Naming.WithoutSyntaxSuffix(type.Key);
+            classes.Append("        ").Append(language.KindEnum).Append('.').Append(name).Append(" => typeof(").Append(type.Value).Append("),\n");
             string comment = "    /// <summary>Visits a <see cref=\"" + type.Value + "\"/>.</summary>\n";
             visits.Append('\n').Append(comment).Append("    public virtual void Visit").Append(name).Append('(').Append(type.Value).Append(" node) => DefaultVisit(node);\n");
             results.Append('\n').Append(comment).Append("    public virtual TResult? Visit").Append(name).Append('(').Append(type.Value).Append(" node) => DefaultVisit(node);\n");
@@ -520,6 +522,15 @@ internal static class Emit
                 /// <summary>What the methods for the node types return unless they are overridden: the default.</summary>
                 public virtual TResult? DefaultVisit({{types.Root}} node) => default;
             {{results}}}
+
+            public static partial class {{language.Prefix}}Facts
+            {
+                /// <summary>The class of the nodes of a kind; null for any other kind.</summary>
+                public static global::System.Type? GetNodeType({{language.KindEnum}} kind) => kind switch
+                {
+            {{classes}}        _ => null,
+                };
+            }
 
             /// <summary>What a declared slot of a node holds. A list is one slot with several children.</summary>
             internal readonly struct Slot

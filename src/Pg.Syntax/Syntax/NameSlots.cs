@@ -30,6 +30,30 @@ internal static class NameSlots
         };
     }
 
+    /// <summary>
+    /// Whether a place for a name takes a keyword without quotes (syntax-tree.md §1.11). A word that depends on its neighbours
+    /// can be read as something else all the same.
+    /// </summary>
+    public static bool Accepts(NameCategory place, SyntaxKind keyword) => (place, SyntaxFacts.GetKeywordCategory(keyword)) switch
+    {
+        (NameCategory.ColLabel, _) => true,
+        (NameCategory.BareColLabel, _) => SyntaxFacts.IsBareLabelKeyword(keyword),
+        (_, KeywordCategory.Unreserved) => true,
+        (NameCategory.ColId, KeywordCategory.ColumnName) => true,
+        (NameCategory.TypeFunctionName, KeywordCategory.TypeFunctionName) => true,
+        (NameCategory.NonReservedWord or NameCategory.RoleSpec, KeywordCategory.ColumnName or KeywordCategory.TypeFunctionName) => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// The keywords that are accepted as names, and that can be read as something else because of what stands beside them:
+    /// before a parenthesis, behind a <c>U&amp;</c> literal, at the beginning of a window specification or behind its ORDER BY,
+    /// and before the words that make the lookahead filter change them.
+    /// </summary>
+    public static bool DependsOnNeighbours(SyntaxKind keyword) => keyword is SyntaxKind.OperatorKeyword or SyntaxKind.UescapeKeyword
+        or SyntaxKind.PartitionKeyword or SyntaxKind.RangeKeyword or SyntaxKind.RowsKeyword or SyntaxKind.GroupsKeyword or SyntaxKind.UnboundedKeyword
+        or SyntaxKind.NullsKeyword or SyntaxKind.FormatKeyword or SyntaxKind.WithoutKeyword or SyntaxKind.BetweenKeyword;
+
     /// <summary>The category of the place where a token stands; <see cref="NameCategory.None"/> if the token is no name.</summary>
     public static NameCategory GetCategory(SyntaxToken token)
     {

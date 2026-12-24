@@ -33,7 +33,8 @@ public class CancellationTests
     public void A_long_parse_ends_soon(string piece, int count, string end)
     {
         string text = (piece[0] == '(' ? "SELECT " : "") + string.Concat(Enumerable.Repeat(piece, count)) + end;
-        using var source = new CancellationTokenSource(150);
+        using var source = new CancellationTokenSource();
+        CancelAfter(source, 150);
 
         OperationCanceledException exception = Assert.Throws<OperationCanceledException>(() => SyntaxTree.Parse(text, cancellationToken: source.Token));
 
@@ -45,7 +46,8 @@ public class CancellationTests
     {
         // Deep enough for the second run on the large stack, and then long.
         string text = "SELECT " + new string('(', 4000) + "1" + new string(')', 4000) + string.Concat(Enumerable.Repeat(", a + 1", 2_000_000));
-        using var source = new CancellationTokenSource(400);
+        using var source = new CancellationTokenSource();
+        CancelAfter(source, 400);
         Exception? caught = null;
         var small = new Thread(
             () => caught = Record.Exception(() => { SyntaxTree.Parse(text, cancellationToken: source.Token); }), 512 * 1024);
@@ -53,6 +55,28 @@ public class CancellationTests
         small.Join();
 
         Assert.IsType<OperationCanceledException>(caught);
+    }
+
+    /// <summary>With a thread of its own: a timer waits for the thread pool, which other tests keep busy for seconds.</summary>
+    private static void CancelAfter(CancellationTokenSource source, int milliseconds)
+    {
+        var thread = new Thread(() =>
+        {
+            Thread.Sleep(milliseconds);
+            try
+            {
+                source.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The test is over, and has failed.
+            }
+        })
+        {
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal,
+        };
+        thread.Start();
     }
 
     /// <summary>The checks do not change a tree, wherever they fall.</summary>

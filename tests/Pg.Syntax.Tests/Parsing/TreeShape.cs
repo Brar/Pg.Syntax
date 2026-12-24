@@ -77,7 +77,8 @@ internal sealed class TreeShape
     public static IReadOnlyList<(Type Type, SyntaxKind Kind)> NodeKinds { get; } =
     [
         .. typeof(SyntaxNode).Assembly.GetTypes()
-            .Where(static type => type.IsSealed && type.IsAssignableTo(typeof(SyntaxNode)) && !type.Name.StartsWith("Missing", StringComparison.Ordinal))
+            .Where(static type => type.IsSealed && type.IsAssignableTo(typeof(SyntaxNode)) && !type.IsAssignableTo(typeof(StructuredTriviaSyntax))
+                && !type.Name.StartsWith("Missing", StringComparison.Ordinal))
             .Select(static type => (type, Enum.Parse<SyntaxKind>(type.Name[..^"Syntax".Length]))),
     ];
 
@@ -184,9 +185,9 @@ internal sealed class TreeShape
     private static (int First, int Last)? ShortSpanOf(SyntaxNode node, SyntaxTree tree) => node switch
     {
         FunctionArgumentSyntax { VariadicKeyword: not null } or ArrayExpressionSyntax { ArrayKeyword: not null } when node.FirstHandle > 0 =>
-            (TokenHandle.RawIndex(tree.GetNeighbour(node.FirstHandle, 1).Handle), TokenHandle.RawIndex(node.LastHandle)),
+            (TokenHandle.RawIndex(tree.GetNeighbour(node.FirstHandle, forward: true, includeMissing: false).Handle), TokenHandle.RawIndex(node.LastHandle)),
         GenericTypeNameSyntax { Modifiers: { } modifiers } when modifiers.FirstHandle > 0 =>
-            (TokenHandle.RawIndex(node.FirstHandle), TokenHandle.RawIndex(tree.GetNeighbour(modifiers.FirstHandle, -1).Handle)),
+            (TokenHandle.RawIndex(node.FirstHandle), TokenHandle.RawIndex(tree.GetNeighbour(modifiers.FirstHandle, forward: false, includeMissing: false).Handle)),
         _ => null,
     };
 

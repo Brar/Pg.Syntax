@@ -6,10 +6,14 @@ namespace Pg.Syntax.Syntax;
 
 /// <summary>
 /// The trivia before or behind a token. Nothing is stored for it: enumerating the list reads the text between the
-/// tokens again. The list has no index and no count yet: to use one, copy it to an array.
+/// tokens again. So <c>foreach</c> is the best way to go through it; <see cref="Count"/> and the index read it too, or for a
+/// longer list keep what they found.
 /// </summary>
-public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
+public readonly struct SyntaxTriviaList : IReadOnlyList<SyntaxTrivia>
 {
+    /// <summary>Up to this length the text is read for each question. That is a constant cost.</summary>
+    private const int ShortLength = 64;
+
     private readonly SyntaxToken _token;
     private readonly int _start;
     private readonly int _end;
@@ -25,6 +29,55 @@ public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
 
     /// <summary>The text that the trivia covers.</summary>
     public TextSpan FullSpan => TextSpan.FromBounds(_start, _end);
+
+    /// <inheritdoc/>
+    public int Count
+    {
+        get
+        {
+            if (_end - _start > ShortLength)
+            {
+                return Items.Length;
+            }
+
+            int count = 0;
+            for (Enumerator items = GetEnumerator(); items.MoveNext();)
+            {
+                count++;
+            }
+
+            return count;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such trivia.</exception>
+    public SyntaxTrivia this[int index]
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            if (_end - _start > ShortLength)
+            {
+                SyntaxTrivia[] all = Items;
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, all.Length);
+                return all[index];
+            }
+
+            int rest = index;
+            foreach (SyntaxTrivia item in this)
+            {
+                if (rest-- == 0)
+                {
+                    return item;
+                }
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(index), index, "There is no such trivia.");
+        }
+    }
+
+    private SyntaxTrivia[] Items => _token.SyntaxTree!.GetTriviaItems(this);
 
     /// <summary>Whether there is any trivia.</summary>
     public bool Any() => _end > _start;
@@ -89,6 +142,7 @@ public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
             ReadOnlySpan<TokenData> tokens = tree.RawTokens;
             int start = _position;
             int end = _list._end;
+            int inside = -1;
             SyntaxKind kind;
             if (start >= tree.VisibleEnd)
             {
@@ -99,6 +153,7 @@ public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
             else if (_raw < tokens.Length - 1 && tokens[_raw].Start == start)
             {
                 // A token that is no token of the tree.
+                inside = _raw;
                 if ((tokens[_raw].Flags & TokenFlags.UescapeClause) != 0)
                 {
                     kind = SyntaxKind.UescapeClauseTrivia;
@@ -118,7 +173,7 @@ public readonly struct SyntaxTriviaList : IEnumerable<SyntaxTrivia>
                 kind = Scan(text[..end], start, out _position);
             }
 
-            _current = new SyntaxTrivia(_list._token, kind, start, _position - start);
+            _current = new SyntaxTrivia(_list._token, kind, start, _position - start, inside);
             return true;
         }
 
