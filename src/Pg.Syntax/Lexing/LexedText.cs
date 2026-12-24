@@ -17,7 +17,7 @@ internal sealed class LexedText
     private readonly bool _hasSurrogates;
 
     private LexedText(
-        SourceText source, TextSpan span, int visibleEnd, TokenData[] tokens, LexDiagnostic[] diagnostics, int maxBracketDepth, bool hasSurrogates, bool hasLoneSurrogate)
+        SourceText source, TextSpan span, int visibleEnd, TokenData[] tokens, LexDiagnostic[] diagnostics, int maxBracketDepth, bool hasSurrogates, bool hasLoneSurrogate, bool hasOpenComment)
     {
         Source = source;
         Text = source.ToString();
@@ -29,9 +29,7 @@ internal sealed class LexedText
         MaxBracketDepth = maxBracketDepth;
         _hasSurrogates = hasSurrogates;
         HasLoneSurrogate = hasLoneSurrogate;
-
-        // The comment runs to the end, so this is the last error of the lexer, and few others can come behind it.
-        HasOpenComment = Array.FindLastIndex(diagnostics, static diagnostic => diagnostic.Code == LexDiagnosticCode.UnterminatedComment) >= 0;
+        HasOpenComment = hasOpenComment;
     }
 
     public SourceText Source { get; }
@@ -119,12 +117,13 @@ internal sealed class LexedText
         (TokenData[] tokens, List<LexDiagnostic>? diagnostics) =
             new Lexer<TKeywords>(visible, span.Start, keywords, backslashQuote, literalLimit, repairs, cancellationToken).Run();
         int fromLexer = diagnostics?.Count ?? 0;
+        bool hasOpenComment = fromLexer > 0 && diagnostics![^1].Code == LexDiagnosticCode.UnterminatedComment;      // it runs to the end, so nothing comes behind it
         int maxDepth = filter ? TokenFilter.Run(visible, tokens, ref diagnostics, cancellationToken) : 0;
 
         // The filter's diagnostics were added after the lexer's. Each of the two is in the order of the key, and by the key each
         // stands where PostgreSQL raises it: with the token it was reading at that moment.
         LexDiagnostic[] sorted = diagnostics is null ? []
-            : Merge(CollectionsMarshal.AsSpan(diagnostics)[..fromLexer], CollectionsMarshal.AsSpan(diagnostics)[fromLexer..]);
+            : Merge(CollectionsMarshal.AsSpan(diagnostics)[..fromLexer], CollectionsMarshal.AsSpan(diagnostics)[fromLexer..], cancellationToken);
 
         // Warnings of this library, which PostgreSQL does not have. They come behind everything PostgreSQL says.
         if (nul >= 0)
@@ -139,28 +138,31 @@ internal sealed class LexedText
             AddWarning(LexDiagnosticCode.LoneSurrogate, span.Start + loneSurrogate);
         }
 
-        return new LexedText(source, span, visibleEnd, tokens, sorted, maxDepth, hasSurrogates, loneSurrogate >= 0);
+        return new LexedText(source, span, visibleEnd, tokens, sorted, maxDepth, hasSurrogates, loneSurrogate >= 0, hasOpenComment);
 
         void AddWarning(LexDiagnosticCode code, int position) =>
             sorted = [.. sorted, new LexDiagnostic(code, tokens.Length, LexStage.Lexer, sorted.Length, position, NearKind.None, 0, 0, tokens.Length - 1)];
     }
 
-    private static LexDiagnostic[] Merge(ReadOnlySpan<LexDiagnostic> lexer, ReadOnlySpan<LexDiagnostic> filter)
+    /// <summary>Puts two lists together that are each in the order of the key.</summary>
+    internal static LexDiagnostic[] Merge(ReadOnlySpan<LexDiagnostic> lexer, ReadOnlySpan<LexDiagnostic> filter, CancellationToken cancellationToken)
     {
-        var merged = new LexDiagnostic[lexer.Length + filter.Length];
-        int next = 0;
-        int count = 0;
-        foreach (LexDiagnostic diagnostic in lexer)
+        LexDiagnostic[] merged = new LexDiagnostic[lexer.Length + filter.Length];
+        int fromLexer = 0;
+        int fromFilter = 0;
+        while (fromLexer < lexer.Length && fromFilter < filter.Length)
         {
-            while (next < filter.Length && LexDiagnostic.CompareKeys(filter[next], diagnostic) < 0)
+            int count = fromLexer + fromFilter;
+            if (count % (1 << 14) == 0)
             {
-                merged[count++] = filter[next++];
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
-            merged[count++] = diagnostic;
+            merged[count] = LexDiagnostic.CompareKeys(filter[fromFilter], lexer[fromLexer]) < 0 ? filter[fromFilter++] : lexer[fromLexer++];
         }
 
-        filter[next..].CopyTo(merged.AsSpan(count));
+        LongArrays.Copy(lexer[fromLexer..], merged.AsSpan(fromLexer + fromFilter), cancellationToken);
+        LongArrays.Copy(filter[fromFilter..], merged.AsSpan(lexer.Length + fromFilter), cancellationToken);
         return merged;
     }
 

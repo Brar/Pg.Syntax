@@ -96,9 +96,6 @@ public sealed class Diagnostic
     /// </summary>
     public bool IsPostgresCompatible { get; init; } = true;
 
-    /// <summary>For a syntax error, what could have stood there; an addition of this library.</summary>
-    public ImmutableArray<string> Expected { get; init; } = [];
-
     /// <inheritdoc/>
     public override string ToString() => $"{Severity.ToString().ToUpperInvariant()}: {Message}";
 }

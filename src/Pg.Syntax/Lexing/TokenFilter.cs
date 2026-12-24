@@ -58,16 +58,16 @@ internal static class TokenFilter
         int nextCheck = 0;
         for (int k = 0; k < tokens.Length; k++)
         {
+            if (k >= nextCheck)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                nextCheck = k + (1 << 16);
+            }
+
             int kind = (int)tokens[k].Kind;
             if ((uint)kind >= (uint)actions.Length || actions[kind] == 0)
             {
                 continue;       // that is nearly every token, and nearly no work
-            }
-
-            if (k >= nextCheck)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                nextCheck = k + (1 << 14);
             }
 
             ref TokenData token = ref tokens[k];

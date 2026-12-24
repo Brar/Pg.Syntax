@@ -18,9 +18,65 @@ public class CancellationTests
             Assert.Equal(cancelled, Assert.Throws<OperationCanceledException>(() => SyntaxTree.Parse(text, cancellationToken: cancelled)).CancellationToken);
         }
 
-        LexedText lexed = LexedText.Lex("U&'a'");
+    }
+
+    /// <summary>
+    /// The steps between the lexer and the parser. For a text of a few megabytes each of them goes through a hundred megabytes, also
+    /// if there is nothing for it to do: this text has no token that the filter looks at.
+    /// </summary>
+    [Fact]
+    public void The_steps_between_the_lexer_and_the_parser_can_be_cancelled()
+    {
+        var cancelled = new CancellationToken(canceled: true);
+        LexedText lexed = LexedText.Lex("a b c");
+        LexDiagnostic[] errors = [.. LexedText.Lex("1a 1b").Diagnostics];
         List<LexDiagnostic>? diagnostics = null;
+
         Assert.Throws<OperationCanceledException>(() => TokenFilter.Run(lexed.Text, lexed.Tokens, ref diagnostics, cancelled));
+        Assert.Throws<OperationCanceledException>(() => LongArrays.Copy<TokenData>(lexed.Tokens, new TokenData[lexed.Tokens.Length], cancelled));
+        byte[] target = new byte[LongArrays.PieceBytes + 1];
+        Assert.Throws<OperationCanceledException>(() => LongArrays.Copy<byte>([.. Enumerable.Repeat((byte)1, target.Length)], target, cancelled));
+        Assert.DoesNotContain((byte)1, target);         // it looks before each piece, not only at the end
+        Assert.Throws<OperationCanceledException>(() => LexedText.Merge(errors, errors, cancelled));
+        Assert.Throws<OperationCanceledException>(() => LexedText.Merge(errors, [], cancelled));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(LongArrays.PieceBytes / sizeof(int))]
+    [InlineData((LongArrays.PieceBytes / sizeof(int)) + 1)]
+    [InlineData((3 * LongArrays.PieceBytes / sizeof(int)) + 7)]
+    public void A_copy_in_pieces_is_the_whole_array(int length)
+    {
+        int[] source = [.. Enumerable.Range(1, length)];
+        int[] target = new int[length + 1];
+
+        LongArrays.Copy<int>(source, target, CancellationToken.None);
+
+        Assert.Equal([.. source, 0], target);
+    }
+
+    /// <summary>The errors of the lexer and those of the filter, in the order in which PostgreSQL would find them.</summary>
+    [Theory]
+    [InlineData("", "U&'\\zz' 1a ", "")]
+    [InlineData("1a ", "U&'\\zz' ", "")]
+    [InlineData("U&'\\zz' ", "1a ", "")]
+    [InlineData("", "U&'\\zz' ", "1a")]
+    [InlineData("", "1a ", "/* open")]
+    public void Many_errors_stay_in_order(string start, string piece, string end)
+    {
+        const int Count = 40_000;
+        LexedText lexed = LexedText.Lex(start + string.Concat(Enumerable.Repeat(piece, Count)) + end);
+
+        int errors = (piece.Length > 8 ? 2 : 1) * Count;
+        Assert.Equal(errors + (start.Length > 0 ? 1 : 0) + (end.Length > 0 ? 1 : 0), lexed.Diagnostics.Length);
+        for (int i = 1; i < lexed.Diagnostics.Length; i++)
+        {
+            Assert.True(LexDiagnostic.CompareKeys(lexed.Diagnostics[i - 1], lexed.Diagnostics[i]) < 0, $"The error {i} comes before the one in front of it.");
+        }
+
+        Assert.Equal(end.StartsWith("/*", StringComparison.Ordinal), lexed.HasOpenComment);
     }
 
     /// <summary>The lexer alone, because it would be the first to see a cancellation: long rows of tokens, and one row of signs.</summary>

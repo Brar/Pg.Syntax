@@ -193,7 +193,7 @@ internal ref partial struct Lexer<TKeywords>
         }
 
         TokenData[] tokens = GC.AllocateUninitializedArray<TokenData>(_count);
-        _tokens.AsSpan(0, _count).CopyTo(tokens);
+        LongArrays.Copy(_tokens.AsSpan(0, _count), tokens, _cancellationToken);
         ArrayPool<TokenData>.Shared.Return(_tokens);
         _tokens = [];
         return (tokens, _diagnostics);
@@ -226,7 +226,7 @@ internal ref partial struct Lexer<TKeywords>
     private TokenData[] Grow()
     {
         TokenData[] larger = ArrayPool<TokenData>.Shared.Rent(_tokens.Length * 2);
-        _tokens.AsSpan(0, _count).CopyTo(larger);
+        LongArrays.Copy(_tokens.AsSpan(0, _count), larger, _cancellationToken);
         ArrayPool<TokenData>.Shared.Return(_tokens);
         return _tokens = larger;
     }
