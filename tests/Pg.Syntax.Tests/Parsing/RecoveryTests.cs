@@ -422,15 +422,16 @@ public class RecoveryTests
                     continue;
                 }
 
-                int start = tokens[candidates[random.Next(candidates.Length)]].Start;
-                TokenData[] actual = LexedText.Lex(text, endAtLine: [start]).Tokens;
+                TokenData literal = tokens[candidates[random.Next(candidates.Length)]];
+                int start = literal.Start;
+                int line = random.Next(3) > 0 ? start : start + random.Next(literal.Length);        // where it may end at the earliest
+                TokenData[] actual = LexedText.Lex(text, ended: [new EndedLiteral(start, line)]).Tokens;
                 TokenData ended = actual.Single(token => token.Start == start && token.Length > 0);
                 if ((ended.Flags & TokenFlags.Unterminated) == 0)
                 {
                     // Every line of it has its quotes: 'a' and on the next line 'b'. Then nothing is changed.
-                    TokenData whole = tokens[candidates.First(k => tokens[k].Start == start)];
-                    bool isClosed = (whole.Flags & TokenFlags.Continued) != 0
-                        && text.Substring(start, whole.Length).Split('\r', '\n').Where(static line => line.Contains('\'', StringComparison.Ordinal)).All(static line => line.Count(static c => c == '\'') % 2 == 0 || line.Contains('\\', StringComparison.Ordinal));
+                    bool isClosed = line > start || ((literal.Flags & TokenFlags.Continued) != 0
+                        && text.Substring(start, literal.Length).Split('\r', '\n').Where(static line => line.Contains('\'', StringComparison.Ordinal)).All(static line => line.Count(static c => c == '\'') % 2 == 0 || line.Contains('\\', StringComparison.Ordinal)));
                     if (!isClosed || !Same(actual, tokens, static position => position))
                     {
                         problems.Add($"{text}\n    The literal at {start} is whole, but the tokens have changed, or it is not whole.");
@@ -450,7 +451,7 @@ public class RecoveryTests
                 }
 
                 Interlocked.Increment(ref compared);
-                if (LineEnd(text, end) != end || !Same(actual, expected, position => position > end ? position - 1 : position))
+                if (end < line || LineEnd(text, end) != end || !Same(actual, expected, position => position > end ? position - 1 : position))
                 {
                     problems.Add($"{text}\n    The literal at {start} ends at {end}, and the tokens are not those with a quote there.");
                 }
@@ -584,7 +585,7 @@ public class RecoveryTests
     public void Nothing_of_the_first_reading_is_left()
     {
         // A literal that has its quotes on every line is read once more, and its errors are listed once.
-        Assert.Single(LexedText.Lex("SELECT E'\\ud800'", endAtLine: [7]).Diagnostics);
+        Assert.Single(LexedText.Lex("SELECT E'\\ud800'", ended: [new EndedLiteral(7, 7)]).Diagnostics);
 
         // PostgreSQL's error is at the literal, and only the literal is shown.
         SyntaxTree tree = SyntaxTree.Parse("SELECT 'a;\nSELECT 1;");

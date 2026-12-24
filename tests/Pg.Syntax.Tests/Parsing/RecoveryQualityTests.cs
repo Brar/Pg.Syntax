@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Text;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Lexing;
+using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Syntax;
+using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Tests.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
@@ -99,6 +101,94 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         Assert.InRange(texts, 300, int.MaxValue);
         Assert.True((double)lost / texts < 0.005, "More statements behind a missing quote are lost than before.");
         Assert.True((double)more / texts < 0.06, "More texts with a missing quote have a second error than before.");
+    }
+
+    /// <summary>Statements with a string of several lines. The string is typed; <c>¦</c> stands where its quotes are.</summary>
+    private static readonly string[] s_typed =
+    [
+        "COMMENT ON TABLE t IS ¦This table holds the orders.\n\nEvery order has one customer and at least one line.\nSelect the open ones with the view above.¦;",
+        "INSERT INTO t (key, value) VALUES (¦{\n  \"name\": \"x\",\n  \"tags\": [1, 2, 3],\n  \"a\": {\"b\": true}\n}¦, 1);",
+        "CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS ¦\nDECLARE\n  x int := 1;\nBEGIN\n  IF new.a IS NULL THEN\n    UPDATE t SET a = 1;\n  END IF;\n\n  RETURN new;\nEND;\n¦;",
+        "INSERT INTO p VALUES (1, ¦<div class=\"c\">\n  <p>Hello, world!</p>\n  <a href=\"x\">link</a>\n</div>¦);",
+        "SELECT cron.schedule(¦DELETE FROM a WHERE b < now();\nDELETE FROM c;\nVACUUM a;¦, 1);",
+        "UPDATE t SET a = ¦one\ntwo, three; four\nfive¦ WHERE b = 1;",
+    ];
+
+    /// <summary>
+    /// Somebody types a string of several lines in the middle of a script: whatever is there of it so far, the statements
+    /// behind it are what they are, and there is hardly ever more than one error.
+    /// </summary>
+    [Fact]
+    public void Typing_a_string_of_several_lines_leaves_the_next_statements_where_they_are()
+    {
+        const string Next = "SELECT z FROM nt WHERE z = 'b';\n\nINSERT INTO t VALUES ('c', 'd');\n\nCREATE TABLE u (a text DEFAULT 'e');\n\nSELECT 'f';";
+        string[] expected = [.. ((StatementListSyntax)SyntaxTree.Parse(Next).Root).Statements.Select(static statement => TreeText.Of(statement))];
+        int texts = 0;
+        int lost = 0;
+        int errors = 0;
+        int wrongLine = 0;
+        foreach (string typed in s_typed)
+        {
+            int start = typed.IndexOf('¦', StringComparison.Ordinal);
+            string text = typed.Replace('¦', '\'');
+            Assert.False(SyntaxTree.Parse(text).HasErrors, text);
+            for (int length = start + 1; length < typed.LastIndexOf('¦', StringComparison.Ordinal); length++)
+            {
+                foreach (string end in (string[])["\n\n", ";\n\n"])
+                {
+                    SyntaxTree tree = SyntaxTree.Parse(text[..length] + end + Next);
+                    string[] actual = [.. ((StatementListSyntax)tree.Root).Statements.Select(static statement => TreeText.Of(statement))];
+                    texts++;
+                    lost += actual.Length > expected.Length && actual[^expected.Length..].SequenceEqual(expected) ? 0 : 1;
+                    errors += tree.Diagnostics.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+                    wrongLine += tree.Diagnostics.Any(diagnostic => diagnostic.Id == "MissingQuote" && ((SourceLocation)diagnostic.Location).Span.Start == start) ? 0 : 1;
+                }
+            }
+        }
+
+        output.WriteLine($"{texts} texts, {(double)lost / texts:P1} without the next statements, {(double)errors / texts:F2} errors in each, {(double)wrongLine / texts:P1} with the warning at another place");
+        Assert.InRange(texts, 800, int.MaxValue);
+        Assert.True((double)lost / texts < 0.01, "More statements are lost while a string is typed than before.");
+        Assert.True((double)errors / texts < 1.01, "There are more errors while a string is typed than before.");
+        Assert.True((double)wrongLine / texts < 0.01, "The warning stands at another string more often than before.");
+    }
+
+    /// <summary>
+    /// Every statement of PostgreSQL's test suites is recognized behind a line on which only the semicolon is missing, or a
+    /// quote and with it the semicolon.
+    /// </summary>
+    [Fact]
+    public void Every_kind_of_statement_begins_behind_a_line_without_its_end()
+    {
+        string[] statements =
+        [
+            .. CorpusInputs.Files.Where(static file => file.Key.StartsWith("capture/", StringComparison.Ordinal)).OrderBy(static file => file.Key, StringComparer.Ordinal)
+                .SelectMany(static file => file.Value.Texts.Where((text, i) => text.Length < 1000 && file.Value.File.Records[i] is { Mode: RawParseMode.Default, Outcome: PgoOutcome.Ok }))
+                .Distinct(StringComparer.Ordinal),
+        ];
+        foreach (string before in (string[])["SELECT a FROM t WHERE x = 1\n", "SELECT a FROM t WHERE x = 'b;\n"])
+        {
+            var lost = new ConcurrentBag<string>();
+            int count = 0;
+            Parallel.ForEach(statements, text =>
+            {
+                SyntaxList<RawStatementSyntax> alone = ((StatementListSyntax)SyntaxTree.Parse(text).Root).Statements;
+                if (alone.Count != 1 || alone[0].Span.Start != 0)
+                {
+                    return;
+                }
+
+                Interlocked.Increment(ref count);
+                SyntaxList<RawStatementSyntax> behind = ((StatementListSyntax)SyntaxTree.Parse(before + text).Root).Statements;
+                if (behind.Count != 2 || TreeText.Of(behind[1]) != TreeText.Of(alone[0]))
+                {
+                    lost.Add(text);
+                }
+            });
+            output.WriteLine($"{lost.Count} of {count} statements are lost behind {before.Trim()}");
+            Assert.InRange(count, 10_000, int.MaxValue);
+            Assert.True(lost.Count < count / 200, string.Join("\n", lost.OrderBy(static text => text.Length).Take(30)));
+        }
     }
 
     [Fact]

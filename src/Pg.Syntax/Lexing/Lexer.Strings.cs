@@ -148,6 +148,29 @@ internal static class QuoteScanning
     }
 }
 
+/// <summary>
+/// A literal or a quoted identifier whose closing quote is probably missing. It ends at the end of a line instead: the first
+/// one on which it is open, but none before a certain place.
+/// </summary>
+/// <param name="Start">Where it begins.</param>
+/// <param name="Line">A place on the first line at whose end it may end. Its beginning, if that is its own line.</param>
+internal readonly record struct EndedLiteral(int Start, int Line)
+{
+    /// <summary>The line of the one that begins at a place in the text, or −1 if there is none.</summary>
+    public static int Find(EndedLiteral[] ended, int start)
+    {
+        foreach (EndedLiteral literal in ended)
+        {
+            if (literal.Start == start)
+            {
+                return literal.Line;
+            }
+        }
+
+        return -1;
+    }
+}
+
 internal ref partial struct Lexer<TKeywords>
 {
     /// <summary>
@@ -156,7 +179,7 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     private void ScanQuoted(int start, QuoteKind kind)
     {
-        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0 && ScanQuotedToLineEnd(start, kind))
+        if (_ended is not null && EndedLiteral.Find(_ended, start) is >= 0 and int line && ScanQuotedToLineEnd(start, kind, line))
         {
             return;
         }
@@ -223,10 +246,11 @@ internal ref partial struct Lexer<TKeywords>
     }
 
     /// <summary>
-    /// The same for a literal whose quote is probably missing: the first segment that has no closing quote on its line ends
-    /// there. Reports nothing for that; recovery does. Returns false if every segment has one, and then nothing is done.
+    /// The same for a literal whose quote is probably missing: it ends at the end of a line, the first one from
+    /// <paramref name="line"/> on at which it is open. Reports nothing for that; recovery does. Returns false if there is no
+    /// such line, and then nothing is done.
     /// </summary>
-    private bool ScanQuotedToLineEnd(int start, QuoteKind kind)
+    private bool ScanQuotedToLineEnd(int start, QuoteKind kind, int line)
     {
         ReadOnlySpan<char> s = _s;
         TokenFlags flags = TokenFlags.None;
@@ -235,8 +259,8 @@ internal ref partial struct Lexer<TKeywords>
         int i = start + QuoteScanning.OpenerLength(kind);
         while (true)
         {
-            // To the segment the line is all of the text.
-            int end = LineEnd(i);
+            // For the segment the text ends with the line.
+            int end = LineEnd(Math.Max(i, line));
             _s = s[..end];
             int close = ScanSegment(start, i, kind, ref flags, ref hadError);
             _s = s;

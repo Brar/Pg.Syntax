@@ -67,9 +67,9 @@ internal sealed class LexedText
     }
 
     /// <summary>Lexes SQL: PostgreSQL's keywords, and the filter.</summary>
-    /// <param name="endAtLine">For recovery: where the literals begin that end at their line (<see cref="Lexer{TKeywords}"/>).</param>
-    public static LexedText Lex(string text, BackslashQuoteMode backslashQuote = BackslashQuoteMode.SafeEncoding, int[]? endAtLine = null) =>
-        Lex(text, default(SqlKeywords), backslashQuote, filter: true, endAtLine: endAtLine);
+    /// <param name="ended">For recovery: the literals whose closing quote is missing (<see cref="Lexer{TKeywords}"/>).</param>
+    public static LexedText Lex(string text, BackslashQuoteMode backslashQuote = BackslashQuoteMode.SafeEncoding, EndedLiteral[]? ended = null) =>
+        Lex(text, default(SqlKeywords), backslashQuote, filter: true, ended: ended);
 
     /// <summary>
     /// Lexes a text over any keyword list. The filter belongs to SQL; another language reads the core tokens.
@@ -77,14 +77,14 @@ internal sealed class LexedText
     /// <param name="literalLimit">The bytes at which a literal is too large; tests lower it.</param>
     public static LexedText Lex<TKeywords>(
         string text, TKeywords keywords, BackslashQuoteMode backslashQuote, bool filter, int literalLimit = Lexer<SqlKeywords>.LiteralByteLimit,
-        int[]? endAtLine = null)
+        EndedLiteral[]? ended = null)
         where TKeywords : struct, IKeywordLookup
     {
         ArgumentNullException.ThrowIfNull(text);
         int nul = text.IndexOf('\0', StringComparison.Ordinal);
         int visibleLength = nul < 0 ? text.Length : nul;
         ReadOnlySpan<char> visible = text.AsSpan(0, visibleLength);
-        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) = new Lexer<TKeywords>(visible, keywords, backslashQuote, literalLimit, endAtLine).Run();
+        (TokenData[] tokens, List<LexDiagnostic>? diagnostics) = new Lexer<TKeywords>(visible, keywords, backslashQuote, literalLimit, ended).Run();
         int maxDepth = filter ? TokenFilter.Run(visible, tokens, ref diagnostics) : 0;
 
         // Warnings of this library, which PostgreSQL does not have. They sort after everything PostgreSQL says.

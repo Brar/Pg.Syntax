@@ -31,21 +31,21 @@ internal ref partial struct Lexer<TKeywords>
     private readonly BackslashQuoteMode _backslashQuote;
     private readonly TKeywords _keywords;
     private readonly int _literalLimit;
-    private readonly int[]? _endAtLine;         // for recovery: where the literals begin that end at their line
+    private readonly EndedLiteral[]? _ended;    // for recovery: the literals whose closing quote is missing
     private int _literalErrorOffset;            // where the first escape error of the string being read starts
     private int _p;
     private TokenData[] _tokens;
     private int _count;
     private List<LexDiagnostic>? _diagnostics;
 
-    /// <param name="endAtLine">
-    /// Where literals and quoted identifiers begin that end at the end of their line if they have not ended before: recovery
-    /// thinks that their quote is missing (Parser.Quotes.cs). PostgreSQL knows no such thing; null for its tokens.
+    /// <param name="ended">
+    /// Literals and quoted identifiers that end at the end of a line if they have not ended before: recovery thinks that their
+    /// quote is missing (Parser.Quotes.cs). PostgreSQL knows no such thing; null for its tokens.
     /// </param>
     public Lexer(
-        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, int[]? endAtLine = null)
+        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, EndedLiteral[]? ended = null)
     {
-        _endAtLine = endAtLine;
+        _ended = ended;
         _s = visibleText;
         _keywords = keywords;
         _backslashQuote = backslashQuote;
@@ -538,7 +538,7 @@ internal ref partial struct Lexer<TKeywords>
         int bodyStart = start + (unicode ? 3 : 1);
         TokenFlags flags = TokenFlags.None;
         int i = ScanPlainSegment(bodyStart, '"', ref flags);
-        if (_endAtLine is not null && Array.IndexOf(_endAtLine, start) >= 0 && LineEnd(bodyStart) is int end && (i < 0 || i > end))
+        if (_ended is not null && EndedLiteral.Find(_ended, start) is >= 0 and int line && LineEnd(Math.Max(bodyStart, line)) is int end && (i < 0 || i > end))
         {
             Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
             _p = end;

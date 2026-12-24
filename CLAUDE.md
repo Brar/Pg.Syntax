@@ -65,11 +65,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       (a ratchet: 95.6 % of the tokens stay in their place after one mistake; 86.3 % before there were corrections).
       What recovery notes on tokens (flags, `Aux`) must be gone when the statement ends: `Faulty_statements_do_not_change_each_other`.
     - **A missing quote** (`Parser.Quotes.cs`; syntax-tree.md §4.9; decided by the user on 2026-12-24): if a quote is left over
-      in the text, recovery looks for the string that should have ended on its line, and reads the text again with that one
-      ended there (`endAtLine` of the lexer). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
+      in the text, recovery looks for the string that should have ended before, and reads the text again with that one ended
+      at its line, or before the next statement if it has several (`EndedLiteral` of the lexer). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
       remembers a token's index must be reset in `ReadAgain`. PostgreSQL's error is rendered before that. Reviewed on
-      2026-12-24 (31 points, none refuted; syntax-tree.md, "M2 tree findings"). **Open question for the user**: may a string of
-      several lines that is being typed end before the next statement instead of at its first line (decisions.md)?
+      2026-12-24 (31 points, none refuted; syntax-tree.md, "M2 tree findings").
     - **Reviewed on 2026-12-23**, the tree by seven agents and the corrections by four more; what they found and what was done
       is in syntax-tree.md, "M2 tree findings".
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),

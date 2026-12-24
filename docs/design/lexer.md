@@ -454,7 +454,7 @@ These are unreachable under the assumptions above:
 
 | Error | What the lexer produces |
 |---|---|
-| Unterminated (L-01..L-06) | Tokens or trivia run to the end, marked `Unterminated`. When recovery reads a text again because a quote is missing ([syntax-tree.md](syntax-tree.md) §4.9), it names a literal or quoted identifier (`endAtLine`) that ends at its line instead, marked `Unterminated` and `HasLexError`, without a diagnostic. |
+| Unterminated (L-01..L-06) | Tokens or trivia run to the end, marked `Unterminated`. When recovery reads a text again because a quote is missing ([syntax-tree.md](syntax-tree.md) §4.9), it names a literal or quoted identifier (`EndedLiteral`) that ends at the end of a line instead, marked `Unterminated` and `HasLexError`, without a diagnostic. |
 | L-07 | IDENT with value "". |
 | Escape errors | The string continues. U+FFFD replaces the bad escape, except L-10 skips the matched chars. |
 | L-13 | String token; invalid sequences become U+FFFD. |

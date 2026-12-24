@@ -9,8 +9,8 @@ namespace Pg.Syntax.Parsing;
 /// <content>
 /// A quote that is missing (syntax-tree.md §4.9). Its literal ends at the opening quote of the next one, so from there on
 /// text and literals have changed places, and the last quote of the text is left over: it takes the rest with it. When a
-/// statement has an error and a quote is left over somewhere, the parser looks for the literal that should have ended on
-/// its line, and reads the text again with that one ended there.
+/// statement has an error and a quote is left over somewhere, the parser looks for the literal that should have ended before,
+/// and reads the text again with that one ended at its line, or before the next statement if it has several.
 /// </content>
 /// <remarks>
 /// <para>
@@ -39,13 +39,20 @@ internal sealed partial class Parser
     /// <summary>How many literals before the error can be the one without its quote.</summary>
     private const int LiteralsBefore = 3;
 
+    /// <summary>
+    /// A literal that ends behind its own line and has so many words on the other lines counts as one more error. If it is
+    /// better than ending the literal at its line all the same, there are several errors in these words, and they are no SQL.
+    /// Fewer words say nothing: somebody has just begun with that line.
+    /// </summary>
+    private const int SeveralWords = 12;
+
     /// <summary>What a parser is told that only compares two readings of a part of a text.</summary>
-    /// <param name="EndedLiterals">Where the literals begin that end at their line in this reading.</param>
+    /// <param name="EndedLiterals">The literals whose quote is missing in this reading.</param>
     /// <param name="AttemptsLimit">How many tokens it may read to try corrections.</param>
-    private sealed record Comparison(int[]? EndedLiterals, long AttemptsLimit);
+    private sealed record Comparison(EndedLiteral[]? EndedLiterals, long AttemptsLimit);
 
     private readonly bool _isComparing;                 // this parser only compares two readings of a part of the text
-    private int[]? _endedLiterals;                      // the literals that end at their line: where they begin
+    private EndedLiteral[]? _endedLiterals;             // the literals whose closing quote is missing
     private int _hiddenErrors;                          // the errors that are not reported because the lexer has reported something there
     private List<(RenderedDiagnostic Diagnostic, TextSpan Span)>? _postgresDiagnostics;    // what PostgreSQL reports, if the text was read again since
     private long _compared;                             // the characters that were parsed to compare readings
@@ -79,8 +86,7 @@ internal sealed partial class Parser
             return false;
         }
 
-        int literal = FindBrokenLiteral(mark.Token, isFaulty ? _pos : last, quote);
-        if (literal < 0)
+        if (FindBrokenLiteral(mark.Token, isFaulty ? _pos : last, quote) is not { } literal)
         {
             return false;
         }
@@ -96,11 +102,11 @@ internal sealed partial class Parser
     }
 
     private bool WasReadAgainFor(char quote) =>
-        _endedLiterals is not null && Array.Exists(_endedLiterals, start => QuoteAt(_lexed.Text, start) == quote);
+        _endedLiterals is not null && Array.Exists(_endedLiterals, literal => QuoteAt(_lexed.Text, literal.Start) == quote);
 
     /// <summary>
-    /// The token at which a statement ends in any case, or the end of the text: the statement has a literal that ends at its
-    /// line, and the next line begins like a statement. The grammar would often take the word for a name: <c>SELECT 'a;</c>
+    /// The token at which a statement ends in any case, or the end of the text: the statement has a literal without its closing
+    /// quote, and the next line begins like a statement. The grammar would often take the word for a name: <c>SELECT 'a;</c>
     /// and on the next line <c>DELETE FROM t;</c> would be a query with a column called DELETE.
     /// </summary>
     /// <param name="first">The statement's first token.</param>
@@ -114,7 +120,7 @@ internal sealed partial class Parser
 
         // If the literal has not swallowed the semicolon, the word can go on with a statement that has others as its parts.
         SyntaxKind word = _tokens[first].Kind;
-        foreach (int start in _endedLiterals)
+        foreach ((int start, _) in _endedLiterals)
         {
             if (start >= _tokens[first].Start && FindEndedLiteral(start) is >= 0 and int literal)
             {
@@ -131,7 +137,7 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// The token of a literal that ends at its line, or −1. When the text was read again for the other kind of quote, what
+    /// The token of a literal without its closing quote, or −1. When the text was read again for the other kind of quote, what
     /// was a literal can be a part of another one.
     /// </summary>
     private int FindEndedLiteral(int start)
@@ -176,20 +182,22 @@ internal sealed partial class Parser
         }
 
         return (_tokens[token].Flags & TokenFlags.Continued) == 0
-            || (LexedText.Lex(_lexed.TextOf(token).ToString(), _tree.Options.BackslashQuote, [0]).Tokens[0].Flags & TokenFlags.Unterminated) != 0;
+            || (LexedText.Lex(_lexed.TextOf(token).ToString(), _tree.Options.BackslashQuote, [new EndedLiteral(0, 0)]).Tokens[0].Flags & TokenFlags.Unterminated) != 0;
     }
 
     // ---- Which literal ----
 
     /// <summary>
-    /// The literal that should have ended on its line, or −1. PostgreSQL finds an error where the literal ends that has
+    /// The literal whose closing quote is missing, and where it ends, or null. PostgreSQL finds an error where the literal ends that has
     /// swallowed the beginning of the next one, or a little later. So the candidates are the last literals of several lines
-    /// before the error, the first one behind it, and the first one of the statement. The part of the text up to a little
-    /// behind the error is parsed with each of them ended, and as it is, and the reading with the fewest problems wins.
+    /// before the error, the first one behind it, and the first one of the statement. Each of them can end at its line, or
+    /// before a line in it that begins like a statement: the first one, and the first one behind an empty line. The part of the
+    /// text up to a little behind the error is parsed with each of these, and as it is, and the reading with the fewest problems
+    /// wins.
     /// </summary>
     /// <param name="first">The first token of the statement.</param>
     /// <param name="error">The token of its error.</param>
-    private int FindBrokenLiteral(int first, int error, char quote)
+    private EndedLiteral? FindBrokenLiteral(int first, int error, char quote)
     {
         Span<int> candidates = stackalloc int[LiteralsBefore + 2];
         candidates.Fill(-1);
@@ -222,14 +230,24 @@ internal sealed partial class Parser
 
         if (firstOfStatement < 0)
         {
-            return -1;
+            return null;
         }
 
         int start = _tokens[first].Start;
         if (_tokens[error].Start - start > LongestComparison)
         {
             // A long list of values: without looking further the literal that ends where the error is, or the next one.
-            return before[0] >= error - 3 && before[0] >= 0 ? before[0] : behind >= 0 ? behind : before[0];
+            int nearest = before[0] >= error - 3 && before[0] >= 0 ? before[0] : behind >= 0 ? behind : before[0];
+            return new EndedLiteral(_tokens[nearest].Start, _tokens[nearest].Start);
+        }
+
+        List<EndedLiteral> readings = [];
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            if (candidates[i] >= 0 && !candidates[..i].Contains(candidates[i]))
+            {
+                AddReadings(readings, _tokens[candidates[i]], quote);
+            }
         }
 
         // All readings of the same part of the text: up to a semicolon at the end of a line, or to the end of a line a little
@@ -244,39 +262,121 @@ internal sealed partial class Parser
         else
         {
             end = Math.Max(_tokens[error].Start, Math.Max(EndOfFinished(before[0]), EndOfFinished(behind)));
+            foreach (EndedLiteral reading in readings)
+            {
+                end = Math.Max(end, reading.Line);
+            }
+
             end = Math.Min(end + QuoteWindow, _lexed.VisibleLength);
             int rest = _lexed.Text.AsSpan(end, _lexed.VisibleLength - end).IndexOfAny('\r', '\n');
             end = rest < 0 ? _lexed.VisibleLength : end + rest;
         }
 
-        int best = -1;
+        EndedLiteral? best = null;
         int fewest = MostProblems;
-        for (int i = 0; i < candidates.Length; i++)
+        foreach (EndedLiteral reading in readings)
         {
-            int candidate = candidates[i];
-            if (candidate < 0 || candidates[..i].Contains(candidate) || !CanCompare(end - start))
+            if (reading.Line >= end || !CanCompare(end - start))
             {
                 continue;
             }
 
-            int problems = CountProblems(start, end, _tokens[candidate].Start, fewest);
+            int problems = CountProblems(start, end, reading, fewest);
             if (problems <= PerError)
             {
-                return candidate;       // nothing is wrong but the quote, and PostgreSQL's reading has an error at least
+                return reading;         // nothing is wrong but the quote, and PostgreSQL's reading has an error at least
             }
 
             if (problems < fewest)
             {
                 fewest = problems;
-                best = candidate;
+                best = reading;
             }
         }
 
         // PostgreSQL's reading last, and in doubt it is the better one.
-        return best >= 0 && CanCompare(end - start) && CountProblems(start, end, -1, fewest) > fewest ? best : -1;
+        return best is not null && CanCompare(end - start) && CountProblems(start, end, null, fewest) > fewest ? best : null;
 
         // Where a literal ends that has its closing quote.
         int EndOfFinished(int token) => token < 0 || token == _end - 1 ? 0 : _tokens[token].End;
+    }
+
+    /// <summary>
+    /// Where a literal can end if its quote is missing: at its line; and a string also behind that, because somebody may be
+    /// typing a text of several lines. Then it ends before a line that begins like a statement: before the first one, or,
+    /// because a line of text can begin with such a word as well, before the first one behind an empty line. In a body the
+    /// lines begin like statements anyway. It ends at an empty line, or before the last statement that is not indented.
+    /// </summary>
+    private void AddReadings(List<EndedLiteral> readings, TokenData literal, char quote)
+    {
+        readings.Add(new EndedLiteral(literal.Start, literal.Start));
+        if (quote != '\'')
+        {
+            return;
+        }
+
+        ReadOnlySpan<char> text = _lexed.Text.AsSpan(literal.Start, Math.Min(literal.Length, LongestComparison));
+        bool isBody = IsBody(text);
+        int behindEmptyLine = -1;       // where it ends then: a place on its last line with something on it
+        int statement = -1;
+        int last = 0;
+        bool isBehindEmptyLine = false;
+        for (int i = 0; i < text.Length && behindEmptyLine < 0;)
+        {
+            int rest = text[i..].IndexOfAny('\r', '\n');
+            int end = rest < 0 ? text.Length : i + rest;
+            ReadOnlySpan<char> line = text[i..end];
+            if (line.IsWhiteSpace())
+            {
+                isBehindEmptyLine = i > 0;
+            }
+            else
+            {
+                if (i > 0 && BeginsLikeStatement(line, isBehindEmptyLine))
+                {
+                    behindEmptyLine = isBehindEmptyLine ? last : -1;
+                    statement = isBody ? (char.IsWhiteSpace(line[0]) ? statement : last) : statement < 0 ? last : statement;
+                }
+
+                isBehindEmptyLine = false;
+                last = i;
+            }
+
+            i = end + (text[end..].StartsWith("\r\n") ? 2 : 1);
+        }
+
+        // Of two readings that are equally good the first one is taken.
+        if (behindEmptyLine > 0)
+        {
+            readings.Add(new EndedLiteral(literal.Start, literal.Start + behindEmptyLine));
+        }
+
+        if (statement > 0 && statement != behindEmptyLine && !(isBody && behindEmptyLine >= 0))
+        {
+            readings.Add(new EndedLiteral(literal.Start, literal.Start + statement));
+        }
+    }
+
+    /// <summary>Whether there are <see cref="SeveralWords"/> on the lines of a literal behind its first one, and they are no body.</summary>
+    private bool HasSeveralWordsBehindItsLine(EndedLiteral literal)
+    {
+        ReadOnlySpan<char> text = _lexed.Text;
+        int i = LineEnd(text, literal.Start);
+        int end = LineEnd(text, literal.Line);
+        if (IsBody(text[literal.Start..end]))
+        {
+            return false;       // these are words of statements
+        }
+
+        int words = 0;
+        for (; i < end && words < SeveralWords; i++)
+        {
+            words += !char.IsWhiteSpace(text[i]) && char.IsWhiteSpace(text[i - 1]) ? 1 : 0;
+        }
+
+        return words >= SeveralWords;
+
+        static int LineEnd(ReadOnlySpan<char> text, int from) => text[from..].IndexOfAny('\r', '\n') is >= 0 and int length ? from + length : text.Length;
     }
 
     private bool IsLastOfLine(int token) => token + 1 >= _end || IsFirstOfLine(token + 1);
@@ -302,16 +402,16 @@ internal sealed partial class Parser
     /// How bad a reading of a part of the text is: its errors, also those that nobody would see, the statements that begin
     /// inside of a literal, and a little for every literal of several lines.
     /// </summary>
-    /// <param name="ended">Where the literal begins that ends at its line, or −1.</param>
+    /// <param name="ended">The literal whose quote is missing in this reading, or null for PostgreSQL's.</param>
     /// <param name="limit">What the best reading so far has: more need not be counted.</param>
-    private int CountProblems(int start, int end, int ended, int limit)
+    private int CountProblems(int start, int end, EndedLiteral? ended, int limit)
     {
-        int[]? endedLiterals = ended < 0 ? null : [ended - start];
+        EndedLiteral[]? endedLiterals = ended is { } literal ? [new EndedLiteral(literal.Start - start, literal.Line - start)] : null;
         LexedText part = LexedText.Lex(_lexed.Text[start..end], _tree.Options.BackslashQuote, endedLiterals);
         var options = new ParseOptions { MaxDiagnostics = (limit / PerError) + 1, BackslashQuote = _tree.Options.BackslashQuote };
         Parser parser = Run(part, _mode, options, null, out _, new Comparison(endedLiterals, ComparedAttemptsLeft));
         _comparedAttempts += parser._allAttemptsRead;
-        int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (ended < 0 ? 0 : 1);
+        int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (ended is null ? 0 : 1);
         foreach (LexDiagnostic diagnostic in part.Diagnostics)
         {
             problems += diagnostic.IsError ? 1 : 0;
@@ -319,17 +419,19 @@ internal sealed partial class Parser
 
         // Where the part ends inside of a literal, the literal goes on in the text.
         int last = part.Tokens.Length - 2;
-        if (end < _lexed.VisibleLength && last >= 0 && (part.Tokens[last].Flags & TokenFlags.Unterminated) != 0 && part.Tokens[last].Start != ended - start)
+        if (end < _lexed.VisibleLength && last >= 0 && (part.Tokens[last].Flags & TokenFlags.Unterminated) != 0 && part.Tokens[last].Start + start != ended?.Start)
         {
             problems--;
         }
 
-        problems *= PerError;
+        // An error is one, however much is skipped behind it. But many words that were skipped are no SQL.
+        problems += part.Tokens.Count(static token => (token.Flags & TokenFlags.Skipped) != 0) / SeveralWords;
+        problems = (problems + (ended is { } reading && HasSeveralWordsBehindItsLine(reading) ? 1 : 0)) * PerError;
         for (int i = 0; i <= last; i++)
         {
             if (QuoteOf(part, i) != '\0' && HasSeveralLines(part, i))
             {
-                problems += 1 + (PerError * CountStatements(part.TextOf(i)));
+                problems += WeighLiteral(part.TextOf(i));
             }
         }
 
@@ -337,42 +439,81 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// How many statements a literal of several lines has swallowed: the lines that begin like one, as far as the first word
-    /// alone can tell. But if there is nothing on its first line, or a statement, the literal is meant to have statements in
-    /// it, as the body of a function.
+    /// What a literal of several lines counts: a little, and an error for each statement that it has swallowed, that is for each
+    /// line that begins like one. If it is meant to have statements in it, only a statement behind an empty line counts, and
+    /// not much: that can be the next one of the text, but it can also belong to a body with empty lines.
     /// </summary>
-    private static int CountStatements(ReadOnlySpan<char> literal)
+    private static int WeighLiteral(ReadOnlySpan<char> literal)
     {
-        int count = 0;
+        bool isBody = IsBody(literal);
         bool isFirst = true;
+        bool isBehindEmptyLine = false;
+        int statements = 0;
         foreach (ReadOnlySpan<char> line in literal[(literal.IndexOfAny('\'', '"') + 1)..].EnumerateLines())
         {
-            ReadOnlySpan<char> text = line.TrimStart();
-            int length = 0;
-            while (length < text.Length && char.IsAsciiLetter(text[length]))
+            if (line.IsWhiteSpace())
             {
-                length++;
+                isBehindEmptyLine = !isFirst;
             }
-
-            bool isStatement = IsStrongWord(default(SqlKeywords).Lookup(text[..length]));
-            if (isFirst && (isStatement || text.IsEmpty))
+            else
             {
-                return 0;
+                statements += BeginsLikeStatement(line, isBehindEmptyLine) && (!isBody || isBehindEmptyLine) ? 1 : 0;
+                isBehindEmptyLine = false;
             }
 
             isFirst = false;
-            count += isStatement ? 1 : 0;
         }
 
-        return count;
+        return 1 + (isBody ? Math.Min(statements, 1) : PerError * statements);
+    }
+
+    /// <summary>
+    /// Whether a literal is meant to have statements in it, as the body of a function: it begins like one, on its first line
+    /// or below that.
+    /// </summary>
+    private static bool IsBody(ReadOnlySpan<char> literal)
+    {
+        foreach (ReadOnlySpan<char> line in literal[(literal.IndexOfAny('\'', '"') + 1)..].EnumerateLines())
+        {
+            if (!line.IsWhiteSpace())
+            {
+                return BeginsLikeStatement(line);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a line of text begins like a statement, as far as its first word can tell: with one that is hardly used for
+    /// anything else, or, at the very beginning of the line, with any of them in upper case. Behind an empty line that can be
+    /// lower case too, because hardly any sentence begins so. "Select" and "Update" with a capital letter are rather words of
+    /// a sentence.
+    /// </summary>
+    private static bool BeginsLikeStatement(ReadOnlySpan<char> line, bool isBehindEmptyLine = false)
+    {
+        ReadOnlySpan<char> text = line.TrimStart();
+        int length = 0;
+        while (length < text.Length && char.IsAsciiLetter(text[length]))
+        {
+            length++;
+        }
+
+        ReadOnlySpan<char> word = text[..length];
+        SyntaxKind kind = default(SqlKeywords).Lookup(word);
+        bool isUpper = !word.ContainsAnyInRange('a', 'z');
+        bool isLower = !word.ContainsAnyInRange('A', 'Z');
+        return (IsStrongWord(kind) && (isUpper || isLower))
+            || (OtherStatementStarts.Contains(kind) && (isUpper || (isLower && isBehindEmptyLine)) && text.Length == line.Length);
     }
 
     // ---- Reading the text again ----
 
-    /// <summary>Reads the text again with a literal that ends at its line, and goes back to the beginning of the statement.</summary>
-    private void ReadAgain(ref StatementMark mark, int literal)
+    /// <summary>Reads the text again with a literal that ends without its quote, and goes back to the beginning of the statement.</summary>
+    private void ReadAgain(ref StatementMark mark, EndedLiteral ended)
     {
-        int start = _tokens[literal].Start;
+        int start = ended.Start;
+        int literal = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);
         KeepPostgresDiagnostics();
         Rewind(mark);
 
@@ -385,7 +526,7 @@ internal sealed partial class Parser
         _lastSyntaxError = mark.LastSyntaxError;
 
         TokenData[] before = _tokens;
-        _endedLiterals = [.. _endedLiterals ?? [], start];
+        _endedLiterals = [.. _endedLiterals ?? [], ended];
         _lexed = LexedText.Lex(_lexed.Text, _tree.Options.BackslashQuote, _endedLiterals);
         _tree.ReplaceText(_lexed);
         _tokens = _lexed.Tokens;
@@ -435,21 +576,21 @@ internal sealed partial class Parser
         _postgresDiagnostics is [.., (RenderedDiagnostic first, TextSpan span)] && error.Id == first.Id && SpanOf(error).Start == span.Start;
 
     /// <summary>
-    /// The warnings of this library about the literals that end at their line: that is where the quote is missing, while
+    /// The warnings of this library about the literals that end without their quote: that is where it is missing, while
     /// PostgreSQL finds the error where the shifted quotes make no sense any more. If PostgreSQL's error says of the same
     /// literal that it does not end, there is nothing to add.
     /// </summary>
     private void AddMissingQuotes(ICollection<Diagnostic> diagnostics)
     {
-        foreach (int start in _endedLiterals ?? [])
+        foreach ((int start, int line) in _endedLiterals ?? [])
         {
             RenderedDiagnostic error = _postgresDiagnostics![^1].Diagnostic;
             if (FindEndedLiteral(start) >= 0 && (error.Position != start || !error.Id.StartsWith("Unterminated", StringComparison.Ordinal)))
             {
                 diagnostics.Add(CreateWarning(
                     "MissingQuote",
-                    QuoteAt(_lexed.Text, start) == '"'
-                        ? "a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line"
+                    QuoteAt(_lexed.Text, start) == '"' ? "a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line"
+                        : line > start ? "a quote is probably missing: the string that begins here is read up to the next statement"
                         : "a quote is probably missing: the string that begins here is read up to the end of its line",
                     start));
             }

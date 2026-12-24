@@ -943,8 +943,7 @@
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 'its; ] ] ] || SelectQuery[ SELECT b FromClause[ FROM u ] WhereClause[ WHERE BinaryExpression[ y = 'z' ] ] ] ;
 > SELECT a FROM t WHERE x = 'its;\nSELECT b FROM u WHERE y = 1;
-  ! 27: unterminated quoted string at or near "'its;
-SELECT b FROM u WHERE y = 1;"
+  ! 27: unterminated quoted string at or near "'its;\nSELECT b FROM u WHERE y = 1;"
   SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ x = 'its; ] ] ] || SelectQuery[ SELECT b FromClause[ FROM u ] WhereClause[ WHERE BinaryExpression[ y = 1 ] ] ] ;
 > SELECT a FROM t WHERE x = its' AND y = 2;\nSELECT 'b', 'c';
   ! 51: syntax error at or near "b', '"
@@ -957,54 +956,41 @@ SELECT b FROM u WHERE y = 1;"
 > SELECT 'a\nb', 'c;\nSELECT 'd' FROM t WHERE e = 'f';
   ! 28: syntax error at or near "' FROM t WHERE e = '"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  SelectQuery[ SELECT 'a
-b' , 'c; ] || SelectQuery[ SELECT 'd' FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ e = 'f' ] ] ] ;
+  SelectQuery[ SELECT 'a\nb' , 'c; ] || SelectQuery[ SELECT 'd' FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ e = 'f' ] ] ] ;
 > SELECT 1 2;\nSELECT 'a\nb';\nSELECT 'x' 'y;\nSELECT 'z', 1;
   ! 10: syntax error at or near "2"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  SelectQuery[ SELECT 1 ~CommaToken 2 ] ; || SelectQuery[ SELECT 'a
-b' ] ; || SelectQuery[ SELECT 'x' ~CommaToken 'y; ] || SelectQuery[ SELECT 'z' , 1 ] ;
+  SelectQuery[ SELECT 1 ~CommaToken 2 ] ; || SelectQuery[ SELECT 'a\nb' ] ; || SelectQuery[ SELECT 'x' ~CommaToken 'y; ] || SelectQuery[ SELECT 'z' , 1 ] ;
 > INSERT INTO t VALUES ('two\nlines' 5);\nSELECT 1;\nSELECT a FROM t WHERE b = 'c;\nSELECT 'd';
   ! 35: syntax error at or near "5"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  UnmodeledStatement[ INSERT INTO t VALUES ( 'two
-lines' ] {5} {)} ; || SelectQuery[ SELECT 1 ] ; || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ b = 'c; ] ] ] || SelectQuery[ SELECT 'd' ] ;
+  UnmodeledStatement[ INSERT INTO t VALUES ( 'two\nlines' ] {5} {)} ; || SelectQuery[ SELECT 1 ] ; || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ b = 'c; ] ] ] || SelectQuery[ SELECT 'd' ] ;
 > SELECT "a", "b FROM t;\nSELECT "c" FROM u;\nSELECT 1;
-  ! 33: unterminated quoted identifier at or near "" FROM u;
-SELECT 1;"
+  ! 33: unterminated quoted identifier at or near "" FROM u;\nSELECT 1;"
   ! 0: a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line
   SelectQuery[ SELECT "a" , "b FROM t; ] || SelectQuery[ SELECT "c" FromClause[ FROM u ] ] ; || SelectQuery[ SELECT 1 ] ;
 > SELECT 'a;\nSELECT "b;\nSELECT 'c', "d" FROM t;
   ! 32: unterminated quoted string at or near "', "d" FROM t;"
-  SelectQuery[ SELECT ExpressionTarget[ 'a;
-SELECT "b;
-SELECT ' c ] ~CommaToken ', "d" FROM t; ]
+  SelectQuery[ SELECT ExpressionTarget[ 'a;\nSELECT "b;\nSELECT ' c ] ~CommaToken ', "d" FROM t; ]
 > SELECT E'it\'s;\nSELECT E'b' FROM t;
   ! 26: unterminated bit string literal at or near "b' FROM t;"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT E'it\'s; ] || SelectQuery[ SELECT E'b' FromClause[ FROM t ] ] ;
 > SELECT * FROM t WHERE a = '\nORDER BY b;\nSELECT 1;
-  ! 27: unterminated quoted string at or near "'
-ORDER BY b;
-SELECT 1;"
+  ! 27: unterminated quoted string at or near "'\nORDER BY b;\nSELECT 1;"
   QueryWithClauses[ SelectQuery[ SELECT * FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ a = ' ] ] ] OrderByClause[ ORDER BY b ] ] ; || SelectQuery[ SELECT 1 ] ;
 > COMMENT ON TABLE t IS 'a comment;\nCOMMENT ON TABLE u IS 'another one';
   ! 58: syntax error at or near "another"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   UnmodeledStatement[ COMMENT ON TABLE t IS 'a comment; ] || UnmodeledStatement[ COMMENT ON TABLE u IS 'another one' ] ;
 > COMMENT ON TABLE t IS 'This text is not finished yet,\nand it goes on here
-  ! 23: unterminated quoted string at or near "'This text is not finished yet,
-and it goes on here"
-  UnmodeledStatement[ COMMENT ON TABLE t IS 'This text is not finished yet,
-and it goes on here ]
+  ! 23: unterminated quoted string at or near "'This text is not finished yet,\nand it goes on here"
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'This text is not finished yet,\nand it goes on here ]
 > SELECT $$a;\nSELECT 'b';
-  ! 8: unterminated dollar-quoted string at or near "$$a;
-SELECT 'b';"
-  SelectQuery[ SELECT $$a;
-SELECT 'b'; ]
+  ! 8: unterminated dollar-quoted string at or near "$$a;\nSELECT 'b';"
+  SelectQuery[ SELECT $$a;\nSELECT 'b'; ]
 > SELECT 'a;\nDELETE FROM t WHERE x = 'b';\nSELECT 1;
-  ! 37: unterminated bit string literal at or near "b';
-SELECT 1;"
+  ! 37: unterminated bit string literal at or near "b';\nSELECT 1;"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT 'a; ] || UnmodeledStatement[ DELETE FROM t WHERE x = 'b' ] ; || SelectQuery[ SELECT 1 ] ;
 > SELECT 'a;\nANALYZE t;\nSET x = 'b';
@@ -1012,8 +998,7 @@ SELECT 1;"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT 'a; ] || UnmodeledStatement[ ANALYZE t ] ; || UnmodeledStatement[ SET x = 'b' ] ;
 > SELECT f('a, 'b');\nSELECT 'c';
-  ! 15: syntax error at or near "b');
-SELECT '"
+  ! 15: syntax error at or near "b');\nSELECT '"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( 'a, ' ~CommaToken b'); ~CloseParenToken ] ] ] || SelectQuery[ SELECT 'c' ] ;
 > INSERT INTO t VALUES ('a', 'b);\nINSERT INTO t VALUES ('c', 'd');
@@ -1028,15 +1013,11 @@ SELECT '"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT 1 {1} , 'a; ] || UnmodeledStatement[ DELETE FROM t ] ; || SelectQuery[ SELECT 'b' ] ;
 > SELECT 'a, 'b';\nDELETE FROM s;\nSELECT 'c';
-  ! 13: syntax error at or near "b';
-DELETE FROM s;
-SELECT '"
+  ! 13: syntax error at or near "b';\nDELETE FROM s;\nSELECT '"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   SelectQuery[ SELECT 'a, ' ~CommaToken b'; ] || UnmodeledStatement[ DELETE FROM s ] ; || SelectQuery[ SELECT 'c' ] ;
 > INSERT INTO t VALUES ('a, 'b');\nSELECT 1;\nSELECT 2;
-  ! 28: unterminated bit string literal at or near "b');
-SELECT 1;
-SELECT 2;"
+  ! 28: unterminated bit string literal at or near "b');\nSELECT 1;\nSELECT 2;"
   UnmodeledStatement[ INSERT INTO t VALUES ( 'a, ' ] || SelectQuery[ {b');} SELECT 1 ] ; || SelectQuery[ SELECT 2 ] ;
 > CREATE TABLE t (a text DEFAULT 'x, b text DEFAULT 'y');\nCREATE TABLE u (a int);\nDROP TABLE v;
   ! 52: syntax error at or near "y"
@@ -1065,13 +1046,11 @@ SELECT 2;"
 > INSERT INTO t VALUES ('a\nb', 'c);\nSELECT a FROM t WHERE b LIKE '%d%';\nSELECT 'e' FROM t;
   ! 79: unterminated quoted string at or near "e' FROM t;"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  UnmodeledStatement[ INSERT INTO t VALUES ( 'a
-b' , 'c); ] || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE LikeExpression[ b LIKE '%d%' ] ] ] ; || SelectQuery[ SELECT 'e' FromClause[ FROM t ] ] ;
+  UnmodeledStatement[ INSERT INTO t VALUES ( 'a\nb' , 'c); ] || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE LikeExpression[ b LIKE '%d%' ] ] ] ; || SelectQuery[ SELECT 'e' FromClause[ FROM t ] ] ;
 > SELECT 'a'\n'b;\nSELECT 'c';
   ! 25: unterminated quoted string at or near "';"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  SelectQuery[ SELECT 'a'
-'b; ] || SelectQuery[ SELECT 'c' ] ;
+  SelectQuery[ SELECT 'a'\n'b; ] || SelectQuery[ SELECT 'c' ] ;
 > SELECT "a""b;\nSELECT "c";
   ! 24: unterminated quoted identifier at or near "";"
   ! 0: a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line
@@ -1083,11 +1062,9 @@ b' , 'c); ] || SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE Lik
 > SELECT 1 1, 'x' 'y'\n'z';\nSELECT 'a;\nSELECT 'b' FROM t;
   ! 10: syntax error at or near "1"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  SelectQuery[ SELECT 1 {1} , 'x' ~CommaToken 'y'
-'z' ] ; || SelectQuery[ SELECT 'a; ] || SelectQuery[ SELECT 'b' FromClause[ FROM t ] ] ;
+  SelectQuery[ SELECT 1 {1} , 'x' ~CommaToken 'y'\n'z' ] ; || SelectQuery[ SELECT 'a; ] || SelectQuery[ SELECT 'b' FromClause[ FROM t ] ] ;
 > SELECT 'a;\nSELECT 1 1;
-  ! 8: unterminated quoted string at or near "'a;
-SELECT 1 1;"
+  ! 8: unterminated quoted string at or near "'a;\nSELECT 1 1;"
   ! 21: syntax error at or near "1"
   SelectQuery[ SELECT 'a; ] || SelectQuery[ SELECT 1 ] {1} ;
 > SELECT 1\nCOMMENT ON CAST (a AS b) IS 'x';
@@ -1102,10 +1079,45 @@ SELECT 1 1;"
 > SELECT 'a;\nCREATE FUNCTION f() RETURNS int AS '\nSELECT 1;\n' LANGUAGE sql;\nSELECT 'b';
   ! 56: syntax error at or near "1"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
-  SelectQuery[ SELECT 'a; ] || UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '
-SELECT 1;
-' LANGUAGE sql ] ; || SelectQuery[ SELECT 'b' ] ;
+  SelectQuery[ SELECT 'a; ] || UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nSELECT 1;\n' LANGUAGE sql ] ; || SelectQuery[ SELECT 'b' ] ;
 > INSERT INTO t VALUES\n(1, 'a),\n(2, 'Lamp; black'),\n(3, 'b');\nSELECT 1;
   ! 36: syntax error at or near "Lamp"
   ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
   UnmodeledStatement[ INSERT INTO t VALUES ( 1 , 'a), ] {(} {2} {,} {'Lamp; black'} {)} {,} {(} {3} {,} {'b'} {)} ; || SelectQuery[ SELECT 1 ] ;
+
+# A string of several lines whose quote is missing ends before the next statement
+> INSERT INTO t VALUES ('{\n  "a": 1,\n  "b\n\nSELECT b -> 'c' FROM t;\nSELECT 1;
+  ! 55: syntax error at or near "c"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ INSERT INTO t VALUES ( '{\n  "a": 1,\n  "b ] || SelectQuery[ SELECT BinaryExpression[ b -> 'c' ] FromClause[ FROM t ] ] ; || SelectQuery[ SELECT 1 ] ;
+> INSERT INTO t VALUES ('{\n  "a": 1,\n  "b": 2\n}\n\nSELECT b -> 'c' FROM t;\nSELECT 1;
+  ! 61: syntax error at or near "c"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ INSERT INTO t VALUES ( '{\n  "a": 1,\n  "b": 2\n} ] || SelectQuery[ SELECT BinaryExpression[ b -> 'c' ] FromClause[ FROM t ] ] ; || SelectQuery[ SELECT 1 ] ;
+> COMMENT ON TABLE t IS 'One row per order.\n\nOrders are never deleted. When a customer cancels an order,\nthe status is set.\n\nCOMMENT ON COLUMN o.t IS 'Total in cents';\nSELECT 1;
+  ! 150: syntax error at or near "Total"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'One row per order.\n\nOrders are never deleted. When a customer cancels an order,\nthe status is set. ] || UnmodeledStatement[ COMMENT ON COLUMN o . t IS 'Total in cents' ] ; || SelectQuery[ SELECT 1 ] ;
+> COMMENT ON TABLE t IS 'one\ntwo; three\nUPDATE t SET a = 'b';\nSELECT 1;
+  ! 57: unterminated bit string literal at or near "b';\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ COMMENT ON TABLE t IS 'one\ntwo; three ] || UnmodeledStatement[ UPDATE t SET a = 'b' ] ; || SelectQuery[ SELECT 1 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nBEGIN\n  DELETE FROM a;\n\n  RETURN 1;\nEND;\n\nSELECT g('b');\nSELECT 1;
+  ! 90: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS '\nBEGIN\n  DELETE FROM a;\n\n  RETURN 1;\nEND; ] || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> CREATE FUNCTION f() RETURNS int AS '\nBEGIN\n  DELETE FROM a;\nEND;\nSELECT g('b');\nSELECT 1;
+  ! 76: unterminated bit string literal at or near "b');\nSELECT 1;"
+  ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
+  UnmodeledStatement[ CREATE FUNCTION f ( ) RETURNS int AS ' BEGIN ] || UnmodeledStatement[ DELETE FROM a ] ; || END ; || SelectQuery[ SELECT FunctionCallExpression[ g FunctionArgumentList[ ( 'b' ) ] ] ] ; || SelectQuery[ SELECT 1 ] ;
+> SELECT 'a, b\nFROM t\nWHERE x = 1 1;\n\nSELECT 'c';
+  ! 46: unterminated quoted string at or near "';"
+  ! 0: a quote is probably missing: the string that begins here is read up to the next statement
+  SelectQuery[ SELECT 'a, b\nFROM t\nWHERE x = 1 1; ] || SelectQuery[ SELECT 'c' ] ;
+> CREATE TABLE t (a text DEFAULT new',\n b text DEFAULT 'x',\n c text);\nSELECT 'y';
+  ! 55: syntax error at or near "x',\n c text);\nSELECT '"
+  ! 0: a quote is probably missing: the string that begins here is read up to the end of its line
+  UnmodeledStatement[ CREATE TABLE t ( a text DEFAULT new ', ] {b} {text} {DEFAULT} {'x'} {,} {c} {text} {)} ; || SelectQuery[ SELECT 'y' ] ;
+> SELECT 1\nCREATE OR REPLACE VIEW v AS SELECT 2;
+  ! 10: syntax error at or near "CREATE"
+  SelectQuery[ SELECT 1 ] || UnmodeledStatement[ CREATE OR REPLACE VIEW v AS SELECT 2 ] ;

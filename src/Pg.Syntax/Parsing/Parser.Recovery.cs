@@ -637,6 +637,12 @@ internal sealed partial class Parser
                 int name = NextToken(type);
                 return IsWord(KindOf(type)) && (IsWord(KindOf(name)) || KindOf(type) == SyntaxKind.CastKeyword
                     || (KindOf(type) == SyntaxKind.OperatorKeyword && KindOf(NextToken(name)) == SyntaxKind.OpenParenToken));
+            case SyntaxKind.OrKeyword when first == SyntaxKind.CreateKeyword:
+                return KindOf(NextToken(token)) == SyntaxKind.ReplaceKeyword;
+            case SyntaxKind.GroupKeyword when first is SyntaxKind.CreateKeyword or SyntaxKind.AlterKeyword or SyntaxKind.DropKeyword:
+                return KindOf(NextToken(token)) != SyntaxKind.ByKeyword;
+            case SyntaxKind.AsteriskToken when first == SyntaxKind.UnlistenKeyword:
+                return true;
             case SyntaxKind.AsKeyword or SyntaxKind.AndKeyword or SyntaxKind.OrKeyword or SyntaxKind.IsKeyword or SyntaxKind.InKeyword
                 or SyntaxKind.LikeKeyword or SyntaxKind.IlikeKeyword or SyntaxKind.BetweenKeyword or SyntaxKind.AscKeyword or SyntaxKind.DescKeyword
                 or SyntaxKind.ThenKeyword or SyntaxKind.ElseKeyword or SyntaxKind.WhenKeyword or SyntaxKind.OnKeyword or SyntaxKind.UsingKeyword
@@ -650,7 +656,7 @@ internal sealed partial class Parser
             case SyntaxKind.OpenParenToken:
                 return first is SyntaxKind.SelectKeyword or SyntaxKind.ValuesKeyword or SyntaxKind.ExplainKeyword or SyntaxKind.AnalyzeKeyword
                     or SyntaxKind.AnalyseKeyword or SyntaxKind.VacuumKeyword or SyntaxKind.CopyKeyword or SyntaxKind.ReindexKeyword
-                    or SyntaxKind.ClusterKeyword or SyntaxKind.RepackKeyword;
+                    or SyntaxKind.ClusterKeyword or SyntaxKind.RepackKeyword or SyntaxKind.CheckpointKeyword;
             case SyntaxKind.StringLiteralToken:
                 return first is SyntaxKind.SelectKeyword or SyntaxKind.DoKeyword or SyntaxKind.LoadKeyword;
         }

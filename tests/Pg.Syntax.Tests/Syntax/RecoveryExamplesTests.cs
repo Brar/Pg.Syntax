@@ -8,7 +8,7 @@ namespace Pg.Syntax.Tests.Syntax;
 /// in one line (<see cref="TreeText"/>).
 /// </summary>
 /// <remarks>
-/// A text begins with <c>&gt; </c>; <c>\n</c> in it stands for a line break. To write the results again after a change, set
+/// A text begins with <c>&gt; </c>; <c>\n</c> stands for a line break, in it and in the results. To write the results again after a change, set
 /// <c>PGSYNTAX_UPDATE_EXAMPLES=1</c>, and review the difference.
 /// </remarks>
 public class RecoveryExamplesTests
@@ -29,10 +29,10 @@ public class RecoveryExamplesTests
                 actual.Append(line).Append('\n');
                 foreach (Diagnostics.Diagnostic diagnostic in tree.Diagnostics)
                 {
-                    actual.Append("  ! ").Append(diagnostic.PostgresPosition.Position).Append(": ").Append(diagnostic.Message).Append('\n');
+                    actual.Append("  ! ").Append(diagnostic.PostgresPosition.Position).Append(": ").Append(OnOneLine(diagnostic.Message)).Append('\n');
                 }
 
-                actual.Append("  ").Append(TreeText.Statements(tree)).Append('\n');
+                actual.Append("  ").Append(OnOneLine(TreeText.Statements(tree))).Append('\n');
             }
             else if (line.Length == 0 || line[0] == '#')
             {
@@ -48,5 +48,7 @@ public class RecoveryExamplesTests
         }
 
         Assert.Equal(expected, actual.ToString());
+
+        static string OnOneLine(string text) => text.Replace("\n", "\\n", StringComparison.Ordinal);
     }
 }

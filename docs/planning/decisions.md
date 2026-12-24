@@ -612,9 +612,11 @@ findings". Choices made on that, all of them Claude's (P):
     several lines would then have cut the wrong one.
   - The warning is called `MissingQuote`. It is left out where PostgreSQL's error already names this string.
   - The other modes (type names, PL/pgSQL) have the rule too.
-- **Open, for the user** (a review proposed it; it goes beyond "ends at its line"): may a string of several lines that is being
-  typed end before the next statement instead of at its first line? In a prototype the lines behind the first one were no
-  longer parsed as SQL, and more statements behind it were kept.
+- **Decided by the user (U), later that day**: a string of several lines without its closing quote may end before the next
+  statement instead of at its first line. A review had proposed it, and it goes beyond "ends at its line", so the user was
+  asked whether to build it before the missing parts of the API: "Yes."
+  - How the end is found (syntax-tree.md §4.9, "Where it ends") is Claude's choice (P): by empty lines and by words that begin
+    statements, and only if the lines are no SQL. The numbers in it were set with 16 scripts, and checked with 23 others.
 
 ### Open after the spike
 
