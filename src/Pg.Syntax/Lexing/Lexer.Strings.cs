@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Lexing;
 
 /// <summary>The five kinds of quoted string literal (lexer.md §4.8). The first segment's kind governs the others.</summary>

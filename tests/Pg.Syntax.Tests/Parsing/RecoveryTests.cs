@@ -7,7 +7,6 @@ using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Oracle.Recording;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Tests.Syntax;
 using Pg.Syntax.Text;

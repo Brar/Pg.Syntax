@@ -5,7 +5,6 @@ using Pg.Syntax.GrammarTools;
 using Pg.Syntax.GrammarTools.Generation;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;

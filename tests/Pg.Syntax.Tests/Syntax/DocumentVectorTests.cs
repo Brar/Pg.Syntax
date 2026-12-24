@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Pg.Syntax.Diagnostics;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Text;
 

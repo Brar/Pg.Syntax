@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>The nodes of a separated list and the tokens between them, in the order of the text.</summary>
 public readonly struct SyntaxNodeOrTokenList : IReadOnlyList<SyntaxNodeOrToken>

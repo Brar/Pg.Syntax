@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Pg.Syntax.Infrastructure;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// Visits a node and everything below it, in the order of the text. Override the method for a type of node and call

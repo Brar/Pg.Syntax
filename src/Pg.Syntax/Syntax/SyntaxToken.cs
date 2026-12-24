@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// A token of the SQL syntax tree: a word, a literal, an operator or a punctuation mark. It is a small value that

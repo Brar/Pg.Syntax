@@ -140,7 +140,7 @@ public class GrammarFactsTests
     public void Keyword_tokens_carry_their_keyword()
     {
         GrammarSymbol select = s_grammar.Symbol("SELECT");
-        Assert.Equal(new Keyword("select", "SELECT", KeywordCategory.Reserved, BareLabel: true), select.Keyword);
+        Assert.Equal(new Keyword("select", "SELECT", Pg.Syntax.GrammarTools.KeywordCategory.Reserved, BareLabel: true), select.Keyword);
         Assert.Equal(499, s_grammar.Terminals.Count(static symbol => symbol.Keyword is not null));
         Assert.Null(s_grammar.Symbol("NOT_LA").Keyword);
     }

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Testing;
 

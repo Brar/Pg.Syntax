@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// A syntax tree of any language: the storage-free kernel that generic tools navigate. Each language derives its

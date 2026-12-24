@@ -1,6 +1,6 @@
 using Pg.Syntax.Lexing;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 public static partial class SyntaxFacts
 {

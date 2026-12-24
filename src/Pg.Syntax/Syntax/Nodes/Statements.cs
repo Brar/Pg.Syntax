@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Statements.
 

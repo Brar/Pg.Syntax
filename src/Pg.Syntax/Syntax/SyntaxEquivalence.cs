@@ -1,6 +1,6 @@
 using Pg.Syntax.Lexing;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>What has to be the same for two nodes or tokens to be equivalent (syntax-tree.md §1.11, no. 5).</summary>
 public enum EquivalenceMode : byte

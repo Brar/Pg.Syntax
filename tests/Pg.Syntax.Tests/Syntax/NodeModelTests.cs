@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Tests.Syntax;
 
 /// <summary>What some nodes say beyond their parts, and which node stands for what where two rules look alike.</summary>

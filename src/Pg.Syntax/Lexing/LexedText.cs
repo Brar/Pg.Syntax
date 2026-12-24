@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using Pg.Syntax.Diagnostics;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Lexing;

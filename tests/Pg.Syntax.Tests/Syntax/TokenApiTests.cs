@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Pg.Syntax.Oracle.Recording;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 
 namespace Pg.Syntax.Tests.Syntax;

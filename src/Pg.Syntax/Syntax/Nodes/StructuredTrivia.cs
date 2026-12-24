@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Trivia with tokens in it (syntax-tree.md §1.5).
 

@@ -258,7 +258,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   1000000`, `OracleRunner report`, and stop
   the servers afterwards.
 - **All open questions were asked on 2026-12-24** (`docs/planning/decisions.md`, "all open questions, and the user's answers", with
-  what is left for later milestones): the types of the tree go to the namespace `Pg.Syntax`; no `Diagnostic.Expected`; embedded
+  what is left for later milestones): the types of the tree are in the namespace `Pg.Syntax`, also those in the `Syntax/` folders; no `Diagnostic.Expected`; embedded
   languages have trees of their own; the members left out stay out; recovery knows no other SQL dialects; the API review
   begins with a guide in the repository.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0

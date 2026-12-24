@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>The tokens of a tree in the order of the text. Enumerating it with <c>foreach</c> allocates nothing.</summary>
 public readonly struct SyntaxTokenEnumerable : IEnumerable<SyntaxToken>

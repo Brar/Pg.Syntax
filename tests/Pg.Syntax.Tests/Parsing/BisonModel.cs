@@ -2,7 +2,6 @@ using System.Globalization;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 

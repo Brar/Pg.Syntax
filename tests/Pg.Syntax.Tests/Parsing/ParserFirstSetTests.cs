@@ -1,7 +1,6 @@
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.GrammarTools.Analysis;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 

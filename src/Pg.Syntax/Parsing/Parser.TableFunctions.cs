@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Parsing;
 
 /// <content>XMLTABLE and JSON_TABLE (docs/grammar-spec/chunk-12.md, DP-12-14 to DP-12-19).</content>

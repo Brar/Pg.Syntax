@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>A list of nodes without separators.</summary>
 /// <typeparam name="T">The type of the nodes.</typeparam>

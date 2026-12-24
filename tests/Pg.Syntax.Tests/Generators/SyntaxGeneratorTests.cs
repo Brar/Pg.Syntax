@@ -6,12 +6,12 @@ namespace Pg.Syntax.Tests.Generators;
 public class SyntaxGeneratorTests
 {
     private const string KindsOnly = """
-        using Pg.Syntax.Syntax;
+        using Pg.Syntax;
         [assembly: SyntaxLanguage("toy", KindEnum = "ToyKind", Namespace = "Toy")]
         """;
 
     private const string ToyTypes = """
-        using Pg.Syntax.Syntax;
+        using Pg.Syntax;
         [assembly: SyntaxLanguage("toy", KindEnum = "ToyKind", NodeBase = typeof(Toy.ToyNode), NodeOrToken = typeof(Toy.ToyNodeOrToken))]
         namespace Toy;
         public sealed class ToyTree { }

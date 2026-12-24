@@ -3,7 +3,6 @@ using System.Text;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Oracle.Recording;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Testing;
 
 namespace Pg.Syntax.Oracle.Commands;

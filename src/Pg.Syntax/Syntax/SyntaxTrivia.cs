@@ -1,6 +1,6 @@
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>A piece of the text between tokens: whitespace, a line break, a comment, or something PostgreSQL does not see.</summary>
 public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>

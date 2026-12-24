@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Type names (docs/grammar-spec/chunk-12.md).
 

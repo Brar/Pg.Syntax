@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Parsing;

@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Syntax;
 

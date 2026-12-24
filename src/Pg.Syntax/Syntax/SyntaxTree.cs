@@ -5,7 +5,7 @@ using Pg.Syntax.Lexing;
 using Pg.Syntax.Parsing;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// The syntax tree of a text, with every character of it. If PostgreSQL's raw parser rejects the text,

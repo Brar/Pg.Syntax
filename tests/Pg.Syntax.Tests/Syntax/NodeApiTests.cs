@@ -1,4 +1,3 @@
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Tests.Syntax;

@@ -4,7 +4,6 @@ using Pg.Syntax.GrammarTools.Analysis;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Oracle.Formats;
 using Pg.Syntax.Parsing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;

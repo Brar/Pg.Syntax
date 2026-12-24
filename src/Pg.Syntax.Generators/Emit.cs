@@ -389,7 +389,7 @@ internal static class Emit
         OpenNamespace(source, language.Namespace);
         source.Append(Lines($$"""
             /// <summary>The facts of the {{language.Name}} language for tools that work across languages.</summary>
-            public sealed class {{language.Prefix}}LanguageFacts : global::Pg.Syntax.Syntax.LanguageSyntaxFacts
+            public sealed class {{language.Prefix}}LanguageFacts : global::Pg.Syntax.LanguageSyntaxFacts
             {
                 private {{language.Prefix}}LanguageFacts()
                 {

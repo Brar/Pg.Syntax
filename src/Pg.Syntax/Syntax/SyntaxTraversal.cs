@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>What a <see cref="TraversalEvent"/> says.</summary>
 public enum TraversalStep : byte

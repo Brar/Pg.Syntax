@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// A node of the SQL syntax tree. A node is immutable, knows its parent and its place in the text, and has a typed

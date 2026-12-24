@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Oracle.Recording;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Text;
 

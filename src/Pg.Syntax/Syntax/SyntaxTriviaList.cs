@@ -2,7 +2,7 @@ using System.Collections;
 using Pg.Syntax.Lexing;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// The trivia before or behind a token. Nothing is stored for it: enumerating the list reads the text between the

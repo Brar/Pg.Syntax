@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // FROM and what stands in it (docs/grammar-spec/chunk-11.md, chunk-12.md).
 

@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// Which words a place for a name accepts: the name nonterminals of gram.y. Whether a certain name needs quotes there says

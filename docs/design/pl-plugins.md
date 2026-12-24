@@ -468,7 +468,7 @@ public static class PostgresErrorPresentation
 
 ## 5. Syntax kernel (Abstractions) and the core tree
 ```csharp
-namespace Pg.Syntax.Syntax;    // assembly Pg.Syntax.Abstractions; stable tier: a storage-free kernel
+namespace Pg.Syntax;    // assembly Pg.Syntax.Abstractions; stable tier: a storage-free kernel
 
 // No token storage here. Each language's TokenData (the layout of docs/design/syntax-tree.md), token table, missing-token
 // side table, skip log and node token indices are generated `internal` in that language's own assembly. Kind is a
@@ -558,7 +558,7 @@ public interface IEmbeddedSyntax
 public sealed class StackGuard { public bool TryEnter(); public void Exit(); public int Depth { get; } }   // one per Parse call, one thread (§10.2)
 ```
 ```csharp
-namespace Pg.Syntax.Syntax;    // assembly Pg.Syntax: the plan's API with unchanged names
+namespace Pg.Syntax;    // assembly Pg.Syntax: the plan's API with unchanged names
 
 public sealed partial class SyntaxTree : LanguageSyntaxTree        // Diagnostics = RawParser layer (this tree's text) only
 {

@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Names, and what can follow a name or an expression with a dot or a bracket.
 

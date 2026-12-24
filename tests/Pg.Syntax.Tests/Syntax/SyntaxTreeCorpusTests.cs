@@ -1,5 +1,4 @@
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Parsing;
 
 namespace Pg.Syntax.Tests.Syntax;

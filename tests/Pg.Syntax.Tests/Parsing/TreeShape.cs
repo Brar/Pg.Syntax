@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Parsing;
 
@@ -68,7 +67,7 @@ internal sealed class TreeShape
 
         private static IEnumerable<SyntaxKind> KindsOf(string name)
         {
-            Type type = typeof(SyntaxNode).Assembly.GetType($"Pg.Syntax.Syntax.{name}Syntax") ?? throw new InvalidDataException($"There is no node {name}.");
+            Type type = typeof(SyntaxNode).Assembly.GetType($"Pg.Syntax.{name}Syntax") ?? throw new InvalidDataException($"There is no node {name}.");
             return NodeKinds.Where(kind => type.IsAssignableFrom(kind.Type)).Select(static kind => kind.Kind);
         }
     }

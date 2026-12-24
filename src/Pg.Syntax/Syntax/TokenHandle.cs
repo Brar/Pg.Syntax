@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// How nodes refer to tokens (syntax-tree.md §1.3): 0 is no token, a positive handle a token of the text, a negative

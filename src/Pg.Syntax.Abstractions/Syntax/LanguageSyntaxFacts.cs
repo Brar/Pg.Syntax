@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>Facts about one language's syntax kinds. The generator emits one implementation per language.</summary>
 /// <remarks>M0 skeleton (pl-plugins.md §5). Categories and classification arrive with the tree API (M2).</remarks>

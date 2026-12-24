@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>A node or a token of the SQL syntax tree: a union whose patterns do not box.</summary>
 /// <remarks><c>default</c> has no value; <c>is null</c> tests for that. A switch over it needs an arm for <c>null</c>.</remarks>

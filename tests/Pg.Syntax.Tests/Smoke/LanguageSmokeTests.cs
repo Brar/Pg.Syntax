@@ -41,8 +41,8 @@ public class LanguageSmokeTests
         {
             SmokeRootSyntax => "root",
             NumberExpressionSyntax => "number",
-            BinaryExpressionSyntax => "binary",
-            ParenthesizedExpressionSyntax => "parenthesized",
+            Pg.Syntax.Smoke.BinaryExpressionSyntax => "binary",
+            Pg.Syntax.Smoke.ParenthesizedExpressionSyntax => "parenthesized",
             MissingSmokeExpressionSyntax => "missing",
         };
     }

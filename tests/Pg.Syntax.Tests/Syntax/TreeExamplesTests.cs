@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Reflection;
 using System.Text;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Syntax;
 

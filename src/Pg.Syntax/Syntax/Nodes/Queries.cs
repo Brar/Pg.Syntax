@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Queries (docs/grammar-spec/chunk-11.md). gram.y: select_no_parens, select_with_parens, select_clause, simple_select.
 

@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Windows (docs/grammar-spec/chunk-14.md).
 

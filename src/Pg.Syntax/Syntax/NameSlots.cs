@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// Which words fit into a place for a name without quotes (syntax-tree.md §1.11). Mostly the slot's declaration says it

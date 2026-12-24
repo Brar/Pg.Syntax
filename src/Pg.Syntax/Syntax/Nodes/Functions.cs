@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Function calls, and the functions with a syntax of their own (docs/grammar-spec/chunk-13.md, chunk-14.md).
 

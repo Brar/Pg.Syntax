@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Pg.Syntax.Oracle.Formats;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 using Pg.Syntax.Tests.Syntax;
 

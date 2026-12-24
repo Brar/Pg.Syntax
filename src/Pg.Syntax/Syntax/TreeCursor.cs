@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// Goes through the children of a node and of the nodes below it, without calling itself. A tree can be a million levels deep:

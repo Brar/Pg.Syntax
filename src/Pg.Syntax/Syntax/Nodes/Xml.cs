@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // The XML functions (docs/grammar-spec/chunk-13.md, chunk-14.md).
 

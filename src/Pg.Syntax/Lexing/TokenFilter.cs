@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Lexing;
 

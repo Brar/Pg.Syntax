@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>A list of tokens that follow each other in the text.</summary>
 public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>

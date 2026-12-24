@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Parsing;
 
 /// <content>Type names (docs/grammar-spec/chunk-12.md, DP-12-20 to DP-12-26).</content>

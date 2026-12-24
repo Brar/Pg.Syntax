@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>The nodes and tokens directly below a node, in the order of the text. Enumerating it allocates nothing.</summary>
 public readonly struct ChildNodeOrTokenList : IEnumerable<SyntaxNodeOrToken>

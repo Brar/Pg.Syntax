@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Parsing;
 
 /// <summary>

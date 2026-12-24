@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Infrastructure;
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Parsing;

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Tests.Syntax;
 

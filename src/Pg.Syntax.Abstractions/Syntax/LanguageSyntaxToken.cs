@@ -1,6 +1,6 @@
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>A token of any language. It is opaque: its members ask the tree that owns it.</summary>
 /// <remarks>

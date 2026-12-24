@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>The category of a PostgreSQL keyword (<c>kwlist.h</c>). It decides where the keyword can be used as a name.</summary>
 public enum KeywordCategory : byte

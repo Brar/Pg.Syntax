@@ -35,7 +35,7 @@ internal static class GeneratorHarness
         return new GeneratorRun(driver.RunGenerators(compilation, TestContext.Current.CancellationToken), compilation);
     }
 
-    public static SyntaxTree Parse(string source) =>
+    public static Microsoft.CodeAnalysis.SyntaxTree Parse(string source) =>
         CSharpSyntaxTree.ParseText(source, s_parseOptions, "Test.cs", cancellationToken: TestContext.Current.CancellationToken);
 
     private sealed class InMemoryText(string path, string text) : AdditionalText

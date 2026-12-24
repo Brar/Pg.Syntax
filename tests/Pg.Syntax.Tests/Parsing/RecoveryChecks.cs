@@ -1,6 +1,5 @@
 using System.Globalization;
 using Pg.Syntax.Diagnostics;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Syntax;
 using Pg.Syntax.Text;
 

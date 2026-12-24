@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // Expressions (docs/grammar-spec/chunk-13.md, chunk-14.md). gram.y: a_expr, b_expr, c_expr.
 

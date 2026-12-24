@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>The present child nodes and tokens of a node, in source order. Enumerating it allocates nothing.</summary>
 public readonly struct ChildSyntaxList : IEnumerable<LanguageNodeOrToken>

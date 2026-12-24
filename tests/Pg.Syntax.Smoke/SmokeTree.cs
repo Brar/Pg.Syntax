@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Pg.Syntax;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Smoke;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Text;
 
 // The generator does nothing without this attribute. It generates SmokeSyntaxKind from SmokeSyntaxKinds.manifest.

@@ -3,7 +3,6 @@ using System.Text;
 using Pg.Syntax.GrammarTools;
 using Pg.Syntax.GrammarTools.Flex;
 using Pg.Syntax.Lexing;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Testing;
 
 namespace Pg.Syntax.Tests.Lexing;

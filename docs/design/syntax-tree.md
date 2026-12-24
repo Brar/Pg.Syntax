@@ -619,10 +619,10 @@ Generated code for lists:
 {
     public void Initialize(IncrementalGeneratorInitializationContext ctx)
     {
-        var nodes = ctx.SyntaxProvider.ForAttributeWithMetadataName("Pg.Syntax.Syntax.SyntaxNodeAttribute",
+        var nodes = ctx.SyntaxProvider.ForAttributeWithMetadataName("Pg.Syntax.SyntaxNodeAttribute",
                         static (n, _) => n is ClassDeclarationSyntax, static (c, ct) => NodeModel.Build(c, ct))
                     .WithTrackingName("Nodes");
-        var categories = ctx.SyntaxProvider.ForAttributeWithMetadataName("Pg.Syntax.Syntax.SyntaxCategoryAttribute",
+        var categories = ctx.SyntaxProvider.ForAttributeWithMetadataName("Pg.Syntax.SyntaxCategoryAttribute",
                         static (n, _) => n is ClassDeclarationSyntax, static (c, ct) => CategoryModel.Build(c, ct));
         var keywords = ctx.AdditionalTextsProvider.Where(static f => f.Path.EndsWith("kwlist.h"))
                         .Select(static (f, ct) => KeywordModel.Parse(f.GetText(ct)!));
@@ -1272,7 +1272,7 @@ The plan's Verification 6 is binding; this section details it. Built so far: `Le
 
 ## 8. Public API sketch
 
-The root namespace is `Pg.Syntax` (plan: Licensing and packages); final namespace names are fixed at the M2 API review. The names below are those of the code where the code has them. What it does not have yet is listed in [API not built yet](#api-not-built-yet). `SyntaxTree` is in `Pg.Syntax.Syntax`, the options and enums are in `Pg.Syntax`.
+The root namespace is `Pg.Syntax` (plan: Licensing and packages); the user decided on 2026-12-24 that the types of the tree are in it (U). The names below are those of the code where the code has them. What it does not have yet is listed in [API not built yet](#api-not-built-yet). So one `using` is enough to parse a text and to walk its tree.
 
 ```csharp
 namespace Pg.Syntax;
@@ -1361,7 +1361,7 @@ public static class SqlStates                                 // five-character 
   - The extension members for `SyntaxKind` and `string` below. An extension indexer with a `TextSpan` does not work on `string` (CS1503, tried with the compiler of SDK 11.0.101), and `kind.KeywordCategory` would give another answer than `token.KeywordCategory` for a name that is a keyword.
 
 Supporting namespaces (the design's `PostgreSQL.Parser.*` renamed to the plan's root, as in [pl-plugins.md](pl-plugins.md)):
-- `Pg.Syntax.Syntax`: the nodes, `SyntaxToken`, `SyntaxTrivia`, lists, `SyntaxNodeOrToken`, `SyntaxKind`, `SyntaxFacts`, the visitors and `SqlSyntaxWalker`; the kernel types of `Pg.Syntax.Abstractions` share the namespace.
+- `Pg.Syntax`: `SyntaxTree`, the options, the nodes, `SyntaxToken`, `SyntaxTrivia`, lists, `SyntaxNodeOrToken`, `SyntaxKind`, `SyntaxFacts`, the visitors and `SqlSyntaxWalker`; the kernel types of `Pg.Syntax.Abstractions` share the namespace.
 - `Pg.Syntax.Text` (`Pg.Syntax.Abstractions`): `TextSpan`, `SourceText`, `TextLineCollection`, `TextLine`, `LinePosition`, `LinePositionSpan`, `PositionEncoding`.
 - `Pg.Syntax.Diagnostics` (`Pg.Syntax.Abstractions`): `Diagnostic`, `Location`, `PostgresPosition`.
 - `Pg.Syntax.Scripting`: `SqlScript.Split/Parse`, the exact psql-19 emulator (plan: Script API). **A segment is the sent buffer plus an offset map back to the script**, because psql does not always send a substring of the script: `\;` sends `;`, `:var`, `:'var'` and `:"var"` are interpolated, and meta-commands are removed from the buffer.
@@ -2046,7 +2046,7 @@ Changes made so this document agrees with the other normative documents, which o
 - §1.5, TV-075 (grammar-spec R-15-OC-8; lexer.md §4.8, LV-034, LV-148): a string continued over lines (`'…'`, `E'…'`, `B'…'`, `X'…'`, `U&'…'`) is one core token whose text contains its gaps (whitespace, line breaks, `--` comments); a `/* */` comment ends the string. Trivia is derived only between tokens, so such tokens are never split.
 - Grammar-spec R-13-OC-8 (VARIADIC is an optional keyword on the last `FunctionArgumentSyntax`): checked; this document has no `VariadicArgumentSyntax` slot, kind or example, so nothing changed.
 - §8 ([pl-plugins.md](pl-plugins.md) §4 owns the `Diagnostic` record): this document no longer declares a second variant; it says how raw parsing fills pl-plugins.md's type (string `Id`, `Layer` RawParser, `Phase` null, `Component` "raw_parser", empty `Context`, `Location`, `PostgresPosition` with Kind and Base). The design's `SqlState` struct became `SqlStates` string constants to match pl-plugins.md's `string? SqlState`.
-- §8: namespaces follow pl-plugins.md's rename (`Pg.Syntax.Syntax` for the tree types and the kernel, `Pg.Syntax.Text`, `Pg.Syntax.Diagnostics`). The remaining difference, pl-plugins.md's `SourceText Text` and `GetLines` versus this document's `string Text`, `TextSpan Span` and `LineMap`, is recorded in §8 as open for the M2 API review.
+- §8: namespaces follow pl-plugins.md's rename (`Pg.Syntax.Syntax` for the tree types and the kernel, since 2026-12-24 `Pg.Syntax`; `Pg.Syntax.Text`, `Pg.Syntax.Diagnostics`). The remaining difference, pl-plugins.md's `SourceText Text` and `GetLines` versus this document's `string Text`, `TextSpan Span` and `LineMap`, is recorded in §8 as open for the M2 API review.
 - §1.6: how the kernel's token-returning members (e.g. `FindToken`) map onto the core's `SyntaxToken` struct, which covariance cannot express, is recorded as fixed with the kernel API at the M2 API review.
 - [v2-editable-tree.md](v2-editable-tree.md)'s Status section: v1 keeps `EquivalenceMode`, the `TokenValue` union (P), the Abstractions `Diagnostic` record, `SyntaxList.AsSpan`, and the plan's six NameCategory values without the v2 design's RoleId. This document agrees; nothing changed.
 

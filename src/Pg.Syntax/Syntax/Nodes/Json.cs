@@ -1,4 +1,4 @@
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 // The SQL/JSON functions (docs/grammar-spec/chunk-14.md).
 

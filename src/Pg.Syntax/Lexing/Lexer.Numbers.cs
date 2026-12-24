@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Lexing;
 
 internal ref partial struct Lexer<TKeywords>

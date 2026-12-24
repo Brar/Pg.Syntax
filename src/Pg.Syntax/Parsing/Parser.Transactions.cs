@@ -1,5 +1,3 @@
-using Pg.Syntax.Syntax;
-
 namespace Pg.Syntax.Parsing;
 
 /// <content>The transaction statements (docs/grammar-spec/chunk-09.md, DP-09-18 to DP-09-21).</content>

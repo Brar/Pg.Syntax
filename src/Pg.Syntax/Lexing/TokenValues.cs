@@ -1,5 +1,4 @@
 using System.Text;
-using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Lexing;
 

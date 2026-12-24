@@ -1,6 +1,6 @@
 using Pg.Syntax.Text;
 
-namespace Pg.Syntax.Syntax;
+namespace Pg.Syntax;
 
 /// <summary>
 /// A node of any language's syntax tree. The base holds no storage: each language implements the navigation over

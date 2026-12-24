@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Oracle.Formats;
-using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Oracle;
 
 namespace Pg.Syntax.Tests.Syntax;
