@@ -31,21 +31,21 @@ internal ref partial struct Lexer<TKeywords>
     private readonly BackslashQuoteMode _backslashQuote;
     private readonly TKeywords _keywords;
     private readonly int _literalLimit;
-    private readonly EndedLiteral[]? _ended;    // for recovery: the literals whose closing quote is missing
+    private readonly QuoteRepair[]? _repairs;   // for recovery: what is done about quotes whose partner is missing
     private int _literalErrorOffset;            // where the first escape error of the string being read starts
     private int _p;
     private TokenData[] _tokens;
     private int _count;
     private List<LexDiagnostic>? _diagnostics;
 
-    /// <param name="ended">
+    /// <param name="repairs">
     /// Literals and quoted identifiers that end at the end of a line if they have not ended before: recovery thinks that their
     /// quote is missing (Parser.Quotes.cs). PostgreSQL knows no such thing; null for its tokens.
     /// </param>
     public Lexer(
-        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, EndedLiteral[]? ended = null)
+        ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, QuoteRepair[]? repairs = null)
     {
-        _ended = ended;
+        _repairs = repairs;
         _s = visibleText;
         _keywords = keywords;
         _backslashQuote = backslashQuote;
@@ -538,7 +538,13 @@ internal ref partial struct Lexer<TKeywords>
         int bodyStart = start + (unicode ? 3 : 1);
         TokenFlags flags = TokenFlags.None;
         int i = ScanPlainSegment(bodyStart, '"', ref flags);
-        if (_ended is not null && EndedLiteral.Find(_ended, start) is >= 0 and int line && LineEnd(Math.Max(bodyStart, line)) is int end && (i < 0 || i > end))
+        if (_repairs is not null && PassesOverQuote(start, bodyStart - 1))
+        {
+            return;
+        }
+
+        if (_repairs is not null && QuoteRepair.Find(_repairs, start) is { Kind: not QuoteRepairKind.None } repair
+            && (repair.Kind == QuoteRepairKind.EndAtPlace ? repair.Place : LineEnd(Math.Max(bodyStart, repair.Place))) is int end && (i < 0 || i > end))
         {
             Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
             _p = end;

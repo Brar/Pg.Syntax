@@ -66,7 +66,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       What recovery notes on tokens (flags, `Aux`) must be gone when the statement ends: `Faulty_statements_do_not_change_each_other`.
     - **A missing quote** (`Parser.Quotes.cs`; syntax-tree.md §4.9; decided by the user on 2026-12-24): if a quote is left over
       in the text, recovery looks for the string that should have ended before, and reads the text again with that one ended
-      at its line, or before the next statement if it has several (`EndedLiteral` of the lexer). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
+      at its line, before the next statement, or before another string on its line, or without a quote whose partner is missing
+      (`QuoteRepair` of the lexer; such a quote is an `OtherCharacterToken` that every loop over raw tokens must pass over:
+      `IsPassedOverQuote`). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
       remembers a token's index must be reset in `ReadAgain`. PostgreSQL's error is rendered before that. Reviewed on
       2026-12-24, twice (31 and 25 points, none refuted; syntax-tree.md, "M2 tree findings"). The rules about the lines of a
       string are in `LiteralLines.cs`. Every one of them was measured on 112 scripts typed key by key; before changing one,

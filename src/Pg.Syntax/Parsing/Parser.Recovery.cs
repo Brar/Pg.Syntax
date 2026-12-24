@@ -170,7 +170,7 @@ internal sealed partial class Parser
         }
 
         if (_lexed.TextOf(token - 1).TrimEnd() is [.., ';']
-            || (_endedLiterals is not null && EndedLiteral.Find(_endedLiterals, _tokens[token - 1].Start) > _tokens[token - 1].Start))
+            || (_quoteRepairs is not null && QuoteRepair.Find(_quoteRepairs, _tokens[token - 1].Start).Place > _tokens[token - 1].Start))
         {
             return true;
         }
@@ -256,7 +256,7 @@ internal sealed partial class Parser
     {
         for (int i = mark.Token; i < _pos; i++)
         {
-            _tokens[i].Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
+            Unmark(ref _tokens[i], TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
         }
 
         while (_unmodeled is { Count: > 0 } && _unmodeled[^1].First >= mark.Token)
@@ -271,6 +271,13 @@ internal sealed partial class Parser
         _last = mark.Last;
         MoveTo(mark.Token);
     }
+
+    /// <summary>Whether a token is a quote that begins no literal (Parser.Quotes.cs). The grammar never sees it.</summary>
+    private static bool IsPassedOverQuote(in TokenData token) => token.Kind == SyntaxKind.OtherCharacterToken && (token.Flags & TokenFlags.HasLexError) != 0;
+
+    /// <summary>Takes back what recovery has noted on a token. What the lexer has said about it stays.</summary>
+    private static void Unmark(ref TokenData token, TokenFlags flags) =>
+        token.Flags &= ~(IsPassedOverQuote(token) ? flags & ~TokenFlags.Skipped : flags);
 
     /// <summary>The parser sees the tokens again after a stop.</summary>
     private void Resume()
@@ -729,7 +736,7 @@ internal sealed partial class Parser
         {
             token--;
         }
-        while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0);
+        while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0 || IsPassedOverQuote(_tokens[token]));
         return token;
     }
 

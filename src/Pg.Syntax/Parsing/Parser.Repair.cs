@@ -299,14 +299,14 @@ internal sealed partial class Parser
         {
             NoteLookahead(edit, _tokens[edit.At].Kind);
             int token = edit.At;
-            _tokens[token].Flags &= ~(TokenFlags.ReadAsName | TokenFlags.AsName | TokenFlags.Skipped);
+            Unmark(ref _tokens[token], TokenFlags.ReadAsName | TokenFlags.AsName | TokenFlags.Skipped);
             for (int i = 1; i < edit.Skip; i++)
             {
                 do
                 {
                     token++;
                 }
-                while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0);
+                while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0 || IsPassedOverQuote(_tokens[token]));
                 _tokens[token].Flags &= ~TokenFlags.Skipped;
             }
         }

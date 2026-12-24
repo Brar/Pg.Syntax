@@ -100,7 +100,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         output.WriteLine($"{texts} texts, {(double)lost / texts:P1} without the next statements, {(double)more / texts:P1} with a second error");
         Assert.InRange(texts, 300, int.MaxValue);
         Assert.True((double)lost / texts < 0.005, "More statements behind a missing quote are lost than before.");
-        Assert.True((double)more / texts < 0.06, "More texts with a missing quote have a second error than before.");
+        Assert.True((double)more / texts < 0.02, "More texts with a missing quote have a second error than before.");
     }
 
     /// <summary>Statements with a string of several lines. The string is typed; <c>¦</c> stands where its quotes are.</summary>
@@ -127,6 +127,7 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         "SELECT a FROM t WHERE b = '/y' AND c LIKE '%z%';\n\nSELECT string_agg(a, ', ') FROM t;\n\nSELECT 'f';",
         "CREATE FUNCTION g() RETURNS int LANGUAGE plpgsql AS '\nBEGIN\n  RETURN 3;\nEND;\n';\n\nDO 'BEGIN\n  PERFORM g();\nEND';\n\nSELECT 'f';",
         "CREATE TRIGGER u BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION f();\n\nGRANT SELECT ON t TO u;\n\nSELECT 'f';",
+        "comment on column t.a is 'c';\nset x = 'y';\n\ncall f('b');",
         "-- who may call it\ncall f('b');\n\n/* and\n   then */\ncomment on column t.a is 'c';\ncomment on column t.b is 'd';\nselect 1;",
     ];
 
@@ -180,6 +181,13 @@ public class RecoveryQualityTests(ITestOutputHelper output)
     [InlineData("INSERT INTO t VALUES (¦a¦);\n\nCREATE FUNCTION g() RETURNS int AS '\n  SELECT 4;\n' LANGUAGE sql;")]
     [InlineData("INSERT INTO t VALUES (1, ¦a¦);\nCOMMENT ON TABLE t IS 'one; two';")]
     [InlineData("SELECT f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(1, 'a\nb'), f(2, ¦c¦);")]
+    [InlineData("INSERT INTO t VALUES (¦a¦, 'b');")]
+    [InlineData("INSERT INTO t VALUES (1, ¦de¦, 'Text\n\nand more text'), (2, 'en', 'c');")]
+    [InlineData("INSERT INTO t VALUES (¦a¦, '\nversion: 3\nservices:\n  web: 1\n');")]
+    [InlineData("SELECT f(¦a¦, 'b') AS c, 'd' || e FROM t WHERE g = 'h';")]
+    [InlineData("SELECT f(1) AS c FROM t WHERE a = ¦b¦ OR c = 'd';")]
+    [InlineData("SELECT , a FROM t WHERE a IN (¦b¦, 'c', 'd') AND e = 'f';")]
+    [InlineData("SELECT ¦a¦ || b || 'c' FROM t;")]
     public void The_warning_is_at_the_string_without_its_quote(string statement)
     {
         const string Next = "\n\nSELECT 'x';\nSELECT 2;";
@@ -189,6 +197,28 @@ public class RecoveryQualityTests(ITestOutputHelper output)
         Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
         Assert.Equal(quote, ((SourceLocation)warning.Location).Span.Start);
         Assert.Equal(["SelectQuery[ SELECT 'x' ] ;", "SelectQuery[ SELECT 2 ] ;"], ((StatementListSyntax)tree.Root).Statements.TakeLast(2).Select(static node => TreeText.Of(node, withSkipped: false)));
+    }
+
+    /// <summary>
+    /// The opening quote of a string is missing before another one on its line: the closing one is passed over, the warning
+    /// says so there, and the other strings and statements are what they are.
+    /// </summary>
+    [Theory]
+    [InlineData("INSERT INTO t VALUES (a¦, 'b');", "UnmodeledStatement[ INSERT INTO t VALUES ( a , 'b' ) ] ;")]
+    [InlineData("SELECT f(a¦, 'b\nc') FROM t;", "SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( a , 'b\nc' ) ] ] FromClause[ FROM t ] ] ;")]
+    [InlineData("SELECT a FROM t WHERE b = c¦ AND d = 'e';", "SelectQuery[ SELECT a FromClause[ FROM t ] WhereClause[ WHERE BinaryExpression[ BinaryExpression[ b = c ] AND BinaryExpression[ d = 'e' ] ] ] ] ;")]
+    [InlineData("SELECT f(b¦, 'c'), e¦, 'd';", "SelectQuery[ SELECT FunctionCallExpression[ f FunctionArgumentList[ ( b , 'c' ) ] ] , e¦ , 'd' ] ;")]
+    public void A_quote_whose_partner_is_missing_is_passed_over(string statement, string expected)
+    {
+        // Only the first mark is a quote without its partner; a second one is a string with both.
+        int quote = statement.IndexOf('¦', StringComparison.Ordinal);
+        string text = statement[..quote] + "'" + statement[(quote + 1)..].Replace("e¦", "'e'", StringComparison.Ordinal) + "\nSELECT 'x';\nSELECT 2;";
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Assert.Null(TreeValidator.Check(tree, text));
+        Diagnostic warning = Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+        Assert.Equal(quote, ((SourceLocation)warning.Location).Span.Start);
+        Assert.Contains("before this one", warning.Message, StringComparison.Ordinal);
+        Assert.Equal([expected.Replace("e¦", "'e'", StringComparison.Ordinal), "SelectQuery[ SELECT 'x' ] ;", "SelectQuery[ SELECT 2 ] ;"], ((StatementListSyntax)tree.Root).Statements.Select(static node => TreeText.Of(node, withSkipped: false)));
     }
 
     /// <summary>

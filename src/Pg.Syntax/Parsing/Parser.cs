@@ -100,7 +100,7 @@ internal sealed partial class Parser
         if (comparison is not null)
         {
             _isComparing = true;
-            _endedLiterals = comparison.EndedLiterals;
+            _quoteRepairs = comparison.QuoteRepairs;
             _attemptsLimit = Math.Min(_attemptsLimit, comparison.AttemptsLimit);
         }
 

@@ -9,8 +9,9 @@ namespace Pg.Syntax.Parsing;
 /// <content>
 /// A quote that is missing (syntax-tree.md §4.9). Its literal ends at the opening quote of the next one, so from there on
 /// text and literals have changed places, and the last quote of the text is left over: it takes the rest with it. When a
-/// statement has an error and a quote is left over somewhere, the parser looks for the literal that should have ended before,
-/// and reads the text again with that one ended at its line, or before the next statement if it has several.
+/// statement has an error and a quote is left over somewhere, the parser looks for the place where the quote is missing, and
+/// reads the text again: with the literal ended at its line, before the next statement, or before another literal on its line;
+/// or without the quote that ends a literal whose opening one is missing.
 /// </content>
 /// <remarks>
 /// <para>
@@ -37,20 +38,20 @@ internal sealed partial class Parser
     private const int MostErrors = 20;
 
     /// <summary>How many literals before the error can be the one without its quote.</summary>
-    private const int LiteralsBefore = 3;
+    private const int LiteralsBefore = 2;
 
     /// <summary>What a parser is told that only compares two readings of a part of a text.</summary>
-    /// <param name="EndedLiterals">The literals whose quote is missing in this reading.</param>
+    /// <param name="QuoteRepairs">What is done about the quote in this reading.</param>
     /// <param name="AttemptsLimit">How many tokens it may read to try corrections.</param>
-    private sealed record Comparison(EndedLiteral[]? EndedLiterals, long AttemptsLimit);
+    private sealed record Comparison(QuoteRepair[]? QuoteRepairs, long AttemptsLimit);
 
     private readonly bool _isComparing;                 // this parser only compares two readings of a part of the text
-    private EndedLiteral[]? _endedLiterals;             // the literals whose closing quote is missing
+    private QuoteRepair[]? _quoteRepairs;               // what is done about the quotes whose partner is missing
     private int _hiddenErrors;                          // the errors that are not reported because the lexer has reported something there
     private List<(RenderedDiagnostic Diagnostic, TextSpan Span)>? _postgresDiagnostics;    // what PostgreSQL reports, if the text was read again since
     private long _compared;                             // the characters that were parsed to compare readings
     private long _comparedAttempts;                     // the tokens that the attempts have read there
-    private List<EndedLiteral> _readings = [];          // where the literal can end that was looked at last
+    private List<QuoteRepair> _readings = [];           // where the literal can end that was looked at last
     private (int Start, bool CanEnd) _lastContinued = (-1, false);      // CanEndAtItsLine of the last literal continued over lines
 
     /// <summary>
@@ -97,7 +98,7 @@ internal sealed partial class Parser
     }
 
     private bool WasReadAgainFor(char quote) =>
-        _endedLiterals is not null && Array.Exists(_endedLiterals, literal => QuoteAt(_lexed.Text, literal.Start) == quote);
+        _quoteRepairs is not null && Array.Exists(_quoteRepairs, literal => QuoteAt(_lexed.Text, literal.Start) == quote);
 
     /// <summary>
     /// The token at which a statement ends in any case, or the end of the text: the statement has a literal without its closing
@@ -108,16 +109,16 @@ internal sealed partial class Parser
     private int FindEndBehindLiteral(int first)
     {
         int end = _end;
-        if (_endedLiterals is null || _mode != SqlParseMode.Default)
+        if (_quoteRepairs is null || _mode != SqlParseMode.Default)
         {
             return end;
         }
 
         // If the literal has not swallowed the semicolon, the word can go on with a statement that has others as its parts.
         SyntaxKind word = _tokens[first].Kind;
-        foreach ((int start, _) in _endedLiterals)
+        foreach ((int start, _, _) in _quoteRepairs)
         {
-            if (start >= _tokens[first].Start && FindEndedLiteral(start) is >= 0 and int literal)
+            if (start >= _tokens[first].Start && FindRepairedLiteral(start) is >= 0 and int literal)
             {
                 int next = NextToken(literal);
                 bool canGoOn = HoldsStatements(word) || (word == SyntaxKind.InsertKeyword && KindOf(next) is SyntaxKind.SelectKeyword or SyntaxKind.WithKeyword);
@@ -135,7 +136,7 @@ internal sealed partial class Parser
     /// The token of a literal without its closing quote, or −1. When the text was read again for the other kind of quote, what
     /// was a literal can be a part of another one.
     /// </summary>
-    private int FindEndedLiteral(int start)
+    private int FindRepairedLiteral(int start)
     {
         int token = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);
         return token >= 0 && (_tokens[token].Flags & TokenFlags.Unterminated) != 0 ? token : -1;
@@ -184,7 +185,7 @@ internal sealed partial class Parser
         // It can be long, and many faulty statements before it ask the same.
         if (_lastContinued.Start != _tokens[token].Start)
         {
-            LexedText literal = LexedText.Lex(_lexed.TextOf(token).ToString(), _tree.Options.BackslashQuote, [new EndedLiteral(0, 0)]);
+            LexedText literal = LexedText.Lex(_lexed.TextOf(token).ToString(), _tree.Options.BackslashQuote, [new QuoteRepair(0, 0)]);
             _lastContinued = (_tokens[token].Start, (literal.Tokens[0].Flags & TokenFlags.Unterminated) != 0);
         }
 
@@ -194,21 +195,22 @@ internal sealed partial class Parser
     // ---- Which literal ----
 
     /// <summary>
-    /// The literal whose closing quote is missing, and where it ends, or null. PostgreSQL finds an error where the literal ends
-    /// that has swallowed the beginning of the next one, or a little later. So the candidates are the last literals of several
-    /// lines before the error, the first one behind it, and the first one of the statement. The part of the text up to a little
-    /// behind the error is parsed with each of them ended, in each place where it can end, and as it is. The reading with the
-    /// fewest problems wins.
+    /// What to do about the quote that is missing, or null. PostgreSQL finds an error where the literal ends that has swallowed
+    /// the beginning of the next one, or a little later. So the candidates are the last literals of several lines before the
+    /// error and the first one behind it. And where text and literals have changed places, their quotes touch words: the first
+    /// such literal of the statement is a candidate as well, and the first one behind the error. The part of the text up to a
+    /// little behind the error is parsed with each repair, and as it is. The reading with the fewest problems wins.
     /// </summary>
     /// <param name="first">The first token of the statement.</param>
     /// <param name="error">The token of its error.</param>
-    private EndedLiteral? FindBrokenLiteral(int first, int error, char quote)
+    private QuoteRepair? FindBrokenLiteral(int first, int error, char quote)
     {
-        Span<int> candidates = stackalloc int[LiteralsBefore + 2];
+        Span<int> candidates = stackalloc int[LiteralsBefore + 3];
         candidates.Fill(-1);
         Span<int> before = candidates[..LiteralsBefore];        // the nearest one first
         ref int behind = ref candidates[LiteralsBefore];
-        ref int firstOfStatement = ref candidates[LiteralsBefore + 1];
+        ref int touchingBehind = ref candidates[LiteralsBefore + 1];
+        ref int touching = ref candidates[LiteralsBefore + 2];
         int semicolon = -1;
         int limit = _tokens[error].Start + QuoteWindow;
         for (int i = first; i < _end && _tokens[i].Start <= limit && semicolon < 0; i++)
@@ -217,15 +219,20 @@ internal sealed partial class Parser
             {
                 semicolon = i;
             }
-            else if (QuoteOf(_lexed, i) == quote && CanEndAtItsLine(i))
+            else if (QuoteOf(_lexed, i) == quote)
             {
-                firstOfStatement = firstOfStatement < 0 ? i : firstOfStatement;
-                if (i < error)
+                if (TouchesWord(_tokens[i], quote))
+                {
+                    touching = touching < 0 ? i : touching;
+                    touchingBehind = i > error && touchingBehind < 0 ? i : touchingBehind;
+                }
+
+                if (CanEndAtItsLine(i) && i < error)
                 {
                     before[..^1].CopyTo(before[1..]);
                     before[0] = i;
                 }
-                else if (behind < 0)
+                else if (behind < 0 && CanEndAtItsLine(i))
                 {
                     behind = i;
                     limit = Math.Max(limit, EndOfFinished(i) + QuoteWindow);
@@ -233,25 +240,27 @@ internal sealed partial class Parser
             }
         }
 
-        if (firstOfStatement < 0)
-        {
-            return null;
-        }
-
         int start = _tokens[first].Start;
         if (_tokens[error].Start - start > LongestComparison)
         {
             // A long list of values: without looking further the literal that ends where the error is, or the next one.
-            int nearest = before[0] >= error - 3 && before[0] >= 0 ? before[0] : behind >= 0 ? behind : before[0];
-            return new EndedLiteral(_tokens[nearest].Start, _tokens[nearest].Start);
+            int nearest = before[0] >= 0 && before[0] >= error - 3 ? before[0] : behind >= 0 ? behind : before[0];
+            return nearest < 0 ? null : new QuoteRepair(_tokens[nearest].Start, _tokens[nearest].Start);
         }
 
-        List<EndedLiteral> readings = [];
+        // Of readings that are equally good the first one is taken.
+        List<QuoteRepair> readings = [];
         for (int i = 0; i < candidates.Length; i++)
         {
-            if (candidates[i] >= 0 && !candidates[..i].Contains(candidates[i]))
+            int candidate = candidates[i];
+            if (candidate >= 0 && !candidates[..i].Contains(candidate) && CanEndAtItsLine(candidate))
             {
-                readings.AddRange(FindReadings(_tokens[candidates[i]], quote));
+                readings.AddRange(FindReadings(_tokens[candidate], quote));
+            }
+
+            if (candidate >= 0 && i > LiteralsBefore && !(i > LiteralsBefore + 1 && candidate == touchingBehind))
+            {
+                AddRepairsInLine(readings, _tokens[candidate], quote);
             }
         }
 
@@ -267,9 +276,9 @@ internal sealed partial class Parser
         else
         {
             end = Math.Max(_tokens[error].Start, Math.Max(EndOfFinished(before[0]), EndOfFinished(behind)));
-            foreach (EndedLiteral reading in readings)
+            foreach (QuoteRepair reading in readings)
             {
-                end = Math.Max(end, reading.Line);
+                end = Math.Max(end, reading.Place);
             }
 
             end = Math.Min(end + QuoteWindow, _lexed.VisibleLength);
@@ -277,9 +286,9 @@ internal sealed partial class Parser
             end = rest < 0 ? _lexed.VisibleLength : end + rest;
         }
 
-        EndedLiteral? best = null;
+        QuoteRepair? best = null;
         int fewest = int.MaxValue;
-        foreach (EndedLiteral reading in readings)
+        foreach (QuoteRepair reading in readings)
         {
             if (!CanCompare(end - start))
             {
@@ -312,14 +321,14 @@ internal sealed partial class Parser
     /// empty line, or before the first one at all. If the literal is a body, it can have several statements that are not
     /// indented, so there it is the last one of all.
     /// </summary>
-    private List<EndedLiteral> FindReadings(TokenData literal, char quote)
+    private List<QuoteRepair> FindReadings(TokenData literal, char quote)
     {
         if (_readings is [var known, ..] && known.Start == literal.Start)
         {
             return _readings;       // many faulty statements can stand before the same literal
         }
 
-        _readings = [new EndedLiteral(literal.Start, literal.Start)];
+        _readings = [new QuoteRepair(literal.Start, literal.Start)];
         if (quote != '\'')
         {
             return _readings;
@@ -333,7 +342,7 @@ internal sealed partial class Parser
         var lines = new LiteralLines(text);
         while (lines.MoveNext())
         {
-            if (lines.Start > 0 && (isBody ? lines.CanFollowBody : lines.BeginsStatement))
+            if (lines.Start > 0 && (isBody ? lines.CanFollowBody : lines.BeginsStatement || (lines.MayBeginStatement && IsStatementAt(literal.Start + lines.Start))))
             {
                 behindEmptyLine = lines.IsBehindEmptyLine && behindEmptyLine < 0 ? last : behindEmptyLine;
                 statement = isBody || statement < 0 ? last : statement;
@@ -345,15 +354,106 @@ internal sealed partial class Parser
         // Of two readings that are equally good the first one is taken.
         if (behindEmptyLine > 0)
         {
-            _readings.Add(new EndedLiteral(literal.Start, literal.Start + behindEmptyLine));
+            _readings.Add(new QuoteRepair(literal.Start, literal.Start + behindEmptyLine));
         }
 
         if (statement > 0 && statement != behindEmptyLine)
         {
-            _readings.Add(new EndedLiteral(literal.Start, literal.Start + statement));
+            _readings.Add(new QuoteRepair(literal.Start, literal.Start + statement));
         }
 
         return _readings;
+    }
+
+    /// <summary>
+    /// What can be done about a literal if there is another one on the line of the missing quote:
+    /// <list type="bullet">
+    /// <item><c>('a, 'b')</c>: the closing quote of <c>'a, '</c> touches a word. So it is the opening one of the next literal,
+    /// and this one ends before a comma, a parenthesis or an operator between them, the first or the last one;</item>
+    /// <item><c>(a', 'b')</c>: the opening quote of <c>', '</c> touches a word. So it is the closing one of a literal whose own
+    /// opening quote is missing, and it is passed over. What should be a literal is read as names then.</item>
+    /// </list>
+    /// </summary>
+    private void AddRepairsInLine(List<QuoteRepair> readings, TokenData literal, char quote)
+    {
+        int opening = FindQuote(literal, quote);
+        if (OpeningTouchesWord(literal, opening))
+        {
+            readings.Add(new QuoteRepair(opening, opening, QuoteRepairKind.PassOver));
+        }
+
+        if (!ClosingTouchesWord(literal, opening, quote))
+        {
+            return;
+        }
+
+        // The last line of the literal, without its quotes.
+        ReadOnlySpan<char> content = _lexed.Text.AsSpan(opening + 1, literal.End - opening - 2);
+        int line = content.LastIndexOfAny('\r', '\n') + 1;
+        content = content[line..];
+        int first = content.IndexOfAny(",)|=");
+        int last = content.LastIndexOfAny(",)|=");
+        int word = content.IndexOf(" and ", StringComparison.OrdinalIgnoreCase) is >= 0 and int and ? and : content.IndexOf(" or ", StringComparison.OrdinalIgnoreCase);
+        foreach (int place in (ReadOnlySpan<int>)[first, last, word])
+        {
+            if (place >= 0)
+            {
+                // The operator can have two characters.
+                var reading = new QuoteRepair(literal.Start, opening + 1 + line + content[..place].TrimEnd(" \t|=<>").Length, QuoteRepairKind.EndAtPlace);
+                if (readings is not [.., var previous] || previous != reading)
+                {
+                    readings.Add(reading);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether text and literals have changed places at a literal: its closing quote, or its opening one if it has no other,
+    /// stands directly beside a word. An opening one alone says little, because <c>date'2020-01-01'</c> is right.
+    /// </summary>
+    private bool TouchesWord(TokenData literal, char quote)
+    {
+        int opening = FindQuote(literal, quote);
+        return ClosingTouchesWord(literal, opening, quote) || ((literal.Flags & TokenFlags.Unterminated) != 0 && OpeningTouchesWord(literal, opening));
+    }
+
+    /// <summary>The place of the opening quote, behind the prefix of the literal.</summary>
+    private int FindQuote(TokenData literal, char quote) => literal.Start + _lexed.Text.AsSpan(literal.Start).IndexOf(quote);
+
+    /// <summary>Also the prefix of a literal can be the end of a word: <c>b', '</c>.</summary>
+    private bool OpeningTouchesWord(TokenData literal, int opening) => opening > literal.Start
+        || (opening > 0 && !char.IsWhiteSpace(_lexed.Text[opening - 1]) && !"(,=<>|+-*/[;:~&{".Contains(_lexed.Text[opening - 1], StringComparison.Ordinal));
+
+    /// <summary>A line end behind the quote counts as a word: a literal can begin with an empty line, but hardly anything ends so.</summary>
+    private bool ClosingTouchesWord(TokenData literal, int opening, char quote)
+    {
+        if (literal.End - 1 <= opening || _lexed.Text[literal.End - 1] != quote || literal.End >= _lexed.VisibleLength)
+        {
+            return false;
+        }
+
+        char behind = _lexed.Text[literal.End];
+        return behind is '\r' or '\n' || !(char.IsWhiteSpace(behind) || behind is ',' or ')' or ';' or ']' or ':');
+    }
+
+    /// <summary>
+    /// Whether a statement stands at a place in the text, which would be inside of a literal otherwise: up to its semicolon the
+    /// text can be parsed.
+    /// </summary>
+    private bool IsStatementAt(int place)
+    {
+        int end = Math.Min(place + QuoteWindow, _lexed.VisibleLength);
+        if (!CanCompare(end - place))
+        {
+            return false;
+        }
+
+        LexedText part = LexedText.Lex(_lexed.Text[place..end], _tree.Options.BackslashQuote);
+        var options = new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError, BackslashQuote = _tree.Options.BackslashQuote };
+        Parser parser = Run(part, _mode, options, null, out _, new Comparison(null, 0));
+        int semicolon = Array.FindIndex(part.Tokens, static token => token.Kind == SyntaxKind.SemicolonToken);
+        return semicolon > 0 && parser._pos > semicolon;
     }
 
     /// <summary>Whether a semicolon is the last token of the text, or another statement begins behind it, at the very beginning of a line.</summary>
@@ -394,12 +494,12 @@ internal sealed partial class Parser
     /// </summary>
     /// <param name="ended">The literal whose quote is missing in this reading, or null for PostgreSQL's.</param>
     /// <param name="limit">What the best reading so far has: more need not be counted.</param>
-    private int CountProblems(int start, int end, EndedLiteral? ended, int limit)
+    private int CountProblems(int start, int end, QuoteRepair? ended, int limit)
     {
-        EndedLiteral[]? endedLiterals = ended is { } literal ? [new EndedLiteral(literal.Start - start, literal.Line - start)] : null;
-        LexedText part = LexedText.Lex(_lexed.Text[start..end], _tree.Options.BackslashQuote, endedLiterals);
+        QuoteRepair[]? repairs = ended is { } literal ? [new QuoteRepair(literal.Start - start, literal.Place - start, literal.Kind)] : null;
+        LexedText part = LexedText.Lex(_lexed.Text[start..end], _tree.Options.BackslashQuote, repairs);
         var options = new ParseOptions { MaxDiagnostics = Math.Min(limit / PerError, MostErrors) + 1, BackslashQuote = _tree.Options.BackslashQuote };
-        Parser parser = Run(part, _mode, options, null, out _, new Comparison(endedLiterals, ComparedAttemptsLeft));
+        Parser parser = Run(part, _mode, options, null, out _, new Comparison(repairs, ComparedAttemptsLeft));
         _comparedAttempts += parser._allAttemptsRead;
         int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (ended is null ? 0 : 1);
         foreach (LexDiagnostic diagnostic in part.Diagnostics)
@@ -480,10 +580,11 @@ internal sealed partial class Parser
     // ---- Reading the text again ----
 
     /// <summary>Reads the text again with a literal that ends without its quote, and goes back to the beginning of the statement.</summary>
-    private void ReadAgain(ref StatementMark mark, EndedLiteral ended)
+    private void ReadAgain(ref StatementMark mark, QuoteRepair ended)
     {
         int start = ended.Start;
         int literal = Array.BinarySearch(_tokens, 0, _end, new TokenData { Start = start }, s_byStart);
+        literal = literal >= 0 ? literal : ~literal - 1;        // a quote behind the prefix of its literal
         KeepPostgresDiagnostics();
         Rewind(mark);
 
@@ -496,8 +597,8 @@ internal sealed partial class Parser
         _lastSyntaxError = mark.LastSyntaxError;
 
         TokenData[] before = _tokens;
-        _endedLiterals = [.. _endedLiterals ?? [], ended];
-        _lexed = LexedText.Lex(_lexed.Text, _tree.Options.BackslashQuote, _endedLiterals);
+        _quoteRepairs = [.. _quoteRepairs ?? [], ended];
+        _lexed = LexedText.Lex(_lexed.Text, _tree.Options.BackslashQuote, _quoteRepairs);
         _tree.ReplaceText(_lexed);
         _tokens = _lexed.Tokens;
         _end = _tokens.Length - 1;
@@ -554,16 +655,20 @@ internal sealed partial class Parser
     /// </summary>
     private void AddMissingQuotes(ICollection<Diagnostic> diagnostics)
     {
-        foreach ((int start, int line) in _endedLiterals ?? [])
+        foreach ((int start, int place, QuoteRepairKind kind) in _quoteRepairs ?? [])
         {
             RenderedDiagnostic error = _postgresDiagnostics![^1].Diagnostic;
-            if (FindEndedLiteral(start) >= 0 && (error.Position != start || !error.Id.StartsWith("Unterminated", StringComparison.Ordinal)))
+            if (kind == QuoteRepairKind.PassOver)
             {
+                diagnostics.Add(CreateWarning("MissingQuote", "a quote is probably missing before this one: there is no string that it ends", start));
+            }
+            else if (FindRepairedLiteral(start) >= 0 && (error.Position != start || !error.Id.StartsWith("Unterminated", StringComparison.Ordinal)))
+            {
+                string end = kind == QuoteRepairKind.EndAtPlace ? "up to what separates it from the next one" : place > start ? "up to the next statement" : "up to the end of its line";
                 diagnostics.Add(CreateWarning(
                     "MissingQuote",
-                    QuoteAt(_lexed.Text, start) == '"' ? "a double quote is probably missing: the quoted identifier that begins here is read up to the end of its line"
-                        : line > start ? "a quote is probably missing: the string that begins here is read up to the next statement"
-                        : "a quote is probably missing: the string that begins here is read up to the end of its line",
+                    QuoteAt(_lexed.Text, start) == '"' ? "a double quote is probably missing: the quoted identifier that begins here is read " + end
+                        : "a quote is probably missing: the string that begins here is read " + end,
                     start));
             }
         }

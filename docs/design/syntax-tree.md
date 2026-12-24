@@ -977,13 +977,15 @@ Both look at each token a bounded number of times: what is searched is then skip
 
 ### 4.9 A missing quote (`Parser.Quotes.cs`)
 
-*(Decided by the user on 2026-12-24: a string whose quote is missing may end at its line while recovering, by the rule that looks for the right string, and this comes before the missing parts of the API. Later that day the user also decided that a string of several lines may end before the next statement instead. How it is done is Claude's choice, P.)*
+*(Decided by the user on 2026-12-24: a string whose quote is missing may end at its line while recovering, by the rule that looks for the right string, and this comes before the missing parts of the API. Later that day the user also decided that a string of several lines may end before the next statement instead, and then that a quote may be put into a line, or be passed over, where another string follows on it. How it is done is Claude's choice, P.)*
 
 Without its closing quote a literal ends at the opening quote of the next one. From there on **text and literals have changed places**, and the last quote of the text is left over: it takes the rest with it. PostgreSQL's error is where the shifted text makes no sense any more, often one or more lines behind the mistake. To end the literal that is left over at its line helps little, because it is the wrong one.
 
 **When.** Only with `ErrorRecovery.Full`, only if the last token of the text is a literal or a quoted identifier without its end, and only at a statement that has a syntax error or that literal. So a literal of several lines is one as long as every quote has its partner. A dollar quote and a comment without an end still run to the end of the text.
 
-**Which literal** (`FindBrokenLiteral`). Candidates are literals with the same kind of quote that have a line without its quote: the last three before the error, the first one behind it, and the first one of the statement.
+**Which literal** (`FindBrokenLiteral`). Candidates are, with the same kind of quote:
+- the last two literals before the error and the first one behind it that have a line without its quote;
+- the first literal of the statement, and the first one behind the error, whose closing quote **touches a word**. Behind the right end of a string stands a blank, a comma or a parenthesis. Where text and literals have changed places the next string begins there: `'a, 'b'`. A quote at the end of a line counts as well.
 
 **Where it ends** (`FindReadings`). At its line; and a string also behind that, because somebody may be typing a text of several lines, JSON or the body of a function. Then it ends before a line that begins like a statement:
 - before the first one behind an empty line;
@@ -991,8 +993,12 @@ Without its closing quote a literal ends at the opening quote of the next one. F
 
 **A line begins like a statement** (`LiteralLines`), as far as its first word can tell:
 - with a word that is hardly ever a name (§4.6), in upper or in lower case. "Select" and "Update" with a capital letter are rather words of a sentence, and so is WITH if no name with AS or a parenthesis follows;
-- if it is not indented, with any word that begins statements in upper case, and behind an empty line or a semicolon also in lower case.
+- if it is not indented, with any word that begins statements in upper case, and behind an empty line or a semicolon also in lower case. Behind any other line a word in lower case does it if the text can be parsed as a statement from there up to its semicolon (`IsStatementAt`): `comment on column a.b is 'c';` is one, and `set the clock,` is prose.
 - Empty lines directly behind the opening quote do not count. A comment behind an empty line belongs to what follows.
+
+**Another literal on the same line** (`AddRepairsInLine`). If the closing quote of a literal touches a word, there are two more kinds of repair:
+- `('a, 'b')`: that quote is the opening one of the next literal, and this one ends before what separates them: the first comma, parenthesis, `|` or `=` on its last line, the last one, or AND or OR.
+- `(a', 'b')`: if the opening quote of `', '` touches a word too, it is the closing one of a string whose opening quote is missing. It is passed over: an `OtherCharacterToken` that the grammar never sees, in the skipped tokens of the next token. The string that has lost its quote is read as what stands there.
 
 **Which reading.** The part of the text up to 2,000 characters behind the error, or behind the last of these ends, is parsed with each of them, and as it is. The one with the fewest problems wins, and the first of two that are equal, in the order above:
 - A problem is an error, also one that is not reported because of §4.7, no. 4, unless the literal can have swallowed what is missing there. That the quote is missing is one error.
@@ -1004,13 +1010,13 @@ Without its closing quote a literal ends at the opening quote of the next one. F
 - In a statement of more than 20,000 characters before the error nothing is compared. The literal directly before the error is taken, or the first one behind it.
 
 **Then the text is read again** (`ReadAgain`), at most once for each kind of quote:
-- The lexer gets the place of the literal and the line at whose end it may end (`EndedLiteral`). It ends it there, or at the end of the next line on which it is open: a string continued over lines (`'a'⏎'b`) ends on the line of the part that has no end. The token has the flags `Unterminated` and `HasLexError`. Everything else in the lexer is as PostgreSQL has it. `A_literal_that_ends_at_its_line_is_read_as_if_the_quote_were_there` compares the tokens with those of a text in which the quote stands there.
+- The lexer gets the place of the literal and what is done about it (`QuoteRepair`). If it ends at a line, it gets the line at whose end it may end, and ends it there, or at the end of the next line on which it is open: a string continued over lines (`'a'⏎'b`) ends on the line of the part that has no end. The token has the flags `Unterminated` and `HasLexError`. Everything else in the lexer is as PostgreSQL has it. Two tests compare the tokens with those of a text in which the quote stands there, or another character that fits nothing in the place of a quote that is passed over.
 - The tree gets the new token array instead of the old one. The statements before keep their nodes, because up to the literal the tokens are the same. Errors that were found behind the literal are dropped, also those of an earlier statement: they are about tokens that are something else now.
 - The statement is parsed strictly once more. **If the line behind the literal begins like a statement, the statement ends there** (`FindEndBehindLiteral`), also while corrections are tried. Otherwise `SELECT 'a;⏎DELETE FROM t;` would be a query with a column called DELETE. If the literal has swallowed a semicolon or was ended before a statement, or an empty line follows, any word that begins statements will do. If not, only one that is hardly ever a name (§4.6), and not one that goes on with a CREATE, an EXPLAIN or an INSERT: in `UPDATE "t⏎SET a = 1` the statement goes on.
 
 **What is reported.**
 - The first error and the notices before it are those that PostgreSQL reports for the text as PostgreSQL reads it. They are rendered before the text is read again. So this error can stand behind later ones in the text.
-- A warning of this library, `MissingQuote` (`IsPostgresCompatible = false`), shows the literal that ends without its quote, and says whether it ends at its line or before the next statement. It is left out if PostgreSQL's error says of this very literal that it does not end.
+- A warning of this library, `MissingQuote` (`IsPostgresCompatible = false`), shows the literal that ends without its quote and says where it ends, or the quote that is passed over. It is left out if PostgreSQL's error says of this very literal that it does not end.
 
 **What it costs.** Nothing for a text in which every quote has its partner. Otherwise the text is lexed once more for each kind of quote. What is parsed to compare readings is at most a quarter of the text and 300,000 characters, and what the attempts at corrections read there is at most two tokens for each token of the text and 200,000. Nothing is looked for any more behind the last error that is listed (`MaxDiagnostics`).
 
@@ -1019,29 +1025,31 @@ Without its closing quote a literal ends at the opening quote of the next one. F
 | | 30 queries | 1,803 mistakes in PostgreSQL's regression queries |
 |---|---|---|
 | A statement behind it does not have its nodes | none | 0.0 to 0.1 % |
-| There is a second error | 5.3 % | 13 to 17 % |
+| There is a second error | 1.3 % | 4 to 5 % |
+| Of the other tokens in the statement stay in their place | 75 to 82 % | 80 to 84 % |
 
-What is lost is the rest of the line. If a semicolon is inside of a real string on it, what is left of the line is skipped and stands before the next statement.
+What is lost is the rest of the line if no other string follows on it. If a semicolon is inside of a real string on it, what is left of the line is skipped and stands before the next statement.
 
 **While somebody types** a string of several lines in the middle of a script (`Typing_a_string_of_several_lines_leaves_the_next_statements_where_they_are`, a ratchet; the other numbers by hand, with programs of two reviewers, 2026-12-24). The scripts are 79 made of PostgreSQL's test statements or written for this, and 33 that a second reviewer wrote to find weaknesses: dense and loose, upper and lower case, with comments, DDL, German and English prose, JSON, YAML, HTML, CSV and bodies in quotes. The rules were changed after what both sets showed, so expect a little less on other texts.
 
 | Of the statements behind, these are lost | 79 scripts | 33 scripts |
 |---|---|---|
-| a string is typed, no semicolon yet | 0.1 % | 0.9 % |
+| a string is typed, no semicolon yet | 0.1 % | 0.4 % |
 | the same with the semicolon | 0.1 % | 0.2 % |
 | one quote is deleted, also with another mistake elsewhere | 0.1 % | 0.2 % |
 | one quote is deleted, with another mistake in the same statement | | 0.1 % |
 
 - Before the rules had what the second review found, 6.7 and 5.7 % were lost in the first two rows of the 33 scripts, and 1.3 % in the last one. In a check with 40 scripts of PostgreSQL's statements that had played no part, it was 1.7 and 1.0 %.
-- No right string of several lines was cut while a string was typed in the 79 scripts, nor in 2,889 texts with a mistake beside the right string and the missing quote behind both. With the missing quote before it and a second mistake, 4 to 14 % were.
-- The price: a string can also swallow lines that were meant as SQL, and with them a second mistake (`HAVING count(*) 1 > 5`), if they stand between the missing quote and the next statement.
+- No right string of several lines was cut while a string was typed in the 79 scripts, nor in 2,889 texts with a mistake beside the right string and the missing quote behind both. With one quote deleted and other mistakes close by, 2 to 6 % were.
+- On 35 scripts made of the tests of PostgreSQL's extensions, taken when the rules for a line stood, one quote deleted leaves a second error in 3 % of the texts instead of 12 %, and the warning is at another string in 9 % instead of 43 %.
+- The price: a string can also swallow lines that were meant as SQL, and with them a second mistake (`HAVING count(*) 1 > 5`), if they stand between the missing quote and the next statement. About every fifth mistake in the same statement is not reported.
 
 **Not found** are:
 - two quotes of different kinds that are missing close to each other;
 - a mistake behind which PostgreSQL finds a valid statement first;
 - a mistake with an apostrophe behind it in a comment or in a `$$` body. In the shifted text it is a quote. Then every quote has a partner, or a dollar quote is left over.
 
-**Could be better, but would go beyond what was decided**: in `f('a, 'b')` the missing quote could be put before `, 'b'`, because the next one directly touches a word.
+What is left is rare, or the text does not say it: in `WHERE b = 'x⏎GROUP BY a` nobody can tell whether the second line belongs to the string.
 
 ---
 

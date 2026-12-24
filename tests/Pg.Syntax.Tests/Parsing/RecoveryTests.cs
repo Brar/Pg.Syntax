@@ -445,7 +445,7 @@ public class RecoveryTests
                 TokenData literal = tokens[candidates[random.Next(candidates.Length)]];
                 int start = literal.Start;
                 int line = random.Next(3) > 0 ? start : start + random.Next(literal.Length);        // where it may end at the earliest
-                TokenData[] actual = LexedText.Lex(text, ended: [new EndedLiteral(start, line)]).Tokens;
+                TokenData[] actual = LexedText.Lex(text, repairs: [new QuoteRepair(start, line)]).Tokens;
                 TokenData ended = actual.Single(token => token.Start == start && token.Length > 0);
                 if ((ended.Flags & TokenFlags.Unterminated) == 0)
                 {
@@ -489,6 +489,70 @@ public class RecoveryTests
         // The place and the kind of every token; what is noted on them differs where one is not whole.
         static bool Same(TokenData[] actual, TokenData[] expected, Func<int, int> place) => actual.Length == expected.Length
             && actual.Zip(expected).All(pair => pair.First.Kind == pair.Second.Kind && pair.First.Start == place(pair.Second.Start) && pair.First.End == place(pair.Second.End));
+    }
+
+    /// <summary>
+    /// The same for the repairs in a line: a literal that ends at a place has the tokens of the text with a quote there, and a
+    /// quote that is passed over those of the text with another character that fits nothing in its place.
+    /// </summary>
+    [Fact]
+    public void Repairs_in_a_line_are_read_as_if_the_text_were_like_that()
+    {
+        string[] texts = [.. s_accepted.Value.Where(static text => text.Length < 400 && text.AsSpan().ContainsAny('\'', '"'))];
+        var problems = new ConcurrentBag<string>();
+        int ended = 0;
+        int passedOver = 0;
+        Parallel.ForEach(Partitioner.Create(0, s_count / 4, 500), range =>
+        {
+            for (int i = range.Item1; i < range.Item2 && problems.Count < 1000; i++)
+            {
+                var random = new DeterministicRandom((s_seed * 1_000_000_087UL) + (ulong)i);
+                string text = WithoutAQuote(texts[random.Next(texts.Length)] + ";\n" + texts[random.Next(texts.Length)], random);
+                TokenData[] tokens = LexedText.Lex(text).Tokens;
+                TokenData[] literals = [.. tokens.Where(token => token.Length > 1 && token.Kind is SyntaxKind.StringLiteralToken or SyntaxKind.UnicodeStringLiteralToken
+                    or SyntaxKind.BitStringLiteralToken or SyntaxKind.HexStringLiteralToken or SyntaxKind.IdentifierToken && text.AsSpan(token.Start, token.Length).ContainsAny('\'', '"') && text[token.Start] != '$')];
+                if (literals.Length == 0)
+                {
+                    continue;
+                }
+
+                TokenData literal = literals[random.Next(literals.Length)];
+                int opening = literal.Start + text.AsSpan(literal.Start).IndexOfAny('\'', '"');
+                bool isEnd = random.Next(2) == 0 && literal.End > opening + 1;
+                int place = isEnd ? opening + 1 + random.Next(literal.End - opening - 1) : opening;
+                QuoteRepair repair = isEnd ? new QuoteRepair(literal.Start, place, QuoteRepairKind.EndAtPlace) : new QuoteRepair(opening, opening, QuoteRepairKind.PassOver);
+                TokenData[] actual = LexedText.Lex(text, repairs: [repair]).Tokens;
+                TokenData[] expected = LexedText.Lex(isEnd ? text.Insert(place, text[opening].ToString()) : text.Remove(opening, 1).Insert(opening, "{")).Tokens;
+                if (isEnd)
+                {
+                    // The quote would mean something else behind a backslash or beside another one, or if a string follows on the next line.
+                    if (!expected.Any(token => token.Start == literal.Start && token.End == place + 1) || text[place - 1] == text[opening] && place > opening + 1)
+                    {
+                        continue;
+                    }
+
+                    Interlocked.Increment(ref ended);
+                }
+                else if (opening > 0 && text[opening - 1] is 'n' or 'N')
+                {
+                    continue;       // N'x' has the keyword NCHAR before the literal
+                }
+                else
+                {
+                    Interlocked.Increment(ref passedOver);
+                }
+
+                Func<int, int> at = isEnd ? position => position > place ? position - 1 : position : static position => position;
+                if (actual.Length != expected.Length
+                    || !actual.Zip(expected).All(pair => pair.First.Kind == pair.Second.Kind && pair.First.Start == at(pair.Second.Start) && pair.First.End == at(pair.Second.End)))
+                {
+                    problems.Add($"{text}\n    {repair}: the tokens are not those of the other text.");
+                }
+            }
+        });
+        Assert.True(problems.IsEmpty, $"{problems.Count} problems\n" + string.Join("\n", problems.OrderBy(static problem => problem.Length).Take(10)));
+        Assert.InRange(ended, s_count / 40, int.MaxValue);
+        Assert.InRange(passedOver, s_count / 40, int.MaxValue);
     }
 
     /// <summary>A text without one of its quotes.</summary>
@@ -605,7 +669,7 @@ public class RecoveryTests
     public void Nothing_of_the_first_reading_is_left()
     {
         // A literal that has its quotes on every line is read once more, and its errors are listed once.
-        Assert.Single(LexedText.Lex("SELECT E'\\ud800'", ended: [new EndedLiteral(7, 7)]).Diagnostics);
+        Assert.Single(LexedText.Lex("SELECT E'\\ud800'", repairs: [new QuoteRepair(7, 7)]).Diagnostics);
 
         // PostgreSQL's error is at the literal, and only the literal is shown.
         SyntaxTree tree = SyntaxTree.Parse("SELECT 'a;\nSELECT 1;");

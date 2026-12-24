@@ -55,6 +55,20 @@ internal ref struct LiteralLines(ReadOnlySpan<char> literal)
         }
     }
 
+    /// <summary>
+    /// Whether the current line begins with a word that begins statements, but one that also begins lines of prose: in lower
+    /// case, not indented, and directly behind another line.
+    /// </summary>
+    public readonly bool MayBeginStatement
+    {
+        get
+        {
+            ReadOnlySpan<char> word = Line[..WordLength(Line)];
+            SyntaxKind kind = default(SqlKeywords).Lookup(word);
+            return !word.ContainsAnyInRange('A', 'Z') && (Parser.OtherStatementStarts.Contains(kind) || kind is SyntaxKind.TableKeyword or SyntaxKind.ValuesKeyword);
+        }
+    }
+
     private static int WordLength(ReadOnlySpan<char> text)
     {
         int length = 0;

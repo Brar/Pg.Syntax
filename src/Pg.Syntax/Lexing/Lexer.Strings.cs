@@ -148,26 +148,44 @@ internal static class QuoteScanning
     }
 }
 
-/// <summary>
-/// A literal or a quoted identifier whose closing quote is probably missing. It ends at the end of a line instead: the first
-/// one on which it is open, but none before a certain place.
-/// </summary>
-/// <param name="Start">Where it begins.</param>
-/// <param name="Line">A place on the first line at whose end it may end. Its beginning, if that is its own line.</param>
-internal readonly record struct EndedLiteral(int Start, int Line)
+/// <summary>How a quote is repaired that is missing, or that is one too many because its partner is missing.</summary>
+internal enum QuoteRepairKind : byte
 {
-    /// <summary>The line of the one that begins at a place in the text, or −1 if there is none.</summary>
-    public static int Find(EndedLiteral[] ended, int start)
+    /// <summary>No repair.</summary>
+    None,
+
+    /// <summary>The literal ends at the end of a line: the first one on which it is open, but none before a certain place.</summary>
+    EndAtLine,
+
+    /// <summary>The literal ends at a certain place, where the text for the next one begins.</summary>
+    EndAtPlace,
+
+    /// <summary>The quote begins no literal. It is a character that fits nothing, and the parser passes over it.</summary>
+    PassOver,
+}
+
+/// <summary>
+/// What recovery does about a quote whose partner is missing (Parser.Quotes.cs). PostgreSQL knows no such thing.
+/// </summary>
+/// <param name="Start">Where the literal or the quoted identifier begins, or where the quote is that begins none.</param>
+/// <param name="Place">
+/// Where the literal ends; for <see cref="QuoteRepairKind.EndAtLine"/> any place on the first line at whose end it may end.
+/// </param>
+/// <param name="Kind">What is done.</param>
+internal readonly record struct QuoteRepair(int Start, int Place, QuoteRepairKind Kind = QuoteRepairKind.EndAtLine)
+{
+    /// <summary>The repair of what begins at a place in the text.</summary>
+    public static QuoteRepair Find(QuoteRepair[] repairs, int start)
     {
-        foreach (EndedLiteral literal in ended)
+        foreach (QuoteRepair repair in repairs)
         {
-            if (literal.Start == start)
+            if (repair.Start == start)
             {
-                return literal.Line;
+                return repair;
             }
         }
 
-        return -1;
+        return default;
     }
 }
 
@@ -179,7 +197,7 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     private void ScanQuoted(int start, QuoteKind kind)
     {
-        if (_ended is not null && EndedLiteral.Find(_ended, start) is >= 0 and int line && ScanQuotedToLineEnd(start, kind, line))
+        if (_repairs is not null && (PassesOverQuote(start, start + QuoteScanning.OpenerLength(kind) - 1) || ScanRepaired(start, kind, QuoteRepair.Find(_repairs, start))))
         {
             return;
         }
@@ -246,12 +264,40 @@ internal ref partial struct Lexer<TKeywords>
     }
 
     /// <summary>
-    /// The same for a literal whose quote is probably missing: it ends at the end of a line, the first one from
-    /// <paramref name="line"/> on at which it is open. Reports nothing for that; recovery does. Returns false if there is no
-    /// such line, and then nothing is done.
+    /// For a quote that begins no literal (<see cref="QuoteRepairKind.PassOver"/>): makes a token of it, or of the letters
+    /// before it that would be a part of the literal. Returns whether it is one.
     /// </summary>
-    private bool ScanQuotedToLineEnd(int start, QuoteKind kind, int line)
+    private bool PassesOverQuote(int start, int quote)
     {
+        if (QuoteRepair.Find(_repairs!, quote).Kind != QuoteRepairKind.PassOver)
+        {
+            return false;
+        }
+
+        if (quote > start)
+        {
+            // B, X, E, or U and an operator. The quote comes next.
+            Add(SyntaxKind.IdentifierToken, start, 1, _s[start] is >= 'A' and <= 'Z' ? TokenFlags.NeedsDowncase : TokenFlags.None);
+            _p = start + 1;
+            return true;
+        }
+
+        Add(SyntaxKind.OtherCharacterToken, start, 1, TokenFlags.HasLexError | TokenFlags.Skipped);
+        _p = start + 1;
+        return true;
+    }
+
+    /// <summary>
+    /// The same for a literal whose quote is probably missing: it ends where recovery says. Reports nothing for that; recovery
+    /// does. Returns false if there is no such repair, or if the literal ends before that, and then nothing is done.
+    /// </summary>
+    private bool ScanRepaired(int start, QuoteKind kind, QuoteRepair repair)
+    {
+        if (repair.Kind == QuoteRepairKind.None)
+        {
+            return false;
+        }
+
         ReadOnlySpan<char> s = _s;
         TokenFlags flags = TokenFlags.None;
         bool hadError = false;
@@ -259,8 +305,8 @@ internal ref partial struct Lexer<TKeywords>
         int i = start + QuoteScanning.OpenerLength(kind);
         while (true)
         {
-            // For the segment the text ends with the line.
-            int end = LineEnd(Math.Max(i, line));
+            // For the segment the text ends there.
+            int end = repair.Kind == QuoteRepairKind.EndAtPlace ? Math.Max(i, repair.Place) : LineEnd(Math.Max(i, repair.Place));
             _s = s[..end];
             int close = ScanSegment(start, i, kind, ref flags, ref hadError);
             _s = s;

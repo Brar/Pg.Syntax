@@ -48,7 +48,7 @@ internal sealed partial class Parser
             trace?.Clear();
             foreach (ref TokenData token in lexed.Tokens.AsSpan())
             {
-                token.Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
+                Unmark(ref token, TokenFlags.AsName | TokenFlags.Skipped | TokenFlags.ReadAsName);
             }
 
             parser = new Parser(lexed, mode, options, trace, comparison);
@@ -245,7 +245,7 @@ internal sealed partial class Parser
         {
             for (int i = first; i < end; i++)
             {
-                _tokens[i].Flags &= ~(TokenFlags.AsName | TokenFlags.Skipped);
+                Unmark(ref _tokens[i], TokenFlags.AsName | TokenFlags.Skipped);
             }
         }
     }

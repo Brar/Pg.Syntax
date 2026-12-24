@@ -117,7 +117,7 @@ internal sealed partial class Parser
             StatementSyntax? statement;
             do
             {
-                if (_endedLiterals is not null)
+                if (_quoteRepairs is not null)
                 {
                     _visibleEnd = FindEndBehindLiteral(_pos);
                     _limit = Math.Min(_limit, _visibleEnd);
