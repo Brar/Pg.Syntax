@@ -39,8 +39,9 @@ internal ref partial struct Lexer<TKeywords>
     private List<LexDiagnostic>? _diagnostics;
 
     /// <param name="repairs">
-    /// Literals and quoted identifiers that end at the end of a line if they have not ended before: recovery thinks that their
-    /// quote is missing (Parser.Quotes.cs). PostgreSQL knows no such thing; null for its tokens.
+    /// What recovery does about quotes whose partner is missing (Parser.Quotes.cs): literals and quoted identifiers that end at
+    /// a line or at a place if they have not ended before, and quotes that are passed over. PostgreSQL knows no such thing; null
+    /// for its tokens.
     /// </param>
     public Lexer(
         ReadOnlySpan<char> visibleText, TKeywords keywords, BackslashQuoteMode backslashQuote, int literalLimit = LiteralByteLimit, QuoteRepair[]? repairs = null)
@@ -92,8 +93,8 @@ internal ref partial struct Lexer<TKeywords>
                     break;
                 case CharClass.PrefixN when At(start + 1) == '\'':
                     // {xnstart} with yyless(1): the keyword NCHAR if the active table has one, else the identifier n.
-                    // The quote then starts an ordinary string.
-                    SyntaxKind nchar = _keywords.Lookup("nchar");
+                    // The quote then starts an ordinary string, or recovery passes over it, and then the n is a name.
+                    SyntaxKind nchar = IsPassedOver(start + 1) ? SyntaxKind.None : _keywords.Lookup("nchar");
                     Add(nchar != SyntaxKind.None ? nchar : SyntaxKind.IdentifierToken, start, 1, nchar == SyntaxKind.None && c == 'N' ? TokenFlags.NeedsDowncase : TokenFlags.None);
                     _p = start + 1;
                     break;
@@ -537,14 +538,14 @@ internal ref partial struct Lexer<TKeywords>
         ReadOnlySpan<char> s = _s;
         int bodyStart = start + (unicode ? 3 : 1);
         TokenFlags flags = TokenFlags.None;
-        int i = ScanPlainSegment(bodyStart, '"', ref flags);
         if (_repairs is not null && PassesOverQuote(start, bodyStart - 1))
         {
             return;
         }
 
+        int i = ScanPlainSegment(bodyStart, '"', ref flags);
         if (_repairs is not null && QuoteRepair.Find(_repairs, start) is { Kind: not QuoteRepairKind.None } repair
-            && (repair.Kind == QuoteRepairKind.EndAtPlace ? repair.Place : LineEnd(Math.Max(bodyStart, repair.Place))) is int end && (i < 0 || i > end))
+            && EndOf(repair, bodyStart) is int end && (i < 0 || i > end))
         {
             Add(unicode ? SyntaxKind.UnicodeIdentifierToken : SyntaxKind.IdentifierToken, start, end - start, flags | TokenFlags.Unterminated | TokenFlags.HasLexError);
             _p = end;

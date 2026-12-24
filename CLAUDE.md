@@ -70,9 +70,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       (`QuoteRepair` of the lexer; such a quote is an `OtherCharacterToken` that every loop over raw tokens must pass over:
       `IsPassedOverQuote`). **The tokens change during the parse then** (`_tokens`, `_end`, `_lexed`): whatever
       remembers a token's index must be reset in `ReadAgain`. PostgreSQL's error is rendered before that. Reviewed on
-      2026-12-24, twice (31 and 25 points, none refuted; syntax-tree.md, "M2 tree findings"). The rules about the lines of a
+      2026-12-24, three times (31, 25 and 15 points; syntax-tree.md, "M2 tree findings"). The rules about the lines of a
       string are in `LiteralLines.cs`. Every one of them was measured on 112 scripts typed key by key; before changing one,
-      measure again (`artifacts/session-tools/tune/`).
+      measure again (`artifacts/session-tools/tune/`). **This topic is closed**: Claude told the user that nothing more is
+      built for missing quotes; mistakes are mended, better guesses are not looked for.
     - **Reviewed on 2026-12-23**, the tree by seven agents and the corrections by four more; what they found and what was done
       is in syntax-tree.md, "M2 tree findings".
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),

@@ -2,6 +2,7 @@ using System.Globalization;
 using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Syntax;
 using Pg.Syntax.Tests.Syntax;
+using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Tests.Parsing;
 
@@ -47,6 +48,16 @@ internal static class RecoveryChecks
             if (Describe(full.Diagnostics[i]) != Describe(expected[i]))
             {
                 return $"With recovery diagnostic {i} is '{Describe(full.Diagnostics[i])}', without it '{Describe(expected[i])}'.";
+            }
+        }
+
+        // A quote that is passed over is no part of a token.
+        foreach (Diagnostic diagnostic in full.Diagnostics.Where(static diagnostic => diagnostic.Id == "MissingQuote" && diagnostic.Message.Contains("before this one", StringComparison.Ordinal)))
+        {
+            TextSpan span = ((SourceLocation)diagnostic.Location).Span;
+            if (span.Length != 1 || text[span.Start] is not ('\'' or '"') || full.FindToken(span.Start).Span.Contains(span.Start))
+            {
+                return Say($"The quote at {span.Start} is not passed over, but there is a warning about it.");
             }
         }
 

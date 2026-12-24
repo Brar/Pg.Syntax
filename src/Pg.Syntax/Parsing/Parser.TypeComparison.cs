@@ -43,6 +43,12 @@ internal sealed partial class Parser
     /// </summary>
     private TypeComparison CompareTypes(int first, int last, int otherFirst, int otherLast)
     {
+        // With a quote that is passed over between its tokens, a type is not what was meant, and that has an error already.
+        if (_quoteRepairs is not null && (HasPassedOverQuote(first, last) || HasPassedOverQuote(otherFirst, otherLast)))
+        {
+            return TypeComparison.Same;
+        }
+
         TypeParts a = ReadType(first, last);
         TypeParts b = ReadType(otherFirst, otherLast);
         if (a.IsSetof != b.IsSetof || a.IsPercentType != b.IsPercentType || !a.Names.SequenceEqual(b.Names) || !a.Bounds.SequenceEqual(b.Bounds))
@@ -56,6 +62,16 @@ internal sealed partial class Parser
         }
 
         return SameTokens(a.ModifiersFirst, a.ModifiersEnd, b.ModifiersFirst, b.ModifiersEnd) ? TypeComparison.Same : TypeComparison.Unknown;
+    }
+
+    private bool HasPassedOverQuote(int first, int last)
+    {
+        while (first <= last && !IsPassedOverQuote(_tokens[first]))
+        {
+            first++;
+        }
+
+        return first <= last;
     }
 
     private TypeParts ReadType(int first, int last)

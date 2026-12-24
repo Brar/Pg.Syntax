@@ -67,7 +67,7 @@ internal sealed class LexedText
     }
 
     /// <summary>Lexes SQL: PostgreSQL's keywords, and the filter.</summary>
-    /// <param name="repairs">For recovery: the literals whose closing quote is missing (<see cref="Lexer{TKeywords}"/>).</param>
+    /// <param name="repairs">For recovery: what is done about quotes whose partner is missing (<see cref="QuoteRepair"/>).</param>
     public static LexedText Lex(string text, BackslashQuoteMode backslashQuote = BackslashQuoteMode.SafeEncoding, QuoteRepair[]? repairs = null) =>
         Lex(text, default(SqlKeywords), backslashQuote, filter: true, repairs: repairs);
 

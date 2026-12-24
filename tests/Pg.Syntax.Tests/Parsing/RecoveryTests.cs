@@ -285,6 +285,44 @@ public class RecoveryTests
     }
 
     /// <summary>
+    /// The same for literals whose quotes touch words: one long line, where the place of the missing quote is looked for in all
+    /// of it, and two strings of many lines that take turns.
+    /// </summary>
+    [Theory]
+    [InlineData("x", 1 << 20, "", 40_000_000)]
+    [InlineData("set x\n", 3000, "' b '", 60_000_000)]
+    public void Many_faulty_statements_before_literals_that_touch_words_are_linear(string line, int lines, string between, int bytes)
+    {
+        string content = string.Concat(Enumerable.Repeat(line, lines));
+        string text = string.Concat(Enumerable.Repeat("a;", 990)) + "a '" + content + (between.Length == 0 ? "" : between + content) + "'y'";
+        var watch = Stopwatch.StartNew();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        SyntaxTree tree = SyntaxTree.Parse(text);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed.TotalSeconds:F1} s");
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 1, bytes);
+        Assert.True(tree.HasErrors);
+    }
+
+    /// <summary>
+    /// Lines that begin with words such as "set" or "values" are tried as statements. However many a string has, that takes
+    /// nothing from the comparison of the readings: the quote is found, and the statements behind it keep their nodes.
+    /// </summary>
+    [Theory]
+    [InlineData("INSERT INTO config VALUES (1, '", "set interfaces ethernet eth0 address 10.0.0.1/24\n", "', 'b);")]
+    [InlineData("insert into log values ('a, 1);\n", "insert into t (a, b)\nvalues (1, 2);\n", "")]
+    [InlineData("insert into files values ('x', 'some text\n", "table 1,4,north\n", ");\n")]
+    public void Many_lines_like_statements_do_not_hide_the_missing_quote(string start, string lines, string end)
+    {
+        foreach (int count in (int[])[20, 100, 160, 200, 300, 400])
+        {
+            string text = start + string.Concat(Enumerable.Repeat(lines, count)) + end + "\nselect 'x';\nselect 2;\n";
+            SyntaxTree tree = SyntaxTree.Parse(text);
+            Assert.Contains(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote");
+            Assert.Equal(["SelectQuery[ select 'x' ] ;", "SelectQuery[ select 2 ] ;"], Statements(tree)[^2..]);
+        }
+    }
+
+    /// <summary>
     /// The search for the END of a function's body reads semicolons too. Each of these functions has none, and a million
     /// semicolons follow.
     /// </summary>
@@ -533,10 +571,6 @@ public class RecoveryTests
 
                     Interlocked.Increment(ref ended);
                 }
-                else if (opening > 0 && text[opening - 1] is 'n' or 'N')
-                {
-                    continue;       // N'x' has the keyword NCHAR before the literal
-                }
                 else
                 {
                     Interlocked.Increment(ref passedOver);
@@ -544,7 +578,8 @@ public class RecoveryTests
 
                 Func<int, int> at = isEnd ? position => position > place ? position - 1 : position : static position => position;
                 if (actual.Length != expected.Length
-                    || !actual.Zip(expected).All(pair => pair.First.Kind == pair.Second.Kind && pair.First.Start == at(pair.Second.Start) && pair.First.End == at(pair.Second.End)))
+                    || !actual.Zip(expected).All(pair => pair.First.Kind == pair.Second.Kind && pair.First.Start == at(pair.Second.Start) && pair.First.End == at(pair.Second.End)
+                        && (pair.First.Flags & TokenFlags.NeedsDowncase) == (pair.Second.Flags & TokenFlags.NeedsDowncase)))
                 {
                     problems.Add($"{text}\n    {repair}: the tokens are not those of the other text.");
                 }
@@ -684,6 +719,25 @@ public class RecoveryTests
         // The error of an earlier statement stood where the second reading has other tokens.
         tree = SyntaxTree.Parse("SELECT 1,\nUPDATE \"x\n\", a) \"");
         Assert.Null(TreeValidator.Check(tree, "SELECT 1,\nUPDATE \"x\n\", a) \""));
+
+        // The quote that is passed over stands behind the prefix of its literal, and an earlier error stays.
+        tree = SyntaxTree.Parse("SELECT 1 1;\nSELECT 2 2;\nSELECT f(b', 'c');");
+        Assert.Equal([9, 21], tree.Diagnostics.Where(static diagnostic => diagnostic.Id == "SyntaxError").Take(2).Select(static diagnostic => ((SourceLocation)diagnostic.Location).Span.Start));
+
+        // A quote that was passed over is a part of a quoted identifier when the text is read for the other kind of quote.
+        tree = SyntaxTree.Parse("ELECT a\"\n\"y'AND'd';\nSELECT\"");
+        Assert.Equal(new TextSpan(7, 1), ((SourceLocation)Assert.Single(tree.Diagnostics, static diagnostic => diagnostic.Id == "MissingQuote").Location).Span);
+
+        // The quote stands between the tokens of a type that is compared with another one.
+        foreach (string type in (string[])["numeric(1')", "numeric(1', 2)", "numeric(a' + 1)", "int[3'][4]", "s.t'[]", "interval day' to second", "double' precision"])
+        {
+            string right = type.Replace("'", "", StringComparison.Ordinal);
+            foreach ((string direct, string ordered) in ((string, string)[])[(type, right), (right, type)])
+            {
+                tree = SyntaxTree.Parse($"CREATE AGGREGATE a(VARIADIC x {direct} ORDER BY VARIADIC x {ordered}) (sfunc = 'f');\nSELECT 1;");
+                Assert.Equal(["MissingQuote"], tree.Diagnostics.Select(static diagnostic => diagnostic.Id).Skip(1));
+            }
+        }
 
         // An error without a position is known by its token, which has another number then.
         tree = SyntaxTree.Parse("SELECT \"a;\nSELECT b -- \"\n, E'\\xff', \"c");

@@ -52,6 +52,25 @@ public class LiteralLinesTests
         Assert.Equal(expected, actual.ToString());
     }
 
+    /// <summary>Lines that are only tried as statements, because prose has such lines too.</summary>
+    [Theory]
+    [InlineData("'a\nset b\n set c\nSet d\nSET e\nselect f\nsettle g\nset", "set b|set")]
+    [InlineData("'a\ntable b\nvalues (1)\ncomment on c\ncall us\nno\n", "table b|values (1)|comment on c|call us")]
+    public void Some_lines_may_begin_a_statement(string literal, string expected)
+    {
+        List<string> actual = [];
+        var lines = new LiteralLines(literal);
+        while (lines.MoveNext())
+        {
+            if (lines.Start > 0 && lines.MayBeginStatement)
+            {
+                actual.Add(lines.Line.ToString());
+            }
+        }
+
+        Assert.Equal(expected, string.Join('|', actual));
+    }
+
     [Theory]
     [InlineData("'\nDECLARE\n  a;\n\nBEGIN\n\n  SELECT 1;\nEND;\n\nSELECT 2;\nselect 3;", "DECLARE|SELECT 2;|select 3;")]
     [InlineData("'BEGIN\nDELETE FROM a;\nend;\nbegin;", "DELETE FROM a;")]

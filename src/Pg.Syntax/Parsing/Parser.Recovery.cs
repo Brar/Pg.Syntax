@@ -736,7 +736,7 @@ internal sealed partial class Parser
         {
             token--;
         }
-        while ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0 || IsPassedOverQuote(_tokens[token]));
+        while (token > 0 && ((_tokens[token].Flags & TokenFlags.UescapeClause) != 0 || IsPassedOverQuote(_tokens[token])));
         return token;
     }
 

@@ -269,14 +269,14 @@ internal ref partial struct Lexer<TKeywords>
     /// </summary>
     private bool PassesOverQuote(int start, int quote)
     {
-        if (QuoteRepair.Find(_repairs!, quote).Kind != QuoteRepairKind.PassOver)
+        if (!IsPassedOver(quote))
         {
             return false;
         }
 
         if (quote > start)
         {
-            // B, X, E, or U and an operator. The quote comes next.
+            // B, X, E, or U and an operator. The quote comes next. N is a token of its own in any case.
             Add(SyntaxKind.IdentifierToken, start, 1, _s[start] is >= 'A' and <= 'Z' ? TokenFlags.NeedsDowncase : TokenFlags.None);
             _p = start + 1;
             return true;
@@ -286,6 +286,12 @@ internal ref partial struct Lexer<TKeywords>
         _p = start + 1;
         return true;
     }
+
+    private readonly bool IsPassedOver(int quote) => _repairs is not null && QuoteRepair.Find(_repairs, quote).Kind == QuoteRepairKind.PassOver;
+
+    /// <summary>Where a literal ends that goes on at a place and has no closing quote before that.</summary>
+    private readonly int EndOf(QuoteRepair repair, int from) =>
+        repair.Kind == QuoteRepairKind.EndAtPlace ? Math.Max(from, repair.Place) : LineEnd(Math.Max(from, repair.Place));
 
     /// <summary>
     /// The same for a literal whose quote is probably missing: it ends where recovery says. Reports nothing for that; recovery
@@ -306,7 +312,7 @@ internal ref partial struct Lexer<TKeywords>
         while (true)
         {
             // For the segment the text ends there.
-            int end = repair.Kind == QuoteRepairKind.EndAtPlace ? Math.Max(i, repair.Place) : LineEnd(Math.Max(i, repair.Place));
+            int end = EndOf(repair, i);
             _s = s[..end];
             int close = ScanSegment(start, i, kind, ref flags, ref hadError);
             _s = s;

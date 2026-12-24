@@ -606,11 +606,6 @@ findings". Choices made on that, all of them Claude's (P):
     change; the text is lexed once more at most once for each kind of quote; a string of several lines that is being typed can
     have two to four errors instead of one; a warning shows the line where the quote is missing; dollar quotes and comments
     still run to the end.
-- **Decided by the user (U), later that day**: two more steps before the missing parts of the API ("Yes, build both before the
-  missing API parts"). (1) A line in a string that begins with a word like `set` or `comment` in lower case is tried as a
-  statement. (2) Where another string follows on the line of the missing quote, the quote is put into the line, or one that is
-  too many is passed over. That goes beyond "at its line" and "before the next statement", so the user was asked. Claude had
-  said that each step only stays if it helps on the 112 scripts and on fresh ones, and that nothing more is built after that.
 - **How it is done** (syntax-tree.md §4.9) is Claude's choice (P):
   - Up to five strings are candidates, and the readings of the text are compared by parsing a small part of it. The rule that
     was described to the user took the string at the error, or the next one behind it. An older typo beside a string of
@@ -622,6 +617,14 @@ findings". Choices made on that, all of them Claude's (P):
   asked whether to build it before the missing parts of the API: "Yes."
   - How the end is found (syntax-tree.md §4.9, "Where it ends") is Claude's choice (P): by empty lines and by words that begin
     statements, and by comparing what is wrong with each end. The rules were set with the scripts of two reviews.
+- **Decided by the user (U), after that**: two more steps before the missing parts of the API ("Yes, build both before the
+  missing API parts"). (1) A line in a string that begins with a word like `set` or `comment` in lower case is tried as a
+  statement. (2) Where another string follows on the line of the missing quote, the quote is put into the line, or one that is
+  too many is passed over. That goes beyond "at its line" and "before the next statement", so the user was asked. Claude had
+  said that each step only stays if it helps on the 112 scripts and on fresh ones, and that nothing more is built after that.
+  - How it is done (syntax-tree.md §4.9, "Another literal on the same line") is Claude's choice (P): which quotes touch a word,
+    what separates two strings, the order in which the repairs are tried, and that the warning stands at the quote that is
+    passed over. Nothing more is built for missing quotes after this; what a review found was mended.
 
 ### Open after the spike
 

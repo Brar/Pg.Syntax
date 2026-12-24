@@ -56,8 +56,8 @@ internal ref struct LiteralLines(ReadOnlySpan<char> literal)
     }
 
     /// <summary>
-    /// Whether the current line begins with a word that begins statements, but one that also begins lines of prose: in lower
-    /// case, not indented, and directly behind another line.
+    /// Whether the current line begins with a word in lower case that begins statements, but also lines of prose, and is not
+    /// indented. Behind an empty line or a semicolon <see cref="BeginsStatement"/> holds as well.
     /// </summary>
     public readonly bool MayBeginStatement
     {
