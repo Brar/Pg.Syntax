@@ -27,6 +27,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     private PositionTables? _positions;
     private SyntaxNode?[]? _parents;
     private string?[]? _values;
+    private (int Start, int Index)[]? _placedDiagnostics;       // those with a place, by it
     private ConcurrentDictionary<int, StructuredTriviaSyntax>? _structures;     // by the first raw token in it
     private ConcurrentDictionary<int, SyntaxTrivia[]>? _triviaItems;            // of the longer lists, by their start
 
@@ -365,6 +366,129 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         return isClause && !Positions.IsInTrivia(raw);
     }
 
+    /// <summary>
+    /// The raw tokens that belong to the full span of a node or a token: from behind the token of the tree before it, with that
+    /// one's UESCAPE clause, up to its own last token and clause. So what was skipped before it is a part of it.
+    /// </summary>
+    internal (int First, int End) GetRawRange(int first, int last)
+    {
+        PositionTables positions = Positions;
+        if (first > 0 && positions.IsInTrivia(TokenHandle.RawIndex(first)))
+        {
+            return (TokenHandle.RawIndex(first), TokenHandle.RawIndex(last) + 1);
+        }
+
+        int from = positions.Ordinal(first < 0 ? _missing![TokenHandle.MissingIndex(first)].Before : TokenHandle.RawIndex(first));
+        int to = last < 0 ? positions.Ordinal(_missing![TokenHandle.MissingIndex(last)].Before) - 1 : positions.Ordinal(TokenHandle.RawIndex(last));
+        int start = from == 0 ? 0 : positions.FirstRawBehind(from - 1);
+        return (start, to < from ? start : to == positions.Count - 1 ? _lexed.Tokens.Length : positions.FirstRawBehind(to));
+    }
+
+    internal bool HasSkippedTokens(int first, int last)
+    {
+        if (Positions.Skipped is not { } skipped)
+        {
+            return false;
+        }
+
+        (int from, int end) = GetRawRange(first, last);
+        int index = Array.BinarySearch(skipped, from);
+        index = index < 0 ? ~index : index;
+        return index < skipped.Length && skipped[index] < end;
+    }
+
+    /// <summary>Whether there is a diagnostic at a place in a full span.</summary>
+    /// <param name="hasEnd">Whether one at the end of the span counts as well: that is so for the end-of-file token.</param>
+    internal bool HasDiagnostics(TextSpan span, bool hasEnd)
+    {
+        if (_diagnostics.IsEmpty)
+        {
+            return false;
+        }
+
+        (int from, int end) = FindDiagnostics(span, hasEnd);
+        return end > from;
+    }
+
+    internal ImmutableArray<Diagnostic> GetDiagnostics(TextSpan span, bool hasEnd)
+    {
+        if (_diagnostics.IsEmpty)
+        {
+            return [];
+        }
+
+        (int from, int end) = FindDiagnostics(span, hasEnd);
+        if (end == from)
+        {
+            return [];
+        }
+
+        int[] indices = new int[end - from];
+        for (int i = from; i < end; i++)
+        {
+            indices[i - from] = PlacedDiagnostics[i].Index;
+        }
+
+        Array.Sort(indices);
+        ImmutableArray<Diagnostic>.Builder found = ImmutableArray.CreateBuilder<Diagnostic>(indices.Length);
+        foreach (int index in indices)
+        {
+            found.Add(_diagnostics[index]);
+        }
+
+        return found.MoveToImmutable();
+    }
+
+    private (int From, int End) FindDiagnostics(TextSpan span, bool hasEnd)
+    {
+        (int Start, int Index)[] placed = PlacedDiagnostics;
+        return (First(span.Start), First(hasEnd ? span.End + 1 : span.End));
+
+        // The first one that starts at the position or behind it.
+        int First(int position)
+        {
+            int low = 0;
+            int high = placed.Length;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (placed[middle].Start < position)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
+        }
+    }
+
+    private (int Start, int Index)[] PlacedDiagnostics
+    {
+        get
+        {
+            if (_placedDiagnostics is null)
+            {
+                var placed = new List<(int Start, int Index)>(_diagnostics.Length);
+                for (int i = 0; i < _diagnostics.Length; i++)
+                {
+                    if (_diagnostics[i].Location is SourceLocation location)
+                    {
+                        placed.Add((location.Span.Start, i));
+                    }
+                }
+
+                placed.Sort();
+                Interlocked.CompareExchange(ref _placedDiagnostics, [.. placed], null);
+            }
+
+            return _placedDiagnostics;
+        }
+    }
+
     /// <summary>The number of tokens in a <see cref="TokenRange"/>.</summary>
     internal int CountTokens(int first, int last) =>
         first == TokenHandle.None ? 0 : Positions.Ordinal(TokenHandle.RawIndex(last)) - Positions.Ordinal(TokenHandle.RawIndex(first)) + 1;
@@ -609,10 +733,15 @@ public sealed class SyntaxTree : LanguageSyntaxTree
             _tokens = tokens;
             const TokenFlags Trivia = TokenFlags.UescapeClause | TokenFlags.Skipped;
             int count = 0;
+            int skipped = 0;
             foreach (ref readonly TokenData token in tokens.AsSpan())
             {
                 count += (token.Flags & Trivia) == 0 ? 1 : 0;
+                skipped += (token.Flags & TokenFlags.Skipped) == 0 ? 0 : 1;
             }
+
+            Skipped = skipped == 0 ? null : new int[skipped];
+            skipped = 0;
 
             Count = count;
             _ends = new int[count];
@@ -627,6 +756,11 @@ public sealed class SyntaxTree : LanguageSyntaxTree
             for (int raw = 0; raw < tokens.Length; raw++)
             {
                 _ordinals?[raw] = ordinal;
+                if ((tokens[raw].Flags & TokenFlags.Skipped) != 0)
+                {
+                    Skipped![skipped++] = raw;
+                }
+
                 if ((tokens[raw].Flags & Trivia) != 0)
                 {
                     continue;
@@ -643,6 +777,9 @@ public sealed class SyntaxTree : LanguageSyntaxTree
                 _ends[ordinal++] = next == tokens.Length ? lexed.End : TrailingEnd(text, position, tokens[next].Start);
             }
         }
+
+        /// <summary>The raw tokens that recovery skipped, in their order; null if there are none.</summary>
+        public int[]? Skipped { get; }
 
         /// <summary>Whether a raw token is no token of the tree: recovery skipped it, or it is in a UESCAPE clause.</summary>
         public bool IsInTrivia(int raw) => _ordinals is not null && (_tokens[raw].Flags & (TokenFlags.UescapeClause | TokenFlags.Skipped)) != 0;

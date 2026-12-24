@@ -200,12 +200,14 @@ internal static class TokenFilter
 
             if ((third.Flags & TokenFlags.HasLexError) != 0)
             {
+                token.Flags |= TokenFlags.HasFilterError;
                 return;     // its own error comes first
             }
 
             if (third.Kind != SyntaxKind.StringLiteralToken)
             {
                 // F-01, at the third token.
+                token.Flags |= TokenFlags.HasFilterError;
                 Add(ref diagnostics, new LexDiagnostic(
                     LexDiagnosticCode.UescapeNotString, horizon, LexStage.Filter, 0, third.Start,
                     third.Kind == SyntaxKind.EndOfFileToken ? NearKind.EndOfInput : NearKind.Text, third.Start, third.Length, k + 2));
@@ -225,6 +227,7 @@ internal static class TokenFilter
             if (!valid)
             {
                 // F-02, at the third token, with its whole source text.
+                token.Flags |= TokenFlags.HasFilterError;
                 Add(ref diagnostics, new LexDiagnostic(
                     LexDiagnosticCode.InvalidUescapeCharacter, horizon, LexStage.Filter, 0, third.Start, NearKind.Text, third.Start, third.Length, k + 2));
                 return;
@@ -244,6 +247,7 @@ internal static class TokenFilter
             // The cursor is "token start + 3 + offset in the literal", in bytes. That ignores collapsed quotes and
             // the gaps between segments, so it can point inside a character; PostgreSQL 19 then reports
             // 22021 without a position (lexer.md §1.2, §7.4).
+            token.Flags |= TokenFlags.HasFilterError;
             (int index, long midCharacter) = ResolveByteOffset(tokenText, 3 + offset);
             Add(ref diagnostics, midCharacter != 0
                 ? new LexDiagnostic(LexDiagnosticCode.InvalidByteSequence, horizon, LexStage.Filter, 0, -1, NearKind.None, 0, 0, k, midCharacter)

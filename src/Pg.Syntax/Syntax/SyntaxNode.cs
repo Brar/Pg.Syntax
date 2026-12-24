@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Syntax;
@@ -31,6 +33,9 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
 
         /// <summary>A token below the node is in the text.</summary>
         ContainsPresent = 2,
+
+        /// <summary>For a statement: it has an error.</summary>
+        HasErrors = 4,
     }
 
     /// <summary>The generated constructors pass the handles of the node's first and last token.</summary>
@@ -82,6 +87,25 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
 
     /// <summary>Whether a token at or below the node is missing.</summary>
     public bool ContainsMissing => (_flags & NodeFlags.ContainsMissing) != 0;
+
+    /// <summary>
+    /// Whether recovery skipped something in the full span of the node, also before its first token. The tokens of a
+    /// <see cref="BadStatementSyntax"/> are its own, not skipped ones.
+    /// </summary>
+    public bool ContainsSkippedText => _tree.HasSkippedTokens(_first, _last);
+
+    /// <summary>
+    /// Whether a diagnostic points at a place in the full span of the node. That does not say that the node is at fault: a
+    /// syntax error points at the first token that does not fit, which can be the first one of the next statement. To know
+    /// whether a statement has an error, ask <see cref="RawStatementSyntax.HasErrors"/>.
+    /// </summary>
+    public bool ContainsDiagnostics => this is RootSyntax ? !_tree.Diagnostics.IsEmpty : _tree.HasDiagnostics(FullSpan, hasEnd: false);
+
+    /// <summary>
+    /// The diagnostics that point at a place in the full span of the node, in the order of
+    /// <see cref="SyntaxTree.Diagnostics"/>. Those without a place belong to the root alone.
+    /// </summary>
+    public ImmutableArray<Diagnostic> GetDiagnostics() => this is RootSyntax ? _tree.Diagnostics : _tree.GetDiagnostics(FullSpan, hasEnd: false);
 
     internal int FirstHandle => _first;
 
@@ -204,6 +228,24 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
         }
     }
 
+    /// <summary>All trivia of the tokens at and below the node, in the order of the text.</summary>
+    /// <param name="descendIntoChildren">Whether to go below a node; null goes everywhere.</param>
+    public IEnumerable<SyntaxTrivia> DescendantTrivia(Func<SyntaxNode, bool>? descendIntoChildren = null)
+    {
+        foreach (SyntaxToken token in DescendantTokens(descendIntoChildren))
+        {
+            foreach (SyntaxTrivia trivia in token.LeadingTrivia)
+            {
+                yield return trivia;
+            }
+
+            foreach (SyntaxTrivia trivia in token.TrailingTrivia)
+            {
+                yield return trivia;
+            }
+        }
+    }
+
     private IEnumerable<SyntaxNodeOrToken> Descendants(Func<SyntaxNode, bool>? descendIntoChildren, bool tokens)
     {
         if (descendIntoChildren is not null && !descendIntoChildren(this))
@@ -211,31 +253,113 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
             yield break;
         }
 
-        var stack = new Stack<ChildNodeOrTokenList.Enumerator>();
-        stack.Push(ChildNodesAndTokens().GetEnumerator());
-        while (stack.TryPop(out ChildNodeOrTokenList.Enumerator children))
+        var cursor = new TreeCursor(this);
+        while (true)
         {
-            if (!children.MoveNext())
+            if (!cursor.MoveNext(out SyntaxNode? child, out int handle))
             {
-                continue;
+                if (!cursor.Leave())
+                {
+                    yield break;
+                }
             }
-
-            SyntaxNodeOrToken child = children.Current;
-            stack.Push(children);
-            if (child.AsNode() is { } node)
+            else if (child is not null)
             {
                 yield return child;
-                if (descendIntoChildren is null || descendIntoChildren(node))
+                if (descendIntoChildren is null || descendIntoChildren(child))
                 {
-                    stack.Push(node.ChildNodesAndTokens().GetEnumerator());
+                    cursor.Enter(child);
                 }
             }
             else if (tokens)
             {
-                yield return child;
+                yield return new SyntaxToken(cursor.Node, handle);
             }
         }
     }
+
+    /// <summary>
+    /// A walk through the node and everything below it that also says where each node ends. It begins with the
+    /// <see cref="TraversalStep.Enter"/> of this node and ends with its <see cref="TraversalStep.Leave"/>.
+    /// </summary>
+    /// <param name="descendIntoChildren">
+    /// Whether to go below a node; null goes everywhere. It is asked when the walk goes on behind the node's
+    /// <see cref="TraversalStep.Enter"/>. If it says no, the <see cref="TraversalStep.Leave"/> comes next.
+    /// </param>
+    public SyntaxTraversal Traverse(Func<SyntaxNode, bool>? descendIntoChildren = null) => new(this, descendIntoChildren);
+
+    /// <summary>
+    /// The token of the node whose full span contains the position. At the end of the node's full span it is its last token
+    /// that is in the text, and for a node of which nothing is in the text its first, missing one.
+    /// </summary>
+    /// <remarks>
+    /// The position can be in the trivia of the token: <c>token.Span.Contains(position)</c> says whether it is in the token
+    /// itself.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is outside of <see cref="FullSpan"/>.</exception>
+    public SyntaxToken FindToken(int position)
+    {
+        TextSpan span = FullSpan;
+        ArgumentOutOfRangeException.ThrowIfLessThan(position, span.Start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(position, span.End);
+        if (this is StructuredTriviaSyntax)
+        {
+            return DescendantTokens().Last(token => token.FullSpan.Start <= position);
+        }
+
+        if (position < span.End || this is RootSyntax)
+        {
+            return _tree.FindToken(position);
+        }
+
+        return IsMissing ? GetFirstToken() : _last > 0 ? GetLastToken() : _tree.GetNeighbour(_last, forward: false, includeMissing: false);
+    }
+
+    /// <summary>
+    /// The smallest node that has a span: beginning at the token where the span starts, the first node upwards whose full span
+    /// contains it. This node is the last one that can be found. A node of which nothing is in the text is never found, unless it
+    /// is this one.
+    /// </summary>
+    /// <param name="span">The span.</param>
+    /// <param name="getInnermostNodeForTie">
+    /// Of several nodes with the same full span, one in the other: whether to return the innermost one, or the outermost one that
+    /// is not the root of the tree.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="span"/> is not inside of <see cref="FullSpan"/>.</exception>
+    public SyntaxNode FindNode(TextSpan span, bool getInnermostNodeForTie = false)
+    {
+        if (span.Length < 0 || !FullSpan.Contains(span))
+        {
+            throw new ArgumentOutOfRangeException(nameof(span), span, "The span is not inside of the node.");
+        }
+
+        SyntaxNode node = FindToken(span.Start).Parent!;
+        while (!ReferenceEquals(node, this) && !node.FullSpan.Contains(span))
+        {
+            node = node._parent!;
+        }
+
+        TextSpan found = node.FullSpan;
+        while (!getInnermostNodeForTie && !ReferenceEquals(node, this) && node._parent is { } parent and not RootSyntax && parent.FullSpan == found)
+        {
+            node = parent;
+        }
+
+        return node;
+    }
+
+    /// <summary>
+    /// Whether another node has the same nodes and tokens below it, as far as the mode says. The nodes can be in different
+    /// trees. Neither the options of the trees nor their diagnostics are compared. Nothing is equivalent to null.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
+    public bool IsEquivalentTo([NotNullWhen(true)] SyntaxNode? other, EquivalenceMode mode) => other is not null && SyntaxEquivalence.AreEquivalent(this, other, mode);
+
+    /// <summary>
+    /// The node's text with its leading and trailing trivia, as a text of its own: it begins at 0, unlike the spans of the node.
+    /// Nothing is copied.
+    /// </summary>
+    public SourceText GetText() => _tree.Text.Window(FullSpan);
 
     /// <summary>Writes the node's text with its leading and trailing trivia.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is null.</exception>
@@ -293,11 +417,16 @@ public closed partial class SyntaxNode : LanguageSyntaxNode
         {
             Debug.Assert(child._parent is null, $"{child._kind} is adopted twice.");
             child._parent = this;
-            _flags |= child._flags;
+            _flags |= child._flags & ~NodeFlags.HasErrors;
         }
 
         return child;
     }
+
+    private protected bool HasErrorFlag => (_flags & NodeFlags.HasErrors) != 0;
+
+    /// <summary>Notes that the statement has an error. Only the parser may do that.</summary>
+    internal void MarkFaulty() => _flags |= NodeFlags.HasErrors;
 
     /// <summary>Takes the node out of a node that will not be part of the tree. Only the parser may do that.</summary>
     internal void Detach() => _parent = null;

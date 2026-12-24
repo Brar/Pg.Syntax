@@ -211,7 +211,7 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
     public bool ValueTextEquals(ReadOnlySpan<char> text);       // makes no string where the token has its value as written, or in other case
     public bool HasLeadingTrivia { get; }              public bool HasTrailingTrivia { get; }
     public SyntaxTriviaList LeadingTrivia { get; }     public SyntaxTriviaList TrailingTrivia { get; }
-    public bool ContainsDiagnostics { get; }           public ImmutableArray<Diagnostic> GetDiagnostics();
+    public bool ContainsDiagnostics { get; }           public ImmutableArray<Diagnostic> GetDiagnostics();   // at a place in its full span
     public SyntaxToken GetNextToken(bool includeMissing = false);
     public SyntaxToken GetPreviousToken(bool includeMissing = false);
     public bool IsEquivalentTo(SyntaxToken other, EquivalenceMode mode);   // §1.11
@@ -307,8 +307,8 @@ public closed partial class SyntaxNode : LanguageSyntaxNode   // storage-free ke
     public IEnumerable<SyntaxNode> DescendantNodesAndSelf(Func<SyntaxNode, bool>? descendIntoChildren = null);
     public IEnumerable<SyntaxNodeOrToken> DescendantNodesAndTokens(Func<SyntaxNode, bool>? descendIntoChildren = null);
     public IEnumerable<SyntaxToken> DescendantTokens(Func<SyntaxNode, bool>? descendIntoChildren = null);
-    public IEnumerable<SyntaxTrivia> DescendantTrivia();
-    public TraversalEnumerable Traverse();       // iterative Enter/Exit events for arbitrarily deep trees
+    public IEnumerable<SyntaxTrivia> DescendantTrivia(Func<SyntaxNode, bool>? descendIntoChildren = null);
+    public SyntaxTraversal Traverse(Func<SyntaxNode, bool>? descendIntoChildren = null);   // Enter, Token and Leave events, for a tree of any depth
     public SyntaxToken FindToken(int position); public SyntaxNode FindNode(TextSpan span, bool getInnermostNodeForTie = false);
     public SyntaxTriviaList GetLeadingTrivia(); public SyntaxTriviaList GetTrailingTrivia();
     public ImmutableArray<Diagnostic> GetDiagnostics();
@@ -327,6 +327,12 @@ public closed partial class SyntaxNode : LanguageSyntaxNode   // storage-free ke
 - **Kernel base** (P/R; plan: Pluggable procedural languages). `SyntaxNode` derives from the storage-free kernel's `LanguageSyntaxNode` in `Pg.Syntax.Abstractions` ([pl-plugins.md](pl-plugins.md) §5), and `SyntaxTree` from `LanguageSyntaxTree` (§8). The kernel declares abstract navigation; the core implements it with **sealed covariant overrides**, so typed access through `SyntaxNode` stays non-virtual. No member of either exposes storage. Covariance needs reference types, so a member whose typed form returns a struct cannot be an override. The kernel's `FindToken` and `ChildNodesAndTokens` are therefore not virtual, and neither is `Ancestors`. The core declares typed members of the same name (`new`), implements the kernel's abstract `FindTokenCore`, `SlotCount` and `GetSlot`, and converts `SyntaxToken` to `LanguageSyntaxToken`. This mapping is open until the M2 API review, which fixes the kernel API.
 - `Span` and `FullSpan` are O(1): `_first`/`_last` plus the per-tree position tables (§1.5).
 - **`ContainsSkippedText` and `ContainsDiagnostics` are defined over the full span**, as in Roslyn. The searched raw range is `(previousPresent(first), last]`, where a missing first or last token is mapped through its `Before`. This includes skipped tokens in the leading trivia of the node's first token.
+  - The position tables have the skipped tokens in a list, and the tree has its diagnostics sorted by their place, both made on first use. So a question costs a binary search, and asking every node of a deep tree is not quadratic.
+  - A diagnostic belongs to what has the place where it starts. One at the end of the text belongs to the end-of-file token and the root, and one without a place to the root alone.
+- **Which statement is at fault** is another question, because a syntax error points at the first token that does not fit: often the first one of the next statement, or the end of the text. `SELECT * FROM t WHERE` contains no diagnostic. `RawStatementSyntax.HasErrors` answers it. The parser notes there whether the strict parse of the statement found an error, listed or not, or the lexer one in its tokens (P, 2026-12-24; two reviewers ran into it).
+- **`FindToken`** gives a token of the node: the one whose full span has the position; at the end of the full span the last one that is in the text (for the root the end-of-file token); for a node of which nothing is in the text its first, missing one.
+- **`FindNode`** begins at the parent of `FindToken(span.Start)` and goes up to the first node whose full span contains the span. Without `getInnermostNodeForTie` it goes on up while the parent has the same full span and is not the root. It never goes above the node it is called on. (Roslyn's does; otherwise the rule is the same.)
+- **`Traverse`** begins with the `Enter` of the node and ends with its `Leave`. A missing token is a `Token` event like any other. All walks use one cursor (`TreeCursor`), which remembers eight bytes for each level, because a node knows its parent.
 - `ChildNodesAndTokens` is built on `GetDeclaredSlot`. A `Slot` is a small struct: a node, a token handle, a `SyntaxNode[]` (a covariant read of `T[]`) with its separator handles, or a range of tokens. The kernel's `SlotCount` and `GetSlot`, for which every element of a list is a slot of its own, are computed from it.
 - There is no node factory, `With*` or rewriter API, and no incremental reparse: these are v1 non-goals of the user's scope decision (U; see §1). Tokens are source-backed, and editing means editing text and reparsing. The editable tree is documented as a potential v2 ([`v2-editable-tree.md`](v2-editable-tree.md)).
 
@@ -419,7 +425,8 @@ public readonly struct SyntaxNodeOrToken : IUnion, IEquatable<SyntaxNodeOrToken>
     public partial SyntaxToken EndOfFileToken { get; } }
 [SyntaxNode] public sealed partial class RawStatementSyntax : SyntaxNode          // ↔ PG RawStmt; ≥ 1 of the two present
 {   public partial StatementSyntax? Statement { get; }     // null = empty statement (";;")
-    public partial SyntaxToken? SemicolonToken { get; } }  // null = last statement without ';', or a ';' that is missing (§4.6)
+    public partial SyntaxToken? SemicolonToken { get; }    // null = last statement without ';', or a ';' that is missing (§4.6)
+    public bool HasErrors { get; } }                       // §1.6
 [SyntaxNode] public sealed partial class TypeNameRootSyntax : RootSyntax          // RAW_PARSE_TYPE_NAME
 {   public partial TypeNameSyntax TypeName { get; } public partial SyntaxToken EndOfFileToken { get; } }
 [SyntaxNode] public sealed partial class PlpgsqlExpressionRootSyntax : RootSyntax // RAW_PARSE_PLPGSQL_EXPR
@@ -482,10 +489,14 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
 
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns count UTF-16 units, UTF-8 bytes or characters (LSP's `positionEncoding`, `PositionEncoding`). A column inside of a character gives its start, and one behind the end of the line the line's end, as LSP says. A column costs at most two blocks of 4,096 units, however long the line is. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
 4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
-5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R; not built yet). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
+5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
    - `Exact`: every token and trivia item has the same kind and text.
    - `Semantic`: whitespace and comments are ignored. Keywords compare by kind, so keyword case is ignored; identifiers compare by `ValueText` (`"foo"` ≡ `foo`, `"Foo"` ≢ `foo`); ICONST compares by value (`1_000` ≡ `0x3E8`); strings compare by decoded value (`'a'` ≡ `$$a$$` ≡ `E'a'` ≡ `U&'\0061'`); FCONST and operators compare by text, because PostgreSQL keeps FCONST text (`1.50` ≢ `1.5`).
-   - The comparison is iterative.
+     A bit string compares by PostgreSQL's value, and operators with a kind of their own by it (`!=` is `<>`).
+   - **What `Semantic` promises**: if two texts are equivalent, PostgreSQL's raw parser makes the same tree of both apart from the positions, or it rejects both. `OracleRunner fuzz equivalence` asks PostgreSQL (2026-12-24: 2.1 million pairs, 1.1 million of them equivalent, none wrongly). It does not promise the reverse: `(a)` is not `a`, and `a AS b` is not `a b`.
+   - So these are different, though their nodes, kinds and values are the same: `json_object(a)` and `"json_object"(a)`, which call different functions; a reserved word that recovery read as a name, and the same word in quotes; a token with an error of the lexer or the filter, or in its UESCAPE clause, and one without; a text that ends in an open comment, and one that does not; an assignment of PL/pgSQL in another mode, because only the mode says how many names belong to the variable.
+   - Neither the options nor the diagnostics are compared. A default token is equivalent to a default token alone.
+   - The comparison is iterative: the raw tokens of both ranges in step, then both trees in step.
 6. **The diagnostic ordering representation is internal** (P; the ordering keys themselves are R). The public API exposes only positions, spans and the order of `Diagnostics` (§4.2).
 7. **Versioning policy** (P/R).
    - The package major is tied to the PostgreSQL major (19.x). "v1" and "v2" name tree generations, not package versions.
@@ -1163,7 +1174,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
   - when `TryEnsureSufficientExecutionStack()` fails, it continues the current subtree on a large-stack thread (`LargeStack.Run`; the shared executor of §5.1 is not built yet);
   - nested hops are bounded and never wait for a permit while holding one (comes with that executor);
   - exceptions thrown by visitor callbacks on the hop thread are captured with `ExceptionDispatchInfo` and rethrown on the walker's caller, so they never terminate the process;
-  - visitor callbacks may therefore run on another thread, which is documented; the iterative `Traverse()` is the alternative for thread-affine code. Until it is built, `DescendantNodesAndTokens` is.
+  - visitor callbacks may therefore run on another thread, which is documented; the iterative `Traverse()` is the alternative for thread-affine code.
 
 ---
 
@@ -2285,9 +2296,6 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 What §1.4 to §1.8, §2.3 and §8 declare and the code does not have, compared member by member on 2026-12-23. The M2 API
 review starts from this list, and from what was left out on purpose (§8).
 
-- **`SyntaxToken`** (§1.4): `ContainsDiagnostics`, `GetDiagnostics` and `IsEquivalentTo`.
-- **`SyntaxNode`** (§1.6): `ContainsSkippedText`, `ContainsDiagnostics`, `GetDiagnostics`, `DescendantTrivia`, `Traverse`,
-  `FindToken` (the tree has one), `FindNode`, `IsEquivalentTo` with `EquivalenceMode`, and `GetText`.
 - **The rest of §8**: `ParseOptions.LargeStackSize`; `SqlStates` and the catalog of the diagnostics. `Diagnostic.Expected` exists and is always empty.
 
 The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,

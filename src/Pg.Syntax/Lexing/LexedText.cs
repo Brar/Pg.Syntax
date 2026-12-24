@@ -28,6 +28,9 @@ internal sealed class LexedText
         MaxBracketDepth = maxBracketDepth;
         _hasSurrogates = hasSurrogates;
         HasLoneSurrogate = hasLoneSurrogate;
+
+        // The comment runs to the end, so this is the last error of the lexer, and few others can come behind it.
+        HasOpenComment = Array.FindLastIndex(diagnostics, static diagnostic => diagnostic.Code == LexDiagnosticCode.UnterminatedComment) >= 0;
     }
 
     public SourceText Source { get; }
@@ -61,6 +64,9 @@ internal sealed class LexedText
     /// messages show U+FFFD in its place (lexer.md §1.4).
     /// </summary>
     public bool HasLoneSurrogate { get; }
+
+    /// <summary>Whether the text ends in a comment without its end. That is an error, but no token has it.</summary>
+    public bool HasOpenComment { get; }
 
     /// <summary>The first diagnostic at which PostgreSQL's lexer or filter stops, or null.</summary>
     public LexDiagnostic? FirstError

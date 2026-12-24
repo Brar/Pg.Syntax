@@ -53,6 +53,12 @@ internal enum TokenFlags : ushort
 
     /// <summary>Parser: while a faulty statement is parsed again, a reserved word that it reads as an identifier.</summary>
     ReadAsName = 1 << 13,
+
+    /// <summary>
+    /// Filter: a U&amp; token whose escapes or whose UESCAPE clause has an error. Not <see cref="HasLexError"/>, because
+    /// PostgreSQL finds it later, with the tokens behind it.
+    /// </summary>
+    HasFilterError = 1 << 14,
 }
 
 /// <summary>

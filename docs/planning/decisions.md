@@ -640,6 +640,11 @@ taken from them:
   still the unconfirmed proposal of the plan. `GetNextToken` and its like say `includeMissing`, as `GetTokens` does.
 - **`SyntaxFacts.NeedsQuotes`** is new. Without it the `NameCategory` of a token would have been of no use to a tool that writes
   a name: eleven words are accepted by their category and are read as something else beside certain neighbours.
+- **`RawStatementSyntax.HasErrors`** is new. Two reviewers found that no member said which statement is faulty: an error points at
+  the first token that does not fit, and that is often the first one of the next statement.
+- **`IsEquivalentTo` with `Semantic` promises something about PostgreSQL**, and PostgreSQL is asked whether that is true
+  (`OracleRunner fuzz equivalence`). As the proposal had it, `json_object(a)` and `"json_object"(a)` would have been the same.
+- **`Traverse` takes the same function as the other walks** in place of a `SkipChildren` on its enumerator, which `foreach` hides.
 - **Left out**, with the reasons in syntax-tree.md §8 and §1.4: `SyntaxTree.GetText`, `GetRoot<TRoot>`, `ParseTypeName` and the
   two like it, the extension members, and `SyntaxToken.IsBareLabel`. The design had them, so the review has to say whether that is right.
 

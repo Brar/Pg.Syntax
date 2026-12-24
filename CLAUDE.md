@@ -247,7 +247,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **The oracle tier is run by hand** (user, 2026-12-04: no self-hosted runner, no nightly workflow). After work on
   the lexer, the parser, the corpus or `tools/oracle`, and before a milestone is reported done, run on this machine:
   `OracleRunner drift`, `OracleRunner verify --sample 20000` (or `--all`), `OracleRunner grammar validate`,
-  `OracleRunner fuzz lexer --count 2000000`, `OracleRunner fuzz parser --count 2000000`, `OracleRunner report`, and stop
+  `OracleRunner fuzz lexer --count 2000000`, `OracleRunner fuzz parser --count 2000000`, `OracleRunner fuzz equivalence --count
+  1000000`, `OracleRunner report`, and stop
   the servers afterwards.
 - Open items: `docs/planning/decisions.md` lists the questions for the M2 API review and the choices made in M0
   steps 3 to 6 and in M1 (P, open to change). "Open after M1" there is the list to read before M2.
@@ -338,6 +339,7 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
 | Fuzz the lexer against PostgreSQL | `OracleRunner fuzz lexer [--seed s] [--count n]` (5 million inputs: 2 min); `--record 10000` rewrites `fuzz/lexer.pgo` |
 | The same over PL/pgSQL's keywords | `OracleRunner fuzz lexer --keywords plpgsql [--count n]` (pl_scanner.c's use of the core lexer) |
 | Fuzz the parser against PostgreSQL | `OracleRunner fuzz parser [--seed s] [--count n]` (build with `-c Release`; 1 million inputs: 50 s; report: `artifacts/oracle/fuzz-parser-<seed>.txt`) |
+| Are equivalent texts the same to PostgreSQL? | `OracleRunner fuzz equivalence [--seed s] [--count n]` (`IsEquivalentTo` with `Semantic` against PostgreSQL's parse trees; 1 million pairs: 80 s) |
 | Compare inputs from a file | `OracleRunner fuzz parser --inputs <file>` (per line a mode 0 to 5, a tab, the text); `parse` shows the parser's answer too |
 | Keep inputs on which the parser differed | `OracleRunner adopt <file>` (`regressions.pgo`; then `trace` and `report --update-baseline`) |
 | PostgreSQL's throughput, for context | `dotnet run -c Release --project tools/OracleRunner -- bench` (`pgo_bench`: raw_parser on the natural corpus) |

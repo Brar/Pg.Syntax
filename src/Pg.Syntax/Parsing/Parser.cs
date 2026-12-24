@@ -71,6 +71,7 @@ internal sealed partial class Parser
     private readonly SyntaxTree _tree;
     private TokenData[] _tokens;
     private int _end;                           // the index of the end-of-file token
+    private readonly bool _hasLexErrors;        // of the text as it was read first
     private readonly List<LrStep>? _trace;      // for the tests: what bison would have done
     private int _visibleEnd;                    // the first token the grammar does not get to see
     private int _limit;                         // that, or the token before which a missing one is inserted (Parser.Repair.cs)
@@ -83,6 +84,7 @@ internal sealed partial class Parser
     private int _untilCheck = CheckInterval;    // the tokens to shift until the next look at it
     private bool _stopped;                      // after an error: every token is the end of the input
     private ParseErrorCode _stopReason;         // the error that stopped the parse
+    private bool _hasError;                     // an error was found since the statement began, listed or not
     private bool _stackLow;
     private List<ParseDiagnostic>? _errors;     // in the order of raising; the first is PostgreSQL's unless the lexer's is earlier
     private List<ParseDiagnostic>? _warnings;
@@ -100,6 +102,7 @@ internal sealed partial class Parser
         _tree = new SyntaxTree(lexed, mode, options);
         _tokens = lexed.Tokens;
         _end = _tokens.Length - 1;
+        _hasLexErrors = lexed.FirstError is not null;
         _trace = trace;
         _visibleEnd = _end;
         _statementEnd = _end;
@@ -426,6 +429,7 @@ internal sealed partial class Parser
             return;
         }
 
+        _hasError |= !_trial;
         if (_trial)
         {
             _failedChecks += code is ParseErrorCode.SyntaxError or ParseErrorCode.MemoryExhausted ? 0 : 1;

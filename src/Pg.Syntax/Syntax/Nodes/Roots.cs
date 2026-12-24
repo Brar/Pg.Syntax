@@ -24,8 +24,15 @@ public sealed partial class RawStatementSyntax : SyntaxNode
     /// <summary>The statement; null where there is only a semicolon.</summary>
     public partial StatementSyntax? Statement { get; }
 
-    /// <summary>The <c>;</c>, if it is there.</summary>
+    /// <summary>The <c>;</c>, if it is there. If another statement follows, it is missing, and that is an error of this one.</summary>
     public partial SyntaxToken? SemicolonToken { get; }
+
+    /// <summary>
+    /// Whether the statement has an error of the lexer or of the parser, wherever that points. PostgreSQL parses a text as a
+    /// whole and rejects all of it if one statement has an error. This also holds for errors that are not listed because there
+    /// are too many (<see cref="ParseOptions.MaxDiagnostics"/>).
+    /// </summary>
+    public bool HasErrors => HasErrorFlag;
 }
 
 /// <summary>The one type name of a text parsed in the mode <c>TypeName</c>.</summary>

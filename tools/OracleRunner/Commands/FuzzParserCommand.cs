@@ -30,7 +30,7 @@ public static class FuzzParserCommand
     public static async Task<int> RunAsync(CommandContext context, ulong seed, int count)
     {
         var walks = new RandomWalks(GrammarData.Grammar, GrammarData.Automaton);
-        (PgoRecord Record, List<(int Start, int End)> Tokens)[] seeds = [.. Seeds(context.RepoRoot)];
+        (PgoRecord Record, List<(int Start, int End)> Tokens)[] seeds = [.. Seeds(context.RepoRoot, MaxSeedLength)];
         var mutator = new TokenMutator(GrammarData.Grammar.Keywords.Select(static keyword => keyword.Text));
         var client = new OracleClient(context.Host, context.RepoRoot);
         var differences = new List<string>();
@@ -180,7 +180,7 @@ public static class FuzzParserCommand
     }
 
     /// <summary>The accepted inputs of the natural corpus and the coverage sentences, up to a length, with their tokens.</summary>
-    private static IEnumerable<(PgoRecord, List<(int, int)>)> Seeds(string repoRoot)
+    internal static IEnumerable<(PgoRecord Record, List<(int Start, int End)> Tokens)> Seeds(string repoRoot, int maxLength)
     {
         string root = CorpusStore.RootOf(repoRoot);
         string[] files =
@@ -192,7 +192,7 @@ public static class FuzzParserCommand
         {
             foreach (PgoRecord record in PgoFile.Parse(File.ReadAllBytes(file), Path.GetRelativePath(root, file)).Records)
             {
-                if (record is { Outcome: PgoOutcome.Ok, Text: { Length: > 0 and <= MaxSeedLength } })
+                if (record is { Outcome: PgoOutcome.Ok, Text: { Length: > 0 } } && record.Text.Length <= maxLength)
                 {
                     yield return (record, TokenMutator.TokenRanges(record.Text, CanonicalLexerDump.Core(record.Text)));
                 }

@@ -1,3 +1,4 @@
+using Pg.Syntax.Lexing;
 using Pg.Syntax.Syntax;
 
 namespace Pg.Syntax.Parsing;
@@ -123,6 +124,7 @@ internal sealed partial class Parser
                     _limit = Math.Min(_limit, _visibleEnd);
                 }
 
+                _hasError = false;
                 statement = ParseToplevelStmt();
                 LrReduce(m);
             }
@@ -133,6 +135,8 @@ internal sealed partial class Parser
                 Resume();       // the statement is complete behind such a literal
             }
 
+            // An error of the lexer that ends the text for the grammar is one of the statement that ends there.
+            bool isFaulty = _hasError || _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken) || (!_full && _pos >= _visibleEnd && _visibleEnd < _end);
             if (_full && !_stackLow && (_stopped || _cur is not (SyntaxKind.SemicolonToken or SyntaxKind.EndOfFileToken)))
             {
                 statement = RecoverStatement(mark, statement);
@@ -141,14 +145,14 @@ internal sealed partial class Parser
 
             if (_cur == SyntaxKind.SemicolonToken)
             {
-                Add(new RawStatementSyntax(_tree, statement, Eat()));
+                Add(Finish(new RawStatementSyntax(_tree, statement, Eat())));
                 continue;
             }
 
             // Nothing behind the last semicolon is no statement.
             if (statement is not null)
             {
-                Add(new RawStatementSyntax(_tree, statement, TokenHandle.None));
+                Add(Finish(new RawStatementSyntax(_tree, statement, TokenHandle.None)));
             }
 
             if (!_full || _stopped || _cur == SyntaxKind.EndOfFileToken)
@@ -157,7 +161,39 @@ internal sealed partial class Parser
             }
 
             _lr = m + 2;        // another statement, as if the semicolon before it were there
+
+            RawStatementSyntax Finish(RawStatementSyntax raw)
+            {
+                if (isFaulty || HasLexErrors(mark.Token, _pos))
+                {
+                    raw.MarkFaulty();
+                }
+
+                return raw;
+            }
         }
+    }
+
+    /// <summary>
+    /// Whether the lexer or the filter found an error in one of the tokens, or behind them in a comment that goes on to the end
+    /// of the text.
+    /// </summary>
+    private bool HasLexErrors(int first, int end)
+    {
+        if (!_hasLexErrors)
+        {
+            return false;
+        }
+
+        for (int i = first; i < end; i++)
+        {
+            if ((_tokens[i].Flags & (TokenFlags.HasLexError | TokenFlags.HasFilterError)) != 0)
+            {
+                return true;
+            }
+        }
+
+        return _lexed.HasOpenComment && end >= _end && _tokens[_last].Kind != SyntaxKind.SemicolonToken;
     }
 
     /// <summary>

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Pg.Syntax.Diagnostics;
 using Pg.Syntax.Text;
 
 namespace Pg.Syntax.Syntax;
@@ -127,6 +129,20 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
     /// </summary>
     /// <param name="includeMissing">Whether to stop at missing tokens.</param>
     public SyntaxToken GetPreviousToken(bool includeMissing = false) => _parent is null ? default : _parent.SyntaxTree.GetNeighbour(_handle, forward: false, includeMissing);
+
+    /// <summary>Whether a diagnostic points at a place in the full span of the token.</summary>
+    public bool ContainsDiagnostics => _parent is not null && _parent.SyntaxTree.HasDiagnostics(FullSpan, Kind == SyntaxKind.EndOfFileToken);
+
+    /// <summary>The diagnostics that point at a place in the full span of the token.</summary>
+    public ImmutableArray<Diagnostic> GetDiagnostics() => _parent is null ? [] : _parent.SyntaxTree.GetDiagnostics(FullSpan, Kind == SyntaxKind.EndOfFileToken);
+
+    /// <summary>
+    /// Whether another token is the same as far as the mode says. It is compared like a node that has only this token:
+    /// <see cref="EquivalenceMode.Exact"/> with its trivia, <see cref="EquivalenceMode.Semantic"/> with the tokens that were
+    /// skipped before it. The default token is equivalent to the default token alone.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
+    public bool IsEquivalentTo(SyntaxToken other, EquivalenceMode mode) => SyntaxEquivalence.AreEquivalent(this, other, mode);
 
     /// <inheritdoc/>
     public bool Equals(SyntaxToken other) => ReferenceEquals(_parent, other._parent) && _handle == other._handle;
