@@ -80,7 +80,8 @@ public class CancellationTests
 
     /// <summary>
     /// Cancels a run at several moments, from a third of its time on. A part that never looks would go on to its end each time.
-    /// One time out of a few has to do, because a busy machine can let the thread that cancels wait.
+    /// One time out of a few has to do, because a busy machine can let the thread that cancels wait. It can also make the first run
+    /// many times longer than the others, so each run that ends says anew how long one takes.
     /// </summary>
     private static void AssertCancelled(Func<LexedText> prepare, Action<LexedText, CancellationToken> run)
     {
@@ -106,9 +107,11 @@ public class CancellationTests
             lexed = prepare();
             thread.Start();
             started.Set();
+            watch.Restart();
             try
             {
                 run(lexed, source.Token);
+                whole = watch.Elapsed < whole ? watch.Elapsed : whole;
             }
             catch (OperationCanceledException exception)
             {
