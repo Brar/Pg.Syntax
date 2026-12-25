@@ -97,7 +97,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       `LibraryRecursionTests` reads the compiled assemblies: no circle of calls without a question for stack, and no two types that
       need each other while they are initialized. For 32 bits: `dotnet publish tests/Pg.Syntax.Tests -c Release -r win-x86
       --self-contained -o artifacts/x86`, then run the exe with `-class "*StackSafetyTests"`. For Linux without CI:
-      `artifacts/session-tools/lin.sh '-class "*StackSafetyTests"'` (a self-contained build in WSL).
+      `artifacts/session-tools/lin.sh '-class "*StackSafetyTests"'` (builds and runs in WSL).
       **Reviewed on 2026-12-25** by three agents that attacked it (27 points, all right, all fixed). What to keep in mind: a limit that is
       measured with single constructs says nothing about two nested in each other; `StatementTooDeep` is the `FirstError` unless
       PostgreSQL's comes before it (U, 2026-12-25); code of the user never runs while a permit is held; nothing is allocated in the
@@ -321,7 +321,7 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - `edit.py`: `edit(path, [(old, new)])` for exact replacements that fail if a text is not there exactly once. `speed/`: compares the
       speed of two builds. `api/`: mistakes put into the library one at a time (`mutapi.py`, `mutstk.py`), and measurements of
       cancellation and of parses with little stack. `trim/perf/`: the forms JIT, trimmed, ReadyToRun and NativeAOT.
-    - `lin.sh '<filters>'`: runs tests on Linux, with a self-contained build in WSL.
+    - `lin.sh '<filters>'`: builds and runs tests on Linux, in WSL (`CPUS=2` if the machine is busy).
     - `bt.sh <class>...`: builds the tests, stops at an error, and runs these classes in one process (use this one: it never runs an
       old build).
     - `alltests.sh`: builds release and debug, and runs all tests in three processes at once (2 to 5 min, more if the machine is busy). `t.sh <class>...`: builds, then runs these
@@ -529,11 +529,14 @@ Each directory is an independent upstream clone, used as read-only reference mat
   6 GB, measure speed only when it is idle, and never stop a process that is not yours. With little memory the system also ends
   background commands of the session, so wait for CI with a short loop in the foreground.
 - `PGSYNTAX_FUZZ_COUNT` and `PGSYNTAX_FUZZ_SEED` are read by several test classes: set them only for a run of one class.
-- WSL has no .NET SDK. A self-contained build for linux-x64 runs there all the same (`artifacts/session-tools/lin.sh`); arm64 only in CI.
+- WSL `Ubuntu-26.04` has the .NET SDK 11.0.101 (installed by the user on 2026-12-25). `artifacts/session-tools/lin.sh '<filters>'` copies the
+  working tree to `~/pgparser/repo` there, builds it and runs the tests on Linux. Do not build under `/mnt/c`: the `obj` folders would be
+  shared with Windows. `Ubuntu-24.04` has only SDK 9. Linux arm64 only runs in CI.
 - WSL `Ubuntu-26.04` has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkg-config, readline, ICU and zlib, for the
   PostgreSQL oracle build. `Ubuntu-24.04` also exists, so always name the distro.
 - The oracle builds are in WSL under `~/pgparser/{oracle,trace,capture}` (sources, install, cluster, logs; ports
   54319 to 54321, unix sockets only). They are disposable: `oracle build` recreates them from `refs/postgresql`.
-  `LocalLinuxHost` (OracleRunner on Linux) has never run.
+  OracleRunner also runs on Linux itself, in `~/pgparser/repo` (`LocalLinuxHost`; tried on 2026-12-25 with `parse`, `fuzz parser` and
+  `oracle stop`).
 - Windows interop puts `/mnt/c/...` paths (PostgreSQL 18 bin, Strawberry Perl) on the WSL `PATH`; build scripts must
   sanitize `PATH`.
