@@ -766,7 +766,7 @@ Category and bare-label data come from `ReadOnlySpan<byte>` tables indexed by `k
 One linear pass over `TokenData[]`:
 - Set the `Lookahead` flag bit (§7.1).
 - Process U& tokens (§7.2–§7.4): validate the clause, compute F-* positions with `ResolveByteOffsetInToken`, mark clause tokens, and store the escape character in the U& token's `Aux`.
-- Write the index of each `(`, `)`, `[` and `]` token's partner into its `Aux` (−1 if unmatched), using a pooled int stack. The same pass records the bracket and prefix-operator depths that the plan's large-stack preselection reads (depth > 200).
+- Write the index of each `(`, `)`, `[` and `]` token's partner into its `Aux` (−1 if unmatched), using a pooled int stack. The same pass records the depth of the brackets, which the preselection of the large stack reads (syntax-tree.md §5.1). It does not count prefix operators.
 
 Notes:
 - U& literals are rare, so building their literal into a pooled buffer is fine.
@@ -1472,7 +1472,7 @@ Changes made so that the design agrees with [`docs/plan.md`](../plan.md), beyond
 - §2, §5.3, §7.1, §7.6, §9.9: ContextualKind is replaced by the derived parser kind: the `Lookahead` flag bit for the `_LA` forms, UIDENT/USCONST always becoming IDENT/SCONST, and the `UescapeClause` flag on clause tokens (plan: Syntax tree, v1, `TokenData`: "A flag bit marks the `_LA` forms").
 - §2 (TokenFlags), §9.3: the 16-bit flags also hold the `Lookahead` and `Skipped` bits, so `Quoted`, `EscapeString`, `DollarQuoted`, `NationalPrefix` and `HasUescape` are derived from Kind and text instead of stored (plan: Syntax tree, v1, `TokenData`: `ushort Flags`; skipped tokens are flagged).
 - §7.6, §9.1, §9.5, §9.9, §9.11: `Aux` holds the bracket partner, the ICONST/PARAM value and the U& token's UESCAPE character, replacing the separate bracket-match table and the lazy int parse (plan: Syntax tree, v1, `TokenData`).
-- §9.9: the filter pass also records the bracket and prefix-operator depths for the large-stack preselection (plan: Parser, C# stack safety).
+- §9.9: the filter pass also records the depth of the brackets for the large-stack preselection (plan: Parser, C# stack safety; prefix operators are not counted, syntax-tree.md §5.1).
 - §8.3, §9.1: the ordering-key component is `Stage`, not `Phase`; `Phase` is a different field of the diagnostic record (plan: Diagnostics and error ordering; Diagnostic record).
 - §5.2, §5.3, §8.3: NOTICEs that PostgreSQL would not reach are dropped, not flagged, and "all diagnostics are kept" now allows for the diagnostic cap (plan: Diagnostics and error ordering).
 - §8.4, risks: the consistent states come from the oracle build's `gram.output` (`--report=state,solved`), and action checks are keyed by (production, alternative), per call site where Bison reduces a rule in both kinds of state (plan: Established facts; Diagnostics and error ordering, Trigger policy).

@@ -5,7 +5,7 @@ namespace Pg.Syntax.Diagnostics;
 /// <summary>How severe a diagnostic is.</summary>
 public enum DiagnosticSeverity : byte
 {
-    /// <summary>PostgreSQL rejects the input, or would.</summary>
+    /// <summary>PostgreSQL rejects the input, or would, or this library could not read all of it.</summary>
     Error,
 
     /// <summary>PostgreSQL's WARNING, or a warning of this library.</summary>
@@ -72,10 +72,10 @@ public sealed class Diagnostic
     /// <summary>PostgreSQL's five-character error code, or null for a diagnostic of this library.</summary>
     public string? SqlState { get; init; }
 
-    /// <summary>The message, in PostgreSQL's words.</summary>
+    /// <summary>The message. It is in PostgreSQL's words if <see cref="IsPostgresCompatible"/> is true.</summary>
     public required string Message { get; init; }
 
-    /// <summary>PostgreSQL's DETAIL, or null.</summary>
+    /// <summary>PostgreSQL's DETAIL, or null. For an internal error of this library, the exception.</summary>
     public string? Detail { get; init; }
 
     /// <summary>PostgreSQL's HINT, or null.</summary>

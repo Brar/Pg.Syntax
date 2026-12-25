@@ -698,8 +698,9 @@ The user said "Continue" to the stack safety of the plan ("C# stack safety") and
 all of them Claude's (P):
 
 - **`StatementTooDeep` and `InternalError` are errors, not warnings**, though PostgreSQL has neither. With a warning `HasErrors` would be
-  false for a tree that is not complete, and a program that asks only that would work with half a statement. `FirstError` is
-  PostgreSQL's if there is one, or else one of these two.
+  false for a tree that is not complete, and a program that asks only that would work with half a statement.
+- **`StatementTooDeep` is the first error unless PostgreSQL's comes before it.** Behind that statement nobody knows what PostgreSQL says.
+  The first version put a later error of PostgreSQL in front.
 - **Behind a statement that is too deep the parse goes on.** The design ended the tree there.
 - **`InternalError` has no SQLSTATE.** The design had `XX000`, which is PostgreSQL's code for an error in PostgreSQL. The whole text is
   skipped then. The design had one `BadStatementSyntax`, which other modes than the default one do not know.
@@ -712,6 +713,11 @@ all of them Claude's (P):
 - **`LargeStackSize = 0` forbids threads.** The design's sketch had that ("0 = no fallback"). It is also how the tests get at the case.
 - **`VisitTooDeep`**, a method that a walker calls in place of a visit where there is no thread. For the API review.
 - **In a browser the depth is limited to 400**, and no thread is tried. Nobody has run the library there.
+- **Three reviewers attacked it on 2026-12-25**, each with a checker: 27 points, all of them right. Two were bad: statements that
+  PostgreSQL accepts were rejected (the limit of the depth was measured with single constructs only), and interrupts could make every
+  later deep parse wait forever. CI found a third before them: on Linux a tiny `LargeStackSize` ended the process.
+- **One limit of a user decision came out of it.** The user decided on 2026-11-05 that running out of memory inside of `Parse` becomes a
+  diagnostic. If there is not even memory for the tree with that diagnostic, the exception escapes; nothing else is possible. The user is told.
 
 ### Open after the spike
 

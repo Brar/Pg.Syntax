@@ -11,9 +11,11 @@ namespace Pg.Syntax.Tests.Architecture;
 /// </summary>
 /// <remarks>
 /// A virtual call counts as one of every override, an interface call as one of every implementation, making a delegate as
-/// calling its method, and calling an iterator as running it. So it finds more circles than there are, and those that cannot nest
-/// are listed with the reason. What it cannot see is code outside of the two assemblies that calls back into them without a
-/// delegate.
+/// calling its method, calling a delegate as calling every method of which the library makes a delegate of that type, and calling
+/// an iterator as running it. So it finds more circles than there are, and calls that cannot nest are listed with the reason. What
+/// it does not see: code outside of the two assemblies that calls back into them without a delegate (the comparison of two values
+/// by <c>EqualityComparer</c>, <c>Lazy</c>), sequences that are wrapped into each other in a loop, and a method that asks for stack
+/// and does not listen to the answer.
 /// </remarks>
 public class LibraryRecursionTests
 {
@@ -24,12 +26,15 @@ public class LibraryRecursionTests
     private static readonly OpCode[] s_oneByte = OpCodesBySize(1);
     private static readonly OpCode[] s_twoBytes = OpCodesBySize(2);
 
-    /// <summary>Methods that can call themselves, but only to a depth that no text and no tree can change.</summary>
-    private static readonly Dictionary<string, string> s_bounded = new(StringComparer.Ordinal)
+    /// <summary>
+    /// Calls that seem to go round in a circle, but cannot nest to a depth that a text or a tree has. The calls, not the methods: a
+    /// visitor that goes to the children itself is a circle through the same <c>Visit</c>.
+    /// </summary>
+    private static readonly Dictionary<(string Caller, string Callee), string> s_harmless = new()
     {
-        ["Parser.ParseSetOperations"] = "calls itself for the right operand with a higher level, and there are two levels",
-        ["SyntaxNodeOrToken.ToString"] = "holds a node or a token, never another one of its kind",
-        ["SqlSyntaxVisitor.Visit"] = "visits one node; the walker, whose DefaultVisit goes to the children, overrides it with a method that asks",
+        [("Parser.ParseSetOperations", "Parser.ParseSetOperations")] = "for the right operand with a higher level, and there are two levels",
+        [("SyntaxNodeOrToken.ToString", "SyntaxNodeOrToken.ToString")] = "holds a node or a token, never another one of its kind",
+        [("SqlSyntaxWalker.DefaultVisit", "SqlSyntaxVisitor.Visit")] = "the walker overrides it with a method that asks",
     };
 
     [Fact]
@@ -41,7 +46,12 @@ public class LibraryRecursionTests
         Assert.True(AsksForStack(walker, calls), "The walker was not recognized as a method that asks.");
 
         // Without the methods that ask, and without the exceptions, no circle may be left.
-        List<List<MethodBase>> circles = FindCircles(calls, method => !AsksForStack(method, calls) && !s_bounded.ContainsKey(NameOf(method)));
+        foreach ((MethodBase caller, HashSet<MethodBase> callees) in calls)
+        {
+            callees.RemoveWhere(callee => s_harmless.ContainsKey((NameOf(caller), NameOf(callee))));
+        }
+
+        List<List<MethodBase>> circles = FindCircles(calls, method => !AsksForStack(method, calls));
         Assert.True(circles.Count == 0, "These methods call each other in a circle without asking for stack:\n"
             + string.Join('\n', circles.Select(static circle => string.Join(", ", circle.Select(NameOf).Distinct().Order(StringComparer.Ordinal).Take(12)))));
     }
@@ -58,13 +68,13 @@ public class LibraryRecursionTests
     }
 
     [Fact]
-    public void The_exceptions_still_call_themselves()
+    public void The_harmless_calls_are_still_there()
     {
         Dictionary<MethodBase, HashSet<MethodBase>> calls = ReadCalls();
         List<List<MethodBase>> circles = FindCircles(calls, method => !AsksForStack(method, calls));
-        foreach (string name in s_bounded.Keys)
+        foreach ((string caller, string callee) in s_harmless.Keys)
         {
-            Assert.Contains(circles, circle => circle.Any(method => NameOf(method) == name));
+            Assert.Contains(circles, circle => circle.Any(method => NameOf(method) == caller && calls[method].Any(called => NameOf(called) == callee && circle.Contains(called))));
         }
     }
 
@@ -78,7 +88,8 @@ public class LibraryRecursionTests
     {
         Type[] types = [.. s_assemblies.SelectMany(static assembly => assembly.GetTypes()).Where(static type => type.TypeInitializer is not null)];
         Assert.True(types.Length > 10, $"Only {types.Length} types have an initializer.");
-        var needs = types.ToDictionary(static type => type, static type =>
+        Dictionary<MethodBase, HashSet<MethodBase>> calls = ReadCalls(widensDelegates: false);
+        var needs = types.ToDictionary(static type => type, type =>
         {
             var needed = new HashSet<Type>();
             var seen = new HashSet<MethodBase>();
@@ -103,18 +114,32 @@ public class LibraryRecursionTests
                         needed.Add(owner);
                     }
 
-                    if (member is MethodBase callee)
-                    {
-                        open.Push(Definition(callee));
-                    }
+                }
+
+                foreach (MethodBase callee in calls.GetValueOrDefault(method) ?? [])
+                {
+                    open.Push(callee);
                 }
             }
 
             return needed;
         });
 
+        // What a type needs has an initializer too, which needs others.
+        bool hasGrown = true;
+        while (hasGrown)
+        {
+            hasGrown = false;
+            foreach (HashSet<Type> needed in needs.Values)
+            {
+                int before = needed.Count;
+                needed.UnionWith([.. needed.SelectMany(type => needs[type])]);
+                hasGrown |= needed.Count > before;
+            }
+        }
+
         Assert.Contains(needs, static pair => pair.Value.Count > 0);
-        string[] circles = [.. needs.SelectMany(pair => pair.Value.Where(other => needs[other].Contains(pair.Key)).Select(other => $"{pair.Key.Name} and {other.Name}")).Distinct()];
+        string[] circles = [.. needs.SelectMany(pair => pair.Value.Where(other => other != pair.Key && needs[other].Contains(pair.Key)).Select(other => $"{pair.Key.Name} and {other.Name}")).Distinct()];
         Assert.True(circles.Length == 0, string.Join('\n', circles));
     }
 
@@ -126,7 +151,8 @@ public class LibraryRecursionTests
 
     // ---- The graph ----
 
-    private static Dictionary<MethodBase, HashSet<MethodBase>> ReadCalls()
+    /// <param name="widensDelegates">Whether calling a delegate counts as calling all methods that the library makes such a delegate of.</param>
+    private static Dictionary<MethodBase, HashSet<MethodBase>> ReadCalls(bool widensDelegates = true)
     {
         Type[] types = [.. s_assemblies.SelectMany(static assembly => assembly.GetTypes())];
         MethodBase[] methods = [.. types.SelectMany(static type => type.GetMethods(Declared).Concat<MethodBase>(type.GetConstructors(Declared)))];
@@ -136,6 +162,17 @@ public class LibraryRecursionTests
             .ToLookup(static method => Definition(method.GetBaseDefinition()), static method => (MethodBase)method);
         ILookup<(string Name, int Parameters), MethodBase> byName = methods.Where(static method => method.IsVirtual)
             .ToLookup(static method => (method.Name.Split('.')[^1], method.GetParameters().Length));
+
+        // An override with a more special return type is a new method to .NET, and an attribute says what it stands for.
+        ILookup<MethodBase, MethodBase> special = methods.OfType<MethodInfo>().Where(static method => method.IsDefined(typeof(PreserveBaseOverridesAttribute)))
+            .SelectMany(static method => Bases(method.DeclaringType!).SelectMany(static type => type.GetMethods(Declared))
+                .Where(based => based.Name == method.Name && based.GetParameters().Length == method.GetParameters().Length).Select(based => (Base: Definition(based), Method: (MethodBase)method)))
+            .ToLookup(static pair => pair.Base, static pair => pair.Method);
+        ILookup<MethodBase, MethodBase> implementations = types.Where(static type => type is { IsInterface: false, ContainsGenericParameters: false })
+            .SelectMany(static type => type.GetInterfaces().Where(static contract => s_assemblies.Contains(contract.Assembly)).Select(contract => type.GetInterfaceMap(contract)))
+            .SelectMany(static map => map.InterfaceMethods.Zip(map.TargetMethods, static (contract, target) => (Contract: Definition(contract), Target: Definition(target))))
+            .ToLookup(static pair => pair.Contract, static pair => pair.Target);
+        ILookup<Type, MethodBase> delegates = methods.SelectMany(static method => ReadDelegates(method)).ToLookup(static made => made.Type, static made => made.Method);
 
         var calls = new Dictionary<MethodBase, HashSet<MethodBase>>();
         foreach (MethodBase method in methods)
@@ -162,6 +199,13 @@ public class LibraryRecursionTests
                 }
 
                 callees.Add(callee);
+                callees.UnionWith(special[callee]);
+                callees.UnionWith(implementations[callee]);
+                if (widensDelegates && callee is { Name: "Invoke", DeclaringType: { } type } && type.IsSubclassOf(typeof(Delegate)))
+                {
+                    callees.UnionWith(delegates[type]);
+                }
+
                 if (callee.DeclaringType is { IsInterface: true } contract)
                 {
                     // To go through a sequence is no call of all sequences there are: whoever made it has called it already.
@@ -188,6 +232,29 @@ public class LibraryRecursionTests
         }
 
         return calls;
+    }
+
+    private static IEnumerable<Type> Bases(Type type)
+    {
+        for (Type? based = type.BaseType; based is not null; based = based.BaseType)
+        {
+            yield return based;
+        }
+    }
+
+    /// <summary>The delegates that a body makes: the method whose address it takes, and the type of the object made of that.</summary>
+    private static IEnumerable<(Type Type, MethodBase Method)> ReadDelegates(MethodBase method)
+    {
+        MethodBase? target = null;
+        foreach ((MemberInfo member, _) in ReadBody(method))
+        {
+            if (member is ConstructorInfo { DeclaringType: { } type } && type.IsSubclassOf(typeof(Delegate)) && target is not null)
+            {
+                yield return (type.IsGenericType ? type.GetGenericTypeDefinition() : type, Definition(target));
+            }
+
+            target = member as MethodBase;
+        }
     }
 
     /// <summary>The method that a call reaches on a value type or a sealed type of the library.</summary>

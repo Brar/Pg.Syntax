@@ -479,10 +479,10 @@ internal sealed partial class Parser
         _cancellationToken.ThrowIfCancellationRequested();
         _triedLines += end - place;
         LexedText part = LexedText.Lex(_lexed.Text[place..end], _tree.Options.BackslashQuote);
-        var options = new ParseOptions { Recovery = ErrorRecovery.StopAtFirstError, BackslashQuote = _tree.Options.BackslashQuote };
-        Parser parser = Run(part, _mode, options, null, out _, new Comparison(null, 0));
+        ParseOptions options = _tree.Options with { Recovery = ErrorRecovery.StopAtFirstError };
+        Parser parser = Run(part, _mode, options, null, out _, new Comparison(null, 0), _cancellationToken);
         int semicolon = Array.FindIndex(part.Tokens, static token => token.Kind == SyntaxKind.SemicolonToken);
-        return semicolon > 0 && parser._pos > semicolon;
+        return semicolon > 0 && (parser._pos > semicolon || parser._tooDeep is not null);
     }
 
     /// <summary>Whether a semicolon is the last token of the text, or another statement begins behind it, at the very beginning of a line.</summary>
@@ -532,7 +532,7 @@ internal sealed partial class Parser
         QuoteRepair[]? repairs = ended is { } literal ? [new QuoteRepair(literal.Start - start, literal.Place - start, literal.Kind)] : null;
         LexedText part = LexedText.Lex(_lexed.Text[start..end], _tree.Options.BackslashQuote, repairs);
         ParseOptions options = _tree.Options with { MaxDiagnostics = Math.Min(limit / PerError, MostErrors) + 1, Recovery = ErrorRecovery.Full };
-        Parser parser = Run(part, _mode, options, null, out _, new Comparison(repairs, ComparedAttemptsLeft));
+        Parser parser = Run(part, _mode, options, null, out _, new Comparison(repairs, ComparedAttemptsLeft), _cancellationToken);
         _comparedAttempts += parser._allAttemptsRead;
         int problems = (parser._errors?.Count ?? 0) + parser._hiddenErrors + (parser._tooDeep?.Count ?? 0) + (ended is null ? 0 : 1);
         foreach (LexDiagnostic diagnostic in part.Diagnostics)
@@ -657,11 +657,14 @@ internal sealed partial class Parser
         _repairsInLine = null;
         _lastContinued = (-1, false);
         _undecided?.RemoveAll(undecided => undecided.Position >= _tokens[first].Start);
-        _tooDeep?.RemoveAll(position => position >= _tokens[first].Start);
+        _tooDeep?.RemoveAll(deep => deep.Position >= _tokens[first].Start);
         _stopReason = ParseErrorCode.None;
         _statementEnd = _end;
         Resume();
     }
+
+    /// <summary>Whether a statement before PostgreSQL's error is too deep, so that nobody knows whether PostgreSQL gets there.</summary>
+    private bool _isDeepBeforePostgresError;
 
     /// <summary>
     /// Renders PostgreSQL's notices and its error while the text is still read as PostgreSQL reads it.
@@ -670,9 +673,11 @@ internal sealed partial class Parser
     {
         if (_postgresDiagnostics is null)
         {
-            ParseOutcome outcome = Outcome();
-            Debug.Assert(outcome.FirstError is not null, "The quote that is left over is an error.");
-            _postgresDiagnostics = [.. (outcome.Notices ?? []).Append(outcome.FirstError!.Value).Select(diagnostic => (diagnostic, SpanOf(diagnostic)))];
+            ParseOutcome certain = Outcome();
+            RenderedDiagnostic? error = FindFirstError(out _).FirstError;
+            Debug.Assert(error is not null, "The quote that is left over is an error.");
+            _isDeepBeforePostgresError = certain.FirstError is null;
+            _postgresDiagnostics = [.. (certain.Notices ?? []).Append(error!.Value).Select(diagnostic => (diagnostic, SpanOf(diagnostic)))];
         }
     }
 

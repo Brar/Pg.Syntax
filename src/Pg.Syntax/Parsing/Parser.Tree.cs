@@ -282,19 +282,29 @@ internal sealed partial class Parser
     /// What PostgreSQL reports, in its order: the notices and warnings and then the error at which it stops. Then the
     /// errors that the parser found by going on, and behind them the warnings of this library.
     /// </summary>
+    /// <remarks>
+    /// If a statement is too deep for the parser, and PostgreSQL has not stopped before, that takes the place of PostgreSQL's
+    /// error: nobody knows whether PostgreSQL gets behind that statement.
+    /// </remarks>
     private ImmutableArray<Diagnostic> CreateDiagnostics()
     {
         ImmutableArray<Diagnostic>.Builder diagnostics;
+        int nextDeep = 0;
         if (_postgresDiagnostics is not null)
         {
             diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
             AddPostgresDiagnostics(diagnostics);
-            AddLaterErrors(diagnostics);
+            if (_isDeepBeforePostgresError && _tooDeep is { Count: > 0 })
+            {
+                diagnostics.Insert(diagnostics.Count - 1, CreateOwn(DiagnosticCatalog.StatementTooDeep, _tooDeep[nextDeep++].Position));
+            }
+
+            AddLaterErrors(diagnostics, isFirstThere: false, nextDeep);
         }
         else
         {
             ParseOutcome outcome = Outcome();
-            if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && _tooDeep is null && outcome.Notices is null or []
+            if (outcome.FirstError is null && outcome.Unsupported is null && _undecided is null && outcome.Notices is null or []
                 && _lexed.Diagnostics.Length == 0)
             {
                 return [];
@@ -310,16 +320,20 @@ internal sealed partial class Parser
             if (outcome.FirstError is RenderedDiagnostic error)
             {
                 diagnostics.Add(CreateDiagnostic(error));
-                if (_full)
-                {
-                    AddLaterErrors(diagnostics);
-                }
             }
-
-            if (outcome.Unsupported is not null && _tooDeep is null)
+            else if (_tooDeep is { Count: > 0 })
+            {
+                diagnostics.Add(CreateOwn(DiagnosticCatalog.StatementTooDeep, _tooDeep[nextDeep++].Position));
+            }
+            else if (outcome.Unsupported is not null)
             {
                 // The one question the parser cannot answer yet (CompareTypes). It stops there and says so.
                 diagnostics.Add(CreateOwn(DiagnosticCatalog.NotImplemented, _tokens[_visibleEnd].Start, outcome.Unsupported));
+            }
+
+            if (_full && (outcome.FirstError is not null || nextDeep > 0))
+            {
+                AddLaterErrors(diagnostics, isFirstThere: outcome.FirstError is not null, nextDeep);
             }
         }
 
@@ -328,11 +342,6 @@ internal sealed partial class Parser
         foreach ((string what, int position) in _undecided ?? [])
         {
             diagnostics.Add(CreateOwn(DiagnosticCatalog.NotDecided, position, what));
-        }
-
-        foreach (int position in _tooDeep ?? [])
-        {
-            diagnostics.Add(CreateOwn(DiagnosticCatalog.StatementTooDeep, position));
         }
 
         foreach (LexDiagnostic diagnostic in _lexed.Diagnostics)
@@ -349,14 +358,15 @@ internal sealed partial class Parser
     /// <summary>
     /// The errors behind the first one, by the token at which they were raised; the lexer's come before the parser's at
     /// the same token (syntax-tree.md §4.2). <see cref="_errors"/> is in the order of detection, and taking it in that order
-    /// has the effect of the clamped keys of §4.2.
+    /// has the effect of the clamped keys of §4.2. The statements that are too deep have their places among them.
     /// </summary>
-    private void AddLaterErrors(ImmutableArray<Diagnostic>.Builder diagnostics)
+    /// <param name="isFirstThere">Whether the first error of the lexer or the parser is in the list already.</param>
+    /// <param name="nextDeep">The first of the statements that are too deep that is not in the list.</param>
+    private void AddLaterErrors(ImmutableArray<Diagnostic>.Builder diagnostics, bool isFirstThere, int nextDeep)
     {
         LexDiagnostic[] lexical = _lexed.Diagnostics;
         int nextParser = 0;
         int parser = _errors?.Count ?? 0;
-        bool isFirst = _postgresDiagnostics is null;        // the first error is there already
         for (int i = 0; ; i++)
         {
             while (i < lexical.Length && !lexical[i].IsError)
@@ -367,10 +377,15 @@ internal sealed partial class Parser
             int raise = i < lexical.Length ? lexical[i].RaiseIndex : int.MaxValue;
             for (; nextParser < parser && _errors![nextParser].RaiseIndex < raise; nextParser++)
             {
-                if (!Add(ParseMessages.Render, _errors[nextParser]))
+                if (!AddDeepBefore(_errors[nextParser].RaiseIndex) || !Add(ParseMessages.Render, _errors[nextParser]))
                 {
                     return;
                 }
+            }
+
+            if (!AddDeepBefore(raise))
+            {
+                return;
             }
 
             if (i >= lexical.Length)
@@ -389,11 +404,37 @@ internal sealed partial class Parser
             }
         }
 
+        bool AddDeepBefore(int raiseIndex)
+        {
+            for (; nextDeep < (_tooDeep?.Count ?? 0) && _tooDeep![nextDeep].RaiseIndex < raiseIndex; nextDeep++)
+            {
+                if (IsFull())
+                {
+                    return false;
+                }
+
+                diagnostics.Add(CreateOwn(DiagnosticCatalog.StatementTooDeep, _tooDeep[nextDeep].Position));
+            }
+
+            return true;
+        }
+
+        bool IsFull()
+        {
+            if (diagnostics.Count < _maxErrors)
+            {
+                return false;
+            }
+
+            AddTooMany();
+            return true;
+        }
+
         bool Add<T>(Func<LexedText, T, RenderedDiagnostic> render, T diagnostic)
         {
-            if (isFirst)
+            if (isFirstThere)
             {
-                isFirst = false;
+                isFirstThere = false;
                 return true;
             }
 
@@ -404,9 +445,8 @@ internal sealed partial class Parser
                 return true;
             }
 
-            if (diagnostics.Count >= _maxErrors)
+            if (IsFull())
             {
-                AddTooMany();
                 return false;
             }
 

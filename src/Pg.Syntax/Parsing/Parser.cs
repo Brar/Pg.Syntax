@@ -92,7 +92,7 @@ internal sealed partial class Parser
     private List<ParseDiagnostic>? _warnings;
     private string? _unsupported;
     private int _unsupportedIndex;
-    private List<int>? _tooDeep;                // where statements are nested too deeply for the last run
+    private List<(int Position, int RaiseIndex)>? _tooDeep;     // where statements are nested too deeply for the last run
 
     private Parser(
         LexedText lexed, SqlParseMode mode, ParseOptions options, bool isLastRun = true, List<LrStep>? trace = null, Comparison? comparison = null,
@@ -169,24 +169,36 @@ internal sealed partial class Parser
 
     private ParseOutcome Outcome()
     {
-        LexDiagnostic? lexError = _lexed.FirstError;
+        // Behind something that the parser could not decide, nobody knows what PostgreSQL says. An error before it is certain.
+        int unknown = _unsupported is not null ? _unsupportedIndex : _tooDeep is [(_, int deep), ..] ? deep : int.MaxValue;
+        ParseOutcome outcome = FindFirstError(out int raiseIndex);
+        return raiseIndex <= unknown ? outcome : new ParseOutcome(null, _unsupported ?? TooDeep, Notices(unknown, 0));
+    }
 
+    private const string TooDeep = "a nesting this deep";
+
+    /// <summary>What PostgreSQL says if it accepts what the parser could not decide.</summary>
+    /// <param name="raiseIndex">Where it stops; −1 if it accepts the text.</param>
+    private ParseOutcome FindFirstError(out int raiseIndex)
+    {
         // The lexer's error wins unless the parser raised first: the stage of the lexer and the filter sorts before
         // the parser's at the same token.
-        if (_unsupported is not null && !(lexError is LexDiagnostic early && early.RaiseIndex <= _unsupportedIndex))
-        {
-            return new ParseOutcome(null, _unsupported);
-        }
-
+        LexDiagnostic? lexError = _lexed.FirstError;
         if (_errors is [ParseDiagnostic error, ..] && !(lexError is LexDiagnostic earlier && earlier.RaiseIndex <= error.RaiseIndex))
         {
             // Everything the lexer said about the tokens PostgreSQL had read by then came before.
+            raiseIndex = error.RaiseIndex;
             return new ParseOutcome(ParseMessages.Render(_lexed, error), null, Notices(error.RaiseIndex, 0));
         }
 
-        return lexError is LexDiagnostic lexical
-            ? new ParseOutcome(LexMessages.Render(_lexed, lexical), null, Notices(lexical.RaiseIndex - 1, Array.IndexOf(_lexed.Diagnostics, lexical)))
-            : new ParseOutcome(null, null, Notices(int.MaxValue, 0));
+        if (lexError is LexDiagnostic lexical)
+        {
+            raiseIndex = lexical.RaiseIndex;
+            return new ParseOutcome(LexMessages.Render(_lexed, lexical), null, Notices(lexical.RaiseIndex - 1, Array.IndexOf(_lexed.Diagnostics, lexical)));
+        }
+
+        raiseIndex = _unsupported is null && _tooDeep is not { Count: > 0 } ? -1 : int.MaxValue;
+        return new ParseOutcome(null, null, Notices(int.MaxValue, 0));
     }
 
     /// <summary>
@@ -603,10 +615,10 @@ internal sealed partial class Parser
         }
         else
         {
-            (_tooDeep ??= []).Add(_tokens[_pos].Start);
+            (_tooDeep ??= []).Add((_tokens[_pos].Start, Horizon(_pos)));
             if (!_full)
             {
-                _unsupported = "a nesting this deep";
+                _unsupported = TooDeep;
                 _unsupportedIndex = Horizon(_pos);
             }
         }

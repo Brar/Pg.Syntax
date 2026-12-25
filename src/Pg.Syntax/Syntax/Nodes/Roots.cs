@@ -38,9 +38,10 @@ public sealed partial class RawStatementSyntax : SyntaxNode
     /// </summary>
     /// <remarks>
     /// This is about the <see cref="SyntaxNode.Span"/> of the statement: what was skipped before it can belong to the statement
-    /// before. To know whether PostgreSQL takes the whole text, ask <see cref="SyntaxTree.HasErrors"/>. Two errors belong to no
-    /// statement: a comment behind the last semicolon that does not end, and with
-    /// <see cref="ErrorRecovery.StopAtFirstError"/> a token that begins no statement, because the tree ends before it.
+    /// before. To know whether anything is wrong with the whole text, ask <see cref="SyntaxTree.HasErrors"/>. Some errors belong to
+    /// no statement: a comment behind the last semicolon that does not end; with <see cref="ErrorRecovery.StopAtFirstError"/> a token
+    /// that begins no statement, because the tree ends before it; and what leaves a tree without statements, an internal error or no
+    /// stack at all.
     /// </remarks>
     public bool HasErrors => HasErrorFlag;
 }

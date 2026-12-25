@@ -148,7 +148,7 @@ internal struct TokenData            // one per core_yylex token (lexer.md §9.1
 
 | `Kind` | `Aux` |
 |---|---|
-| `(` `)` `[` `]` | raw index of the matching bracket, −1 if unmatched. The filter pass computes it with a stack and records the deepest nesting of brackets for the large-stack preselection (lexer.md §9.9). The preselection itself and the depth of prefix operators are not built yet (§5.1). |
+| `(` `)` `[` `]` | raw index of the matching bracket, −1 if unmatched. The filter pass computes it with a stack and records the deepest nesting of brackets for the large-stack preselection (lexer.md §9.9). It does not count prefix operators (§5.1). |
 | `IntegerLiteralToken` (ICONST) | int32 value (`process_integer_literal` guarantees it fits) |
 | `ParameterToken` (`$n`) | n |
 | a U& token with a UESCAPE clause | the escape character |
@@ -488,7 +488,7 @@ The scope is the user's decision (U, §1). The rules below keep a v2 editable tr
    Some places need quotes for words that their category accepts, because the words mean something else beside certain neighbours (`NameSlots.DependsOnNeighbours`): `rows` as the window that a window specification starts from, `operator` as the name of a function called at the beginning of an expression, `nulls first`, `GROUP BY cube(a)`, `t.not LIKE 'x'`, `a IS JSON value`. `SyntaxFacts.NeedsQuotes` says yes for eleven of them everywhere, and for about twenty more in one or two kinds of place, because quotes that are not needed do no harm. A test tries every keyword in 183 places, and random keywords in the queries of the corpus: where no quotes are asked, the text means the same as with them. (The first version knew only the eleven; a review found the others. Where a statement has no nodes yet, its names have no category, so more can come with M4 to M8: `GRANT a TO b WITH time TRUE`.)
 
 3. **Text layer** (P). Only CRLF (one break), CR and LF are line terminators: PostgreSQL's and LSP's set, not Roslyn's (U+2028, U+2029 and U+0085 are not breaks). UTF-16 is the native position encoding; `LinePosition` columns count UTF-16 units, UTF-8 bytes or characters (LSP's `positionEncoding`, `PositionEncoding`). A column inside of a character gives its start, and one behind the end of the line the line's end, as LSP says. A column costs at most two blocks of 4,096 units, however long the line is. PostgreSQL cursor positions are 1-based code points within the parsed text (§1.10).
-4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. A test shall enforce this in parser and check code (plan). It is not built yet; today the parser never walks the tree, and `ParserRecursionTests` finds cycles of parser procedures without a stack guard (§5.1). Public recursive walkers guard their depth and continue on a large stack (§5.4).
+4. **No library algorithm recurses over the tree** (P/R). Covered: `ToFullString`/`WriteTo`, `IsEquivalentTo`, navigation, `Descendant*`, `PgLocation` (the iterative `exprLocation` port) and the validator. They use loops or explicit stacks, because left-associative chains can be 1M levels deep. `LibraryRecursionTests` holds this for the whole library (§5.1). Public recursive walkers (`SqlSyntaxWalker`) guard their depth and continue on a large stack (§5.4).
 5. **`IsEquivalentTo(other, EquivalenceMode.Exact | Semantic)`** (P/R). Both modes compare structure: node kinds, slot shapes, missing and skipped tokens; parentheses are structure in both modes.
    - `Exact`: every token and trivia item has the same kind and text.
    - `Semantic`: whitespace and comments are ignored. Keywords compare by kind, so keyword case is ignored; identifiers compare by `ValueText` (`"foo"` ≡ `foo`, `"Foo"` ≢ `foo`); ICONST compares by value (`1_000` ≡ `0x3E8`); strings compare by decoded value (`'a'` ≡ `$$a$$` ≡ `E'a'` ≡ `U&'\0061'`); FCONST and operators compare by text, because PostgreSQL keeps FCONST text (`1.50` ≢ `1.5`).
@@ -822,7 +822,7 @@ if (_tokens[number].Aux < 1) Check(ParseErrorCode.FloatPrecisionTooSmall, Trigge
 - `exprLocation(x)` is a port of nodeFuncs.c on our CST: an exhaustive switch over the closed categories. Examples: the leftmost of operator and left operand for A_Expr; a List uses its first located member; SortBy uses its expression.
   - **It is a loop, not a recursion** (R): it walks down the left-operand and first-located-member spine iteratively. Bison reduces left-associative chains eagerly, so the LR depth stays small while the CST's left spine can be O(n) deep; neither the large-stack preselection nor `EnterRecursion` would catch a recursive walk (TV-063).
   - PG's own `exprLocation` recurses without `check_stack_depth`, so it crashes for far deeper chains. Such inputs are out of domain (§1.10), and our answer is the iterative result.
-  - No parser or check code recurses over `SyntaxNode` (plan: "No library algorithm recurses over the tree"). The test that shall enforce this is not built yet (§1.11).
+  - No parser or check code recurses over `SyntaxNode` (plan: "No library algorithm recurses over the tree"). `LibraryRecursionTests` holds this (§5.1).
 - `parser_yyerror(msg)` reports `"%s at or near \"%s\""` with the token at the trigger.
 
 **Trigger** (R; plan: "Trigger policy"):
@@ -1106,12 +1106,14 @@ private bool EnterRecursion()
 - `EnterRecursion` returns false, and every token is the end of the input from then on. The caller returns a missing node, so the parse unwinds without exceptions.
 - The driver (`Run`) discards the result and **runs the parse once more on a thread with a large stack** (`LargeStack.TryRunParse`). It starts from the tokens as the lexer made them: the marks of the first run are cleared, and a new parser with a new tree has no missing tokens and no diagnostics.
 - That is the last run. Where its stack is not enough either, or where no thread can be started and the parse runs on the caller's stack, **the statement ends there with `StatementTooDeep`**. It is treated like one that exhausts bison's stack: its rest is skipped, and the next statement is parsed.
-- `StatementTooDeep` is an error of this library (`IsPostgresCompatible` is false), so `HasErrors` is true: the tree is not complete, though PostgreSQL may accept the text. If PostgreSQL's own error is in the text, that is the `FirstError`.
+- `StatementTooDeep` is an error of this library (`IsPostgresCompatible` is false), so `HasErrors` is true: the tree is not complete, though PostgreSQL may accept the text.
+- **Behind that place nobody knows what PostgreSQL says.** So `StatementTooDeep` is the `FirstError` then, and notices behind it are not listed. Only an error that PostgreSQL finds before it comes first. (The first version put PostgreSQL's error from a later statement in front, although PostgreSQL might never get there.)
+- An attempt at a correction (§4.4) that ends for want of stack has found no mistake. If it got behind the error it was made for, it counts as fitting. The same holds for bison's limit. In 20,000 random faulty texts with little stack about ten have a syntax error that the parse with enough stack does not have; none has a false first error.
 - If the caller has no stack left to begin with, and there is no thread, the whole text is skipped.
 
 **The size** (`ParseOptions.LargeStackSize`): 256 MB, and 64 MB in a process of 32 bits. 0 or less means that no thread is ever started, and less than 1 MB counts as 1 MB. (Linux takes a size of 16 KB literally. .NET cannot even run the method there that would find out that it is too small, and the process ended. CI found that on the first day.) It is address space; memory is only used for what the parse needs.
-- **The bound is measured and tested**: `StackSafetyTests` parses the 1,189 sentences of the depth suite, each recursive rule of gram.y nested as deeply as bison's limit allows, and one level deeper, on a quarter of the large stack. The most is needed by `JSON_ARRAY(JSON_ARRAY(…` with 5,000 levels: 19 MB in a release build (also in code that .NET has not optimized yet), 33 MB in a debug build. A guarded level takes up to 5 KB, in a debug build up to 9 KB. (The first design had estimated 1 KB for each of five frames per symbol.)
-- **There are never more than 9,997 guarded levels**, because each has at least one symbol on bison's stack. So the hard cap (`_maxDepth`) is bison's limit plus 64, which no text reaches. It is for a runtime that does not know how much stack is left. In a browser it is 400.
+- **The bound is measured and tested**: `StackSafetyTests` parses the 583 sentences of the depth suite that PostgreSQL accepts, in which each recursive rule of gram.y is nested as deeply as bison's limit allows, and every fifth of the others, on a quarter of the large stack (a debug build with 32 bits on a half). The most is needed by `JSON_ARRAY(JSON_ARRAY(…` with 5,000 levels: 19 MB in a release build (also in code that .NET has not optimized yet), 33 MB in a debug build. Two constructs nested in each other need a little more, 36 MB in a debug build for `(CASE (CASE …`. A guarded level takes up to 5 KB, in a debug build up to 9 KB. (The first design had estimated 1 KB for each of five frames per symbol.)
+- **There are at most one and a half guarded levels for each symbol on bison's stack**, so never more than 15,000: in `NOT (NOT (…` three procedures ask for stack where there are two symbols. The hard cap (`_maxDepth`) is twice bison's limit, which no text reaches. It is for a runtime that does not know how much stack is left. In a browser it is 400. (The first version had bison's limit plus 64, measured with single constructs. A review found that statements PostgreSQL accepts were rejected then, from 3,354 levels of `NOT (` on. `StackSafetyTests` nests every pair of 28 constructs now.)
 - The proof covers all recursion because nothing else recurses: `PgLocation` and every walk inside the parser are loops (§3.8), and no decision looks into bracket groups (single-pass `ParseParen`, §3.4).
 
 **The stack probe**: `Run` asks `TryEnsureSufficientExecutionStack()` before the first token and goes to the large stack at once if the answer is no. The first four guarded levels are not checked: they fit in what the probe guarantees (`Little_stack_is_enough` parses nested texts on a stack that is nearly used up; the first version had 20, and 19 nested calls overflowed it).
@@ -1119,13 +1121,14 @@ private bool EnterRecursion()
 **Preselection**: a text with more than 200 nested brackets and more than 16K tokens starts on the large stack. A thread costs about 0.2 ms. A normal stack (1.5 MB) holds 350 to 3,500 levels, and 200 parentheses parse in 0.06 ms, so for a short text it is cheaper to try. Only for a long one is it a pity to do it twice. (The plan has the first condition alone, and counts prefix operators too. A run of those, like `NOT NOT NOT`, costs a second parse.)
 
 **The threads** (`LargeStack`):
-- The worker catches everything (`ExceptionDispatchInfo`), and the caller gets it: a cancellation, or what the guard of `Parse` makes a diagnostic of (§5.3).
+- The worker catches everything, and the caller gets it: a cancellation, or what `Parse` makes a diagnostic of (§5.3). It allocates nothing for that, because the exception can be that there is no memory left, and a second one would end the process.
 - If the thread cannot be started (`OutOfMemoryException`, `ThreadStartException`, `PlatformNotSupportedException`), or in a browser, that means "no large stack". With 32 bits this really happens: a stack of 1 GB cannot be reserved.
-- **A semaphore limits how many parses have a large stack at the same time**: one per processor, at most four with 32 bits. Waiting for a permit can be cancelled. A parse in a parse (the comparison of readings, §4.9) does not wait, because its thread or the one that waits for it holds a permit.
+- **A semaphore limits how many parses have a large stack at the same time**: one per processor, at most four with 32 bits. Waiting for a permit can be cancelled. A parse in a parse (the comparison of readings, §4.9) does not wait if the parse around it is on a large stack, because that one holds a permit. If it is on the caller's stack, the comparison takes a permit of its own. The semaphore is one of the system: a `SemaphoreSlim` waits for a lock of its own, and an interrupt at that moment lost permits, until every deep parse of the process waited forever.
 - **A walker takes no permit** (§5.4). Its methods are code of the user, which can wait for other threads that parse; with permits that could wait forever. So only work that never calls such code holds one, and whoever waits gets a turn.
-- An interrupt of the caller (`Thread.Interrupt`) does not end the waiting, because the worker writes to tokens that belong to the caller. It takes effect at the caller's next wait.
+- **A parse runs no code of the user on that thread**: it is started without the caller's `ExecutionContext`, because handlers of `AsyncLocal` values would run there. The thread of a walker has it.
+- An interrupt of the caller (`Thread.Interrupt`) does not end the waiting, because the worker writes to tokens that belong to the caller. It is given back after the permit, and takes effect at the caller's next wait. If it hits .NET at a lock of its own in the middle of a parse, the text is parsed once more.
 
-**Tested without a real shortage**: an internal option limits the depth in place of the stack. In every test run the whole corpus is parsed with limits from 0 to 7. All 16 guarded procedures get the answer no somewhere, and the tree is whole each time. (That found one that left a missing token behind: `IN (…)` and `= ANY (…)`. It had not mattered as long as such a tree was always thrown away.)
+**Tested without a real shortage**: an internal option limits the depth in place of the stack. In every test run the whole corpus is parsed with limits from 0 to 7. All 16 guarded procedures get the answer no somewhere. The tree is whole each time, and what is listed up to the first error is what the parse with enough stack says. (That found one that left a missing token behind: `IN (…)` and `= ANY (…)`. It had not mattered as long as such a tree was always thrown away.)
 
 **Platforms**: CI runs the tests on Windows and Linux x64, on Linux arm64, and those of the stack in a process of 32 bits on Windows. On osx-arm64 and in a browser nothing has been tried. NativeAOT is only covered by the M0 smoke test.
 
@@ -1146,6 +1149,7 @@ How this differs from Roslyn, which throws and degrades the whole file: we must 
 
 - The parser never throws on content.
 - `Parse` catches every exception except `OperationCanceledException`, including those from the large-stack worker (§5.1). Any other would be a mistake of the parser, or there is no memory left. The caller gets a tree in which the whole text is skipped, with the error `InternalError` over all of it and the exception's type and message as its detail (`Parser.MakeUnparsedTree`; if the lexer fails once more, the text is one token). It has no SQLSTATE and `IsPostgresCompatible` is false, because PostgreSQL says nothing of the kind. (The design had `XX000` and one `BadStatementSyntax`.) In the tests such an exception is not caught (`SyntaxTree.ThrowsOnInternalError`).
+- **If there is not even memory for that tree, `OutOfMemoryException` escapes.** Nothing can be built then. A review measured it in a process with a heap of 32 MB that was filled before the call.
 - **The only exception that escapes is `OperationCanceledException`**, when the caller's token is cancelled (U; plan). Cancellation is checked every 64K characters in the lexer, every 16K tokens that the parser shifts or that recovery looks at, and before each comparison of readings (§4.9) and each rendered message. A single literal or comment is not interrupted: that is about 5 ms for each megabyte of it. Between the two, the token array is copied in pieces of 4 MB, and the filter and the merging of the errors look every 64K and 16K items.
   - Measured on 2026-12-24 (release build), by recording the time of each check. In texts of 6 to 10 MB the checks are less than 1 ms apart nearly everywhere. The longest time without one is **a pause of the garbage collector**: 137 ms in the median for 8 MB of ordinary SQL, 1.5 ms for 0.1 MB, and more on a busy machine (once 1 s). No check can help there, because the whole process stands still; fewer objects would.
   - Artificial texts have a few longer steps of the parser: 84 ms at the end of a name with three million parts, 93 ms in a sum of 1.2 million terms, 50 ms before the first look at ten million signs in a row, and with a million broken `U&` literals 43 ms in the filter and 60 to 90 ms at the beginning of the parser. The other steps between the lexer and the parser took 35 to 100 ms before they had checks, and take 1 to 13 ms now.
@@ -1257,7 +1261,7 @@ The plan's Verification 6 is binding; this section details it. Built so far: `Le
   - the string of a `SourceText` that is a window.
   The structured trivia and the items of long trivia lists are in two `ConcurrentDictionary`s of the tree, which are made when they are needed first (`GetOrAdd`). `ConcurrentReaderTests` asks a fresh tree everything lazy from four threads.
 - Parser instances are never shared. `ParseOptions` is an immutable sealed record. Static tables are `readonly` and initialized at type initialization. No locks are taken on hot paths.
-- **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used. A test shall compare the trees from a direct parse and from a large-stack parse (not built yet).
+- **Determinism**: the same input and options give an identical tree and diagnostics, whichever thread and stack path is used, as long as a thread can be started or the caller's stack suffices. With `LargeStackSize = 0` the place where a statement is too deep depends on the caller's stack. `StackSafetyTests` compares the trees of a direct parse and of one on a large stack.
 
 ---
 
@@ -1317,7 +1321,7 @@ public static class SqlStates                                 // five-character 
     public const string NameTooLong = "42622";          public const string Warning = "01000";
     public const string NonstandardUseOfEscapeCharacter = "22P06";
     public const string CharacterNotInRepertoire = "22021"; public const string InvalidEscapeSequence = "22025";
-    public const string InternalError = "XX000";
+    public const string InternalError = "XX000";                      // PostgreSQL's, for a literal that is too large; not for a mistake of this library
 }
 
 // Pg.Syntax.Diagnostics.Diagnostic is the Abstractions stable-tier type, declared in pl-plugins.md §4 (with DiagnosticSeverity,
@@ -1406,7 +1410,7 @@ Paths are relative to `src/Pg.Syntax/` unless they name another project (plan: S
 | `Parsing/Parser.cs` (cursor, stack height, checks, recursion guard), `Parser.Tree.cs` (handles, lists, diagnostics), `Parser.Recovery.cs`, `Parser.<Area>.cs`, `ParserKinds.cs` | parser |
 | `Diagnostics/*.cs` | the public catalog of the diagnostics and the SQLSTATEs |
 | `Parsing/ParseDiagnostic.cs`, `Lexing/LexDiagnostic.cs`, `Lexing/LexedText.cs` | the internal diagnostics and their texts; the public `Diagnostic` type is in `src/Pg.Syntax.Abstractions/Diagnostics/` |
-| `Infrastructure/LargeStack.cs` | the large stack; the shared re-entrant executor is not built yet (§5.1) |
+| `Infrastructure/LargeStack.cs` | the threads with a large stack and their permits (§5.1) |
 | `Scripting/` | the psql-19 emulator and `SqlScript` (M9) |
 | `src/Pg.Syntax.Generators/SyntaxGenerator.cs`, `Models.cs`, `ModelBuilder.cs`, `Emit.cs` | source generator (development-only package) |
 
@@ -1583,7 +1587,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
   - Child token order increases; parents are consistent; every node has at least 1 token.
   - Diagnostics are sorted by key; FirstError equals the oracle.
   - Every Peek distance stays within its decision's declared lookahead (there is no speculation); RD depth ≤ F_max × LR depth + 64.
-  - No XX000 internal-error diagnostic appears.
+  - No `InternalError` appears.
 - **TV-056** · input `"\"SELECT \" + 9994 × '(' + \"1\" + 9994 × ')'"` · *review TR-M2*  
   expected: `[bison; confirm] FirstError = 42601 'memory exhausted at or near ")"' at the FIRST ')', cursor 10003. After it, state 3387 pushes the ε opt_indirection (stack 6 + N = 10 000) before the next ')' is read, so the trigger is LastShifted. The rest of the statement is skipped trivia of EOF. 1 diagnostic.`
 - **TV-057** · input `"\"SELECT \" + 9993 × '(' + \"1\" + 9993 × ')'"` · *review TR-M2*  
@@ -1652,7 +1656,7 @@ Inputs are JSON string literals (exact, with escapes). M0 step 6 re-records ever
 - Out-of-domain inputs (U+0000, lone surrogates, chains deep enough to crash PostgreSQL's exprLocation) cannot be oracle-tested. Our defined behaviour (the NUL tail as trivia, U+FFFD, library warnings, the iterative exprLocation answer) is a library choice that users might mistake for PostgreSQL behaviour, so its diagnostics are marked IsPostgresCompatible = false.
 - The YYMAXDEPTH and stack-growth semantics rely on bison skeleton defaults (YYINITDEPTH 200, YYMAXDEPTH 10 000). Production PostgreSQL builds made with other bison versions are assumed identical. This must be re-verified if PostgreSQL ever defines YYMAXDEPTH or changes the bison minimum.
 - PostgreSQL 19.0 was released on the tag REL_19_0, which the plan pins since 2026-12-03 (`5c839a2a08b9b87a349be97371fac6c5a2873b10`); gram.y, scan.l and parser.c did not change between the earlier pin (19beta4, `4a80214270a7`) and the release. Minor releases may still change messages or the grammar: every deliberate bump re-records the oracle expectations and updates the affected docs.
-- The Release safety net that converts unexpected exceptions into an internal-error diagnostic can hide parser bugs from users. Tests must run with ThrowOnInternalError = true, and fuzzing must treat XX000 as a failure.
+- The Release safety net that converts unexpected exceptions into an internal-error diagnostic can hide parser bugs from users. So in the tests such an exception is not caught (`ThrowsOnInternalError`).
 
 ## Review items
 
@@ -2303,10 +2307,8 @@ grammar of M2 and M3 and for the PL/pgSQL modes. What the trees look like is wri
 
 #### API not built yet
 
-What §1.4 to §1.8, §2.3 and §8 declare and the code does not have:
-
-
-Everything else was built on 2026-12-24, in four parts. What was left out on purpose is in §8 and §1.4.
+Nothing: what §1.4 to §1.8, §2.3 and §8 declare was built on 2026-12-24, in four parts, and `LargeStackSize` with the stack safety. What was left out
+on purpose is in §8 and §1.4.
 
 The code has a few members that the design does not name: `RawKind` on nodes, `ToLanguageSyntaxToken` on tokens,
 `SeparatorCount` on separated lists, and `FullSpan` and `Any` on trivia lists.

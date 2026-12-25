@@ -57,16 +57,19 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <summary>
     /// What PostgreSQL reports for the text, in its order: notices and warnings, and the error at which it stops. With
     /// <see cref="ErrorRecovery.Full"/> the errors that the parser found by going on come next. They are in PostgreSQL's
-    /// words too, but PostgreSQL itself does not get that far. The warnings of this library come last;
-    /// <see cref="Diagnostic.IsPostgresCompatible"/> is false for them alone.
+    /// words too, but PostgreSQL itself does not get that far. The warnings of this library come last.
     /// </summary>
+    /// <remarks>
+    /// <see cref="Diagnostic.IsPostgresCompatible"/> is false for what only this library says: its warnings, and two errors that
+    /// have their place among the others, <c>StatementTooDeep</c> and <c>InternalError</c> (<see cref="FirstError"/>).
+    /// </remarks>
     public override ImmutableArray<Diagnostic> Diagnostics => _diagnostics;
 
     /// <summary>
-    /// The error PostgreSQL reports; null if it accepts the text. If there is none, but this library could not parse all of the
-    /// text, that is said here: <c>StatementTooDeep</c>, if a statement is nested too deeply for the stack that there is
-    /// (<see cref="ParseOptions.LargeStackSize"/>), and <c>InternalError</c> after a mistake of the library or without memory.
-    /// <see cref="Diagnostic.IsPostgresCompatible"/> is false for these two.
+    /// The error PostgreSQL reports; null if it accepts the text. If this library could not parse all of the text, nobody knows
+    /// what PostgreSQL says behind that place, and then that is the first error: <c>StatementTooDeep</c>, if a statement is nested
+    /// too deeply for the stack that there is (<see cref="ParseOptions.LargeStackSize"/>), or <c>InternalError</c> after a mistake of
+    /// the library or without memory. <see cref="Diagnostic.IsPostgresCompatible"/> is false for these two.
     /// </summary>
     public Diagnostic? FirstError { get; private set; }
 
@@ -121,20 +124,44 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         ArgumentOutOfRangeException.ThrowIfGreaterThan((byte)mode, (byte)SqlParseMode.PlpgsqlAssignment3, nameof(mode));
         options ??= ParseOptions.Default;
         _ = text.AsSpan(span);      // throws if the text does not have it
+        bool isInterrupted = false;
         try
         {
-            return Parser.ParseTree(LexedText.Lex(text, span, options.BackslashQuote, cancellationToken: cancellationToken), mode, options, cancellationToken);
+            while (true)
+            {
+                try
+                {
+                    return Parser.ParseTree(LexedText.Lex(text, span, options.BackslashQuote, cancellationToken: cancellationToken), mode, options, cancellationToken);
+                }
+                catch (ThreadInterruptedException)
+                {
+                    // Somebody interrupted this thread, and .NET happened to wait for a lock of its own. That says nothing about the text.
+                    isInterrupted = true;
+                }
+            }
         }
-        catch (Exception e) when (e is not OperationCanceledException && !ThrowsOnInternalError)
+        catch (Exception e) when (e is not OperationCanceledException && (!ThrowsOnInternalError || s_catchesInternalErrors))
         {
-            // Whatever the text is, no other exception escapes (syntax-tree.md §5.3): this is a mistake of the library, or there is
-            // no memory left. The caller gets a tree with the whole text and an error that says so.
+            // Whatever the text is, no other exception escapes (syntax-tree.md §5.3): this is a mistake of the library, or there is no
+            // memory left. The caller gets a tree with the whole text and an error that says so. Only if there is no memory for that
+            // either, there is nothing to return.
             return Parser.MakeUnparsedTree(LexedText.LexOrTakeWhole(text, span, options.BackslashQuote, cancellationToken), mode, options, e);
+        }
+        finally
+        {
+            if (isInterrupted)
+            {
+                Thread.CurrentThread.Interrupt();       // it takes effect when the caller waits for something
+            }
         }
     }
 
     /// <summary>For the tests: there a mistake of the parser is an exception, not a diagnostic.</summary>
     internal static bool ThrowsOnInternalError { get; set; }
+
+    /// <summary>For the tests of that: on this thread it is a diagnostic all the same.</summary>
+    [ThreadStatic]
+    internal static bool s_catchesInternalErrors;
 
     /// <summary>
     /// The token whose full span contains the position; the end-of-file token at the end of <see cref="Span"/>. A position in

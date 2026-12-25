@@ -1074,7 +1074,7 @@ foreach (var site in model.Sites)
   - A timeout (cooperative, through a linked token) yields a Provider diagnostic, which is not cached.
   - Completed slots are read lock-free.
 - **No re-entrancy.** `EmbeddedParseContext` exposes no model, so a provider cannot call back into the cache and deadlock. Nested models are separate objects.
-- **Large stacks.** The host and the core parser share one large-stack executor (the core's fallback for C# stack safety: 256 MB on 64-bit, 64 MB on 32-bit), and it is re-entrant:
+- **Large stacks.** (The core has `LargeStack` since 2026-12-24, syntax-tree.md §5.1: a parse takes a permit, code of the user such as a walker's or a provider's does not. This design has to follow that when it is built.) The host and the core parser share one large-stack executor (the core's fallback for C# stack safety: 256 MB on 64-bit, 64 MB on 32-bit), and it is re-entrant:
   - a call already on a large-stack thread runs inline, so a provider's `Services.ParseSql` never queues for a second slot;
   - no thread waits for a slot while holding one.
   

@@ -430,10 +430,15 @@ internal sealed partial class Parser
     /// <param name="Error">The token at which it found the next error, or behind the last one it has seen.</param>
     /// <param name="Fits">Whether it found none, up to the end of the statement or of what it could see.</param>
     /// <param name="FailedChecks">How many errors of actions there were on the way.</param>
-    private readonly record struct Attempt(int Error, bool Fits, int FailedChecks);
+    /// <param name="IsTooDeep">Whether it ended for want of stack, bison's or the thread's. Then there is no mistake where it ended.</param>
+    private readonly record struct Attempt(int Error, bool Fits, int FailedChecks, bool IsTooDeep = false);
 
     /// <summary>Parses the statement from <paramref name="start"/> on as PostgreSQL would, with the corrections made so far.</summary>
-    private Attempt Try(StatementMark mark, int start, int end)
+    /// <param name="error">
+    /// The error that a correction is tried for. An attempt that gets behind it and then finds the statement too deep has seen
+    /// nothing against the correction.
+    /// </param>
+    private Attempt Try(StatementMark mark, int start, int end, int error = int.MaxValue)
     {
         TakeBackEdits(mark);
         ApplyEdits(start, end);
@@ -461,9 +466,11 @@ internal sealed partial class Parser
         }
 
         // Where the text is cut off, an open parenthesis or a comma is no error.
-        bool fits = _stopped ? end < _end && end != _statementEnd && _pos >= end && _stopReason == ParseErrorCode.SyntaxError
+        bool isTooDeep = _stopped && _stopReason == ParseErrorCode.MemoryExhausted;
+        bool fits = isTooDeep ? _pos > error
+            : _stopped ? end < _end && end != _statementEnd && _pos >= end && _stopReason == ParseErrorCode.SyntaxError
             : _cur == SyntaxKind.EndOfFileToken || (isStatement && _cur == SyntaxKind.SemicolonToken);
-        return new Attempt(_pos, fits, _failedChecks);
+        return new Attempt(_pos, fits, _failedChecks, isTooDeep);
     }
 
     /// <summary>
@@ -562,6 +569,11 @@ internal sealed partial class Parser
             if (next.Fits || _stackLow)
             {
                 return int.MaxValue;
+            }
+
+            if (next.IsTooDeep)
+            {
+                return next.Error;      // the last parse ends there too, and says why
             }
 
             floor = FloorBehind(best);
@@ -709,14 +721,14 @@ internal sealed partial class Parser
         if (edit.Kind == EditKind.End)
         {
             int next = edit.At;
-            attempt = Try(mark, next, Math.Min(_end, next + AttemptWindow));
+            attempt = Try(mark, next, Math.Min(_end, next + AttemptWindow), next);
             return attempt.Fits || (attempt.Error > next && IsStrongStart(attempt.Error)) ? FitsScore
                 : attempt.Error - next >= 2 * LeastProgress ? 10 * Math.Min(attempt.Error - next, MostProgress)
                 : 0;
         }
 
         _edits.Add(edit);
-        attempt = Try(mark, mark.Token, Math.Min(_statementEnd, error + AttemptWindow));
+        attempt = Try(mark, mark.Token, Math.Min(_statementEnd, error + AttemptWindow), error);
         TakeBackEdits(mark);
         _edits.RemoveAt(_edits.Count - 1);
         int progress = attempt.Error - error - edit.Skip;

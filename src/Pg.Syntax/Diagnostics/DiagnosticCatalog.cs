@@ -12,7 +12,7 @@ public static class DiagnosticCatalog
 {
     private static readonly FrozenDictionary<string, DiagnosticDescriptor> s_byId;
 
-    // Warnings of this library that belong to no code of the lexer or the parser.
+    // Messages of this library that belong to no code of the lexer or the parser: warnings, and two errors.
 
     internal static readonly DiagnosticDescriptor MissingClosingQuote = DiagnosticDescriptor.OfLibrary(
         "MissingClosingQuote", "the closing quote is probably missing: what begins here is read {0}");
@@ -52,7 +52,7 @@ public static class DiagnosticCatalog
         s_byId = All.ToFrozenDictionary(static descriptor => descriptor.Id, StringComparer.Ordinal);
     }
 
-    /// <summary>All of them: those of the lexer, those of the grammar, and the warnings of this library.</summary>
+    /// <summary>All of them: those of the lexer, those of the grammar, and those of this library.</summary>
     public static ImmutableArray<DiagnosticDescriptor> All { get; }
 
     /// <summary>The one with an id; null if there is none.</summary>

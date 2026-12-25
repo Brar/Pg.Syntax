@@ -40,7 +40,7 @@ public enum ErrorRecovery : byte
 {
     /// <summary>
     /// It goes on: with the rest of the statement as well as it can, and with the next statement as if nothing had
-    /// happened. The first error is PostgreSQL's all the same.
+    /// happened. The first error is PostgreSQL's all the same (<see cref="SyntaxTree.FirstError"/>).
     /// </summary>
     Full,
 
@@ -80,7 +80,7 @@ public sealed record ParseOptions
     /// <remarks>
     /// The default, 256 MB and 64 MB in a process of 32 bits, holds every statement that PostgreSQL's own limit allows. It is
     /// address space, not memory. If the stack does not suffice, or if there are no threads, as in a browser, the statement ends
-    /// where it is too deep, with the error <c>StatementTooDeep</c>, and the parse goes on behind it.
+    /// where it is too deep, with the error <c>StatementTooDeep</c>. With <see cref="ErrorRecovery.Full"/> the parse goes on behind it.
     /// </remarks>
     public int LargeStackSize { get; init; } = Infrastructure.LargeStack.DefaultBytes;
 

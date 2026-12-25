@@ -94,11 +94,13 @@ internal sealed class LexedText
         Lex(text, span, default(SqlKeywords), backslashQuote, true, Lexer<SqlKeywords>.LiteralByteLimit, repairs, cancellationToken);
 
     /// <summary>The same after the parser or the lexer has failed. If the lexer fails again, the whole text is one token.</summary>
-    public static LexedText LexOrTakeWhole(SourceText text, TextSpan span, BackslashQuoteMode backslashQuote, CancellationToken cancellationToken)
+    /// <param name="lex">For the tests: a lexer that fails.</param>
+    public static LexedText LexOrTakeWhole(
+        SourceText text, TextSpan span, BackslashQuoteMode backslashQuote, CancellationToken cancellationToken, Func<LexedText>? lex = null)
     {
         try
         {
-            return Lex(text, span, backslashQuote, cancellationToken: cancellationToken);
+            return lex is null ? Lex(text, span, backslashQuote, cancellationToken: cancellationToken) : lex();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
