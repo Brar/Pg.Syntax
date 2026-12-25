@@ -93,7 +93,11 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       behind**: `StackSafetyTests.A_statement_can_be_too_deep_in_every_procedure` forces them all with `ParseOptions.MaxDepth`.
       `LibraryRecursionTests` reads the compiled assemblies: no circle of calls without a question for stack, and no two types that
       need each other while they are initialized. For 32 bits: `dotnet publish tests/Pg.Syntax.Tests -c Release -r win-x86
-      --self-contained -o artifacts/x86`, then run the exe with `-class "*StackSafetyTests"`.
+      --self-contained -o artifacts/x86`, then run the exe with `-class "*StackSafetyTests"`. For Linux without CI:
+      `artifacts/session-tools/lin.sh '-class "*StackSafetyTests"'` (a self-contained build in WSL).
+      **Reviewed on 2026-12-25** by three agents that attacked it (27 points, all right, all fixed). What to keep in mind: a limit that is
+      measured with single constructs says nothing about two nested in each other; `StatementTooDeep` is the `FirstError` unless
+      PostgreSQL's comes before it; code of the user never runs while a permit is held; nothing is allocated in the worker's `catch`.
     - **Missing for M2**: `CompareTypes` over nodes (until
       then a random campaign of a million scripts reports two or three with `VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1)`,
       because the tests know no text that is neither accepted nor rejected); the
@@ -296,7 +300,9 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
   - `artifacts/session-tools/` (gitignored, on this machine only) keeps the helper scripts of the spike work.
     They assume Git Bash and this folder's path, and are easy to write again:
-    - `alltests.sh`: builds and runs all tests in four processes at once (55 s). `t.sh <class>...`: builds, then runs these
+    - `bt.sh <class>...`: builds the tests, stops at an error, and runs these classes in one process (use this one: it never runs an
+      old build).
+    - `alltests.sh`: builds release and debug, and runs all tests in three processes at once (2 to 5 min, more if the machine is busy). `t.sh <class>...`: builds, then runs these
       test classes at the same time.
     - `rec.sh [walks] [seed]`: runs the walks and groups what differs, with the shortest text of each group.
     - `both.sh [walks] [seed]`: builds the tests and runs the walks and the gate at the same time. `walks.sh` runs the
