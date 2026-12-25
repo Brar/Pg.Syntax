@@ -29,7 +29,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
 - **M0 is done** (plan, M0, steps 1–6; 2026-12-03): the plan and knowledge base, the normative docs, the bootstrap
   with the C# 15 smoke test, the kernel and generator skeletons, the oracle with OracleRunner and GrammarTools, and
   the recorded corpus with reporting and the CI tiers.
-  - All M0 exit conditions are met: CI runs on GitHub (`ci.yml`, six jobs, green since 2026-12-04).
+  - All M0 exit conditions are met: CI runs on GitHub (`ci.yml`; eight jobs since 2026-12-25, with Linux arm64 and the stack tests
+    with 32 bits).
 - **M1 is done** (the lexer and the lookahead filter; 2026-12-04; confirmed by the user that day). The record is
   `docs/design/lexer.md`, "M1 findings"; the choices and what is open are in `docs/planning/decisions.md`, "M1" and
   "Open after M1".
@@ -79,8 +80,10 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
     - **Three checks**, on every record of the corpus and on every random walk: bison's steps (as in the spike),
       `TreeValidator` (every character and token has its one place; parents, spans and flags fit), and `TreeShape` (every
       node covers what bison reduced to its nonterminal: `tests/Pg.Syntax.Tests/Parsing/tree-shape.txt`).
-    - Cost: about 80 MB/s with the tree (146 without), 116 allocated bytes per token (110 before recovery came). Nothing is
-      tuned.
+    - Cost: about 80 MB/s with the tree (146 without) on the natural corpus, 116 allocated bytes per token (110 before recovery
+      came). Nothing is tuned. On 1 MB of accepted queries on the idle machine: 8.0 ms with the JIT, 13.4 ms as NativeAOT
+      (syntax-tree.md §6.4). For long texts the pauses of the garbage collector are what is noticed most (§5.3).
+    - **Trimming and NativeAOT work and are held by CI** (user, 2026-12-25): `tests/Pg.Syntax.Publishing`.
     - **The rest of the API was built on 2026-12-24**, in four parts, reviewed as a proposal before (48 points) and as code after (34 points; choices, all P:
       `docs/planning/decisions.md`, "the missing members of the tree's API"): parsing a part of a text in place
       (`Parse(SourceText, TextSpan)`: **all offsets are those of the whole text, so nothing may assume that a text begins at 0**;
@@ -99,10 +102,20 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       measured with single constructs says nothing about two nested in each other; `StatementTooDeep` is the `FirstError` unless
       PostgreSQL's comes before it (U, 2026-12-25); code of the user never runs while a permit is held; nothing is allocated in the
       worker's `catch`. A walker without a thread throws (U, 2026-12-25; decisions.md, "five questions").
-    - **Missing for M2**: `CompareTypes` over nodes (until
-      then a random campaign of a million scripts reports two or three with `VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1)`,
-      because the tests know no text that is neither accepted nor rejected); the
-      toy-language check of the kernel (plan, "Pluggable procedural languages") and the API review with the user.
+    - **Missing for M2, in this order** (each is a step of its own: report, then wait for "Continue"):
+      1. **Comparing two types over nodes** (next; the user has been told). The one check that needs it is makeOrderedSetArgs
+         (CHK-07-02): in `DROP AGGREGATE f(VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1))` both types must be the same to PostgreSQL's
+         `equal()`. `Parser.TypeComparison.cs` compares tokens and says `Unknown` if the modifiers are expressions that are written
+         differently; `Parser.Signatures.cs` calls it. `equal()` looks at the nodes gram.y builds and not at positions: parentheses
+         leave no node, a sign in front of a constant is folded into it (`doNegate`), INT is `pg_catalog.int4`.
+         `EquivalenceMode.Semantic` is no replacement: to it `(1)` and `1` are different. Afterwards the fallbacks go away: `Unsupported`,
+         `_undecided`, the messages `NotDecided` and `NotImplemented` with their places in `DiagnosticCatalogTests` and in the documents
+         (`ParseOutcome.Unsupported` is also used for `StatementTooDeep`). Until then a random campaign of a million scripts reports two or
+         three such texts, because the tests know none that is neither accepted nor rejected. Ask PostgreSQL about systematic lists
+         (`fuzz parser --inputs`).
+      2. The toy-language check of the kernel (plan, "Pluggable procedural languages"; pl-plugins.md §5).
+      3. Allocation tuning with budget tests, measured with the JIT and as NativeAOT; then the whole oracle tier (below).
+      4. The API review: first a guide in the repository, then the open points one by one (user, 2026-12-24).
   - `src/Pg.Syntax/Parsing`: the parser. It decides accept or reject and PostgreSQL's first error, counts bison's stack
     height, and builds the tree. **It recognizes the whole of gram.y** (all 3,476 rules, M2 to M8 by
     the milestone map), with the type-name, PL/pgSQL expression and PL/pgSQL assignment modes. One file per
@@ -156,14 +169,20 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Cost without a tree, on the whole natural corpus (2026-12-23, `ParserBenchmarks`): lexing with parsing runs at
     146 MB/s, lexing alone at 190 MB/s in the same run (its spread was 13 %; the lexer benchmark had 257 MB/s on
     2026-12-04). So the parser adds about 8 ns per token to the lexer's 27. This is the baseline for building nodes.
-  - **What to know when work resumes** (the state on 2026-12-23):
+  - **What to know when work resumes** (the state on 2026-12-25):
     - One "not implemented" case is left (`CompareTypes`, above); no corpus record reaches it. Two fallbacks in the code
       can say it too, but nothing reaches them.
     - `RenderedDiagnostic` (`Lexing/LexedText.cs`) has a `Detail` for PostgreSQL's DETAIL line. Only the errors
       of a publication's object list have one.
     - The whole oracle tier was run on 2026-12-23 without a difference (drift, verify on 20,000 records, grammar
-      validate, 2 million lexer inputs, 10 million parser inputs, trace, report). It is due again before M2 is
-      reported done, because the parser changes with the tree.
+      validate, 2 million lexer inputs, 10 million parser inputs, trace, report). On 2026-12-24 and 25 only parts of it: 1 million
+      parser and lexer inputs, 4 million pairs for `fuzz equivalence`, 18 mixed nestings. The whole is due before M2 is reported done.
+    - **All open questions were asked** on 2026-12-24 (eleven) and 2026-12-25 (five); decisions.md has the answers. None is open.
+      At the end of a step the user wants them brought at once, through AskUserQuestion, not only listed.
+    - **The reviews of finished code pay off each time** (34 and 27 points on code whose tests were all green). After a step: reviewers
+      with one task each, a checker for each, then fix everything. The texts of the last two are in `artifacts/reviews/`.
+    - **Release builds and other platforms show other things**: CI found a name that only a release build compiles, and a stack overflow
+      that only Linux x64 has. Build both configurations before a push.
   - **How a parse procedure is written** (read before changing `src/Pg.Syntax/Parsing`):
     - **A procedure returns its node**, never null unless the part is optional. After an error it goes on and gets
       missing tokens and nodes. `Eat()`, `Expect(kind)`, `EatOptional(kind)` and `ExpectOneOf(kinds)` return handles
@@ -284,23 +303,25 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
   - Committed test data is 42.3 MB of the plan's 50 MB cap (the sum of the file sizes of the corpus and of the
     GrammarTools data; the 42.5 MB noted after step 6 was disk usage, and the same sum was 40.4 MB then).
   - `REL_19_STABLE` changed `exprLocation` after 19.0 (a stack-depth check); it matters when the pin moves to 19.1.
-- **Resume**: the M2 spike was done on 2026-12-22 in the session `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude
-  --resume 5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; it is the session of M0 steps 2 to 5, resumed;
-  transcripts are kept five years). It ended with everything committed and pushed, the user's four answers
-  recorded, and no oracle server running.
-  - It was resumed on 2026-12-23 for the two follow-ups.
-  - **To pick up**: read "2026-12-23: the two follow-ups" and "Open after the spike" in
-    `docs/planning/decisions.md`, "M2 spike findings" in `docs/design/syntax-tree.md`, and `bugs/README.md` (not
-    in git; it also has open points about the public repository that are written nowhere else). The tree is in
-    progress; "Missing for M2" above says what follows.
+- **Resume**: M2 is worked on in the session `5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` (`claude --resume
+  5b1c8078-746d-49c4-b8f3-2e7e7b88cd9f` in this folder; also M0 steps 2 to 5 and the spike; transcripts are kept five years). On
+  2026-12-25 its context was compacted with everything committed and pushed, CI green, no oracle server running and no worktree left.
+  - **To pick up**: "Missing for M2" above says what comes next. Then read the last sections of `docs/planning/decisions.md` (from "all open
+    questions, and the user's answers" on), syntax-tree.md §5.1 and "M2 tree findings", and `bugs/README.md` (not in git; 46 notes; it
+    also has open points about the public repository that are written nowhere else).
   - The session of M0 step 6 and M1 is `2ac28513-b604-4092-a4a9-e512b7b5077e`. It also set up `bugs/`, rewrote
     the history and dropped the self-hosted runner.
   - Local copies of the transcripts (gitignored): `artifacts/session-archive-2026-11-12/` (`5b1c8078-…` up to
     step 5), `artifacts/session-archive-2026-12-03/` and `artifacts/session-archive-2026-12-04/` (`2ac28513-…`),
-    and `artifacts/session-archive-2026-12-22/` (`5b1c8078-…` with the spike). The step 2 record is in
+    `artifacts/session-archive-2026-12-22/` (`5b1c8078-…` with the spike) and `artifacts/session-archive-2026-12-25/` (the same,
+    up to the stack safety, compressed). The step 2 record is in
     `docs/planning/m0-step2/`, with its raw transcripts in the gitignored `artifacts/m0-step2-archive/`.
   - `artifacts/session-tools/` (gitignored, on this machine only) keeps the helper scripts of the spike work.
     They assume Git Bash and this folder's path, and are easy to write again:
+    - `edit.py`: `edit(path, [(old, new)])` for exact replacements that fail if a text is not there exactly once. `speed/`: compares the
+      speed of two builds. `api/`: mistakes put into the library one at a time (`mutapi.py`, `mutstk.py`), and measurements of
+      cancellation and of parses with little stack. `trim/perf/`: the forms JIT, trimmed, ReadyToRun and NativeAOT.
+    - `lin.sh '<filters>'`: runs tests on Linux, with a self-contained build in WSL.
     - `bt.sh <class>...`: builds the tests, stops at an error, and runs these classes in one process (use this one: it never runs an
       old build).
     - `alltests.sh`: builds release and debug, and runs all tests in three processes at once (2 to 5 min, more if the machine is busy). `t.sh <class>...`: builds, then runs these
@@ -503,7 +524,12 @@ Each directory is an independent upstream clone, used as read-only reference mat
 - .NET SDK `11.0.100` (GA, installed 2026-11-12), pinned in `global.json` with `rollForward: latestFeature` and no
   prereleases. C# 15 is the default LangVersion; `Directory.Build.props` sets it explicitly.
 - NativeAOT publishing works on this machine (the MSVC toolchain is installed).
-- Docker Desktop is installed but not running, and WSL has no .NET SDK, so Linux builds can only be checked in CI.
+- **The machine is shared with other work of the user**, also in WSL, and can be out of memory or at full load without notice. Look at the
+  free memory before running things in parallel, run the three parts of the tests one after the other if there are less than about
+  6 GB, measure speed only when it is idle, and never stop a process that is not yours. With little memory the system also ends
+  background commands of the session, so wait for CI with a short loop in the foreground.
+- `PGSYNTAX_FUZZ_COUNT` and `PGSYNTAX_FUZZ_SEED` are read by several test classes: set them only for a run of one class.
+- WSL has no .NET SDK. A self-contained build for linux-x64 runs there all the same (`artifacts/session-tools/lin.sh`); arm64 only in CI.
 - WSL `Ubuntu-26.04` has bison 3.8.2, flex 2.6.4, gcc 15, make, perl, pkg-config, readline, ICU and zlib, for the
   PostgreSQL oracle build. `Ubuntu-24.04` also exists, so always name the distro.
 - The oracle builds are in WSL under `~/pgparser/{oracle,trace,capture}` (sources, install, cluster, logs; ports
