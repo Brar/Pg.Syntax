@@ -726,8 +726,6 @@ public class StackSafetyTests
     {
         public int Nodes { get; private set; }
 
-        public List<SyntaxNode> TooDeep { get; } = [];
-
         public HashSet<int> Threads { get; } = [];
 
         public override void DefaultVisit(SyntaxNode node)
@@ -736,11 +734,12 @@ public class StackSafetyTests
             Threads.Add(Environment.CurrentManagedThreadId);
             base.DefaultVisit(node);
         }
-
-        protected override void VisitTooDeep(SyntaxNode node) => TooDeep.Add(node);
     }
 
-    /// <summary>A walk needs the stack too. Without a thread it leaves out what is too deep, and says so.</summary>
+    /// <summary>
+    /// A walk needs the stack too, also for a text that the parser needs none for: this one is a long chain. Without a thread it says so
+    /// and leaves nothing out in silence.
+    /// </summary>
     [Fact]
     public void A_walk_goes_as_deep_as_the_stack_allows()
     {
@@ -750,21 +749,22 @@ public class StackSafetyTests
             SyntaxNode root = SyntaxTree.Parse(text, new ParseOptions { LargeStackSize = bytes }).Root;
             int expected = root.DescendantNodesAndSelf().Count();
             var walker = new CountingWalker();
+            Exception? failure = null;
             OnStack(512 << 10, () =>
             {
-                walker.Visit(root);
+                failure = Record.Exception(() => walker.Visit(root));
                 return root.SyntaxTree;
             });
 
             if (bytes == 0)
             {
-                Assert.InRange(walker.TooDeep.Count, 1, 10);        // the long left side, and what stands beside it at that depth
-                Assert.Equal(expected, walker.Nodes + walker.TooDeep.Sum(static node => node.DescendantNodesAndSelf().Count()));
+                Assert.Contains("ParseOptions.LargeStackSize", Assert.IsType<InsufficientExecutionStackException>(failure).Message, StringComparison.Ordinal);
+                Assert.InRange(walker.Nodes, 100, expected - 1);
                 Assert.Single(walker.Threads);
             }
             else
             {
-                Assert.Empty(walker.TooDeep);
+                Assert.Null(failure);
                 Assert.Equal(expected, walker.Nodes);
                 Assert.True(walker.Threads.Count > (bytes <= 2 * MB ? 3 : 1), $"{walker.Threads.Count} threads");
             }

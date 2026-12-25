@@ -49,7 +49,7 @@ matters.
 | The version policy: the major of `Pg.Syntax` is PostgreSQL's, no new node classes within a major, `Pg.Syntax.Abstractions` has its own 1.x | P/R, confirmed by the user (U) | 2026-10-02 / 2026-12-24 |
 | M2 begins with a spike (expressions, parens, minimal SELECT) with a stop-and-ask exit; the capture build is the M0 corpus source | R (final review) | 2026-10-02 |
 | Huge inputs: a literal whose buffered bytes reach 512 MiB fails as in PostgreSQL (literal-buffer limit); queries of 1 GiB or more are outside the input domain | U | 2026-11-05 |
-| "No exception escapes" covers all SQL text and all tree navigation; API misuse (null arguments, out-of-range spans, invalid registrations, a core-version mismatch) throws the standard argument exceptions before any work; out-of-memory inside `Parse` becomes a diagnostic through the top-level guard | U | 2026-11-05 |
+| (Two limits since 2026-12-25, U: `OutOfMemoryException` if there is not even memory for the diagnostic, and a walker without a thread.) "No exception escapes" covers all SQL text and all tree navigation; API misuse (null arguments, out-of-range spans, invalid registrations, a core-version mismatch) throws the standard argument exceptions before any work; out-of-memory inside `Parse` becomes a diagnostic through the top-level guard | U | 2026-11-05 |
 | PL non-goals: no code execution, I/O or live-catalog access by default; no semantic analysis beyond what validators check syntactically; no sandboxing of providers (trusted in-process code, best-effort containment) | U | 2026-11-05 |
 | Oracle corpus: pg_dump of the regression database only, no pg_dumpall | U | 2026-11-05 |
 | Fuzz data: the fixed-seed token mutants (about 20k) are committed in full; larger campaigns as seeds plus minimized findings | U | 2026-11-05 |
@@ -690,7 +690,7 @@ What stays open, for its milestone:
   `NameCategory` (where `public` is an error, as in CREATE ROLE).
 - **M10a**: function bodies in pg_dump output, and whether the layer for extra advice comes with the plugin system.
 - **M10b**: other procedural languages, and the conformance kit.
-- **At the API review**: what a walker does where no thread can be started (`VisitTooDeep`, syntax-tree.md §5.4).
+- **M9**: whether a browser (WebAssembly) is supported (see "2026-12-25: five questions").
 
 ### 2026-12-24: the stack safety
 
@@ -705,19 +705,32 @@ all of them Claude's (P):
 - **`InternalError` has no SQLSTATE.** The design had `XX000`, which is PostgreSQL's code for an error in PostgreSQL. The whole text is
   skipped then. The design had one `BadStatementSyntax`, which other modes than the default one do not know.
 - **A text starts on the large stack only if it is also long** (16K tokens). The plan says: with more than 200 nested brackets. Measured,
-  a normal stack holds 350 to 3,500 levels, and the thread costs more than parsing a short text twice.
+  a normal stack holds about 350 to 1,300 levels, and the thread costs more than parsing a short text twice.
 - **A run of prefix operators does not count for that**, though the plan names it. Such a text is parsed twice if the stack is too small.
   The filter would have to look at every sign for it.
 - **A walker takes no permit.** The design had one executor for all, whose permits a walker's methods would hold while they run code of the
   user, which can wait for others that need one.
 - **`LargeStackSize = 0` forbids threads.** The design's sketch had that ("0 = no fallback"). It is also how the tests get at the case.
-- **`VisitTooDeep`**, a method that a walker calls in place of a visit where there is no thread. For the API review.
+- A walker called a method `VisitTooDeep` in place of a visit where there is no thread. (Gone on 2026-12-25: the user chose an exception, below.)
 - **In a browser the depth is limited to 400**, and no thread is tried. Nobody has run the library there.
 - **Three reviewers attacked it on 2026-12-25**, each with a checker: 27 points, all of them right. Two were bad: statements that
   PostgreSQL accepts were rejected (the limit of the depth was measured with single constructs only), and interrupts could make every
   later deep parse wait forever. CI found a third before them: on Linux a tiny `LargeStackSize` ended the process.
 - **One limit of a user decision came out of it.** The user decided on 2026-11-05 that running out of memory inside of `Parse` becomes a
-  diagnostic. If there is not even memory for the tree with that diagnostic, the exception escapes; nothing else is possible. The user is told.
+  diagnostic. If there is not even memory for the tree with that diagnostic, the exception escapes. The user was asked (below).
+
+### 2026-12-25: five questions, and the user's answers
+
+The user: "Bring all open questions to me with context and a suggestion via AskUserQuestion." Asked one by one, each with Claude's
+recommendation first, which the user chose each time. These are user decisions (U).
+
+| Question | Answer |
+|---|---|
+| May an exception come out of `Parse` if there is not even memory for the tree with the error? (This limits the decision of 2026-11-05. The alternative was a tree prepared in advance, without the caller's text.) | **"Allow and document it."** |
+| Is `StatementTooDeep` an error, and the first one unless PostgreSQL's comes before it? | **"An error, and the first."** |
+| What does a `SqlSyntaxWalker` do if the stack is used up and no thread may or can be started? (This limits the decision of 2026-11-05 that walking a tree never throws.) | **"Throw an exception."** `InsufficientExecutionStackException`; `VisitTooDeep` goes away. |
+| When does a parse start directly on the large stack? (A departure from the plan.) | **"Keep it as built."** With more than 200 nested brackets, and only if the text is longer than 16K tokens. The plan is changed. |
+| Should the library officially run in a browser? | **"Later, before the release."** It is tried before M9 ends, and then the user decides. |
 
 ### Open after the spike
 

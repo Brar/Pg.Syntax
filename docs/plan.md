@@ -358,14 +358,16 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 - **C# stack safety**:
   - `TryEnsureSufficientExecutionStack` with virtual-EOF unwinding, then a single re-run on a large-stack thread:
     256 MB on 64-bit, 64 MB on 32-bit, bounded by a measured `F_max × frame × 10000` test.
-  - The large stack is preselected when the lexer sees bracket or prefix-operator depth > 200.
+  - The large stack is preselected for a text with a bracket depth > 200 that is also longer than 16K tokens (U, 2026-12-25; this
+    had no condition for the length and also named prefix operators). For a short text a thread costs more than a second parse.
   - Worker contract:
     - Catch everything and rethrow on the caller via ExceptionDispatchInfo into Parse's top-level guard, which turns
       it into an internal-error diagnostic.
     - A Start failure gives StatementTooDeep.
     - A cancellable semaphore. Cancellation throws `OperationCanceledException`, the only exception that may escape.
     - A pristine token table on retry.
-  - A hard depth cap and a stack probe at Parse entry. Thread-less platforms degrade with a diagnostic.
+  - A hard depth cap and a stack probe at Parse entry. Thread-less platforms degrade with a diagnostic; a walker throws
+    there if a tree is too deep (U, 2026-12-25).
 - **Recovery**:
   - A terminator-set stack.
   - Missing element/separator/`;` insertion and single-token deletion.
@@ -804,6 +806,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
   tuning; the script API, including the exact psql-19 emulator gated against the capture.
   - Docs: README (with published benchmarks and allocation numbers), API docs, and `samples/` for the v1 use cases.
   - `docs/design/v2-editable-tree.md` is updated with the measured v1 baseline.
+  - Before that the library is tried in a browser (WebAssembly), and the user decides whether that is supported (U, 2026-12-25).
   - **Core v1 (19.x) and Abstractions 1.0 ship here.**
 - **M10a (later), PL host**:
   - sites, the Utility checks, `EmbeddedCodeModel`, and the built-in `sql`/`c`/`internal` languages;
@@ -883,7 +886,7 @@ samples/           v1 use cases: validation, analysis (referenced objects), lint
 | Cancellation throws `OperationCanceledException`, the only exception that may escape | U |
 | First step: persist the plan and all planning knowledge in the repository and commit it, before any implementation | U |
 | Huge inputs: a 512 MiB literal fails as in PostgreSQL; queries of 1 GiB or more are outside the input domain | U |
-| "No exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions | U |
+| "No exception escapes" covers all SQL text and tree navigation; API misuse throws the standard argument exceptions. Two limits (U, 2026-12-25): `OutOfMemoryException` if there is not even memory for the tree that reports it, and `InsufficientExecutionStackException` from a recursive walker that may not or cannot start a thread | U |
 | PL non-goals: no code execution, I/O or live-catalog access by default; no semantic analysis beyond validators; no provider sandboxing | U |
 | Oracle: pg_dump only; fuzz mutants committed in full, campaigns as seeds; checks that need `refs/` run in the oracle tier | U |
 | Diagnostic severities stay Error/Warning/Notice | U |

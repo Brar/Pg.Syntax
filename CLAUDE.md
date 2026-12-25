@@ -97,7 +97,8 @@ folder is still called `PostgreSQL.Parser`. License: the PostgreSQL License.
       `artifacts/session-tools/lin.sh '-class "*StackSafetyTests"'` (a self-contained build in WSL).
       **Reviewed on 2026-12-25** by three agents that attacked it (27 points, all right, all fixed). What to keep in mind: a limit that is
       measured with single constructs says nothing about two nested in each other; `StatementTooDeep` is the `FirstError` unless
-      PostgreSQL's comes before it; code of the user never runs while a permit is held; nothing is allocated in the worker's `catch`.
+      PostgreSQL's comes before it (U, 2026-12-25); code of the user never runs while a permit is held; nothing is allocated in the
+      worker's `catch`. A walker without a thread throws (U, 2026-12-25; decisions.md, "five questions").
     - **Missing for M2**: `CompareTypes` over nodes (until
       then a random campaign of a million scripts reports two or three with `VARIADIC numeric(-1) ORDER BY VARIADIC dec(- 1)`,
       because the tests know no text that is neither accepted nor rejected); the
@@ -461,7 +462,8 @@ The oracle (needs WSL `Ubuntu-26.04`; `dotnet test` never does). `OracleRunner` 
   - The editable Roslyn-style tree is a documented potential v2 only.
   - The public API never exposes storage (token indices, internal structs).
 - **Stability**: linear time, no recursion over the tree in library code, no stack overflow, and no exception escapes
-  except `OperationCanceledException` on cancellation. This covers all SQL text and tree navigation; API misuse (null
+  except `OperationCanceledException` on cancellation. (Two limits, U, 2026-12-25: no memory even for the error, and a walker
+  that may not or cannot start a thread.) This covers all SQL text and tree navigation; API misuse (null
   arguments, out-of-range spans, invalid registrations) throws the standard argument exceptions.
 - `.pgo` golden files are written only by the OracleRunner tool; never hand-edit them.
 

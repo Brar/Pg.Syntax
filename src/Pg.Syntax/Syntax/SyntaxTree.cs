@@ -79,6 +79,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <summary>Parses SQL statements.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    /// <exception cref="OutOfMemoryException">There is not even memory for a tree that says so.</exception>
     public static SyntaxTree Parse(string text, ParseOptions? options = null, CancellationToken cancellationToken = default) =>
         Parse(text, SqlParseMode.Default, options, cancellationToken);
 
@@ -86,6 +87,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
     /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    /// <exception cref="OutOfMemoryException">There is not even memory for a tree that says so.</exception>
     public static SyntaxTree Parse(string text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -95,6 +97,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <summary>Parses SQL statements. Trees of the same <see cref="SourceText"/> share its lines.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    /// <exception cref="OutOfMemoryException">There is not even memory for a tree that says so.</exception>
     public static SyntaxTree Parse(SourceText text, ParseOptions? options = null, CancellationToken cancellationToken = default) =>
         Parse(text, SqlParseMode.Default, options, cancellationToken);
 
@@ -102,6 +105,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is no mode.</exception>
     /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    /// <exception cref="OutOfMemoryException">There is not even memory for a tree that says so.</exception>
     public static SyntaxTree Parse(SourceText text, SqlParseMode mode, ParseOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -117,6 +121,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
     /// <paramref name="span"/> is not inside of the text, or <paramref name="mode"/> is no mode.
     /// </exception>
     /// <exception cref="OperationCanceledException">The parse was cancelled.</exception>
+    /// <exception cref="OutOfMemoryException">There is not even memory for a tree that says so.</exception>
     public static SyntaxTree Parse(
         SourceText text, TextSpan span, SqlParseMode mode = SqlParseMode.Default, ParseOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -144,7 +149,7 @@ public sealed class SyntaxTree : LanguageSyntaxTree
         {
             // Whatever the text is, no other exception escapes (syntax-tree.md §5.3): this is a mistake of the library, or there is no
             // memory left. The caller gets a tree with the whole text and an error that says so. Only if there is no memory for that
-            // either, there is nothing to return.
+            // either, the exception escapes.
             return Parser.MakeUnparsedTree(LexedText.LexOrTakeWhole(text, span, options.BackslashQuote, cancellationToken), mode, options, e);
         }
         finally
