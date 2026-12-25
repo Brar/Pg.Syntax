@@ -1130,7 +1130,7 @@ private bool EnterRecursion()
 
 **Tested without a real shortage**: an internal option limits the depth in place of the stack. In every test run the whole corpus is parsed with limits from 0 to 7. All 16 guarded procedures get the answer no somewhere. The tree is whole each time, and what is listed up to the first error is what the parse with enough stack says. (That found one that left a missing token behind: `IN (…)` and `= ANY (…)`. It had not mattered as long as such a tree was always thrown away.)
 
-**Platforms**: CI runs the tests on Windows and Linux x64, on Linux arm64, and those of the stack in a process of 32 bits on Windows. On osx-arm64 and in a browser nothing has been tried. NativeAOT is only covered by the M0 smoke test.
+**Platforms**: CI runs the tests on Windows and Linux x64, on Linux arm64, and those of the stack in a process of 32 bits on Windows. On osx-arm64 and in a browser nothing has been tried. The library is also published trimmed and as NativeAOT there, and has to give the same answers as with the JIT (`tests/Pg.Syntax.Publishing`; U, 2026-12-25).
 
 How this differs from Roslyn, which throws and degrades the whole file: we must accept everything PG accepts, so we retry rather than degrade. Exceptions are not used for control flow.
 
@@ -1225,6 +1225,18 @@ These are estimates. The absolute targets are set from the M1 (lexer) and M2 mea
 ### 6.4 Benchmark design (BenchmarkDotNet)
 
 The plan's Verification 6 is binding; this section details it. Built so far: `LexerBenchmarks` and `ParserBenchmarks` on the statements of the natural corpus, with `[MemoryDiagnoser]` and the columns MB/s and B/token. The rest is not built yet.
+
+**Trimmed and NativeAOT**, measured on 2026-12-25 (win-x64, the machine idle, 1 MB of accepted queries of the corpus):
+
+| | A process with one small query | The first 1 MB | 1 MB when warm | Peak memory |
+|---|---|---|---|---|
+| JIT | 75 ms | 115 ms | 8.0 ms | 101 MB |
+| trimmed | 190 ms | 134 ms | 7.8 ms | 98 MB |
+| trimmed, ReadyToRun | 53 ms | 36 ms | 7.9 ms | 85 MB |
+| NativeAOT | 12 ms | 18 ms | 13.4 ms | 72 MB |
+
+- NativeAOT is slower when warm because it has no profile of the running program: without dynamic PGO the JIT needs 12.1 ms too. Compiling for speed or for this processor's instructions changes next to nothing. So hot code that is fast without a profile helps there.
+- Allocations are the same in all forms, about 7 MB for 1 MB of SQL. `Pg.Syntax.dll` has 654 KB, and 481 KB trimmed for a program that uses most of it.
 - **Project**: `benchmarks/Pg.Syntax.Benchmarks`, Release, x64, `[MemoryDiagnoser]` (allocated bytes per operation and Gen0/1/2 collections), with `[DisassemblyDiagnoser]` on demand and `EventPipeProfiler` for allocation investigations.
 - **Custom columns**: MB/s, statements/s, ns/token, B/token and B/node. **Retained heap per KB of SQL** comes from a custom harness that keeps N trees alive and compares the heap size after forced collections.
 - **Configurations**: Workstation and Server GC; JIT, ReadyToRun and Native AOT; cold start.

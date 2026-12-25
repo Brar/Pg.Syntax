@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Holds that the library can be trimmed and compiled ahead of time (check.sh runs it in all forms and compares):
+         -p:Form=trimmed   trimmed as a user's program is: what this program does not use is cut out of the library
+         -p:Form=aot       NativeAOT, with all of the library kept, so that the analysis sees every member of it
+       The switches are here and not on the command line, where they would reach the generator too, which is netstandard2.0. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishTrimmed Condition="'$(Form)' == 'trimmed'">true</PublishTrimmed>
+    <PublishAot Condition="'$(Form)' == 'aot'">true</PublishAot>
+    <!-- Each warning on its own, not one for the whole assembly. They are errors, as everywhere here. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Form)' == 'aot'">
+    <TrimmerRootAssembly Include="Pg.Syntax" />
+    <TrimmerRootAssembly Include="Pg.Syntax.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pg.Syntax\Pg.Syntax.csproj" />
+    <ProjectReference Include="..\..\src\Pg.Syntax.Testing\Pg.Syntax.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

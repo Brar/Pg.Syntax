@@ -333,6 +333,7 @@ Run from the repository root; `Pg.Syntax.slnx` is picked up automatically. Compi
 | The spike parser's gate | `dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserSpikeTests"` (20 s; details in `artifacts/parser-spike`) |
 | The parser on random walks | `PGSYNTAX_FUZZ_SEED=7 PGSYNTAX_FUZZ_COUNT=4000000 dotnet test --project tests/Pg.Syntax.Tests --filter-class "*ParserModelTests"` (no oracle; what differs: `artifacts/parser-spike/_walks.txt`) |
 | Tests under tr-TR | `PGSYNTAX_TEST_CULTURE=tr-TR dotnet test` |
+| The library trimmed and as NativeAOT, compared with the JIT | `bash tests/Pg.Syntax.Publishing/check.sh win-x64` (25 s; also in CI) |
 | NativeAOT smoke test | `dotnet publish tests/Pg.Syntax.Smoke.Aot -c Release -r win-x64 -o artifacts/smoke-aot`, then `artifacts/smoke-aot/Pg.Syntax.Smoke.Aot --require-aot` |
 | Benchmarks, one cold run each | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*' --job Dry` |
 | The lexer benchmark (MB/s, B/token) | `dotnet run -c Release --project benchmarks/Pg.Syntax.Benchmarks -- --filter '*Lexer*'` (80 s) |

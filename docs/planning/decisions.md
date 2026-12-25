@@ -732,6 +732,10 @@ recommendation first, which the user chose each time. These are user decisions (
 | When does a parse start directly on the large stack? (A departure from the plan.) | **"Keep it as built."** With more than 200 nested brackets, and only if the text is longer than 16K tokens. The plan is changed. |
 | Should the library officially run in a browser? | **"Later, before the release."** It is tried before M9 ends, and then the user decides. |
 
+The same day the user asked whether trimming is supported. It was declared (`IsAotCompatible`, with the analyzers' warnings as errors), but no
+test had run the library trimmed. It works, and to "Should I add this trimming and AOT test of the real library to CI?" the user said **"Yes"** (U):
+`tests/Pg.Syntax.Publishing/check.sh`.
+
 ### Open after the spike
 
 - **Not done**: the one "not implemented" case (comparing two type modifiers that are expressions and written
